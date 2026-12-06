@@ -1,10 +1,39 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101827"><title>A股波段助手</title><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css"></head>
-<body><header><div class="brand">📈 A股波段助手</div><div id="marketStatus" class="status">等待行情扫描…</div></header><main>
-<section class="hero"><div class="eyebrow">政策原文分析 · 板块联动 · 收敛箱体突破</div><h1>找蓄势股，等突破</h1><p>先核对政策原文与受益方向，再观察强势板块，筛选波动收敛、接近箱顶或刚刚有效突破的个股。仅作研究筛选，不自动下单。</p><div class="actions"><button id="scanBtn">开始板块扫描</button><button class="secondary" id="refreshBtn">刷新行情</button></div></section>
-<section class="panel"><div class="section-head"><h2>政策情报与行业线索</h2><span id="policyStatus">正在读取</span></div><p class="reason">尝试读取国务院政策原文，提取行业关键词及政策工具；程序识别仅作辅助，不能代替政策效力、适用对象和上市公司受益关系的人工核实。</p><div id="policyList" class="results"><div class="empty">正在读取政策原文…</div></div></section>
-<section class="panel"><div class="section-head"><h2>本月机构调研热度 TOP 3</h2><span id="surveyStatus">正在读取</span></div><p class="reason">按本月上市公司接待调研记录中披露的参与机构家数累计排名；同一股票多次调研会累计，数据以公开披露为准。</p><div id="surveyList" class="results"><div class="empty">正在统计本月机构调研数据…</div></div></section>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><title>A股波段助手 · 每日热点研判</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="brand">📈 A股波段助手 <small>每日热点研判</small></div><div id="marketStatus" class="status">等待更新…</div></header>
+<main>
+<section class="hero">
+<div class="eyebrow">政策驱动 · 热点追踪 · 机构线索 · 箱体突破</div>
+<h1>先找主线，再找好股</h1>
+<p>按“要闻回顾 → 政策受益方向 → 今日热点 → 资金与机构线索 → 龙头形态”的顺序研究。先判断题材持续性，再筛选波动收敛、接近箱顶或有效突破的个股。</p>
+<div class="actions"><button id="scanBtn">更新今日研判</button><button class="secondary" id="refreshBtn">只刷新行情</button></div>
+<div class="disclaimer">仅供研究筛选，不构成投资建议，不自动下单。</div>
+</section>
+
+<section class="section-intro"><span>01</span><div><h2>要闻回顾 · 政策原文</h2><p>优先看正式文件，不用新闻标题代替政策。识别政策工具、涉及产业和可能受益环节。</p></div></section>
+<section class="panel"><div class="section-head"><h3>政策情报</h3><span id="policyStatus">正在读取</span></div><div id="policyList" class="results"><div class="empty">正在读取官方政策原文…</div></div></section>
+
+<section class="section-intro"><span>02</span><div><h2>今日热点 · 板块强度</h2><p>观察板块是否持续走强，不只看单日涨幅；政策方向与市场强度需要相互验证。</p></div></section>
 <section class="stats"><div><span>扫描板块成分股</span><strong id="count">—</strong></div><div><span>箱体形态候选</span><strong id="qualified">—</strong></div><div><span>最近交易日</span><strong id="date">—</strong></div></section>
-<section class="panel"><div class="section-head"><h2>今日强势板块</h2><span>按板块涨幅排序</span></div><div id="boards" class="board-tags">等待扫描</div></section>
-<section class="panel"><div class="section-head"><h2>箱体突破观察名单</h2><span id="scanHint">等待筛选</span></div><div id="results" class="results"><div class="empty">点击“开始板块扫描”。</div></div></section>
-<section class="panel"><div class="section-head"><h2>自选股</h2><span>保存在本机浏览器</span></div><div id="watchlist" class="results"><div class="empty">暂时没有自选股。</div></div></section>
-<section class="notice"><b>本版测试说明</b><p>政策模块会尝试抓取国务院页面链接并读取原文，正文不足或无法读取的条目不展示；行业标签和政策工具为关键词辅助提取，不代表官方认定或上市公司实际受益。行情模块最多扫描涨幅靠前的8个板块、每板块最多15只成分股，并排除连板、新高等行情标签；板块归属仍需核对；箱体宽度收紧至25%以内，并增加近20日振幅相对前20日的收敛判断。公开行情接口可能限流，结果需在交易软件核对。</p></section></main><footer>版本 0.6 · 政策线索来自国务院公开页面；行情来自东方财富公开接口（非官方接口）</footer><script src="/app.js?v=0.6"></script></body></html>
+<section class="panel"><div class="section-head"><h3>强势板块排行</h3><span>东方财富公开行情</span></div><div id="boards" class="board-tags">等待扫描</div></section>
+
+<section class="section-intro"><span>03</span><div><h2>个股线索 · 龙头观察</h2><p>把政策方向和强势板块落到具体公司，再检查价格结构；不把概念标签直接当作受益结论。</p></div></section>
+<section class="panel"><div class="section-head"><h3>箱体突破观察名单</h3><span id="scanHint">等待筛选</span></div><div id="results" class="results"><div class="empty">点击“更新今日研判”。</div></div></section>
+
+<section class="section-intro"><span>04</span><div><h2>机构动向 · 调研热度</h2><p>当前展示公开披露的机构调研，不等同于机构买入、持仓或资金净流入。</p></div></section>
+<section class="panel"><div class="section-head"><h3>本月机构调研 TOP 3</h3><span id="surveyStatus">正在读取</span></div><div id="surveyList" class="results"><div class="empty">正在统计机构调研数据…</div></div></section>
+
+<section class="section-intro"><span>05</span><div><h2>自选跟踪 · 等待验证</h2><p>把候选加入自选，持续观察箱顶、成交量和回踩表现。</p></div></section>
+<section class="panel"><div class="section-head"><h3>我的观察名单</h3><span>保存在本机浏览器</span></div><div id="watchlist" class="results"><div class="empty">暂时没有自选股。</div></div></section>
+
+<section class="data-boundary"><b>数据边界与后续升级</b><p>当前已接入：国务院政策正文候选、东方财富板块/个股行情、机构调研记录。政策行业标签为关键词辅助识别，仍需人工核实公司受益关系。</p><p>当前尚未接入：财经日历、上市公司公告/个股利好、机构五日资金净流入、龙虎榜明细。因此本版不会用模拟数据填充这些栏目，也不会把机构调研误写成资金流向。</p><p>技术筛选仍采用长期箱体、箱体宽度约束、振幅收敛、接近箱顶/放量突破/突破回踩确认；无合格标的不凑数。公开行情接口可能限流，交易决策前请用券商软件复核。</p></section>
+</main>
+<footer>版本 0.7 · 研究筛选工具 · 不自动交易</footer>
+<script src="/app.js?v=0.7"></script>
+</body></html>
