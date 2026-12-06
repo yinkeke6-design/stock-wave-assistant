@@ -16,7 +16,7 @@ async function loadSurvey(){
 async function loadNews(){
  const box=$("newsList");if(!box)return;
  try{
-  const r=await fetch("/api/news"),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"每日要闻暂不可用");
+  const r=await fetch("/api/news?t="+Date.now(),{cache:"no-store"}),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"每日要闻暂不可用");
   $("newsStatus").textContent=(j.availableSources||0)+"/"+(j.totalSources||7)+"个来源可读取 · "+new Date(j.updatedAt).toLocaleString("zh-CN",{hour12:false});
   $("newsSources").innerHTML=(j.sources||[]).map(s=>'<span class="tag">'+esc(s.source)+'：'+(s.ok?"已读取 "+s.count+"条":"暂不可用")+'</span>').join("");
   $("newsNote").textContent=j.note||"";
