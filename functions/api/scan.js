@@ -40,7 +40,8 @@ function analyze(rows,q,b){
 export async function onRequestGet({request}){latestMarketDate="";const u=new URL(request.url);if(!u.pathname.endsWith("/api/scan"))return json({ok:false,error:"Not found"},404);try{
  const boardUrl=BASE+"/api/qt/clist/get?pn=1&pz=500&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:2,m:90+t:3&fields=f12,f14,f2,f3,f5,f6,f8";
  let br;try{br=await getJson(boardUrl)}catch(e){throw new Error("获取强势板块列表失败："+e.message)}
- const nonIndustryBoard=/昨日连板|连板|历史新高|阶段新高|昨日涨停|昨日跌停|涨停家数|跌停家数|昨日首板|昨日炸板|昨日反包|昨日连涨|昨日连跌|昨日振幅|昨日换手|昨日成交额/;\n const boards=(br?.data?.diff||[]).filter(x=>x.f12&&x.f14&&Number(x.f2)>0&&!nonIndustryBoard.test(String(x.f14))).sort((a,b)=>(Number(b.f3)||0)-(Number(a.f3)||0)).slice(0,8).map(x=>({code:String(x.f12),name:String(x.f14),change:Number(x.f3)||0}));
+ const nonIndustryBoard=/昨日连板|连板|历史新高|阶段新高|昨日涨停|昨日跌停|涨停家数|跌停家数|昨日首板|昨日炸板|昨日反包|昨日连涨|昨日连跌|昨日振幅|昨日换手|昨日成交额/;
+ const boards=(br?.data?.diff||[]).filter(x=>x.f12&&x.f14&&Number(x.f2)>0&&!nonIndustryBoard.test(String(x.f14))).sort((a,b)=>(Number(b.f3)||0)-(Number(a.f3)||0)).slice(0,8).map(x=>({code:String(x.f12),name:String(x.f14),change:Number(x.f3)||0}));
  if(!boards.length)throw new Error("未取得板块列表，可能是行情接口调整或限流");
  const groupResults=await pool(boards,4,async b=>{
   const url=BASE+"/api/qt/clist/get?pn=1&pz=80&po=1&np=1&fltt=2&invt=2&fid=f6&fs=b:"+b.code+"&fields=f12,f14,f2,f3,f5,f6,f8";
