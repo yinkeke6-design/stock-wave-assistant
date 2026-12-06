@@ -4,6 +4,15 @@ let latest=[];
 function getWatch(){try{return JSON.parse(localStorage.getItem("wave_watch")||"[]")}catch{return[]}}
 function setWatch(a){localStorage.setItem("wave_watch",JSON.stringify(a));renderWatch()}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function loadSurvey(){
+ const box=$("surveyList");if(!box)return;
+ try{
+  const r=await fetch("/api/survey"),j=await r.json();
+  if(!r.ok||!j.ok)throw new Error(j.error||"机构调研数据暂不可用");
+  $("surveyStatus").textContent=j.month+" · "+j.records+"条调研记录";
+  box.innerHTML=(j.items||[]).length?j.items.map((s,i)=>'<article class="stock"><div class="stock-top"><div><span class="stock-name">'+(i+1)+'. '+esc(s.name)+'</span><span class="code">'+esc(s.code)+'</span></div><div class="price">'+fmt(s.orgCount)+'家</div></div><div class="reason">本月调研 '+s.surveyCount+' 次 · 最近调研 '+esc(s.lastDate||"—")+'</div></article>').join(""):'<div class="empty">本月暂无可核实的机构调研记录。</div>';
+ }catch(e){$("surveyStatus").textContent="暂不可用";box.innerHTML='<div class="error">'+esc(e.message)+'。请稍后重试。</div>'}
+}
 async function loadPolicy(){
  const box=$("policyList");if(!box)return;box.innerHTML='<div class="empty">正在读取国务院政策原文…</div>';
  try{
@@ -21,4 +30,4 @@ function renderCard(s,watch=false){const pct=Number(s.change||0),cls=pct>=0?"up"
 function renderWatch(){const w=getWatch();$("watchlist").innerHTML=w.length?w.map(s=>renderCard(s,true)).join(""):'<div class="empty">暂时没有自选股。</div>'}
 window.toggleWatch=code=>{let w=getWatch();if(w.some(x=>x.code===code))w=w.filter(x=>x.code!==code);else{const s=latest.find(x=>x.code===code);if(s)w.unshift(s)}setWatch(w)};
 async function scan(){$("scanBtn").disabled=true;$("scanHint").textContent="正在扫描板块和成分股…";$("results").innerHTML='<div class="empty">正在获取板块行情和成分股日线，可能需要一些时间。</div>';try{const r=await fetch("/api/scan",{signal:AbortSignal.timeout(75000)}),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"行情接口暂不可用");latest=j.items||[];$("count").textContent=fmt(j.scanned);$("qualified").textContent=fmt(j.qualified);$("date").textContent=j.date||"—";$("marketStatus").textContent="板块扫描完成 · "+(j.date||"日期未知");$("scanHint").textContent=(j.note||"板块联动 + 箱体突破筛选");$("boards").innerHTML=(j.boards||[]).map(b=>'<span class="tag">'+esc(b.name)+' '+(b.change>=0?"+":"")+Number(b.change).toFixed(2)+'% · '+b.count+'只候选</span>').join("")||"暂无板块";const stages=["即将突破观察","刚刚放量突破","突破回踩确认"];$("results").innerHTML=latest.length?stages.map(stage=>{const list=latest.filter(x=>x.stage===stage);return list.length?'<div class="stage"><h3>'+stage+'（'+list.length+'）</h3>'+list.map(s=>renderCard(s)).join("")+'</div>':""}).join(""):'<div class="empty">本次没有符合严格条件的股票，不凑数。</div>'}catch(e){$("results").innerHTML='<div class="error">获取失败：'+esc(e.message)+'<br>公开行情接口可能限流或调整，请稍后重试。</div>';$("marketStatus").textContent="行情获取失败";$("scanHint").textContent="未完成"}finally{$("scanBtn").disabled=false}}
-$("scanBtn").addEventListener("click",scan);$("refreshBtn").addEventListener("click",scan);renderWatch();loadPolicy();
+$("scanBtn").addEventListener("click",scan);$("refreshBtn").addEventListener("click",scan);renderWatch();loadPolicy();loadSurvey();
