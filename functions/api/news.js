@@ -25,5 +25,5 @@ export async function onRequestGet(){
  const seen=new Set(),items=[];for(const x of fresh){const key=x.title.replace(/[\s\p{P}]/gu,"");if(seen.has(key))continue;seen.add(key);items.push(x)}
  items.sort((a,b)=>(b.publishedAt||"").localeCompare(a.publishedAt||""));
  const okCount=settled.filter(x=>x.ok).length;
- return Response.json({ok:true,items:items.slice(0,60),sources:settled.map(({source,ok,count,error})=>({source,ok,count,error:error||""})),updatedAt:new Date().toISOString(),note:"已过滤推广、导航和非文章链接；优先保留近8天新闻。时间未显示的条目无法判断新旧，已单独标注，需打开原文核对。此接口只采集公开页面可见标题，不代表完整栏目；网站反爬或改版会导致单站失败。",availableSources:okCount,totalSources:SOURCES.length},{headers:{"cache-control":"public, max-age=180"}});
+ return Response.json({ok:true,items:items.slice(0,60),sources:settled.map(({source,ok,count,error})=>({source,ok,count,error:error||""})),updatedAt:new Date().toISOString(),note:"已过滤推广、导航和非文章链接；优先保留近8天新闻。时间未显示的条目无法判断新旧，已单独标注，需打开原文核对。此接口只采集公开页面可见标题，不代表完整栏目；网站反爬或改版会导致单站失败。",availableSources:okCount,totalSources:SOURCES.length},{headers:{"cache-control":"no-store, no-cache, must-revalidate"}});
 }
