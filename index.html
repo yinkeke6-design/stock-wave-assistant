@@ -35,8 +35,9 @@
 <div class="table-wrap"><table class="report-table"><thead><tr><th>核心个股</th><th>连板高度</th><th>所属主线</th><th>结构状态</th></tr></thead><tbody id="coreRows"><tr><td colspan="4" class="empty-cell">尚未取得真实连板梯队数据；不以普通涨幅榜代替核心池。</td></tr></tbody></table></div>
 <div class="next-plan"><h3>次日观察计划</h3><div id="nextPlan" class="notice">等待核心池和日线数据。取得数据后给出观察区间、支撑 / 压力与失效条件，不凭空编造价位。</div></div></section>
 <section class="chapter"><div class="chapter-title"><i>五</i><div><h2>AI 综合研判报告</h2><p>汇总政策、新闻、真实涨停题材、连板梯队、龙虎榜与箱体候选；缺失数据明确标记</p></div></div>
-<div class="cover-actions"><button id="aiReportBtn" type="button">生成今日综合研判</button><button id="configCheckBtn" type="button" class="outline">检查AI/推送配置</button></div>
+<div class="cover-actions"><button id="aiReportBtn" type="button">生成今日综合研判</button><button id="configCheckBtn" type="button" class="outline">检查AI/推送配置</button><button id="diagnosticsBtn" type="button" class="outline">检查数据源</button></div>
 <div class="source-line" id="configStatus">正在检查服务端配置状态（只检查是否已设置，不读取密钥内容）…</div>
+<div class="source-line" id="diagnosticsStatus">点击“检查数据源”可检查Cloudflare运行环境到公开数据源的连接和返回结构。</div><pre id="diagnosticsText" class="ai-report"></pre>
 <div class="source-line" id="aiReportStatus">点击后读取各项数据；配置模型 API Key 后启用AI分析，未配置时生成规则版报告。</div>
 <pre id="aiReportText" class="ai-report">等待生成报告。AI分析需要在 Cloudflare Pages 环境变量中配置 AI_API_KEY 与 AI_MODEL。</pre></section>
 <section class="chapter"><div class="chapter-title"><i>六</i><div><h2>盘中异动雷达</h2><p>跟踪火箭发射、快速反弹、大笔买入、封板开板、新高与异常波动；异动提示不等于买入信号</p></div></div>
@@ -53,5 +54,5 @@
 <div class="table-wrap"><table class="report-table"><thead><tr><th>营业部 / 个股</th><th>数据类别</th><th>买入 / 卖出 / 净额</th><th>关联股票与口径说明</th></tr></thead><tbody id="lhbRows"><tr><td colspan="4" class="empty-cell">当前接口仅能尝试取得个股上榜汇总，未取得营业部席位买卖明细；不猜测席位意图。</td></tr></tbody></table></div><div class="source-line" id="lhbSource">龙虎榜数据口径读取中…</div></section>
 <section class="method"><b>数据口径说明</b><p>本专刊以公开政策原文、上市公司公告、交易所披露及公开行情为依据。题材主线最终排序以真实涨停家数及成分股映射为准；机构专用席位与主力资金统计分开；调研记录不等于买入或持仓。任何接口失败、字段缺失或尚未接入的项目都会明确显示，不使用模拟行情填充。</p><p>次日计划仅提供条件观察、关键价位与失效条件，不构成确定性买卖指令。所有行情请以交易所及券商终端复核。</p></section>
 </main><footer>龙行天下 · 每日市场情报专刊　|　研究工具，不自动交易</footer>
-<script src="/app.js?v=ai-status-1"></script>
+<script src="/app.js?v=diagnostics-1"></script>
 </body></html>
