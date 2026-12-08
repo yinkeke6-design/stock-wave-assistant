@@ -4,6 +4,37 @@ const memberHosts=["https://29.push2.eastmoney.com/api/qt/clist/get","https://pu
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 let boardsCache=null,boardsCacheAt=0,boardsPromise=null;
 async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(6000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
+async function fetchThsText(url){
+ const r=await fetch(url,{headers:{...headers,"Referer":"https://q.10jqka.com.cn/","Accept":"text/html,application/xhtml+xml,*/*"},signal:AbortSignal.timeout(9000),cf:{cacheTtl:0}});
+ if(!r.ok)throw new Error("同花顺 HTTP "+r.status);
+ const bytes=await r.arrayBuffer();
+ let html;try{html=new TextDecoder("gb18030").decode(bytes)}catch{html=new TextDecoder().decode(bytes)}
+ if(!html||html.length<300)throw new Error("同花顺返回页面过短");return html;
+}
+function thsBoardLinks(html){
+ const out=new Map(),re=/<a[^>]+href=["'][^"']*\/gn\/detail\/code\/(\d+)\/?["'][^>]*>([\s\S]*?)<\/a>/gi;let m;
+ while((m=re.exec(html))){const name=m[2].replace(/<[^>]*>/g,"").replace(/&nbsp;/g," ").trim();if(name&&m[1])out.set(m[1],{code:m[1],name,change:0,up:0,down:0,leader:"",provider:"ths"})}
+ return [...out.values()];
+}
+async function getThsBoards(){
+ const errors=[];
+ for(const url of ["https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/1/ajax/1/","https://q.10jqka.com.cn/gn/detail/code/307822/"]){
+  try{const html=await fetchThsText(url),found=thsBoardLinks(html);if(found.length>=30)return found;errors.push(url+" 仅解析到 "+found.length+" 个板块")}catch(e){errors.push(url+" "+e.message)}
+ }
+ throw new Error("同花顺概念板块列表备用源失败："+errors.join("；"));
+}
+function parseThsMembers(html){
+ const out=new Map(),rowRe=/<tr[^>]*>([\s\S]*?)<\/tr>/gi;let row;
+ while((row=rowRe.exec(html))){const cells=[...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(x=>x[1]);if(cells.length<3)continue;
+  const code=(cells[1].replace(/<[^>]*>/g,"").match(/\b(\d{6})\b/)||[])[1]||"",name=cells[2].replace(/<[^>]*>/g,"").replace(/&nbsp;/g," ").trim();if(code&&name)out.set(code,{code,name})
+ }return [...out.values()];
+}
+async function getThsMembers(board){
+ let html=await fetchThsText("https://q.10jqka.com.cn/gn/detail/field/199112/order/desc/page/1/ajax/1/code/"+board.code),members=parseThsMembers(html);
+ if(!members.length){html=await fetchThsText("https://q.10jqka.com.cn/gn/detail/code/"+board.code+"/");members=parseThsMembers(html)}
+ if(!members.length)throw new Error("同花顺成分股页面未解析到股票");return {members,total:members.length,fetched:members.length,truncated:false};
+}
+
 async function getBoards(){
  if(boardsCache&&Date.now()-boardsCacheAt<10*60*1000)return boardsCache;
  if(boardsPromise)return boardsPromise;
@@ -37,11 +68,13 @@ async function getBoards(){
     boardsCache=list;boardsCacheAt=Date.now();return list;
    }catch(e){errors.push(host+" "+(e?.message||"请求失败"))}
   }
-  throw new Error("概念板块列表获取失败；备用域名均未成功："+errors.join("；"));
+  try{const thsBoards=await getThsBoards();if(thsBoards.length>=30){boardsCache=thsBoards;boardsCacheAt=Date.now();return thsBoards}}catch(e){errors.push(e.message)}
+  throw new Error("概念板块列表获取失败；东方财富与同花顺备用源均未成功："+errors.join("；"));
  })();
  try{return await boardsPromise}finally{boardsPromise=null}
 }
 async function getMembers(board){
+ if(board.provider==="ths")return await getThsMembers(board);
  const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"b:"+board.code+" f:!50",fields:"f12,f14"});
  let last="";
  for(const host of memberHosts){try{const j=await fetchJson(host+"?"+p);const rows=j?.data?.diff;if(Array.isArray(rows)){const total=Number(j?.data?.total)||rows.length;let all=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));let pageError="";if(total>rows.length&&total<=1000){try{const p2=new URLSearchParams(p);p2.set("pn","2");const j2=await fetchJson(host+"?"+p2);if(Array.isArray(j2?.data?.diff))all.push(...j2.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")})));}catch(e){pageError=e.message}}return {members:all,total,fetched:all.length,truncated:total>all.length,pageError}}last=host+" 返回结构不符"}catch(e){last=host+" "+e.message}}
