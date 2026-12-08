@@ -36,7 +36,7 @@ export async function onRequestPost({request,env}){
   if(requestFailed)result.themes.error=requestError;
  }catch(e){
   if(themes.length){themeScanMeta={...(themeScanMeta||{}),done:false,scannedAll:false};result.themes={ok:true,partial:true,error:e.message,...themeScanMeta,data:{themes}}}
-  else{result.themes={ok:false,error:e.message,data:null};themeScanMeta=null}
+  else{themeScanMeta={totalBoards:null,processed:0,failedBoards:null,incompleteBoards:null,done:false,scannedAll:false,stage:"board_list",error:e.message};result.themes={ok:false,error:e.message,...themeScanMeta,data:null}}
  }
  const newsData=result.news.data,newsStatus=!result.news.ok||!newsData?"failed":Number(newsData.availableSources)===0?"failed":Number(newsData.availableSources)<Number(newsData.totalSources)?"partial":"ok";
  const themeMeta=result.themes?.ok?themeScanMeta:null;
