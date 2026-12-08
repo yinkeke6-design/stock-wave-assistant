@@ -9,8 +9,11 @@ export async function onRequestPost({request,env}){
  const result=Object.fromEntries(settled),lu=result.limitup.data;
  if(!lu)return json({ok:false,error:"涨停池数据不可用，停止生成自动报告",statuses:Object.fromEntries(settled.map(([k,v])=>[k,v.ok? "ok":"failed"]))},502);
  let themes=[];
- try{const codes=(lu.items||[]).map(x=>x.code).filter(Boolean).join(",");if(codes){const t=await getJson(base+"/api/themes?offset=0&limit=15&codes="+encodeURIComponent(codes));themes=t.themes||[];result.themes={ok:true,partial:!t.done,totalBoards:t.totalBoards||0,processed:t.processed||0,done:!!t.done,data:t}}}catch(e){result.themes={ok:false,error:e.message,data:null}}
- const payload={date:lu.date,news:result.news.data,policy:result.policy.data,limitup:lu,themes,lhb:result.lhb.data,flow:result.flow.data,scan:result.scan.data,statuses:Object.fromEntries([...settled.map(([k,v])=>[k,v.ok?"ok":"failed"]),["themes",!result.themes?.ok?"failed":result.themes.done?"ok":"partial"]])};
+ try{const codes=(lu.items||[]).map(x=>x.code).filter(Boolean).join(",");if(codes){const t=await getJson(base+"/api/themes?offset=0&limit=15&codes="+encodeURIComponent(codes));themes=t.themes||[];result.themes={ok:true,partial:!t.done,totalBoards:t.totalBoards||0,processed:t.processed||0,failedBoards:t.failedBoards||0,incompleteBoards:t.incompleteBoards||0,done:!!t.done,data:t}}}catch(e){result.themes={ok:false,error:e.message,data:null}}
+ const newsData=result.news.data,newsStatus=!result.news.ok||!newsData?"failed":Number(newsData.availableSources)===0?"failed":Number(newsData.availableSources)<Number(newsData.totalSources)?"partial":"ok";
+ const themeMeta=result.themes?.ok?{totalBoards:result.themes.totalBoards,processed:result.themes.processed,failedBoards:result.themes.failedBoards,incompleteBoards:result.themes.incompleteBoards,done:result.themes.done}:null;
+ const statuses=Object.fromEntries(settled.map(([k,v])=>[k,v.ok?"ok":"failed"]));statuses.news=newsStatus;statuses.limitup=lu.warnings?.length?"partial":statuses.limitup;statuses.lhb=result.lhb.ok&&result.lhb.data?.warnings?.length?"partial":statuses.lhb;statuses.themes=!result.themes?.ok?"failed":result.themes.done?"ok":"partial";
+ const payload={date:lu.date,news:newsData,policy:result.policy.data,limitup:lu,themes,themeMeta,lhb:result.lhb.data,flow:result.flow.data,scan:result.scan.data,statuses};
  let report;
  try{const r=await fetch(base+"/api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});report=await r.json();if(!r.ok||!report.ok)throw new Error(report.error||"报告生成失败")}catch(e){return json({ok:false,error:"报告生成失败："+e.message},502)}
  const message="【A股波段助手·每日研判】\n"+(lu.date||"交易日未确认")+"\n\n"+report.report;
