@@ -1,18 +1,23 @@
 const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36","Referer":"https://quote.eastmoney.com/center/boardlist.html","Accept":"application/json,text/plain,*/*"};
 const boardHosts=["https://79.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const memberHosts=["https://29.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
-const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
+const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});\nlet boardsCache=null,boardsCacheAt=0,boardsPromise=null;
 async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(6000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
 async function getBoards(){
- const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
- let last="";
- for(const host of boardHosts){try{const j=await fetchJson(host+"?"+p);const rows=j?.data?.diff;if(Array.isArray(rows)&&rows.length)return rows.map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);last=host+" 返回空列表"}catch(e){last=host+" "+e.message}}
- throw new Error("概念板块列表获取失败："+last);
+ if(boardsCache&&Date.now()-boardsCacheAt<10*60*1000)return boardsCache;
+ if(boardsPromise)return boardsPromise;
+ boardsPromise=(async()=>{
+  const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
+  let last="";
+  for(const host of boardHosts){try{const j=await fetchJson(host+"?"+p);const rows=j?.data?.diff;if(Array.isArray(rows)&&rows.length){const list=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);boardsCache=list;boardsCacheAt=Date.now();return list}last=host+" 返回空列表"}catch(e){last=host+" "+e.message}}
+  throw new Error("概念板块列表获取失败："+last);
+ })();
+ try{return await boardsPromise}finally{boardsPromise=null}
 }
 async function getMembers(board){
  const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"b:"+board.code+" f:!50",fields:"f12,f14"});
  let last="";
- for(const host of memberHosts){try{const j=await fetchJson(host+"?"+p);const rows=j?.data?.diff;if(Array.isArray(rows))return rows.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));last=host+" 返回结构不符"}catch(e){last=host+" "+e.message}}
+ for(const host of memberHosts){try{const j=await fetchJson(host+"?"+p);const rows=j?.data?.diff;if(Array.isArray(rows)){const total=Number(j?.data?.total)||rows.length;let all=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));if(total>rows.length&&total<=1000){const p2=new URLSearchParams(p);p2.set("pn","2");const j2=await fetchJson(host+"?"+p2);if(Array.isArray(j2?.data?.diff))all.push(...j2.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")})));}return {members:all,total,fetched:all.length,truncated:total>all.length}}last=host+" 返回结构不符"}catch(e){last=host+" "+e.message}}
  throw new Error(board.code+" "+last);
 }
 async function mapLimit(items,limit,fn){const out=new Array(items.length);let cursor=0;const workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i])}catch(e){out[i]={error:e.message}}}});await Promise.all(workers);return out}
@@ -23,7 +28,7 @@ export async function onRequestGet({request}){
  try{
   const boards=await getBoards(),slice=boards.slice(offset,offset+limit);
   const results=await mapLimit(slice,8,async board=>{const members=await getMembers(board);const matched=members.filter(x=>codes.includes(x.code));return {...board,limitUpCount:matched.length,limitUpStocks:matched}});
-  const failed=results.filter(x=>x?.error).length,themes=results.filter(x=>x&&!x.error&&x.limitUpCount>0).sort((a,b)=>b.limitUpCount-a.limitUpCount||b.change-a.change);
-  return json({ok:true,source:"东方财富概念板块成分股与当日真实涨停池交叉统计",totalBoards:boards.length,offset,processed:slice.length,nextOffset:offset+slice.length<boards.length?offset+slice.length:null,done:offset+slice.length>=boards.length,failedBoards:failed,scannedBoards:slice.length,themes,note:"涨停家数来自当日涨停池代码与概念板块成分股代码交集；同一只股票可同时计入多个概念。只统计已成功扫描的概念板块。"});
+  const failed=results.filter(x=>x?.error).length,incomplete=results.filter(x=>x?.truncated).length,themes=results.filter(x=>x&&!x.error&&x.limitUpCount>0).sort((a,b)=>b.limitUpCount-a.limitUpCount||b.change-a.change);
+  return json({ok:true,source:"东方财富概念板块成分股与当日真实涨停池交叉统计",totalBoards:boards.length,offset,processed:slice.length,nextOffset:offset+slice.length<boards.length?offset+slice.length:null,done:offset+slice.length>=boards.length,failedBoards:failed,incompleteBoards:incomplete,scannedBoards:slice.length,themes,note:"涨停家数来自当日涨停池代码与概念板块成分股代码交集；同一只股票可同时计入多个概念。只统计已成功扫描的概念板块。"});
  }catch(e){return json({ok:false,error:e.message,offset,processed:0,themes:[]},502)}
 }
