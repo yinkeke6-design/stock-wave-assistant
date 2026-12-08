@@ -14,7 +14,6 @@ async function pool(kind,date){
  if(!j||!j.data)throw new Error(endpoint+" 未返回 data");
  return{total:Number(j.data.tc)||0,items:Array.isArray(j.data.pool)?j.data.pool:[]};
 }
-function normalize(x){return{code:String(x.c||""),name:String(x.n||""),industry:String(x.hybk||"未提供行业"),boards:Number(x.lbc)||1,change:Number(x.zdp)/100||0,price:Number(x.p)/1000||0,firstSeal:x.fbt?String(x.fbt):"",lastSeal:x.lbt?String(x.lbt):"",sealAmount:Number(x.fund)||0,turnover:Number(x.amount)||0,turnoverRate:Number(x换手)||0}}
 export async function onRequestGet(){
  const today=cnDate();let date=today,zt,dt,zb,lastError="";
  for(let i=0;i<=8;i++){
