@@ -1,6 +1,7 @@
 const SOURCES=[
  {id:"sina",name:"新浪财经",url:"https://rss.sina.com.cn/roll/finance/hot_roll.xml",kind:"rss"},
  {id:"cctv",name:"央视财经",url:"https://finance.cctv.com/",kind:"html"},
+ {id:"cctv_xwlb",name:"央视新闻联播",url:"https://tv.cctv.com/lm/xwlb/",kind:"html"},
  {id:"ths",name:"同花顺",url:"https://news.10jqka.com.cn/",kind:"html"},
  {id:"dzh",name:"大智慧",url:"https://www.gw.com.cn/",kind:"html"},
  {id:"eastmoney",name:"东方财富",url:"https://finance.eastmoney.com/",kind:"html"},
@@ -25,5 +26,5 @@ export async function onRequestGet(){
  const seen=new Set(),items=[];for(const x of fresh){const key=x.title.replace(/[\s\p{P}]/gu,"");if(seen.has(key))continue;seen.add(key);items.push(x)}
  items.sort((a,b)=>(b.publishedAt||"").localeCompare(a.publishedAt||""));
  const okCount=settled.filter(x=>x.ok).length;
- return Response.json({ok:true,items:items.slice(0,60),sources:settled.map(({source,ok,count,error})=>({source,ok,count,error:error||""})),updatedAt:new Date().toISOString(),note:"已过滤推广、导航和非文章链接；优先保留近8天新闻。时间未显示的条目无法判断新旧，已单独标注，需打开原文核对。此接口只采集公开页面可见标题，不代表完整栏目；网站反爬或改版会导致单站失败。",availableSources:okCount,totalSources:SOURCES.length},{headers:{"cache-control":"no-store, no-cache, must-revalidate"}});
+ return Response.json({ok:true,items:items.slice(0,60),sources:settled.map(({source,ok,count,error})=>({source,ok,count,error:error||""})),updatedAt:new Date().toISOString(),note:"已过滤推广、导航和非文章链接；晚间版应在北京时间20:00后刷新，并纳入央视新闻联播公开报道与晚间公告。优先保留近8天新闻；只有日期而无时分的条目不补造发布时间。此接口只采集公开页面可见标题，不代表完整栏目；网站反爬或改版会导致单站失败。",availableSources:okCount,totalSources:SOURCES.length},{headers:{"cache-control":"no-store, no-cache, must-revalidate"}});
 }
