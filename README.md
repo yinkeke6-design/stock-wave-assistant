@@ -16,7 +16,7 @@ Cloudflare Pages 项目根目录为本目录，Framework preset None，Build com
 - `/api/status`：只返回AI、Telegram与自动日报密钥是否配置，不泄露密钥；首页可点击“检查AI/推送配置”。
 - `/api/flow`：行情平台主力资金统计；不等于机构席位净买入。
 - `/api/news`、`/api/policy`：公开新闻与政策线索。
-- `/api/daily`：受密钥保护的自动日报入口；POST时读取各业务接口、生成研判并尝试发送Telegram。外部定时器请求此地址即可触发，不依赖GitHub Actions定时。
+- `/api/daily`：受密钥保护的自动日报入口；POST时读取各业务接口，按每批15个概念板块持续翻页扫描全部概念，汇总失败板块和成分股分页不完整情况，再生成研判并尝试发送Telegram。外部定时器请求此地址即可触发，不依赖GitHub Actions定时；若扫描中途失败，会保留已取得的部分题材并标记为不完整。
 
 ## Cloudflare Pages 环境变量
 在 Pages 项目 Settings → Variables and Secrets 的 Production 环境设置：
@@ -25,7 +25,7 @@ Cloudflare Pages 项目根目录为本目录，Framework preset None，Build com
 - `AI_API_KEY`、`AI_MODEL`：可选；配置后 `/api/report` 和自动日报启用AI分析。不配置则输出规则版报告。
 - `AI_CHAT_COMPLETIONS_URL`：可选，默认 `https://api.openai.com/v1/chat/completions`，可填兼容服务的完整Chat Completions地址。
 
-自动日报请求示例：`POST https://你的Pages域名/api/daily`，请求头 `x-push-secret: 你的PUSH_SECRET`。请使用外部定时器设置北京时间收盘后运行；不要把密钥写入网页代码或公开仓库。未配置Telegram时只生成报告，不会声称推送成功。
+自动日报请求示例：`POST https://你的Pages域名/api/daily`，请求头 `x-push-secret: 你的PUSH_SECRET`。请使用外部定时器设置北京时间收盘后运行；不要把密钥写入网页代码或公开仓库。未配置Telegram时只生成报告，不会声称推送成功。自动日报会遍历概念板块分页；概念列表或成分股接口失败时保留已取得数据并明确标记，不将部分结果说成完整排名。
 
 ## 数据口径与未完成项
 - 涨停/跌停/炸板数量取数据源返回的池总数；明细受接口分页上限影响。
