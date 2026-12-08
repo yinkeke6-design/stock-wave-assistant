@@ -11,25 +11,31 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 BASE = "https://push2.eastmoney.com/api/qt/clist/get"
+BASE_FALLBACKS = [
+    "https://push2.eastmoney.com/api/qt/clist/get",
+    "https://push2delay.eastmoney.com/api/qt/clist/get",
+]
 KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
     "Referer": "https://quote.eastmoney.com/",
 }
 
-def fetch_json(url, params, attempts=4):
-    request_url = url + "?" + urlencode(params)
+def fetch_json(url, params, attempts=6):
     last_error = None
+    hosts = BASE_FALLBACKS if url == BASE else [url]
     for attempt in range(attempts):
+        host = hosts[attempt % len(hosts)]
+        request_url = host + "?" + urlencode(params)
         try:
             request = Request(request_url, headers=HEADERS)
-            with urlopen(request, timeout=30) as response:
+            with urlopen(request, timeout=20) as response:
                 return json.loads(response.read().decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, socket.timeout) as exc:
             last_error = exc
             if attempt + 1 < attempts:
-                time.sleep(2 ** attempt)
-    raise RuntimeError(f"request failed after {attempts} attempts: {last_error}")
+                time.sleep(min(2 ** attempt, 12))
+    raise RuntimeError(f"request failed after {attempts} attempts across {len(hosts)} hosts: {last_error}")
 
 def rows_from(payload):
     data = payload.get("data") or {}
