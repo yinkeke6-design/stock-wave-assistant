@@ -1,0 +1,47 @@
+const json=(data,status=200)=>Response.json(data,{status,headers:{"cache-control":"no-store"}});
+const trim=(v,n=500)=>String(v??"").replace(/\s+/g," ").trim().slice(0,n);
+function compact(data){
+ const d=data&&typeof data==="object"?data:{};
+ return {
+  date:trim(d.date||d.limitup?.date||"",30),
+  news:(Array.isArray(d.news?.items)?d.news.items:[]).slice(0,12).map(x=>({title:trim(x.title,180),source:trim(x.source,40),publishedAt:trim(x.publishedAt,40)})),
+  policy:(Array.isArray(d.policy?.items)?d.policy.items:[]).slice(0,8).map(x=>({title:trim(x.title,180),date:trim(x.date,30),themes:(x.themes||[]).slice(0,5).map(t=>trim(t.theme||t,50)),tools:(x.tools||[]).slice(0,5)})),
+  limitup:{date:trim(d.limitup?.date,30),totalLimit:Number(d.limitup?.totalLimit)||0,totalDown:Number(d.limitup?.totalDown)||0,totalBroken:Number(d.limitup?.totalBroken)||0,sealRate:d.limitup?.sealRate??null,maxBoards:Number(d.limitup?.maxBoards)||0,ladder:(d.limitup?.ladder||[]).slice(0,15).map(x=>({name:trim(x.name,30),code:trim(x.code,10),boards:Number(x.boards)||0,industry:trim(x.industry,40)}))},
+  themes:(Array.isArray(d.themes)?d.themes:[]).slice(0,15).map(x=>({name:trim(x.name,50),limitUpCount:Number(x.limitUpCount)||0,stocks:(x.limitUpStocks||[]).slice(0,8).map(y=>trim(y.name,30))})),
+  lhb:{date:trim(d.lhb?.date,30),items:(d.lhb?.items||[]).slice(0,10).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:Number(x.net)||0,reason:trim(x.reason,120)})),institutions:(d.lhb?.institutions||[]).slice(0,8).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:Number(x.net)||0,buyTimes:Number(x.buyTimes)||0,sellTimes:Number(x.sellTimes)||0})),warnings:(d.lhb?.warnings||[]).slice(0,8).map(x=>trim(x,180))},
+  flow:(d.flow?.stocks||[]).slice(0,8).map(x=>({name:trim(x.name,30),net5:Number(x.net5)||0,netToday:Number(x.netToday)||0})),
+  scan:{date:trim(d.scan?.date,30),scanned:Number(d.scan?.scanned)||0,qualified:Number(d.scan?.qualified)||0,items:(d.scan?.items||[]).slice(0,12).map(x=>({name:trim(x.name,30),code:trim(x.code,10),score:Number(x.score)||0,stage:trim(x.stage,30),price:Number(x.price)||0,change:Number(x.change)||0,reason:trim(x.reason,180)}))},
+  statuses:d.statuses||{}
+ };
+}
+function fallback(d){
+ const lines=["A股每日综合研判（规则版）", "交易日："+(d.limitup.date||d.date||"未确认"),"","一、市场情绪","涨停 "+d.limitup.totalLimit+" 只；跌停 "+d.limitup.totalDown+" 只；炸板 "+d.limitup.totalBroken+" 只；封板率 "+(d.limitup.sealRate==null?"未提供":d.limitup.sealRate+"%")+"；最高连板 "+d.limitup.maxBoards+" 板。","", "二、连板梯队"];
+ lines.push(...(d.limitup.ladder.length?d.limitup.ladder.slice(0,8).map(x=>x.name+"（"+x.code+"）"+x.boards+"板 · "+x.industry):["没有取得有效连板梯队"]));
+ lines.push("","三、真实涨停题材映射（当前传入范围）");
+ lines.push(...(d.themes.length?d.themes.slice(0,8).map(x=>x.name+"："+x.limitUpCount+"只涨停 · "+x.stocks.join("、")):["没有取得概念映射结果"]));
+ lines.push("","四、政策与新闻线索");
+ lines.push(...(d.policy.length?d.policy.slice(0,5).map(x=>"政策："+x.title+"（"+x.themes.join("、")+"）"):["没有取得可核实政策正文"]));
+ lines.push(...(d.news.length?d.news.slice(0,5).map(x=>"新闻："+x.title+"（"+x.source+"）"):["没有取得可核实新闻"]));
+ lines.push("","五、龙虎榜与资金");
+ lines.push(...(d.lhb.items.length?d.lhb.items.slice(0,5).map(x=>x.name+"（"+x.code+"）龙虎榜净额 "+(x.net/1e8).toFixed(2)+"亿元"):["没有取得个股龙虎榜记录"]));
+ lines.push(...(d.lhb.warnings.length?d.lhb.warnings.map(x=>"数据提醒："+x):[]));
+ lines.push("","六、箱体候选");
+ lines.push(...(d.scan.items.length?d.scan.items.slice(0,6).map(x=>x.name+"（"+x.code+"）"+x.stage+"，评分 "+x.score+"，参考价 "+x.price+"；"+x.reason):["没有取得合格箱体候选"]));
+ lines.push("","七、次日观察原则","优先观察真实涨停家数扩散、连板梯队晋级与政策催化是否持续；箱体候选等待量价确认，不因单日异动追高。若高标断板、题材涨停扩散收缩或放量跌破箱体边界，相关观察逻辑失效。","", "数据边界：本报告是规则汇总，不是AI结论。概念仅限本次传入的板块批次；主力资金不等于机构专用席位；龙虎榜数据不代表全部市场资金。缺失项不作推断。");
+ return lines.join("\n");
+}
+export async function onRequestPost({request,env}){
+ try{
+  const input=await request.json(),d=compact(input);
+  if(!d.date&&!d.limitup.date)return json({ok:false,error:"缺少交易日期与行情数据"},400);
+  const ruleReport=fallback(d);
+  if(!env.AI_API_KEY||!env.AI_MODEL)return json({ok:true,mode:"rules",report:ruleReport,data:d,note:"未配置AI_API_KEY或AI_MODEL，已生成基于真实字段的规则版报告。"});
+  const endpoint=env.AI_CHAT_COMPLETIONS_URL||"https://api.openai.com/v1/chat/completions";
+  const prompt="你是严谨的A股研究助理。请仅根据给定JSON撰写中文收盘/盘中研判，结构为：市场情绪、政策新闻主线、真实涨停题材（明确这是当前已扫描批次）、连板梯队、龙虎榜机构与营业部（区分个股榜/机构席位/营业部）、箱体候选、次日观察计划、数据缺口。不得编造数据、价格、新闻含义或因果关系；净流入金额单位为元；主力资金不等于机构专用席位；机构调研不等于买入；不提供确定性买卖指令。对失败、空数据、部分数据明确说明。若数据冲突，优先指出冲突，不自行修正。最后注明研究用途、不构成投资建议。";
+  const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":"Bearer "+env.AI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({model:env.AI_MODEL,temperature:0.2,max_tokens:1800,messages:[{role:"system",content:prompt},{role:"user",content:JSON.stringify(d)}]}),signal:AbortSignal.timeout(25000)});
+  const raw=await response.text();if(!response.ok)throw new Error("AI服务 HTTP "+response.status+"："+raw.slice(0,300));
+  const result=JSON.parse(raw),text=result?.choices?.[0]?.message?.content;
+  if(!text)throw new Error("AI服务未返回有效文本");
+  return json({ok:true,mode:"ai",report:String(text).slice(0,14000),data:d,model:env.AI_MODEL});
+ }catch(e){return json({ok:false,error:"生成研判报告失败："+(e?.message||"未知错误")},502)}
+}
