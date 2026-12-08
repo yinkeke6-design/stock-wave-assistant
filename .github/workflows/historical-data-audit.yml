@@ -52,7 +52,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile research scripts
-        if: inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0
+        if: matrix.shard == 0
         run: |
           python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py
           python scripts/test_merge_baostock_shards.py
