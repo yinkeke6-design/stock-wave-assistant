@@ -1,62 +1,13 @@
-const $=id=>document.getElementById(id);
-const fmt=n=>Number(n||0).toLocaleString("zh-CN",{maximumFractionDigits:2});
-let latest=[];
-function getWatch(){try{return JSON.parse(localStorage.getItem("wave_watch")||"[]")}catch{return[]}}
-function setWatch(a){localStorage.setItem("wave_watch",JSON.stringify(a));renderWatch()}
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function loadSurvey(){
- const box=$("surveyList");if(!box)return;
- try{
-  const r=await fetch("/api/survey"),j=await r.json();
-  if(!r.ok||!j.ok)throw new Error(j.error||"机构调研数据暂不可用");
-  $("surveyStatus").textContent=j.month+" · "+j.records+"条调研记录";
-  box.innerHTML=(j.items||[]).length?j.items.map((s,i)=>'<article class="stock"><div class="stock-top"><div><span class="stock-name">'+(i+1)+'. '+esc(s.name)+'</span><span class="code">'+esc(s.code)+'</span></div><div class="price">'+fmt(s.orgCount)+'家</div></div><div class="reason">本月调研 '+s.surveyCount+' 次 · 最近调研 '+esc(s.lastDate||"—")+'</div></article>').join(""):'<div class="empty">本月暂无可核实的机构调研记录。</div>';
- }catch(e){$("surveyStatus").textContent="暂不可用";box.innerHTML='<div class="error">'+esc(e.message)+'。请稍后重试。</div>'}
-}
-async function loadNews(){
- const box=$("newsList");if(!box)return;
- try{
-  const r=await fetch("/api/news?t="+Date.now(),{cache:"no-store"}),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"每日要闻暂不可用");
-  $("newsStatus").textContent=(j.availableSources||0)+"/"+(j.totalSources||7)+"个来源可读取 · "+new Date(j.updatedAt).toLocaleString("zh-CN",{hour12:false});
-  $("newsSources").innerHTML=(j.sources||[]).map(s=>'<span class="tag">'+esc(s.source)+'：'+(s.ok?"已读取 "+s.count+"条":"暂不可用")+'</span>').join("");
-  $("newsNote").textContent=j.note||"";
-  box.innerHTML=(j.items||[]).length?j.items.map(x=>'<article class="stock"><div class="stock-name">'+esc(x.title)+'</div><div class="reason">'+esc(x.source)+' · '+(x.publishedAt?esc(new Date(x.publishedAt).toLocaleString("zh-CN",{hour12:false})):"发布时间未显示")+'</div><div class="stock-actions"><a class="small" href="'+esc(x.url)+'" target="_blank" rel="noopener">查看原文</a></div></article>').join(""):'<div class="empty">暂未取得可核验的财经要闻。请查看各来源状态，不用旧闻填充。</div>';
- }catch(e){$("newsStatus").textContent="暂不可用";box.innerHTML='<div class="error">'+esc(e.message)+'</div>'}
-}
-async function loadPolicy(){
- const box=$("policyList");if(!box)return;box.innerHTML='<div class="empty">正在读取国务院政策原文…</div>';
- try{
-  const r=await fetch("/api/policy"),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"政策来源暂不可用");
-  $("policyStatus").textContent="原文分析："+(j.items||[]).length+"条";
-  box.innerHTML=(j.items||[]).length?j.items.map(p=>{
-   const themes=(p.themes||[]).map(t=>'<span class="tag">'+esc(t.theme)+'：'+esc((t.keywords||[]).join("、"))+'</span>').join("");
-   const tools=(p.tools||[]).map(t=>'<span class="tag">'+esc(t)+'</span>').join("");
-   const safeUrl=/^https:\/\/[^/]*gov\.cn\//.test(String(p.url||""))?p.url:"#";
-   return '<article class="stock"><div class="stock-name">'+esc(p.title)+'</div><div class="tags">'+(themes||'<span class="tag">正文未匹配重点行业</span>')+'</div><div class="reason">'+esc(p.date||"日期以原文为准")+' · '+esc(p.policyType||"政策线索")+' · '+esc(p.source||"国务院")+'</div>'+(tools?'<div class="tags">'+tools+'</div>':"")+'<div class="reason">'+esc(p.summary||"")+'</div><div class="stock-actions"><a class="small" href="'+esc(safeUrl)+'" target="_blank" rel="noopener">查看政策原文</a></div></article>';
-  }).join(""):'<div class="empty">暂无可核实的政策正文，不用新闻标题凑数。</div>';
- }catch(e){$("policyStatus").textContent="政策原文暂不可用";box.innerHTML='<div class="error">'+esc(e.message)+'。不会用虚构政策填充结果。</div>'}
-}
-function renderCard(s,watch=false){const pct=Number(s.change||0),cls=pct>=0?"up":"down";return '<article class="stock"><div class="stock-top"><div><span class="stock-name">'+esc(s.name)+'</span><span class="code">'+esc(s.code)+'</span></div><div class="price">'+fmt(s.price)+' <span class="'+cls+'">'+(pct>=0?"+":"")+pct.toFixed(2)+'%</span></div></div><div class="tags"><span class="tag">'+esc(s.stage||"自选股")+'</span><span class="tag">评分 '+(s.score??"—")+'</span><span class="tag">横盘 '+(s.boxDays||"—")+'日</span><span class="tag">箱顶 '+fmt(s.boxHigh)+'</span><span class="tag">箱底 '+fmt(s.boxLow)+'</span><span class="tag">近5/20日均量 '+fmt(s.volumeRatio)+'</span><span class="tag">振幅收敛比 '+fmt(s.contraction)+'</span></div><div class="reason">所属板块：'+esc(s.board||"—")+' · 箱体宽度：'+(s.boxWidth??"—")+'%<br>'+esc(s.reason||"加入自选，等待进一步观察。")+'</div><div class="stock-actions"><button class="small" onclick="toggleWatch(\''+esc(s.code)+'\')">'+(watch?"移出自选":"加入自选")+'</button></div></article>'}
-function renderWatch(){const w=getWatch();$("watchlist").innerHTML=w.length?w.map(s=>renderCard(s,true)).join(""):'<div class="empty">暂时没有自选股。</div>'}
-window.toggleWatch=code=>{let w=getWatch();if(w.some(x=>x.code===code))w=w.filter(x=>x.code!==code);else{const s=latest.find(x=>x.code===code);if(s)w.unshift(s)}setWatch(w)};
-
-const money=n=>{const v=Number(n);if(!Number.isFinite(v))return "暂无";const a=Math.abs(v)/1e8;return (v>0?"+":v<0?"−":"")+a.toFixed(2)+"亿"};
-async function loadFlow(){
- try{
-  const r=await fetch("/api/flow"),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"资金接口暂不可用");
-  $("flowBoardStatus").textContent="数据源："+(j.source||"公开行情");
-  $("flowBoards").innerHTML=(j.boards||[]).length?j.boards.map((x,i)=>'<article class="stock"><div class="stock-top"><div><span class="stock-name">'+(i+1)+'. '+esc(x.name)+'</span></div><div class="price '+(x.netToday>=0?"up":"down")+'">'+money(x.netToday)+'</div></div><div class="reason">板块当日主力净流入估算 · 涨跌幅 '+(Number(x.change)||0).toFixed(2)+'%</div></article>').join(""):'<div class="empty">接口未返回可用的板块资金字段。</div>';
-  $("flowStockStatus").textContent="数据源："+(j.source||"公开行情");
-  $("flowStocks").innerHTML=(j.stocks||[]).length?j.stocks.map((x,i)=>'<article class="stock"><div class="stock-top"><div><span class="stock-name">'+(i+1)+'. '+esc(x.name)+'</span><span class="code">'+esc(x.code)+'</span></div><div class="price '+(x.net5>=0?"up":"down")+'">'+money(x.net5)+'</div></div><div class="reason">五日主力净流入估算 · 今日涨跌 '+(Number(x.change)||0).toFixed(2)+'%</div></article>').join(""):'<div class="empty">数据源暂未提供可识别的五日主力净流入字段，不用当日数据冒充五日数据。</div>';
- }catch(e){$("flowBoardStatus").textContent="暂不可用";$("flowStockStatus").textContent="暂不可用";$("flowBoards").innerHTML='<div class="error">'+esc(e.message)+'</div>';$("flowStocks").innerHTML='<div class="empty">资金数据暂不可用。</div>'}
-}
-async function loadLhb(){
- try{
-  const r=await fetch("/api/lhb"),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"龙虎榜数据暂不可用");
-  $("lhbStatus").textContent=(j.date||"当日")+" · "+(j.items||[]).length+"只";
-  $("lhbList").innerHTML=(j.items||[]).length?j.items.map((x,i)=>'<article class="stock"><div class="stock-top"><div><span class="stock-name">'+(i+1)+'. '+esc(x.name)+'</span><span class="code">'+esc(x.code)+'</span></div><div class="price '+(x.net>=0?"up":"down")+'">'+money(x.net)+'</div></div><div class="reason">涨跌幅 '+Number(x.change||0).toFixed(2)+'% · '+esc(x.reason||"上榜原因待核实")+'</div></article>').join(""):'<div class="empty">'+esc(j.note||"当日暂无已披露龙虎榜记录。")+'</div>';
- }catch(e){$("lhbStatus").textContent="暂不可用";$("lhbList").innerHTML='<div class="error">'+esc(e.message)+'。如盘中尚未更新，收盘后再试。</div>'}
-}
-
-async function scan(){$("scanBtn").disabled=true;$("scanHint").textContent="正在扫描板块和成分股…";$("results").innerHTML='<div class="empty">正在获取板块行情和成分股日线，可能需要一些时间。</div>';try{const r=await fetch("/api/scan",{signal:AbortSignal.timeout(75000)}),j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"行情接口暂不可用");latest=j.items||[];$("count").textContent=fmt(j.scanned);$("qualified").textContent=fmt(j.qualified);$("date").textContent=j.date||"—";$("marketStatus").textContent="板块扫描完成 · "+(j.date||"日期未知");$("scanHint").textContent=(j.note||"板块联动 + 箱体突破筛选");$("boards").innerHTML=(j.boards||[]).map(b=>'<span class="tag">'+esc(b.name)+' '+(b.change>=0?"+":"")+Number(b.change).toFixed(2)+'% · '+b.count+'只候选</span>').join("")||"暂无板块";const stages=["即将突破观察","刚刚放量突破","突破回踩确认"];$("results").innerHTML=latest.length?stages.map(stage=>{const list=latest.filter(x=>x.stage===stage);return list.length?'<div class="stage"><h3>'+stage+'（'+list.length+'）</h3>'+list.map(s=>renderCard(s)).join("")+'</div>':""}).join(""):'<div class="empty">本次没有符合严格条件的股票，不凑数。</div>'}catch(e){$("results").innerHTML='<div class="error">获取失败：'+esc(e.message)+'<br>公开行情接口可能限流或调整，请稍后重试。</div>';$("marketStatus").textContent="行情获取失败";$("scanHint").textContent="未完成"}finally{$("scanBtn").disabled=false}}
-$("scanBtn").addEventListener("click",scan);$("refreshBtn").addEventListener("click",scan);renderWatch();loadNews();loadPolicy();loadSurvey();loadFlow();loadLhb();
+const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dateText=new Date().toLocaleDateString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",weekday:"long"});
+$("reportDate").textContent=dateText;$("reportDay").textContent=dateText;$("posterDate").textContent=dateText;
+function row(cols){return "<tr>"+cols.map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>"}
+function empty(id,msg,span){$(id).innerHTML='<tr><td colspan="'+span+'" class="empty-cell">'+esc(msg)+'</td></tr>'}
+async function json(url){const r=await fetch(url+"?t="+Date.now(),{cache:"no-store"});const j=await r.json();if(!r.ok||j.ok===false)throw Error(j.error||"数据暂不可用");return j}
+async function news(){try{const j=await json("/api/news");const a=(j.items||[]).slice(0,15);$("newsRows").innerHTML=a.length?a.map(x=>row([x.priority||"待评估",x.title,(x.source||"公开来源")+" · "+(x.publishedAt?new Date(x.publishedAt).toLocaleString("zh-CN"):"时间未显示")])).join(""):'<tr><td colspan="3" class="empty-cell">没有取得可核实的最新要闻</td></tr>';$("newsSource").textContent="资讯来源可用 "+(j.availableSources??0)+"/"+(j.totalSources??"—")+"；"+(j.note||"请点开原文核实。")}catch(e){empty("newsRows",e.message,3);$("newsSource").textContent="新闻接口不可用："+e.message}}
+async function policy(){try{const j=await json("/api/policy");const items=j.items||[];if(items.length){const old=items.map(x=>row(["政策",x.title,(x.date||"日期待核实")+" · "+(x.source||"政策原文")]));$("newsRows").innerHTML=old.join("")+$("newsRows").innerHTML}}catch(e){$("newsSource").textContent+="；政策："+e.message}}
+async function scan(){try{const j=await json("/api/scan");$("mood").textContent="待补情绪数据";$("limitStats").textContent="— / —";$("sealRate").textContent="—";$("failedRate").textContent="—";$("coreRows").innerHTML=(j.items||[]).length?(j.items||[]).slice(0,10).map(x=>row([x.name+" "+x.code,"连板数据缺失",x.board||"题材待核实",x.stage||"形态观察"])).join(""):'<tr><td colspan="4" class="empty-cell">没有符合条件的技术形态候选</td></tr>';$("nextPlan").textContent="技术扫描返回 "+(j.items||[]).length+" 条候选；连板高度与真实主线归属未取得，暂不进入核心池。";$("updateTime").textContent="行情扫描："+(j.date||"日期未知");$("posterDate").textContent=j.date||dateText}catch(e){$("coreRows").innerHTML='<tr><td colspan="4" class="empty-cell">'+esc(e.message)+'</td></tr>'}}
+async function flow(){try{const j=await json("/api/flow");$("flowSource").textContent="行情接口："+(j.source||"公开数据")+"。此处不等同于机构专用席位净买入。";const items=j.stocks||[];if(items.length){$("flowChart").innerHTML=items.slice(0,10).map(x=>{const val=Number(x.net5)||0,max=Math.max(1,...items.map(y=>Math.abs(Number(y.net5)||0)));return '<div class="bar-row"><span class="bar-label">'+esc(x.name)+'</span><div class="bar-track"><div class="bar-fill" style="width:'+Math.max(1,Math.abs(val)/max*100)+'%"></div></div><span class="bar-value">'+(val/1e8).toFixed(2)+'亿</span></div>'}).join("")}else $("flowChart").innerHTML='<div class="notice">接口没有返回五日主力资金数据。</div>'}catch(e){$("flowSource").textContent="资金接口不可用："+e.message}}
+async function lhb(){try{const j=await json("/api/lhb"),items=j.items||[];$("lhbRows").innerHTML=items.length?items.map(x=>row([x.name+" "+x.code,x.seat||"席位明细未提供",x.net==null?"买卖额缺失":x.net,x.reason||"仅披露上榜信息，不能推断交易意图"])).join(""):'<tr><td colspan="4" class="empty-cell">'+esc(j.note||"当日暂无可核实龙虎榜明细")+'</td></tr>'}catch(e){empty("lhbRows",e.message,4)}}
+async function update(){ $("updateBtn").disabled=true;$("updateBtn").textContent="正在更新…";await Promise.allSettled([news(),policy(),scan(),flow(),lhb()]);$("updateTime").textContent+=" · "+new Date().toLocaleTimeString("zh-CN");$("updateBtn").disabled=false;$("updateBtn").textContent="更新今日专刊"}
+$("updateBtn").addEventListener("click",update);$("refreshBtn").addEventListener("click",update);update();
