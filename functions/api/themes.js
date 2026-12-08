@@ -8,9 +8,35 @@ async function getBoards(){
  if(boardsCache&&Date.now()-boardsCacheAt<10*60*1000)return boardsCache;
  if(boardsPromise)return boardsPromise;
  boardsPromise=(async()=>{
-  const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
+  const pageSize=100;
+  const baseParams=new URLSearchParams({pn:"1",pz:String(pageSize),po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
   const errors=[];
-  for(const host of boardHosts){try{const j=await fetchJson(host+"?"+p);let rows=j?.data?.diff;if(Array.isArray(rows)&&rows.length){const total=Number(j?.data?.total)||rows.length;if(total>rows.length&&total<=1000){const p2=new URLSearchParams(p);p2.set("pn","2");const j2=await fetchJson(host+"?"+p2);if(Array.isArray(j2?.data?.diff))rows=rows.concat(j2.data.diff)}if(total>rows.length)throw new Error("概念板块列表分页不完整："+rows.length+"/"+total);const list=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);boardsCache=list;boardsCacheAt=Date.now();return list}errors.push(host+" 返回空列表")}catch(e){errors.push(host+" "+e.message)}}
+  for(const host of boardHosts){
+   try{
+    const first=await fetchJson(host+"?"+baseParams);
+    const firstRows=first?.data?.diff;
+    if(!Array.isArray(firstRows)||!firstRows.length)throw new Error("第一页返回空列表或结构异常");
+    const total=Number(first?.data?.total)||firstRows.length;
+    if(!Number.isFinite(total)||total<firstRows.length||total>2000)throw new Error("板块总数异常："+String(first?.data?.total));
+    const pageCount=Math.ceil(total/pageSize);
+    const rest=await Promise.all(Array.from({length:Math.max(0,pageCount-1)},async(_,i)=>{
+     const p=new URLSearchParams(baseParams);p.set("pn",String(i+2));
+     return await fetchJson(host+"?"+p);
+    }));
+    let rows=firstRows.slice();
+    for(let i=0;i<rest.length;i++){
+     const pageRows=rest[i]?.data?.diff;
+     if(!Array.isArray(pageRows))throw new Error("第"+(i+2)+"页返回结构异常");
+     rows.push(...pageRows);
+    }
+    const unique=new Map();
+    for(const x of rows){const code=String(x?.f12||"");if(code&&!unique.has(code))unique.set(code,x)}
+    if(unique.size<total)throw new Error("概念板块分页不完整："+unique.size+"/"+total);
+    const list=[...unique.values()].map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);
+    if(list.length<total)throw new Error("有效概念板块记录不完整："+list.length+"/"+total);
+    boardsCache=list;boardsCacheAt=Date.now();return list;
+   }catch(e){errors.push(host+" "+(e?.message||"请求失败"))}
+  }
   throw new Error("概念板块列表获取失败；备用域名均未成功："+errors.join("；"));
  })();
  try{return await boardsPromise}finally{boardsPromise=null}
