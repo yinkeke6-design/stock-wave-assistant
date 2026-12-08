@@ -5,7 +5,7 @@ Writes raw (unadjusted) OHLCV and adjustment factors separately.
 This is a collector, not a strategy backtester.
 """
 from __future__ import annotations
-import argparse, csv, gzip, json, sys, time
+import argparse, csv, gzip, json, socket, sys, time
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -55,6 +55,8 @@ def parse_date(value, name):
         raise SystemExit(f"{name} must be YYYY-MM-DD: {value}") from exc
 
 def main():
+    # Prevent a blocked TCP response from leaving an Actions runner hung indefinitely.
+    socket.setdefaulttimeout(30)
     p = argparse.ArgumentParser()
     p.add_argument("--mode", choices=("smoke", "full"), default="smoke")
     p.add_argument("--start-date", default="1990-12-19")
