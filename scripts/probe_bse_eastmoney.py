@@ -62,11 +62,13 @@ def fetch_universe():
     page_size = max(len(rows), 1)
     pages = (total + page_size - 1) // page_size
     errors = []
+    pages_fetched = 1 if rows else 0
     for page in range(2, pages + 1):
         params["pn"] = str(page)
         time.sleep(1.5)
         try:
             _, more = rows_from(get_json(BASE_FALLBACKS, params))
+            pages_fetched += 1
             for item in more:
                 if item.get("f12"):
                     securities[str(item["f12"])] = item
@@ -78,7 +80,7 @@ def fetch_universe():
                   if c.startswith(("4", "8", "9"))}
     return securities, {"filter": params["fs"], "reported_total": total,
                         "unique_rows": len(securities), "pages_expected": pages,
-                        "pages_fetched": min(pages, (len(rows) and 1 or 0) + (page - 1 if 'page' in locals() else 0)),
+                        "pages_fetched": pages_fetched,
                         "page_errors": errors}
 
 def fetch_kline(code, end_date):
