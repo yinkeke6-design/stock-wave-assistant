@@ -1,0 +1,23 @@
+const json=(d,s=200)=>Response.json(d,{status:s,headers:{"cache-control":"no-store"}});
+async function getJson(url){const r=await fetch(url,{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(22000)});if(!r.ok)throw new Error(url+" HTTP "+r.status);const j=await r.json();if(j?.ok===false)throw new Error(j.error||"接口返回失败");return j}
+export async function onRequestPost({request,env}){
+ if(!env.PUSH_SECRET)return json({ok:false,error:"Cloudflare Pages 尚未配置 PUSH_SECRET"},503);
+ if(request.headers.get("x-push-secret")!==env.PUSH_SECRET)return json({ok:false,error:"未授权"},401);
+ const base=new URL(request.url).origin;
+ const names=["news","policy","limitup","lhb","flow","scan"];
+ const settled=await Promise.all(names.map(async name=>{try{return[name,{ok:true,data:await getJson(base+"/api/"+name)}]}catch(e){return[name,{ok:false,error:e.message,data:null}]}}));
+ const result=Object.fromEntries(settled),lu=result.limitup.data;
+ if(!lu)return json({ok:false,error:"涨停池数据不可用，停止生成自动报告",statuses:Object.fromEntries(settled.map(([k,v])=>[k,v.ok? "ok":"failed"]))},502);
+ let themes=[];
+ try{const codes=(lu.items||[]).map(x=>x.code).filter(Boolean).join(",");if(codes){const t=await getJson(base+"/api/themes?offset=0&limit=15&codes="+encodeURIComponent(codes));themes=t.themes||[];result.themes={ok:true,partial:(t.totalBoards||0)>15,totalBoards:t.totalBoards||0,processed:t.processed||0,data:t}}}catch(e){result.themes={ok:false,error:e.message,data:null}}
+ const payload={date:lu.date,news:result.news.data,policy:result.policy.data,limitup:lu,themes,lhb:result.lhb.data,flow:result.flow.data,scan:result.scan.data,statuses:Object.fromEntries([...settled.map(([k,v])=>[k,v.ok?"ok":"failed"]),["themes",result.themes?.ok?"partial_or_ok":"failed"]])};
+ let report;
+ try{const r=await fetch(base+"/api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});report=await r.json();if(!r.ok||!report.ok)throw new Error(report.error||"报告生成失败")}catch(e){return json({ok:false,error:"报告生成失败："+e.message},502)}
+ const message="【A股波段助手·每日研判】\n"+(lu.date||"交易日未确认")+"\n\n"+report.report;
+ if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID)return json({ok:true,report:report.report,mode:report.mode,pushed:false,reason:"未配置 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID；报告已生成但未推送。",statuses:payload.statuses});
+ try{
+  const tg=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text:message.slice(0,3900),disable_web_page_preview:true}),signal:AbortSignal.timeout(12000)});
+  const t=await tg.json();if(!tg.ok||!t.ok)throw new Error(t.description||"Telegram API请求失败");
+  return json({ok:true,report:report.report,mode:report.mode,pushed:true,messageId:t.result?.message_id||null,statuses:payload.statuses});
+ }catch(e){return json({ok:true,report:report.report,mode:report.mode,pushed:false,reason:"Telegram推送失败："+e.message,statuses:payload.statuses})}
+}
