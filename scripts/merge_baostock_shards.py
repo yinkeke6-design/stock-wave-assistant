@@ -125,7 +125,7 @@ def main():
         "first_daily_date": min(first_dates) if first_dates else None,
         "last_daily_date": max(last_dates) if last_dates else None,
         "errors": errors,
-        "quality_status": ("partial_with_errors" if errors else "partial_bse_coverage" if not bse_complete else "collected_no_recorded_errors"),
+        "quality_status": ("partial_with_errors" if errors else "partial_bse_coverage" if not bse_complete or not bool(bse_manifest and bse_manifest.get("historical_delisted_bse_coverage")) else "collected_no_recorded_errors"),
         "bse_current_universe_complete": bse_complete,
         "bse_historical_delisted_coverage": bool(bse_manifest and bse_manifest.get("historical_delisted_bse_coverage")),
         "shards": shard_summaries,
