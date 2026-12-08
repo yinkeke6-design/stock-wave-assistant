@@ -11,8 +11,20 @@ Cloudflare Pages 项目根目录为本目录，Framework preset None，Build com
 - `/api/lhb`：东方财富个股龙虎榜汇总、机构专用席位按个股日统计、活跃营业部日汇总。营业部汇总不等于单只股票的席位买卖明细。
 - `/api/scan`：行情板块成分股的箱体收敛初筛；不等于涨停龙头识别。
 - `/api/changes`：东方财富盘中个股异动（火箭发射、快速反弹、大笔买入、封板/开板、新高等）；显示总数与已返回条数，部分数据不冒充完整。
-- 首页“自选股盯盘提醒”：自选代码保存在当前浏览器本地；页面打开时每分钟检查盘中异动，可申请浏览器通知，同一股票同类事件5分钟冷却。不是后台推送，关闭页面后不会监控。\n- `/api/flow`：行情平台主力资金统计；不等于机构席位净买入。
+- 首页“自选股盯盘提醒”：自选代码保存在当前浏览器本地；页面打开时每分钟检查盘中异动，可申请浏览器通知，同一股票同类事件5分钟冷却。不是后台推送，关闭页面后不会监控。
+- `/api/report`：根据前端传入的新闻、政策、涨停池、题材、龙虎榜、资金和箱体候选生成规则版研判；配置AI环境变量后可调用OpenAI兼容模型。
+- `/api/flow`：行情平台主力资金统计；不等于机构席位净买入。
 - `/api/news`、`/api/policy`：公开新闻与政策线索。
+- `/api/daily`：受密钥保护的自动日报入口；POST时读取各业务接口、生成研判并尝试发送Telegram。外部定时器请求此地址即可触发，不依赖GitHub Actions定时。
+
+## Cloudflare Pages 环境变量
+在 Pages 项目 Settings → Variables and Secrets 的 Production 环境设置：
+- `PUSH_SECRET`：随机生成的长密钥，外部定时器调用 `POST /api/daily` 时放在请求头 `x-push-secret`。
+- `TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`：Telegram Bot Token 与接收消息的 Chat ID。
+- `AI_API_KEY`、`AI_MODEL`：可选；配置后 `/api/report` 和自动日报启用AI分析。不配置则输出规则版报告。
+- `AI_CHAT_COMPLETIONS_URL`：可选，默认 `https://api.openai.com/v1/chat/completions`，可填兼容服务的完整Chat Completions地址。
+
+自动日报请求示例：`POST https://你的Pages域名/api/daily`，请求头 `x-push-secret: 你的PUSH_SECRET`。请使用外部定时器设置北京时间收盘后运行；不要把密钥写入网页代码或公开仓库。未配置Telegram时只生成报告，不会声称推送成功。
 
 ## 数据口径与未完成项
 - 涨停/跌停/炸板数量取数据源返回的池总数；明细受接口分页上限影响。
