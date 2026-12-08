@@ -58,6 +58,9 @@ jobs:
           else
             timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
+      - name: Probe Beijing Stock Exchange coverage
+        if: matrix.shard == 0
+        run: python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
       - name: Upload audit data
         if: always() && (inputs.mode == 'full' || matrix.shard == 0)
         uses: actions/upload-artifact@v4
@@ -65,5 +68,5 @@ jobs:
           name: baostock-audit-shard-${{ matrix.shard }}
           path: baostock-output/
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 90
           compression-level: 0
