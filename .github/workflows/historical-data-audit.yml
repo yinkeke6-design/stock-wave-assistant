@@ -70,3 +70,29 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
           compression-level: 0
+
+  assemble:
+    if: inputs.mode == 'full'
+    needs: collect
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download all collection shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: baostock-audit-shard-*
+          path: artifact-input
+          merge-multiple: false
+      - name: Merge and validate shards
+        run: python scripts/merge_baostock_shards.py --input artifact-input --output merged-dataset --expected-shards 20
+      - name: Upload merged historical dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: baostock-full-dataset
+          path: merged-dataset/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
