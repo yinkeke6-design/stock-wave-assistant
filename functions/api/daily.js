@@ -9,8 +9,8 @@ export async function onRequestPost({request,env}){
  const result=Object.fromEntries(settled),lu=result.limitup.data;
  if(!lu)return json({ok:false,error:"涨停池数据不可用，停止生成自动报告",statuses:Object.fromEntries(settled.map(([k,v])=>[k,v.ok? "ok":"failed"]))},502);
  let themes=[];
- try{const codes=(lu.items||[]).map(x=>x.code).filter(Boolean).join(",");if(codes){const t=await getJson(base+"/api/themes?offset=0&limit=15&codes="+encodeURIComponent(codes));themes=t.themes||[];result.themes={ok:true,partial:(t.totalBoards||0)>15,totalBoards:t.totalBoards||0,processed:t.processed||0,data:t}}}catch(e){result.themes={ok:false,error:e.message,data:null}}
- const payload={date:lu.date,news:result.news.data,policy:result.policy.data,limitup:lu,themes,lhb:result.lhb.data,flow:result.flow.data,scan:result.scan.data,statuses:Object.fromEntries([...settled.map(([k,v])=>[k,v.ok?"ok":"failed"]),["themes",result.themes?.ok?"partial_or_ok":"failed"]])};
+ try{const codes=(lu.items||[]).map(x=>x.code).filter(Boolean).join(",");if(codes){const t=await getJson(base+"/api/themes?offset=0&limit=15&codes="+encodeURIComponent(codes));themes=t.themes||[];result.themes={ok:true,partial:!t.done,totalBoards:t.totalBoards||0,processed:t.processed||0,done:!!t.done,data:t}}}catch(e){result.themes={ok:false,error:e.message,data:null}}
+ const payload={date:lu.date,news:result.news.data,policy:result.policy.data,limitup:lu,themes,lhb:result.lhb.data,flow:result.flow.data,scan:result.scan.data,statuses:Object.fromEntries([...settled.map(([k,v])=>[k,v.ok?"ok":"failed"]),["themes",!result.themes?.ok?"failed":result.themes.done?"ok":"partial"]])};
  let report;
  try{const r=await fetch(base+"/api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});report=await r.json();if(!r.ok||!report.ok)throw new Error(report.error||"报告生成失败")}catch(e){return json({ok:false,error:"报告生成失败："+e.message},502)}
  const message="【A股波段助手·每日研判】\n"+(lu.date||"交易日未确认")+"\n\n"+report.report;
