@@ -130,7 +130,7 @@ def main():
         "bse_historical_delisted_coverage": bool(bse_manifest and bse_manifest.get("historical_delisted_bse_coverage")),
         "shards": shard_summaries,
         "limitations": [
-            This merged BaoStock dataset covers the securities present in the BaoStock stock master; current Beijing Stock Exchange daily bars are stored separately in bse-probe and historical delisted BSE coverage is not yet validated.",
+            "This merged BaoStock dataset covers the securities present in the BaoStock stock master; current Beijing Stock Exchange daily bars are stored separately in bse-probe and historical delisted BSE coverage is not yet validated.",
             "Raw OHLCV and adjustment factors are separate; no future-adjusted prices are used as execution prices.",
             "Historical daily price limits, point-in-time ST/board rules, and point-in-time fundamentals require additional sources."
         ]
