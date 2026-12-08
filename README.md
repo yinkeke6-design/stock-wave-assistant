@@ -4,7 +4,7 @@
 Cloudflare Pages 项目根目录为本目录，Framework preset None，Build command 留空，Build output directory `.`。提交到 `main` 后由 Cloudflare Pages 自动部署。本项目使用 Pages Functions，不需要 VPS 或单独 Worker。
 
 ## 当前数据接口
-- `/api/diagnostics`：逐项检测行情、新闻和龙虎榜数据源的 HTTP 状态与返回结构；仅连通性检测，不代表所有业务数据已完整。
+- `/api/diagnostics`：逐项检测行情、新闻、龙虎榜、盘中异动和机构调研数据源的 HTTP 状态与返回结构；首页“检查数据源”可查看逐项结果。仅连通性检测，不代表所有业务数据已完整。
 - `/api/limitup`：东方财富涨停池、跌停池、炸板池；读取真实涨停个股、`lbc` 连板数、最高板、行业归属分布。无当日数据时向前回溯最近交易日。
 - `/api/boards?type=concept` / `/api/boards?type=industry`：东方财富概念/行业板块行情排行，依次尝试 79、17、默认 push2 域名；返回涨跌幅、成分股上涨/下跌家数和领涨股。
 - `/api/themes?codes=...&offset=...&limit=15`：按批次读取概念板块成分股，将代码与当日真实涨停池交叉，统计每个概念的真实涨停家数及对应股票；同一股票可能属于多个概念。
