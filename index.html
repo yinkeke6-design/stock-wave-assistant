@@ -2,45 +2,45 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827"><title>A股波段助手 · 每日热点研判</title>
+<meta name="theme-color" content="#f7ead0"><title>龙行天下 · 涨停潜力热点概念表</title>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><div class="brand">📈 A股波段助手 <small>每日热点研判</small></div><div id="marketStatus" class="status">等待更新…</div></header>
+<header class="topbar"><div class="brand"><span class="brand-mark">龙</span><div><b>龙行天下</b><small>涨停潜力热点概念表</small></div></div><div class="top-date" id="reportDate">每日市场情报</div></header>
 <main>
-<section class="hero">
-<div class="eyebrow">政策驱动 · 热点追踪 · 机构线索 · 箱体突破</div>
-<h1>先找主线，再找好股</h1>
-<p>按“要闻回顾 → 政策受益方向 → 今日热点 → 资金与机构线索 → 龙头形态”的顺序研究。先判断题材持续性，再筛选波动收敛、接近箱顶或有效突破的个股。</p>
-<div class="actions"><button id="scanBtn">更新今日研判</button><button class="secondary" id="refreshBtn">只刷新行情</button></div>
-<div class="disclaimer">仅供研究筛选，不构成投资建议，不自动下单。</div>
+<section class="cover">
+  <div class="cover-kicker">政策 · 热点 · 利好 · 龙头 · 机构 · 龙虎榜</div>
+  <h1>涨停潜力热点概念表</h1><p class="cover-sub">龙行天下 · 每日市场情报专刊</p>
+  <div class="cover-meta"><span id="reportDay">等待交易日数据</span><span id="updateTime">数据尚未更新</span></div>
+  <div class="cover-actions"><button id="updateBtn">更新今日专刊</button><button id="refreshBtn" class="outline">刷新数据</button></div>
+  <p class="cover-note">以真实公开数据为依据 · 缺失项明确标注 · 仅供研究参考</p>
 </section>
-
-<section class="section-intro"><span>01</span><div><h2>要闻回顾 · 政策原文</h2><p>优先看正式文件，不用新闻标题代替政策。识别政策工具、涉及产业和可能受益环节。</p></div></section>
-<section class="panel"><div class="section-head"><h3>政策情报</h3><span id="policyStatus">正在读取</span></div><div id="policyList" class="results"><div class="empty">正在读取官方政策原文…</div></div></section>
-
-<section class="panel"><div class="section-head"><h3>每日财经要闻 · 七平台汇总</h3><span id="newsStatus">正在读取</span></div><div id="newsSources" class="board-tags"></div><div id="newsList" class="results"><div class="empty">正在采集公开财经资讯…</div></div><div class="reason" id="newsNote">标题级汇总；请打开原文核实发布时间和完整内容。</div></section>
-
-<section class="section-intro"><span>02</span><div><h2>今日热点 · 板块强度</h2><p>观察板块是否持续走强，不只看单日涨幅；政策方向与市场强度需要相互验证。</p></div></section>
-<section class="stats"><div><span>扫描板块成分股</span><strong id="count">—</strong></div><div><span>箱体形态候选</span><strong id="qualified">—</strong></div><div><span>最近交易日</span><strong id="date">—</strong></div></section>
-<section class="panel"><div class="section-head"><h3>强势板块排行</h3><span>东方财富公开行情</span></div><div id="boards" class="board-tags">等待扫描</div></section>
-
-<section class="section-intro"><span>03</span><div><h2>资金动向 · 五日主力净流入</h2><p>观察板块当日主力净流入与个股五日主力净流入。注意：主力资金统计不等于机构专用席位资金，不能冒充机构五日买入额。</p></div></section>
-<section class="panel"><div class="section-head"><h3>板块资金流向 TOP 10</h3><span id="flowBoardStatus">正在读取</span></div><div id="flowBoards" class="results"><div class="empty">正在读取板块资金数据…</div></div></section>
-<section class="panel"><div class="section-head"><h3>个股五日主力净流入 TOP 12</h3><span id="flowStockStatus">正在读取</span></div><div id="flowStocks" class="results"><div class="empty">正在读取个股资金数据…</div></div></section>
-<section class="section-intro"><span>04</span><div><h2>龙虎榜 · 游资与机构席位</h2><p>观察公开披露的上榜股票及净买入情况，席位性质和交易原因仍需结合明细核实。</p></div></section>
-<section class="panel"><div class="section-head"><h3>当日龙虎榜</h3><span id="lhbStatus">正在读取</span></div><div id="lhbList" class="results"><div class="empty">正在读取龙虎榜…</div></div></section>
-<section class="section-intro"><span>05</span><div><h2>个股线索 · 龙头观察</h2><p>把政策方向和强势板块落到具体公司，再检查价格结构；不把概念标签直接当作受益结论。</p></div></section>
-<section class="panel"><div class="section-head"><h3>箱体突破观察名单</h3><span id="scanHint">等待筛选</span></div><div id="results" class="results"><div class="empty">点击“更新今日研判”。</div></div></section>
-
-<section class="section-intro"><span>06</span><div><h2>机构调研 · 公司关注度</h2><p>当前展示公开披露的机构调研，不等同于机构买入、持仓或资金净流入。</p></div></section>
-<section class="panel"><div class="section-head"><h3>本月机构调研 TOP 3</h3><span id="surveyStatus">正在读取</span></div><div id="surveyList" class="results"><div class="empty">正在统计机构调研数据…</div></div></section>
-
-<section class="section-intro"><span>07</span><div><h2>自选跟踪 · 等待验证</h2><p>把候选加入自选，持续观察箱顶、成交量和回踩表现。</p></div></section>
-<section class="panel"><div class="section-head"><h3>我的观察名单</h3><span>保存在本机浏览器</span></div><div id="watchlist" class="results"><div class="empty">暂时没有自选股。</div></div></section>
-
-<section class="data-boundary"><b>数据边界与后续升级</b><p>当前已接入：国务院政策正文候选、七个平台公开财经资讯标题采集入口、东方财富板块/个股行情、机构调研记录。政策行业标签为关键词辅助识别，仍需人工核实公司受益关系。</p><p>当前尚未接入：财经日历、上市公司公告/个股利好、龙虎榜席位级买卖明细、稳定的七平台全栏目历史归档。每日要闻当前为公开页面标题级采集，单站可能因反爬或页面改版失败，发布时间缺失时会明确标注。资金流与龙虎榜均以接口实际返回为准。因此本版不会用模拟数据填充这些栏目，也不会把机构调研误写成资金流向。</p><p>技术筛选仍采用长期箱体、箱体宽度约束、振幅收敛、接近箱顶/放量突破/突破回踩确认；无合格标的不凑数。公开行情接口可能限流，交易决策前请用券商软件复核。</p></section>
-</main>
-<footer>版本 0.9 · 研究筛选工具 · 不自动交易</footer>
-<script src="/app.js?v=0.9"></script>
+<section class="market-strip">
+  <div><small>市场情绪</small><b id="mood">待统计</b></div><div><small>涨停 / 跌停</small><b id="limitStats">— / —</b></div><div><small>封板率</small><b id="sealRate">—</b></div><div><small>炸板率</small><b id="failedRate">—</b></div>
+</section>
+<section class="chapter"><div class="chapter-title"><i>一</i><div><h2>要闻回顾</h2><p>隔夜至早盘重要政策、产业事件与宏观数据，按影响优先级梳理</p></div></div>
+<div class="table-wrap"><table class="report-table"><thead><tr><th colspan="3">要 闻 回 顾</th></tr><tr><th>重要程度</th><th>核心事件 / 政策</th><th>潜在影响方向</th></tr></thead><tbody id="newsRows"><tr><td colspan="3" class="empty-cell">正在读取公开信息；暂无核实内容时不会编造。</td></tr></tbody></table></div>
+<div class="table-wrap calendar-wrap"><table class="report-table"><thead><tr><th colspan="3">财 经 日 历</th></tr><tr><th>日期</th><th>事件 / 数据</th><th>关注方向</th></tr></thead><tbody id="calendarRows"><tr><td colspan="3" class="empty-cell">财经日历数据源尚未接入</td></tr></tbody></table></div><div class="source-line" id="newsSource">来源状态读取中…</div></section>
+<section class="chapter"><div class="chapter-title"><i>二</i><div><h2>今日热点概念表</h2><p>按当日真实涨停家数排序，标注催化逻辑与前排代表</p></div></div>
+<div class="poster">
+  <div class="poster-head"><small id="posterDate">每日热点</small><b>今 日 热 点 概 念</b><span>涨停家数 · 题材逻辑 · 前排个股</span></div>
+  <div class="table-wrap"><table class="poster-table"><thead><tr><th>热点概念</th><th>涨停</th><th>核心催化逻辑</th><th>前排代表</th></tr></thead><tbody id="themeRows"><tr><td colspan="4" class="empty-cell">涨停题材统计接口尚未接通，不用板块涨幅冒充涨停家数。</td></tr></tbody></table></div>
+  <div class="poster-foot">主线识别：涨停扩散 + 前排强度 + 催化持续性</div>
+</div>
+<div class="score-title">题材持续性评估</div><div id="themeScores" class="score-list"><div class="notice">待取得真实涨停梯队与板块数据后评分；不预填主观分数。</div></div></section>
+<section class="chapter"><div class="chapter-title"><i>三</i><div><h2>个股利好精选</h2><p>公告、互动平台与产业新闻交叉筛选，剔除无关噪声</p></div></div>
+<div class="table-wrap"><table class="report-table"><thead><tr><th>公司 / 代码</th><th>利好事项</th><th>来源与日期</th></tr></thead><tbody id="goodNewsRows"><tr><td colspan="3" class="empty-cell">上市公司公告与互动平台数据源尚未接入；不会用普通新闻替代个股利好。</td></tr></tbody></table></div></section>
+<section class="chapter"><div class="chapter-title"><i>四</i><div><h2>龙行天下核心池</h2><p>市场辨识度最高的连板高度标杆与趋势核心，观察主线地位</p></div></div>
+<div class="core-banner"><b>龙 行 天 下</b><span>连板高度 · 趋势核心 · 主线辨识度</span></div>
+<div class="table-wrap"><table class="report-table"><thead><tr><th>核心个股</th><th>连板高度</th><th>所属主线</th><th>结构状态</th></tr></thead><tbody id="coreRows"><tr><td colspan="4" class="empty-cell">尚未取得真实连板梯队数据；不以普通涨幅榜代替核心池。</td></tr></tbody></table></div>
+<div class="next-plan"><h3>次日观察计划</h3><div id="nextPlan" class="notice">等待核心池和日线数据。取得数据后给出观察区间、支撑 / 压力与失效条件，不凭空编造价位。</div></div></section>
+<section class="chapter"><div class="chapter-title"><i>五</i><div><h2>机构动向可视化</h2><p>机构专用席位净买入与五日资金趋势分开呈现，不混淆主力资金口径</p></div></div>
+<div class="chart-card"><div class="chart-heading"><b>机构专用席位净买入 TOP</b><small>单位：万元 · 龙虎榜披露口径</small></div><div id="institutionChart" class="bar-chart"><div class="notice">机构席位明细接口尚未接入</div></div></div>
+<div class="chart-card"><div class="chart-heading"><b>五日资金流向趋势</b><small>机构净买入 / 主力净流入分别标识</small></div><div id="flowChart" class="bar-chart"><div class="notice">五日机构资金序列尚未接入</div></div></div>
+<div class="source-line" id="flowSource">不会把东方财富主力净流入统计标注为机构买入。</div></section>
+<section class="chapter"><div class="chapter-title"><i>六</i><div><h2>龙虎榜拆解</h2><p>游资席位与机构买卖明细，区分主线加仓和单日套利，依据公开记录</p></div></div>
+<div class="table-wrap"><table class="report-table"><thead><tr><th>个股</th><th>席位</th><th>买入 / 卖出</th><th>拆解备注</th></tr></thead><tbody id="lhbRows"><tr><td colspan="4" class="empty-cell">龙虎榜席位明细尚未取得；不猜测席位意图。</td></tr></tbody></table></div></section>
+<section class="method"><b>数据口径说明</b><p>本专刊以公开政策原文、上市公司公告、交易所披露及公开行情为依据。题材排序以真实涨停家数为准；机构专用席位与主力资金统计分开；调研记录不等于买入或持仓。任何接口失败、字段缺失或尚未接入的项目都会明确显示，不使用模拟行情填充。</p><p>次日计划仅提供条件观察、关键价位与失效条件，不构成确定性买卖指令。所有行情请以交易所及券商终端复核。</p></section>
+</main><footer>龙行天下 · 每日市场情报专刊　|　研究工具，不自动交易</footer>
+<script src="/app.js?v=rebuild-1"></script>
 </body></html>
