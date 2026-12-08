@@ -26,7 +26,7 @@ Cloudflare Pages 项目根目录为本目录，Framework preset None，Build com
 - `AI_API_KEY`、`AI_MODEL`：可选；配置后 `/api/report` 和自动日报启用AI分析。不配置则输出规则版报告。
 - `AI_CHAT_COMPLETIONS_URL`：可选，默认 `https://api.openai.com/v1/chat/completions`，可填兼容服务的完整Chat Completions地址。
 
-自动日报请求示例：`POST https://你的Pages域名/api/daily`，请求头 `x-push-secret: 你的PUSH_SECRET`。请使用外部定时器设置北京时间收盘后运行；不要把密钥写入网页代码或公开仓库。未配置Telegram时只生成报告，不会声称推送成功。自动日报最多遍历40批概念板块（600个板块）；若总量超过上限，或概念列表/成分股接口失败，会保留已取得数据并明确标记，不将部分结果说成完整排名。
+自动日报请求示例：`POST https://你的Pages域名/api/daily`，请求头 `x-push-secret: 你的PUSH_SECRET`。请使用外部定时器设置北京时间收盘后运行；不要把密钥写入网页代码或公开仓库。未配置Telegram时只生成报告，不会声称推送成功。自动日报最多遍历40批概念板块（600个板块）；若总量超过上限，或概念列表/成分股接口失败，会保留已取得数据并明确标记，不将部分结果说成完整排名。若当天没有当日涨停池（休市或行情尚未更新），会跳过推送，避免重复发送上一交易日的报告。
 
 ## 数据口径与未完成项
 - 涨停/跌停/炸板数量取数据源返回的池总数；明细受接口分页上限影响。
