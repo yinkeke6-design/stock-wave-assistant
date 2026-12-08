@@ -14,7 +14,7 @@ function compact(data){
   lhb:{date:trim(d.lhb?.date,30),items:(d.lhb?.items||[]).slice(0,10).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:num(x.net),reason:trim(x.reason,120)})),institutions:(d.lhb?.institutions||[]).slice(0,8).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:num(x.net),buyTimes:num(x.buyTimes),sellTimes:num(x.sellTimes)})),departments:(d.lhb?.departments||[]).slice(0,8).map(x=>({name:trim(x.name,60),buy:num(x.buy),sell:num(x.sell),net:num(x.net),buyStocks:trim(x.buyStocks,100),buyCount:num(x.buyCount),sellCount:num(x.sellCount)})),warnings:(d.lhb?.warnings||[]).slice(0,8).map(x=>trim(x,180))},
   flow:(d.flow?.stocks||[]).slice(0,8).map(x=>({name:trim(x.name,30),net5:num(x.net5),netToday:num(x.netToday)})),
   scan:{date:trim(d.scan?.date,30),scanned:Number(d.scan?.scanned)||0,qualified:Number(d.scan?.qualified)||0,items:(d.scan?.items||[]).slice(0,12).map(x=>({name:trim(x.name,30),code:trim(x.code,10),score:num(x.score),stage:trim(x.stage,30),price:num(x.price),change:num(x.change),reason:trim(x.reason,180)}))},
-  themeMeta:d.themeMeta||null,statuses:d.statuses||{}
+  themeMeta:d.themeMeta?{totalBoards:num(d.themeMeta.totalBoards),processed:num(d.themeMeta.processed),failedBoards:num(d.themeMeta.failedBoards),incompleteBoards:num(d.themeMeta.incompleteBoards),done:!!d.themeMeta.done}:null,statuses:d.statuses||{}
  };
 }
 function fallback(d){
@@ -42,6 +42,7 @@ function fallback(d){
  if(d.limitup.warnings.length)lines.push(...d.limitup.warnings.map(x=>"涨跌停池提醒："+x));
  if(d.statuses?.themes==="partial"||d.statuses?.themes==="partial_or_ok")lines.push("概念映射说明：本次只扫描部分概念板块，不代表全市场完整排名。");
  if(d.statuses?.themes==="failed")lines.push("概念映射接口失败：本次未取得可用的真实涨停题材映射。");
+ if(d.themeMeta)lines.push("概念扫描覆盖："+(d.themeMeta.processed??"未提供")+"/"+(d.themeMeta.totalBoards??"未提供")+" 个板块；失败 "+(d.themeMeta.failedBoards??"未提供")+" 个；成分股分页不完整 "+(d.themeMeta.incompleteBoards??"未提供")+" 个。");
  lines.push("","八、次日观察原则","优先观察真实涨停家数扩散、连板梯队晋级与政策催化是否持续；箱体候选等待量价确认，不因单日异动追高。若高标断板、题材涨停扩散收缩或放量跌破箱体边界，相关观察逻辑失效。","", "数据边界：本报告是规则汇总，不是AI结论。概念仅限本次传入的板块批次；主力资金不等于机构专用席位；龙虎榜数据不代表全部市场资金。缺失项不作推断。");
  return lines.join("\n");
 }
