@@ -2,7 +2,7 @@ const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebK
 const boardHosts=["https://79.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2delay.eastmoney.com/api/qt/clist/get","https://push2ex.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const memberHosts=["https://29.push2.eastmoney.com/api/qt/clist/get","https://push2ex.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
-let boardsCache=null,boardsCacheAt=0,boardsPromise=null;
+let boardsCache=null,boardsCacheAt=0,boardsPromise=null,thsBoardsCache=null,thsBoardsCacheAt=0,thsBoardsPromise=null;
 async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(6000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
 async function fetchThsText(url){
  const r=await fetch(url,{headers:{...headers,"Referer":"https://q.10jqka.com.cn/","Accept":"text/html,application/xhtml+xml,*/*"},signal:AbortSignal.timeout(9000),cf:{cacheTtl:0}});
@@ -17,6 +17,9 @@ function thsBoardLinks(html){
  return [...out.values()];
 }
 async function getThsBoards(){
+ if(thsBoardsCache&&Date.now()-thsBoardsCacheAt<30*60*1000)return thsBoardsCache;
+ if(thsBoardsPromise)return thsBoardsPromise;
+ thsBoardsPromise=(async()=>{
  const errors=[];
  const base="https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/";
  try{
@@ -30,15 +33,17 @@ async function getThsBoards(){
    boards=boards.concat(thsBoardLinks(html));
   }
   const unique=new Map();for(const board of boards)unique.set(board.code,board);
-  if(unique.size>=30)return [...unique.values()];
-  errors.push("概念列表分页只解析到 "+unique.size+" 个板块");
+  if(unique.size>0){thsBoardsCache=[...unique.values()];thsBoardsCacheAt=Date.now();return thsBoardsCache;}
+  errors.push("概念列表未解析到板块");
  }catch(e){errors.push(e.message)}
  try{
   const html=await fetchThsText("https://q.10jqka.com.cn/gn/detail/code/307822/");
-  const boards=thsBoardLinks(html);if(boards.length>=30)return boards;
-  errors.push("备用详情页只解析到 "+boards.length+" 个板块");
+  const boards=thsBoardLinks(html);if(boards.length>0){thsBoardsCache=boards;thsBoardsCacheAt=Date.now();return boards;}
+  errors.push("备用详情页未解析到板块");
  }catch(e){errors.push(e.message)}
  throw new Error("同花顺概念板块列表备用源失败："+errors.join("；"));
+ })();
+ try{return await thsBoardsPromise}finally{thsBoardsPromise=null}
 }
 function parseThsMembers(html){
  const out=new Map(),rowRe=/<tr[^>]*>([\s\S]*?)<\/tr>/gi;let row;
@@ -90,12 +95,38 @@ async function getBoards(){
  })();
  try{return await boardsPromise}finally{boardsPromise=null}
 }
+function normalizeBoardName(value){return String(value||"").replace(/[概念板块指数]/g,"").replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g,"").toLowerCase()}
 async function getMembers(board){
+ let last="";
  if(board.provider==="ths")return await getThsMembers(board);
  const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"b:"+board.code+" f:!50",fields:"f12,f14"});
- let last="";
- for(const host of memberHosts){try{const j=await fetchJson(host+"?"+p);const rows=j?.data?.diff;if(Array.isArray(rows)){const total=Number(j?.data?.total)||rows.length;let all=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));let pageError="";if(total>rows.length&&total<=1000){try{const p2=new URLSearchParams(p);p2.set("pn","2");const j2=await fetchJson(host+"?"+p2);if(Array.isArray(j2?.data?.diff))all.push(...j2.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")})));}catch(e){pageError=e.message}}return {members:all,total,fetched:all.length,truncated:total>all.length,pageError}}last=host+" 返回结构不符"}catch(e){last=host+" "+e.message}}
- throw new Error(board.code+" "+last);
+ for(const host of memberHosts){
+  try{
+   const j=await fetchJson(host+"?"+p),rows=j?.data?.diff;
+   if(Array.isArray(rows)){
+    const total=Number(j?.data?.total)||rows.length;
+    let all=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));
+    let pageError="";
+    if(total>rows.length&&total<=1000){
+     try{
+      const p2=new URLSearchParams(p);p2.set("pn","2");
+      const j2=await fetchJson(host+"?"+p2);
+      if(Array.isArray(j2?.data?.diff))all.push(...j2.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")})));
+     }catch(e){pageError=e.message}
+    }
+    if(all.length>=total||total<=rows.length)return {members:all,total,fetched:all.length,truncated:false};
+    last=host+" 成分股分页不完整 "+all.length+"/"+total+(pageError?"；"+pageError:"");
+   }else last=host+" 返回结构不符";
+  }catch(e){last=host+" "+e.message}
+ }
+ // 东方财富成分股源失败时，按板块名称匹配同花顺板块代码；两家平台的板块代码不能混用。
+ try{
+  const thsBoards=await getThsBoards(),wanted=normalizeBoardName(board.name);
+  const matched=thsBoards.find(x=>normalizeBoardName(x.name)===wanted);
+  if(!matched)throw new Error("同花顺列表中没有同名板块："+board.name);
+  const result=await getThsMembers(matched);
+  return {...result,provider:"ths",sourceBoardCode:matched.code};
+ }catch(e){throw new Error(board.name+"：东方财富成分股失败（"+last+"）；同花顺备用也失败（"+e.message+"）")}
 }
 async function mapLimit(items,limit,fn){const out=new Array(items.length);let cursor=0;const workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i])}catch(e){out[i]={error:e.message}}}});await Promise.all(workers);return out}
 export async function onRequestGet({request}){
