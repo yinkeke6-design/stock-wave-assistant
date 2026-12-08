@@ -8,7 +8,7 @@ function compact(data){
   date:trim(d.date||d.limitup?.date||"",30),
   news:(Array.isArray(d.news?.items)?d.news.items:[]).slice(0,12).map(x=>({title:trim(x.title,180),source:trim(x.source,40),publishedAt:trim(x.publishedAt,40)})),
   newsStatus:{availableSources:num(d.news?.availableSources),totalSources:num(d.news?.totalSources),failedSources:(d.news?.sources||[]).filter(x=>!x.ok).map(x=>trim(x.source,40)).slice(0,10)},
-  policy:(Array.isArray(d.policy?.items)?d.policy.items:[]).slice(0,8).map(x=>({title:trim(x.title,180),date:trim(x.date,30),themes:(x.themes||[]).slice(0,5).map(t=>trim(t.theme||t,50)),tools:(x.tools||[]).slice(0,5)})),
+  policy:{source:trim(d.policy?.source,60),items:(Array.isArray(d.policy?.items)?d.policy.items:[]).slice(0,8).map(x=>({title:trim(x.title,180),date:trim(x.date,30),summary:trim(x.summary,500),themes:(x.themes||[]).slice(0,5).map(t=>trim(t.theme||t,50)),tools:(x.tools||[]).slice(0,5)}))},
   limitup:{date:trim(d.limitup?.date,30),totalLimit:num(d.limitup?.totalLimit),totalDown:num(d.limitup?.totalDown),totalBroken:num(d.limitup?.totalBroken),sealRate:num(d.limitup?.sealRate),maxBoards:num(d.limitup?.maxBoards),warnings:(d.limitup?.warnings||[]).map(x=>trim(x,180)).slice(0,8),ladder:(d.limitup?.ladder||[]).slice(0,15).map(x=>({name:trim(x.name,30),code:trim(x.code,10),boards:Number(x.boards)||0,industry:trim(x.industry,40)}))},
   themes:(Array.isArray(d.themes)?d.themes:[]).slice(0,15).map(x=>({name:trim(x.name,50),limitUpCount:num(x.limitUpCount),stocks:(x.limitUpStocks||[]).slice(0,8).map(y=>trim(y.name,30))})),
   lhb:{date:trim(d.lhb?.date,30),items:(d.lhb?.items||[]).slice(0,10).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:num(x.net),reason:trim(x.reason,120)})),institutions:(d.lhb?.institutions||[]).slice(0,8).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:num(x.net),buyTimes:num(x.buyTimes),sellTimes:num(x.sellTimes)})),departments:(d.lhb?.departments||[]).slice(0,8).map(x=>({name:trim(x.name,60),buy:num(x.buy),sell:num(x.sell),net:num(x.net),buyStocks:trim(x.buyStocks,100),buyCount:num(x.buyCount),sellCount:num(x.sellCount)})),warnings:(d.lhb?.warnings||[]).slice(0,8).map(x=>trim(x,180))},
@@ -24,14 +24,14 @@ function fallback(d){
  lines.push("","三、真实涨停题材映射（当前传入范围）");
  lines.push(...(d.themes.length?d.themes.slice(0,8).map(x=>x.name+"："+(x.limitUpCount==null?"涨停家数未提供":x.limitUpCount+"只涨停")+" · "+x.stocks.join("、")):["没有取得概念映射结果"]));
  lines.push("","四、政策与新闻线索");
- lines.push(...(d.policy.length?d.policy.slice(0,5).map(x=>"政策："+x.title+"（"+x.themes.join("、")+"）"):["没有取得可核实政策正文"]));
+ lines.push(...(d.policy.items.length?d.policy.items.slice(0,5).map(x=>"政策："+x.title+"（"+x.themes.join("、")+"）"+(x.summary?"；摘要："+x.summary:"")):["没有取得可核实政策正文"]));
  lines.push(...(d.news.length?d.news.slice(0,5).map(x=>"新闻："+x.title+"（"+x.source+"）"):["没有取得可核实新闻"]));
  lines.push("","五、龙虎榜与资金");
  lines.push(...(d.lhb.items.length?d.lhb.items.slice(0,5).map(x=>x.name+"（"+x.code+"）龙虎榜净额 "+money(x.net)):["没有取得个股龙虎榜记录"]));
  lines.push(...(d.lhb.institutions.length?d.lhb.institutions.slice(0,5).map(x=>"机构专用席位（按个股汇总）："+x.name+"（"+x.code+"）净额 "+money(x.net)+"，买/卖席位次数 "+(x.buyTimes??"未提供")+"/"+(x.sellTimes??"未提供")):["未取得可核实的机构专用席位汇总"]));
  lines.push(...(d.lhb.departments.length?d.lhb.departments.slice(0,5).map(x=>"活跃营业部汇总："+x.name+" 净额 "+money(x.net)+"，关联股票 "+(x.buyStocks||"未提供")+"（营业部总额，不代表单只股票席位交易）"):["未取得可核实的活跃营业部汇总"]));
  lines.push(...(d.lhb.warnings.length?d.lhb.warnings.map(x=>"数据提醒："+x):[]));
- lines.push(...(d.survey.items.length?["","机构调研线索（不代表买入或持仓）",...d.survey.items.map(x=>x.name+"（"+x.code+"）机构家数累计 "+(x.orgCount??"未提供")+"，调研记录 "+(x.surveyCount??"未提供")+" 次，最近 "+(x.lastDate||"日期未提供"))]:["","机构调研线索：本次未取得可用记录；调研记录不等于买入"]));
+ lines.push(...(d.survey.items.length?["","机构调研线索（不代表买入或持仓）","统计月份："+(d.survey.month||"未提供")+"；原始记录 "+(d.survey.records??"未提供")+" 条",...d.survey.items.map(x=>x.name+"（"+x.code+"）机构家数累计 "+(x.orgCount??"未提供")+"，调研记录 "+(x.surveyCount??"未提供")+" 次，最近 "+(x.lastDate||"日期未提供"))]:["","机构调研线索：本次未取得可用记录；调研记录不等于买入"]));
  lines.push("","六、主力资金观察（行情平台统计，非机构席位）");
  lines.push(...(d.flow.length?d.flow.slice(0,6).map(x=>x.name+"（5日净流入 "+money(x.net5)+"；当日 "+money(x.netToday)+"）"):["没有取得可用的主力资金流向数据"]));
  lines.push("","七、箱体候选");
