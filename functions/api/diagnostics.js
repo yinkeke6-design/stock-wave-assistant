@@ -21,6 +21,7 @@ async function probe(test){
    const value=parsed??body;
    shapeOk=test.shape(value);
    count=test.count(value);
+   preview=test.preview?test.preview(value):(typeof value==="string"?value.slice(0,180):JSON.stringify(value).slice(0,180));
   }
   return{id:test.id,label:test.label,httpStatus:r.status,ok:r.ok&&body.length>0,shapeOk,count,preview,bytes:body.length,elapsedMs:Date.now()-started,contentType:r.headers.get("content-type")||"",error:r.ok?"":("HTTP "+r.status)};
  }catch(e){
