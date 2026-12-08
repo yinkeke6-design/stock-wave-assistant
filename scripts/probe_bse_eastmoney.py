@@ -3,7 +3,10 @@
 import argparse
 import csv
 import json
+import socket
+import time
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -14,10 +17,19 @@ HEADERS = {
     "Referer": "https://quote.eastmoney.com/",
 }
 
-def fetch_json(url, params):
-    request = Request(url + "?" + urlencode(params), headers=HEADERS)
-    with urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode("utf-8"))
+def fetch_json(url, params, attempts=4):
+    request_url = url + "?" + urlencode(params)
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            request = Request(request_url, headers=HEADERS)
+            with urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except (HTTPError, URLError, TimeoutError, socket.timeout) as exc:
+            last_error = exc
+            if attempt + 1 < attempts:
+                time.sleep(2 ** attempt)
+    raise RuntimeError(f"request failed after {attempts} attempts: {last_error}")
 
 def rows_from(payload):
     data = payload.get("data") or {}
@@ -53,14 +65,19 @@ def main():
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
 
-    union = {}
-    filter_reports = []
-    for filter_value in ("m:0+t:81+s:2048", "m:0+t:81"):
-        rows, report = fetch_filter(filter_value)
-        filter_reports.append(report)
-        union.update(rows)
+    union, filter_reports = {}, []
+    filter_errors = []
+    filters = ("m:0+t:81+s:2048", "m:0+t:81")
+    for filter_value in filters:
+        try:
+            rows, report = fetch_filter(filter_value)
+            filter_reports.append(report)
+            union.update(rows)
+        except Exception as exc:
+            filter_errors.append({"filter": filter_value, "error": str(exc)})
+            if not union:
+                raise
     securities = sorted(union.values(), key=lambda x: str(x.get("f12", "")))
-    # Keep the Beijing security-code families; do not silently mix SH/SZ rows.
     securities = [x for x in securities if str(x.get("f12", "")).startswith(("4", "8", "9"))]
     if not securities:
         raise RuntimeError("Eastmoney BSE list queries returned no Beijing-code securities")
@@ -71,7 +88,10 @@ def main():
         for item in securities:
             writer.writerow([item.get("f12", ""), item.get("f14", "")])
 
-    sample_code = str(securities[0].get("f12", ""))
+    sample_code = next((str(x.get("f12", "")) for x in securities
+                        if str(x.get("f12", "")).startswith("920")),
+                       str(securities[0].get("f12", "")))
+    sample_item = next(x for x in securities if str(x.get("f12", "")) == sample_code)
     kparams = {
         "fields1": "f1,f2,f3,f4,f5,f6",
         "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f116",
@@ -104,9 +124,10 @@ def main():
     report = {
         "source": "Eastmoney public quote API",
         "filter_reports": filter_reports,
+        "filter_errors": filter_errors,
         "bse_security_count_union": len(securities),
         "sample_code": sample_code,
-        "sample_name": securities[0].get("f14", ""),
+        "sample_name": sample_item.get("f14", ""),
         "kline_market_id": market_id,
         "sample_daily_rows": len(klines),
         "sample_first_date": klines[0].split(",")[0],
