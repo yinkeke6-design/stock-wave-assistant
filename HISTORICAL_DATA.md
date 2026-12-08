@@ -1,37 +1,32 @@
 # A股历史数据采集与验收（独立研究流程）
 
-本流程与线上 Pages 前端隔离，不改动现有行情接口、页面或 Cloudflare 部署。
+本流程已合并进主项目，与线上 Pages 前端隔离，不改动现有行情接口、页面或 Cloudflare 部署。
 
 ## 数据采集口径
 
-- 沪深股票来源：BaoStock Python SDK 公共行情接口；北交所另用 Eastmoney 公共行情接口；严格筛选当前北交所证券，并逐股采集日线，输出独立数据文件和错误清单。
-- BaoStock 证券主表测试返回 5,568 条沪深股票资料，其中 5,224 条 status=1、344 条 status=0；已验证两只历史退市样本。BaoStock SDK 0.9.4 没有 query_terminated_stocks 方法，不能依赖该方法。
-- 日线：1990-12-19 起，原始不复权 OHLCV（adjustflag=3）。
+- 沪深股票来源：BaoStock Python SDK 公共行情接口；北交所另用 Eastmoney 公共行情接口，单独保存当前证券名单与日线。
+- BaoStock 证券主表测试返回 5,568 条沪深股票资料，其中 5,224 条 status=1、344 条 status=0；已验证两只历史退市样本。该数字仍需与独立来源交叉核验，不能直接视为历史证券池绝对完整。
+- 日线：请求范围从 1990-12-19 起，原始不复权 OHLCV（adjustflag=3）。
 - 复权：复权因子单独保存，不把前复权价格冒充真实成交价。
-- 输出：daily.csv.gz、adjust_factors.csv.gz、securities.csv、manifest.json、errors.json。
+- 输出：daily.csv.gz、adjust_factors.csv.gz、securities.csv、manifest.json、errors.json；分片合并后另生成 daily_all.csv.gz、adjust_factors_all.csv.gz。
 
-## 第一步：先跑小样本（必须）
+## 自动采集流程
 
-1. 合并本分支后，工作流会自动运行一次 smoke 小样本测试；也可以打开仓库 GitHub → Actions。
-2. 选择 Historical A-share data audit → Run workflow。
-3. 第一次保持 smoke，日期范围保持默认，启动。
-4. 打开运行结果，下载 baostock-smoke-shard-0。
-5. 检查 manifest.json 中的 security_master_rows、delisted_smoke_codes_present、daily_rows、errors 和 warnings。
-
-小样本包含历史退市代码探针，并检查完整证券主表。另运行 Eastmoney 北交所严格筛选名单与逐股日线采集；名单分页、逐股日线均写入 manifest。北交所历史退市股名单仍需单独核验，不能把当前名单当成完整历史证券池。
-
-## 第二步：全市场分片采集
-
-只有小样本登录成功、历史数据正常、退市样本通过，且北交所数据探针成功后，再运行 full。工作流把股票代码分成20片，最多4片并发。每片独立上传一个90天有效的 Actions Artifact；20片全部成功后，工作流会自动合并为 baostock-full-dataset，避免把大型行情文件提交到 Git 仓库。
+- PR 阶段运行小样本 smoke，验证 BaoStock 连接、证券主表、退市样本和脚本语法。
+- 合并到 main 后，GitHub Actions 自动启动20个分片，最多4个并发，采集沪深证券历史日线和复权因子。
+- 每个分片独立上传90天有效的 Actions Artifact；合并任务在20片产物齐备后生成 baostock-full-dataset。
+- shard 0 额外探测北交所当前证券名单和日线。北交所探针失败不会丢弃沪深采集结果，但合并清单会标记北交所覆盖不完整。
+- 手动运行工作流时仍可选择 smoke 或 full，并指定日期范围。
 
 ## 数据验收标准（回测前必须通过）
 
 - 证券主表包含股票代码、名称、上市日期、退市日期、上市状态；退市股票不能只用当前股票列表代替。
 - 每只股票的首条/末条日线与上市/退市日期合理匹配；对停牌日不能误判为数据缺失。
-- 按交易日历检查缺口，并抽样与 chenditc/investment_data 最终行情表交叉验证。
+- 按交易日历检查缺口，并抽样与独立行情数据交叉验证。
 - OHLC、成交量、成交额、复权因子分别核对；不能混用前复权价格和真实成交价。
+- 北交所必须补齐历史退市证券，不能只用当前名单；目前 Eastmoney 接口存在间歇性 502，覆盖率必须以 manifest 为准。
 - 还需独立补齐历史涨跌停价、ST变更、板块制度变化、停复牌、退市整理期、历史交易费用等，才可以进行可信回测。
 
 ## 重要边界
 
-本流程目前是采集与审计工具，不是已经完成的数据仓库，也不是策略回测结果。BaoStock 可用性、历史退市股覆盖率、接口限流和全量采集耗时，必须由第一次运行的真实产物决定。工作流不自动运行、不自动部署 Pages，也不写入生产行情。
+本流程是采集与审计工具，不代表全市场数据已经完整，也不代表策略已经回测。只有全量任务结束、分片合并成功、错误清单与覆盖报告通过审计后，才开始正式策略回测。任何部分数据都会在 manifest 中明确标记，不会冒充完整数据。工作流不自动部署 Pages，也不把大型行情文件提交到 Git 仓库。
