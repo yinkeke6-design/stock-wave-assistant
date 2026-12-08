@@ -10,7 +10,7 @@ async function getBoards(){
  boardsPromise=(async()=>{
   const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
   let last="";
-  for(const host of boardHosts){try{const j=await fetchJson(host+"?"+p);const rows=j?.data?.diff;if(Array.isArray(rows)&&rows.length){const list=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);boardsCache=list;boardsCacheAt=Date.now();return list}last=host+" 返回空列表"}catch(e){last=host+" "+e.message}}
+  for(const host of boardHosts){try{const j=await fetchJson(host+"?"+p);let rows=j?.data?.diff;if(Array.isArray(rows)&&rows.length){const total=Number(j?.data?.total)||rows.length;if(total>rows.length&&total<=1000){const p2=new URLSearchParams(p);p2.set("pn","2");const j2=await fetchJson(host+"?"+p2);if(Array.isArray(j2?.data?.diff))rows=rows.concat(j2.data.diff)}if(total>rows.length)throw new Error("概念板块列表分页不完整："+rows.length+"/"+total);const list=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);boardsCache=list;boardsCacheAt=Date.now();return list}last=host+" 返回空列表"}catch(e){last=host+" "+e.message}}
   throw new Error("概念板块列表获取失败："+last);
  })();
  try{return await boardsPromise}finally{boardsPromise=null}
