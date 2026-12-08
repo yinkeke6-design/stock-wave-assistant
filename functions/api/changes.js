@@ -49,7 +49,10 @@ export async function onRequestGet(){
       const type=Number(x.t),detail=parseInfo(x.i,type);
       return {time:timeText(x.tm),code:String(x.c||""),name:String(x.n||""),market:Number(x.m),type,typeName:NAMES[type]||("异动类型 "+type),...detail};
     }).filter(x=>x.code&&x.name&&NAMES[x.type]);
+    const rawReturnedCount=items.length;
+    const excludedNonAShareCount=items.filter(x=>/^(200|900)/.test(x.code)).length;
+    const aShareItems=items.filter(x=>!/^(200|900)/.test(x.code));
     const totalCount=Number(data.tc)||0;
-    return json({ok:true,source:"东方财富公开个股异动接口",updatedAt:new Date().toISOString(),totalCount,returnedCount:items.length,partial:items.length<totalCount,items,note:"盘中异动是行情事件提示，不等于主线确认或买入信号；当前展示接口第一页，若返回条数少于总数会明确标记部分数据。"});
+    return json({ok:true,source:"东方财富公开个股异动接口（仅保留沪深A股，过滤B股代码）",updatedAt:new Date().toISOString(),totalCount,rawReturnedCount,returnedCount:aShareItems.length,excludedNonAShareCount,partial:data.allstock.length<totalCount,items:aShareItems,note:"盘中异动是行情事件提示，不等于主线确认或买入信号；已过滤深市200开头、沪市900开头的B股代码；当前展示接口第一页，若原始返回条数少于总数会明确标记部分数据。"});
   }catch(e){return json({ok:false,error:"盘中异动暂不可用："+(e?.message||"未知错误")},502)}
 }
