@@ -19,7 +19,7 @@ const tests=[
 
  {id:"eastmoney_board",label:"东方财富板块列表",url:"https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=5&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:2,m:90+t:3&fields=f12,f14,f2,f3",shape:j=>Array.isArray(j?.data?.diff),count:j=>j?.data?.diff?.length||0},
  {id:"eastmoney_kline",label:"东方财富历史K线",url:"https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.600000&klt=101&fqt=1&beg=20260101&end=20500101&lmt=5&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",shape:j=>Array.isArray(j?.data?.klines),count:j=>j?.data?.klines?.length||0},
- {id:"eastmoney_lhb",label:"东方财富龙虎榜",url:"https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=SECURITY_CODE,SECURITY_NAME_ABBR,TRADE_DATE,BILLBOARD_NET_AMT&filter=(TRADE_DATE%3D%272026-12-08%27)&pageNumber=1&pageSize=5&source=WEB&client=WEB",shape:j=>Array.isArray(j?.result?.data),count:j=>j?.result?.data?.length||0},
+ {id:"eastmoney_lhb",label:"东方财富龙虎榜",url:"https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=SECURITY_CODE,SECURITY_NAME_ABBR,TRADE_DATE,BILLBOARD_NET_AMT&filter=(TRADE_DATE%3D%27"+cnDateDash()+"%27)&pageNumber=1&pageSize=5&source=WEB&client=WEB",shape:j=>Array.isArray(j?.result?.data),count:j=>j?.result?.data?.length||0},
  {id:"ths_sector_page",label:"同花顺概念板块页面",url:"https://q.10jqka.com.cn/gn/",shape:t=>t.includes("同花顺")||t.includes("概念板块")||t.includes("gn/"),count:t=>t.length,preview:t=>t.slice(0,260)},
  {id:"ths_industry_page",label:"同花顺行业板块页面",url:"https://q.10jqka.com.cn/thshy/",shape:t=>t.includes("同花顺")||t.includes("行业板块")||t.includes("thshy"),count:t=>t.length,preview:t=>t.slice(0,260)},
  {id:"dzh_site",label:"大智慧官网访问",url:"https://www.gw.com.cn/",shape:t=>t.length>500&&(/大智慧|DZH|股票/.test(t)),count:t=>t.length,preview:t=>t.slice(0,260)},
@@ -38,9 +38,9 @@ async function probe(test){
    count=test.count(value);
    preview=test.preview?test.preview(value):(typeof value==="string"?value.slice(0,180):JSON.stringify(value).slice(0,180));
   }
-  return{id:test.id,label:test.label,httpStatus:r.status,ok:r.ok&&body.length>0,shapeOk,count,preview,bytes:body.length,elapsedMs:Date.now()-started,contentType:r.headers.get("content-type")||"",error:r.ok?"":("HTTP "+r.status)};
+  return{id:test.id,label:test.label,httpStatus:r.status,ok:r.ok&&body.length>0,shapeOk,count,dataStatus:!r.ok?"http_error":!body.length?"empty_body":!shapeOk?"shape_mismatch":count===0?"empty_data":"data_returned",preview,bytes:body.length,elapsedMs:Date.now()-started,contentType:r.headers.get("content-type")||"",error:r.ok?(shapeOk&&count===0?"接口结构正常，但本次没有返回记录":""):("HTTP "+r.status)};
  }catch(e){
-  return{id:test.id,label:test.label,httpStatus:0,ok:false,shapeOk:false,count:0,bytes:0,elapsedMs:Date.now()-started,contentType:"",error:e?.message||"请求失败"};
+  return{id:test.id,label:test.label,httpStatus:0,ok:false,shapeOk:false,count:0,dataStatus:"request_error",bytes:0,elapsedMs:Date.now()-started,contentType:"",error:e?.message||"请求失败"};
  }
 }
 export async function onRequestGet(){
