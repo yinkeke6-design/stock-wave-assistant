@@ -1,6 +1,11 @@
 name: Historical A-share data audit
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/collect_baostock_history.py
+      - .github/workflows/historical-data-audit.yml
   pull_request:
     branches: [main]
   workflow_dispatch:
