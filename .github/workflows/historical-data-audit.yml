@@ -60,6 +60,7 @@ jobs:
           fi
       - name: Probe Beijing Stock Exchange coverage
         if: matrix.shard == 0
+        continue-on-error: true
         run: python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
       - name: Upload audit data
         if: always() && (inputs.mode == 'full' || matrix.shard == 0)
