@@ -29,8 +29,8 @@ def main():
                        ["code", "date", "factor"],
                        [[f"sh.{600000+index}", "2026-01-01", "1.0"]])
             (folder / "securities.csv").write_text(
-                "code,code_name,status\\n"
-                f"sh.{600000+index},TEST{index},1\\n", encoding="utf-8")
+                "code,code_name,status\n"
+                f"sh.{600000+index},TEST{index},1\n", encoding="utf-8")
             (folder / "errors.json").write_text("[]", encoding="utf-8")
             manifest = {
                 "shard_index": index,
