@@ -1,7 +1,7 @@
 # 龙行天下 · A股波段助手
 
 ## 部署
-Cloudflare Pages 项目根目录为本目录，Framework preset None，Build command 留空，Build output directory `.`。提交到 `main` 后由 Cloudflare Pages 自动部署。本项目使用 Pages Functions，不需要 VPS 或单独 Worker。
+Cloudflare Pages 项目根目录为本目录，Framework preset None，Build command 留空，Build output directory `.`。提交到 `main` 后由 Cloudflare Pages 自动部署。本项目使用 Pages Functions，不需要 VPS 或单独 Worker。手机端环境变量、部署检查和外部定时器配置步骤见 [SETUP.md](./SETUP.md)。
 
 ## 当前数据接口
 - `/api/diagnostics`：逐项检测行情、新闻、龙虎榜、盘中异动和机构调研数据源的 HTTP 状态与返回结构；首页“检查数据源”可查看逐项结果。仅连通性检测，不代表所有业务数据已完整。
