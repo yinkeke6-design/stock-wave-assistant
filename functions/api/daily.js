@@ -14,7 +14,7 @@ export async function onRequestPost({request,env}){
   const codes=(lu.items||[]).map(x=>x.code).filter(Boolean).join(",");
   if(!codes)throw new Error("涨停池没有可用于概念映射的股票代码");
   let nextOffset=0,totalBoards=0,processed=0,failedBoards=0,incompleteBoards=0,requestFailed=false,requestError="",rounds=0;
-  while(nextOffset!==null&&rounds<20){
+  while(nextOffset!==null&&rounds<21){
    const offsets=[nextOffset];
    if(rounds>0&&totalBoards>nextOffset+15)offsets.push(nextOffset+15);
    const pages=await Promise.allSettled(offsets.map(offset=>getJson(base+"/api/themes?offset="+offset+"&limit=15&codes="+encodeURIComponent(codes))));
