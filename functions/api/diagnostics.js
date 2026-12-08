@@ -1,5 +1,9 @@
 const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36","Referer":"https://quote.eastmoney.com/","Accept":"application/json,text/plain,*/*"};
 const tests=[
+ {id:"eastmoney_board_delay",label:"东方财富延迟板块列表",url:"https://push2delay.eastmoney.com/api/qt/clist/get?pn=1&pz=5&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:2,m:90+t:3&fields=f12,f14,f2,f3",shape:j=>Array.isArray(j?.data?.diff),count:j=>j?.data?.diff?.length||0},
+ {id:"eastmoney_board_alt",label:"东方财富板块列表备用筛选",url:"https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=5&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:1&fields=f12,f14,f2,f3",shape:j=>Array.isArray(j?.data?.diff),count:j=>j?.data?.diff?.length||0},
+ {id:"eastmoney_datacenter_sector",label:"东方财富数据中心行业板块",url:"https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT行业板块指数&columns=ALL&pageNumber=1&pageSize=5&sortColumns=涨跌幅&sortTypes=-1&source=WEB&client=WEB",shape:j=>Array.isArray(j?.result?.data),count:j=>j?.result?.data?.length||0},
+
  {id:"eastmoney_board",label:"东方财富板块列表",url:"https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=5&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:2,m:90+t:3&fields=f12,f14,f2,f3",shape:j=>Array.isArray(j?.data?.diff),count:j=>j?.data?.diff?.length||0},
  {id:"eastmoney_kline",label:"东方财富历史K线",url:"https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.600000&klt=101&fqt=1&beg=20260101&end=20500101&lmt=5&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",shape:j=>Array.isArray(j?.data?.klines),count:j=>j?.data?.klines?.length||0},
  {id:"eastmoney_lhb",label:"东方财富龙虎榜",url:"https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_DAILYBILLBOARD_DETAILS&columns=SECURITY_CODE,SECURITY_NAME_ABBR,TRADE_DATE&filter=(TRADE_DATE%3D%272026-12-08%27)&pageNumber=1&pageSize=5&source=WEB&client=WEB",shape:j=>Array.isArray(j?.result?.data),count:j=>j?.result?.data?.length||0},
