@@ -51,6 +51,9 @@ jobs:
         if: inputs.mode == 'full' || matrix.shard == 0
         with:
           python-version: "3.11"
+      - name: Compile research scripts
+        if: inputs.mode == 'full' || matrix.shard == 0
+        run: python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py
       - name: Install BaoStock SDK
         if: inputs.mode == 'full' || matrix.shard == 0
         run: python -m pip install --upgrade pip baostock
