@@ -1,0 +1,61 @@
+name: Historical A-share data audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "smoke = small connection test; full = sharded all-stock collection"
+        required: true
+        type: choice
+        options: [smoke, full]
+        default: smoke
+      start_date:
+        description: "Start date (YYYY-MM-DD)"
+        required: true
+        default: "1990-12-19"
+        type: string
+      end_date:
+        description: "End date (YYYY-MM-DD)"
+        required: true
+        default: "2026-12-09"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    name: BaoStock shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - name: Skip unused shards during smoke test
+        if: inputs.mode == 'smoke' && matrix.shard != 0
+        run: echo "Smoke mode uses only shard 0."
+      - uses: actions/checkout@v4
+        if: inputs.mode == 'full' || matrix.shard == 0
+      - uses: actions/setup-python@v5
+        if: inputs.mode == 'full' || matrix.shard == 0
+        with:
+          python-version: "3.11"
+      - name: Install BaoStock SDK
+        if: inputs.mode == 'full' || matrix.shard == 0
+        run: python -m pip install --upgrade pip baostock
+      - name: Collect historical data
+        if: inputs.mode == 'full' || matrix.shard == 0
+        run: |
+          python scripts/collect_baostock_history.py --mode "${{ inputs.mode }}" --start-date "${{ inputs.start_date }}" --end-date "${{ inputs.end_date }}" --shard-index "${{ matrix.shard }}" --shard-count 20 --output "baostock-output/shard-${{ matrix.shard }}"
+      - name: Upload audit data
+        if: always() && (inputs.mode == 'full' || matrix.shard == 0)
+        uses: actions/upload-artifact@v4
+        with:
+          name: baostock-${{ inputs.mode }}-shard-${{ matrix.shard }}
+          path: baostock-output/
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
