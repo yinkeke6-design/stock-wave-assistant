@@ -2,3 +2,5 @@
 .score-item{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid rgba(139,48,36,.16);border-radius:8px;background:rgba(255,255,255,.42);font-size:12px;line-height:1.65}
 .score-item b{flex:0 0 58px;color:#8b3024}
 .score-item span{color:#51443a;min-width:0;overflow-wrap:anywhere}
+
+.watch-controls{display:grid;gap:8px;padding:10px}.watch-controls input{width:100%;min-width:0;border:1px solid #d4bd70;border-radius:3px;background:#fffef7;padding:10px 9px;font-size:12px;color:#29251e}.watch-controls .cover-actions{justify-content:flex-start;flex-wrap:wrap}.watch-controls button{background:#a92c25;color:#fff;border-color:#a92c25}.watch-controls button.outline{background:#fff;color:#8c271c;border-color:#c58b70}
