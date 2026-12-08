@@ -45,9 +45,9 @@ def rows_from(payload):
 
 def fetch_filter(filter_value):
     params = {
-        "pn": "1", "pz": "100", "po": "1", "np": "1",
+        "pn": "1", "pz": "500", "po": "1", "np": "1",
         "fltt": "2", "invt": "2", "fid": "f3",
-        "fs": filter_value, "fields": "f12,f14",
+        "fs": filter_value, "fields": "f12,f14", "ut": "7eea3edcaed734bea9cbfc24409ed989",
     }
     first = fetch_json(BASE, params)
     data, rows = rows_from(first)
@@ -55,13 +55,22 @@ def fetch_filter(filter_value):
     page_size = max(len(rows), 1)
     page_count = max((reported_total + page_size - 1) // page_size, 1)
     all_rows = list(rows)
+    page_errors = []
+    pages_fetched = 1 if rows else 0
     for page in range(2, page_count + 1):
         params["pn"] = str(page)
-        _, page_rows = rows_from(fetch_json(BASE, params))
-        all_rows.extend(page_rows)
+        time.sleep(1.2)
+        try:
+            _, page_rows = rows_from(fetch_json(BASE, params))
+            all_rows.extend(page_rows)
+            pages_fetched += 1
+        except Exception as exc:
+            page_errors.append({"page": page, "error": str(exc)})
+            break
     unique = {str(x.get("f12", "")): x for x in all_rows if x.get("f12")}
     return unique, {"filter": filter_value, "reported_total": reported_total,
-                    "pages_fetched": page_count, "rows_returned": len(all_rows)}
+                    "pages_expected": page_count, "pages_fetched": pages_fetched,
+                    "rows_returned": len(all_rows), "page_errors": page_errors}
 
 def main():
     parser = argparse.ArgumentParser()
@@ -138,7 +147,8 @@ def main():
         "sample_daily_rows": len(klines),
         "sample_first_date": klines[0].split(",")[0],
         "sample_last_date": klines[-1].split(",")[0],
-        "warning": "Current BSE list probe only; historical delisted BSE coverage still needs separate validation."
+        "coverage_complete": not filter_errors and all(not x.get("page_errors") and x["rows_returned"] >= x["reported_total"] for x in filter_reports),
+        "warning": "Current BSE list probe only; historical delisted BSE coverage still needs separate validation. Check coverage_complete before using this as a full BSE universe."
     }
     (out / "bse_probe_manifest.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
