@@ -1,5 +1,5 @@
 const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36","Referer":"https://quote.eastmoney.com/center/boardlist.html","Accept":"application/json,text/plain,*/*"};
-const boardHosts=["https://79.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2delay.eastmoney.com/api/qt/clist/get","https://push2ex.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
+const boardHosts=["https://79.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2delay.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const memberHosts=["https://29.push2.eastmoney.com/api/qt/clist/get","https://push2ex.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 let boardsCache=null,boardsCacheAt=0,boardsPromise=null,thsBoardsCache=null,thsBoardsCacheAt=0,thsBoardsPromise=null;
@@ -52,9 +52,26 @@ function parseThsMembers(html){
  }return [...out.values()];
 }
 async function getThsMembers(board){
- let html=await fetchThsText("https://q.10jqka.com.cn/gn/detail/field/199112/order/desc/page/1/ajax/1/code/"+board.code),members=parseThsMembers(html);
- if(!members.length){html=await fetchThsText("https://q.10jqka.com.cn/gn/detail/code/"+board.code+"/");members=parseThsMembers(html)}
- if(!members.length)throw new Error("同花顺成分股页面未解析到股票");return {members,total:members.length,fetched:members.length,truncated:false};
+ const base="https://q.10jqka.com.cn/gn/detail/field/199112/order/desc/page/";
+ const first=await fetchThsText(base+"1/ajax/1/code/"+board.code);
+ let members=parseThsMembers(first);
+ if(!members.length){
+  const detail=await fetchThsText("https://q.10jqka.com.cn/gn/detail/code/"+board.code+"/");
+  members=parseThsMembers(detail);
+ }
+ if(!members.length)throw new Error("同花顺成分股页面未解析到股票");
+ const pageLinks=[...first.matchAll(/\/page\/(\d+)\/ajax\/1\/code\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
+ const pageCount=Math.max(1,...pageLinks),capped=Math.min(pageCount,20);
+ if(capped>1){
+  const pages=await Promise.all(Array.from({length:capped-1},async(_,i)=>{
+   const html=await fetchThsText(base+(i+2)+"/ajax/1/code/"+board.code);
+   return parseThsMembers(html);
+  }));
+  for(const rows of pages)members.push(...rows);
+ }
+ const unique=new Map(members.map(x=>[x.code,x])),all=[...unique.values()];
+ const truncated=pageCount>20||(members.length>=50&&pageCount===1);
+ return {members:all,total:truncated?null:all.length,fetched:all.length,truncated};
 }
 
 async function getBoards(){
