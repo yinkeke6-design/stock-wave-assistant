@@ -4,8 +4,8 @@
 
 ## 数据采集口径
 
-- 来源：BaoStock Python SDK 公共行情接口。
-- 证券范围：证券基本资料中 type=1 的股票，保留 status=0 的退市记录；另尝试合并终止上市股票接口。
+- 沪深股票来源：BaoStock Python SDK 公共行情接口；北交所另用 Eastmoney 公共行情接口探测。
+- BaoStock 证券主表测试返回 5,568 条沪深股票资料，其中 5,224 条 status=1、344 条 status=0；已验证两只历史退市样本。BaoStock SDK 0.9.4 没有 query_terminated_stocks 方法，不能依赖该方法。
 - 日线：1990-12-19 起，原始不复权 OHLCV（adjustflag=3）。
 - 复权：复权因子单独保存，不把前复权价格冒充真实成交价。
 - 输出：daily.csv.gz、adjust_factors.csv.gz、securities.csv、manifest.json、errors.json。
@@ -18,11 +18,11 @@
 4. 打开运行结果，下载 baostock-smoke-shard-0。
 5. 检查 manifest.json 中的 security_master_rows、delisted_smoke_codes_present、daily_rows、errors 和 warnings。
 
-小样本包含历史退市代码探针。如果证券主表不返回这些代码，或退市股票没有历史K线，不能宣称 BaoStock 单独满足“全A股、含退市股”；必须先用第二数据源补齐。
+小样本包含历史退市代码探针，并检查完整证券主表。另运行 Eastmoney 北交所列表与日线探针；若北交所探针失败，不能宣称已覆盖沪深北全部A股。当前北交所历史退市股名单仍需单独核验。
 
 ## 第二步：全市场分片采集
 
-只有小样本登录成功、历史数据正常、退市样本通过后，再运行 full。工作流把股票代码分成20片，最多4片并发。每片独立上传一个7天有效的 Actions Artifact，避免把大型行情文件提交到 Git 仓库。
+只有小样本登录成功、历史数据正常、退市样本通过，且北交所数据探针成功后，再运行 full。工作流把股票代码分成20片，最多4片并发。每片独立上传一个7天有效的 Actions Artifact，避免把大型行情文件提交到 Git 仓库。
 
 ## 数据验收标准（回测前必须通过）
 
