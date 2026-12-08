@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Probe Eastmoney's Beijing Stock Exchange universe and one daily K-line.
-
-Uses only Python's standard library so this can run beside the BaoStock audit.
-The probe is intentionally strict: an empty response is not treated as coverage.
-"""
+"""Probe Eastmoney's Beijing Stock Exchange universe and one daily K-line."""
 import argparse
 import csv
 import json
@@ -23,6 +19,32 @@ def fetch_json(url, params):
     with urlopen(request, timeout=30) as response:
         return json.loads(response.read().decode("utf-8"))
 
+def rows_from(payload):
+    data = payload.get("data") or {}
+    diff = data.get("diff") or []
+    rows = list(diff.values()) if isinstance(diff, dict) else list(diff)
+    return data, rows
+
+def fetch_filter(filter_value):
+    params = {
+        "pn": "1", "pz": "100", "po": "1", "np": "1",
+        "fltt": "2", "invt": "2", "fid": "f3",
+        "fs": filter_value, "fields": "f12,f14",
+    }
+    first = fetch_json(BASE, params)
+    data, rows = rows_from(first)
+    reported_total = int(data.get("total") or len(rows))
+    page_size = max(len(rows), 1)
+    page_count = max((reported_total + page_size - 1) // page_size, 1)
+    all_rows = list(rows)
+    for page in range(2, page_count + 1):
+        params["pn"] = str(page)
+        _, page_rows = rows_from(fetch_json(BASE, params))
+        all_rows.extend(page_rows)
+    unique = {str(x.get("f12", "")): x for x in all_rows if x.get("f12")}
+    return unique, {"filter": filter_value, "reported_total": reported_total,
+                    "pages_fetched": page_count, "rows_returned": len(all_rows)}
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="bse-probe")
@@ -31,20 +53,17 @@ def main():
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
 
-    params = {
-        "pn": "1", "pz": "5000", "po": "1", "np": "1",
-        "fltt": "2", "invt": "2", "fid": "f3",
-        "fs": "m:0+t:81+s:2048", "fields": "f12,f14",
-    }
-    payload = fetch_json(BASE, params)
-    data = payload.get("data") or {}
-    diff = data.get("diff") or []
-    if isinstance(diff, dict):
-        securities = list(diff.values())
-    else:
-        securities = list(diff)
+    union = {}
+    filter_reports = []
+    for filter_value in ("m:0+t:81+s:2048", "m:0+t:81"):
+        rows, report = fetch_filter(filter_value)
+        filter_reports.append(report)
+        union.update(rows)
+    securities = sorted(union.values(), key=lambda x: str(x.get("f12", "")))
+    # Keep the Beijing security-code families; do not silently mix SH/SZ rows.
+    securities = [x for x in securities if str(x.get("f12", "")).startswith(("4", "8", "9"))]
     if not securities:
-        raise RuntimeError("Eastmoney BSE list query returned no securities; do not infer BSE coverage")
+        raise RuntimeError("Eastmoney BSE list queries returned no Beijing-code securities")
 
     with open(out / "bse_securities.csv", "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
@@ -84,8 +103,8 @@ def main():
 
     report = {
         "source": "Eastmoney public quote API",
-        "filter": params["fs"],
-        "bse_security_count": len(securities),
+        "filter_reports": filter_reports,
+        "bse_security_count_union": len(securities),
         "sample_code": sample_code,
         "sample_name": securities[0].get("f14", ""),
         "kline_market_id": market_id,
