@@ -58,6 +58,7 @@ def main():
         assert manifest["adjust_factor_rows_merged"] == 20
         assert manifest["bse_current_universe_complete"] is True
         assert manifest["bse_historical_delisted_coverage"] is False
+        assert manifest["quality_status"] == "partial_bse_coverage"
         with gzip.open(out / "daily_all.csv.gz", "rt", encoding="utf-8") as f:
             assert sum(1 for _ in f) == 21
         print("PASS: 20 synthetic shards merged; row counts and BSE coverage flags verified.")
