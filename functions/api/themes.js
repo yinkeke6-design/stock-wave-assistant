@@ -18,9 +18,26 @@ function thsBoardLinks(html){
 }
 async function getThsBoards(){
  const errors=[];
- for(const url of ["https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/1/ajax/1/","https://q.10jqka.com.cn/gn/detail/code/307822/"]){
-  try{const html=await fetchThsText(url),found=thsBoardLinks(html);if(found.length>=30)return found;errors.push(url+" 仅解析到 "+found.length+" 个板块")}catch(e){errors.push(url+" "+e.message)}
- }
+ const base="https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/";
+ try{
+  const first=await fetchThsText(base+"1/ajax/1/");
+  const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
+  const nums=pageInfo.match(/(\d+)\s*\/\s*(\d+)/);
+  const pageCount=nums?Math.min(30,Number(nums[2])||1):1;
+  let boards=thsBoardLinks(first);
+  for(let page=2;page<=pageCount;page++){
+   const html=await fetchThsText(base+page+"/ajax/1/");
+   boards=boards.concat(thsBoardLinks(html));
+  }
+  const unique=new Map();for(const board of boards)unique.set(board.code,board);
+  if(unique.size>=30)return [...unique.values()];
+  errors.push("概念列表分页只解析到 "+unique.size+" 个板块");
+ }catch(e){errors.push(e.message)}
+ try{
+  const html=await fetchThsText("https://q.10jqka.com.cn/gn/detail/code/307822/");
+  const boards=thsBoardLinks(html);if(boards.length>=30)return boards;
+  errors.push("备用详情页只解析到 "+boards.length+" 个板块");
+ }catch(e){errors.push(e.message)}
  throw new Error("同花顺概念板块列表备用源失败："+errors.join("；"));
 }
 function parseThsMembers(html){
