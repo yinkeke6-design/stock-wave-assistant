@@ -4,7 +4,7 @@ export async function onRequestPost({request,env}){
  if(!env.PUSH_SECRET)return json({ok:false,error:"Cloudflare Pages 尚未配置 PUSH_SECRET"},503);
  if(request.headers.get("x-push-secret")!==env.PUSH_SECRET)return json({ok:false,error:"未授权"},401);
  const base=new URL(request.url).origin;
- const names=["news","policy","limitup","lhb","flow","scan"];
+ const names=["news","policy","limitup","lhb","flow","scan","survey"];
  const settled=await Promise.all(names.map(async name=>{try{return[name,{ok:true,data:await getJson(base+"/api/"+name)}]}catch(e){return[name,{ok:false,error:e.message,data:null}]}}));
  const result=Object.fromEntries(settled),lu=result.limitup.data;
  if(!lu)return json({ok:false,error:"涨停池数据不可用，停止生成自动报告",statuses:Object.fromEntries(settled.map(([k,v])=>[k,v.ok? "ok":"failed"]))},502);
@@ -13,7 +13,7 @@ export async function onRequestPost({request,env}){
  const newsData=result.news.data,newsStatus=!result.news.ok||!newsData?"failed":Number(newsData.availableSources)===0?"failed":Number(newsData.availableSources)<Number(newsData.totalSources)?"partial":"ok";
  const themeMeta=result.themes?.ok?themeScanMeta:null;
  const statuses=Object.fromEntries(settled.map(([k,v])=>[k,v.ok?"ok":"failed"]));statuses.news=newsStatus;statuses.limitup=lu.warnings?.length?"partial":statuses.limitup;statuses.lhb=result.lhb.ok&&result.lhb.data?.warnings?.length?"partial":statuses.lhb;statuses.themes=!result.themes?.ok?"failed":result.themes.done?"ok":"partial";
- const payload={date:lu.date,news:newsData,policy:result.policy.data,limitup:lu,themes,themeMeta,lhb:result.lhb.data,flow:result.flow.data,scan:result.scan.data,statuses};
+ const payload={date:lu.date,news:newsData,policy:result.policy.data,limitup:lu,themes,themeMeta,lhb:result.lhb.data,flow:result.flow.data,scan:result.scan.data,survey:result.survey.data,statuses};
  let report;
  try{const r=await fetch(base+"/api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});report=await r.json();if(!r.ok||!report.ok)throw new Error(report.error||"报告生成失败")}catch(e){return json({ok:false,error:"报告生成失败："+e.message},502)}
  const message="【A股波段助手·每日研判】\n"+(lu.date||"交易日未确认")+"\n\n"+report.report;
