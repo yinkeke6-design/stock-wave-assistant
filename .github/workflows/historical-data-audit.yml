@@ -42,20 +42,20 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request' || inputs.mode == 'full' || matrix.shard == 0
+        if: inputs.mode == 'full' || matrix.shard == 0
       - uses: actions/setup-python@v5
-        if: github.event_name == 'pull_request' || inputs.mode == 'full' || matrix.shard == 0
+        if: inputs.mode == 'full' || matrix.shard == 0
         with:
           python-version: "3.11"
       - name: Install BaoStock SDK
-        if: github.event_name == 'pull_request' || inputs.mode == 'full' || matrix.shard == 0
+        if: inputs.mode == 'full' || matrix.shard == 0
         run: python -m pip install --upgrade pip baostock
       - name: Collect historical data
-        if: github.event_name == 'pull_request' || inputs.mode == 'full' || matrix.shard == 0
+        if: inputs.mode == 'full' || matrix.shard == 0
         run: |
           python scripts/collect_baostock_history.py             --mode "${{ inputs.mode || 'smoke' }}"             --start-date "${{ inputs.start_date || '1990-12-19' }}"             --end-date "${{ inputs.end_date || '2026-12-09' }}"             --shard-index "${{ matrix.shard }}"             --shard-count 20             --output "baostock-output/shard-${{ matrix.shard }}"
       - name: Upload audit data
-        if: always() && (github.event_name == 'pull_request' || inputs.mode == 'full' || matrix.shard == 0)
+        if: always() && (inputs.mode == 'full' || matrix.shard == 0)
         uses: actions/upload-artifact@v4
         with:
           name: baostock-audit-shard-${{ matrix.shard }}
