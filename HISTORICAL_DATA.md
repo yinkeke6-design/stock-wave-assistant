@@ -12,7 +12,7 @@
 
 ## 第一步：先跑小样本（必须）
 
-1. 合并本分支后，打开仓库 GitHub → Actions。
+1. 合并本分支后，工作流会自动运行一次 smoke 小样本测试；也可以打开仓库 GitHub → Actions。
 2. 选择 Historical A-share data audit → Run workflow。
 3. 第一次保持 smoke，日期范围保持默认，启动。
 4. 打开运行结果，下载 baostock-smoke-shard-0。
