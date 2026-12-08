@@ -15,8 +15,7 @@ DAILY_FIELDS = [
     "date", "code", "open", "high", "low", "close", "preclose",
     "volume", "amount", "adjustflag", "turn", "tradestatus", "pctChg", "isST",
 ]
-SMOKE_CODES = ["sh.600000", "sz.000001", "sh.600519", "sz.300750",
-               "sh.688981", "sh.600002", "sz.000003"]
+SMOKE_CODES = ["sh.600000", "sh.600002", "sz.000003"]
 EXPECTED_DELISTED = {"sh.600002", "sz.000003"}
 
 def read_result(rs: Any):
@@ -77,12 +76,23 @@ def main():
     first_seen = last_seen = None
     login()
     try:
-        bf, br = query_retry(lambda: bs.query_stock_basic(), "query_stock_basic")
-        for row in br:
-            item = dict(zip(bf, row))
-            # type=1 is stock; retain status=0 delisted securities.
-            if item.get("type") == "1" and item.get("code"):
-                universe.append(item)
+        if a.mode == "smoke":
+            # Query only a few active/delisted probes so the smoke test stays small.
+            for sample_code in SMOKE_CODES:
+                bf, br = query_retry(
+                    lambda c=sample_code: bs.query_stock_basic(code=c),
+                    f"query_stock_basic {sample_code}")
+                for row in br:
+                    item = dict(zip(bf, row))
+                    if item.get("code"):
+                        universe.append(item)
+        else:
+            bf, br = query_retry(lambda: bs.query_stock_basic(), "query_stock_basic")
+            for row in br:
+                item = dict(zip(bf, row))
+                # type=1 is stock; retain status=0 delisted securities.
+                if item.get("type") == "1" and item.get("code"):
+                    universe.append(item)
         try:
             tf, tr = query_retry(lambda: bs.query_terminated_stocks(end.isoformat()),
                                  "query_terminated_stocks")
@@ -144,16 +154,17 @@ def main():
                             last_seen = max(last_seen, d) if last_seen else d
                     if rows:
                         with_rows += 1
-                    af, ar = query_retry(
-                        lambda c=code, lo=qstart.isoformat(), hi=qend.isoformat():
-                            bs.query_adjust_factor(c, start_date=lo, end_date=hi),
-                        f"adjustment factors {code}")
-                    if ar:
-                        if not factor_header:
-                            fw.writerow(af)
-                            factor_header = True
-                        fw.writerows(ar)
-                        factor_count += len(ar)
+                    if a.mode == "full":
+                        af, ar = query_retry(
+                            lambda c=code, lo=qstart.isoformat(), hi=qend.isoformat():
+                                bs.query_adjust_factor(c, start_date=lo, end_date=hi),
+                            f"adjustment factors {code}")
+                        if ar:
+                            if not factor_header:
+                                fw.writerow(af)
+                                factor_header = True
+                            fw.writerows(ar)
+                            factor_count += len(ar)
                     time.sleep(0.12)
                 except Exception as exc:
                     errors.append({"code": code, "stage": "history", "error": str(exc)})
