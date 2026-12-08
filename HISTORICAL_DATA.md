@@ -4,7 +4,7 @@
 
 ## 数据采集口径
 
-- 沪深股票来源：BaoStock Python SDK 公共行情接口；北交所另用 Eastmoney 公共行情接口探测。
+- 沪深股票来源：BaoStock Python SDK 公共行情接口；北交所另用 Eastmoney 公共行情接口；严格筛选当前北交所证券，并逐股采集日线，输出独立数据文件和错误清单。
 - BaoStock 证券主表测试返回 5,568 条沪深股票资料，其中 5,224 条 status=1、344 条 status=0；已验证两只历史退市样本。BaoStock SDK 0.9.4 没有 query_terminated_stocks 方法，不能依赖该方法。
 - 日线：1990-12-19 起，原始不复权 OHLCV（adjustflag=3）。
 - 复权：复权因子单独保存，不把前复权价格冒充真实成交价。
@@ -18,7 +18,7 @@
 4. 打开运行结果，下载 baostock-smoke-shard-0。
 5. 检查 manifest.json 中的 security_master_rows、delisted_smoke_codes_present、daily_rows、errors 和 warnings。
 
-小样本包含历史退市代码探针，并检查完整证券主表。另运行 Eastmoney 北交所列表与日线探针；若北交所探针失败，不能宣称已覆盖沪深北全部A股。当前北交所历史退市股名单仍需单独核验。
+小样本包含历史退市代码探针，并检查完整证券主表。另运行 Eastmoney 北交所严格筛选名单与逐股日线采集；名单分页、逐股日线均写入 manifest。北交所历史退市股名单仍需单独核验，不能把当前名单当成完整历史证券池。
 
 ## 第二步：全市场分片采集
 
