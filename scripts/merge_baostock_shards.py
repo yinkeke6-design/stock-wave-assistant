@@ -120,6 +120,7 @@ def main():
         "first_daily_date": min(first_dates) if first_dates else None,
         "last_daily_date": max(last_dates) if last_dates else None,
         "errors": errors,
+        "quality_status": "partial_with_errors" if errors else "collected_no_recorded_errors",
         "shards": shard_summaries,
         "limitations": [
             "This merged BaoStock dataset covers the securities present in the BaoStock stock master; Beijing Stock Exchange coverage is stored separately in bse-probe and requires full historical integration.",
@@ -130,8 +131,6 @@ def main():
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "errors.json").write_text(json.dumps(errors, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
-    if errors:
-        raise SystemExit(1)
 
 if __name__ == "__main__":
     main()
