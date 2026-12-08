@@ -105,8 +105,13 @@ def main():
 
     # Preserve the separate Beijing-market probe collected by shard zero.
     bse_dirs = list(root.glob("**/bse-probe"))
+    bse_manifest = None
     if bse_dirs:
         shutil.copytree(bse_dirs[0], out / "bse-probe", dirs_exist_ok=True)
+        bse_manifest_path = out / "bse-probe" / "bse_probe_manifest.json"
+        if bse_manifest_path.exists():
+            bse_manifest = json.loads(bse_manifest_path.read_text(encoding="utf-8"))
+    bse_complete = bool(bse_manifest and bse_manifest.get("coverage_complete"))
 
     first_dates = [x["first_daily_date"] for x in shard_summaries if x["first_daily_date"]]
     last_dates = [x["last_daily_date"] for x in shard_summaries if x["last_daily_date"]]
@@ -120,10 +125,12 @@ def main():
         "first_daily_date": min(first_dates) if first_dates else None,
         "last_daily_date": max(last_dates) if last_dates else None,
         "errors": errors,
-        "quality_status": "partial_with_errors" if errors else "collected_no_recorded_errors",
+        "quality_status": ("partial_with_errors" if errors else "partial_bse_coverage" if not bse_complete else "collected_no_recorded_errors"),
+        "bse_current_universe_complete": bse_complete,
+        "bse_historical_delisted_coverage": bool(bse_manifest and bse_manifest.get("historical_delisted_bse_coverage")),
         "shards": shard_summaries,
         "limitations": [
-            "This merged BaoStock dataset covers the securities present in the BaoStock stock master; Beijing Stock Exchange coverage is stored separately in bse-probe and requires full historical integration.",
+            This merged BaoStock dataset covers the securities present in the BaoStock stock master; current Beijing Stock Exchange daily bars are stored separately in bse-probe and historical delisted BSE coverage is not yet validated.",
             "Raw OHLCV and adjustment factors are separate; no future-adjusted prices are used as execution prices.",
             "Historical daily price limits, point-in-time ST/board rules, and point-in-time fundamentals require additional sources."
         ]
