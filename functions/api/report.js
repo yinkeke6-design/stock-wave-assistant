@@ -27,7 +27,7 @@ function fallback(d){
  lines.push(...(d.lhb.warnings.length?d.lhb.warnings.map(x=>"数据提醒："+x):[]));
  lines.push("","六、箱体候选");
  lines.push(...(d.scan.items.length?d.scan.items.slice(0,6).map(x=>x.name+"（"+x.code+"）"+x.stage+"，评分 "+x.score+"，参考价 "+x.price+"；"+x.reason):["没有取得合格箱体候选"]));
- lines.push("","七、次日观察原则","优先观察真实涨停家数扩散、连板梯队晋级与政策催化是否持续；箱体候选等待量价确认，不因单日异动追高。若高标断板、题材涨停扩散收缩或放量跌破箱体边界，相关观察逻辑失效。","", "数据边界：本报告是规则汇总，不是AI结论。概念仅限本次传入的板块批次；主力资金不等于机构专用席位；龙虎榜数据不代表全部市场资金。缺失项不作推断。");
+ const failed=Object.entries(d.statuses||{}).filter(([,v])=>v==="failed").map(([k])=>k);\n if(failed.length)lines.push("","数据接口失败："+failed.join("、")+"；相关模块不作结论。");\n if(d.statuses?.themes==="partial_or_ok")lines.push("概念映射说明：自动日报当前仅扫描首批概念板块，不代表全市场完整排名。");\n lines.push("","七、次日观察原则","优先观察真实涨停家数扩散、连板梯队晋级与政策催化是否持续；箱体候选等待量价确认，不因单日异动追高。若高标断板、题材涨停扩散收缩或放量跌破箱体边界，相关观察逻辑失效。","", "数据边界：本报告是规则汇总，不是AI结论。概念仅限本次传入的板块批次；主力资金不等于机构专用席位；龙虎榜数据不代表全部市场资金。缺失项不作推断。");
  return lines.join("\n");
 }
 export async function onRequestPost({request,env}){
