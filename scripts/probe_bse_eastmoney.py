@@ -50,7 +50,7 @@ def rows_from(payload):
 
 def fetch_universe():
     params = {
-        "pn": "1", "pz": "500", "po": "1", "np": "1",
+        "pn": "1", "pz": "100", "po": "1", "np": "1",
         "fltt": "2", "invt": "2", "fid": "f3",
         "fs": "m:0+t:81+s:2048", "fields": "f12,f14,f26",
         "ut": "7eea3edcaed734bea9cbfc24409ed989",
@@ -59,7 +59,7 @@ def fetch_universe():
     data, rows = rows_from(payload)
     total = int(data.get("total") or len(rows))
     securities = {str(x.get("f12")): x for x in rows if x.get("f12")}
-    page_size = max(len(rows), 1)
+    page_size = 100
     pages = (total + page_size - 1) // page_size
     errors = []
     pages_fetched = 1 if rows else 0
