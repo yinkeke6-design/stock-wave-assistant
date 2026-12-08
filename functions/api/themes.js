@@ -1,6 +1,6 @@
 const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36","Referer":"https://quote.eastmoney.com/center/boardlist.html","Accept":"application/json,text/plain,*/*"};
 const boardHosts=["https://79.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2delay.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
-const memberHosts=["https://29.push2.eastmoney.com/api/qt/clist/get","https://push2ex.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
+const memberHosts=["https://29.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 let boardsCache=null,boardsCacheAt=0,boardsPromise=null,thsBoardsCache=null,thsBoardsCacheAt=0,thsBoardsPromise=null;
 async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(6000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
@@ -26,7 +26,8 @@ async function getThsBoards(){
   const first=await fetchThsText(base+"1/ajax/1/");
   const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
   const nums=pageInfo.match(/(\d+)\s*\/\s*(\d+)/);
-  const pageCount=nums?Math.min(30,Number(nums[2])||1):1;
+  const linkedPages=[...first.matchAll(/\/page\/(\d+)\/ajax\/1\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
+  const pageCount=Math.min(30,Math.max(1,nums?Number(nums[2])||1:1,...linkedPages));
   let boards=thsBoardLinks(first);
   for(let page=2;page<=pageCount;page++){
    const html=await fetchThsText(base+page+"/ajax/1/");
