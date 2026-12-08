@@ -182,7 +182,7 @@ def main():
         (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         (out / "errors.json").write_text(json.dumps(errors, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(manifest, ensure_ascii=False, indent=2))
-        return 1 if errors else 0
+        return 1 if errors and a.mode == "smoke" else 0
     finally:
         try:
             bs.logout()
