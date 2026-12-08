@@ -31,7 +31,7 @@ def login():
     if result.error_code != "0":
         raise RuntimeError(f"BaoStock login failed: {result.error_code} {result.error_msg}")
 
-def query_retry(fn, label, attempts=3):
+def query_retry(fn, label, attempts=2):
     last = None
     for attempt in range(1, attempts + 1):
         try:
@@ -93,20 +93,23 @@ def main():
                 # type=1 is stock; retain status=0 delisted securities.
                 if item.get("type") == "1" and item.get("code"):
                     universe.append(item)
-        try:
-            tf, tr = query_retry(lambda: bs.query_terminated_stocks(end.isoformat()),
-                                 "query_terminated_stocks")
-            known = {x.get("code") for x in universe}
-            for row in tr:
-                item = dict(zip(tf, row))
-                code = item.get("code")
-                if code and code not in known:
-                    item.setdefault("type", "1")
-                    item.setdefault("status", "0")
-                    universe.append(item)
-                    known.add(code)
-        except Exception as exc:
-            warnings.append(f"terminated-stock endpoint unavailable: {exc}")
+        if a.mode == "full":
+            try:
+                tf, tr = query_retry(lambda: bs.query_terminated_stocks(end.isoformat()),
+                                     "query_terminated_stocks")
+                known = {x.get("code") for x in universe}
+                for row in tr:
+                    item = dict(zip(tf, row))
+                    code = item.get("code")
+                    if code and code not in known:
+                        item.setdefault("type", "1")
+                        item.setdefault("status", "0")
+                        universe.append(item)
+                        known.add(code)
+            except Exception as exc:
+                warnings.append(f"terminated-stock endpoint unavailable: {exc}")
+        else:
+            warnings.append("Smoke mode does not query the full terminated-stock endpoint; this is tested during full collection.")
 
         by_code = {}
         for item in universe:
