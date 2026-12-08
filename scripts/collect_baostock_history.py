@@ -76,54 +76,31 @@ def main():
     first_seen = last_seen = None
     login()
     try:
-        if a.mode == "smoke":
-            # Query only a few active/delisted probes so the smoke test stays small.
-            for sample_code in SMOKE_CODES:
-                bf, br = query_retry(
-                    lambda c=sample_code: bs.query_stock_basic(code=c),
-                    f"query_stock_basic {sample_code}")
-                for row in br:
-                    item = dict(zip(bf, row))
-                    if item.get("code"):
-                        universe.append(item)
-        else:
-            bf, br = query_retry(lambda: bs.query_stock_basic(), "query_stock_basic")
-            for row in br:
-                item = dict(zip(bf, row))
-                # type=1 is stock; retain status=0 delisted securities.
-                if item.get("type") == "1" and item.get("code"):
-                    universe.append(item)
-        if a.mode == "full":
-            try:
-                tf, tr = query_retry(lambda: bs.query_terminated_stocks(end.isoformat()),
-                                     "query_terminated_stocks")
-                known = {x.get("code") for x in universe}
-                for row in tr:
-                    item = dict(zip(tf, row))
-                    code = item.get("code")
-                    if code and code not in known:
-                        item.setdefault("type", "1")
-                        item.setdefault("status", "0")
-                        universe.append(item)
-                        known.add(code)
-            except Exception as exc:
-                warnings.append(f"terminated-stock endpoint unavailable: {exc}")
-        else:
-            warnings.append("Smoke mode does not query the full terminated-stock endpoint; this is tested during full collection.")
-
+        # The supported SDK exposes the complete security master via this query.
+        # It includes status=0 rows for delisted securities.
+        bf, br = query_retry(lambda: bs.query_stock_basic(), "query_stock_basic")
+        for row in br:
+            item = dict(zip(bf, row))
+            if item.get("type") == "1" and item.get("code"):
+                universe.append(item)
         by_code = {}
         for item in universe:
             if item.get("code"):
                 by_code.setdefault(item["code"], item)
         universe = sorted(by_code.values(), key=lambda x: x["code"])
+        lookup = {x["code"]: x for x in universe}
+        selected = ([lookup[c] for c in SMOKE_CODES if c in lookup]
+                    if a.mode == "smoke" else
+                    [x for i, x in enumerate(universe) if i % a.shard_count == a.shard_index])
+        present_delisted = sorted(EXPECTED_DELISTED.intersection(lookup))
+        for code in sorted(EXPECTED_DELISTED - set(present_delisted)):
+            errors.append({"code": code, "stage": "universe",
+                           "error": "known delisted sample absent from full BaoStock security master"})
         if a.mode == "smoke":
-            lookup = {x["code"]: x for x in universe}
-            selected = [lookup[c] for c in SMOKE_CODES if c in lookup]
             for code in SMOKE_CODES:
                 if code not in lookup:
-                    warnings.append(f"smoke sample absent from security master: {code}")
-        else:
-            selected = [x for i, x in enumerate(universe) if i % a.shard_count == a.shard_index]
+                    errors.append({"code": code, "stage": "universe",
+                                   "error": "smoke sample absent from full BaoStock security master"})
 
         with gzip.open(out / "daily.csv.gz", "wt", newline="", encoding="utf-8") as df, \
              gzip.open(out / "adjust_factors.csv.gz", "wt", newline="", encoding="utf-8") as ff:
@@ -177,7 +154,6 @@ def main():
             w = csv.DictWriter(f, fieldnames=columns)
             w.writeheader()
             w.writerows(universe)
-        present_delisted = sorted(EXPECTED_DELISTED.intersection({x["code"] for x in universe}))
         manifest = {
             "source": "BaoStock public Python SDK",
             "mode": a.mode,
@@ -206,7 +182,7 @@ def main():
         (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         (out / "errors.json").write_text(json.dumps(errors, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(manifest, ensure_ascii=False, indent=2))
-        return 1 if errors and a.mode == "full" else 0
+        return 1 if errors else 0
     finally:
         try:
             bs.logout()
