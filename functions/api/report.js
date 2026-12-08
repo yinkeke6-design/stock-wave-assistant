@@ -27,13 +27,15 @@ function fallback(d){
  lines.push(...(d.lhb.institutions.length?d.lhb.institutions.slice(0,5).map(x=>"机构专用席位（按个股汇总）："+x.name+"（"+x.code+"）净额 "+(x.net/1e8).toFixed(2)+"亿元，买/卖席位次数 "+x.buyTimes+"/"+x.sellTimes):["未取得可核实的机构专用席位汇总"]));
  lines.push(...(d.lhb.departments.length?d.lhb.departments.slice(0,5).map(x=>"活跃营业部汇总："+x.name+" 净额 "+(x.net/1e8).toFixed(2)+"亿元，关联股票 "+(x.buyStocks||"未提供")+"（营业部总额，不代表单只股票席位交易）"):["未取得可核实的活跃营业部汇总"]));
  lines.push(...(d.lhb.warnings.length?d.lhb.warnings.map(x=>"数据提醒："+x):[]));
- lines.push("","六、箱体候选");
+ lines.push("","六、主力资金观察（行情平台统计，非机构席位）");
+ lines.push(...(d.flow.length?d.flow.slice(0,6).map(x=>x.name+"（5日净流入 "+(x.net5/1e8).toFixed(2)+"亿元；当日 "+(x.netToday/1e8).toFixed(2)+"亿元）"):["没有取得可用的主力资金流向数据"]));
+ lines.push("","七、箱体候选");
  lines.push(...(d.scan.items.length?d.scan.items.slice(0,6).map(x=>x.name+"（"+x.code+"）"+x.stage+"，评分 "+x.score+"，参考价 "+x.price+"；"+x.reason):["没有取得合格箱体候选"]));
  const failed=Object.entries(d.statuses||{}).filter(([,v])=>v==="failed").map(([k])=>k);
  if(failed.length)lines.push("","数据接口失败："+failed.join("、")+"；相关模块不作结论。");
  if(d.statuses?.themes==="partial"||d.statuses?.themes==="partial_or_ok")lines.push("概念映射说明：本次只扫描部分概念板块，不代表全市场完整排名。");
  if(d.statuses?.themes==="failed")lines.push("概念映射接口失败：本次未取得可用的真实涨停题材映射。");
- lines.push("","七、次日观察原则","优先观察真实涨停家数扩散、连板梯队晋级与政策催化是否持续；箱体候选等待量价确认，不因单日异动追高。若高标断板、题材涨停扩散收缩或放量跌破箱体边界，相关观察逻辑失效。","", "数据边界：本报告是规则汇总，不是AI结论。概念仅限本次传入的板块批次；主力资金不等于机构专用席位；龙虎榜数据不代表全部市场资金。缺失项不作推断。");
+ lines.push("","八、次日观察原则","优先观察真实涨停家数扩散、连板梯队晋级与政策催化是否持续；箱体候选等待量价确认，不因单日异动追高。若高标断板、题材涨停扩散收缩或放量跌破箱体边界，相关观察逻辑失效。","", "数据边界：本报告是规则汇总，不是AI结论。概念仅限本次传入的板块批次；主力资金不等于机构专用席位；龙虎榜数据不代表全部市场资金。缺失项不作推断。");
  return lines.join("\n");
 }
 export async function onRequestPost({request,env}){
