@@ -8,7 +8,7 @@ function compact(data){
   policy:(Array.isArray(d.policy?.items)?d.policy.items:[]).slice(0,8).map(x=>({title:trim(x.title,180),date:trim(x.date,30),themes:(x.themes||[]).slice(0,5).map(t=>trim(t.theme||t,50)),tools:(x.tools||[]).slice(0,5)})),
   limitup:{date:trim(d.limitup?.date,30),totalLimit:Number(d.limitup?.totalLimit)||0,totalDown:Number(d.limitup?.totalDown)||0,totalBroken:Number(d.limitup?.totalBroken)||0,sealRate:d.limitup?.sealRate??null,maxBoards:Number(d.limitup?.maxBoards)||0,ladder:(d.limitup?.ladder||[]).slice(0,15).map(x=>({name:trim(x.name,30),code:trim(x.code,10),boards:Number(x.boards)||0,industry:trim(x.industry,40)}))},
   themes:(Array.isArray(d.themes)?d.themes:[]).slice(0,15).map(x=>({name:trim(x.name,50),limitUpCount:Number(x.limitUpCount)||0,stocks:(x.limitUpStocks||[]).slice(0,8).map(y=>trim(y.name,30))})),
-  lhb:{date:trim(d.lhb?.date,30),items:(d.lhb?.items||[]).slice(0,10).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:Number(x.net)||0,reason:trim(x.reason,120)})),institutions:(d.lhb?.institutions||[]).slice(0,8).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:Number(x.net)||0,buyTimes:Number(x.buyTimes)||0,sellTimes:Number(x.sellTimes)||0})),warnings:(d.lhb?.warnings||[]).slice(0,8).map(x=>trim(x,180))},
+  lhb:{date:trim(d.lhb?.date,30),items:(d.lhb?.items||[]).slice(0,10).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:Number(x.net)||0,reason:trim(x.reason,120)})),institutions:(d.lhb?.institutions||[]).slice(0,8).map(x=>({name:trim(x.name,30),code:trim(x.code,10),net:Number(x.net)||0,buyTimes:Number(x.buyTimes)||0,sellTimes:Number(x.sellTimes)||0})),departments:(d.lhb?.departments||[]).slice(0,8).map(x=>({name:trim(x.name,60),buy:Number(x.buy)||0,sell:Number(x.sell)||0,net:Number(x.net)||0,buyStocks:trim(x.buyStocks,100),buyCount:Number(x.buyCount)||0,sellCount:Number(x.sellCount)||0})),warnings:(d.lhb?.warnings||[]).slice(0,8).map(x=>trim(x,180))},
   flow:(d.flow?.stocks||[]).slice(0,8).map(x=>({name:trim(x.name,30),net5:Number(x.net5)||0,netToday:Number(x.netToday)||0})),
   scan:{date:trim(d.scan?.date,30),scanned:Number(d.scan?.scanned)||0,qualified:Number(d.scan?.qualified)||0,items:(d.scan?.items||[]).slice(0,12).map(x=>({name:trim(x.name,30),code:trim(x.code,10),score:Number(x.score)||0,stage:trim(x.stage,30),price:Number(x.price)||0,change:Number(x.change)||0,reason:trim(x.reason,180)}))},
   statuses:d.statuses||{}
@@ -24,12 +24,15 @@ function fallback(d){
  lines.push(...(d.news.length?d.news.slice(0,5).map(x=>"新闻："+x.title+"（"+x.source+"）"):["没有取得可核实新闻"]));
  lines.push("","五、龙虎榜与资金");
  lines.push(...(d.lhb.items.length?d.lhb.items.slice(0,5).map(x=>x.name+"（"+x.code+"）龙虎榜净额 "+(x.net/1e8).toFixed(2)+"亿元"):["没有取得个股龙虎榜记录"]));
+ lines.push(...(d.lhb.institutions.length?d.lhb.institutions.slice(0,5).map(x=>"机构专用席位（按个股汇总）："+x.name+"（"+x.code+"）净额 "+(x.net/1e8).toFixed(2)+"亿元，买/卖席位次数 "+x.buyTimes+"/"+x.sellTimes):["未取得可核实的机构专用席位汇总"]));
+ lines.push(...(d.lhb.departments.length?d.lhb.departments.slice(0,5).map(x=>"活跃营业部汇总："+x.name+" 净额 "+(x.net/1e8).toFixed(2)+"亿元，关联股票 "+(x.buyStocks||"未提供")+"（营业部总额，不代表单只股票席位交易）"):["未取得可核实的活跃营业部汇总"]));
  lines.push(...(d.lhb.warnings.length?d.lhb.warnings.map(x=>"数据提醒："+x):[]));
  lines.push("","六、箱体候选");
  lines.push(...(d.scan.items.length?d.scan.items.slice(0,6).map(x=>x.name+"（"+x.code+"）"+x.stage+"，评分 "+x.score+"，参考价 "+x.price+"；"+x.reason):["没有取得合格箱体候选"]));
  const failed=Object.entries(d.statuses||{}).filter(([,v])=>v==="failed").map(([k])=>k);
  if(failed.length)lines.push("","数据接口失败："+failed.join("、")+"；相关模块不作结论。");
- if(d.statuses?.themes==="partial_or_ok")lines.push("概念映射说明：自动日报当前仅扫描首批概念板块，不代表全市场完整排名。");
+ if(d.statuses?.themes==="partial"||d.statuses?.themes==="partial_or_ok")lines.push("概念映射说明：本次只扫描部分概念板块，不代表全市场完整排名。");
+ if(d.statuses?.themes==="failed")lines.push("概念映射接口失败：本次未取得可用的真实涨停题材映射。");
  lines.push("","七、次日观察原则","优先观察真实涨停家数扩散、连板梯队晋级与政策催化是否持续；箱体候选等待量价确认，不因单日异动追高。若高标断板、题材涨停扩散收缩或放量跌破箱体边界，相关观察逻辑失效。","", "数据边界：本报告是规则汇总，不是AI结论。概念仅限本次传入的板块批次；主力资金不等于机构专用席位；龙虎榜数据不代表全部市场资金。缺失项不作推断。");
  return lines.join("\n");
 }
