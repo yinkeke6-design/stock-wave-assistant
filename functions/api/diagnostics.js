@@ -45,5 +45,5 @@ async function probe(test){
 }
 export async function onRequestGet(){
  const results=await Promise.all(tests.map(probe));
- return Response.json({ok:results.some(x=>x.ok),testedAt:new Date().toISOString(),runtime:"Cloudflare Pages Function",results,note:"仅检测 Pages Functions 运行环境到数据源的连通性与返回结构；不代表行情已完整或可用于交易。龙虎榜日期为固定诊断样例，仅用于检测接口结构。"}, {headers:{"cache-control":"no-store, no-cache, must-revalidate"}});
+ return Response.json({ok:results.some(x=>x.ok),dataOk:results.some(x=>x.ok&&x.shapeOk&&x.count>0),summary:{requestOk:results.filter(x=>x.ok).length,dataReturned:results.filter(x=>x.dataStatus==="data_returned").length,emptyData:results.filter(x=>x.dataStatus==="empty_data").length,shapeMismatch:results.filter(x=>x.dataStatus==="shape_mismatch").length,requestFailed:results.filter(x=>x.dataStatus==="request_error"||x.dataStatus==="http_error").length},testedAt:new Date().toISOString(),runtime:"Cloudflare Pages Function",results,note:"仅检测 Pages Functions 运行环境到数据源的连通性与返回结构；不代表行情已完整或可用于交易。龙虎榜日期为固定诊断样例，仅用于检测接口结构。"}, {headers:{"cache-control":"no-store, no-cache, must-revalidate"}});
 }
