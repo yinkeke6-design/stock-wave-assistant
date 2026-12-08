@@ -10,7 +10,34 @@ export async function onRequestPost({request,env}){
  if(!lu)return json({ok:false,error:"涨停池数据不可用，停止生成自动报告",statuses:Object.fromEntries(settled.map(([k,v])=>[k,v.ok? "ok":"failed"]))},502);
  if(lu.isLatestTradingDay===false)return json({ok:true,skipped:true,pushed:false,date:lu.date,reason:"今日未取得当日涨停池（可能为休市日或行情尚未更新），为避免重复推送上一交易日内容，本次跳过。"});
  let themes=[],themeScanMeta=null;
- try{const codes=(lu.items||[]).map(x=>x.code).filter(Boolean).join(",");if(!codes)throw new Error("涨停池没有可用于概念映射的股票代码");let offset=0,totalBoards=0,processed=0,failedBoards=0,incompleteBoards=0,done=false;for(let batch=0;batch<40;batch++){const t=await getJson(base+"/api/themes?offset="+offset+"&limit=15&codes="+encodeURIComponent(codes));themes.push(...(t.themes||[]));totalBoards=t.totalBoards||totalBoards;processed+=t.processed||0;failedBoards+=t.failedBoards||0;incompleteBoards+=t.incompleteBoards||0;if(t.done||t.nextOffset===null){done=true;break}if(!Number.isFinite(Number(t.nextOffset))||Number(t.nextOffset)<=offset)throw new Error("概念板块分页游标异常");offset=Number(t.nextOffset)}themeScanMeta={totalBoards,processed,failedBoards,incompleteBoards,done:done&&failedBoards===0&&incompleteBoards===0,scannedAll:done};result.themes={ok:true,partial:!themeScanMeta.done,totalBoards,processed,failedBoards,incompleteBoards,done:themeScanMeta.done,data:{themes}};themes.sort((a,b)=>(b.limitUpCount||0)-(a.limitUpCount||0)||(b.change||0)-(a.change||0));}catch(e){if(themes.length){themeScanMeta={...(themeScanMeta||{}),done:false,scannedAll:false};result.themes={ok:true,partial:true,error:e.message,...themeScanMeta,data:{themes}}}else{result.themes={ok:false,error:e.message,data:null};themeScanMeta=null}}
+ try{
+  const codes=(lu.items||[]).map(x=>x.code).filter(Boolean).join(",");
+  if(!codes)throw new Error("涨停池没有可用于概念映射的股票代码");
+  let nextOffset=0,totalBoards=0,processed=0,failedBoards=0,incompleteBoards=0,requestFailed=false,requestError="",rounds=0;
+  while(nextOffset!==null&&rounds<20){
+   const offsets=[nextOffset];
+   if(rounds>0&&totalBoards>nextOffset+15)offsets.push(nextOffset+15);
+   const pages=await Promise.allSettled(offsets.map(offset=>getJson(base+"/api/themes?offset="+offset+"&limit=15&codes="+encodeURIComponent(codes))));
+   for(let i=0;i<pages.length;i++){
+    const page=pages[i];
+    if(page.status==="rejected"){requestFailed=true;requestError=page.reason?.message||"概念分页请求失败";continue}
+    const t=page.value;themes.push(...(t.themes||[]));totalBoards=t.totalBoards||totalBoards;processed+=t.processed||0;failedBoards+=t.failedBoards||0;incompleteBoards+=t.incompleteBoards||0;
+   }
+   if(requestFailed)break;
+   const lastOffset=offsets[offsets.length-1];
+   nextOffset=lastOffset+15<totalBoards?lastOffset+15:null;
+   rounds++;
+  }
+  const scannedAll=nextOffset===null&&!requestFailed;
+  const done=scannedAll&&failedBoards===0&&incompleteBoards===0;
+  themeScanMeta={totalBoards,processed,failedBoards,incompleteBoards,done,scannedAll};
+  result.themes={ok:true,partial:!done,...themeScanMeta,data:{themes},error:requestError||""};
+  themes.sort((a,b)=>(b.limitUpCount||0)-(a.limitUpCount||0)||(b.change||0)-(a.change||0));
+  if(requestFailed)result.themes.error=requestError;
+ }catch(e){
+  if(themes.length){themeScanMeta={...(themeScanMeta||{}),done:false,scannedAll:false};result.themes={ok:true,partial:true,error:e.message,...themeScanMeta,data:{themes}}}
+  else{result.themes={ok:false,error:e.message,data:null};themeScanMeta=null}
+ }
  const newsData=result.news.data,newsStatus=!result.news.ok||!newsData?"failed":Number(newsData.availableSources)===0?"failed":Number(newsData.availableSources)<Number(newsData.totalSources)?"partial":"ok";
  const themeMeta=result.themes?.ok?themeScanMeta:null;
  const statuses=Object.fromEntries(settled.map(([k,v])=>[k,v.ok?"ok":"failed"]));statuses.news=newsStatus;statuses.limitup=lu.warnings?.length?"partial":statuses.limitup;statuses.lhb=result.lhb.ok&&result.lhb.data?.warnings?.length?"partial":statuses.lhb;statuses.themes=!result.themes?.ok?"failed":result.themes.done?"ok":"partial";
