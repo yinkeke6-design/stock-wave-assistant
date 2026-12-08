@@ -18,7 +18,7 @@ async function getMembers(board){
 async function mapLimit(items,limit,fn){const out=new Array(items.length);let cursor=0;const workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i])}catch(e){out[i]={error:e.message}}}});await Promise.all(workers);return out}
 export async function onRequestGet({request}){
  const u=new URL(request.url),codes=(u.searchParams.get("codes")||"").split(",").map(x=>x.trim()).filter(x=>/^\\d{6}$/.test(x));
- const offset=Math.max(0,Number(u.searchParams.get("offset"))||0),limit=Math.min(30,Math.max(1,Number(u.searchParams.get("limit"))||30));
+ const offset=Math.max(0,Number(u.searchParams.get("offset"))||0),limit=Math.min(15,Math.max(1,Number(u.searchParams.get("limit"))||15));
  if(!codes.length)return json({ok:false,error:"缺少涨停股票代码 codes",themes:[]},400);
  try{
   const boards=await getBoards(),slice=boards.slice(offset,offset+limit);
