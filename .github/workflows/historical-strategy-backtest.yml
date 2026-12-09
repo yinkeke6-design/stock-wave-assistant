@@ -32,7 +32,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: baostock-full-dataset
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ inputs.source_run_id || '48123450347' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: merged-dataset
       - name: Install DuckDB
