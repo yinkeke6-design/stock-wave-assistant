@@ -1,0 +1,408 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-09T13:51:55.560662+00:00",
+  "dataset": {
+    "source": "BaoStock historical artifact run 48123450347",
+    "securities": 5568,
+    "daily_rows": 18750440,
+    "first_date": "1990-12-19",
+    "last_date": "2026-12-09",
+    "bse_included": false
+  },
+  "strategy": {
+    "name": "20日箱体收敛放量突破",
+    "box_sessions": 20,
+    "max_box_width_pct": 20,
+    "contraction_sessions": 10,
+    "max_contraction_ratio": 0.7,
+    "min_volume_ratio": 1.5,
+    "breakout": "close above prior 20-session high",
+    "entry": "next trading session open",
+    "holding_sessions": 10,
+    "stop_loss_pct": 8,
+    "cost_model_one_way_pct": 0.15,
+    "portfolio": "one position at a time; same-day candidates ranked by volume ratio then breakout margin"
+  },
+  "metrics": {
+    "train_1990_2020": {
+      "trades": 685,
+      "win_rate": 39.71,
+      "profit_factor": 0.785,
+      "net_return_pct": -99.99,
+      "max_drawdown_pct": -100.0,
+      "avg_return_pct": -0.879,
+      "first_entry": "1991-01-21",
+      "last_exit": "2021-01-06"
+    },
+    "validation_2021_2023": {
+      "trades": 87,
+      "win_rate": 37.93,
+      "profit_factor": 0.727,
+      "net_return_pct": -71.83,
+      "max_drawdown_pct": -82.43,
+      "avg_return_pct": -1.099,
+      "first_entry": "2021-01-07",
+      "last_exit": "2023-12-29"
+    },
+    "out_of_sample_2024_plus": {
+      "trades": 90,
+      "win_rate": 36.67,
+      "profit_factor": 0.581,
+      "net_return_pct": -87.61,
+      "max_drawdown_pct": -87.61,
+      "avg_return_pct": -1.906,
+      "first_entry": "2024-01-02",
+      "last_exit": "2026-12-04"
+    },
+    "all": {
+      "trades": 862,
+      "win_rate": 39.21,
+      "profit_factor": 0.756,
+      "net_return_pct": -100.0,
+      "max_drawdown_pct": -100.0,
+      "avg_return_pct": -1.008,
+      "first_entry": "1991-01-21",
+      "last_exit": "2026-12-04"
+    }
+  },
+  "limitations": [
+    "Raw unadjusted OHLCV was used; adjustment factors are not yet applied. Corporate actions can distort signals and returns.",
+    "Historical daily price limits and queue/limit execution are unavailable; fills are not guaranteed executable.",
+    "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
+    "Beijing Stock Exchange history is not included.",
+    "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
+    "This is a first-pass research backtest, not a trading recommendation."
+  ],
+  "trade_sample": [
+    {
+      "signal_date": "1991-01-18",
+      "entry_date": "1991-01-21",
+      "exit_date": "1991-02-01",
+      "code": "sh.600656",
+      "volume_ratio": 5.86,
+      "breakout_pct": 0.5,
+      "gross_return": 0.019826517967781676,
+      "net_return": 0.01677162075969063,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-02-01",
+      "entry_date": "1991-02-04",
+      "exit_date": "1991-02-19",
+      "code": "sh.600653",
+      "volume_ratio": 1.78,
+      "breakout_pct": 0.49,
+      "gross_return": 0.04075856212850271,
+      "net_return": 0.03764096284104834,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-02-26",
+      "entry_date": "1991-02-27",
+      "exit_date": "1991-03-12",
+      "code": "sh.600654",
+      "volume_ratio": 3.35,
+      "breakout_pct": 0.49,
+      "gross_return": -0.024611098212212634,
+      "net_return": -0.027532882241531942,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-03-18",
+      "entry_date": "1991-03-19",
+      "exit_date": "1991-04-01",
+      "code": "sh.600652",
+      "volume_ratio": 2.02,
+      "breakout_pct": 0.51,
+      "gross_return": 0.040574809805578926,
+      "net_return": 0.03745776094944642,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-04-02",
+      "entry_date": "1991-04-03",
+      "exit_date": "1991-04-16",
+      "code": "sh.600656",
+      "volume_ratio": 3.23,
+      "breakout_pct": 0.5,
+      "gross_return": 0.04073967061542905,
+      "net_return": 0.03762212791762942,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-04-18",
+      "entry_date": "1991-04-19",
+      "exit_date": "1991-05-03",
+      "code": "sh.600656",
+      "volume_ratio": 5.07,
+      "breakout_pct": 0.5,
+      "gross_return": 0.07193654266958416,
+      "net_return": 0.06872554953128307,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-05-03",
+      "entry_date": "1991-05-06",
+      "exit_date": "1991-05-17",
+      "code": "sh.600656",
+      "volume_ratio": 4.94,
+      "breakout_pct": 1.01,
+      "gross_return": 0.09373420919656383,
+      "net_return": 0.09045792100126704,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-05-17",
+      "entry_date": "1991-05-20",
+      "exit_date": "1991-05-31",
+      "code": "sh.600652",
+      "volume_ratio": 2.41,
+      "breakout_pct": 0.99,
+      "gross_return": 0.08294314381270906,
+      "net_return": 0.07969918032650014,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-06-07",
+      "entry_date": "1991-06-10",
+      "exit_date": "1991-06-21",
+      "code": "sh.600656",
+      "volume_ratio": 1.7,
+      "breakout_pct": 0.99,
+      "gross_return": 0.09351372861122176,
+      "net_return": 0.09023810086700434,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-06-21",
+      "entry_date": "1991-06-24",
+      "exit_date": "1991-07-05",
+      "code": "sh.600602",
+      "volume_ratio": 4.65,
+      "breakout_pct": 1.0,
+      "gross_return": 0.009762308998302327,
+      "net_return": 0.006737559196010823,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-07-05",
+      "entry_date": "1991-07-08",
+      "exit_date": "1991-07-19",
+      "code": "sh.600654",
+      "volume_ratio": 3.66,
+      "breakout_pct": 1.01,
+      "gross_return": 0.11558259241927948,
+      "net_return": 0.11224085724478328,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-07-19",
+      "entry_date": "1991-07-22",
+      "exit_date": "1991-08-02",
+      "code": "sh.600652",
+      "volume_ratio": 3.06,
+      "breakout_pct": 1.0,
+      "gross_return": 0.030399274047186786,
+      "net_return": 0.027312706077000648,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-08-02",
+      "entry_date": "1991-08-05",
+      "exit_date": "1991-08-16",
+      "code": "sh.600602",
+      "volume_ratio": 2.45,
+      "breakout_pct": 0.6,
+      "gross_return": 0.09347120843471202,
+      "net_return": 0.09019570805997001,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-08-20",
+      "entry_date": "1991-08-21",
+      "exit_date": "1991-09-03",
+      "code": "sh.600656",
+      "volume_ratio": 1.59,
+      "breakout_pct": 1.0,
+      "gross_return": 0.09367513176808817,
+      "net_return": 0.09039902053962656,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-09-10",
+      "entry_date": "1991-09-11",
+      "exit_date": "1991-09-24",
+      "code": "sh.600656",
+      "volume_ratio": 5.89,
+      "breakout_pct": 1.0,
+      "gross_return": 0.09379836962129806,
+      "net_return": 0.0905218892330164,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-09-26",
+      "entry_date": "1991-09-27",
+      "exit_date": "1991-10-14",
+      "code": "sh.600651",
+      "volume_ratio": 13.45,
+      "breakout_pct": 1.05,
+      "gross_return": 0.07182835820895517,
+      "net_return": 0.06861768913793487,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-10-16",
+      "entry_date": "1991-10-17",
+      "exit_date": "1991-10-30",
+      "code": "sh.600652",
+      "volume_ratio": 1.56,
+      "breakout_pct": 0.99,
+      "gross_return": 0.04975728155339798,
+      "net_return": 0.04661272654125592,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-10-30",
+      "entry_date": "1991-10-31",
+      "exit_date": "1991-11-13",
+      "code": "sh.600652",
+      "volume_ratio": 3.87,
+      "breakout_pct": 1.05,
+      "gross_return": 0.08237986270022879,
+      "net_return": 0.0791375865263888,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-11-13",
+      "entry_date": "1991-11-14",
+      "exit_date": "1991-11-27",
+      "code": "sh.600653",
+      "volume_ratio": 2.22,
+      "breakout_pct": 1.02,
+      "gross_return": 0.08243130724396353,
+      "net_return": 0.07918887696764587,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-11-29",
+      "entry_date": "1991-12-02",
+      "exit_date": "1991-12-13",
+      "code": "sh.600602",
+      "volume_ratio": 16.22,
+      "breakout_pct": 1.0,
+      "gross_return": 0.04057279236276856,
+      "net_return": 0.0374557495498995,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-12-16",
+      "entry_date": "1991-12-17",
+      "exit_date": "1991-12-30",
+      "code": "sh.600656",
+      "volume_ratio": 1.58,
+      "breakout_pct": 1.0,
+      "gross_return": 0.09370740572467051,
+      "net_return": 0.0904311978193546,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1991-12-30",
+      "entry_date": "1991-12-31",
+      "exit_date": "1992-01-14",
+      "code": "sh.600651",
+      "volume_ratio": 2.85,
+      "breakout_pct": 1.02,
+      "gross_return": 0.05119643850862565,
+      "net_return": 0.048047572492124546,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1992-01-24",
+      "entry_date": "1992-01-27",
+      "exit_date": "1992-02-12",
+      "code": "sz.000005",
+      "volume_ratio": 1.55,
+      "breakout_pct": 0.48,
+      "gross_return": 0.04245283018867907,
+      "net_return": 0.03933015570983156,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1992-02-12",
+      "entry_date": "1992-02-13",
+      "exit_date": "1992-02-26",
+      "code": "sh.600652",
+      "volume_ratio": 1.83,
+      "breakout_pct": 1.03,
+      "gross_return": 0.04084411164057178,
+      "net_return": 0.03772625608897773,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1992-03-03",
+      "entry_date": "1992-03-04",
+      "exit_date": "1992-03-17",
+      "code": "sh.600653",
+      "volume_ratio": 4.38,
+      "breakout_pct": 1.02,
+      "gross_return": 0.010065127294256904,
+      "net_return": 0.0070394703977187945,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1992-03-19",
+      "entry_date": "1992-03-20",
+      "exit_date": "1992-04-02",
+      "code": "sz.000009",
+      "volume_ratio": 1.86,
+      "breakout_pct": 0.83,
+      "gross_return": 0.23140495867768607,
+      "net_return": 0.22771627682443296,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1992-04-06",
+      "entry_date": "1992-04-07",
+      "exit_date": "1992-04-20",
+      "code": "sz.000005",
+      "volume_ratio": 2.5,
+      "breakout_pct": 0.5,
+      "gross_return": -0.014851485148514865,
+      "net_return": -0.01780250416454532,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1992-04-20",
+      "entry_date": "1992-04-21",
+      "exit_date": "1992-05-05",
+      "code": "sh.600652",
+      "volume_ratio": 2.01,
+      "breakout_pct": 1.01,
+      "gross_return": 0.03859547301218802,
+      "net_return": 0.03548435327276045,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1992-05-05",
+      "entry_date": "1992-05-06",
+      "exit_date": "1992-05-19",
+      "code": "sh.600604",
+      "volume_ratio": 2.5,
+      "breakout_pct": 5.06,
+      "gross_return": 0.5527522935779816,
+      "net_return": 0.5481010136171887,
+      "exit_reason": "10-session time exit"
+    },
+    {
+      "signal_date": "1992-06-04",
+      "entry_date": "1992-06-05",
+      "exit_date": "1992-06-18",
+      "code": "sz.000005",
+      "volume_ratio": 2.08,
+      "breakout_pct": 0.5,
+      "gross_return": 0.004975124378109319,
+      "net_return": 0.001964714619612673,
+      "exit_reason": "10-session time exit"
+    }
+  ]
+}
