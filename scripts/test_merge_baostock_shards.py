@@ -75,7 +75,18 @@ def main():
         ], capture_output=True, text=True)
         assert rejected.returncode != 0
         assert "refusing to publish partial merged data" in rejected.stderr
-        print("PASS: 20 synthetic shards merged; incomplete shard correctly rejected.")
+        duplicate_folder = root / "duplicate-shard-0"
+        duplicate_folder.mkdir()
+        (duplicate_folder / "manifest.json").write_text(
+            (failed_folder / "manifest.json").read_text(encoding="utf-8"), encoding="utf-8")
+        duplicate = subprocess.run([
+            sys.executable, str(repo / "scripts" / "merge_baostock_shards.py"),
+            "--input", str(root), "--output", str(Path(temp) / "must-not-merge-duplicate"),
+            "--expected-shards", "20"
+        ], capture_output=True, text=True)
+        assert duplicate.returncode != 0
+        assert "duplicate artifact for shard 0" in duplicate.stderr
+        print("PASS: 20 synthetic shards merged; failed and duplicate shards correctly rejected.")
 
 if __name__ == "__main__":
     main()
