@@ -85,7 +85,8 @@ class BacktestEngineTests(unittest.TestCase):
                               contraction_pct=10, volume_multiple=1.2,
                               holding_days=1, initial_cash=100000, max_positions=1)
         self.assertEqual(result["skipped_events"]["limit_down_exit_delayed"], 1)
-        self.assertEqual(result["performance"]["open_positions_at_end"], 1)
+        self.assertEqual(result["performance"]["completed_trades"], 1)
+        self.assertEqual(result["trades"][0]["exit_date"], self.calendar[7])
 
     def test_calendar_and_bars_validation(self):
         with tempfile.TemporaryDirectory() as tmp:
