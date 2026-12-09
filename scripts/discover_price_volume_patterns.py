@@ -21,19 +21,32 @@ def summarize(events):
     if not events:
         return {"events":0,"win_rate_pct":None,"profit_factor":None,"mean_net_return_pct":None,
                 "median_net_return_pct":None,"p10_net_return_pct":None,"p90_net_return_pct":None,
-                "mean_mae_pct":None,"mean_mfe_pct":None}
+                "mean_mae_pct":None,"mean_mfe_pct":None,"unique_signal_dates":0,
+                "max_one_day_event_share_pct":None,"top_5_days_event_share_pct":None,"top_signal_dates":[]}
     rs=sorted(float(x["net_return"]) for x in events)
     wins=sum(x for x in rs if x>0); losses=-sum(x for x in rs if x<0)
     def pct(x): return round(x*100,3)
     def q(v):
         pos=(len(rs)-1)*v; lo=math.floor(pos); hi=math.ceil(pos)
         return rs[lo] if lo==hi else rs[lo]*(hi-pos)+rs[hi]*(pos-lo)
+    daily={}
+    for e in events: daily.setdefault(e["signal_date"],[]).append(float(e["net_return"]))
+    ranked=sorted(daily.items(),key=lambda x:(-len(x[1]),x[0]))
+    top5=sum(len(v) for _,v in ranked[:5])
+    top_dates=[{"date":day,"events":len(vals),
+        "mean_net_return_pct":pct(sum(vals)/len(vals)),
+        "win_rate_pct":round(sum(v>0 for v in vals)/len(vals)*100,2)}
+        for day,vals in ranked[:5]]
     return {"events":len(rs),"win_rate_pct":round(sum(x>0 for x in rs)/len(rs)*100,2),
         "profit_factor":round(wins/losses,3) if losses else ("inf" if wins else None),
         "mean_net_return_pct":pct(sum(rs)/len(rs)),"median_net_return_pct":pct(median(rs)),
         "p10_net_return_pct":pct(q(.10)),"p90_net_return_pct":pct(q(.90)),
         "mean_mae_pct":pct(sum(float(x["mae"]) for x in events)/len(events)),
-        "mean_mfe_pct":pct(sum(float(x["mfe"]) for x in events)/len(events))}
+        "mean_mfe_pct":pct(sum(float(x["mfe"]) for x in events)/len(events)),
+        "unique_signal_dates":len(daily),
+        "max_one_day_event_share_pct":round(max(map(len,daily.values()))/len(events)*100,2),
+        "top_5_days_event_share_pct":round(top5/len(events)*100,2),
+        "top_signal_dates":top_dates}
 
 def period_for(e):
     s,x=e["signal_date"],e["exit_date"]
