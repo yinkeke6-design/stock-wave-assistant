@@ -18,7 +18,7 @@ permissions:
   contents: write
 concurrency:
   group: a-share-price-volume-discovery
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   discovery:
     runs-on: ubuntu-latest
