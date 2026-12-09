@@ -45,6 +45,53 @@ jobs:
           if [ "$code" != "200" ]; then cat /tmp/themes.json || true; exit 1; fi
           node -e 'const j=require("/tmp/themes.json"); console.log(JSON.stringify({ok:j?.ok,totalBoards:j?.totalBoards,processed:j?.processed,failedBoards:j?.failedBoards,failedBoardDetails:j?.failedBoardDetails,themes:j?.themes?.length},null,2)); if(!j?.ok || !(Number(j.totalBoards)>100) || Number(j.processed)!==10 || Number(j.failedBoards)>=10 || !(Number(j.themes?.length)>0)) process.exit(1)'
 
+      - name: Verify complete concept-board paging
+        shell: bash
+        run: |
+          export BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\\d{6}$/.test(x)))].join(","))')
+          export CODES
+          node <<'NODE'
+          (async () => {
+            const codes = process.env.CODES;
+            const totalPage = async (offset) => {
+              const url = new URL(process.env.BASE + "/api/themes");
+              url.searchParams.set("offset", String(offset));
+              url.searchParams.set("limit", "10");
+              url.searchParams.set("codes", codes);
+              const response = await fetch(url, {headers:{accept:"application/json"},signal:AbortSignal.timeout(120000)});
+              const body = await response.json();
+              if (!response.ok || body?.ok !== true) throw new Error("offset " + offset + " HTTP " + response.status + ": " + (body?.error || "invalid response"));
+              return body;
+            };
+            const first = require("/tmp/themes.json");
+            const total = Number(first.totalBoards);
+            let processed = Number(first.processed) || 0;
+            let failed = Number(first.failedBoards) || 0;
+            let incomplete = Number(first.incompleteBoards) || 0;
+            let themeCount = (first.themes || []).length;
+            let offset = first.nextOffset;
+            let batches = 1;
+            while (offset !== null) {
+              const offsets = [offset];
+              if (offset + 10 < total) offsets.push(offset + 10);
+              const pages = await Promise.all(offsets.map(totalPage));
+              for (const page of pages) {
+                processed += Number(page.processed) || 0;
+                failed += Number(page.failedBoards) || 0;
+                incomplete += Number(page.incompleteBoards) || 0;
+                themeCount += (page.themes || []).length;
+              }
+              offset = offsets[offsets.length - 1] + 10 < total ? offsets[offsets.length - 1] + 10 : null;
+              batches += offsets.length;
+              console.log(JSON.stringify({batches,processed,total,failed,incomplete,themeCount}));
+            }
+            const summary = {processed,total,failed,incomplete,themeCount,batches};
+            console.log("FULL_SCAN_SUMMARY", JSON.stringify(summary));
+            if (processed !== total || failed !== 0 || incomplete !== 0 || themeCount === 0) process.exit(1);
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+
       - name: Verify concurrent requests are isolated
         shell: bash
         run: |
