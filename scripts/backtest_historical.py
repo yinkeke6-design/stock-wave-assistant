@@ -174,6 +174,13 @@ def run(con):
             # holding clock but have no executable open/low.
             if day_no==0 or not day["tradable"]:
                 continue
+            # If the 10-session clock expired during a suspension, sell at
+            # the first resumed open; do not simulate an intraday stop after
+            # the position was already due for exit.
+            if day_no>=10:
+                exit_day=day; exit_price=day["open"]
+                reason="gap-through stop" if day["open"]<=stop else "time exit after suspension"
+                break
             if day["open"]<=stop:
                 exit_day=day; exit_price=day["open"]; reason="gap-through stop"; break
             if day["low"]<=stop:
