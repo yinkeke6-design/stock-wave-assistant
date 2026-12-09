@@ -115,13 +115,13 @@ async function getSinaBoards(){
  sinaBoardsCache=list;sinaBoardsCacheAt=Date.now();return list;
 }
 async function getSinaMembers(board){
- const countUrl="https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeStockCount?node="+encodeURIComponent(board.code);
+ const countUrl="http://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeStockCount?node="+encodeURIComponent(board.code);
  const countText=await (await fetchSina(countUrl)).text();
  const reportedTotal=Number(String(countText).replace(/["']/g,"").trim());
  if(!Number.isInteger(reportedTotal)||reportedTotal<0||reportedTotal>5000)throw new Error(board.name+"：新浪成分股总数异常");
- const pageSize=100,pageCount=Math.max(1,Math.ceil(reportedTotal/pageSize));
+ const pageSize=80,pageCount=Math.max(1,Math.ceil(reportedTotal/pageSize));
  const fetchPage=async pageNo=>{
-  const url="https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData?node="+encodeURIComponent(board.code)+"&page="+pageNo+"&num="+pageSize+"&sort=symbol&asc=1";
+  const url="http://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData?node="+encodeURIComponent(board.code)+"&page="+pageNo+"&num="+pageSize+"&sort=symbol&asc=1&symbol=&_s_r_a=init";
   const rows=await (await fetchSina(url)).json();
   if(!Array.isArray(rows))throw new Error("新浪第"+pageNo+"页不是数组");
   return rows.map(x=>({code:String(x.code||x.symbol||"").replace(/^(sh|sz|bj)/i,""),name:String(x.name||"").trim()})).filter(x=>/^\d{6}$/.test(x.code)&&x.name);
@@ -131,7 +131,7 @@ async function getSinaMembers(board){
  // Sina's count endpoint can under-report by one while page 1 still contains
  // 100 unique rows. In that case probe subsequent pages rather than flagging
  // the board incomplete or silently dropping any extra rows.
- if(reportedTotal<pageSize&&pages[0]?.length>=pageSize){
+ if(reportedTotal<=pageSize&&pages[0]?.length>=pageSize){
   for(let pageNo=2;pageNo<=5;pageNo++){
    const next=await fetchPage(pageNo);
    if(!next.length)break;
