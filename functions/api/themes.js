@@ -117,17 +117,32 @@ async function getSinaBoards(){
 async function getSinaMembers(board){
  const countUrl="https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeStockCount?node="+encodeURIComponent(board.code);
  const countText=await (await fetchSina(countUrl)).text();
- const total=Number(String(countText).replace(/["']/g,"").trim());
- if(!Number.isInteger(total)||total<0||total>5000)throw new Error(board.name+"：新浪成分股总数异常");
- const pageSize=100,pageCount=Math.ceil(total/pageSize);
- const pages=await mapLimit(Array.from({length:pageCount},(_,i)=>i+1),2,async pageNo=>{
+ const reportedTotal=Number(String(countText).replace(/["']/g,"").trim());
+ if(!Number.isInteger(reportedTotal)||reportedTotal<0||reportedTotal>5000)throw new Error(board.name+"：新浪成分股总数异常");
+ const pageSize=100,pageCount=Math.max(1,Math.ceil(reportedTotal/pageSize));
+ const fetchPage=async pageNo=>{
   const url="https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData?node="+encodeURIComponent(board.code)+"&page="+pageNo+"&num="+pageSize+"&sort=symbol&asc=1";
   const rows=await (await fetchSina(url)).json();
   if(!Array.isArray(rows))throw new Error("新浪第"+pageNo+"页不是数组");
   return rows.map(x=>({code:String(x.code||x.symbol||"").replace(/^(sh|sz|bj)/i,""),name:String(x.name||"").trim()})).filter(x=>/^\d{6}$/.test(x.code)&&x.name);
- });
- const all=pages.flat(),unique=[...new Map(all.map(x=>[x.code,x])).values()];
- return {members:unique,total,fetched:unique.length,truncated:unique.length!==total,provider:"sina",pageError:""};
+ };
+ const pages=await mapLimit(Array.from({length:pageCount},(_,i)=>i+1),2,fetchPage);
+ const all=pages.flat();
+ // Sina's count endpoint can under-report by one while page 1 still contains
+ // 100 unique rows. In that case probe subsequent pages rather than flagging
+ // the board incomplete or silently dropping any extra rows.
+ if(reportedTotal<pageSize&&pages[0]?.length>=pageSize){
+  for(let pageNo=2;pageNo<=5;pageNo++){
+   const next=await fetchPage(pageNo);
+   if(!next.length)break;
+   all.push(...next);
+   if(next.length<pageSize)break;
+  }
+ }
+ const unique=[...new Map(all.map(x=>[x.code,x])).values()];
+ const total=Math.max(reportedTotal,unique.length);
+ const warning=unique.length>reportedTotal?"新浪计数接口报告"+reportedTotal+"条，实际列表返回"+unique.length+"条，已按实际唯一代码计数":"";
+ return {members:unique,total,reportedTotal,fetched:unique.length,truncated:unique.length<reportedTotal,provider:"sina",pageError:warning};
 }
 function normalizeBoardName(value){
  return String(value||"").replace(/[\s·•（）()【】\[\]—_-]/g,"").replace(/概念$/,"").replace(/板块$/,"").toLowerCase();
@@ -207,7 +222,7 @@ export async function onRequestGet({request}){
   const results=await mapLimit(slice,3,async board=>{
    const memberResult=await getMembers(board,reserveMemberFallback,loadSinaBoards);
    const matched=memberResult.members.filter(x=>codes.includes(x.code));
-   return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated,provider:memberResult.provider,constituentsWarning:memberResult.pageError||""};
+   return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsReportedTotal:memberResult.reportedTotal??memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated,provider:memberResult.provider,constituentsWarning:memberResult.pageError||""};
   });
   const failed=results.filter(x=>x?.error).length,incomplete=results.filter(x=>x?.truncated).length,themes=results.filter(x=>x&&!x.error&&x.limitUpCount>0).sort((a,b)=>b.limitUpCount-a.limitUpCount||b.change-a.change);
   const sources=[...new Set(results.filter(x=>!x?.error).map(x=>x.provider||x.provider||"eastmoney"))];
