@@ -63,7 +63,7 @@ jobs:
           BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           for offset in 0 5; do
-            (curl -G -L -sS --max-time 90 -o "/tmp/concurrent-$offset.json" -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" > "/tmp/concurrent-$offset.status") &
+            (curl -G -L -sS --max-time 90 -o "/tmp/concurrent-$offset.json" -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=15" --data-urlencode "codes=$CODES" > "/tmp/concurrent-$offset.status") &
           done
           wait
           for offset in 0 5; do
