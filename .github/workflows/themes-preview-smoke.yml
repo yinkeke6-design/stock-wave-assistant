@@ -19,7 +19,10 @@ jobs:
         shell: bash
         run: |
           BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          EXPECTED_SHA="${{ github.event.pull_request.head.sha }}"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          EXPECTED_SHA=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$HEAD_REF" | awk '{print $1}')
+          if [ -z "$EXPECTED_SHA" ]; then echo "Unable to resolve latest PR branch commit"; exit 1; fi
+          echo "Waiting for latest PR branch commit: $EXPECTED_SHA"
           export EXPECTED_SHA
           ready=0
           for i in $(seq 1 18); do
