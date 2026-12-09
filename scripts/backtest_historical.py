@@ -22,9 +22,16 @@ def summarize(trades):
     for r in returns:
         equity *= (1+r); peak=max(peak,equity); max_dd=min(max_dd,equity/peak-1)
     gross_win=sum(wins); gross_loss=abs(sum(losses))
+    compounded=math.prod(1+x for x in returns)-1
+    first=date.fromisoformat(trades[0]["entry_date"])
+    last=date.fromisoformat(trades[-1]["exit_date"])
+    years=max((last-first).days/365.25,1/365.25)
+    annualized=((1+compounded)**(1/years)-1)*100 if compounded>-1 else -100.0
     return {"trades":len(trades),"win_rate":round(len(wins)/len(trades)*100,2),
         "profit_factor":round(gross_win/gross_loss,3) if gross_loss else (None if not wins else "inf"),
-        "net_return_pct":round((math.prod(1+x for x in returns)-1)*100,2),
+        "net_return_pct":round(compounded*100,2),
+        "simple_return_sum_pct":round(sum(returns)*100,2),
+        "annualized_return_pct":round(annualized,2),
         "max_drawdown_pct":round(max_dd*100,2),"avg_return_pct":round(sum(returns)/len(returns)*100,3),
         "first_entry":trades[0]["entry_date"],"last_exit":trades[-1]["exit_date"]}
 
@@ -104,8 +111,10 @@ def run(con):
         if not ep or ep<=0: continue
         stop=ep*0.92; exit_day=path[9]; exit_price=exit_day["close"]
         reason="10-session time exit"
-        for day in path[1:]:
-            if day["open"]<=stop:
+        for day_no,day in enumerate(path):
+            # The entry session is also exposed to an intraday stop after the
+            # next-session-open fill. Later sessions additionally allow gap-through.
+            if day_no>0 and day["open"]<=stop:
                 exit_day=day; exit_price=day["open"]; reason="gap-through stop"; break
             if day["low"]<=stop:
                 exit_day=day; exit_price=stop; reason="8% stop"; break
