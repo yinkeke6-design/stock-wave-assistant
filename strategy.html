@@ -34,6 +34,8 @@
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>价格与成交额规律发现</h2><p>全市场事件研究：六类预先定义信号，分别观察5、10、20个个股可交易日；非重叠样本降低同一股票连续信号重复计数</p></div></div>
 <div id="discoveryState" class="notice">价格与成交额发现报告尚未生成；不会用旧策略成绩代替。</div>
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>信号类型</th><th>持有期</th><th>训练笔数/PF</th><th>验证笔数/PF</th><th>样本外笔数/PF</th><th>样本外均值</th><th>样本外P10</th><th>平均最大不利波动</th><th>信号日数</th><th>前5日集中度</th><th>单日最高占比</th><th>剔除前2信号日后PF</th><th>剔除2024后PF</th></tr></thead><tbody id="discoveryRows"><tr><td colspan="13">等待独立事件研究。</td></tr></tbody></table></div>
+<h3>急跌反转：样本外市场宽度状态拆分（5日持有）</h3>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>市场状态</th><th>事件数</th><th>胜率</th><th>PF</th><th>平均净收益</th><th>P10</th></tr></thead><tbody id="oversoldBreadthRows"><tr><td colspan="6">等待市场宽度分层报告。</td></tr></tbody></table></div>
 <div class="research-warning">这里展示的是逐信号事件统计，不是资金曲线，也不是可直接执行的组合策略。样本外盈亏比、样本数、尾部损失和不同年份稳定性必须一起看；只有通过后续组合回测和滚动验证，才考虑实盘观察。</div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>三</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
@@ -150,6 +152,10 @@ async function loadDiscovery(){
    }
   }
   $("discoveryRows").innerHTML=rows.join("")||'<tr><td colspan="13">暂无可统计事件。</td></tr>';
+  const breadth=j.results?.oversold_reversal?.horizons?.["5"]?.non_overlapping_per_stock?.market_breadth_state_by_period?.out_of_sample_2024_plus||{};
+  const breadthNames={below_40_rising:"低于40%，宽度回升",below_40_not_rising:"低于40%，未回升","40_to_55_rising":"40%-55%，宽度回升","40_to_55_not_rising":"40%-55%，未回升",above_55_rising:"高于55%，宽度回升",above_55_not_rising:"高于55%，未回升",missing:"缺少宽度数据"};
+  const breadthRows=Object.entries(breadth).map(([k,x])=>"<tr><td>"+(breadthNames[k]||k)+"</td><td>"+fmt(x.events)+"</td><td>"+(x.win_rate_pct==null?"—":x.win_rate_pct+"%")+"</td><td>"+fmt(x.profit_factor)+"</td><td>"+(x.mean_net_return_pct==null?"—":x.mean_net_return_pct+"%")+"</td><td>"+(x.p10_net_return_pct==null?"—":x.p10_net_return_pct+"%")+"</td></tr>");
+  $("oversoldBreadthRows").innerHTML=breadthRows.join("")||'<tr><td colspan="6">等待市场宽度分层报告。</td></tr>';
   $("discoveryState").textContent="报告生成："+(j.dataset.last_date||"日期未知")+"；覆盖 "+fmt(j.dataset.securities)+" 只证券、"+fmt(j.dataset.eligible_daily_rows)+" 条非ST正常交易日线；事件行 "+fmt(j.dataset.event_rows)+"。成本按单边0.15%代理；这是一轮发现筛选，不是实盘策略。";
  }catch(e){
   $("discoveryState").textContent="独立发现报告暂不可读："+e.message;
