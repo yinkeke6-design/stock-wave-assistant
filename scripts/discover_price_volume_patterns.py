@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Point-in-time A-share price/volume event discovery; not a portfolio backtest."""
+from __future__ import annotations
+import argparse, json, math
+from pathlib import Path
+from statistics import median
+
+COST = 0.0015
+PERIODS = ("train_1990_2020", "validation_2021_2023", "out_of_sample_2024_plus")
+HORIZONS = (5, 10, 20)
+SIGNALS = {
+    "trend_pullback_reclaim": "MA20>MA60; 5-session pullback; close reclaims prior high with amount expansion",
+    "oversold_reversal": "5-session loss <=12%; bullish close above prior high with normal-or-higher amount",
+    "momentum_continuation": "20-session gain >=15%; MA20>MA60; close>MA20; amount ratio 1.0-2.5",
+    "contraction_breakout": "Prior 20-session range <=25%; 10-session range contracts <=65%; close breaks prior high on >=1.5x amount",
+    "volume_climax_strength": "Daily gain >=6%; amount >=2x prior 20-session average; close in upper quartile of range",
+    "55_session_trend_breakout": "Close breaks prior 55-session high; MA20>MA60; positive 60-session momentum",
+}
+
+def summarize(events):
+    if not events:
+        return {"events":0,"win_rate_pct":None,"profit_factor":None,"mean_net_return_pct":None,
+                "median_net_return_pct":None,"p10_net_return_pct":None,"p90_net_return_pct":None,
+                "mean_mae_pct":None,"mean_mfe_pct":None}
+    rs=sorted(float(x["net_return"]) for x in events)
+    wins=sum(x for x in rs if x>0); losses=-sum(x for x in rs if x<0)
+    def pct(x): return round(x*100,3)
+    def q(v):
+        pos=(len(rs)-1)*v; lo=math.floor(pos); hi=math.ceil(pos)
+        return rs[lo] if lo==hi else rs[lo]*(hi-pos)+rs[hi]*(pos-lo)
+    return {"events":len(rs),"win_rate_pct":round(sum(x>0 for x in rs)/len(rs)*100,2),
+        "profit_factor":round(wins/losses,3) if losses else ("inf" if wins else None),
+        "mean_net_return_pct":pct(sum(rs)/len(rs)),"median_net_return_pct":pct(median(rs)),
+        "p10_net_return_pct":pct(q(.10)),"p90_net_return_pct":pct(q(.90)),
+        "mean_mae_pct":pct(sum(float(x["mae"]) for x in events)/len(events)),
+        "mean_mfe_pct":pct(sum(float(x["mfe"]) for x in events)/len(events))}
+
+def period_for(e):
+    s,x=e["signal_date"],e["exit_date"]
+    if s<"2021-01-01" and x<"2021-01-01": return "train_1990_2020"
+    if "2021-01-01"<=s<"2024-01-01" and x<"2024-01-01": return "validation_2021_2023"
+    if s>="2024-01-01": return "out_of_sample_2024_plus"
+    return None
+
+def non_overlapping(events,horizon):
+    chosen=[]; next_rn={}
+    for e in sorted(events,key=lambda x:(x["code"],x["rn"],x["signal_date"])):
+        code,rn=e["code"],int(e["rn"])
+        if rn<next_rn.get(code,-1): continue
+        chosen.append(e); next_rn[code]=rn+horizon
+    return chosen
+
+def build_report(events,dataset):
+    report={"schema_version":1,"study":"A-share point-in-time price/volume event discovery",
+      "dataset":dataset,"cost_model":{"one_way_pct":COST*100,"round_trip_approx_pct":0.30},
+      "execution":{"signal":"signal-date close","entry":"next eligible stock-session open",
+        "exit":"close after 5/10/20 eligible stock sessions","universe":"tradestatus=1, non-ST rows",
+        "overlap":"raw events and per-stock non-overlap cooldown samples both reported","not_a_portfolio":True},
+      "signals":SIGNALS,"results":{}}
+    for signal in SIGNALS:
+        report["results"][signal]={"description":SIGNALS[signal],"horizons":{}}
+        for h in HORIZONS:
+            subset=[e for e in events if e["signal"]==signal and e["horizon"]==h]
+            samples={"all_events":subset,"non_overlapping_per_stock":non_overlapping(subset,h)}
+            groups={}
+            for label,sample in samples.items():
+                groups[label]={"all":summarize(sample)}
+                for p in PERIODS: groups[label][p]=summarize([e for e in sample if e["period"]==p])
+                groups[label]["by_year"]={y:summarize([e for e in sample if e["signal_date"].startswith(y)])
+                    for y in sorted({e["signal_date"][:4] for e in sample})}
+                groups[label]["market_breadth"]={}
+                for regime in ("below_40pct","40_to_55pct","55pct_and_above","missing"):
+                    groups[label]["market_breadth"][regime]=summarize([e for e in sample if e["breadth_regime"]==regime])
+            report["results"][signal]["horizons"][str(h)]=groups
+    report["limitations"]=[
+      "Event-level statistics are not a capital-constrained portfolio backtest and do not prove deployable profitability.",
+      "Holding horizons count eligible stock sessions, not exchange calendar sessions; suspensions extend calendar time.",
+      "Fixed 0.15% one-way cost is a proxy; historical fees, taxes, spread, market impact and capacity are not reconstructed.",
+      "One-price entry bars with abs(pctChg)>=4.5% are excluded as a conservative limit-lock proxy; historical board/ST limits and queue depth are unavailable.",
+      "Daily OHLC cannot model intraday execution, auction fills, order-book liquidity or exact stop execution.",
+      "BaoStock universe and historical ST/delisting coverage are incomplete; survivorship and coverage bias remain possible.",
+      "This screen uses price/amount only; news, policy, macro, fundamentals, valuation, ownership, flows and point-in-time sector membership are not joined.",
+      "Any later parameter selection requires a fresh untouched holdout and walk-forward validation."]
+    return report
+
+def run(input_path,factor_path,output_path):
+    import duckdb
+    con=duckdb.connect()
+    con.execute("SET threads=1"); con.execute("SET preserve_insertion_order=false")
+    con.execute("SET memory_limit='5GB'"); con.execute("SET max_temp_directory_size='20GB'")
+    con.execute("SET temp_directory='/tmp/duckdb-discovery-spill'")
+    daily=str(input_path).replace("\\","/").replace("'","''")
+    factors=str(factor_path).replace("\\","/").replace("'","''")
+    con.execute(f"""CREATE VIEW raw_daily AS SELECT CAST(date AS DATE) d,code,
+      TRY_CAST(open AS DOUBLE) ro,TRY_CAST(high AS DOUBLE) rh,TRY_CAST(low AS DOUBLE) rl,
+      TRY_CAST(close AS DOUBLE) rc,TRY_CAST(amount AS DOUBLE) amount,
+      TRY_CAST(pctChg AS DOUBLE) pct,CAST(isST AS VARCHAR) st,CAST(tradestatus AS VARCHAR) ts
+      FROM read_csv('{daily}',header=true,all_varchar=true,ignore_errors=false)""")
+    con.execute(f"""CREATE VIEW factors AS SELECT code,CAST(dividOperateDate AS DATE) fd,
+      TRY_CAST(backAdjustFactor AS DOUBLE) factor FROM read_csv('{factors}',header=true,
+      all_varchar=true,ignore_errors=false) WHERE TRY_CAST(backAdjustFactor AS DOUBLE)>0""")
+    con.execute("""CREATE TABLE bars AS SELECT b.d,b.code,
+      b.ro*COALESCE(f.factor,1.0) o,b.rh*COALESCE(f.factor,1.0) h,
+      b.rl*COALESCE(f.factor,1.0) l,b.rc*COALESCE(f.factor,1.0) c,
+      COALESCE(b.amount,0.0) activity,b.pct
+      FROM raw_daily b ASOF LEFT JOIN factors f ON b.code=f.code AND b.d>=f.fd
+      WHERE b.rc>0 AND b.ro>0 AND b.rh>0 AND b.rl>0 AND COALESCE(b.amount,0)>=0
+        AND b.ts='1' AND COALESCE(b.st,'0') NOT IN ('1','true','True')""")
+    con.execute("""CREATE TABLE feat AS SELECT *,
+      ROW_NUMBER() OVER(PARTITION BY code ORDER BY d) rn,
+      AVG(c) OVER w20 ma20,AVG(c) OVER w60 ma60,
+      MAX(h) OVER prior20 prior_high20,MIN(l) OVER prior20 prior_low20,
+      MAX(h) OVER prior10 high10,MIN(l) OVER prior10 low10,
+      MAX(h) OVER prior55 prior_high55,AVG(activity) OVER prior20 avg_activity20,
+      LAG(c,1) OVER stock_order prev_close,LAG(h,1) OVER stock_order prev_high1,
+      LAG(c,5) OVER stock_order close_5ago,LAG(c,20) OVER stock_order close_20ago,
+      LAG(c,60) OVER stock_order close_60ago,
+      LEAD(o,1) OVER stock_order entry_open,LEAD(h,1) OVER stock_order entry_high,
+      LEAD(l,1) OVER stock_order entry_low,LEAD(pct,1) OVER stock_order entry_pct,
+      LEAD(d,5) OVER stock_order exit_date5,LEAD(c,5) OVER stock_order exit_close5,
+      LEAD(d,10) OVER stock_order exit_date10,LEAD(c,10) OVER stock_order exit_close10,
+      LEAD(d,20) OVER stock_order exit_date20,LEAD(c,20) OVER stock_order exit_close20,
+      MIN(l) OVER future5 min_low5,MAX(h) OVER future5 max_high5,
+      MIN(l) OVER future10 min_low10,MAX(h) OVER future10 max_high10,
+      MIN(l) OVER future20 min_low20,MAX(h) OVER future20 max_high20
+      FROM bars
+      WINDOW stock_order AS (PARTITION BY code ORDER BY d),
+        w20 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW),
+        w60 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW),
+        prior10 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
+        prior20 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),
+        prior55 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 55 PRECEDING AND 1 PRECEDING),
+        future5 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 5 FOLLOWING),
+        future10 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 10 FOLLOWING),
+        future20 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 20 FOLLOWING)""")
+    con.execute("""CREATE TABLE breadth AS SELECT d,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth
+      FROM feat WHERE rn>=60 GROUP BY d""")
+    con.execute("""CREATE TABLE events AS WITH x AS (
+      SELECT f.*,b.breadth,(c/prev_close-1) ret1,(c/close_5ago-1) ret5,
+        (c/close_20ago-1) ret20,(c/close_60ago-1) ret60,
+        (high10/low10-1) range10,(prior_high20/prior_low20-1) range20,
+        activity/NULLIF(avg_activity20,0) amount_ratio
+      FROM feat f LEFT JOIN breadth b USING(d))
+      SELECT * FROM x WHERE rn>=61 AND entry_open>0 AND exit_close5>0 AND exit_close10>0 AND exit_close20>0
+        AND exit_date5 IS NOT NULL AND exit_date10 IS NOT NULL AND exit_date20 IS NOT NULL
+        AND NOT (ABS(entry_high-entry_low)<=GREATEST(1e-8,ABS(entry_open)*1e-7)
+          AND ABS(COALESCE(entry_pct,0))>=4.5)""")
+    query="""SELECT signal,code,CAST(d AS VARCHAR) signal_date,rn,CAST(exit_date AS VARCHAR) exit_date,
+      horizon,(exit_close*(1-0.0015))/(entry_open*(1+0.0015))-1 net_return,
+      min_low/entry_open-1 mae,max_high/entry_open-1 mfe,breadth FROM (
+      SELECT 'trend_pullback_reclaim' signal,code,d,rn,entry_open,exit_date5 exit_date,5 horizon,exit_close5 exit_close,min_low5 min_low,max_high5 max_high,breadth
+        FROM events WHERE ma20>ma60 AND c>ma20 AND ret5 BETWEEN -0.12 AND -0.02 AND c>prev_high1 AND amount_ratio>=1.2
+      UNION ALL
+      SELECT 'oversold_reversal',code,d,rn,entry_open,exit_date5,5,exit_close5,min_low5,max_high5,breadth
+        FROM events WHERE ret5<=-0.12 AND c>prev_high1 AND c>o AND amount_ratio>=1.0
+      UNION ALL
+      SELECT 'momentum_continuation',code,d,rn,entry_open,exit_date10,10,exit_close10,min_low10,max_high10,breadth
+        FROM events WHERE ret20>=0.15 AND c>ma20 AND ma20>ma60 AND amount_ratio BETWEEN 1.0 AND 2.5
+      UNION ALL
+      SELECT 'contraction_breakout',code,d,rn,entry_open,exit_date10,10,exit_close10,min_low10,max_high10,breadth
+        FROM events WHERE range20<=0.25 AND range10<=range20*0.65 AND c>prior_high20 AND amount_ratio>=1.5
+      UNION ALL
+      SELECT 'volume_climax_strength',code,d,rn,entry_open,exit_date5,5,exit_close5,min_low5,max_high5,breadth
+        FROM events WHERE ret1>=0.06 AND amount_ratio>=2.0 AND h>l AND c>=l+(h-l)*0.75
+      UNION ALL
+      SELECT '55_session_trend_breakout',code,d,rn,entry_open,exit_date20,20,exit_close20,min_low20,max_high20,breadth
+        FROM events WHERE c>prior_high55 AND ma20>ma60 AND ret60>0) q"""
+    rows=con.execute(query).fetchall(); events=[]
+    for signal,code,sd,rn,ed,h,ret,mae,mfe,breadth in rows:
+        if any(x is None or not math.isfinite(float(x)) for x in (ret,mae,mfe)): continue
+        regime="missing" if breadth is None else ("below_40pct" if breadth<.4 else ("40_to_55pct" if breadth<.55 else "55pct_and_above"))
+        e={"signal":signal,"code":code,"signal_date":sd,"exit_date":ed,"rn":rn,"horizon":h,
+           "net_return":float(ret),"mae":float(mae),"mfe":float(mfe),"breadth_regime":regime}
+        e["period"]=period_for(e); events.append(e)
+    ds=con.execute("SELECT COUNT(*),COUNT(DISTINCT code),MIN(d),MAX(d) FROM bars").fetchone()
+    report=build_report(events,{"eligible_daily_rows":ds[0],"securities":ds[1],
+      "first_date":str(ds[2]),"last_date":str(ds[3]),"event_rows":len(events),
+      "factor_method":"ASOF latest backAdjustFactor event on or before each bar; 1.0 before first event"})
+    out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
+    out.write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
+    con.close()
+    print(json.dumps({"dataset":report["dataset"],"non_overlapping_event_counts":{
+      k:{h:report["results"][k]["horizons"][h]["non_overlapping_per_stock"]["all"]["events"]
+      for h in report["results"][k]["horizons"]} for k in SIGNALS}},ensure_ascii=False,indent=2))
+    return report
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--input",default="merged-dataset/daily_all.csv.gz")
+    p.add_argument("--factors",default="merged-dataset/adjust_factors_all.csv.gz")
+    p.add_argument("--output",default="discovery-output/price-volume-discovery.json")
+    a=p.parse_args()
+    if not Path(a.input).exists() or not Path(a.factors).exists(): raise SystemExit("Missing daily history or adjustment-factor input")
+    run(a.input,a.factors,a.output)
+
+if __name__=="__main__": main()
