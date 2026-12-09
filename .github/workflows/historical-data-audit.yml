@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - scripts/collect_baostock_history.py
+      - scripts/probe_bse_eastmoney.py
       - .github/workflows/historical-data-audit.yml
   pull_request:
     branches: [main]
@@ -74,10 +75,26 @@ jobs:
           else
             timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
+      - name: Restore same-run BSE checkpoints
+        if: matrix.shard == 0 && github.event_name != 'pull_request'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: baostock-checkpoint-bse
+          path: baostock-output/bse-checkpoints
       - name: Probe Beijing Stock Exchange coverage
         if: matrix.shard == 0 && github.event_name != 'pull_request'
         continue-on-error: true
-        run: timeout 3m python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
+        run: timeout 30m python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
+      - name: Upload resumable BSE checkpoints
+        if: always() && matrix.shard == 0 && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: baostock-checkpoint-bse
+          path: baostock-output/bse-checkpoints/
+          if-no-files-found: ignore
+          retention-days: 90
+          overwrite: true
       - name: Upload resumable shard checkpoint
         if: always() && (inputs.mode == 'full' || github.event_name == 'push')
         uses: actions/upload-artifact@v4
