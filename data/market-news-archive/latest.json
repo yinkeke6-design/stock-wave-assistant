@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-09T19-02Z",
-  "captured_at_utc": "2026-12-09T19:02:31.539773+00:00",
+  "snapshot_id": "2026-12-09T19-12Z",
+  "captured_at_utc": "2026-12-09T19:12:26.837275+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -14,6 +14,37 @@
     "limitup": {
       "ok": true,
       "count": 53
+    },
+    "boards_industry": {
+      "ok": true,
+      "count": 100
+    },
+    "boards_concept": {
+      "ok": true,
+      "count": 100
+    },
+    "flow": {
+      "ok": false,
+      "count": 0,
+      "error": "HTTP Error 502: Bad Gateway"
+    },
+    "lhb": {
+      "ok": true,
+      "count": 30
+    },
+    "survey": {
+      "ok": false,
+      "count": 0,
+      "error": "HTTP Error 502: Bad Gateway"
+    },
+    "changes": {
+      "ok": true,
+      "count": 198
+    },
+    "themes": {
+      "ok": true,
+      "count": 9,
+      "requested_codes": 50
     },
     "announcements": {
       "ok": true,
