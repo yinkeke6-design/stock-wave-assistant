@@ -19,15 +19,28 @@ jobs:
         shell: bash
         run: |
           BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          EXPECTED_SHA="${{ github.event.pull_request.head.sha }}"
           ready=0
-          for i in $(seq 1 12); do
+          for i in $(seq 1 18); do
             code=$(curl -L -sS --max-time 10 -o /tmp/status.json -w "%{http_code}" "$BASE/api/status" || true)
-            if [ "$code" = "200" ]; then ready=1; break; fi
-            echo "Preview not ready (attempt $i/12, HTTP $code)."
+            if [ "$code" = "200" ] && node -e 'const j=require("/tmp/status.json");process.exit(j?.deployCommit===process.env.EXPECTED_SHA?0:1)' EXPECTED_SHA="$EXPECTED_SHA"; then ready=1; break; fi
+            echo "Waiting for preview commit $EXPECTED_SHA (attempt $i/18, HTTP $code)."
             sleep 10
           done
           test "$ready" = "1"
           cat /tmp/status.json
+
+      - name: Diagnose public market data sources
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          code=$(curl -L -sS --max-time 60 -o /tmp/diagnostics.json -w "%{http_code}" "$BASE/api/diagnostics" || true)
+          echo "Diagnostics HTTP: $code"
+          if [ "$code" = "200" ]; then
+            node -e 'const j=require("/tmp/diagnostics.json"); for(const x of (j.results||[]).filter(x=>/concept|board|ths_sector/i.test(x.id+" "+x.label))) console.log(JSON.stringify({id:x.id,label:x.label,httpStatus:x.httpStatus,ok:x.ok,shapeOk:x.shapeOk,count:x.count,error:x.error,preview:x.preview}))'
+          else
+            cat /tmp/diagnostics.json || true
+          fi
 
       - name: Verify real limit-up to concept mapping
         shell: bash
