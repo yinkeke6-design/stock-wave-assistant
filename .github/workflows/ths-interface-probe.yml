@@ -9,6 +9,8 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
+      - name: Install probe dependencies
+        run: python -m pip install --quiet requests beautifulsoup4
       - name: Probe Tonghuashun public concept pages
         run: |
           python - <<'PY'
