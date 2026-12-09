@@ -1,0 +1,50 @@
+name: Temporary Tonghuashun interface probe
+on:
+  push:
+    branches:
+      - probe/ths-*
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe Tonghuashun public concept pages
+        run: |
+          python - <<'PY'
+          import requests, re, json
+          from bs4 import BeautifulSoup
+          urls = [
+            "https://q.10jqka.com.cn/gn/",
+            "https://q.10jqka.com.cn/gn/index/field/199112/order/desc/page/1/ajax/1/",
+            "https://q.10jqka.com.cn/gn/index/field/199112/order/desc/page/2/ajax/1/",
+          ]
+          s=requests.Session()
+          s.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://www.10jqka.com.cn/"})
+          pages=[]
+          for u in urls:
+            try:
+              r=s.get(u,timeout=20)
+              text=r.text
+              soup=BeautifulSoup(text,"html.parser")
+              title=soup.title.get_text(" ",strip=True) if soup.title else ""
+              links=[(a.get_text(" ",strip=True),a.get("href","")) for a in soup.select("a[href]") if "/gn/detail/code/" in a.get("href","")]
+              rows=len(soup.select("table tr"))
+              print(json.dumps({"url":u,"status":r.status_code,"bytes":len(r.content),"content_type":r.headers.get("content-type"),"title":title,"table_rows":rows,"concept_detail_links":len(links),"sample_links":links[:5],"body_head":re.sub(r"\\s+"," ",text[:240])},ensure_ascii=False))
+              pages.append((u,links))
+            except Exception as e:
+              print(json.dumps({"url":u,"error":repr(e)},ensure_ascii=False))
+          candidates=[]
+          for _,links in pages:
+            for name,href in links:
+              if href.startswith("//"): href="https:"+href
+              elif href.startswith("/"): href="https://q.10jqka.com.cn"+href
+              if href not in [x[1] for x in candidates]: candidates.append((name,href))
+          if candidates:
+            name,u=candidates[0]
+            try:
+              r=s.get(u,timeout=20); soup=BeautifulSoup(r.text,"html.parser")
+              print(json.dumps({"detail_probe":{"name":name,"url":u,"status":r.status_code,"bytes":len(r.content),"content_type":r.headers.get("content-type"),"title":soup.title.get_text(" ",strip=True) if soup.title else "","table_rows":len(soup.select("table tr")),"body_head":re.sub(r"\\s+"," ",r.text[:240])}},ensure_ascii=False))
+            except Exception as e: print(json.dumps({"detail_probe_error":repr(e)},ensure_ascii=False))
+          else: print("No concept detail links discovered in listing HTML.")
+          PY
