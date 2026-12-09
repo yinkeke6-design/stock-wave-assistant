@@ -467,6 +467,7 @@ def run(con,security_meta=None):
           "unresolved_position":unresolved_position,"delisted_proxy_count":delisted_proxy_count,
           "delisting_writeoff_sensitivity":analysis["delisting_writeoff_sensitivity"],
           "market_breadth_regimes":analysis["market_breadth_regimes"],
+          "market_breadth_by_period":analysis["market_breadth_by_period"],
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
