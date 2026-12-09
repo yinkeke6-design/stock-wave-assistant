@@ -74,7 +74,7 @@ jobs:
             timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
       - name: Restore same-run BSE checkpoints
-        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' || github.event_name == 'pull_request')
+        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' )
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
@@ -139,3 +139,45 @@ jobs:
           if-no-files-found: error
           retention-days: 90
           compression-level: 0
+
+
+  notify:
+    name: WeChat notification
+    if: always() && github.event_name != 'pull_request'
+    needs: [collect, assemble]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send result to personal WeChat via Server酱
+        env:
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          COLLECT_RESULT: ${{ needs.collect.result }}
+          ASSEMBLE_RESULT: ${{ needs.assemble.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_MODE: ${{ inputs.mode || github.event_name }}
+        run: |
+          if [ -z "$SERVERCHAN_SENDKEY" ]; then
+            echo "::warning::SERVERCHAN_SENDKEY is not configured; skip WeChat notification."
+            exit 0
+          fi
+          if [ "$COLLECT_RESULT" = "success" ] && [ "$ASSEMBLE_RESULT" = "success" ]; then
+            TITLE="龙行天下：历史数据采集与组装完成"
+          elif [ "$COLLECT_RESULT" = "success" ] && [ "$ASSEMBLE_RESULT" = "skipped" ]; then
+            case "$RUN_MODE" in
+              bse_only) TITLE="龙行天下：北交所补采任务已结束，请核对结果" ;;
+              smoke) TITLE="龙行天下：接口冒烟测试完成（非全量数据）" ;;
+              *) TITLE="龙行天下：任务结束，但未生成全量数据集" ;;
+            esac
+          else
+            TITLE="龙行天下：历史数据任务异常"
+          fi
+          BODY="模式：$RUN_MODE
+          采集任务：$COLLECT_RESULT
+          数据组装：$ASSEMBLE_RESULT
+          项目首页：https://stock-wave-assistant.pages.dev/
+          本次运行记录：$RUN_URL
+
+          说明：只有“数据组装=success”才代表全量数据集已生成；北交所补采结果请打开运行记录核对。"
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://sctapi.ftqq.com/$SERVERCHAN_SENDKEY.send" \
+            --data-urlencode "title=$TITLE" \
+            --data-urlencode "desp=$BODY"
