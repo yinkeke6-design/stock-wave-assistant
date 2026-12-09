@@ -24,5 +24,8 @@ class ArchiveTests(unittest.TestCase):
             with gzip.open(out,"rt",encoding="utf-8") as f:
                 loaded=json.load(f)
             self.assertEqual(loaded["snapshot_id"],result["snapshot_id"])
+            latest=json.loads((Path(td)/"latest.json").read_text(encoding="utf-8"))
+            self.assertEqual(latest["snapshot_id"],result["snapshot_id"])
+            self.assertEqual(latest["sources"]["limitup"]["count"],2)
 
 if __name__=="__main__": unittest.main()
