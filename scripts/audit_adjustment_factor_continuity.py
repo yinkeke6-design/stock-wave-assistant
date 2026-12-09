@@ -37,9 +37,11 @@ def main():
         if not Path(f).is_file(): raise SystemExit(f"Missing input: {f}")
     import duckdb
     con=duckdb.connect()
-    con.execute("SET threads=2")
-    con.execute("SET memory_limit='8GB'")
-    con.execute("SET temp_directory='/tmp/duckdb-factor-audit-spill'")
+    con.execute("SET threads=1")
+    con.execute("SET preserve_insertion_order=false")
+    con.execute("SET memory_limit='5GB'")
+    con.execute("SET max_temp_directory_size='20GB'")
+    con.execute("SET temp_directory='/tmp/duckdb-factor-audit-spill')
     daily=a.daily.replace("\\","/").replace("'","''")
     factors=a.factors.replace("\\","/").replace("'","''")
     sql=f"""
