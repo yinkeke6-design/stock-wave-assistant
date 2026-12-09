@@ -15,7 +15,7 @@ async function fetchSina(url){
    return response;
   }catch(error){
    last=error;
-   if(attempt===2||/新浪 HTTP 4\\d\\d/.test(error.message))break;
+   if(attempt===2||/新浪 HTTP 4\d\d/.test(error.message))break;
    await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
   }
  }
@@ -54,7 +54,7 @@ async function getSinaMembers(board){
   const url="http://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData?page="+pageNo+"&num="+pageSize+"&sort=symbol&asc=1&node="+encodeURIComponent(board.code)+"&symbol=&_s_r_a=init";
   const rows=await (await fetchSina(url)).json();
   if(!Array.isArray(rows))throw new Error("新浪第"+pageNo+"页不是数组");
-  return rows.map(item=>({code:String(item.code||item.symbol||"").replace(/^(sh|sz|bj)/i,""),name:String(item.name||"").trim()})).filter(item=>/^\\d{6}$/.test(item.code)&&item.name);
+  return rows.map(item=>({code:String(item.code||item.symbol||"").replace(/^(sh|sz|bj)/i,""),name:String(item.name||"").trim()})).filter(item=>/^\d{6}$/.test(item.code)&&item.name);
  };
  const pages=await mapLimit(Array.from({length:pageCount},(_,index)=>index+1),1,fetchPage);
  const all=pages.flat();
@@ -82,7 +82,7 @@ async function mapLimit(items,limit,worker){
 
 export async function onRequestGet({request}){
  const url=new URL(request.url);
- const codes=(url.searchParams.get("codes")||"").split(",").map(code=>code.trim()).filter(code=>/^\\d{6}$/.test(code));
+ const codes=(url.searchParams.get("codes")||"").split(",").map(code=>code.trim()).filter(code=>/^\d{6}$/.test(code));
  const offset=Math.max(0,Number(url.searchParams.get("offset"))||0);
  const limit=Math.min(5,Math.max(1,Number(url.searchParams.get("limit"))||5));
  if(!codes.length)return json({ok:false,error:"缺少涨停股票代码 codes",themes:[]},400);
