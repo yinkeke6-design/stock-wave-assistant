@@ -145,26 +145,36 @@ def run(input_path,factor_path,output_path):
         AND exit_date5 IS NOT NULL AND exit_date10 IS NOT NULL AND exit_date20 IS NOT NULL
         AND NOT (ABS(entry_high-entry_low)<=GREATEST(1e-8,ABS(entry_open)*1e-7)
           AND ABS(COALESCE(entry_pct,0))>=4.5)""")
-    query="""SELECT signal,code,CAST(d AS VARCHAR) signal_date,rn,CAST(exit_date AS VARCHAR) exit_date,
-      horizon,(exit_close*(1-0.0015))/(entry_open*(1+0.0015))-1 net_return,
-      min_low/entry_open-1 mae,max_high/entry_open-1 mfe,breadth FROM (
-      SELECT 'trend_pullback_reclaim' signal,code,d,rn,entry_open,exit_date5 exit_date,5 horizon,exit_close5 exit_close,min_low5 min_low,max_high5 max_high,breadth
-        FROM events WHERE ma20>ma60 AND c>ma20 AND ret5 BETWEEN -0.12 AND -0.02 AND c>prev_high1 AND amount_ratio>=1.2
+    query="""WITH signal_events AS (
+      SELECT 'trend_pullback_reclaim' signal,code,d,rn FROM events
+        WHERE ma20>ma60 AND c>ma20 AND ret5 BETWEEN -0.12 AND -0.02 AND c>prev_high1 AND amount_ratio>=1.2
       UNION ALL
-      SELECT 'oversold_reversal',code,d,rn,entry_open,exit_date5,5,exit_close5,min_low5,max_high5,breadth
-        FROM events WHERE ret5<=-0.12 AND c>prev_high1 AND c>o AND amount_ratio>=1.0
+      SELECT 'oversold_reversal',code,d,rn FROM events
+        WHERE ret5<=-0.12 AND c>prev_high1 AND c>o AND amount_ratio>=1.0
       UNION ALL
-      SELECT 'momentum_continuation',code,d,rn,entry_open,exit_date10,10,exit_close10,min_low10,max_high10,breadth
-        FROM events WHERE ret20>=0.15 AND c>ma20 AND ma20>ma60 AND amount_ratio BETWEEN 1.0 AND 2.5
+      SELECT 'momentum_continuation',code,d,rn FROM events
+        WHERE ret20>=0.15 AND c>ma20 AND ma20>ma60 AND amount_ratio BETWEEN 1.0 AND 2.5
       UNION ALL
-      SELECT 'contraction_breakout',code,d,rn,entry_open,exit_date10,10,exit_close10,min_low10,max_high10,breadth
-        FROM events WHERE range20<=0.25 AND range10<=range20*0.65 AND c>prior_high20 AND amount_ratio>=1.5
+      SELECT 'contraction_breakout',code,d,rn FROM events
+        WHERE range20<=0.25 AND range10<=range20*0.65 AND c>prior_high20 AND amount_ratio>=1.5
       UNION ALL
-      SELECT 'volume_climax_strength',code,d,rn,entry_open,exit_date5,5,exit_close5,min_low5,max_high5,breadth
-        FROM events WHERE ret1>=0.06 AND amount_ratio>=2.0 AND h>l AND c>=l+(h-l)*0.75
+      SELECT 'volume_climax_strength',code,d,rn FROM events
+        WHERE ret1>=0.06 AND amount_ratio>=2.0 AND h>l AND c>=l+(h-l)*0.75
       UNION ALL
-      SELECT '55_session_trend_breakout',code,d,rn,entry_open,exit_date20,20,exit_close20,min_low20,max_high20,breadth
-        FROM events WHERE c>prior_high55 AND ma20>ma60 AND ret60>0) q"""
+      SELECT '55_session_trend_breakout',code,d,rn FROM events
+        WHERE c>prior_high55 AND ma20>ma60 AND ret60>0
+    ), horizons AS (SELECT * FROM (VALUES (5),(10),(20)) AS h(horizon))
+    SELECT s.signal,e.code,CAST(e.d AS VARCHAR) signal_date,e.rn,
+      CAST(CASE h.horizon WHEN 5 THEN e.exit_date5 WHEN 10 THEN e.exit_date10 ELSE e.exit_date20 END AS VARCHAR) exit_date,
+      h.horizon,
+      (CASE h.horizon WHEN 5 THEN e.exit_close5 WHEN 10 THEN e.exit_close10 ELSE e.exit_close20 END*(1-0.0015))/(e.entry_open*(1+0.0015))-1 net_return,
+      (CASE h.horizon WHEN 5 THEN e.min_low5 WHEN 10 THEN e.min_low10 ELSE e.min_low20 END)/e.entry_open-1 mae,
+      (CASE h.horizon WHEN 5 THEN e.max_high5 WHEN 10 THEN e.max_high10 ELSE e.max_high20 END)/e.entry_open-1 mfe,
+      e.breadth
+    FROM signal_events s JOIN events e ON e.code=s.code AND e.d=s.d
+    CROSS JOIN horizons h
+    WHERE e.entry_open>0
+      AND CASE h.horizon WHEN 5 THEN e.exit_date5 WHEN 10 THEN e.exit_date10 ELSE e.exit_date20 END IS NOT NULL"""
     rows=con.execute(query).fetchall(); events=[]
     for signal,code,sd,rn,ed,h,ret,mae,mfe,breadth in rows:
         if any(x is None or not math.isfinite(float(x)) for x in (ret,mae,mfe)): continue
