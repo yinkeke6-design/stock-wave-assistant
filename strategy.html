@@ -29,7 +29,7 @@
 <div class="strategy-card"><h3>04 · 涨停后整理再启动</h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入涨跌停价与 T+1 交易限制</li></ul></div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
-<div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费收益</th><th>最大回撤</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="7">历史数据集尚未通过完整性验收，暂不展示回测成绩。</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th><th>年化收益</th><th>最大回撤（交易级）</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="8">历史数据集尚未通过完整性验收，暂不展示回测成绩。</td></tr></tbody></table></div>
 <div class="research-warning">回测验收标准：计入佣金、印花税、过户费及滑点；遵守 A 股 T+1、涨跌停与停牌成交限制；纳入 ST、退市股票和历史交易规则变化；按时间切分训练/验证/样本外区间，防止未来函数、幸存者偏差和过拟合。</div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>三</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
@@ -61,7 +61,7 @@ async function loadBacktest(){
   const fmt=v=>v===null||v===undefined?"—":(typeof v==="number"?v.toLocaleString("zh-CN"):v);
   $("metricsRows").innerHTML=Object.entries(labels).map(([k,label])=>{
    const m=j.metrics[k]||{};
-   return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
+   return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.annualized_return_pct==null?"—":m.annualized_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
   }).join("");
   $("datasetDetails").textContent="历史数据："+fmt(j.dataset.daily_rows)+" 条日线，覆盖 "+j.dataset.first_date+" 至 "+j.dataset.last_date+"。当前首轮回测不含北交所。";
   const adjustment=j.price_adjustment
