@@ -49,6 +49,31 @@
 </main><footer>龙行天下 · 历史规律与策略回测 | 研究工具，不自动交易</footer>
 <script>
 const $=id=>document.getElementById(id);
+async function loadBacktest(){
+ try{
+  const r=await fetch("/data/backtest-summary.json",{cache:"no-store"});
+  if(!r.ok) throw Error("历史回测报告尚未生成");
+  const j=await r.json();
+  $("datasetState").textContent="已验收";
+  $("securityCount").textContent=(j.dataset.securities||0).toLocaleString("zh-CN")+" 只";
+  $("researchState").textContent="首轮回测已完成";
+  const labels={train_1990_2020:"训练期（至2020）",validation_2021_2023:"验证期（2021—2023）",out_of_sample_2024_plus:"样本外（2024年至今）",all:"全样本"};
+  const fmt=v=>v===null||v===undefined?"—":(typeof v==="number"?v.toLocaleString("zh-CN"):v);
+  $("metricsRows").innerHTML=Object.entries(labels).map(([k,label])=>{
+   const m=j.metrics[k]||{};
+   return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
+  }).join("");
+  $("datasetDetails").textContent="历史数据："+fmt(j.dataset.daily_rows)+" 条日线，覆盖 "+j.dataset.first_date+" 至 "+j.dataset.last_date+"。当前首轮回测不含北交所。";
+  $("dataStatus").textContent="回测规则："+j.strategy.name+"；入场="+j.strategy.entry+"；持有="+j.strategy.holding_sessions+"个交易日上限。请阅读下方数据限制。";
+  const warning=document.querySelector(".research-warning");
+  if(warning) warning.textContent="首轮结果存在明确限制："+(j.limitations||[]).join("；")+"。未经复权、历史涨跌停与点时退市覆盖修正前，不作为实盘依据。";
+ }catch(e){
+  $("datasetState").textContent="数据已采集";
+  $("securityCount").textContent="5,568 只";
+  $("researchState").textContent="等待首轮回测";
+  $("metricsRows").innerHTML='<tr><td colspan="7">历史数据已完整采集；首轮回测报告尚未生成，暂不展示虚构成绩。</td></tr>';
+ }
+}
 async function refreshStatus(){
  $("datasetDetails").textContent="正在检查数据集状态…";
  try{
@@ -66,6 +91,6 @@ async function scan(){
  }catch(e){$("candidateList").textContent="形态初筛暂不可用："+e.message}
  finally{$("scanNow").disabled=false}
 }
-$("refreshData").addEventListener("click",refreshStatus);$("scanNow").addEventListener("click",scan);refreshStatus();
+$("refreshData").addEventListener("click",()=>{refreshStatus();loadBacktest()});$("scanNow").addEventListener("click",scan);refreshStatus();loadBacktest();
 </script>
 </body></html>

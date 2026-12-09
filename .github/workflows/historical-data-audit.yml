@@ -53,7 +53,7 @@ jobs:
       - name: Compile research scripts
         if: matrix.shard == 0
         run: |
-          python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py
+          python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py scripts/backtest_historical.py scripts/backtest_historical.py
           python scripts/test_merge_baostock_shards.py
       - name: Restore same-run shard checkpoint
         if: inputs.mode == 'full' || github.event_name == 'push'
