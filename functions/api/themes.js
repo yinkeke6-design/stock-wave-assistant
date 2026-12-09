@@ -75,9 +75,19 @@ async function getThsMembers(board){
 }
 
 async function fetchSina(url){
- const r=await fetch(url,{headers:{...headers,"Referer":"https://vip.stock.finance.sina.com.cn/","Accept":"application/json,text/plain,*/*"},signal:AbortSignal.timeout(12000),cf:{cacheTtl:30}});
- if(!r.ok)throw new Error("新浪 HTTP "+r.status);
- return r;
+ let last;
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const r=await fetch(url,{headers:{...headers,"Referer":"https://vip.stock.finance.sina.com.cn/","Accept":"application/json,text/plain,*/*"},signal:AbortSignal.timeout(12000),cf:{cacheTtl:30}});
+   if(!r.ok)throw new Error("新浪 HTTP "+r.status);
+   return r;
+  }catch(e){
+   last=e;
+   if(attempt===1||/新浪 HTTP 4\\d\\d/.test(e.message))break;
+   await new Promise(resolve=>setTimeout(resolve,250));
+  }
+ }
+ throw last||new Error("新浪请求失败");
 }
 async function getSinaBoards(){
  if(sinaBoardsCache&&Date.now()-sinaBoardsCacheAt<5*60*1000)return sinaBoardsCache;
