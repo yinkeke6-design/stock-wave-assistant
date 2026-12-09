@@ -29,7 +29,7 @@ jobs:
           python -m py_compile scripts/archive_market_news.py scripts/test_archive_market_news.py
           python -m unittest -v scripts/test_archive_market_news.py
       - name: Capture current news, policy and announcements
-        run: python scripts/archive_market_news.py --base-url https://stock-wave-assistant.pages.dev --output market-news-output/market-news-snapshot.json.gz
+        run: python scripts/archive_market_news.py --base-url https://stock-wave-assistant.pages.dev --output market-news-output/market-news-snapshot.json.gz --latest market-news-output/latest.json
       - name: Upload immutable capture artifact
         uses: actions/upload-artifact@v4
         with:
@@ -40,6 +40,7 @@ jobs:
         run: |
           mkdir -p data/market-news-archive
           cp market-news-output/market-news-snapshot.json.gz "data/market-news-archive/market-news-$GITHUB_RUN_ID.json.gz"
+          cp market-news-output/latest.json data/market-news-archive/latest.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3 4 5; do
@@ -47,6 +48,7 @@ jobs:
             git reset --hard origin/main
             mkdir -p data/market-news-archive
             cp market-news-output/market-news-snapshot.json.gz "data/market-news-archive/market-news-$GITHUB_RUN_ID.json.gz"
+            cp market-news-output/latest.json data/market-news-archive/latest.json
             git add data/market-news-archive/
             git commit -m "Archive market news and policy snapshot $GITHUB_RUN_ID"
             if git push origin HEAD:main; then echo "Market information snapshot archived."; exit 0; fi
