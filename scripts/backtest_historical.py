@@ -17,10 +17,18 @@ def summarize(trades):
     returns=[t["net_return"] for t in trades]
     wins=[x for x in returns if x>0]
     losses=[x for x in returns if x<0]
+    # Closed-trade compounding and daily-close marked-to-market drawdown
+    # are kept separate; daily returns include flat marks on suspension dates.
     equity=peak=1.0
-    max_dd=0.0
+    closed_trade_dd=0.0
     for r in returns:
-        equity *= (1+r); peak=max(peak,equity); max_dd=min(max_dd,equity/peak-1)
+        equity *= (1+r); peak=max(peak,equity); closed_trade_dd=min(closed_trade_dd,equity/peak-1)
+    daily_returns=[r for t in trades for r in t.get("daily_returns",[])]
+    daily_equity=daily_peak=1.0
+    daily_dd=0.0
+    for r in daily_returns:
+        daily_equity *= (1+r); daily_peak=max(daily_peak,daily_equity)
+        daily_dd=min(daily_dd,daily_equity/daily_peak-1)
     gross_win=sum(wins); gross_loss=abs(sum(losses))
     compounded=math.prod(1+x for x in returns)-1
     first=date.fromisoformat(trades[0]["entry_date"])
@@ -32,7 +40,9 @@ def summarize(trades):
         "net_return_pct":round(compounded*100,2),
         "simple_return_sum_pct":round(sum(returns)*100,2),
         "annualized_return_pct":round(annualized,2),
-        "max_drawdown_pct":round(max_dd*100,2),"avg_return_pct":round(sum(returns)/len(returns)*100,3),
+        "max_drawdown_pct":round(daily_dd*100,2),
+        "max_closed_trade_drawdown_pct":round(closed_trade_dd*100,2),
+        "avg_return_pct":round(sum(returns)/len(returns)*100,3),
         "first_entry":trades[0]["entry_date"],"last_exit":trades[-1]["exit_date"]}
 
 def load_bars(path, factor_path):
@@ -196,10 +206,29 @@ def run(con):
             else:
                 exit_day=path[9]; exit_price=exit_day["close"]; reason="10-exchange-session time exit"
         net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
+        daily_returns=[]; previous_mark=ep
+        for day_no,day in enumerate(path):
+            if day_no==0:
+                mark=day["close"]
+            elif day["date"]==exit_day["date"]:
+                mark=exit_price
+            elif day["tradable"]:
+                mark=day["close"]
+            else:
+                mark=previous_mark
+            if mark is None or mark<=0: continue
+            daily_returns.append(mark/previous_mark-1)
+            previous_mark=mark
+            if day["date"]==exit_day["date"]: break
+        # Apply entry and exit transaction costs on their actual event days.
+        if daily_returns:
+            daily_returns[0]=(entry["close"]/(ep*(1+0.0015)))-1
+            daily_returns[-1]=(1+daily_returns[-1])*(1-0.0015)-1
         trades.append({"signal_date":sd.isoformat(),"entry_date":entry["date"],
           "exit_date":exit_day["date"],"code":s["code"],
           "activity_ratio":round(float(s["activity_ratio"]),2),"breakout_pct":round(float(s["breakout_pct"]),2),
-          "gross_return":exit_price/ep-1,"net_return":net,"exit_reason":reason,
+          "gross_return":exit_price/ep-1,"net_return":net,"daily_returns":daily_returns,
+          "exit_reason":reason,
           "holding_calendar_days":(date.fromisoformat(exit_day["date"])-date.fromisoformat(entry["date"])).days})
         next_available=date.fromisoformat(exit_day["date"])
     buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01"],
@@ -245,7 +274,7 @@ def main():
         "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
         "Beijing Stock Exchange history is not included.",
         "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
-        "Maximum drawdown is calculated from closed-trade compounded equity, not daily mark-to-market portfolio equity.",
+        "Maximum drawdown uses daily-close marked-to-market returns while positions are open; intraday mark-to-market excursions are not fully captured. Closed-trade drawdown is reported separately."
         "This is a research backtest, not a trading recommendation."],
       "trade_sample":trades[:30]}
     out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
