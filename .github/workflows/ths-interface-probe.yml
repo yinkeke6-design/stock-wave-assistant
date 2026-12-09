@@ -191,3 +191,21 @@ jobs:
           print(json.dumps({"representative_pagination_pass":not failures,"failed":failures},ensure_ascii=False))
           if failures: sys.exit(1)
           PY
+      - name: Diagnose categories with empty constituent parse
+        if: always()
+        run: |
+          python - <<'PY'
+          import requests, json, re
+          from bs4 import BeautifulSoup
+          s=requests.Session()
+          s.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"})
+          for name,cid in [("安防","300800"),("白酒概念","301496")]:
+            u=f"https://q.10jqka.com.cn/gn/detail/code/{cid}/"
+            r=s.get(u,timeout=25)
+            soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+            tables=[]
+            for t in soup.select("table"):
+              rows=[[c.get_text(" ",strip=True) for c in tr.select("th,td")] for tr in t.select("tr")]
+              if rows: tables.append(rows[:4])
+            print(json.dumps({"concept":name,"id":cid,"status":r.status_code,"bytes":len(r.content),"title":soup.title.get_text(" ",strip=True) if soup.title else "","tables":tables[:5],"text_head":soup.get_text(" ",strip=True)[:700]},ensure_ascii=False))
+          PY
