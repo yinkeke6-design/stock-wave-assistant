@@ -1,10 +1,11 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-09T14:44:36.036878+00:00",
+  "generated_at_utc": "2026-12-09T14:48:51.101534+00:00",
   "dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
     "daily_rows": 18767274,
+    "exchange_calendar_sessions": 8781,
     "first_date": "1990-12-19",
     "last_date": "2026-12-09",
     "bse_included": false,
@@ -26,6 +27,7 @@
     "breakout": "adjusted close above prior 20-session adjusted high",
     "entry": "next trading session adjusted open",
     "holding_sessions": 10,
+    "holding_clock": "exchange sessions; suspended dates count",
     "stop_loss_pct": 8,
     "cost_model_one_way_pct": 0.15,
     "portfolio": "one position at a time; same-day candidates ranked by traded-amount ratio then breakout margin"
@@ -33,13 +35,13 @@
   "metrics": {
     "train_1990_2020": {
       "trades": 685,
-      "win_rate": 41.02,
-      "profit_factor": 0.876,
-      "net_return_pct": -99.93,
-      "simple_return_sum_pct": -323.95,
-      "annualized_return_pct": -21.52,
-      "max_drawdown_pct": -99.97,
-      "avg_return_pct": -0.473,
+      "win_rate": 39.56,
+      "profit_factor": 0.8,
+      "net_return_pct": -99.99,
+      "simple_return_sum_pct": -537.02,
+      "annualized_return_pct": -26.68,
+      "max_drawdown_pct": -100.0,
+      "avg_return_pct": -0.784,
       "first_entry": "1991-01-21",
       "last_exit": "2021-01-06"
     },
@@ -69,24 +71,267 @@
     },
     "all": {
       "trades": 867,
-      "win_rate": 39.91,
-      "profit_factor": 0.865,
-      "net_return_pct": -99.99,
-      "simple_return_sum_pct": -462.06,
-      "annualized_return_pct": -23.81,
+      "win_rate": 38.75,
+      "profit_factor": 0.807,
+      "net_return_pct": -100.0,
+      "simple_return_sum_pct": -675.14,
+      "annualized_return_pct": -28.02,
       "max_drawdown_pct": -100.0,
-      "avg_return_pct": -0.533,
+      "avg_return_pct": -0.779,
       "first_entry": "1991-01-21",
       "last_exit": "2026-12-04"
     }
   },
+  "open_positions_at_dataset_end": 0,
+  "longest_holds": [
+    {
+      "signal_date": "2011-09-27",
+      "entry_date": "2011-09-28",
+      "exit_date": "2012-01-13",
+      "code": "sh.600121",
+      "activity_ratio": 9.76,
+      "breakout_pct": 2.3,
+      "gross_return": 0.0913415794481447,
+      "net_return": 0.08807245839138522,
+      "exit_reason": "time exit after suspension",
+      "holding_calendar_days": 107
+    },
+    {
+      "signal_date": "2014-01-24",
+      "entry_date": "2014-01-27",
+      "exit_date": "2014-05-13",
+      "code": "sh.600075",
+      "activity_ratio": 7.94,
+      "breakout_pct": 4.17,
+      "gross_return": -0.007552870090634434,
+      "net_return": -0.01052575215726248,
+      "exit_reason": "time exit after suspension",
+      "holding_calendar_days": 106
+    },
+    {
+      "signal_date": "2013-03-18",
+      "entry_date": "2013-03-19",
+      "exit_date": "2013-05-07",
+      "code": "sz.002359",
+      "activity_ratio": 2.82,
+      "breakout_pct": 0.19,
+      "gross_return": 0.2145593869731799,
+      "net_return": 0.2109211661435051,
+      "exit_reason": "time exit after suspension",
+      "holding_calendar_days": 49
+    },
+    {
+      "signal_date": "2006-03-13",
+      "entry_date": "2006-03-14",
+      "exit_date": "2006-04-20",
+      "code": "sz.000422",
+      "activity_ratio": 3.04,
+      "breakout_pct": 2.5,
+      "gross_return": -0.001626016260162677,
+      "net_return": -0.0046166522573865,
+      "exit_reason": "time exit after suspension",
+      "holding_calendar_days": 37
+    },
+    {
+      "signal_date": "2005-09-07",
+      "entry_date": "2005-09-08",
+      "exit_date": "2005-10-13",
+      "code": "sz.002017",
+      "activity_ratio": 3.37,
+      "breakout_pct": 2.0,
+      "gross_return": -0.07999999999999996,
+      "net_return": -0.08275586620069897,
+      "exit_reason": "8% stop",
+      "holding_calendar_days": 35
+    },
+    {
+      "signal_date": "2005-12-05",
+      "entry_date": "2005-12-06",
+      "exit_date": "2006-01-06",
+      "code": "sz.000069",
+      "activity_ratio": 8.23,
+      "breakout_pct": 2.43,
+      "gross_return": -0.07999999999999996,
+      "net_return": -0.08275586620069897,
+      "exit_reason": "8% stop",
+      "holding_calendar_days": 31
+    },
+    {
+      "signal_date": "1999-02-02",
+      "entry_date": "1999-02-03",
+      "exit_date": "1999-03-05",
+      "code": "sz.000759",
+      "activity_ratio": 3.64,
+      "breakout_pct": 1.53,
+      "gross_return": 0.05410958904109586,
+      "net_return": 0.050951996662540466,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 30
+    },
+    {
+      "signal_date": "1996-02-13",
+      "entry_date": "1996-02-14",
+      "exit_date": "1996-03-12",
+      "code": "sz.000009",
+      "activity_ratio": 12.64,
+      "breakout_pct": 1.79,
+      "gross_return": -0.007067137809187218,
+      "net_return": -0.01004147489013818,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 27
+    },
+    {
+      "signal_date": "1997-01-28",
+      "entry_date": "1997-01-29",
+      "exit_date": "1997-02-25",
+      "code": "sh.600733",
+      "activity_ratio": 5.89,
+      "breakout_pct": 2.5,
+      "gross_return": 0.217687074829932,
+      "net_return": 0.21403948499020164,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 27
+    },
+    {
+      "signal_date": "1998-01-13",
+      "entry_date": "1998-01-14",
+      "exit_date": "1998-02-10",
+      "code": "sh.600827",
+      "activity_ratio": 16.43,
+      "breakout_pct": 4.79,
+      "gross_return": -0.03191489361702127,
+      "net_return": -0.0348147990779788,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 27
+    },
+    {
+      "signal_date": "2000-01-17",
+      "entry_date": "2000-01-18",
+      "exit_date": "2000-02-14",
+      "code": "sz.000672",
+      "activity_ratio": 2.5,
+      "breakout_pct": 0.91,
+      "gross_return": 0.319310344827586,
+      "net_return": 0.3153583417976482,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 27
+    },
+    {
+      "signal_date": "2001-01-16",
+      "entry_date": "2001-01-17",
+      "exit_date": "2001-02-13",
+      "code": "sz.000866",
+      "activity_ratio": 3.07,
+      "breakout_pct": 0.67,
+      "gross_return": -0.00666666666666671,
+      "net_return": -0.009642203361624246,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 27
+    },
+    {
+      "signal_date": "2005-10-13",
+      "entry_date": "2005-10-14",
+      "exit_date": "2005-11-10",
+      "code": "sz.000997",
+      "activity_ratio": 9.71,
+      "breakout_pct": 8.1,
+      "gross_return": -0.22905982905982902,
+      "net_return": -0.2313691855379324,
+      "exit_reason": "gap-through stop",
+      "holding_calendar_days": 27
+    },
+    {
+      "signal_date": "2003-01-27",
+      "entry_date": "2003-01-28",
+      "exit_date": "2003-02-19",
+      "code": "sz.000751",
+      "activity_ratio": 9.46,
+      "breakout_pct": 3.04,
+      "gross_return": -0.011111111111111183,
+      "net_return": -0.01407333444278036,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 22
+    },
+    {
+      "signal_date": "2003-04-22",
+      "entry_date": "2003-04-23",
+      "exit_date": "2003-05-15",
+      "code": "sz.000549",
+      "activity_ratio": 2.63,
+      "breakout_pct": 0.09,
+      "gross_return": 0.03250176667824256,
+      "net_return": 0.02940890067720936,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 22
+    },
+    {
+      "signal_date": "2005-02-01",
+      "entry_date": "2005-02-02",
+      "exit_date": "2005-02-24",
+      "code": "sh.600533",
+      "activity_ratio": 5.05,
+      "breakout_pct": 3.98,
+      "gross_return": 0.10982142857142851,
+      "net_return": 0.10649695100206835,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 22
+    },
+    {
+      "signal_date": "2013-09-16",
+      "entry_date": "2013-09-17",
+      "exit_date": "2013-10-09",
+      "code": "sz.000785",
+      "activity_ratio": 7.44,
+      "breakout_pct": 8.42,
+      "gross_return": 0.021374045801526798,
+      "net_return": 0.018314512963379492,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 22
+    },
+    {
+      "signal_date": "2002-09-19",
+      "entry_date": "2002-09-20",
+      "exit_date": "2002-10-11",
+      "code": "sh.600663",
+      "activity_ratio": 11.19,
+      "breakout_pct": 2.07,
+      "gross_return": -0.03554216867469884,
+      "net_return": -0.03843120860877358,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 21
+    },
+    {
+      "signal_date": "2018-09-14",
+      "entry_date": "2018-09-17",
+      "exit_date": "2018-10-08",
+      "code": "sz.300215",
+      "activity_ratio": 10.6,
+      "breakout_pct": 6.42,
+      "gross_return": -0.07511737089201875,
+      "net_return": -0.07788786304111917,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 21
+    },
+    {
+      "signal_date": "2020-09-25",
+      "entry_date": "2020-09-28",
+      "exit_date": "2020-10-19",
+      "code": "sz.000968",
+      "activity_ratio": 8.36,
+      "breakout_pct": 0.35,
+      "gross_return": -0.0011947431302269385,
+      "net_return": -0.004186671009017928,
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 21
+    }
+  ],
   "limitations": [
     "Adjusted OHLC uses BaoStock backAdjustFactor effective on or before each bar; factor-event continuity was empirically checked on 58,656 events.",
     "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
     "Historical daily price limits and queue/limit execution are unavailable; fills are not guaranteed executable.",
     "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
-    "Trading-day eligibility uses BaoStock tradestatus=1; ST filtering uses isST separately. Suspended bars are excluded from signal and execution sessions.",
-    "Beijing Stock Exchange history is not included.",
+    "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable session after expiry. An unresolved position at dataset end blocks later entries.",
+    "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.Beijing Stock Exchange history is not included.",
     "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
     "Maximum drawdown is calculated from closed-trade compounded equity, not daily mark-to-market portfolio equity.",
     "This is a research backtest, not a trading recommendation."
@@ -101,7 +346,8 @@
       "breakout_pct": 0.5,
       "gross_return": 0.019826517967781676,
       "net_return": 0.01677162075969063,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 11
     },
     {
       "signal_date": "1991-02-07",
@@ -112,7 +358,8 @@
       "breakout_pct": 0.49,
       "gross_return": 0.0,
       "net_return": -0.0029955067398902413,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 17
     },
     {
       "signal_date": "1991-02-26",
@@ -123,7 +370,8 @@
       "breakout_pct": 0.49,
       "gross_return": -0.024611098212212634,
       "net_return": -0.027532882241531942,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-03-18",
@@ -134,7 +382,8 @@
       "breakout_pct": 0.51,
       "gross_return": 0.040574809805578926,
       "net_return": 0.03745776094944642,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-04-02",
@@ -145,7 +394,8 @@
       "breakout_pct": 0.5,
       "gross_return": 0.04073967061542905,
       "net_return": 0.03762212791762942,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-04-18",
@@ -156,7 +406,8 @@
       "breakout_pct": 0.5,
       "gross_return": 0.07193654266958416,
       "net_return": 0.06872554953128307,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 14
     },
     {
       "signal_date": "1991-05-03",
@@ -167,7 +418,8 @@
       "breakout_pct": 1.01,
       "gross_return": 0.09373420919656383,
       "net_return": 0.09045792100126704,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 11
     },
     {
       "signal_date": "1991-05-17",
@@ -178,7 +430,8 @@
       "breakout_pct": 0.99,
       "gross_return": 0.08294314381270906,
       "net_return": 0.07969918032650014,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 11
     },
     {
       "signal_date": "1991-06-07",
@@ -189,7 +442,8 @@
       "breakout_pct": 2.0,
       "gross_return": 0.07208916291202283,
       "net_return": 0.06887771259875675,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 11
     },
     {
       "signal_date": "1991-06-21",
@@ -200,7 +454,8 @@
       "breakout_pct": 0.91,
       "gross_return": 0.008908685968819663,
       "net_return": 0.0058864932000661785,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 11
     },
     {
       "signal_date": "1991-07-05",
@@ -211,7 +466,8 @@
       "breakout_pct": 1.01,
       "gross_return": 0.11558259241927948,
       "net_return": 0.11224085724478328,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 11
     },
     {
       "signal_date": "1991-07-19",
@@ -222,7 +478,8 @@
       "breakout_pct": 1.0,
       "gross_return": 0.030399274047186786,
       "net_return": 0.027312706077000648,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 11
     },
     {
       "signal_date": "1991-08-08",
@@ -233,7 +490,8 @@
       "breakout_pct": 0.99,
       "gross_return": 0.09353078721745911,
       "net_return": 0.09025510837407191,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-08-22",
@@ -244,7 +502,8 @@
       "breakout_pct": 1.0,
       "gross_return": -0.868239121594144,
       "net_return": -0.8686338121934626,
-      "exit_reason": "gap-through stop"
+      "exit_reason": "gap-through stop",
+      "holding_calendar_days": 10
     },
     {
       "signal_date": "1991-09-10",
@@ -255,7 +514,8 @@
       "breakout_pct": 1.0,
       "gross_return": 0.09379836962129806,
       "net_return": 0.0905218892330164,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-09-25",
@@ -266,7 +526,8 @@
       "breakout_pct": 1.01,
       "gross_return": 0.0935093509350935,
       "net_return": 0.09023373630423448,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 15
     },
     {
       "signal_date": "1991-10-16",
@@ -277,7 +538,8 @@
       "breakout_pct": 0.99,
       "gross_return": 0.04975728155339798,
       "net_return": 0.04661272654125592,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-10-30",
@@ -288,7 +550,8 @@
       "breakout_pct": 1.05,
       "gross_return": 0.08237986270022879,
       "net_return": 0.0791375865263888,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-11-13",
@@ -299,7 +562,8 @@
       "breakout_pct": 1.02,
       "gross_return": 0.08243130724396353,
       "net_return": 0.07918887696764587,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-11-28",
@@ -310,7 +574,8 @@
       "breakout_pct": 1.02,
       "gross_return": 0.09353233830845786,
       "net_return": 0.0902566548187671,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-12-12",
@@ -321,7 +586,8 @@
       "breakout_pct": 0.5,
       "gross_return": -0.03448275862068961,
       "net_return": -0.0373749720247214,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1991-12-31",
@@ -332,7 +598,8 @@
       "breakout_pct": 1.01,
       "gross_return": 0.06153846153846154,
       "net_return": 0.05835861592227043,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1992-01-24",
@@ -343,7 +610,8 @@
       "breakout_pct": 0.48,
       "gross_return": 0.04245283018867929,
       "net_return": 0.03933015570983134,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 16
     },
     {
       "signal_date": "1992-02-12",
@@ -354,7 +622,8 @@
       "breakout_pct": 1.03,
       "gross_return": 0.04084411164057178,
       "net_return": 0.03772625608897773,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1992-03-03",
@@ -365,7 +634,8 @@
       "breakout_pct": 1.02,
       "gross_return": 0.010065127294256904,
       "net_return": 0.0070394703977187945,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1992-03-19",
@@ -376,7 +646,8 @@
       "breakout_pct": 0.83,
       "gross_return": 0.23140495867768607,
       "net_return": 0.22771627682443296,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1992-04-06",
@@ -387,7 +658,8 @@
       "breakout_pct": 0.5,
       "gross_return": -0.014851485148514976,
       "net_return": -0.01780250416454554,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1992-04-20",
@@ -398,7 +670,8 @@
       "breakout_pct": 1.01,
       "gross_return": 0.03859547301218802,
       "net_return": 0.03548435327276045,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 14
     },
     {
       "signal_date": "1992-05-05",
@@ -409,7 +682,8 @@
       "breakout_pct": 5.06,
       "gross_return": 0.5527522935779816,
       "net_return": 0.5481010136171887,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     },
     {
       "signal_date": "1992-06-04",
@@ -420,7 +694,8 @@
       "breakout_pct": 0.5,
       "gross_return": 0.004975124378109319,
       "net_return": 0.001964714619612895,
-      "exit_reason": "10-session time exit"
+      "exit_reason": "10-exchange-session time exit",
+      "holding_calendar_days": 13
     }
   ]
 }
