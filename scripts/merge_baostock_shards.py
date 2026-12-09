@@ -29,6 +29,25 @@ def main():
     if missing:
         raise RuntimeError(f"missing shard manifests: {missing}")
 
+    # Never publish a merged dataset when any shard reports per-security failures.
+    for index in sorted(by_index):
+        folder, manifest = by_index[index]
+        manifest_errors = manifest.get("errors") or []
+        error_path = folder / "errors.json"
+        if not error_path.exists():
+            raise RuntimeError(f"missing errors.json for shard {index}")
+        try:
+            file_errors = json.loads(error_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise RuntimeError(f"invalid errors.json for shard {index}: {exc}") from exc
+        if manifest_errors or file_errors:
+            raise RuntimeError(
+                f"shard {index} has {max(len(manifest_errors), len(file_errors))} "
+                "recorded stock errors; refusing to publish partial merged data"
+            )
+        if manifest_errors != file_errors:
+            raise RuntimeError(f"manifest/errors.json mismatch for shard {index}")
+
     daily_total = factor_total = 0
     errors = []
     shard_summaries = []
