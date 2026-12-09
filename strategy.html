@@ -19,7 +19,7 @@
 <div class="research-grid">
 <div class="research-stat"><small>历史数据集</small><b id="datasetState">待验收</b></div>
 <div class="research-stat"><small>覆盖证券</small><b id="securityCount">未核实</b></div>
-<div class="research-stat"><small>回测策略</small><b>1 类首轮已测</b></div>
+<div class="research-stat"><small>回测策略</small><b id="strategyCount">1 类首轮已测</b></div>
 <div class="research-stat"><small>研究状态</small><b id="researchState">框架已建立</b></div>
 </div>
 <section class="chapter"><div class="chapter-title"><i>一</i><div><h2>策略研究矩阵</h2><p>同一数据口径、同一成本假设、同一出入场约束下横向比较</p></div></div>
@@ -73,6 +73,7 @@ async function loadBacktest(){
    return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.annualized_return_pct==null?"—":m.annualized_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(m.max_closed_trade_drawdown_pct==null?"—":m.max_closed_trade_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
   }).join("");
   const matrix=j.strategy_results||{};
+  $("strategyCount").textContent=Object.keys(matrix).length+" 类首轮已测";
   $("strategyCompareRows").innerHTML=Object.entries(matrix).map(([key,s])=>{
    const tr=s.metrics.train_1990_2020||{},va=s.metrics.validation_2021_2023||{},oo=s.metrics.out_of_sample_2024_plus||{};
    return "<tr><td>"+s.name+"</td><td>"+fmt(tr.trades)+"</td><td>"+fmt(va.profit_factor)+"</td><td>"+fmt(oo.trades)+"</td><td>"+fmt(oo.profit_factor)+"</td><td>"+(oo.net_return_pct==null?"—":oo.net_return_pct+"%")+"</td></tr>";
