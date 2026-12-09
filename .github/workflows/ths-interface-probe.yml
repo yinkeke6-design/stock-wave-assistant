@@ -74,3 +74,23 @@ jobs:
               print(json.dumps({"paging_probe":v,"status":x.status_code,"bytes":len(x.content),"content_type":x.headers.get("content-type"),"head":re.sub(r"\\s+"," ",x.text[:160])},ensure_ascii=False))
             except Exception as e: print(json.dumps({"paging_probe":v,"error":repr(e)},ensure_ascii=False))
           PY
+      - name: Verify server-side constituent page navigation
+        run: |
+          python - <<'PY'
+          import requests, json
+          from bs4 import BeautifulSoup
+          s=requests.Session()
+          s.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"})
+          base="https://q.10jqka.com.cn/gn/detail/code/308614/"
+          for page in [1,2,3]:
+            u=base if page==1 else base+f"page/{page}/"
+            r=s.get(u,timeout=20)
+            soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+            table=soup.select_one("table")
+            rows=[]
+            if table:
+              for tr in table.select("tr")[1:]:
+                cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
+                if len(cells)>=3: rows.append({"code":cells[1],"name":cells[2]})
+            print(json.dumps({"page":page,"status":r.status_code,"bytes":len(r.content),"rows":len(rows),"first_rows":rows[:4],"last_rows":rows[-2:]},ensure_ascii=False))
+          PY
