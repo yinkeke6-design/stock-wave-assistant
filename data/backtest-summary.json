@@ -1,10 +1,11 @@
 {
   "schema_version": 3,
-  "generated_at_utc": "2026-12-09T15:20:36.618549+00:00",
+  "generated_at_utc": "2026-12-09T15:25:30.826257+00:00",
   "dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
     "daily_rows": 18767274,
+    "security_master_rows": 5568,
     "exchange_calendar_sessions": 8781,
     "first_date": "1990-12-19",
     "last_date": "2026-12-09",
@@ -214,7 +215,10 @@
         "signal_date": "2006-12-22",
         "entry_date": "2006-12-25",
         "last_stock_date": "2007-04-30",
-        "last_stock_close": 19.63164693
+        "last_stock_close": 19.63164693,
+        "security_status": "0",
+        "security_out_date": "2007-04-30",
+        "security_name": "S兰铝"
       },
       "boundary_crossing_trades_excluded_from_train_validation": 0
     },
@@ -45126,7 +45130,10 @@
       "signal_date": "2006-12-22",
       "entry_date": "2006-12-25",
       "last_stock_date": "2007-04-30",
-      "last_stock_close": 19.63164693
+      "last_stock_close": 19.63164693,
+      "security_status": "0",
+      "security_out_date": "2007-04-30",
+      "security_name": "S兰铝"
     },
     "03_pullback_reclaim": null
   },
