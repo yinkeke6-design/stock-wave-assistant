@@ -64,6 +64,15 @@ jobs:
             node -e 'const j=require(process.argv[1]); console.log(JSON.stringify({offset:j.offset,processed:j.processed,failed:j.failedBoards,incomplete:j.incompleteBoards,source:j.boardSource})); if(!j?.ok || j.failedBoards!==0 || j.incompleteBoards!==0 || j.processed!==5) process.exit(1)' "/tmp/concurrent-$offset.json"
           done
 
+      - name: Verify Sina rolling news and independent CCTV broadcast
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          code=$(curl -L -sS --max-time 45 -o /tmp/news.json -w "%{http_code}" "$BASE/api/news" || true)
+          echo "News HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/news.json; exit 1; fi
+          node -e 'const j=require("/tmp/news.json"); const c=j.sources?.find(x=>x.source==="央视新闻联播"); const s=j.sources?.find(x=>x.source==="新浪财经滚动"); console.log(JSON.stringify({available:j.availableSources,total:j.totalSources,sources:j.sources,cctvItem:j.items?.filter(x=>x.sourceId==="cctv_xwlb").slice(0,1)},null,2)); if(!j?.ok || !c?.ok || c.count<1 || !s?.ok || s.count<1) process.exit(1)'
+
       - name: Scan every Sina concept board
         shell: bash
         run: |
