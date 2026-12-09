@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Capture current market news/policy/announcements before their API lookback windows expire."""
+import argparse,datetime as dt,gzip,json,urllib.request
+from pathlib import Path
+
+ENDPOINTS=("news","policy","announcements")
+UA="LongXingTianXia-ResearchArchive/1.0 (+https://stock-wave-assistant.pages.dev/)"
+
+def fetch_json(url,timeout=30):
+    req=urllib.request.Request(url,headers={"User-Agent":UA,"Accept":"application/json"})
+    with urllib.request.urlopen(req,timeout=timeout) as response:
+        if response.status!=200: raise RuntimeError(f"HTTP {response.status}")
+        payload=json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload,dict): raise RuntimeError("response is not a JSON object")
+    if payload.get("ok") is not True: raise RuntimeError(payload.get("error") or "API returned ok=false")
+    if not isinstance(payload.get("items"),list): raise RuntimeError("response has no items array")
+    return payload
+
+def capture(base_url,output_path,now=None):
+    now=now or dt.datetime.now(dt.timezone.utc)
+    snapshot_id=now.strftime("%Y-%m-%dT%H-%MZ")
+    base_url=base_url.rstrip("/")
+    result={"schema_version":1,"snapshot_id":snapshot_id,"captured_at_utc":now.isoformat(),
+            "base_url":base_url,"sources":{}}
+    success=0
+    for endpoint in ENDPOINTS:
+        url=base_url+"/api/"+endpoint
+        try:
+            payload=fetch_json(url)
+            result["sources"][endpoint]={"ok":True,"count":len(payload["items"]),
+                "updated_at":payload.get("updatedAt") or payload.get("date") or None,
+                "payload":payload}
+            success+=1
+            print(f"[OK] {endpoint}: {len(payload['items'])} items",flush=True)
+        except Exception as exc:
+            result["sources"][endpoint]={"ok":False,"count":0,"error":str(exc),"payload":None}
+            print(f"[ERROR] {endpoint}: {exc}",flush=True)
+    if success==0: raise SystemExit("All market information endpoints failed; no archive written")
+    out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
+    with gzip.open(out,"wt",encoding="utf-8") as f:
+        json.dump(result,f,ensure_ascii=False,separators=(",",":"),allow_nan=False)
+    print(json.dumps({"snapshot_id":snapshot_id,"successful_sources":success,
+        "counts":{k:v["count"] for k,v in result["sources"].items()},"output":str(out)},
+        ensure_ascii=False,indent=2),flush=True)
+    return result
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--base-url",default="https://stock-wave-assistant.pages.dev")
+    p.add_argument("--output",default="market-news-output/market-news-snapshot.json.gz")
+    a=p.parse_args()
+    capture(a.base_url,a.output)
+
+if __name__=="__main__": main()
