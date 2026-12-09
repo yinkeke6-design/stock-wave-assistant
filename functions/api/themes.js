@@ -24,9 +24,9 @@ async function getThsBoards(){
  const base="https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/";
  try{
   const first=await fetchThsText(base+"1/ajax/1/");
-  const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\\s\\S]*?)<\\/span>/i)||[])[1]||"";
-  const nums=pageInfo.match(/(\\d+)\\s*\\/\\s*(\\d+)/);
-  const linkedPages=[...first.matchAll(/\\/page\\/(\\d+)\\/ajax\\/1\\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
+  const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
+  const nums=pageInfo.match(/(\d+)\s*\/\s*(\d+)/);
+  const linkedPages=[...first.matchAll(/\/page\/(\d+)\/ajax\/1\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
   const pageCount=Math.min(30,Math.max(1,nums?Number(nums[2])||1:1,...linkedPages));
   let boards=thsBoardLinks(first);
   for(let page=2;page<=pageCount;page++){
