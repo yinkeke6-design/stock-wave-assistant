@@ -10,6 +10,10 @@ class DiscoveryTests(unittest.TestCase):
         r=discovery.summarize(a)
         self.assertEqual(r["events"],3); self.assertAlmostEqual(r["win_rate_pct"],66.67,places=2)
         self.assertAlmostEqual(r["profit_factor"],2.4,places=2)
+        self.assertEqual(r["excluding_top_1_signal_date"]["events"],2)
+        self.assertEqual(r["excluding_top_2_signal_dates"]["events"],1)
+        self.assertEqual(r["excluding_2024"]["events"],0)
+        self.assertEqual(r["unique_signal_dates"],3)
     def test_non_overlapping_per_stock(self):
         a=[{"code":"A","rn":10,"signal_date":"2020-01-10"},{"code":"A","rn":12,"signal_date":"2020-01-12"},{"code":"A","rn":15,"signal_date":"2020-01-15"},{"code":"B","rn":11,"signal_date":"2020-01-11"}]
         self.assertEqual([(x["code"],x["rn"]) for x in discovery.non_overlapping(a,5)],[("A",10),("A",15),("B",11)])
