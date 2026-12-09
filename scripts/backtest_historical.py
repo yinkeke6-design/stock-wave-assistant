@@ -98,8 +98,9 @@ def load_bars(path, factor_path):
     """)
     return con
 
-def process_security(code, bars, calendar_dates, calendar_pos, security_meta=None):
+def process_security(code, bars, calendar_dates, calendar_pos, security_meta=None, market_breadth=None):
     security_meta=security_meta or {}
+    market_breadth=market_breadth or {}
     # bars: date, adjusted OHLC, traded amount, isST, tradestatus, pctChg.
     by_date={b[0]:b for b in bars}
     trading=[i for i,b in enumerate(bars)
@@ -108,7 +109,8 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     dates=[bars[i][0] for i in trading]
     eligible_bars=[bars[i] for i in eligible]
     n=len(eligible_bars)
-    candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[]}
+    candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
+                "04_breadth_filtered_box":[]}
     if n<20: return candidates
 
     def limit_state(b):
@@ -187,6 +189,9 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
             contraction_ok=(lo10>0 and hi10/lo10-1<=box_width*0.70)
             if box_width<=0.20 and contraction_ok and cur[5]>=avg_activity*1.5:
                 add_candidate("01_box_contraction",cur,activity_ratio,bp)
+                # Strategy 04 adds a point-in-time market breadth risk-on filter.
+                if market_breadth.get(cur[0],0.0)>=0.55:
+                    add_candidate("04_breadth_filtered_box",cur,activity_ratio,bp)
 
         # Trend filters use prefix sums; the 55-session high uses the deque above.
         ma20=(prefix_close[pos]-prefix_close[pos-20])/20
@@ -351,13 +356,35 @@ def run(con,security_meta=None):
     security_meta=security_meta or {}
     calendar_dates=[r[0] for r in con.execute("SELECT DISTINCT d FROM raw_daily ORDER BY d").fetchall()]
     calendar_pos={d:i for i,d in enumerate(calendar_dates)}
-    cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
-    candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[]}
+    # Point-in-time market breadth: share of non-ST, trading stocks above
+    # their own 60-trading-session moving average, smoothed over 5 market days.
+    breadth_rows=con.execute("""
+      WITH rolling AS (
+        SELECT code,d,c,
+          AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) ma60,
+          COUNT(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n
+        FROM bars
+        WHERE ts='1' AND COALESCE(st,'0') NOT IN ('1','true','True')
+      )
+      SELECT d,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth,COUNT(*) stocks
+      FROM rolling WHERE n=60 GROUP BY d ORDER BY d
+    """).fetchall()
+    market_breadth={}; raw_breadth=[]
+    for d,breadth,stocks in breadth_rows:
+        raw_breadth.append((d,float(breadth),int(stocks)))
+    for i,(d,_,_) in enumerate(raw_breadth):
+        market_breadth[d]=sum(x[1] for x in raw_breadth[max(0,i-4):i+1])/len(raw_breadth[max(0,i-4):i+1])
+    market_stats={"days":len(market_breadth),
+      "risk_on_days":sum(1 for v in market_breadth.values() if v>=0.55),
+      "risk_on_days_pct":round(100*sum(1 for v in market_breadth.values() if v>=0.55)/len(market_breadth),2) if market_breadth else None,
+      "mean_5day_breadth_pct":round(100*sum(market_breadth.values())/len(market_breadth),2) if market_breadth else None}
+    candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
+                "04_breadth_filtered_box":[]}
     current_code=None; security=[]
     def flush():
         if security:
             found=process_security(current_code,security,calendar_dates,calendar_pos,
-                                   security_meta.get(current_code,{}))
+                                   security_meta.get(current_code,{}),market_breadth)
             for key,items in found.items(): candidates[key].extend(items)
     while True:
         batch=cur.fetchmany(100000)
@@ -373,7 +400,8 @@ def run(con,security_meta=None):
     results={}
     names={"01_box_contraction":"20日箱体收敛放量突破",
            "02_trend_breakout":"55日趋势新高突破（MA20>MA60）",
-           "03_pullback_reclaim":"强势突破后缩量回踩MA20再转强"}
+           "03_pullback_reclaim":"强势突破后缩量回踩MA20再转强",
+           "04_breadth_filtered_box":"市场广度过滤的20日箱体突破"}
     for key,items in candidates.items():
         trades,open_positions,unresolved_position,delisted_proxy_count=simulate_candidates(items)
         analysis=analyze_trades(trades)
@@ -384,7 +412,7 @@ def run(con,security_meta=None):
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
-    return results,len(calendar_dates)
+    return results,len(calendar_dates),market_stats
 
 def main():
     p=argparse.ArgumentParser()
@@ -404,7 +432,7 @@ def main():
                         "outDate":row.get("outDate"),"code_name":row.get("code_name")}
     con=load_bars(source,factor_source)
     try:
-        strategy_results,calendar_sessions=run(con,security_meta)
+        strategy_results,calendar_sessions,market_stats=run(con,security_meta)
         primary=strategy_results["01_box_contraction"]
         stats=primary["metrics"]; trades=primary["trades"]
         open_positions=primary["open_positions_at_dataset_end"]
@@ -423,7 +451,7 @@ def main():
     summary={"schema_version":3,"generated_at_utc":datetime.now(timezone.utc).isoformat(),
       "dataset":{"source":"BaoStock historical artifact run 48123450347","securities":counts[0],
         "daily_rows":counts[1],"security_master_rows":len(security_meta),
-        "exchange_calendar_sessions":calendar_sessions,
+        "exchange_calendar_sessions":calendar_sessions,"market_breadth":market_stats,
         "first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False,
         "rows_with_factor_record":factor_coverage,"rows_using_1x_default":counts[1]-factor_coverage,
         "pct_change_audit":{"min_pct":pct_audit[0],"max_pct":pct_audit[1],
@@ -441,7 +469,8 @@ def main():
       "strategy_definitions":{
         "01_box_contraction":"20日箱体宽度<=20%，最近10日波幅收敛到箱体宽度70%以内，收盘突破前20日高点，成交额>=20日均额1.5倍。",
         "02_trend_breakout":"收盘突破前55个可交易日最高价，MA20>MA60且收盘高于MA20，成交额>=20日均额1.5倍。",
-        "03_pullback_reclaim":"此前10个可交易日内出现20日新高；此前5日低点回到MA20的90%-105%，5日均额<=20日均额85%；当日收盘重新站上前一日高点及MA20，且成交额>=20日均额1.2倍、收盘不高于MA20的108%。"
+        "03_pullback_reclaim":"此前10个可交易日内出现20日新高；此前5日低点回到MA20的90%-105%，5日均额<=20日均额85%；当日收盘重新站上前一日高点及MA20，且成交额>=20日均额1.2倍、收盘不高于MA20的108%。",
+        "04_breadth_filtered_box":"策略01全部条件不变，额外要求全市场非ST、正常交易股票中，收盘高于各自MA60的比例，最近5个市场交易日平均>=55%。"
       },
       "metrics":stats,"strategy_results":{k:{"name":v["name"],"metrics":v["metrics"],
         "trade_count":v["trade_count"],"open_positions_at_dataset_end":v["open_positions_at_dataset_end"],
@@ -463,7 +492,8 @@ def main():
         "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
         "One-price bars with absolute pctChg >=4.5% are conservatively treated as limit-locked for entry/exit; this heuristic does not reconstruct historical board/ST limit rules or queue depth.",
         "BaoStock-confirmed delisted positions with no tradable resumption are liquidated at the last observed close on outDate as a proxy; a separate full-write-off sensitivity is reported because actual delisting settlement and sellability are unavailable.",
-        "Strategies 02 and 03 are fixed exploratory hypotheses tested with the same execution/cost model; strategy 04 still requires point-in-time historical limit-up rules and is not yet backtested.",
+        "Strategies 02-04 are fixed exploratory hypotheses tested with the same execution/cost model. Strategy 04 uses cross-sectional breadth from the available BaoStock stock universe; BSE and incomplete historical security coverage can affect the breadth denominator.",
+        "Strategy 05 still requires point-in-time historical limit-up rules; strategy 06 requires point-in-time sector/industry membership history."
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
         "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable, non-limit-down session after expiry. An unresolved position at dataset end blocks later entries.",
         "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
