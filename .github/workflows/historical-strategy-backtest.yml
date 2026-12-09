@@ -1,5 +1,10 @@
 name: Historical strategy backtest
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/backtest_historical.py"
+      - ".github/workflows/historical-strategy-backtest.yml"
   workflow_dispatch:
     inputs:
       source_run_id:
