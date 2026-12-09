@@ -47,18 +47,19 @@ def load_bars(path):
     import duckdb
     con=duckdb.connect()
     con.execute("PRAGMA threads=2")
-    con.execute("""
+    csv_path = str(path).replace("\\", "/").replace("'", "''")
+    con.execute(f"""
       CREATE VIEW bars AS
       SELECT CAST(date AS DATE) d, code,
         TRY_CAST(open AS DOUBLE) o, TRY_CAST(high AS DOUBLE) h,
         TRY_CAST(low AS DOUBLE) l, TRY_CAST(close AS DOUBLE) c,
         TRY_CAST(volume AS DOUBLE) v, CAST(isST AS VARCHAR) st,
         CAST(tradestatus AS VARCHAR) ts
-      FROM read_csv(?, header=true, all_varchar=true, ignore_errors=false)
+      FROM read_csv('{csv_path}', header=true, all_varchar=true, ignore_errors=false)
       WHERE TRY_CAST(close AS DOUBLE)>0 AND TRY_CAST(open AS DOUBLE)>0
         AND TRY_CAST(high AS DOUBLE)>0 AND TRY_CAST(low AS DOUBLE)>0
         AND TRY_CAST(volume AS DOUBLE)>=0
-    """,[str(path)])
+    """)
     return con
 
 def run(con):
