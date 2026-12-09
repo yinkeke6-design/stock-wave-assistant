@@ -82,7 +82,7 @@ async function loadBacktest(){
   $("strategy02Status").textContent=matrix["02_trend_breakout"]?(matrix["02_trend_breakout"].trade_count>0?"首轮已测":"已测无交易"):"待验证";
   $("strategy03Status").textContent=matrix["03_pullback_reclaim"]?(matrix["03_pullback_reclaim"].trade_count>0?"首轮已测":"已测无交易"):"待验证";
   const unresolved=Object.entries(j.unresolved_positions_by_strategy||{}).filter(([key,v])=>v);
-  $("unresolvedDetails").textContent=unresolved.length?"未退出仓位："+unresolved.map(([key,v])=>key+" "+v.code+"，入场 "+v.entry_date+"，该证券最后日线 "+v.last_stock_date).join("；"):"未发现未退出仓位。";
+  $("unresolvedDetails").textContent=unresolved.length?"未退出仓位："+unresolved.map(([key,v])=>key+" "+v.code+" "+(v.security_name||"")+"，入场 "+v.entry_date+"，最后日线 "+v.last_stock_date+"，证券状态 "+(v.security_status??"未知")+"，outDate "+(v.security_out_date||"空")).join("；"):"未发现未退出仓位。";
   const yearly=Object.entries(j.by_entry_year||{}).filter(([year])=>Number(year)>=2015).sort((a,b)=>a[0].localeCompare(b[0]));
   $("yearlyRows").innerHTML=yearly.length?yearly.map(([year,m])=>"<tr><td>"+year+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td></tr>").join(""):'<tr><td colspan="5">年度明细尚未生成。</td></tr>';
   const exits=Object.entries(j.exit_reason_counts||{}).map(([reason,count])=>reason+"："+count+"笔");
