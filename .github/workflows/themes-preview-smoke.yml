@@ -52,4 +52,5 @@ jobs:
           test -n "$CODES"
           code=$(curl -G -L -sS --max-time 120 -o /tmp/themes.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=0" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" || true)
           echo "Themes HTTP: $code"
-          cat /tmp/themes.json
+          if [ "$code" != "200" ]; then cat /tmp/themes.json; exit 1; fi
+          node -e 'const j=require("/tmp/themes.json"); console.log(JSON.stringify({ok:j.ok,totalBoards:j.totalBoards,processed:j.processed,failedBoards:j.failedBoards,incompleteBoards:j.incompleteBoards,boardSource:j.boardSource,source:j.source,themes:j.themes?.length},null,2)); if(!j?.ok || Number(j.totalBoards)<100 || Number(j.processed)!==5 || Number(j.failedBoards)!==0 || Number(j.incompleteBoards)!==0) process.exit(1)'
