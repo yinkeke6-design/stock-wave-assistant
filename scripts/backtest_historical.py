@@ -46,6 +46,28 @@ def summarize(trades):
         "avg_return_pct":round(sum(returns)/len(returns)*100,3),
         "first_entry":trades[0]["entry_date"],"last_exit":trades[-1]["exit_date"]}
 
+def summarize_breadth_groups(trades):
+    """Descriptive, non-compounded diagnostics; regime subsets are not a tradable equity curve."""
+    groups = {"below_40pct": [], "40_to_55pct": [], "55pct_and_above": [], "missing": []}
+    for t in trades:
+        b = t.get("market_breadth_5d")
+        if b is None: key = "missing"
+        elif b < 0.40: key = "below_40pct"
+        elif b < 0.55: key = "40_to_55pct"
+        else: key = "55pct_and_above"
+        groups[key].append(t)
+    out = {}
+    for key, items in groups.items():
+        rs = [float(t["net_return"]) for t in items]
+        wins = sum(x for x in rs if x > 0)
+        losses = abs(sum(x for x in rs if x < 0))
+        out[key] = {"trades": len(rs),
+          "win_rate_pct": round(sum(x > 0 for x in rs) / len(rs) * 100, 2) if rs else None,
+          "profit_factor": round(wins / losses, 3) if losses else ("inf" if wins else None),
+          "avg_net_return_pct": round(sum(rs) / len(rs) * 100, 3) if rs else None,
+          "simple_return_sum_pct": round(sum(rs) * 100, 2) if rs else None}
+    return out
+
 def load_bars(path, factor_path):
     import duckdb
     con=duckdb.connect()
@@ -377,11 +399,12 @@ def analyze_trades(trades):
       "exit_reason_counts":{reason:sum(1 for t in trades if t["exit_reason"]==reason)
                             for reason in sorted({t["exit_reason"] for t in trades})},
       "trades":trades,
-      "market_breadth_regimes":{
-        "below_40pct":summarize([t for t in trades if t.get("market_breadth_5d") is not None and t["market_breadth_5d"]<0.40]),
-        "40_to_55pct":summarize([t for t in trades if t.get("market_breadth_5d") is not None and 0.40<=t["market_breadth_5d"]<0.55]),
-        "55pct_and_above":summarize([t for t in trades if t.get("market_breadth_5d") is not None and t["market_breadth_5d"]>=0.55]),
-        "missing":sum(1 for t in trades if t.get("market_breadth_5d") is None)
+      "market_breadth_regimes":summarize_breadth_groups(trades),
+      "market_breadth_by_period":{
+        "train_1990_2020":summarize_breadth_groups(buckets["train_1990_2020"]),
+        "validation_2021_2023":summarize_breadth_groups(buckets["validation_2021_2023"]),
+        "out_of_sample_2024_plus":summarize_breadth_groups(buckets["out_of_sample_2024_plus"]),
+        "all":summarize_breadth_groups(trades)
       }}
 
 def run(con,security_meta=None):
@@ -512,6 +535,8 @@ def main():
         "trade_count":v["trade_count"],"open_positions_at_dataset_end":v["open_positions_at_dataset_end"],
         "unresolved_position":v["unresolved_position"],"delisted_proxy_count":v["delisted_proxy_count"],
         "delisting_writeoff_sensitivity":v["delisting_writeoff_sensitivity"],
+        "market_breadth_regimes":v["market_breadth_regimes"],
+        "market_breadth_by_period":v["market_breadth_by_period"],
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
