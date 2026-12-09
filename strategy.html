@@ -34,7 +34,7 @@
 <div class="chapter-title" style="margin-top:14px"><i>年</i><div><h2>年度表现与退出原因</h2><p>按入场年份统计，帮助识别收益是否集中在少数行情年份</p></div></div>
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>入场年份</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th></tr></thead><tbody id="yearlyRows"><tr><td colspan="5">等待年度统计。</td></tr></tbody></table></div>
 <div class="source-line" id="exitReasonDetails">退出原因统计尚未加载。</div>
-<div class="table-wrap"><table class="metric-table"><thead><tr><th>策略</th><th>训练期笔数</th><th>验证期盈亏比</th><th>样本外笔数</th><th>样本外盈亏比</th><th>样本外扣费收益</th></tr></thead><tbody id="strategyCompareRows"><tr><td colspan="6">策略矩阵结果尚未加载。</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>策略</th><th>训练期笔数</th><th>训练期盈亏比</th><th>验证期盈亏比</th><th>样本外笔数</th><th>样本外盈亏比</th><th>样本外扣费收益</th></tr></thead><tbody id="strategyCompareRows"><tr><td colspan="7">策略矩阵结果尚未加载。</td></tr></tbody></table></div>
 <div class="research-warning">首轮回测采用单边 0.15% 固定成本代理，遵守 T+1 并处理停牌持有期限；尚未还原历史涨跌停排队成交、逐日盘中回撤、完整点时 ST 与退市样本，不能视为实盘可成交回测。</div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>三</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
@@ -76,8 +76,8 @@ async function loadBacktest(){
   $("strategyCount").textContent=Math.max(1,Object.keys(matrix).length)+" 类首轮已测";
   $("strategyCompareRows").innerHTML=Object.entries(matrix).map(([key,s])=>{
    const tr=s.metrics.train_1990_2020||{},va=s.metrics.validation_2021_2023||{},oo=s.metrics.out_of_sample_2024_plus||{};
-   return "<tr><td>"+s.name+"</td><td>"+fmt(tr.trades)+"</td><td>"+fmt(va.profit_factor)+"</td><td>"+fmt(oo.trades)+"</td><td>"+fmt(oo.profit_factor)+"</td><td>"+(oo.net_return_pct==null?"—":oo.net_return_pct+"%")+"</td></tr>";
-  }).join("")||'<tr><td colspan="6">暂无多策略结果。</td></tr>';
+   return "<tr><td>"+s.name+"</td><td>"+fmt(tr.trades)+"</td><td>"+fmt(tr.profit_factor)+"</td><td>"+fmt(va.profit_factor)+"</td><td>"+fmt(oo.trades)+"</td><td>"+fmt(oo.profit_factor)+"</td><td>"+(oo.net_return_pct==null?"—":oo.net_return_pct+"%")+"</td></tr>";
+  }).join("")||'<tr><td colspan="7">暂无多策略结果。</td></tr>';
   $("strategy02Status").textContent=matrix["02_trend_breakout"]?(matrix["02_trend_breakout"].trade_count>0?"首轮已测":"已测无交易"):"待验证";
   $("strategy03Status").textContent=matrix["03_pullback_reclaim"]?(matrix["03_pullback_reclaim"].trade_count>0?"首轮已测":"已测无交易"):"待验证";
   const yearly=Object.entries(j.by_entry_year||{}).filter(([year])=>Number(year)>=2015).sort((a,b)=>a[0].localeCompare(b[0]));
