@@ -106,3 +106,36 @@ jobs:
           if-no-files-found: error
           retention-days: 90
           compression-level: 0
+
+
+  notify:
+    name: WeChat notification
+    if: always()
+    needs: [collect, assemble]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send result to personal WeChat via Server酱
+        env:
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          COLLECT_RESULT: ${{ needs.collect.result }}
+          ASSEMBLE_RESULT: ${{ needs.assemble.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_MODE: ${{ inputs.mode || 'push/full' }}
+        run: |
+          if [ -z "$SERVERCHAN_SENDKEY" ]; then
+            echo "::warning::SERVERCHAN_SENDKEY is not configured; skip WeChat notification."
+            exit 0
+          fi
+          if [ "$COLLECT_RESULT" = "success" ] && { [ "$ASSEMBLE_RESULT" = "success" ] || [ "$ASSEMBLE_RESULT" = "skipped" ]; }; then
+            TITLE="龙行天下：历史数据任务完成"
+          else
+            TITLE="龙行天下：历史数据任务异常"
+          fi
+          BODY="模式：$RUN_MODE
+          采集分片：$COLLECT_RESULT
+          数据组装：$ASSEMBLE_RESULT
+          运行记录：$RUN_URL"
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://sctapi.ftqq.com/$SERVERCHAN_SENDKEY.send" \
+            --data-urlencode "title=$TITLE" \
+            --data-urlencode "desp=$BODY"
