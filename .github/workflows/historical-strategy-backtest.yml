@@ -78,6 +78,13 @@ jobs:
               json.dump(result, out, ensure_ascii=False, indent=2)
           print(json.dumps(result, ensure_ascii=False, indent=2))
           PY
+      - name: Audit factor continuity against ex-date preclose
+        run: |
+          python -m py_compile scripts/audit_adjustment_factor_continuity.py
+          python scripts/audit_adjustment_factor_continuity.py \
+            --daily merged-dataset/daily_all.csv.gz \
+            --factors merged-dataset/adjust_factors_all.csv.gz \
+            --output backtest-output/adjust-factor-continuity.json
       - name: Run first-pass backtest
         run: python scripts/backtest_historical.py --input merged-dataset/daily_all.csv.gz --output backtest-output/backtest-summary.json
       - name: Upload backtest report
