@@ -13,7 +13,7 @@ import csv
 import json
 import math
 from dataclasses import dataclass, asdict
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -132,7 +132,6 @@ def make_signals(
     signals: dict[str, list[str]] = {}
     needed = 2 * box_days
     for code, series in bars.items():
-        dates = sorted(series)
         date_to_bar = series
         emitted = []
         for i, day in enumerate(calendar):
@@ -201,43 +200,9 @@ def run_backtest(
                "limit_up_entry_blocked": 0, "capacity_or_cash": 0,
                "limit_down_exit_delayed": 0, "missing_or_suspended_exit": 0}
     slot_budget = initial_cash / max_positions
-    calendar_index = {d: i for i, d in enumerate(calendar)}
 
     for i, day in enumerate(calendar):
-        # First process exits due today. T+1 is enforced by scheduled_exit_index >= entry_index+1.
-        for code in sorted(list(positions)):
-            pos = positions[code]
-            if i < pos.scheduled_exit_index:
-                continue
-            bar = bars.get(code, {}).get(day)
-            if not bar or bar["tradestatus"] != 1:
-                skipped["missing_or_suspended_exit"] += 1
-                continue
-            if bar["close"] <= bar["limit_down"] + 1e-8:
-                skipped["limit_down_exit_delayed"] += 1
-                continue
-            rate = fees_for(day, fee_schedule)
-            raw_exit = bar["close"]
-            exit_price = raw_exit * (1.0 - rate["slippage_bps"] / 10000.0)
-            gross = exit_price * pos.shares
-            exit_fee = commission(gross, rate["commission_bps"], min_commission)
-            exit_tax = gross * rate["stamp_tax_bps"] / 10000.0
-            transfer = gross * rate["transfer_bps"] / 10000.0
-            proceeds = gross - exit_fee - exit_tax - transfer
-            cash += proceeds
-            net_pnl = proceeds - pos.entry_cost
-            trades.append({
-                "code": code, "entry_date": pos.entry_date, "exit_date": day,
-                "entry_price": round(pos.entry_price, 6), "exit_price": round(exit_price, 6),
-                "shares": pos.shares, "entry_cost": round(pos.entry_cost, 2),
-                "exit_proceeds": round(proceeds, 2), "net_pnl": round(net_pnl, 2),
-                "net_return_pct": round(net_pnl / pos.entry_cost * 100.0, 4),
-                "holding_calendar_sessions": i - pos.entry_index,
-                "exit_reason": "fixed_holding_period",
-            })
-            del positions[code]
-
-        # Signals generated at the previous close may enter only at today's open.
+        # Process next-session entries at today's open before any same-day close exits.
         if i > 0:
             prior_day = calendar[i - 1]
             candidates = sorted(code for code, sig_day in signal_lookup if sig_day == prior_day)
@@ -274,6 +239,40 @@ def run_backtest(
                     shares=shares, entry_cost=total,
                     scheduled_exit_index=i + holding_days, last_mark=bar["close"],
                 )
+
+
+        # Then process due exits at today's close; their cash is unavailable to today's opening orders.
+        for code in sorted(list(positions)):
+            pos = positions[code]
+            if i < pos.scheduled_exit_index:
+                continue
+            bar = bars.get(code, {}).get(day)
+            if not bar or bar["tradestatus"] != 1:
+                skipped["missing_or_suspended_exit"] += 1
+                continue
+            if bar["close"] <= bar["limit_down"] + 1e-8:
+                skipped["limit_down_exit_delayed"] += 1
+                continue
+            rate = fees_for(day, fee_schedule)
+            raw_exit = bar["close"]
+            exit_price = raw_exit * (1.0 - rate["slippage_bps"] / 10000.0)
+            gross = exit_price * pos.shares
+            exit_fee = commission(gross, rate["commission_bps"], min_commission)
+            exit_tax = gross * rate["stamp_tax_bps"] / 10000.0
+            transfer = gross * rate["transfer_bps"] / 10000.0
+            proceeds = gross - exit_fee - exit_tax - transfer
+            cash += proceeds
+            net_pnl = proceeds - pos.entry_cost
+            trades.append({
+                "code": code, "entry_date": pos.entry_date, "exit_date": day,
+                "entry_price": round(pos.entry_price, 6), "exit_price": round(exit_price, 6),
+                "shares": pos.shares, "entry_cost": round(pos.entry_cost, 2),
+                "exit_proceeds": round(proceeds, 2), "net_pnl": round(net_pnl, 2),
+                "net_return_pct": round(net_pnl / pos.entry_cost * 100.0, 4),
+                "holding_calendar_sessions": i - pos.entry_index,
+                "exit_reason": "fixed_holding_period",
+            })
+            del positions[code]
 
         market_value = 0.0
         for code, pos in positions.items():
