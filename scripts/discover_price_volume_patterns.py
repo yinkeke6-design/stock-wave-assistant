@@ -81,7 +81,7 @@ def non_overlapping(events,horizon):
     return chosen
 
 def build_report(events,dataset):
-    report={"schema_version":2,"study":"A-share point-in-time price/volume event discovery",
+    report={"schema_version":3,"study":"A-share point-in-time price/volume event discovery",
       "dataset":dataset,"cost_model":{"one_way_pct":COST*100,"round_trip_approx_pct":0.30},
       "execution":{"signal":"signal-date close","entry":"next eligible stock-session open",
         "exit":"close after 5/10/20 eligible stock sessions","universe":"tradestatus=1, non-ST rows",
@@ -96,7 +96,7 @@ def build_report(events,dataset):
             for label,sample in samples.items():
                 groups[label]={"all":summarize(sample)}
                 for p in PERIODS: groups[label][p]=summarize([e for e in sample if e["period"]==p])
-                groups[label]["by_year"]={y:summarize([e for e in sample if e["signal_date"].startswith(y)])
+                groups[label]["by_year"]={y:summarize([e for e in sample if e["signal_date"].startswith(y) and e["exit_date"].startswith(y)])
                     for y in sorted({e["signal_date"][:4] for e in sample})}
                 regimes=("below_40pct","40_to_55pct","55pct_and_above","missing")
                 groups[label]["market_breadth"]={}
@@ -105,11 +105,15 @@ def build_report(events,dataset):
                 if signal=="oversold_reversal":
                     groups[label]["market_breadth_by_period"]={}
                     groups[label]["market_breadth_state_by_period"]={}
+                    groups[label]["market_breadth_state_by_year"]={}
                     states=("below_40_rising","below_40_not_rising","40_to_55_rising","40_to_55_not_rising","above_55_rising","above_55_not_rising","missing")
                     for period in PERIODS:
                         period_events=[e for e in sample if e["period"]==period]
                         groups[label]["market_breadth_by_period"][period]={regime:summarize([e for e in period_events if e["breadth_regime"]==regime]) for regime in regimes}
                         groups[label]["market_breadth_state_by_period"][period]={state:summarize([e for e in period_events if e["breadth_state"]==state]) for state in states}
+                    for year in ("2021","2022","2023","2024","2025","2026"):
+                        year_events=[e for e in sample if e["signal_date"].startswith(year) and e["exit_date"].startswith(year)]
+                        groups[label]["market_breadth_state_by_year"][year]={state:summarize([e for e in year_events if e["breadth_state"]==state]) for state in states}
             report["results"][signal]["horizons"][str(h)]=groups
     report["limitations"]=[
       "Event-level statistics are not a capital-constrained portfolio backtest and do not prove deployable profitability.",
