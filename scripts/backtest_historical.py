@@ -6,7 +6,7 @@ is <= the bar date (ASOF join). Activity expansion uses traded amount, not raw
 share volume, to avoid share-count jumps around splits/bonus issues.
 """
 from __future__ import annotations
-import argparse, json, math, bisect
+import argparse, json, math, bisect, csv
 from datetime import date, datetime, timezone
 from collections import deque
 from pathlib import Path
@@ -98,7 +98,8 @@ def load_bars(path, factor_path):
     """)
     return con
 
-def process_security(code, bars, calendar_dates, calendar_pos):
+def process_security(code, bars, calendar_dates, calendar_pos, security_meta=None):
+    security_meta=security_meta or {}
     # bars: date, adjusted OHLC, traded amount, isST, tradestatus, pctChg.
     by_date={b[0]:b for b in bars}
     trading=[i for i,b in enumerate(bars)
@@ -164,7 +165,10 @@ def process_security(code, bars, calendar_dates, calendar_pos):
         candidates[strategy_id].append({"signal_date":cur[0],"code":code,
             "activity_ratio":activity_ratio,"breakout_pct":breakout_pct,
             "path":path,"unresolved":unresolved,
-            "last_stock_date":bars[-1][0].isoformat(),"last_stock_close":bars[-1][4]})
+            "last_stock_date":bars[-1][0].isoformat(),"last_stock_close":bars[-1][4],
+            "security_status":security_meta.get("status"),
+            "security_out_date":security_meta.get("outDate"),
+            "security_name":security_meta.get("code_name")})
 
     for pos in range(20,n):
         cur=eligible_bars[pos]
@@ -240,7 +244,10 @@ def simulate_candidates(candidates):
                 open_positions=1
                 unresolved_position={"code":s["code"],"signal_date":sd.isoformat(),
                   "entry_date":entry["date"],"last_stock_date":s["last_stock_date"],
-                  "last_stock_close":s["last_stock_close"]}
+                  "last_stock_close":s["last_stock_close"],
+                  "security_status":s.get("security_status"),
+                  "security_out_date":s.get("security_out_date"),
+                  "security_name":s.get("security_name")}
                 next_available=date.max
                 break
             if len(path)>10 and (not path[9]["tradable"] or path[9].get("locked_down",False)):
@@ -286,7 +293,8 @@ def analyze_trades(trades):
                             for reason in sorted({t["exit_reason"] for t in trades})},
       "trades":trades}
 
-def run(con):
+def run(con,security_meta=None):
+    security_meta=security_meta or {}
     calendar_dates=[r[0] for r in con.execute("SELECT DISTINCT d FROM raw_daily ORDER BY d").fetchall()]
     calendar_pos={d:i for i,d in enumerate(calendar_dates)}
     cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
@@ -294,7 +302,8 @@ def run(con):
     current_code=None; security=[]
     def flush():
         if security:
-            found=process_security(current_code,security,calendar_dates,calendar_pos)
+            found=process_security(current_code,security,calendar_dates,calendar_pos,
+                                   security_meta.get(current_code,{}))
             for key,items in found.items(): candidates[key].extend(items)
     while True:
         batch=cur.fetchmany(100000)
@@ -326,13 +335,21 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--input",default="merged-dataset/daily_all.csv.gz")
     p.add_argument("--factors",default="merged-dataset/adjust_factors_all.csv.gz")
+    p.add_argument("--securities",default="merged-dataset/securities.csv")
     p.add_argument("--output",default="backtest-output/backtest-summary.json")
-    a=p.parse_args(); source=Path(a.input); factor_source=Path(a.factors)
+    a=p.parse_args(); source=Path(a.input); factor_source=Path(a.factors); security_source=Path(a.securities)
     if not source.exists(): raise SystemExit(f"Missing daily history: {source}")
     if not factor_source.exists(): raise SystemExit(f"Missing adjustment factors: {factor_source}")
+    security_meta={}
+    if security_source.exists():
+        with open(security_source,newline="",encoding="utf-8-sig") as sf:
+            for row in csv.DictReader(sf):
+                if row.get("code"):
+                    security_meta[row["code"]]={"status":row.get("status"),
+                        "outDate":row.get("outDate"),"code_name":row.get("code_name")}
     con=load_bars(source,factor_source)
     try:
-        strategy_results,calendar_sessions=run(con)
+        strategy_results,calendar_sessions=run(con,security_meta)
         primary=strategy_results["01_box_contraction"]
         stats=primary["metrics"]; trades=primary["trades"]
         open_positions=primary["open_positions_at_dataset_end"]
@@ -350,7 +367,8 @@ def main():
     finally: con.close()
     summary={"schema_version":3,"generated_at_utc":datetime.now(timezone.utc).isoformat(),
       "dataset":{"source":"BaoStock historical artifact run 48123450347","securities":counts[0],
-        "daily_rows":counts[1],"exchange_calendar_sessions":calendar_sessions,
+        "daily_rows":counts[1],"security_master_rows":len(security_meta),
+        "exchange_calendar_sessions":calendar_sessions,
         "first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False,
         "rows_with_factor_record":factor_coverage,"rows_using_1x_default":counts[1]-factor_coverage,
         "pct_change_audit":{"min_pct":pct_audit[0],"max_pct":pct_audit[1],
