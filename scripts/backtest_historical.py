@@ -163,7 +163,8 @@ def process_security(code, bars, calendar_dates, calendar_pos):
             else: path.append(resume)
         candidates[strategy_id].append({"signal_date":cur[0],"code":code,
             "activity_ratio":activity_ratio,"breakout_pct":breakout_pct,
-            "path":path,"unresolved":unresolved})
+            "path":path,"unresolved":unresolved,
+            "last_stock_date":bars[-1][0].isoformat(),"last_stock_close":bars[-1][4]})
 
     for pos in range(20,n):
         cur=eligible_bars[pos]
@@ -216,7 +217,7 @@ def process_security(code, bars, calendar_dates, calendar_pos):
 
 def simulate_candidates(candidates):
     candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
-    trades=[]; next_available=date.min; open_positions=0
+    trades=[]; next_available=date.min; open_positions=0; unresolved_position=None
     for s in candidates:
         sd=s["signal_date"]
         if sd<next_available: continue
@@ -237,6 +238,9 @@ def simulate_candidates(candidates):
         if exit_day is None:
             if s["unresolved"]:
                 open_positions=1
+                unresolved_position={"code":s["code"],"signal_date":sd.isoformat(),
+                  "entry_date":entry["date"],"last_stock_date":s["last_stock_date"],
+                  "last_stock_close":s["last_stock_close"]}
                 next_available=date.max
                 break
             if len(path)>10 and (not path[9]["tradable"] or path[9].get("locked_down",False)):
@@ -264,7 +268,7 @@ def simulate_candidates(candidates):
           "exit_reason":reason,
           "holding_calendar_days":(date.fromisoformat(exit_day["date"])-date.fromisoformat(entry["date"])).days})
         next_available=date.fromisoformat(exit_day["date"])
-    return trades,open_positions
+    return trades,open_positions,unresolved_position
 
 def analyze_trades(trades):
     buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01" and t["exit_date"]<"2021-01-01"],
@@ -308,10 +312,11 @@ def run(con):
            "02_trend_breakout":"55日趋势新高突破（MA20>MA60）",
            "03_pullback_reclaim":"强势突破后缩量回踩MA20再转强"}
     for key,items in candidates.items():
-        trades,open_positions=simulate_candidates(items)
+        trades,open_positions,unresolved_position=simulate_candidates(items)
         analysis=analyze_trades(trades)
         results[key]={"name":names[key],"metrics":analysis["metrics"],
           "trade_count":len(trades),"open_positions_at_dataset_end":open_positions,
+          "unresolved_position":unresolved_position,
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
@@ -331,6 +336,7 @@ def main():
         primary=strategy_results["01_box_contraction"]
         stats=primary["metrics"]; trades=primary["trades"]
         open_positions=primary["open_positions_at_dataset_end"]
+        unresolved_position=primary["unresolved_position"]
         boundary_crossing=primary["boundary_crossing_trades_excluded_from_train_validation"]
         by_year=primary["by_entry_year"]
         counts=con.execute("SELECT COUNT(DISTINCT code),COUNT(*),MIN(d),MAX(d) FROM bars").fetchone()
@@ -366,10 +372,12 @@ def main():
       },
       "metrics":stats,"strategy_results":{k:{"name":v["name"],"metrics":v["metrics"],
         "trade_count":v["trade_count"],"open_positions_at_dataset_end":v["open_positions_at_dataset_end"],
+        "unresolved_position":v["unresolved_position"],
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
-      "open_positions_at_dataset_end":open_positions,
+      "open_positions_at_dataset_end":open_positions,"unresolved_position":unresolved_position,
+      "unresolved_positions_by_strategy":{k:v["unresolved_position"] for k,v in strategy_results.items()},
       "boundary_crossing_trades_excluded_from_train_validation":boundary_crossing,
       "by_entry_year":by_year,
       "exit_reason_counts":{reason:sum(1 for t in trades if t["exit_reason"]==reason)
