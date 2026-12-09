@@ -1,5 +1,5 @@
 import unittest
-from scripts.collect_baostock_industry_history import month_end_dates_from_calendar
+from scripts.collect_baostock_industry_history import month_end_dates_from_calendar,shard_dates
 
 class IndustryHistoryTests(unittest.TestCase):
     def test_month_end_dates_are_latest_trading_sessions(self):
@@ -11,5 +11,9 @@ class IndustryHistoryTests(unittest.TestCase):
                          ["2006-12-29","2007-01-31","2007-02-01"])
         self.assertEqual(month_end_dates_from_calendar(fields,rows,"2007-01-01"),
                          ["2007-01-31","2007-02-01"])
+        dates=["2006-12-29","2007-01-31","2007-02-01","2007-03-30","2007-04-30"]
+        shards=[shard_dates(dates,i,3) for i in range(3)]
+        self.assertEqual(sorted(sum(shards,[])),dates)
+        self.assertEqual(sum(len(x) for x in shards),len(dates))
 
 if __name__=="__main__": unittest.main()
