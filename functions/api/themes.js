@@ -126,13 +126,22 @@ async function getMembers(board,reserveFallback){
    // The provider caps this endpoint at 100 rows even when pz is larger.
    // Read up to three pages per board while keeping the 10-board batch below
    // Cloudflare's per-invocation subrequest ceiling.
-   const pageCount=Math.min(3,Math.ceil(total/pageSize));
+   const pageCount=Math.min(5,Math.ceil(total/pageSize));
    if(pageCount>1){
     const rest=await Promise.allSettled(Array.from({length:pageCount-1},async(_,i)=>{
      const next=new URLSearchParams(p);next.set("pn",String(i+2));
-     const page=await fetchJson(host+"?"+next);
-     if(!Array.isArray(page?.data?.diff))throw new Error("第"+(i+2)+"页成分股结构异常");
-     return page.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));
+     try{
+      const page=await fetchJson(host+"?"+next);
+      if(!Array.isArray(page?.data?.diff))throw new Error("第"+(i+2)+"页成分股结构异常");
+      return page.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));
+     }catch(primaryError){
+      if(!reserveFallback())throw primaryError;
+      const alternate=memberHosts.find(x=>x!==host);
+      if(!alternate)throw primaryError;
+      const page=await fetchJson(alternate+"?"+next);
+      if(!Array.isArray(page?.data?.diff))throw new Error("备用源第"+(i+2)+"页成分股结构异常");
+      return page.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));
+     }
     }));
     for(let i=0;i<rest.length;i++){
      if(rest[i].status==="fulfilled")all.push(...rest[i].value);
@@ -149,14 +158,14 @@ async function getMembers(board,reserveFallback){
 async function mapLimit(items,limit,fn){const out=new Array(items.length);let cursor=0;const workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i])}catch(e){out[i]={code:items[i]?.code||"",name:items[i]?.name||"",error:e.message}}}});await Promise.all(workers);return out}
 export async function onRequestGet({request}){
  const u=new URL(request.url),codes=(u.searchParams.get("codes")||"").split(",").map(x=>x.trim()).filter(x=>/^\d{6}$/.test(x));
- const offset=Math.max(0,Number(u.searchParams.get("offset"))||0),limit=Math.min(10,Math.max(1,Number(u.searchParams.get("limit"))||10));
+ const offset=Math.max(0,Number(u.searchParams.get("offset"))||0),limit=Math.min(5,Math.max(1,Number(u.searchParams.get("limit"))||5));
  if(!codes.length)return json({ok:false,error:"缺少涨停股票代码 codes",themes:[]},400);
  try{
   const boards=await getBoards(),slice=boards.slice(offset,offset+limit);
-  let memberFallbackBudget=8;
+  let memberFallbackBudget=4;
   const reserveMemberFallback=()=>{if(memberFallbackBudget<=0)return false;memberFallbackBudget--;return true};
-  const results=await mapLimit(slice,4,async board=>{const memberResult=await getMembers(board,reserveMemberFallback);const matched=memberResult.members.filter(x=>codes.includes(x.code));return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated,constituentsWarning:memberResult.pageError||""}});
+  const results=await mapLimit(slice,3,async board=>{const memberResult=await getMembers(board,reserveMemberFallback);const matched=memberResult.members.filter(x=>codes.includes(x.code));return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated,constituentsWarning:memberResult.pageError||""}});
   const failed=results.filter(x=>x?.error).length,incomplete=results.filter(x=>x?.truncated).length,themes=results.filter(x=>x&&!x.error&&x.limitUpCount>0).sort((a,b)=>b.limitUpCount-a.limitUpCount||b.change-a.change);
-  return json({ok:true,source:"东方财富概念板块成分股与当日真实涨停池交叉统计",totalBoards:boards.length,offset,processed:slice.length,nextOffset:offset+slice.length<boards.length?offset+slice.length:null,done:offset+slice.length>=boards.length,failedBoards:failed,failedBoardDetails:results.filter(x=>x?.error).slice(0,10).map(x=>({code:x.code||"",name:x.name||"",error:x.error})),incompleteBoards:incomplete,scannedBoards:slice.length,themes,note:"涨停家数来自当日涨停池代码与概念板块成分股代码交集；同一只股票可同时计入多个概念。只统计已成功扫描的概念板块。"});
+  return json({ok:true,source:"东方财富概念板块成分股与当日真实涨停池交叉统计",totalBoards:boards.length,offset,processed:slice.length,nextOffset:offset+slice.length<boards.length?offset+slice.length:null,done:offset+slice.length>=boards.length,failedBoards:failed,failedBoardDetails:results.filter(x=>x?.error).slice(0,10).map(x=>({code:x.code||"",name:x.name||"",error:x.error})),incompleteBoards:incomplete,incompleteBoardDetails:results.filter(x=>x?.truncated).slice(0,10).map(x=>({code:x.code||"",name:x.name||"",total:x.constituentsTotal,fetched:x.constituentsFetched,warning:x.constituentsWarning||""})),scannedBoards:slice.length,themes,note:"涨停家数来自当日涨停池代码与概念板块成分股代码交集；同一只股票可同时计入多个概念。只统计已成功扫描的概念板块。"});
  }catch(e){return json({ok:false,error:e.message,offset,processed:0,themes:[]},502)}
 }
