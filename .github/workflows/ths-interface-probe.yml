@@ -94,3 +94,68 @@ jobs:
                 if len(cells)>=3: rows.append({"code":cells[1],"name":cells[2]})
             print(json.dumps({"page":page,"status":r.status_code,"bytes":len(r.content),"rows":len(rows),"first_rows":rows[:4],"last_rows":rows[-2:]},ensure_ascii=False))
           PY
+      - name: Sample multiple concept categories and pagination completeness
+        run: |
+          python - <<'PY'
+          import requests, json, re, sys
+          from bs4 import BeautifulSoup
+          s=requests.Session()
+          s.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"})
+          listing=s.get("https://q.10jqka.com.cn/gn/",timeout=25)
+          listing.raise_for_status()
+          soup=BeautifulSoup(listing.content,"html.parser",from_encoding="gbk")
+          concepts=[]
+          seen=set()
+          for a in soup.select('a[href*="/gn/detail/code/"]'):
+            href=a.get("href","")
+            m=re.search(r"/gn/detail/code/(\d+)/",href)
+            if m and m.group(1) not in seen:
+              seen.add(m.group(1))
+              name=a.get_text(" ",strip=True)
+              concepts.append({"id":m.group(1),"name":name,"url":"https://q.10jqka.com.cn/gn/detail/code/"+m.group(1)+"/"})
+          print(json.dumps({"listing_status":listing.status_code,"concept_count":len(concepts),"first_concepts":concepts[:8]},ensure_ascii=False))
+          chosen=concepts[:4]
+          all_ok=True
+          for c in chosen:
+            try:
+              r=s.get(c["url"],timeout=25)
+              r.raise_for_status()
+              page=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+              table=page.select_one("table")
+              rows=[]
+              if table:
+                for tr in table.select("tr")[1:]:
+                  cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
+                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]):
+                    rows.append((cells[1],cells[2]))
+              page_nums=[]
+              for a in page.select("a[href]"):
+                href=a.get("href","")
+                m=re.search(r"/page/(\d+)/",href)
+                if m: page_nums.append(int(m.group(1)))
+              max_page=max(page_nums or [1])
+              seen_codes=set(code for code,_ in rows)
+              page_results=[{"page":1,"rows":len(rows),"unique":len(seen_codes)}]
+              for n in range(2,min(max_page,5)+1):
+                rr=s.get(c["url"]+f"page/{n}/",timeout=25)
+                rr.raise_for_status()
+                ps=BeautifulSoup(rr.content,"html.parser",from_encoding="gbk")
+                tt=ps.select_one("table")
+                pr=[]
+                if tt:
+                  for tr in tt.select("tr")[1:]:
+                    cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
+                    if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): pr.append((cells[1],cells[2]))
+                duplicates=len(set(code for code,_ in pr)&seen_codes)
+                seen_codes.update(code for code,_ in pr)
+                page_results.append({"page":n,"rows":len(pr),"duplicates_vs_previous":duplicates})
+              result={"concept":c["name"],"id":c["id"],"status":r.status_code,"first_page_rows":len(rows),"pagination_max_seen":max_page,"sampled_pages":page_results,"unique_codes_sampled":len(seen_codes)}
+              print(json.dumps(result,ensure_ascii=False))
+              if r.status_code!=200 or not rows or any(x["rows"]==0 for x in page_results): all_ok=False
+            except Exception as e:
+              all_ok=False
+              print(json.dumps({"concept":c,"error":repr(e)},ensure_ascii=False))
+          if len(concepts)<100: all_ok=False
+          print(json.dumps({"sample_pass":all_ok,"concepts_discovered":len(concepts),"sampled_concepts":len(chosen)},ensure_ascii=False))
+          if not all_ok: sys.exit(1)
+          PY
