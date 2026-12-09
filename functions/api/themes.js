@@ -3,7 +3,7 @@ const boardHosts=["https://push2delay.eastmoney.com/api/qt/clist/get","https://7
 const memberHosts=["https://push2delay.eastmoney.com/api/qt/clist/get","https://29.push2.eastmoney.com/api/qt/clist/get"];
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 let boardsCache=null,boardsCacheAt=0,thsBoardsCache=null,thsBoardsCacheAt=0;
-async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(15000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
+async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(15000),cf:{cacheTtlByStatus:{"200-299":60,"400-599":0}}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
 async function fetchJsonRetry(url){try{return await fetchJson(url)}catch(e){if(!/HTTP (502|520)|timeout|aborted/i.test(e.message))throw e;await new Promise(resolve=>setTimeout(resolve,350));return await fetchJson(url)}}
 async function fetchThsText(url){
  const r=await fetch(url,{headers:{...headers,"Referer":"https://q.10jqka.com.cn/","Accept":"text/html,application/xhtml+xml,*/*"},signal:AbortSignal.timeout(9000),cf:{cacheTtl:0}});
@@ -80,36 +80,44 @@ async function getBoards(){
  const pageSize=100;
  const baseParams=new URLSearchParams({pn:"1",pz:String(pageSize),po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
  const errors=[];
+ let first=null,primaryHost="";
  for(const host of boardHosts){
   try{
-   const first=await fetchJsonRetry(host+"?"+baseParams);
-   const firstRows=first?.data?.diff;
-   if(!Array.isArray(firstRows)||!firstRows.length)throw new Error("第一页返回空列表或结构异常");
-   const total=Number(first?.data?.total)||firstRows.length;
-   if(!Number.isFinite(total)||total<firstRows.length||total>2000)throw new Error("板块总数异常："+String(first?.data?.total));
-   const pageCount=Math.ceil(total/pageSize);
-   const rest=await mapLimit(Array.from({length:Math.max(0,pageCount-1)},(_,i)=>i+2),2,async pageNo=>{
-    const p=new URLSearchParams(baseParams);p.set("pn",String(pageNo));
-    return await fetchJsonRetry(host+"?"+p);
-   });
-   let rows=firstRows.slice();
-   for(let i=0;i<rest.length;i++){
-    if(rest[i]?.error)throw new Error("第"+(i+2)+"页请求失败："+rest[i].error);
-    const pageRows=rest[i]?.data?.diff;
-    if(!Array.isArray(pageRows))throw new Error("第"+(i+2)+"页返回结构异常");
-    rows.push(...pageRows);
-   }
-   const unique=new Map();
-   for(const x of rows){const code=String(x?.f12||"");if(code&&!unique.has(code))unique.set(code,x)}
-   if(unique.size<total)throw new Error("概念板块分页不完整："+unique.size+"/"+total);
-   const list=[...unique.values()].map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);
-   if(list.length<total)throw new Error("有效概念板块记录不完整："+list.length+"/"+total);
-   boardsCache=list;boardsCacheAt=Date.now();return list;
+   const result=await fetchJsonRetry(host+"?"+baseParams);
+   const rows=result?.data?.diff;
+   if(!Array.isArray(rows)||!rows.length)throw new Error("第一页返回空列表或结构异常");
+   first=result;primaryHost=host;break;
   }catch(e){errors.push(host+" "+(e?.message||"请求失败"))}
  }
- throw new Error("东方财富概念板块列表获取失败；为避免用无法读取成分股的备用列表冒充有效题材数据："+errors.join("；"));
+ if(!first)throw new Error("东方财富概念板块第一页获取失败："+errors.join("；"));
+ const firstRows=first.data.diff,total=Number(first?.data?.total)||firstRows.length;
+ if(!Number.isFinite(total)||total<firstRows.length||total>2000)throw new Error("概念板块总数异常："+String(first?.data?.total));
+ const pageCount=Math.ceil(total/pageSize);
+ const alternateHost=boardHosts.find(x=>x!==primaryHost);
+ const rest=await mapLimit(Array.from({length:Math.max(0,pageCount-1)},(_,i)=>i+2),2,async pageNo=>{
+  const p=new URLSearchParams(baseParams);p.set("pn",String(pageNo));
+  try{
+   return await fetchJsonRetry(primaryHost+"?"+p);
+  }catch(primaryError){
+   if(!alternateHost)throw primaryError;
+   try{return await fetchJson(alternateHost+"?"+p)}
+   catch(alternateError){throw new Error("主源 "+primaryError.message+"；备用源 "+alternateError.message)}
+  }
+ });
+ let rows=firstRows.slice();
+ for(let i=0;i<rest.length;i++){
+  if(rest[i]?.error)throw new Error("第"+(i+2)+"页请求失败："+rest[i].error);
+  const pageRows=rest[i]?.data?.diff;
+  if(!Array.isArray(pageRows)||!pageRows.length)throw new Error("第"+(i+2)+"页返回空列表或结构异常");
+  rows.push(...pageRows);
+ }
+ const unique=new Map();
+ for(const x of rows){const code=String(x?.f12||"");if(code&&!unique.has(code))unique.set(code,x)}
+ if(unique.size<total)throw new Error("概念板块分页不完整："+unique.size+"/"+total);
+ const list=[...unique.values()].map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);
+ if(list.length<total)throw new Error("有效概念板块记录不完整："+list.length+"/"+total);
+ boardsCache=list;boardsCacheAt=Date.now();return list;
 }
-function normalizeBoardName(value){return String(value||"").replace(/[概念板块指数]/g,"").replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g,"").toLowerCase()}
 async function getMembers(board,reserveFallback){
  const pageSize=100;
  const p=new URLSearchParams({pn:"1",pz:String(pageSize),po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"b:"+board.code+" f:!50",fields:"f12,f14"});
