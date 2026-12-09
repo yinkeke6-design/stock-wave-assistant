@@ -32,14 +32,14 @@ jobs:
           test "$ready" = "1"
           cat /tmp/status.json
 
-      - name: Probe Tonghuashun concept directory and constituents first
+      - name: Probe Sina concept directory and constituents first
         shell: bash
         run: |
           BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
           code=$(curl -L -sS --max-time 90 -o /tmp/theme-probe.json -w "%{http_code}" "$BASE/api/theme-probe" || true)
           echo "Probe HTTP: $code"
           if [ "$code" != "200" ]; then cat /tmp/theme-probe.json || true; exit 1; fi
-          node -e 'const j=require("/tmp/theme-probe.json"); console.log(JSON.stringify(j.results,null,2)); if(!j?.ok || !(j.results?.index?.parsedBoards>0)) process.exit(1)'
+          node -e 'const j=require("/tmp/theme-probe.json"); console.log(JSON.stringify(j.results,null,2)); if(!j?.ok || !(j.results?.sinaDirectory?.count>100)) process.exit(1)'
 
       - name: Diagnose real limit-up to concept mapping
         shell: bash
