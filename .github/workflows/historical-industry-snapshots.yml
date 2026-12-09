@@ -7,17 +7,11 @@ on:
       - "scripts/test_collect_baostock_industry_history.py"
       - ".github/workflows/historical-industry-snapshots.yml"
   workflow_dispatch:
-    inputs:
-      source_run_id:
-        description: "Completed BaoStock full-data run ID"
-        required: true
-        default: "48123450347"
 permissions:
-  actions: read
   contents: write
 concurrency:
   group: a-share-historical-industry-snapshots
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   industry:
     runs-on: ubuntu-latest
@@ -27,13 +21,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Download preserved daily dates
-        uses: actions/download-artifact@v4
-        with:
-          name: baostock-full-dataset
-          run-id: ${{ inputs.source_run_id || '48123450347' }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: merged-dataset
       - name: Install BaoStock SDK
         run: python -m pip install --disable-pip-version-check baostock
       - name: Compile and test snapshot date selection
@@ -41,7 +28,7 @@ jobs:
           python -m py_compile scripts/collect_baostock_industry_history.py scripts/test_collect_baostock_industry_history.py
           python -m unittest -v scripts/test_collect_baostock_industry_history.py
       - name: Collect monthly point-in-time industry snapshots
-        run: python scripts/collect_baostock_industry_history.py --daily merged-dataset/daily_all.csv.gz --output industry-output/industry-snapshots.csv.gz --summary industry-output/industry-summary.json
+        run: python scripts/collect_baostock_industry_history.py --output industry-output/industry-snapshots.csv.gz --summary industry-output/industry-summary.json
       - name: Upload industry history artifact
         uses: actions/upload-artifact@v4
         with:
