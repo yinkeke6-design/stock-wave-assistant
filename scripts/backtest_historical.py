@@ -142,7 +142,11 @@ def run(con):
         stop=ep*0.92; exit_day=path[9]; exit_price=exit_day["close"]
         reason="10-session time exit"
         for day_no,day in enumerate(path):
-            if day_no>0 and day["open"]<=stop:
+            # A-share T+1: shares bought at today's open cannot be sold today.
+            # The earliest stop/exit check is the next trading session.
+            if day_no==0:
+                continue
+            if day["open"]<=stop:
                 exit_day=day; exit_price=day["open"]; reason="gap-through stop"; break
             if day["low"]<=stop:
                 exit_day=day; exit_price=stop; reason="8% stop"; break
