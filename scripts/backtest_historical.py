@@ -172,7 +172,7 @@ def process_security(code, bars, calendar_dates, calendar_pos):
 def run(con):
     calendar_dates=[r[0] for r in con.execute("SELECT DISTINCT d FROM raw_daily ORDER BY d").fetchall()]
     calendar_pos={d:i for i,d in enumerate(calendar_dates)}
-    cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts FROM bars ORDER BY code,d")
+    cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
     candidates=[]; current_code=None; security=[]
     def flush():
         if security:
@@ -181,8 +181,8 @@ def run(con):
         batch=cur.fetchmany(100000)
         if not batch: break
         for row in batch:
-            code,d,o,h,l,c,activity,st,ts=row
-            b=(d,float(o),float(h),float(l),float(c),float(activity or 0),st,ts)
+            code,d,o,h,l,c,activity,st,ts,pct=row
+            b=(d,float(o),float(h),float(l),float(c),float(activity or 0),st,ts,float(pct or 0))
             if current_code is None: current_code=code
             if code!=current_code:
                 flush(); security=[]; current_code=code
