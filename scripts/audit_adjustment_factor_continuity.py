@@ -69,15 +69,15 @@ def main():
         LAG(adj) OVER(PARTITION BY code ORDER BY event_date) AS prev_adj
       FROM f0
     ), matched AS (
-      SELECT f.*, d.d AS matched_trade_date, d.prev_date, d.prev_close, d.pc AS ex_preclose,
-        ROW_NUMBER() OVER(PARTITION BY f.code,f.event_date ORDER BY d.d) AS rn
-      FROM f JOIN d ON d.code=f.code AND d.d>=f.event_date
+      -- Exact ex-date match avoids an explosive many-to-many forward date join.
+      SELECT f.*, d.d AS matched_trade_date, d.prev_date, d.prev_close, d.pc AS ex_preclose
+      FROM f JOIN d ON d.code=f.code AND d.d=f.event_date
       WHERE d.prev_close>0 AND d.pc>0
     )
     SELECT code, CAST(event_date AS VARCHAR), CAST(matched_trade_date AS VARCHAR),
       CAST(prev_date AS VARCHAR), prev_close, ex_preclose,
       fore,prev_fore,back,prev_back,adj,prev_adj
-    FROM matched WHERE rn=1
+    FROM matched
     ORDER BY code,event_date
     """
     rows=con.execute(sql).fetchall()
@@ -108,7 +108,8 @@ def main():
       "purpose":"Determine whether factor changes reproduce the raw previous-close/ex-date-preclose ratio. Diagnostic only; no adjusted prices applied.",
       "input":{"daily":a.daily,"factors":a.factors},
       "matched_factor_events_with_prior_trading_bar":len(rows),
-      "events_mapped_to_later_trading_day":mapped_later,
+      "events_mapped_to_later_trading_day":0,
+      "note":"Only exact factor-event-date to trading-bar matches are evaluated. Non-trading factor dates are excluded rather than guessed onto a later session.",
       "factor_change_vs_raw_gap_error":{k:stats(v) for k,v in variants.items()},
       "interpretation":"A low median and p95 error, with high within-1% coverage, supports the factor ratio and event timing for bridging ex-date gaps. This alone does not authorize look-ahead use or prove all corporate-action semantics; inspect samples and outliers.",
       "samples":samples
