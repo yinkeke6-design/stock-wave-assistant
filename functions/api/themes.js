@@ -10,7 +10,7 @@ async function fetchSina(url){
  let last;
  for(let attempt=0;attempt<3;attempt++){
   try{
-   const response=await fetch(url,{headers,signal:AbortSignal.timeout(10000),cf:{cacheTtl:30}});
+   const response=await fetch(url,{headers,signal:AbortSignal.timeout(15000),cf:{cacheTtl:30}});
    if(!response.ok)throw new Error("新浪 HTTP "+response.status);
    return response;
   }catch(error){
@@ -88,9 +88,14 @@ export async function onRequestGet({request}){
  if(!codes.length)return json({ok:false,error:"缺少涨停股票代码 codes",themes:[]},400);
  try{
   const boards=await getSinaBoards(),slice=boards.slice(offset,offset+limit);
-  const results=await mapLimit(slice,3,async board=>{
+  const results=await mapLimit(slice,2,async board=>{
    try{
-    const memberResult=await getSinaMembers(board);
+    let memberResult,lastError;
+    for(let attempt=0;attempt<2;attempt++){
+     try{memberResult=await getSinaMembers(board);lastError=null;break}
+     catch(error){lastError=error;if(attempt===0)await new Promise(resolve=>setTimeout(resolve,500))}
+    }
+    if(lastError)throw lastError;
     const matched=memberResult.members.filter(item=>codes.includes(item.code));
     return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsReportedTotal:memberResult.reportedTotal,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated,provider:memberResult.provider,constituentsWarning:memberResult.pageError||""};
    }catch(error){
