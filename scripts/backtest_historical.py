@@ -110,7 +110,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     eligible_bars=[bars[i] for i in eligible]
     n=len(eligible_bars)
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
-                "04_breadth_filtered_box":[]}
+                "04_breadth_filtered_box":[],"05_breakout_retest":[]}
     if n<20: return candidates
 
     def limit_state(b):
@@ -129,7 +129,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     for k in range(min(20,n)):
         while high55 and high55[-1][1]<=eligible_bars[k][2]: high55.pop()
         high55.append((k,eligible_bars[k][2]))
-    breakout_flags=[]
+    breakout_flags=[]; breakout_events=[]
 
     def add_candidate(strategy_id,cur,activity_ratio,breakout_pct):
         j=bisect.bisect_right(dates,cur[0])
@@ -204,6 +204,27 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
             if cur[4]>hi55 and ma20>ma60 and cur[4]>ma20 and cur[5]>=avg_activity*1.5:
                 add_candidate("02_trend_breakout",cur,activity_ratio,(cur[4]/hi55-1)*100)
 
+        # Strategy 05: retest the prior 20-session breakout level after a
+        # high-volume breakout; require a controlled 2%-3% touch zone,
+        # contracted pullback turnover, and a close reclaim above the level.
+        valid_events=[e for e in breakout_events if 3<=pos-e["pos"]<=10]
+        if valid_events and avg_activity>0:
+            event=valid_events[-1]
+            pullback=eligible_bars[event["pos"]+1:pos]
+            if len(pullback)>=2:
+                level=event["level"]
+                retest_low=min(b[3] for b in pullback)
+                retest_close_low=min(b[4] for b in pullback)
+                retest_amount=sum(b[5] for b in pullback)/len(pullback)
+                retest_ok=(level*0.98<=retest_low<=level*1.03 and
+                           retest_close_low>=level*0.97 and
+                           retest_amount<=avg_activity*0.85)
+                reclaim_ok=(cur[4]>level and cur[4]>prior[-1][2] and
+                            cur[4]<=level*1.08 and cur[5]>=avg_activity*1.20)
+                if retest_ok and reclaim_ok:
+                    add_candidate("05_breakout_retest",cur,cur[5]/avg_activity,
+                                  (cur[4]/level-1)*100)
+
         # Strategy 03: after a recent 20-session breakout, buy a low-volume
         # pullback toward MA20 only when price reclaims the prior session high.
         if pos>=60 and recent_breakout and ma60 is not None and ma20>ma60 and avg_activity>0:
@@ -219,6 +240,9 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
                               (cur[4]/previous_high-1)*100)
 
         breakout_flags.append(breakout)
+        if breakout and avg_activity>0 and cur[5]>=avg_activity*1.5:
+            breakout_events.append({"pos":pos,"level":hi20})
+        breakout_events=[e for e in breakout_events if pos-e["pos"]<=10]
         while high55 and high55[-1][1]<=cur[2]: high55.pop()
         high55.append((pos,cur[2]))
         while high55 and high55[0][0]<=pos-55: high55.popleft()
@@ -402,7 +426,8 @@ def run(con,security_meta=None):
     names={"01_box_contraction":"20日箱体收敛放量突破",
            "02_trend_breakout":"55日趋势新高突破（MA20>MA60）",
            "03_pullback_reclaim":"强势突破后缩量回踩MA20再转强",
-           "04_breadth_filtered_box":"市场广度过滤的20日箱体突破"}
+           "04_breadth_filtered_box":"市场广度过滤的20日箱体突破",
+           "05_breakout_retest":"20日箱顶回踩确认再启动"}
     for key,items in candidates.items():
         trades,open_positions,unresolved_position,delisted_proxy_count=simulate_candidates(items)
         analysis=analyze_trades(trades)
@@ -471,7 +496,8 @@ def main():
         "01_box_contraction":"20日箱体宽度<=20%，最近10日波幅收敛到箱体宽度70%以内，收盘突破前20日高点，成交额>=20日均额1.5倍。",
         "02_trend_breakout":"收盘突破前55个可交易日最高价，MA20>MA60且收盘高于MA20，成交额>=20日均额1.5倍。",
         "03_pullback_reclaim":"此前10个可交易日内出现20日新高；此前5日低点回到MA20的90%-105%，5日均额<=20日均额85%；当日收盘重新站上前一日高点及MA20，且成交额>=20日均额1.2倍、收盘不高于MA20的108%。",
-        "04_breadth_filtered_box":"策略01全部条件不变，额外要求全市场非ST、正常交易股票中，收盘高于各自MA60的比例，最近5个市场交易日平均>=55%。"
+        "04_breadth_filtered_box":"策略01全部条件不变，额外要求全市场非ST、正常交易股票中，收盘高于各自MA60的比例，最近5个市场交易日平均>=55%。",
+        "05_breakout_retest":"此前20日高点放量收盘突破且成交额>=前20日均额1.5倍；3-10个可交易日后，回踩最低价触及突破位的98%-103%，回踩期间最低收盘不低于突破位97%，回踩均额<=当前前20日均额85%；当日收盘重新站上突破位及前一日高点、不高于突破位108%，成交额>=前20日均额1.2倍，次日入场。"
       },
       "metrics":stats,"strategy_results":{k:{"name":v["name"],"metrics":v["metrics"],
         "trade_count":v["trade_count"],"open_positions_at_dataset_end":v["open_positions_at_dataset_end"],
@@ -493,8 +519,8 @@ def main():
         "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
         "One-price bars with absolute pctChg >=4.5% are conservatively treated as limit-locked for entry/exit; this heuristic does not reconstruct historical board/ST limit rules or queue depth.",
         "BaoStock-confirmed delisted positions with no tradable resumption are liquidated at the last observed close on outDate as a proxy; a separate full-write-off sensitivity is reported because actual delisting settlement and sellability are unavailable.",
-        "Strategies 02-04 are fixed exploratory hypotheses tested with the same execution/cost model. Strategy 04 uses cross-sectional breadth from the available BaoStock stock universe; BSE and incomplete historical security coverage can affect the breadth denominator.",
-        "Strategy 05 still requires point-in-time historical limit-up rules; strategy 06 requires point-in-time sector/industry membership history.",
+        "Strategies 02-05 are fixed exploratory hypotheses tested with the same execution/cost model. Strategy 04 uses cross-sectional breadth from the available BaoStock stock universe; BSE and incomplete historical security coverage can affect the breadth denominator.",
+        "Strategy 06 still requires point-in-time historical limit-up rules; strategy 07 requires point-in-time sector/industry membership history.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
         "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable, non-limit-down session after expiry. An unresolved position at dataset end blocks later entries.",
         "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
