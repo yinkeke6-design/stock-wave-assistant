@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "functions/api/themes.js"
+      - "functions/api/theme-probe.js"
       - ".github/workflows/themes-preview-smoke.yml"
 
 permissions:
