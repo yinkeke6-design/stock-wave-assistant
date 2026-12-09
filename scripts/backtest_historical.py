@@ -38,9 +38,10 @@ def summarize(trades):
 def load_bars(path, factor_path):
     import duckdb
     con=duckdb.connect()
-    con.execute("SET threads=2")
+    con.execute("SET threads=1")
     con.execute("SET preserve_insertion_order=false")
-    con.execute("SET memory_limit='8GB'")
+    con.execute("SET memory_limit='5GB'")
+    con.execute("SET max_temp_directory_size='20GB'")
     con.execute("SET temp_directory='/tmp/duckdb-backtest-spill'")
     csv_path=str(path).replace("\\","/").replace("'","''")
     factor_csv=str(factor_path).replace("\\","/").replace("'","''")
@@ -76,7 +77,8 @@ def load_bars(path, factor_path):
         b.rc*COALESCE(f.factor,ff.initial_factor,1.0) AS c,
         COALESCE(b.amount,0.0) AS activity,
         b.st,b.ts,
-        COALESCE(f.factor,ff.initial_factor,1.0) AS applied_factor
+        COALESCE(f.factor,ff.initial_factor,1.0) AS applied_factor,
+        (f.factor IS NOT NULL OR ff.initial_factor IS NOT NULL) AS has_factor_record
       FROM raw_daily b
       ASOF LEFT JOIN factors f
         ON b.code=f.code AND b.d>=f.fd
@@ -167,12 +169,14 @@ def main():
     try:
         stats,trades=run(con)
         counts=con.execute("SELECT COUNT(DISTINCT code),COUNT(*),MIN(d),MAX(d) FROM bars").fetchone()
-        factor_coverage=con.execute("SELECT COUNT(*) FROM bars WHERE applied_factor IS NOT NULL").fetchone()[0]
+        factor_coverage=con.execute("SELECT COUNT(*) FROM bars WHERE has_factor_record").fetchone()[0]
+        initial_factor_non_unit=con.execute("SELECT COUNT(*) FROM first_factor WHERE ABS(initial_factor-1.0)>0.00001").fetchone()[0]
     finally: con.close()
     summary={"schema_version":2,"generated_at_utc":datetime.now(timezone.utc).isoformat(),
       "dataset":{"source":"BaoStock historical artifact run 48123450347","securities":counts[0],
         "daily_rows":counts[1],"first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False,
-        "factor_adjusted_rows":factor_coverage},
+        "rows_with_factor_record":factor_coverage,"rows_using_1x_default":counts[1]-factor_coverage,
+        "securities_with_non_unit_first_factor":initial_factor_non_unit},
       "price_adjustment":{"field":"backAdjustFactor","method":"latest factor event date <= daily bar date; pre-first-event bars use the first factor; no future factor event is applied"},
       "strategy":{"name":"20日箱体收敛放量突破（逐日后复权）","box_sessions":20,"max_box_width_pct":20,
         "contraction_sessions":10,"max_contraction_ratio":0.70,"min_activity_ratio":1.5,
