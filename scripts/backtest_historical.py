@@ -404,7 +404,7 @@ def run(con,security_meta=None):
       "mean_5day_breadth_pct":round(100*sum(market_breadth.values())/len(market_breadth),2) if market_breadth else None}
     cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
-                "04_breadth_filtered_box":[]}
+                "04_breadth_filtered_box":[],"05_breakout_retest":[]}
     current_code=None; security=[]
     def flush():
         if security:
