@@ -50,7 +50,7 @@ jobs:
           node -e 'const j=require("/tmp/limitup.json"); if(!j?.ok || !Array.isArray(j.items) || !j.items.length) { console.error(j); process.exit(1) } const ladder=j.ladder||[]; const core=ladder.filter(x=>Number(x.boards)>=2); console.log("Trading date:",j.date,"limit-up stocks:",j.items.length,"ladder:",ladder.length,"core:",core.length,"maxBoards:",j.maxBoards); if(!ladder.length || !core.length || !j.boardDistribution?.length || Math.max(...ladder.map(x=>Number(x.boards)||0))!==Number(j.maxBoards)) process.exit(1)'
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           test -n "$CODES"
-          code=$(curl -G -L -sS --max-time 120 -o /tmp/themes.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=0" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" || true)
+          code=$(curl -G -L -sS --max-time 120 -o /tmp/themes.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=0" --data-urlencode "limit=15" --data-urlencode "codes=$CODES" || true)
           echo "Themes HTTP: $code"
           if [ "$code" != "200" ]; then cat /tmp/themes.json; exit 1; fi
           node -e 'const j=require("/tmp/themes.json"); console.log(JSON.stringify({ok:j.ok,totalBoards:j.totalBoards,processed:j.processed,failedBoards:j.failedBoards,incompleteBoards:j.incompleteBoards,boardSource:j.boardSource,source:j.source,themes:j.themes?.length},null,2)); if(!j?.ok || Number(j.totalBoards)<100 || Number(j.processed)!==5 || Number(j.failedBoards)!==0 || Number(j.incompleteBoards)!==0) process.exit(1)'
@@ -138,11 +138,11 @@ jobs:
           BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           : > /tmp/full-scan.tsv
-          for offset in $(seq 0 5 170); do
+          for offset in $(seq 0 15 165); do
             code=$(curl -G -L -sS --max-time 90 -o /tmp/scan-page.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" || true)
             echo "Offset $offset HTTP $code"
             if [ "$code" != "200" ]; then cat /tmp/scan-page.json; exit 1; fi
-            node -e 'const j=require("/tmp/scan-page.json"); console.log(JSON.stringify({offset:j.offset,totalBoards:j.totalBoards,processed:j.processed,failed:j.failedBoards,incomplete:j.incompleteBoards,failedDetails:j.failedBoardDetails,incompleteDetails:j.incompleteBoardDetails,source:j.boardSource,themes:j.themes?.length},null,2)); if(!j?.ok || j.totalBoards!==172 || j.failedBoards!==0 || j.incompleteBoards!==0 || j.processed!==Math.min(5,172-j.offset)) process.exit(1)'
+            node -e 'const j=require("/tmp/scan-page.json"); console.log(JSON.stringify({offset:j.offset,totalBoards:j.totalBoards,processed:j.processed,failed:j.failedBoards,incomplete:j.incompleteBoards,failedDetails:j.failedBoardDetails,incompleteDetails:j.incompleteBoardDetails,source:j.boardSource,themes:j.themes?.length},null,2)); if(!j?.ok || j.totalBoards!==172 || j.failedBoards!==0 || j.incompleteBoards!==0 || j.processed!==Math.min(15,172-j.offset)) process.exit(1)'
             node -e 'const j=require("/tmp/scan-page.json"); process.stdout.write([j.offset,j.processed,j.failedBoards,j.incompleteBoards].join("\t")+"\n")' >> /tmp/full-scan.tsv
           done
           node -e 'const fs=require("fs");const rows=fs.readFileSync("/tmp/full-scan.tsv","utf8").trim().split("\n").map(x=>x.split("\t").map(Number));const total=rows.reduce((s,x)=>s+x[1],0),failed=rows.reduce((s,x)=>s+x[2],0),incomplete=rows.reduce((s,x)=>s+x[3],0);console.log({pages:rows.length,boardsScanned:total,failed,incomplete});if(total!==172||failed!==0||incomplete!==0)process.exit(1)'
