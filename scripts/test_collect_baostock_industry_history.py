@@ -1,6 +1,6 @@
 import csv,gzip,tempfile,unittest
 from pathlib import Path
-from collect_baostock_industry_history import month_end_dates
+from scripts.collect_baostock_industry_history import month_end_dates
 
 class IndustryHistoryTests(unittest.TestCase):
     def test_month_end_dates_are_latest_available_market_sessions(self):
