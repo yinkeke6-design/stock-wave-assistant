@@ -1,4 +1,5 @@
 name: Historical strategy backtest
+# Re-run on workflow changes while validating the corrected backtest logic.
 on:
   push:
     branches: [main]
