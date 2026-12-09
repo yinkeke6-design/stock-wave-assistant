@@ -93,7 +93,7 @@ jobs:
         if: always() && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
         uses: actions/upload-artifact@v4
         with:
-          name: baostock-audit-shard-${{ matrix.shard }}
+          name: baostock-audit-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: baostock-output/
           if-no-files-found: warn
           retention-days: 90
@@ -111,7 +111,7 @@ jobs:
       - name: Download all collection shards
         uses: actions/download-artifact@v4
         with:
-          pattern: baostock-audit-shard-*
+          pattern: baostock-audit-shard-*-attempt-${{ github.run_attempt }}
           path: artifact-input
           merge-multiple: false
       - name: Merge and validate shards
