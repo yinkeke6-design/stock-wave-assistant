@@ -221,7 +221,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
 
 def simulate_candidates(candidates):
     candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
-    trades=[]; next_available=date.min; open_positions=0; unresolved_position=None
+    trades=[]; next_available=date.min; open_positions=0; unresolved_position=None; delisted_proxy_count=0
     for s in candidates:
         sd=s["signal_date"]
         if sd<next_available: continue
@@ -241,6 +241,49 @@ def simulate_candidates(candidates):
                 exit_day=day; exit_price=stop; reason="8% stop"; break
         if exit_day is None:
             if s["unresolved"]:
+                status=str(s.get("security_status") or "").strip()
+                out_date_raw=str(s.get("security_out_date") or "").strip()
+                if status=="0" or out_date_raw:
+                    # BaoStock confirms delisting. Release the single-position
+                    # slot only on outDate, using the last observed close as an
+                    # explicitly approximate liquidation price.
+                    last_date=date.fromisoformat(s["last_stock_date"])
+                    try: out_date=date.fromisoformat(out_date_raw) if out_date_raw else last_date
+                    except ValueError: out_date=last_date
+                    exit_date=max(last_date,out_date)
+                    exit_price=float(s["last_stock_close"])
+                    if exit_date<=date.fromisoformat(entry["date"]):
+                        net=-1.0; daily_returns=[-1.0]; exit_price=0.0
+                        reason="delisted before T+1 exit (write-off proxy)"
+                    else:
+                        net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
+                        daily_returns=[]; previous_mark=ep
+                        for day_no,day in enumerate(path):
+                            day_date=date.fromisoformat(day["date"])
+                            if day_date>exit_date: break
+                            if day_date==exit_date: mark=exit_price
+                            elif day_no==0: mark=day["close"]
+                            elif day["tradable"]: mark=day["close"]
+                            else: mark=previous_mark
+                            if mark is None or mark<=0: continue
+                            daily_returns.append(mark/previous_mark-1)
+                            previous_mark=mark
+                        if not daily_returns: daily_returns=[net]
+                        elif date.fromisoformat(path[-1]["date"])<exit_date:
+                            daily_returns.append(exit_price/previous_mark-1)
+                        daily_returns[0]=(entry["close"]/(ep*(1+0.0015)))-1
+                        daily_returns[-1]=(1+daily_returns[-1])*(1-0.0015)-1
+                        reason="delisted last-observed-close proxy"
+                    trades.append({"signal_date":sd.isoformat(),"entry_date":entry["date"],
+                      "exit_date":exit_date.isoformat(),"code":s["code"],
+                      "activity_ratio":round(float(s["activity_ratio"]),2),
+                      "breakout_pct":round(float(s["breakout_pct"]),2),
+                      "gross_return":exit_price/ep-1,"net_return":net,"daily_returns":daily_returns,
+                      "exit_reason":reason,"delisted_proxy":True,
+                      "holding_calendar_days":(exit_date-date.fromisoformat(entry["date"])).days})
+                    delisted_proxy_count+=1
+                    next_available=exit_date
+                    continue
                 open_positions=1
                 unresolved_position={"code":s["code"],"signal_date":sd.isoformat(),
                   "entry_date":entry["date"],"last_stock_date":s["last_stock_date"],
@@ -275,7 +318,7 @@ def simulate_candidates(candidates):
           "exit_reason":reason,
           "holding_calendar_days":(date.fromisoformat(exit_day["date"])-date.fromisoformat(entry["date"])).days})
         next_available=date.fromisoformat(exit_day["date"])
-    return trades,open_positions,unresolved_position
+    return trades,open_positions,unresolved_position,delisted_proxy_count
 
 def analyze_trades(trades):
     buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01" and t["exit_date"]<"2021-01-01"],
@@ -286,7 +329,18 @@ def analyze_trades(trades):
                         ("2021-01-01"<=t["entry_date"]<"2024-01-01" and t["exit_date"]>="2024-01-01"))]
     by_year={}
     for t in trades: by_year.setdefault(t["entry_date"][:4],[]).append(t)
+    writeoff_metrics={}
+    for key,items in buckets.items():
+        stressed=[]
+        for t in items:
+            if t.get("delisted_proxy"):
+                x=dict(t); x["net_return"]=-1.0; x["daily_returns"]=[-1.0]
+                stressed.append(x)
+            else: stressed.append(t)
+        writeoff_metrics[key]=summarize(stressed)
     return {"metrics":{k:summarize(v) for k,v in buckets.items()},
+      "delisting_writeoff_sensitivity":writeoff_metrics,
+      "delisted_proxy_count":sum(1 for t in trades if t.get("delisted_proxy")),
       "boundary_crossing":len(boundary_crossing),
       "by_entry_year":{y:summarize(v) for y,v in sorted(by_year.items())},
       "exit_reason_counts":{reason:sum(1 for t in trades if t["exit_reason"]==reason)
@@ -321,11 +375,12 @@ def run(con,security_meta=None):
            "02_trend_breakout":"55日趋势新高突破（MA20>MA60）",
            "03_pullback_reclaim":"强势突破后缩量回踩MA20再转强"}
     for key,items in candidates.items():
-        trades,open_positions,unresolved_position=simulate_candidates(items)
+        trades,open_positions,unresolved_position,delisted_proxy_count=simulate_candidates(items)
         analysis=analyze_trades(trades)
         results[key]={"name":names[key],"metrics":analysis["metrics"],
           "trade_count":len(trades),"open_positions_at_dataset_end":open_positions,
-          "unresolved_position":unresolved_position,
+          "unresolved_position":unresolved_position,"delisted_proxy_count":delisted_proxy_count,
+          "delisting_writeoff_sensitivity":analysis["delisting_writeoff_sensitivity"],
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
@@ -390,7 +445,8 @@ def main():
       },
       "metrics":stats,"strategy_results":{k:{"name":v["name"],"metrics":v["metrics"],
         "trade_count":v["trade_count"],"open_positions_at_dataset_end":v["open_positions_at_dataset_end"],
-        "unresolved_position":v["unresolved_position"],
+        "unresolved_position":v["unresolved_position"],"delisted_proxy_count":v["delisted_proxy_count"],
+        "delisting_writeoff_sensitivity":v["delisting_writeoff_sensitivity"],
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
@@ -406,6 +462,7 @@ def main():
         "Adjusted OHLC uses BaoStock backAdjustFactor effective on or before each bar; factor-event continuity was empirically checked on 58,656 events.",
         "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
         "One-price bars with absolute pctChg >=4.5% are conservatively treated as limit-locked for entry/exit; this heuristic does not reconstruct historical board/ST limit rules or queue depth.",
+        "BaoStock-confirmed delisted positions with no tradable resumption are liquidated at the last observed close on outDate as a proxy; a separate full-write-off sensitivity is reported because actual delisting settlement and sellability are unavailable.",
         "Strategies 02 and 03 are fixed exploratory hypotheses tested with the same execution/cost model; strategy 04 still requires point-in-time historical limit-up rules and is not yet backtested.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
         "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable, non-limit-down session after expiry. An unresolved position at dataset end blocks later entries.",
