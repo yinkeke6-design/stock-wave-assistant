@@ -45,6 +45,29 @@ class BacktestEngineTests(unittest.TestCase):
         self.assertEqual(trade["exit_date"], self.calendar[6])
         self.assertGreater(trade["holding_calendar_sessions"], 0)
 
+    def test_close_exit_cash_is_not_used_for_same_day_open_entry(self):
+        bars = self.bars_fixture()
+        base = bars["TEST"]
+        # A second security forms its breakout one session later. It signals
+        # on the day the first position is due to exit, and must not use that
+        # day's closing proceeds for an order at that same day's open.
+        shifted = {}
+        for i, day in enumerate(self.calendar):
+            shifted[day] = {"open": 10.0, "high": 10.4, "low": 9.8,
+                            "close": 10.1, "volume": 100.0, "tradestatus": 1.0,
+                            "limit_up": 20.0, "limit_down": 1.0}
+        for idx, source_idx in zip((1, 2, 3, 4, 5), (0, 1, 2, 3, 4)):
+            source = list(base.values())[source_idx]
+            shifted[self.calendar[idx]] = dict(source)
+        bars["ZZZ"] = shifted
+        result = run_backtest(bars, self.calendar, self.fees, box_days=2,
+                              contraction_pct=10, volume_multiple=1.2,
+                              holding_days=1, initial_cash=100000, max_positions=1)
+        # The first trade is in TEST. ZZZ's entry is blocked at the open on
+        # the same session TEST exits at the close.
+        self.assertEqual(result["skipped_events"]["capacity_or_cash"], 1)
+        self.assertNotIn("ZZZ", [t["code"] for t in result["trades"]])
+
     def test_limit_up_entry_is_skipped(self):
         bars = self.bars_fixture()
         bars["TEST"][self.calendar[5]]["open"] = 20.0
