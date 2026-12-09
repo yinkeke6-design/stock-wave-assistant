@@ -29,11 +29,12 @@
 <div class="strategy-card"><h3>04 · 涨停后整理再启动 <span class="status-pill">待补历史涨停规则</span></h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入涨跌停价与 T+1 交易限制</li></ul></div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
-<div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th><th>年化收益</th><th>最大回撤（日收盘）</th><th>交易级回撤</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="9">历史数据集尚未通过完整性验收，暂不展示回测成绩。</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th><th>年化收益</th><th>最大回撤（日收盘）</th><th>交易级回撤</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="9">回测报告尚未加载，暂不展示成绩。</td></tr></tbody></table></div>
 <div class="research-warning">首轮回测采用单边 0.15% 固定成本代理，遵守 T+1 并处理停牌持有期限；尚未还原历史涨跌停排队成交、逐日盘中回撤、完整点时 ST 与退市样本，不能视为实盘可成交回测。</div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>三</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
 <div id="datasetDetails" class="notice">正在核对历史数据任务状态。当前页面不会把部分分片标记为全量完成。</div>
+<div id="deploymentDetails" class="source-line">正在读取网站部署状态…</div>
 <div class="research-actions"><button id="refreshData" type="button">刷新数据状态</button><button id="scanNow" class="secondary" type="button">运行今日形态初筛</button></div>
 <div class="source-line" id="dataStatus">历史数据状态尚未读取。</div>
 </section>
