@@ -126,7 +126,7 @@ jobs:
               if table:
                 for tr in table.select("tr")[1:]:
                   cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
-                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]):
+                  if len(cells)>=3 and len(re.sub(r"\D","",cells[1]))==6:
                     rows.append((cells[1],cells[2]))
               page_nums=[]
               for a in page.select("a[href]"):
@@ -145,7 +145,7 @@ jobs:
                 if tt:
                   for tr in tt.select("tr")[1:]:
                     cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
-                    if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): pr.append((cells[1],cells[2]))
+                    if len(cells)>=3 and len(re.sub(r"\D","",cells[1]))==6: pr.append((cells[1],cells[2]))
                 duplicates=len(set(code for code,_ in pr)&seen_codes)
                 seen_codes.update(code for code,_ in pr)
                 page_results.append({"page":n,"rows":len(pr),"duplicates_vs_previous":duplicates})
@@ -185,7 +185,7 @@ jobs:
               if table:
                 for tr in table.select("tr")[1:]:
                   cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
-                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): rows.append((cells[1],cells[2]))
+                  if len(cells)>=3 and len(re.sub(r"\D","",cells[1]))==6: rows.append((cells[1],cells[2]))
               overlap=len(set(c for c,_ in rows)&seen)
               pages.append({"page":n,"rows":len(rows),"overlap":overlap})
               if not rows: break
@@ -241,7 +241,7 @@ jobs:
               if constituent:
                 for tr in constituent.select("tr")[1:]:
                   cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
-                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): rows.append((cells[1],cells[2]))
+                  if len(cells)>=3 and len(re.sub(r"\D","",cells[1]))==6: rows.append((cells[1],cells[2]))
               overlap=len(set(c for c,_ in rows)&seen)
               pages.append({"page":n,"rows":len(rows),"overlap":overlap,"first":rows[:2]})
               if not rows: break
@@ -265,7 +265,7 @@ jobs:
                 out=[]
                 for tr in t.select("tr")[1:]:
                   cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
-                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): out.append((cells[1],cells[2]))
+                  if len(cells)>=3 and len(re.sub(r"\D","",cells[1]))==6: out.append((cells[1],cells[2]))
                 return soup,out
             return soup,[]
           r=requests.get("https://q.10jqka.com.cn/gn/",headers=H,timeout=25)
@@ -341,7 +341,7 @@ jobs:
               if table:
                 for tr in table.select("tr")[1:]:
                   cells=[z.get_text(" ",strip=True) for z in tr.select("td")]
-                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): rows.append(cells[1])
+                  if len(cells)>=3 and len(re.sub(r"\D","",cells[1]))==6: rows.append(cells[1])
               dup=len(set(rows)&codes)
               out.append({"page":n,"rows":len(rows),"duplicates":dup})
               if not rows: break
@@ -386,7 +386,7 @@ jobs:
               if table:
                 for tr in table.select("tr")[1:]:
                   cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
-                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]):rows.append(cells[1])
+                  if len(cells)>=3 and len(re.sub(r"\D","",cells[1]))==6:rows.append(cells[1])
               return {**c,"status":200,"rows":len(rows),"unique":len(set(rows)),"duplicate_rows":len(rows)-len(set(rows)),"error":"" if rows else "empty"}
             except Exception as e:return {**c,"status":0,"rows":0,"error":repr(e)}
           concepts=listing()
