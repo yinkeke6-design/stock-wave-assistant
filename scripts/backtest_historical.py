@@ -66,23 +66,21 @@ def load_bars(path, factor_path):
       SELECT code, FIRST(factor ORDER BY fd) AS initial_factor
       FROM factors GROUP BY code
     """)
-    # ASOF join uses only factor events on or before each bar. For bars before
-    # the first event, use that security's initial factor (normally 1.0).
+    # ASOF join uses only factor events on or before each bar. Bars before the first recorded event use 1.0; never borrow a future factor backward.
     con.execute("""
       CREATE VIEW bars AS
       SELECT b.d,b.code,
-        b.ro*COALESCE(f.factor,ff.initial_factor,1.0) AS o,
-        b.rh*COALESCE(f.factor,ff.initial_factor,1.0) AS h,
-        b.rl*COALESCE(f.factor,ff.initial_factor,1.0) AS l,
-        b.rc*COALESCE(f.factor,ff.initial_factor,1.0) AS c,
+        b.ro*COALESCE(f.factor,1.0) AS o,
+        b.rh*COALESCE(f.factor,1.0) AS h,
+        b.rl*COALESCE(f.factor,1.0) AS l,
+        b.rc*COALESCE(f.factor,1.0) AS c,
         COALESCE(b.amount,0.0) AS activity,
         b.st,b.ts,
-        COALESCE(f.factor,ff.initial_factor,1.0) AS applied_factor,
-        (f.factor IS NOT NULL OR ff.initial_factor IS NOT NULL) AS has_factor_record
+        COALESCE(f.factor,1.0) AS applied_factor,
+        (f.factor IS NOT NULL) AS has_factor_record
       FROM raw_daily b
       ASOF LEFT JOIN factors f
         ON b.code=f.code AND b.d>=f.fd
-      LEFT JOIN first_factor ff ON b.code=ff.code
       WHERE b.rc>0 AND b.ro>0 AND b.rh>0 AND b.rl>0
         AND COALESCE(b.amount,0.0)>=0
     """)
@@ -183,7 +181,7 @@ def main():
         "daily_rows":counts[1],"first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False,
         "rows_with_factor_record":factor_coverage,"rows_using_1x_default":counts[1]-factor_coverage,
         "securities_with_non_unit_first_factor":initial_factor_non_unit},
-      "price_adjustment":{"field":"backAdjustFactor","method":"latest factor event date <= daily bar date; pre-first-event bars use the first factor; no future factor event is applied"},
+      "price_adjustment":{"field":"backAdjustFactor","method":"latest factor event date <= daily bar date; bars before the first recorded event use 1.0 to prevent future-factor leakage"},
       "strategy":{"name":"20日箱体收敛放量突破（逐日后复权）","box_sessions":20,"max_box_width_pct":20,
         "contraction_sessions":10,"max_contraction_ratio":0.70,"min_activity_ratio":1.5,
         "activity_metric":"daily traded amount (BaoStock amount), not raw share volume",
