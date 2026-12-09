@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-09T15:02:49.964298+00:00",
+  "generated_at_utc": "2026-12-09T15:08:42.594926+00:00",
   "dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
@@ -20327,7 +20327,8 @@
     "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
     "Beijing Stock Exchange history is not included.",
     "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
-    "Maximum drawdown uses daily-close marked-to-market returns while positions are open; intraday mark-to-market excursions are not fully captured. Closed-trade drawdown is reported separately.This is a research backtest, not a trading recommendation."
+    "Maximum drawdown uses daily-close marked-to-market returns while positions are open; intraday mark-to-market excursions are not fully captured. Closed-trade drawdown is reported separately.",
+    "This is a research backtest, not a trading recommendation."
   ],
   "trade_sample": [
     {
