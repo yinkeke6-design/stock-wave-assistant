@@ -141,7 +141,7 @@ async function getMembers(board,getRequestThsBoards){
   return {...result,provider:"ths",sourceBoardCode:matched.code};
  }catch(e){throw new Error(board.name+"：东方财富成分股失败（"+last+"）；同花顺备用也失败（"+e.message+"）")}
 }
-async function mapLimit(items,limit,fn){const out=new Array(items.length);let cursor=0;const workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i])}catch(e){out[i]={error:e.message}}}});await Promise.all(workers);return out}
+async function mapLimit(items,limit,fn){const out=new Array(items.length);let cursor=0;const workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i])}catch(e){out[i]={code:items[i]?.code||"",name:items[i]?.name||"",error:e.message}}}});await Promise.all(workers);return out}
 export async function onRequestGet({request}){
  const u=new URL(request.url),codes=(u.searchParams.get("codes")||"").split(",").map(x=>x.trim()).filter(x=>/^\d{6}$/.test(x));
  const offset=Math.max(0,Number(u.searchParams.get("offset"))||0),limit=Math.min(15,Math.max(1,Number(u.searchParams.get("limit"))||15));
