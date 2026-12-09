@@ -24,10 +24,11 @@
 </div>
 <section class="chapter"><div class="chapter-title"><i>一</i><div><h2>策略研究矩阵</h2><p>同一数据口径、同一成本假设、同一出入场约束下横向比较</p></div></div>
 <div class="strategy-card"><h3>01 · 箱体收敛后放量突破 <span class="status-pill">首轮未通过</span></h3><p>寻找波动逐步收敛、价格靠近箱体上沿的个股，收盘有效突破并伴随成交量扩张后，按次日可成交价格模拟入场。</p><ul><li>箱体宽度、整理天数、振幅收敛比例可参数化</li><li>突破幅度、量比、趋势过滤分别做敏感性测试</li><li>跌停无法卖出、跳空高开和滑点纳入执行模拟</li></ul></div>
-<div class="strategy-card"><h3>02 · 55日趋势新高突破 <span id="strategy02Status" class="status-pill">待验证</span></h3><p>先确认板块与个股相对强度，再观察突破后回踩关键位、成交量收缩及重新转强的组合条件。</p><ul><li>区分有效回踩、破位和弱势反抽</li><li>测试不同回踩深度、等待天数与止损规则</li></ul></div>
-<div class="strategy-card"><h3>03 · 强势突破后缩量回踩 <span id="strategy03Status" class="status-pill">待验证</span></h3><p>按点时可得的板块强度、涨停扩散、成交额与个股相对强度建立每日候选，避免使用事后概念标签。</p><ul><li>行业与概念映射按当时有效版本处理</li><li>比较板块首日、持续日及退潮阶段表现</li></ul></div>
-<div class="strategy-card"><h3>04 · 涨停后整理再启动 <span class="status-pill">待补历史涨停规则</span></h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入涨跌停价与 T+1 交易限制</li></ul></div>
-<div class="strategy-card"><h3>05 · 热点板块扩散中的前排股 <span class="status-pill">待补点时行业映射</span></h3><p>按当时可见的行业/概念强度、涨停扩散和个股相对强度建立候选，不能用今天的板块标签回填历史。</p><ul><li>需要带生效日期的历史行业与概念成分</li><li>区分板块启动、扩散、高潮与退潮阶段</li></ul></div>
+<div class="strategy-card"><h3>02 · 55日趋势新高突破 <span id="strategy02Status" class="status-pill">待验证</span></h3><p>收盘突破此前55个可交易日最高价，前20日均价高于前60日均价，且成交额达到前20日均额的1.5倍，次日开盘模拟入场。</p><ul><li>不使用未来数据，趋势均线只取信号日前的交易日</li><li>与箱体收敛策略使用相同止损、持有期限和成本</li></ul></div>
+<div class="strategy-card"><h3>03 · 强势突破后缩量回踩 <span id="strategy03Status" class="status-pill">待验证</span></h3><p>此前10个可交易日出现20日新高，随后缩量回踩MA20附近；当日收盘重新站上前一日高点和MA20，成交额重新放大后次日入场。</p><ul><li>回踩幅度限制在MA20的90%—105%</li><li>回踩5日均额收缩，突破日不追高</li></ul></div>
+<div class="strategy-card"><h3>04 · 市场广度过滤箱体突破 <span id="strategy04Status" class="status-pill">待验证</span></h3><p>策略01的箱体收敛条件不变，额外要求全市场非ST、正常交易股票中，收盘高于各自MA60的比例，最近5个市场交易日平均达到55%。</p><ul><li>广度按当日可见历史日线计算，不用未来成分股数据</li><li>检验市场环境过滤能否减少熊市假突破</li></ul></div>
+<div class="strategy-card"><h3>05 · 涨停后整理再启动 <span class="status-pill">待补历史涨停规则</span></h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入各时期涨跌停价与T+1成交约束</li></ul></div>
+<div class="strategy-card"><h3>06 · 热点板块扩散中的前排股 <span class="status-pill">待补点时行业映射</span></h3><p>按当时可见的行业/概念强度、涨停扩散和个股相对强度建立候选，不能用今天的板块标签回填历史。</p><ul><li>需要带生效日期的历史行业与概念成分</li><li>区分板块启动、扩散、高潮与退潮阶段</li></ul></div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th><th>年化收益</th><th>最大回撤（日收盘）</th><th>交易级回撤</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="9">回测报告尚未加载，暂不展示成绩。</td></tr></tbody></table></div>
@@ -81,6 +82,7 @@ async function loadBacktest(){
   }).join("")||'<tr><td colspan="7">暂无多策略结果。</td></tr>';
   $("strategy02Status").textContent=matrix["02_trend_breakout"]?(matrix["02_trend_breakout"].trade_count>0?"首轮已测":"已测无交易"):"待验证";
   $("strategy03Status").textContent=matrix["03_pullback_reclaim"]?(matrix["03_pullback_reclaim"].trade_count>0?"首轮已测":"已测无交易"):"待验证";
+  $("strategy04Status").textContent=matrix["04_breadth_filtered_box"]?(matrix["04_breadth_filtered_box"].trade_count>0?"首轮已测":"已测无交易"):"待验证";
   const unresolved=Object.entries(j.unresolved_positions_by_strategy||{}).filter(([key,v])=>v);
   const delisted=Object.entries(j.strategy_results||{}).filter(([key,v])=>(v.delisted_proxy_count||0)>0);
   const unresolvedText=unresolved.length?"未退出仓位："+unresolved.map(([key,v])=>key+" "+v.code+" "+(v.security_name||"")+"，入场 "+v.entry_date+"，最后日线 "+v.last_stock_date+"，证券状态 "+(v.security_status??"未知")+"，outDate "+(v.security_out_date||"空")).join("；"):"未发现未退出仓位。";
