@@ -140,7 +140,7 @@ jobs:
 
   notify:
     name: WeChat notification
-    if: always() && github.event_name != 'pull_request'
+    if: always() && github.event_name == 'workflow_dispatch'
     needs: [collect, assemble]
     runs-on: ubuntu-latest
     steps:
