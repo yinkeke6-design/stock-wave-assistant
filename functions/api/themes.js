@@ -1,9 +1,9 @@
 const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36","Referer":"https://quote.eastmoney.com/center/boardlist.html","Accept":"application/json,text/plain,*/*"};
-const boardHosts=["https://79.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2delay.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
-const memberHosts=["https://29.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
+const boardHosts=["https://push2delay.eastmoney.com/api/qt/clist/get","https://79.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
+const memberHosts=["https://push2delay.eastmoney.com/api/qt/clist/get","https://29.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 let boardsCache=null,boardsCacheAt=0,thsBoardsCache=null,thsBoardsCacheAt=0;
-async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(6000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
+async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(15000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
 async function fetchThsText(url){
  const r=await fetch(url,{headers:{...headers,"Referer":"https://q.10jqka.com.cn/","Accept":"text/html,application/xhtml+xml,*/*"},signal:AbortSignal.timeout(9000),cf:{cacheTtl:0}});
  if(!r.ok)throw new Error("同花顺 HTTP "+r.status);
@@ -105,30 +105,35 @@ async function getBoards(){
    boardsCache=list;boardsCacheAt=Date.now();return list;
   }catch(e){errors.push(host+" "+(e?.message||"请求失败"))}
  }
- try{const thsBoards=await getThsBoards();if(thsBoards.length>=30){boardsCache=thsBoards;boardsCacheAt=Date.now();return thsBoards}}catch(e){errors.push(e.message)}
- throw new Error("概念板块列表获取失败；东方财富与同花顺备用源均未成功："+errors.join("；"));
+ throw new Error("东方财富概念板块列表获取失败；为避免用无法读取成分股的备用列表冒充有效题材数据："+errors.join("；"));
 }
 function normalizeBoardName(value){return String(value||"").replace(/[概念板块指数]/g,"").replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g,"").toLowerCase()}
 async function getMembers(board,getRequestThsBoards){
  let last="";
  if(board.provider==="ths")return await getThsMembers(board);
- const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"b:"+board.code+" f:!50",fields:"f12,f14"});
+ const pageSize=200;
+ const p=new URLSearchParams({pn:"1",pz:String(pageSize),po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"b:"+board.code+" f:!50",fields:"f12,f14"});
  for(const host of memberHosts){
   try{
    const j=await fetchJson(host+"?"+p),rows=j?.data?.diff;
    if(Array.isArray(rows)){
     const total=Number(j?.data?.total)||rows.length;
     let all=rows.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));
-    let pageError="";
-    if(total>rows.length&&total<=1000){
-     try{
-      const p2=new URLSearchParams(p);p2.set("pn","2");
-      const j2=await fetchJson(host+"?"+p2);
-      if(Array.isArray(j2?.data?.diff))all.push(...j2.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")})));
-     }catch(e){pageError=e.message}
+    const pageCount=Math.min(5,Math.ceil(total/pageSize));
+    if(pageCount>1){
+     const rest=await Promise.all(Array.from({length:pageCount-1},async(_,i)=>{
+      const next=new URLSearchParams(p);next.set("pn",String(i+2));
+      const page=await fetchJson(host+"?"+next);
+      if(!Array.isArray(page?.data?.diff))throw new Error("第"+(i+2)+"页成分股结构异常");
+      return page.data.diff.map(x=>({code:String(x.f12||""),name:String(x.f14||"")}));
+     }));
+     for(const pageRows of rest)all.push(...pageRows);
     }
-    if(all.length>=total||total<=rows.length)return {members:all,total,fetched:all.length,truncated:false};
-    last=host+" 成分股分页不完整 "+all.length+"/"+total+(pageError?"；"+pageError:"");
+    const unique=[...new Map(all.filter(x=>x.code).map(x=>[x.code,x])).values()];
+    const required=Math.min(total,5*pageSize);
+    if(unique.length<required)throw new Error("成分股分页不完整 "+unique.length+"/"+required+"（接口总数 "+total+"）");
+    return {members:unique,total,fetched:unique.length,truncated:total>unique.length,provider:"eastmoney"};
+
    }else last=host+" 返回结构不符";
   }catch(e){last=host+" "+e.message}
  }
