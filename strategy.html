@@ -79,13 +79,10 @@ async function loadBacktest(){
  }
 }
 async function refreshStatus(){
- $("datasetDetails").textContent="正在检查数据集状态…";
  try{
-  const s=await fetch("/api/status",{cache:"no-store"});const j=await s.json();
-  $("researchState").textContent="页面已就绪";
-  $("datasetDetails").textContent="网站运行环境可访问。历史分片完整性需以 GitHub Actions 的 20 片采集及合并清单为准；此页面不会将接口连通误判为数据集完成。";
-  $("dataStatus").textContent="部署分支："+(j.branch||"未提供")+"；部署提交："+(j.commit||"未提供")+"。历史数据集状态独立验收。";
- }catch(e){$("datasetDetails").textContent="状态接口暂不可用："+e.message;$("dataStatus").textContent="未能读取部署状态。"}
+  const s=await fetch("/api/status",{cache:"no-store"});if(!s.ok)throw Error("HTTP "+s.status);const j=await s.json();
+  $("deploymentDetails").textContent="网站部署分支："+(j.branch||"未提供")+"；部署提交："+(j.commit||"未提供")+"。部署状态与历史数据验收分开显示。";
+ }catch(e){$("deploymentDetails").textContent="网站部署状态接口暂不可用："+e.message}
 }
 async function scan(){
  $("candidateList").textContent="正在读取行情并筛选…";$("scanNow").disabled=true;
