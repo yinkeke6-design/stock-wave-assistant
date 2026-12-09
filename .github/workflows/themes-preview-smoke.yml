@@ -20,10 +20,11 @@ jobs:
         run: |
           BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
           EXPECTED_SHA="${{ github.event.pull_request.head.sha }}"
+          export EXPECTED_SHA
           ready=0
           for i in $(seq 1 18); do
             code=$(curl -L -sS --max-time 10 -o /tmp/status.json -w "%{http_code}" "$BASE/api/status" || true)
-            if [ "$code" = "200" ] && node -e 'const j=require("/tmp/status.json");process.exit(j?.deployCommit===process.env.EXPECTED_SHA?0:1)' EXPECTED_SHA="$EXPECTED_SHA"; then ready=1; break; fi
+            if [ "$code" = "200" ] && node -e 'const j=require("/tmp/status.json");process.exit(j?.deployCommit===process.env.EXPECTED_SHA?0:1)'; then ready=1; break; fi
             echo "Waiting for preview commit $EXPECTED_SHA (attempt $i/18, HTTP $code)."
             sleep 10
           done
