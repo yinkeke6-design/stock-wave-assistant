@@ -41,7 +41,7 @@ def main():
     con.execute("SET preserve_insertion_order=false")
     con.execute("SET memory_limit='5GB'")
     con.execute("SET max_temp_directory_size='20GB'")
-    con.execute("SET temp_directory='/tmp/duckdb-factor-audit-spill')
+    con.execute("SET temp_directory='/tmp/duckdb-factor-audit-spill'")
     daily=a.daily.replace("\\","/").replace("'","''")
     factors=a.factors.replace("\\","/").replace("'","''")
     sql=f"""
