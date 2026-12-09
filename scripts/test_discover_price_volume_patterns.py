@@ -6,7 +6,7 @@ discovery=importlib.util.module_from_spec(spec); spec.loader.exec_module(discove
 
 class DiscoveryTests(unittest.TestCase):
     def test_summary_metrics(self):
-        a=[{"net_return":.10,"mae":-.03,"mfe":.12},{"net_return":.02,"mae":-.01,"mfe":.04},{"net_return":-.05,"mae":-.08,"mfe":.01}]
+        a=[{"signal_date":"2024-01-02","net_return":.10,"mae":-.03,"mfe":.12},{"signal_date":"2024-01-03","net_return":.02,"mae":-.01,"mfe":.04},{"signal_date":"2024-01-04","net_return":-.05,"mae":-.08,"mfe":.01}]
         r=discovery.summarize(a)
         self.assertEqual(r["events"],3); self.assertAlmostEqual(r["win_rate_pct"],66.67,places=2)
         self.assertAlmostEqual(r["profit_factor"],2.4,places=2)
