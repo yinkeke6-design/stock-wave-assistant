@@ -378,6 +378,7 @@ def run(con,security_meta=None):
       "risk_on_days":sum(1 for v in market_breadth.values() if v>=0.55),
       "risk_on_days_pct":round(100*sum(1 for v in market_breadth.values() if v>=0.55)/len(market_breadth),2) if market_breadth else None,
       "mean_5day_breadth_pct":round(100*sum(market_breadth.values())/len(market_breadth),2) if market_breadth else None}
+    cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[]}
     current_code=None; security=[]
@@ -493,7 +494,7 @@ def main():
         "One-price bars with absolute pctChg >=4.5% are conservatively treated as limit-locked for entry/exit; this heuristic does not reconstruct historical board/ST limit rules or queue depth.",
         "BaoStock-confirmed delisted positions with no tradable resumption are liquidated at the last observed close on outDate as a proxy; a separate full-write-off sensitivity is reported because actual delisting settlement and sellability are unavailable.",
         "Strategies 02-04 are fixed exploratory hypotheses tested with the same execution/cost model. Strategy 04 uses cross-sectional breadth from the available BaoStock stock universe; BSE and incomplete historical security coverage can affect the breadth denominator.",
-        "Strategy 05 still requires point-in-time historical limit-up rules; strategy 06 requires point-in-time sector/industry membership history."
+        "Strategy 05 still requires point-in-time historical limit-up rules; strategy 06 requires point-in-time sector/industry membership history.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
         "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable, non-limit-down session after expiry. An unresolved position at dataset end blocks later entries.",
         "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
