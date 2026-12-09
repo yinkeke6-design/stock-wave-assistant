@@ -47,6 +47,7 @@
 </section>
 <section class="chapter"><div class="chapter-title"><i>四</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
 <div id="datasetDetails" class="notice">正在核对历史数据任务状态。当前页面不会把部分分片标记为全量完成。</div>
+<div id="industryCoverageDetails" class="notice">历史行业快照采集尚未完成；不使用当前行业分类回填历史。</div>
 <div id="deploymentDetails" class="source-line">正在读取网站部署状态…</div>
 <div class="research-actions"><button id="refreshData" type="button">刷新数据状态</button><button id="scanNow" class="secondary" type="button">运行今日形态初筛</button></div>
 <div class="source-line" id="dataStatus">历史数据状态尚未读取。</div>
@@ -122,6 +123,17 @@ async function loadBacktest(){
   $("metricsRows").innerHTML='<tr><td colspan="9">历史数据报告暂不可读；请稍后刷新，暂不展示虚构成绩。</td></tr>';
  }
 }
+async function loadIndustryCoverage(){
+ try{
+  const r=await fetch("/data/industry-history-summary.json",{cache:"no-store"});
+  if(!r.ok) throw Error("月度行业快照尚未发布");
+  const j=await r.json(),x=j.coverage||{};
+  const fmt=v=>v===null||v===undefined?"—":Number(v).toLocaleString("zh-CN");
+  $("industryCoverageDetails").textContent="BaoStock历史行业快照："+(x.first_snapshot||"—")+" 至 "+(x.last_snapshot||"—")+"；请求月份 "+fmt(x.requested_months)+"，有效月份 "+fmt(x.nonempty_months)+"，失败月份 "+fmt(x.failed_months)+"；累计快照行 "+fmt(x.rows_written)+"，覆盖证券 "+fmt(x.unique_codes_seen)+"。这是月末快照，回测时只允许使用信号日前已取得的上一期快照，不能将月末新分类倒灌到当月月初。";
+ }catch(e){
+  $("industryCoverageDetails").textContent="历史行业快照暂不可读："+e.message+"；当前页面不会用今天的行业分类替代历史分类。";
+ }
+}
 async function loadDiscovery(){
  try{
   const r=await fetch("/data/price-volume-discovery.json",{cache:"no-store"});
@@ -158,6 +170,6 @@ async function scan(){
  }catch(e){$("candidateList").textContent="形态初筛暂不可用："+e.message}
  finally{$("scanNow").disabled=false}
 }
-$("refreshData").addEventListener("click",()=>{refreshStatus();loadBacktest()});$("scanNow").addEventListener("click",scan);refreshStatus();loadBacktest();loadDiscovery();
+$("refreshData").addEventListener("click",()=>{refreshStatus();loadBacktest()});$("scanNow").addEventListener("click",scan);refreshStatus();loadBacktest();loadDiscovery();loadIndustryCoverage();
 </script>
 </body></html>
