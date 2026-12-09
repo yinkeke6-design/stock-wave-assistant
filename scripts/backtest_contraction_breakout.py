@@ -285,6 +285,7 @@ def run_backtest(
                              "market_value": round(market_value, 2),
                              "equity": round(equity, 2), "open_positions": len(positions)})
 
+    skipped["signal_without_next_session"] = sum(1 for _, signal_day in signal_lookup if signal_day == calendar[-1])
     ending_equity = equity_curve[-1]["equity"]
     peak = -float("inf")
     max_drawdown = 0.0
