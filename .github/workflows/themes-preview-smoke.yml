@@ -73,6 +73,16 @@ jobs:
           if [ "$code" != "200" ]; then cat /tmp/news.json; exit 1; fi
           node -e 'const j=require("/tmp/news.json"); const c=j.sources?.find(x=>x.source==="央视新闻联播"); const s=j.sources?.find(x=>x.source==="新浪财经滚动"); console.log(JSON.stringify({available:j.availableSources,total:j.totalSources,sources:j.sources,cctvItem:j.items?.filter(x=>x.sourceId==="cctv_xwlb").slice(0,1)},null,2)); if(!j?.ok || !c?.ok || c.count<1 || !s?.ok || s.count<1) process.exit(1)'
 
+      - name: Verify announcements and investor-interaction endpoints
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\\d{6}$/.test(x)))].join(","))')
+          code=$(curl -G -L -sS --max-time 90 -o /tmp/announcements.json -w "%{http_code}" "$BASE/api/announcements" --data-urlencode "codes=$CODES" || true)
+          echo "Announcements HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/announcements.json; exit 1; fi
+          node -e 'const j=require("/tmp/announcements.json"); console.log(JSON.stringify({ok:j.ok,requestedCodes:j.requestedCodes,totalItems:j.totalItems,sources:j.sources,items:j.items?.slice(0,5)},null,2)); const em=j.sources?.find(x=>x.source==="东方财富公告"); if(!j?.ok || !em?.ok) process.exit(1)'
+
       - name: Scan every Sina concept board
         shell: bash
         run: |
