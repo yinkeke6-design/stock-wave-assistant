@@ -60,17 +60,17 @@ async function limitup(){
   loadGoodNews(codes);
   let conceptThemes=[],conceptOffset=0,conceptTotal=null,conceptScanned=0,conceptFailed=0,conceptIncomplete=0,conceptError="",conceptListFailed=false;
   try{
-   const first=await json("/api/themes?offset=0&limit=5&codes="+encodeURIComponent(codes));
+   const first=await json("/api/themes?offset=0&limit=15&codes="+encodeURIComponent(codes));
    conceptThemes.push(...(first.themes||[]));
    conceptTotal=Number.isFinite(Number(first.totalBoards))?Number(first.totalBoards):null;
    conceptScanned+=first.processed||0;conceptFailed+=first.failedBoards||0;conceptIncomplete+=first.incompleteBoards||0;
    conceptOffset=first.nextOffset;
    while(conceptOffset!==null){
     const offsets=[conceptOffset];
-    if(conceptOffset+5<conceptTotal)offsets.push(conceptOffset+5);
-    const pages=await Promise.all(offsets.map(o=>json("/api/themes?offset="+o+"&limit=5&codes="+encodeURIComponent(codes))));
+    if(conceptOffset+15<conceptTotal)offsets.push(conceptOffset+15);
+    const pages=await Promise.all(offsets.map(o=>json("/api/themes?offset="+o+"&limit=15&codes="+encodeURIComponent(codes))));
     for(const page of pages){conceptThemes.push(...(page.themes||[]));conceptScanned+=page.processed||0;conceptFailed+=page.failedBoards||0;conceptIncomplete+=page.incompleteBoards||0;}
-    conceptOffset=offsets[offsets.length-1]+5<conceptTotal?offsets[offsets.length-1]+5:null;
+    conceptOffset=offsets[offsets.length-1]+15<conceptTotal?offsets[offsets.length-1]+15:null;
    }
   }catch(te){conceptError=te.message;conceptListFailed=conceptTotal===null}
   latestThemeSnapshot={date:j.date,themes:conceptThemes,meta:{totalBoards:conceptTotal,processed:conceptScanned,failedBoards:conceptListFailed?null:conceptFailed,incompleteBoards:conceptListFailed?null:conceptIncomplete,done:conceptOffset===null&&!conceptError&&!conceptListFailed&&conceptFailed===0&&conceptIncomplete===0,scannedAll:conceptOffset===null&&!conceptError&&!conceptListFailed,stage:conceptListFailed?"board_list":"constituents",error:conceptError||""}};
