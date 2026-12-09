@@ -335,12 +335,21 @@ def main():
         by_year=primary["by_entry_year"]
         counts=con.execute("SELECT COUNT(DISTINCT code),COUNT(*),MIN(d),MAX(d) FROM bars").fetchone()
         factor_coverage=con.execute("SELECT COUNT(*) FROM bars WHERE has_factor_record").fetchone()[0]
+        pct_audit=con.execute("""
+          SELECT MIN(pct),MAX(pct),quantile_cont(ABS(pct),0.99),
+            SUM(CASE WHEN ABS(pct)>=4.5 THEN 1 ELSE 0 END),
+            SUM(CASE WHEN ABS(pct)>=4.5 AND ABS(h-l)<=GREATEST(1e-8,ABS(o)*1e-7) THEN 1 ELSE 0 END)
+          FROM bars WHERE pct IS NOT NULL
+        """).fetchone()
     finally: con.close()
-    summary={"schema_version":2,"generated_at_utc":datetime.now(timezone.utc).isoformat(),
+    summary={"schema_version":3,"generated_at_utc":datetime.now(timezone.utc).isoformat(),
       "dataset":{"source":"BaoStock historical artifact run 48123450347","securities":counts[0],
         "daily_rows":counts[1],"exchange_calendar_sessions":calendar_sessions,
         "first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False,
-        "rows_with_factor_record":factor_coverage,"rows_using_1x_default":counts[1]-factor_coverage},
+        "rows_with_factor_record":factor_coverage,"rows_using_1x_default":counts[1]-factor_coverage,
+        "pct_change_audit":{"min_pct":pct_audit[0],"max_pct":pct_audit[1],
+          "abs_pct_99th_percentile":pct_audit[2],"rows_abs_pct_ge_4_5":pct_audit[3],
+          "one_price_limit_proxy_rows":pct_audit[4]}},
       "price_adjustment":{"field":"backAdjustFactor","method":"latest factor event date <= daily bar date; bars before the first recorded event use 1.0 to prevent future-factor leakage"},
       "strategy":{"name":"20日箱体收敛放量突破（逐日后复权）","box_sessions":20,"max_box_width_pct":20,
         "contraction_sessions":10,"max_contraction_ratio":0.70,"min_activity_ratio":1.5,
