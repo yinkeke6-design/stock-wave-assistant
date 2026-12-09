@@ -98,49 +98,45 @@ def load_bars(path, factor_path):
     return con
 
 def process_security(code, bars, calendar_dates, calendar_pos):
-    # bars: date, adjusted OHLC, traded amount, isST, tradestatus.
-    # Missing dates are treated as suspended/non-tradable using the
-    # exchange-wide calendar derived from the preserved daily dataset.
+    # bars: date, adjusted OHLC, traded amount, isST, tradestatus, pctChg.
     by_date={b[0]:b for b in bars}
-    def limit_state(b):
-        prices=b[1:5]
-        flat=(max(prices)-min(prices))<=max(1e-8,abs(b[1])*1e-7)
-        pct=float(b[8] or 0.0)
-        # Conservative screen: one-price bars with a >=4.5% move are treated
-        # as limit-locked. This catches common 5/10/20/30% regimes but is not
-        # a full reconstruction of historical board/ST limit rules.
-        return flat and pct>=4.5, flat and pct<=-4.5
     trading=[i for i,b in enumerate(bars)
              if str(b[7]).strip()=='1' and all(v is not None and v>0 for v in b[1:5])]
     eligible=[i for i in trading if str(bars[i][6]).strip() not in ('1','true','True')]
     dates=[bars[i][0] for i in trading]
-    candidates=[]
-    for pos in range(20,len(eligible)):
-        cur=bars[eligible[pos]]
-        prior=[bars[i] for i in eligible[pos-20:pos]]
-        prev10=prior[-10:]
-        hi20=max(b[2] for b in prior); lo20=min(b[3] for b in prior)
-        if lo20<=0: continue
-        box_width=hi20/lo20-1
-        if box_width>0.20: continue
-        hi10=max(b[2] for b in prev10); lo10=min(b[3] for b in prev10)
-        if lo10<=0 or hi10/lo10-1>box_width*0.70: continue
-        avg_activity=sum(b[5] for b in prior)/20
-        if avg_activity<=0 or cur[4]<=hi20 or cur[5]<avg_activity*1.5: continue
-        activity_ratio=cur[5]/avg_activity; bp=(cur[4]/hi20-1)*100
+    eligible_bars=[bars[i] for i in eligible]
+    n=len(eligible_bars)
+    candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[]}
+    if n<20: return candidates
 
-        # Enter at the next tradable open, but count holding time by exchange
-        # sessions. This prevents multi-year suspensions from extending a
-        # nominal 10-session holding period by years.
+    def limit_state(b):
+        prices=b[1:5]
+        flat=(max(prices)-min(prices))<=max(1e-8,abs(b[1])*1e-7)
+        pct=float(b[8] or 0.0)
+        return flat and pct>=4.5, flat and pct<=-4.5
+
+    prefix_close=[0.0]; prefix_amount=[0.0]
+    for b in eligible_bars:
+        prefix_close.append(prefix_close[-1]+b[4])
+        prefix_amount.append(prefix_amount[-1]+b[5])
+
+    # Monotonic deque tracks the previous 55-session high in O(1) amortized time.
+    high55=deque()
+    for k in range(min(20,n)):
+        while high55 and high55[-1][1]<=eligible_bars[k][2]: high55.pop()
+        high55.append((k,eligible_bars[k][2]))
+    breakout_flags=[]
+
+    def add_candidate(strategy_id,cur,activity_ratio,breakout_pct):
         j=bisect.bisect_right(dates,cur[0])
-        if j>=len(trading): continue
+        if j>=len(trading): return
         entry_bar=bars[trading[j]]
-        entry_date=entry_bar[0]
+        if str(entry_bar[6]).strip() in ('1','true','True'): return
         entry_locked_up,entry_locked_down=limit_state(entry_bar)
-        if entry_locked_up or entry_locked_down:
-            continue
+        if entry_locked_up or entry_locked_down: return
+        entry_date=entry_bar[0]
         start=calendar_pos.get(entry_date)
-        if start is None or start+9>=len(calendar_dates): continue
+        if start is None or start+9>=len(calendar_dates): return
         market_days=calendar_dates[start:start+10]
         path=[]
         for d in market_days:
@@ -162,32 +158,62 @@ def process_security(code, bars, calendar_dates, calendar_pos):
                     resume={"date":d.isoformat(),"tradable":True,"locked_down":False,
                             "open":b[1],"high":b[2],"low":b[3],"close":b[4]}
                     break
-            if resume is None:
-                unresolved=True
-            else:
-                path.append(resume)
-        candidates.append({"signal_date":cur[0],"code":code,"activity_ratio":activity_ratio,
-                           "breakout_pct":bp,"path":path,"unresolved":unresolved})
+            if resume is None: unresolved=True
+            else: path.append(resume)
+        candidates[strategy_id].append({"signal_date":cur[0],"code":code,
+            "activity_ratio":activity_ratio,"breakout_pct":breakout_pct,
+            "path":path,"unresolved":unresolved})
+
+    for pos in range(20,n):
+        cur=eligible_bars[pos]
+        prior=eligible_bars[pos-20:pos]
+        prev10=prior[-10:]
+        hi20=max(b[2] for b in prior); lo20=min(b[3] for b in prior)
+        hi10=max(b[2] for b in prev10); lo10=min(b[3] for b in prev10)
+        avg_activity=(prefix_amount[pos]-prefix_amount[pos-20])/20
+        breakout=cur[4]>hi20
+        activity_ratio=cur[5]/avg_activity if avg_activity>0 else 0.0
+        bp=(cur[4]/hi20-1)*100 if hi20>0 else 0.0
+
+        # Strategy 01: tight box + contraction + high-volume close breakout.
+        if avg_activity>0 and lo20>0 and breakout:
+            box_width=hi20/lo20-1
+            contraction_ok=(lo10>0 and hi10/lo10-1<=box_width*0.70)
+            if box_width<=0.20 and contraction_ok and cur[5]>=avg_activity*1.5:
+                add_candidate("01_box_contraction",cur,activity_ratio,bp)
+
+        # Trend filters use prefix sums; the 55-session high uses the deque above.
+        ma20=(prefix_close[pos]-prefix_close[pos-20])/20
+        ma60=(prefix_close[pos]-prefix_close[pos-60])/60 if pos>=60 else None
+        recent_breakout=any(breakout_flags[-10:])
+
+        # Strategy 02: 55-session Donchian breakout in an established uptrend.
+        if pos>=55 and ma60 is not None and avg_activity>0 and high55:
+            hi55=high55[0][1]
+            if cur[4]>hi55 and ma20>ma60 and cur[4]>ma20 and cur[5]>=avg_activity*1.5:
+                add_candidate("02_trend_breakout",cur,activity_ratio,(cur[4]/hi55-1)*100)
+
+        # Strategy 03: after a recent 20-session breakout, buy a low-volume
+        # pullback toward MA20 only when price reclaims the prior session high.
+        if pos>=60 and recent_breakout and ma60 is not None and ma20>ma60 and avg_activity>0:
+            last5=prior[-5:]
+            pullback_low=min(b[3] for b in last5)
+            pullback_amount=sum(b[5] for b in last5)/5
+            previous_high=prior[-1][2]
+            pullback_ok=(ma20*0.90<=pullback_low<=ma20*1.05 and
+                         pullback_amount<=avg_activity*0.85)
+            rebound_ok=(cur[4]>previous_high and cur[4]>ma20 and cur[4]<=ma20*1.08)
+            if pullback_ok and rebound_ok and cur[5]>=avg_activity*1.20:
+                add_candidate("03_pullback_reclaim",cur,cur[5]/avg_activity,
+                              (cur[4]/previous_high-1)*100)
+
+        breakout_flags.append(breakout)
+        while high55 and high55[-1][1]<=cur[2]: high55.pop()
+        high55.append((pos,cur[2]))
+        while high55 and high55[0][0]<=pos-55: high55.popleft()
     return candidates
-def run(con):
-    calendar_dates=[r[0] for r in con.execute("SELECT DISTINCT d FROM raw_daily ORDER BY d").fetchall()]
-    calendar_pos={d:i for i,d in enumerate(calendar_dates)}
-    cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
-    candidates=[]; current_code=None; security=[]
-    def flush():
-        if security:
-            candidates.extend(process_security(current_code,security,calendar_dates,calendar_pos))
-    while True:
-        batch=cur.fetchmany(100000)
-        if not batch: break
-        for row in batch:
-            code,d,o,h,l,c,activity,st,ts,pct=row
-            b=(d,float(o),float(h),float(l),float(c),float(activity or 0),st,ts,float(pct or 0))
-            if current_code is None: current_code=code
-            if code!=current_code:
-                flush(); security=[]; current_code=code
-            security.append(b)
-    flush()
+
+def simulate_candidates(candidates):
     candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
     trades=[]; next_available=date.min; open_positions=0
     for s in candidates:
@@ -197,16 +223,11 @@ def run(con):
         if not ep or ep<=0: continue
         stop=ep*0.92; exit_day=None; exit_price=None; reason=None
         for day_no,day in enumerate(path):
-            # T+1: no sale on entry day. Suspended dates count toward the
-            # holding clock but have no executable open/low.
             if day_no==0 or not day["tradable"] or day.get("locked_down",False):
                 continue
-            # If the 10-session clock expired during a suspension, sell at
-            # the first resumed open; do not simulate an intraday stop after
-            # the position was already due for exit.
             if day_no>=10:
                 exit_day=day; exit_price=day["open"]
-                reason="gap-through stop" if day["open"]<=stop else "time exit after suspension"
+                reason="gap-through stop" if day["open"]<=stop else "time exit after suspension/limit lock"
                 break
             if day["open"]<=stop:
                 exit_day=day; exit_price=day["open"]; reason="gap-through stop"; break
@@ -224,19 +245,14 @@ def run(con):
         net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
         daily_returns=[]; previous_mark=ep
         for day_no,day in enumerate(path):
-            if day_no==0:
-                mark=day["close"]
-            elif day["date"]==exit_day["date"]:
-                mark=exit_price
-            elif day["tradable"]:
-                mark=day["close"]
-            else:
-                mark=previous_mark
+            if day_no==0: mark=day["close"]
+            elif day["date"]==exit_day["date"]: mark=exit_price
+            elif day["tradable"]: mark=day["close"]
+            else: mark=previous_mark
             if mark is None or mark<=0: continue
             daily_returns.append(mark/previous_mark-1)
             previous_mark=mark
             if day["date"]==exit_day["date"]: break
-        # Apply entry and exit transaction costs on their actual event days.
         if daily_returns:
             daily_returns[0]=(entry["close"]/(ep*(1+0.0015)))-1
             daily_returns[-1]=(1+daily_returns[-1])*(1-0.0015)-1
@@ -247,6 +263,9 @@ def run(con):
           "exit_reason":reason,
           "holding_calendar_days":(date.fromisoformat(exit_day["date"])-date.fromisoformat(entry["date"])).days})
         next_available=date.fromisoformat(exit_day["date"])
+    return trades,open_positions
+
+def analyze_trades(trades):
     buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01" and t["exit_date"]<"2021-01-01"],
       "validation_2021_2023":[t for t in trades if "2021-01-01"<=t["entry_date"]<"2024-01-01" and t["exit_date"]<"2024-01-01"],
       "out_of_sample_2024_plus":[t for t in trades if t["entry_date"]>="2024-01-01"],"all":trades}
@@ -255,7 +274,47 @@ def run(con):
                         ("2021-01-01"<=t["entry_date"]<"2024-01-01" and t["exit_date"]>="2024-01-01"))]
     by_year={}
     for t in trades: by_year.setdefault(t["entry_date"][:4],[]).append(t)
-    return {k:summarize(v) for k,v in buckets.items()},trades,open_positions,len(calendar_dates),len(boundary_crossing),{y:summarize(v) for y,v in sorted(by_year.items())}
+    return {"metrics":{k:summarize(v) for k,v in buckets.items()},
+      "boundary_crossing":len(boundary_crossing),
+      "by_entry_year":{y:summarize(v) for y,v in sorted(by_year.items())},
+      "exit_reason_counts":{reason:sum(1 for t in trades if t["exit_reason"]==reason)
+                            for reason in sorted({t["exit_reason"] for t in trades})},
+      "trades":trades}
+
+def run(con):
+    calendar_dates=[r[0] for r in con.execute("SELECT DISTINCT d FROM raw_daily ORDER BY d").fetchall()]
+    calendar_pos={d:i for i,d in enumerate(calendar_dates)}
+    cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
+    candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[]}
+    current_code=None; security=[]
+    def flush():
+        if security:
+            found=process_security(current_code,security,calendar_dates,calendar_pos)
+            for key,items in found.items(): candidates[key].extend(items)
+    while True:
+        batch=cur.fetchmany(100000)
+        if not batch: break
+        for row in batch:
+            code,d,o,h,l,c,activity,st,ts,pct=row
+            b=(d,float(o),float(h),float(l),float(c),float(activity or 0),st,ts,float(pct or 0))
+            if current_code is None: current_code=code
+            if code!=current_code:
+                flush(); security=[]; current_code=code
+            security.append(b)
+    flush()
+    results={}
+    names={"01_box_contraction":"20日箱体收敛放量突破",
+           "02_trend_breakout":"55日趋势新高突破（MA20>MA60）",
+           "03_pullback_reclaim":"强势突破后缩量回踩MA20再转强"}
+    for key,items in candidates.items():
+        trades,open_positions=simulate_candidates(items)
+        analysis=analyze_trades(trades)
+        results[key]={"name":names[key],"metrics":analysis["metrics"],
+          "trade_count":len(trades),"open_positions_at_dataset_end":open_positions,
+          "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
+          "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
+          "trades":trades}
+    return results,len(calendar_dates)
 
 def main():
     p=argparse.ArgumentParser()
@@ -267,7 +326,12 @@ def main():
     if not factor_source.exists(): raise SystemExit(f"Missing adjustment factors: {factor_source}")
     con=load_bars(source,factor_source)
     try:
-        stats,trades,open_positions,calendar_sessions,boundary_crossing,by_year=run(con)
+        strategy_results,calendar_sessions=run(con)
+        primary=strategy_results["01_box_contraction"]
+        stats=primary["metrics"]; trades=primary["trades"]
+        open_positions=primary["open_positions_at_dataset_end"]
+        boundary_crossing=primary["boundary_crossing_trades_excluded_from_train_validation"]
+        by_year=primary["by_entry_year"]
         counts=con.execute("SELECT COUNT(DISTINCT code),COUNT(*),MIN(d),MAX(d) FROM bars").fetchone()
         factor_coverage=con.execute("SELECT COUNT(*) FROM bars WHERE has_factor_record").fetchone()[0]
     finally: con.close()
@@ -285,7 +349,17 @@ def main():
         "limit_lock_heuristic":"one-price bar with absolute pctChg >=4.5%; conservative proxy, not exact historical regime",
         "stop_loss_pct":8,"cost_model_one_way_pct":0.15,
         "portfolio":"one position at a time; same-day candidates ranked by traded-amount ratio then breakout margin"},
-      "metrics":stats,"open_positions_at_dataset_end":open_positions,
+      "strategy_definitions":{
+        "01_box_contraction":"20日箱体宽度<=20%，最近10日波幅收敛到箱体宽度70%以内，收盘突破前20日高点，成交额>=20日均额1.5倍。",
+        "02_trend_breakout":"收盘突破前55个可交易日最高价，MA20>MA60且收盘高于MA20，成交额>=20日均额1.5倍。",
+        "03_pullback_reclaim":"此前10个可交易日内出现20日新高；此前5日低点回到MA20的90%-105%，5日均额<=20日均额85%；当日收盘重新站上前一日高点及MA20，且成交额>=20日均额1.2倍、收盘不高于MA20的108%。"
+      },
+      "metrics":stats,"strategy_results":{k:{"name":v["name"],"metrics":v["metrics"],
+        "trade_count":v["trade_count"],"open_positions_at_dataset_end":v["open_positions_at_dataset_end"],
+        "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
+        for k,v in strategy_results.items()},
+      "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
+      "open_positions_at_dataset_end":open_positions,
       "boundary_crossing_trades_excluded_from_train_validation":boundary_crossing,
       "by_entry_year":by_year,
       "exit_reason_counts":{reason:sum(1 for t in trades if t["exit_reason"]==reason)
@@ -296,6 +370,7 @@ def main():
         "Adjusted OHLC uses BaoStock backAdjustFactor effective on or before each bar; factor-event continuity was empirically checked on 58,656 events.",
         "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
         "One-price bars with absolute pctChg >=4.5% are conservatively treated as limit-locked for entry/exit; this heuristic does not reconstruct historical board/ST limit rules or queue depth.",
+        "Strategies 02 and 03 are fixed exploratory hypotheses tested with the same execution/cost model; strategy 04 still requires point-in-time historical limit-up rules and is not yet backtested.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
         "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable, non-limit-down session after expiry. An unresolved position at dataset end blocks later entries.",
         "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
