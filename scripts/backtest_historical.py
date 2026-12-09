@@ -391,5 +391,8 @@ def main():
       "trade_sample":trades[:30]}
     out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
-    print(json.dumps(summary,ensure_ascii=False,indent=2))
+    print(json.dumps({"dataset":summary["dataset"],"strategy_results":summary["strategy_results"],
+      "open_positions_at_dataset_end":summary["open_positions_at_dataset_end"],
+      "boundary_crossing_trades_excluded_from_train_validation":summary["boundary_crossing_trades_excluded_from_train_validation"]},
+      ensure_ascii=False,indent=2))
 if __name__=="__main__": main()
