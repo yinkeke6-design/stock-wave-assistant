@@ -177,18 +177,22 @@ jobs:
               if r.status_code!=200:
                 pages.append({"page":n,"status":r.status_code,"rows":0}); break
               soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
-              t=soup.select_one("table"); rows=[]
-              if t:
-                for tr in t.select("tr")[1:]:
+              table=None
+              for t in soup.select("table"):
+                h=[x.get_text(" ",strip=True) for x in t.select("tr th, tr td")[:14]]
+                if all(k in h for k in ["序号","代码","名称"]): table=t; break
+              rows=[]
+              if table:
+                for tr in table.select("tr")[1:]:
                   cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
                   if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): rows.append((cells[1],cells[2]))
               overlap=len(set(c for c,_ in rows)&seen)
-              pages.append({"page":n,"rows":len(rows),"overlap":overlap,"first":rows[:2]})
+              pages.append({"page":n,"rows":len(rows),"overlap":overlap})
               if not rows: break
               seen.update(c for c,_ in rows)
-            print(json.dumps({"concept":name,"id":cid,"pages":pages,"unique_constituents":len(seen)},ensure_ascii=False))
+            print(json.dumps({"concept":name,"pages":pages,"unique_constituents":len(seen)},ensure_ascii=False))
             if len(pages)<2 or pages[0]["rows"]==0 or pages[1]["rows"]==0 or any(x.get("status",200)!=200 for x in pages): failures.append(name)
-          print(json.dumps({"representative_pagination_pass":not failures,"failed":failures},ensure_ascii=False))
+          print(json.dumps({"pass":not failures,"failed":failures},ensure_ascii=False))
           if failures: sys.exit(1)
           PY
       - name: Diagnose categories with empty constituent parse
