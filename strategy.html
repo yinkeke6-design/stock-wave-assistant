@@ -101,7 +101,7 @@ async function loadBacktest(){
   if(warning) warning.textContent="本次回测的已知限制："+(j.limitations||[]).join("；")+"。涨跌停排队成交、停牌成交、完整点时退市证券覆盖及逐日组合回撤尚未全部还原，不作为实盘依据。";
  }catch(e){
   $("datasetState").textContent="报告暂不可读";
-  $("securityCount").textContent="5,568 只";
+  $("securityCount").textContent="—";
   $("researchState").textContent="等待首轮回测";
   $("metricsRows").innerHTML='<tr><td colspan="9">历史数据报告暂不可读；请稍后刷新，暂不展示虚构成绩。</td></tr>';
  }
