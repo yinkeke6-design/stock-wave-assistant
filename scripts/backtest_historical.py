@@ -190,3 +190,5 @@ def main():
     con.close()
 
 if __name__=="__main__": main()
+
+# Workflow trigger validation: code is executed by historical-strategy-backtest.yml.
