@@ -30,6 +30,9 @@
 </section>
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th><th>年化收益</th><th>最大回撤（日收盘）</th><th>交易级回撤</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="9">回测报告尚未加载，暂不展示成绩。</td></tr></tbody></table></div>
+<div class="chapter-title" style="margin-top:14px"><i>年</i><div><h2>年度表现与退出原因</h2><p>按入场年份统计，帮助识别收益是否集中在少数行情年份</p></div></div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>入场年份</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th></tr></thead><tbody id="yearlyRows"><tr><td colspan="5">等待年度统计。</td></tr></tbody></table></div>
+<div class="source-line" id="exitReasonDetails">退出原因统计尚未加载。</div>
 <div class="research-warning">首轮回测采用单边 0.15% 固定成本代理，遵守 T+1 并处理停牌持有期限；尚未还原历史涨跌停排队成交、逐日盘中回撤、完整点时 ST 与退市样本，不能视为实盘可成交回测。</div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>三</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
@@ -67,6 +70,10 @@ async function loadBacktest(){
    const m=j.metrics[k]||{};
    return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.annualized_return_pct==null?"—":m.annualized_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(m.max_closed_trade_drawdown_pct==null?"—":m.max_closed_trade_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
   }).join("");
+  const yearly=Object.entries(j.by_entry_year||{}).filter(([year])=>Number(year)>=2015).sort((a,b)=>a[0].localeCompare(b[0]));
+  $("yearlyRows").innerHTML=yearly.length?yearly.map(([year,m])=>"<tr><td>"+year+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td></tr>").join(""):'<tr><td colspan="5">年度明细尚未生成。</td></tr>';
+  const exits=Object.entries(j.exit_reason_counts||{}).map(([reason,count])=>reason+"："+count+"笔");
+  $("exitReasonDetails").textContent="退出原因："+(exits.join("；")||"暂无");
   const oos=j.metrics.out_of_sample_2024_plus;
   if(oos && oos.trades>0){
    $("researchConclusion").textContent=(oos.net_return_pct<=0 || (typeof oos.profit_factor==="number" && oos.profit_factor<=1))
