@@ -4,6 +4,7 @@ const memberHosts=["https://push2delay.eastmoney.com/api/qt/clist/get","https://
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 let boardsCache=null,boardsCacheAt=0,thsBoardsCache=null,thsBoardsCacheAt=0;
 async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(15000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
+async function fetchJsonRetry(url){try{return await fetchJson(url)}catch(e){if(!/HTTP (502|520)|timeout|aborted/i.test(e.message))throw e;await new Promise(resolve=>setTimeout(resolve,350));return await fetchJson(url)}}
 async function fetchThsText(url){
  const r=await fetch(url,{headers:{...headers,"Referer":"https://q.10jqka.com.cn/","Accept":"text/html,application/xhtml+xml,*/*"},signal:AbortSignal.timeout(9000),cf:{cacheTtl:0}});
  if(!r.ok)throw new Error("同花顺 HTTP "+r.status);
@@ -81,18 +82,19 @@ async function getBoards(){
  const errors=[];
  for(const host of boardHosts){
   try{
-   const first=await fetchJson(host+"?"+baseParams);
+   const first=await fetchJsonRetry(host+"?"+baseParams);
    const firstRows=first?.data?.diff;
    if(!Array.isArray(firstRows)||!firstRows.length)throw new Error("第一页返回空列表或结构异常");
    const total=Number(first?.data?.total)||firstRows.length;
    if(!Number.isFinite(total)||total<firstRows.length||total>2000)throw new Error("板块总数异常："+String(first?.data?.total));
    const pageCount=Math.ceil(total/pageSize);
-   const rest=await Promise.all(Array.from({length:Math.max(0,pageCount-1)},async(_,i)=>{
-    const p=new URLSearchParams(baseParams);p.set("pn",String(i+2));
-    return await fetchJson(host+"?"+p);
-   }));
+   const rest=await mapLimit(Array.from({length:Math.max(0,pageCount-1)},(_,i)=>i+2),2,async pageNo=>{
+    const p=new URLSearchParams(baseParams);p.set("pn",String(pageNo));
+    return await fetchJsonRetry(host+"?"+p);
+   });
    let rows=firstRows.slice();
    for(let i=0;i<rest.length;i++){
+    if(rest[i]?.error)throw new Error("第"+(i+2)+"页请求失败："+rest[i].error);
     const pageRows=rest[i]?.data?.diff;
     if(!Array.isArray(pageRows))throw new Error("第"+(i+2)+"页返回结构异常");
     rows.push(...pageRows);
