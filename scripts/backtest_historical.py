@@ -61,6 +61,7 @@ def load_bars(path, factor_path):
         TRY_CAST(open AS DOUBLE) ro, TRY_CAST(high AS DOUBLE) rh,
         TRY_CAST(low AS DOUBLE) rl, TRY_CAST(close AS DOUBLE) rc,
         TRY_CAST(amount AS DOUBLE) amount,
+        TRY_CAST(pctChg AS DOUBLE) pct,
         CAST(isST AS VARCHAR) st, CAST(tradestatus AS VARCHAR) ts
       FROM read_csv('{csv_path}', header=true, all_varchar=true, ignore_errors=false)
     """)
@@ -85,7 +86,7 @@ def load_bars(path, factor_path):
         b.rl*COALESCE(f.factor,1.0) AS l,
         b.rc*COALESCE(f.factor,1.0) AS c,
         COALESCE(b.amount,0.0) AS activity,
-        b.st,b.ts,
+        b.st,b.ts,b.pct,
         COALESCE(f.factor,1.0) AS applied_factor,
         (f.factor IS NOT NULL) AS has_factor_record
       FROM raw_daily b
@@ -101,6 +102,14 @@ def process_security(code, bars, calendar_dates, calendar_pos):
     # Missing dates are treated as suspended/non-tradable using the
     # exchange-wide calendar derived from the preserved daily dataset.
     by_date={b[0]:b for b in bars}
+    def limit_state(b):
+        prices=b[1:5]
+        flat=(max(prices)-min(prices))<=max(1e-8,abs(b[1])*1e-7)
+        pct=float(b[8] or 0.0)
+        # Conservative screen: one-price bars with a >=4.5% move are treated
+        # as limit-locked. This catches common 5/10/20/30% regimes but is not
+        # a full reconstruction of historical board/ST limit rules.
+        return flat and pct>=4.5, flat and pct<=-4.5
     trading=[i for i,b in enumerate(bars)
              if str(b[7]).strip()=='1' and all(v is not None and v>0 for v in b[1:5])]
     eligible=[i for i in trading if str(bars[i][6]).strip() not in ('1','true','True')]
@@ -125,7 +134,11 @@ def process_security(code, bars, calendar_dates, calendar_pos):
         # nominal 10-session holding period by years.
         j=bisect.bisect_right(dates,cur[0])
         if j>=len(trading): continue
-        entry_date=bars[trading[j]][0]
+        entry_bar=bars[trading[j]]
+        entry_date=entry_bar[0]
+        entry_locked_up,entry_locked_down=limit_state(entry_bar)
+        if entry_locked_up or entry_locked_down:
+            continue
         start=calendar_pos.get(entry_date)
         if start is None or start+9>=len(calendar_dates): continue
         market_days=calendar_dates[start:start+10]
@@ -134,18 +147,21 @@ def process_security(code, bars, calendar_dates, calendar_pos):
             b=by_date.get(d)
             tradable=bool(b and str(b[7]).strip()=='1' and
                           all(v is not None and v>0 for v in b[1:5]))
-            path.append({"date":d.isoformat(),"tradable":tradable,
+            _,locked_down=limit_state(b) if tradable else (False,False)
+            path.append({"date":d.isoformat(),"tradable":tradable,"locked_down":locked_down,
                 "open":b[1] if tradable else None,"high":b[2] if tradable else None,
                 "low":b[3] if tradable else None,"close":b[4] if tradable else None})
         unresolved=False
-        if not path[-1]["tradable"]:
+        if not path[-1]["tradable"] or path[-1]["locked_down"]:
             resume=None
             resume_j=bisect.bisect_right(dates,market_days[-1])
-            if resume_j<len(dates):
-                d=dates[resume_j]
+            for d in dates[resume_j:]:
                 b=by_date[d]
-                resume={"date":d.isoformat(),"tradable":True,"open":b[1],
-                        "high":b[2],"low":b[3],"close":b[4]}
+                _,resume_locked_down=limit_state(b)
+                if not resume_locked_down:
+                    resume={"date":d.isoformat(),"tradable":True,"locked_down":False,
+                            "open":b[1],"high":b[2],"low":b[3],"close":b[4]}
+                    break
             if resume is None:
                 unresolved=True
             else:
@@ -183,7 +199,7 @@ def run(con):
         for day_no,day in enumerate(path):
             # T+1: no sale on entry day. Suspended dates count toward the
             # holding clock but have no executable open/low.
-            if day_no==0 or not day["tradable"]:
+            if day_no==0 or not day["tradable"] or day.get("locked_down",False):
                 continue
             # If the 10-session clock expired during a suspension, sell at
             # the first resumed open; do not simulate an intraday stop after
@@ -201,8 +217,8 @@ def run(con):
                 open_positions=1
                 next_available=date.max
                 break
-            if len(path)>10 and not path[9]["tradable"]:
-                exit_day=path[10]; exit_price=exit_day["open"]; reason="time exit after suspension"
+            if len(path)>10 and (not path[9]["tradable"] or path[9].get("locked_down",False)):
+                exit_day=path[10]; exit_price=exit_day["open"]; reason="time exit after suspension/limit lock"
             else:
                 exit_day=path[9]; exit_price=exit_day["close"]; reason="10-exchange-session time exit"
         net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
@@ -231,10 +247,15 @@ def run(con):
           "exit_reason":reason,
           "holding_calendar_days":(date.fromisoformat(exit_day["date"])-date.fromisoformat(entry["date"])).days})
         next_available=date.fromisoformat(exit_day["date"])
-    buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01"],
-      "validation_2021_2023":[t for t in trades if "2021-01-01"<=t["entry_date"]<"2024-01-01"],
+    buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01" and t["exit_date"]<"2021-01-01"],
+      "validation_2021_2023":[t for t in trades if "2021-01-01"<=t["entry_date"]<"2024-01-01" and t["exit_date"]<"2024-01-01"],
       "out_of_sample_2024_plus":[t for t in trades if t["entry_date"]>="2024-01-01"],"all":trades}
-    return {k:summarize(v) for k,v in buckets.items()},trades,open_positions,len(calendar_dates)
+    boundary_crossing=[t for t in trades if t["entry_date"]<"2024-01-01" and
+                       ((t["entry_date"]<"2021-01-01" and t["exit_date"]>="2021-01-01") or
+                        ("2021-01-01"<=t["entry_date"]<"2024-01-01" and t["exit_date"]>="2024-01-01"))]
+    by_year={}
+    for t in trades: by_year.setdefault(t["entry_date"][:4],[]).append(t)
+    return {k:summarize(v) for k,v in buckets.items()},trades,open_positions,len(calendar_dates),len(boundary_crossing),{y:summarize(v) for y,v in sorted(by_year.items())}
 
 def main():
     p=argparse.ArgumentParser()
@@ -246,7 +267,7 @@ def main():
     if not factor_source.exists(): raise SystemExit(f"Missing adjustment factors: {factor_source}")
     con=load_bars(source,factor_source)
     try:
-        stats,trades,open_positions,calendar_sessions=run(con)
+        stats,trades,open_positions,calendar_sessions,boundary_crossing,by_year=run(con)
         counts=con.execute("SELECT COUNT(DISTINCT code),COUNT(*),MIN(d),MAX(d) FROM bars").fetchone()
         factor_coverage=con.execute("SELECT COUNT(*) FROM bars WHERE has_factor_record").fetchone()[0]
     finally: con.close()
@@ -260,17 +281,23 @@ def main():
         "contraction_sessions":10,"max_contraction_ratio":0.70,"min_activity_ratio":1.5,
         "activity_metric":"daily traded amount (BaoStock amount), not raw share volume",
         "breakout":"adjusted close above prior 20-session adjusted high","entry":"next trading session adjusted open",
-        "holding_sessions":10,"holding_clock":"exchange sessions; suspended dates count",
+        "holding_sessions":10,"holding_clock":"exchange sessions; suspended and locked-limit sessions count",
+        "limit_lock_heuristic":"one-price bar with absolute pctChg >=4.5%; conservative proxy, not exact historical regime",
         "stop_loss_pct":8,"cost_model_one_way_pct":0.15,
         "portfolio":"one position at a time; same-day candidates ranked by traded-amount ratio then breakout margin"},
       "metrics":stats,"open_positions_at_dataset_end":open_positions,
+      "boundary_crossing_trades_excluded_from_train_validation":boundary_crossing,
+      "by_entry_year":by_year,
+      "exit_reason_counts":{reason:sum(1 for t in trades if t["exit_reason"]==reason)
+                            for reason in sorted({t["exit_reason"] for t in trades})},
       "longest_holds":sorted(trades,key=lambda t:t.get("holding_calendar_days",0),reverse=True)[:20],
+      "trade_details":trades,
       "limitations":[
         "Adjusted OHLC uses BaoStock backAdjustFactor effective on or before each bar; factor-event continuity was empirically checked on 58,656 events.",
         "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
-        "Historical daily price limits and queue/limit execution are unavailable; fills are not guaranteed executable.",
+        "One-price bars with absolute pctChg >=4.5% are conservatively treated as limit-locked for entry/exit; this heuristic does not reconstruct historical board/ST limit rules or queue depth.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
-        "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable session after expiry. An unresolved position at dataset end blocks later entries.",
+        "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable, non-limit-down session after expiry. An unresolved position at dataset end blocks later entries.",
         "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
         "Beijing Stock Exchange history is not included.",
         "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
