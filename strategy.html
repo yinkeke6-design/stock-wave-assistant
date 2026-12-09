@@ -176,9 +176,9 @@ async function loadDiscovery(){
   $("discoveryState").textContent="报告生成："+(j.dataset.last_date||"日期未知")+"；覆盖 "+fmt(j.dataset.securities)+" 只证券、"+fmt(j.dataset.eligible_daily_rows)+" 条非ST正常交易日线；事件行 "+fmt(j.dataset.event_rows)+"。成本按单边0.15%代理；这是一轮发现筛选，不是实盘策略。";
   const os5=j.results?.oversold_reversal?.horizons?.["5"]?.non_overlapping_per_stock?.out_of_sample_2024_plus;
   if(os5){
-   const p2=os5.excluding_top_2_signal_dates?.profit_factor,p24=os5.excluding_2024?.profit_factor;
+   const p2=os5.excluding_top_2_signal_dates?.profit_factor,p5=os5.excluding_top_5_signal_dates?.profit_factor,p24=os5.excluding_2024?.profit_factor;
    const y26=os5.by_year?.["2026"];
-   $("researchConclusion").textContent="当前唯一值得继续深挖的候选是急跌反转：样本外 "+fmt(os5.events)+" 笔，原始PF "+fmt(os5.profit_factor)+"；剔除最强两个信号日后PF "+fmt(p2)+"，剔除2024整年后PF "+fmt(p24)+"。2026单年PF "+fmt(y26?.profit_factor)+"。它仍需市场宽度状态过滤、止损和有限持仓组合回测，尚未通过实盘验收。";
+   $("researchConclusion").textContent="当前唯一值得继续深挖的候选是急跌反转：样本外 "+fmt(os5.events)+" 笔，原始PF "+fmt(os5.profit_factor)+"；剔除最强两个信号日后PF "+fmt(p2)+"，剔除前五个集中日后PF "+fmt(p5)+"，剔除2024整年后PF "+fmt(p24)+"。2026单年PF "+fmt(y26?.profit_factor)+"。它仍需市场宽度状态过滤、止损和有限持仓组合回测，尚未通过实盘验收。";
   }
  }catch(e){
   $("discoveryState").textContent="独立发现报告暂不可读："+e.message;
