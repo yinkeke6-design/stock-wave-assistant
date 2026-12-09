@@ -106,19 +106,35 @@ def main():
                     warnings.append({"code": code, "stage": "universe",
                                      "warning": "smoke sample absent from BaoStock security master; skipped"})
 
-        with gzip.open(out / "daily.csv.gz", "wt", newline="", encoding="utf-8") as df, \
-             gzip.open(out / "adjust_factors.csv.gz", "wt", newline="", encoding="utf-8") as ff:
-            dw, fw = csv.writer(df), csv.writer(ff)
-            dw.writerow(DAILY_FIELDS)
-            factor_header = False
-            for stock_no, sec in enumerate(selected, 1):
-                code = sec["code"]
-                print(f"[STOCK] {stock_no}/{len(selected)} {code}", flush=True)
-                ipo, outdate = sec.get("ipoDate", ""), sec.get("outDate", "")
-                qstart = max(start, parse_date(ipo, "ipoDate")) if len(ipo) == 10 else start
-                qend = min(end, parse_date(outdate, "outDate")) if len(outdate) == 10 else end
-                if qstart > qend:
-                    continue
+        # Per-security durable checkpoints: a completed stock is written atomically
+        # before moving on, so a rerun can resume without re-querying successful stocks.
+        checkpoint_dir = out / "stock-checkpoints"
+        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        checkpoint_path = out / "checkpoint.json"
+        completed = set()
+        if checkpoint_path.exists():
+            try:
+                checkpoint_data = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+                completed = set(checkpoint_data.get("completed_codes", []))
+            except Exception as exc:
+                raise RuntimeError(f"invalid checkpoint.json: {exc}") from exc
+
+        for stock_no, sec in enumerate(selected, 1):
+            code = sec["code"]
+            safe_code = code.replace(".", "_")
+            stock_file = checkpoint_dir / f"{safe_code}.json"
+            if code in completed and stock_file.exists():
+                print(f"[STOCK RESUME] {stock_no}/{len(selected)} {code} already checkpointed", flush=True)
+                continue
+            # A checkpoint is trusted only when its payload can be parsed.
+            completed.discard(code)
+            print(f"[STOCK] {stock_no}/{len(selected)} {code}", flush=True)
+            ipo, outdate = sec.get("ipoDate", ""), sec.get("outDate", "")
+            qstart = max(start, parse_date(ipo, "ipoDate")) if len(ipo) == 10 else start
+            qend = min(end, parse_date(outdate, "outDate")) if len(outdate) == 10 else end
+            if qstart > qend:
+                payload = {"code": code, "daily_fields": DAILY_FIELDS, "daily_rows": [], "factor_fields": [], "factor_rows": []}
+            else:
                 attempted += 1
                 try:
                     fields, rows = query_retry(
@@ -129,32 +145,74 @@ def main():
                         f"daily history {code}")
                     if not set(DAILY_FIELDS).issubset(set(fields)):
                         raise RuntimeError(f"unexpected daily fields: {fields}")
-                    for row in rows:
-                        record = dict(zip(fields, row))
-                        dw.writerow([record.get(k, "") for k in DAILY_FIELDS])
-                        daily_count += 1
-                        d = record.get("date", "")
-                        if d:
-                            first_seen = min(first_seen, d) if first_seen else d
-                            last_seen = max(last_seen, d) if last_seen else d
-                    if rows:
-                        with_rows += 1
+                    factor_fields, factor_rows = [], []
                     if a.mode == "full":
-                        af, ar = query_retry(
+                        factor_fields, factor_rows = query_retry(
                             lambda c=code, lo=qstart.isoformat(), hi=qend.isoformat():
                                 bs.query_adjust_factor(c, start_date=lo, end_date=hi),
                             f"adjustment factors {code}")
-                        if ar:
-                            if not factor_header:
-                                fw.writerow(af)
-                                factor_header = True
-                            fw.writerows(ar)
-                            factor_count += len(ar)
-                    print(f"[STOCK OK] {code}; daily_rows={daily_count}; factors={factor_count}", flush=True)
-                    time.sleep(0.12)
+                    payload = {
+                        "code": code, "daily_fields": fields, "daily_rows": rows,
+                        "factor_fields": factor_fields, "factor_rows": factor_rows
+                    }
                 except Exception as exc:
                     print(f"[STOCK ERROR] {code}: {exc}", flush=True)
                     errors.append({"code": code, "stage": "history", "error": str(exc)})
+                    continue
+
+            tmp_stock_file = stock_file.with_suffix(".json.tmp")
+            tmp_stock_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            tmp_stock_file.replace(stock_file)
+            completed.add(code)
+            checkpoint_tmp = checkpoint_path.with_suffix(".json.tmp")
+            checkpoint_tmp.write_text(json.dumps({
+                "shard_index": a.shard_index,
+                "shard_count": a.shard_count,
+                "completed_codes": sorted(completed)
+            }, ensure_ascii=False, indent=2), encoding="utf-8")
+            checkpoint_tmp.replace(checkpoint_path)
+            print(f"[STOCK CHECKPOINTED] {code}; completed={len(completed)}/{len(selected)}", flush=True)
+            time.sleep(0.12)
+
+        # Rebuild final gzip files from durable per-stock payloads. A killed run
+        # cannot leave a truncated gzip artifact that looks like a valid result.
+        daily_count = factor_count = with_rows = 0
+        first_seen = last_seen = None
+        factor_header_written = False
+        with gzip.open(out / "daily.csv.gz", "wt", newline="", encoding="utf-8") as df, \
+             gzip.open(out / "adjust_factors.csv.gz", "wt", newline="", encoding="utf-8") as ff:
+            dw, fw = csv.writer(df), csv.writer(ff)
+            dw.writerow(DAILY_FIELDS)
+            for sec in selected:
+                code = sec["code"]
+                stock_file = checkpoint_dir / f"{code.replace('.', '_')}.json"
+                if not stock_file.exists():
+                    continue
+                payload = json.loads(stock_file.read_text(encoding="utf-8"))
+                rows = payload.get("daily_rows", [])
+                fields = payload.get("daily_fields", [])
+                for row in rows:
+                    record = dict(zip(fields, row))
+                    dw.writerow([record.get(k, "") for k in DAILY_FIELDS])
+                    daily_count += 1
+                    d = record.get("date", "")
+                    if d:
+                        first_seen = min(first_seen, d) if first_seen else d
+                        last_seen = max(last_seen, d) if last_seen else d
+                if rows:
+                    with_rows += 1
+                factor_rows = payload.get("factor_rows", [])
+                factor_fields = payload.get("factor_fields", [])
+                if factor_rows:
+                    if not factor_header_written:
+                        fw.writerow(factor_fields)
+                        factor_header_written = True
+                    fw.writerows(factor_rows)
+                    factor_count += len(factor_rows)
+
+        missing_checkpoints = sorted(set(x["code"] for x in selected) - completed)
+        if missing_checkpoints:
+            errors.extend({"code": code, "stage": "checkpoint", "error": "no completed checkpoint"} for code in missing_checkpoints)
 
         columns = sorted({k for x in universe for k in x})
         with open(out / "securities.csv", "w", newline="", encoding="utf-8-sig") as f:
