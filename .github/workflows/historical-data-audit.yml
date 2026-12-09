@@ -9,8 +9,6 @@ on:
     branches: [main]
     paths:
       - scripts/collect_baostock_history.py
-      - scripts/probe_bse_eastmoney.py
-      - .github/workflows/historical-data-audit.yml
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -19,7 +17,7 @@ on:
         description: "smoke = small connection test; full = sharded all-stock collection"
         required: true
         type: choice
-        options: [smoke, full]
+        options: [smoke, full, bse_only]
         default: smoke
       start_date:
         description: "Start date (YYYY-MM-DD)"
@@ -65,10 +63,10 @@ jobs:
           name: baostock-checkpoint-shard-${{ matrix.shard }}
           path: "baostock-output/shard-${{ matrix.shard }}"
       - name: Install BaoStock SDK
-        if: inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0
+        if: inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
         run: python -m pip install --upgrade pip baostock
       - name: Collect historical data
-        if: inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0
+        if: inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
         run: |
           if [[ "${{ inputs.mode == 'full' || github.event_name == 'push' }}" == "true" ]]; then
             timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index "${{ matrix.shard }}" --shard-count 20 --output "baostock-output/shard-${{ matrix.shard }}"
@@ -76,18 +74,18 @@ jobs:
             timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
       - name: Restore same-run BSE checkpoints
-        if: matrix.shard == 0 && github.event_name != 'pull_request'
+        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' || github.event_name == 'pull_request')
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: baostock-checkpoint-bse
           path: baostock-output/bse-checkpoints
       - name: Probe Beijing Stock Exchange coverage
-        if: matrix.shard == 0 && github.event_name != 'pull_request'
+        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' || github.event_name == 'pull_request')
         continue-on-error: true
         run: timeout 30m python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
       - name: Upload resumable BSE checkpoints
-        if: always() && matrix.shard == 0 && github.event_name != 'pull_request'
+        if: always() && matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' || github.event_name == 'pull_request')
         uses: actions/upload-artifact@v4
         with:
           name: baostock-checkpoint-bse
