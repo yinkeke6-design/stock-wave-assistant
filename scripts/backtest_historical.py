@@ -167,6 +167,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         candidates[strategy_id].append({"signal_date":cur[0],"code":code,
             "activity_ratio":activity_ratio,"breakout_pct":breakout_pct,
             "path":path,"unresolved":unresolved,
+            "market_breadth_5d":market_breadth.get(cur[0]),
             "last_stock_date":bars[-1][0].isoformat(),"last_stock_close":bars[-1][4],
             "security_status":security_meta.get("status"),
             "security_out_date":security_meta.get("outDate"),
@@ -309,6 +310,7 @@ def simulate_candidates(candidates):
                       "breakout_pct":round(float(s["breakout_pct"]),2),
                       "gross_return":exit_price/ep-1,"net_return":net,"daily_returns":daily_returns,
                       "exit_reason":reason,"delisted_proxy":True,
+                      "market_breadth_5d":s.get("market_breadth_5d"),
                       "holding_calendar_days":(exit_date-date.fromisoformat(entry["date"])).days})
                     delisted_proxy_count+=1
                     next_available=exit_date
@@ -344,7 +346,7 @@ def simulate_candidates(candidates):
           "exit_date":exit_day["date"],"code":s["code"],
           "activity_ratio":round(float(s["activity_ratio"]),2),"breakout_pct":round(float(s["breakout_pct"]),2),
           "gross_return":exit_price/ep-1,"net_return":net,"daily_returns":daily_returns,
-          "exit_reason":reason,
+          "exit_reason":reason,"market_breadth_5d":s.get("market_breadth_5d"),
           "holding_calendar_days":(date.fromisoformat(exit_day["date"])-date.fromisoformat(entry["date"])).days})
         next_available=date.fromisoformat(exit_day["date"])
     return trades,open_positions,unresolved_position,delisted_proxy_count
@@ -374,7 +376,13 @@ def analyze_trades(trades):
       "by_entry_year":{y:summarize(v) for y,v in sorted(by_year.items())},
       "exit_reason_counts":{reason:sum(1 for t in trades if t["exit_reason"]==reason)
                             for reason in sorted({t["exit_reason"] for t in trades})},
-      "trades":trades}
+      "trades":trades,
+      "market_breadth_regimes":{
+        "below_40pct":summarize([t for t in trades if t.get("market_breadth_5d") is not None and t["market_breadth_5d"]<0.40]),
+        "40_to_55pct":summarize([t for t in trades if t.get("market_breadth_5d") is not None and 0.40<=t["market_breadth_5d"]<0.55]),
+        "55pct_and_above":summarize([t for t in trades if t.get("market_breadth_5d") is not None and t["market_breadth_5d"]>=0.55]),
+        "missing":sum(1 for t in trades if t.get("market_breadth_5d") is None)
+      }}
 
 def run(con,security_meta=None):
     security_meta=security_meta or {}
@@ -435,6 +443,7 @@ def run(con,security_meta=None):
           "trade_count":len(trades),"open_positions_at_dataset_end":open_positions,
           "unresolved_position":unresolved_position,"delisted_proxy_count":delisted_proxy_count,
           "delisting_writeoff_sensitivity":analysis["delisting_writeoff_sensitivity"],
+          "market_breadth_regimes":analysis["market_breadth_regimes"],
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
