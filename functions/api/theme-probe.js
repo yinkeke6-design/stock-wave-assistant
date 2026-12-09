@@ -7,8 +7,7 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 async function html(url){
  const r=await fetch(url,{headers,signal:AbortSignal.timeout(12000),cf:{cacheTtl:0}});
  if(!r.ok)throw new Error("HTTP "+r.status);
- const bytes=await r.arrayBuffer();
- return new TextDecoder("gb18030").decode(bytes);
+ return new TextDecoder("gb18030").decode(await r.arrayBuffer());
 }
 function boardLinks(source){
  const out=new Map(),re=/<a[^>]+href=["'][^"']*\/gn\/detail\/code\/(\d+)\/?["'][^>]*>([\s\S]*?)<\/a>/gi;let m;
@@ -30,24 +29,27 @@ function members(source){
  return [...out.values()];
 }
 export async function onRequestGet(){
- const base="https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/";
  const results={};
  try{
-  const first=await html(base+"1/ajax/1/");
+  const first=await html("https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/1/ajax/1/");
   const boards=boardLinks(first);
   const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
-  const pageLinks=[...first.matchAll(/\/page\/(\d+)\/ajax\/1\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
-  results.index={ok:true,htmlBytes:first.length,parsedBoards:boards.length,pageInfo:pageInfo.replace(/<[^>]*>/g," ").trim(),maxLinkedPage:Math.max(1,...pageLinks),sample:boards.slice(0,12)};
+  results.index={ok:true,htmlBytes:first.length,parsedBoards:boards.length,pageInfo:pageInfo.replace(/<[^>]*>/g," ").trim(),sample:boards.slice(0,12)};
   const samples=[];
-  for(const board of boards.slice(0,5)){
+  for(const board of boards.slice(0,3)){
+   const sample={board};
    try{
-    const url="https://q.10jqka.com.cn/gn/detail/field/199112/order/desc/page/1/ajax/1/code/"+board.code;
-    const source=await html(url);
+    const source=await html("https://q.10jqka.com.cn/gn/detail/code/"+board.code+"/");
     const rows=members(source);
-    const links=[...source.matchAll(/\/page\/(\d+)\/ajax\/1\/code\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
     const info=(source.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
-    samples.push({board,htmlBytes:source.length,parsedMembers:rows.length,pageInfo:info.replace(/<[^>]*>/g," ").trim(),maxLinkedPage:Math.max(1,...links),sample:rows.slice(0,3)});
-   }catch(e){samples.push({board,error:e.message})}
+    const links=[...source.matchAll(/\/page\/(\d+)\/ajax\/1\/code\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
+    sample.detail={htmlBytes:source.length,parsedMembers:rows.length,pageInfo:info.replace(/<[^>]*>/g," ").trim(),maxLinkedPage:Math.max(1,...links),sample:rows.slice(0,3)};
+   }catch(e){sample.detailError=e.message}
+   try{
+    const source=await html("https://q.10jqka.com.cn/gn/detail/field/199112/order/desc/page/1/ajax/1/code/"+board.code);
+    sample.ajax={htmlBytes:source.length,parsedMembers:members(source).length,challenge:source.includes("chameleon")};
+   }catch(e){sample.ajaxError=e.message}
+   samples.push(sample);
   }
   results.memberSamples=samples;
   return json({ok:true,results});
