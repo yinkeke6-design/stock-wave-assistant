@@ -9,7 +9,6 @@ on:
     branches: [main]
     paths:
       - scripts/collect_baostock_history.py
-      - .github/workflows/historical-data-audit.yml
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +17,7 @@ on:
         description: "smoke = small connection test; full = sharded all-stock collection"
         required: true
         type: choice
-        options: [smoke, full]
+        options: [smoke, full, bse_only]
         default: smoke
       start_date:
         description: "Start date (YYYY-MM-DD)"
@@ -56,26 +55,60 @@ jobs:
         run: |
           python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py
           python scripts/test_merge_baostock_shards.py
+      - name: Restore same-run shard checkpoint
+        if: inputs.mode == 'full' || github.event_name == 'push'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: baostock-checkpoint-shard-${{ matrix.shard }}
+          path: "baostock-output/shard-${{ matrix.shard }}"
       - name: Install BaoStock SDK
-        if: inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0
+        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
         run: python -m pip install --upgrade pip baostock
       - name: Collect historical data
-        if: inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0
+        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
         run: |
           if [[ "${{ inputs.mode == 'full' || github.event_name == 'push' }}" == "true" ]]; then
             timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index "${{ matrix.shard }}" --shard-count 20 --output "baostock-output/shard-${{ matrix.shard }}"
           else
             timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
-      - name: Probe Beijing Stock Exchange coverage
-        if: matrix.shard == 0
+      - name: Restore same-run BSE checkpoints
+        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' || github.event_name == 'pull_request')
+        uses: actions/download-artifact@v4
         continue-on-error: true
-        run: python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
+        with:
+          name: baostock-checkpoint-bse
+          path: baostock-output/bse-checkpoints
+      - name: Probe Beijing Stock Exchange coverage
+        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' || github.event_name == 'pull_request')
+        continue-on-error: true
+        run: timeout 30m python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
+      - name: Upload resumable BSE checkpoints
+        if: always() && matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' || github.event_name == 'pull_request')
+        uses: actions/upload-artifact@v4
+        with:
+          name: baostock-checkpoint-bse
+          path: baostock-output/bse-checkpoints/
+          if-no-files-found: ignore
+          retention-days: 90
+          overwrite: true
+      - name: Upload resumable shard checkpoint
+        if: always() && (inputs.mode == 'full' || github.event_name == 'push')
+        uses: actions/upload-artifact@v4
+        with:
+          name: baostock-checkpoint-shard-${{ matrix.shard }}
+          path: |
+            baostock-output/shard-${{ matrix.shard }}/checkpoint.json
+            baostock-output/shard-${{ matrix.shard }}/stock-checkpoints/
+          if-no-files-found: ignore
+          retention-days: 90
+          overwrite: true
       - name: Upload audit data
         if: always() && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
         uses: actions/upload-artifact@v4
         with:
-          name: baostock-audit-shard-${{ matrix.shard }}
+          name: baostock-audit-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: baostock-output/
           if-no-files-found: warn
           retention-days: 90
@@ -93,7 +126,7 @@ jobs:
       - name: Download all collection shards
         uses: actions/download-artifact@v4
         with:
-          pattern: baostock-audit-shard-*
+          pattern: baostock-audit-shard-*-attempt-${{ github.run_attempt }}
           path: artifact-input
           merge-multiple: false
       - name: Merge and validate shards
@@ -107,10 +140,10 @@ jobs:
           retention-days: 90
           compression-level: 0
 
-
+  
   notify:
     name: WeChat notification
-    if: always()
+    if: always() && github.event_name != 'pull_request'
     needs: [collect, assemble]
     runs-on: ubuntu-latest
     steps:
@@ -120,21 +153,33 @@ jobs:
           COLLECT_RESULT: ${{ needs.collect.result }}
           ASSEMBLE_RESULT: ${{ needs.assemble.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RUN_MODE: ${{ inputs.mode || 'push/full' }}
+          RUN_MODE: ${{ inputs.mode || github.event_name }}
         run: |
           if [ -z "$SERVERCHAN_SENDKEY" ]; then
             echo "::warning::SERVERCHAN_SENDKEY is not configured; skip WeChat notification."
             exit 0
           fi
-          if [ "$COLLECT_RESULT" = "success" ] && { [ "$ASSEMBLE_RESULT" = "success" ] || [ "$ASSEMBLE_RESULT" = "skipped" ]; }; then
-            TITLE="龙行天下：历史数据任务完成"
+
+          if [ "$COLLECT_RESULT" = "success" ] && [ "$ASSEMBLE_RESULT" = "success" ]; then
+            TITLE="龙行天下：历史数据采集与组装完成"
+          elif [ "$COLLECT_RESULT" = "success" ] && [ "$ASSEMBLE_RESULT" = "skipped" ]; then
+            case "$RUN_MODE" in
+              bse_only) TITLE="龙行天下：北交所补采任务已结束，请核对结果" ;;
+              smoke) TITLE="龙行天下：接口冒烟测试完成（非全量数据）" ;;
+              *) TITLE="龙行天下：任务结束，但未生成全量数据集" ;;
+            esac
           else
             TITLE="龙行天下：历史数据任务异常"
           fi
+
           BODY="模式：$RUN_MODE
-          采集分片：$COLLECT_RESULT
+          采集任务：$COLLECT_RESULT
           数据组装：$ASSEMBLE_RESULT
-          运行记录：$RUN_URL"
+          项目首页：https://stock-wave-assistant.pages.dev/
+          本次运行记录：$RUN_URL
+
+          说明：只有“数据组装=success”才代表全量数据集已生成；北交所补采结果请打开运行记录核对。"
+
           curl --fail-with-body --silent --show-error \
             -X POST "https://sctapi.ftqq.com/$SERVERCHAN_SENDKEY.send" \
             --data-urlencode "title=$TITLE" \
