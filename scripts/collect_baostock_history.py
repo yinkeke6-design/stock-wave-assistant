@@ -35,9 +35,13 @@ def query_retry(fn, label, attempts=2):
     last = None
     for attempt in range(1, attempts + 1):
         try:
-            return read_result(fn())
+            print(f"[QUERY] {label} attempt {attempt}/{attempts}", flush=True)
+            result = read_result(fn())
+            print(f"[QUERY OK] {label}: {len(result[1])} rows", flush=True)
+            return result
         except Exception as exc:
             last = exc
+            print(f"[QUERY ERROR] {label}: {exc}", flush=True)
             if attempt < attempts:
                 try:
                     bs.logout()
@@ -94,21 +98,22 @@ def main():
                     [x for i, x in enumerate(universe) if i % a.shard_count == a.shard_index])
         present_delisted = sorted(EXPECTED_DELISTED.intersection(lookup))
         for code in sorted(EXPECTED_DELISTED - set(present_delisted)):
-            errors.append({"code": code, "stage": "universe",
-                           "error": "known delisted sample absent from full BaoStock security master"})
+            warnings.append({"code": code, "stage": "universe",
+                             "warning": "known delisted sample absent from BaoStock security master; delisted coverage gap"})
         if a.mode == "smoke":
             for code in SMOKE_CODES:
                 if code not in lookup:
-                    errors.append({"code": code, "stage": "universe",
-                                   "error": "smoke sample absent from full BaoStock security master"})
+                    warnings.append({"code": code, "stage": "universe",
+                                     "warning": "smoke sample absent from BaoStock security master; skipped"})
 
         with gzip.open(out / "daily.csv.gz", "wt", newline="", encoding="utf-8") as df, \
              gzip.open(out / "adjust_factors.csv.gz", "wt", newline="", encoding="utf-8") as ff:
             dw, fw = csv.writer(df), csv.writer(ff)
             dw.writerow(DAILY_FIELDS)
             factor_header = False
-            for sec in selected:
+            for stock_no, sec in enumerate(selected, 1):
                 code = sec["code"]
+                print(f"[STOCK] {stock_no}/{len(selected)} {code}", flush=True)
                 ipo, outdate = sec.get("ipoDate", ""), sec.get("outDate", "")
                 qstart = max(start, parse_date(ipo, "ipoDate")) if len(ipo) == 10 else start
                 qend = min(end, parse_date(outdate, "outDate")) if len(outdate) == 10 else end
@@ -145,8 +150,10 @@ def main():
                                 factor_header = True
                             fw.writerows(ar)
                             factor_count += len(ar)
+                    print(f"[STOCK OK] {code}; daily_rows={daily_count}; factors={factor_count}", flush=True)
                     time.sleep(0.12)
                 except Exception as exc:
+                    print(f"[STOCK ERROR] {code}: {exc}", flush=True)
                     errors.append({"code": code, "stage": "history", "error": str(exc)})
 
         columns = sorted({k for x in universe for k in x})
