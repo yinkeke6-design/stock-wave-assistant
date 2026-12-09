@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7ead0"><title>历史规律与策略回测 · A股波段助手</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+.research-nav{display:flex;justify-content:space-between;align-items:center;margin:2px 0 14px;font-size:11px}.research-nav a{color:#8b3024;text-decoration:none;font-weight:700}
+.research-hero{background:linear-gradient(135deg,#243b53,#496b83);color:#fff;padding:22px 17px;border-radius:4px}.research-hero h1{font-family:serif;font-size:25px;margin:5px 0 8px}.research-hero p{font-size:11px;line-height:1.8;color:#e6edf2;margin:0}.research-tag{font-size:10px;letter-spacing:2px;color:#f2d79b}
+.research-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.research-stat{padding:12px;border:1px solid #d8cba8;background:#fffdf5}.research-stat small{display:block;color:#8d806e;font-size:10px}.research-stat b{display:block;color:#7e3026;font-size:17px;margin-top:5px}.strategy-card{border:1px solid #d8cba8;background:#fffdf7;padding:12px;margin:9px 0;border-radius:3px}.strategy-card h3{font-size:14px;color:#842b23;margin:0 0 7px}.strategy-card p,.strategy-card li{font-size:11px;line-height:1.8;color:#5f5548}.strategy-card ul{padding-left:18px;margin:5px 0}.status-pill{display:inline-block;padding:3px 7px;background:#f4ead4;color:#80602c;font-size:9px;border-radius:12px}.research-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.research-actions button{background:#8c3026;color:white;border-color:#8c3026}.research-actions button.secondary{background:#fff;color:#8c3026}.metric-table{width:100%;border-collapse:collapse;font-size:10px;min-width:480px}.metric-table th,.metric-table td{border:1px solid #e0d5b9;padding:8px;text-align:left}.metric-table th{background:#f7edcf;color:#75412b}.metric-table td{background:#fffdf4}.candidate{border-bottom:1px solid #e6ddc8;padding:9px 2px;font-size:11px;line-height:1.7}.candidate b{color:#842b23}.candidate small{display:block;color:#8b806f}.research-warning{padding:11px;border:1px dashed #c8a96a;background:#fff9e8;color:#7c6540;font-size:10px;line-height:1.8}
+@media(min-width:650px){.research-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="brand"><span class="brand-mark">研</span><div><b>龙行天下</b><small>A股波段助手 · 独立研究</small></div></div><div class="top-date">策略研究</div></header>
+<main>
+<div class="research-nav"><a href="/">← 返回每日热点专刊</a><span>独立栏目 / 研究实验室</span></div>
+<section class="research-hero"><div class="research-tag">HISTORICAL PATTERNS · STRATEGY LAB</div><h1>历史规律与策略回测</h1><p>从全市场历史数据中验证可重复的交易规律。先建立规则，再做样本内、样本外检验；只有经验证的策略才进入实盘观察。这里不以故事代替统计，也不预填收益率。</p></section>
+<div class="research-grid">
+<div class="research-stat"><small>历史数据集</small><b id="datasetState">待验收</b></div>
+<div class="research-stat"><small>覆盖证券</small><b id="securityCount">未核实</b></div>
+<div class="research-stat"><small>回测策略</small><b>4 类待验证</b></div>
+<div class="research-stat"><small>研究状态</small><b id="researchState">框架已建立</b></div>
+</div>
+<section class="chapter"><div class="chapter-title"><i>一</i><div><h2>策略研究矩阵</h2><p>同一数据口径、同一成本假设、同一出入场约束下横向比较</p></div></div>
+<div class="strategy-card"><h3>01 · 箱体收敛后放量突破 <span class="status-pill">核心待验证</span></h3><p>寻找波动逐步收敛、价格靠近箱体上沿的个股，收盘有效突破并伴随成交量扩张后，按次日可成交价格模拟入场。</p><ul><li>箱体宽度、整理天数、振幅收敛比例可参数化</li><li>突破幅度、量比、趋势过滤分别做敏感性测试</li><li>跌停无法卖出、跳空高开和滑点纳入执行模拟</li></ul></div>
+<div class="strategy-card"><h3>02 · 强势股缩量回踩</h3><p>先确认板块与个股相对强度，再观察突破后回踩关键位、成交量收缩及重新转强的组合条件。</p><ul><li>区分有效回踩、破位和弱势反抽</li><li>测试不同回踩深度、等待天数与止损规则</li></ul></div>
+<div class="strategy-card"><h3>03 · 热点板块扩散中的前排股</h3><p>按点时可得的板块强度、涨停扩散、成交额与个股相对强度建立每日候选，避免使用事后概念标签。</p><ul><li>行业与概念映射按当时有效版本处理</li><li>比较板块首日、持续日及退潮阶段表现</li></ul></div>
+<div class="strategy-card"><h3>04 · 涨停后整理再启动</h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入涨跌停价与 T+1 交易限制</li></ul></div>
+</section>
+<section class="chapter"><div class="chapter-title"><i>二</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>策略</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费收益</th><th>最大回撤</th><th>样本外</th></tr></thead><tbody id="metricsRows"><tr><td colspan="7">历史数据集尚未通过完整性验收，暂不展示回测成绩。</td></tr></tbody></table></div>
+<div class="research-warning">回测验收标准：计入佣金、印花税、过户费及滑点；遵守 A 股 T+1、涨跌停与停牌成交限制；纳入 ST、退市股票和历史交易规则变化；按时间切分训练/验证/样本外区间，防止未来函数、幸存者偏差和过拟合。</div>
+</section>
+<section class="chapter"><div class="chapter-title"><i>三</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
+<div id="datasetDetails" class="notice">正在核对历史数据任务状态。当前页面不会把部分分片标记为全量完成。</div>
+<div class="research-actions"><button id="refreshData" type="button">刷新数据状态</button><button id="scanNow" class="secondary" type="button">运行今日形态初筛</button></div>
+<div class="source-line" id="dataStatus">历史数据状态尚未读取。</div>
+</section>
+<section class="chapter"><div class="chapter-title"><i>四</i><div><h2>今日形态候选观察</h2><p>调用现有行情初筛作为观察名单，不代表历史策略已验证</p></div></div>
+<div id="candidateList" class="notice">点击“运行今日形态初筛”获取候选；无合格标的不凑数。</div>
+<div class="source-line">候选扫描目前是行情板块成分股的第一层筛选，并非全市场完整扫描，也不是买入建议。</div>
+</section>
+<section class="chapter"><div class="chapter-title"><i>五</i><div><h2>研究结论与版本记录</h2><p>保留每次参数、数据版本和验证区间，避免只展示成功结果</p></div></div>
+<div class="strategy-card"><h3>当前结论</h3><p>尚无通过完整历史数据与样本外检验的策略结论。现阶段只建立研究框架，不宣布任何策略胜率或收益优势。</p></div>
+<div class="strategy-card"><h3>下一步验收顺序</h3><ul><li>20 个历史数据分片完整汇总，核对证券、日期、字段和缺失率</li><li>补齐北交所及退市证券历史覆盖说明，明确不可用区间</li><li>构建无未来函数的点时信号与可成交模拟</li><li>四类策略统一回测、成本压力测试与滚动样本外验证</li><li>仅将稳定策略转为每日观察规则</li></ul></div>
+</section>
+<div class="method"><b>重要说明</b><p>本栏目用于研究和筛选，不自动下单。回测不代表未来收益。若数据源缺失、分片不完整或历史制度无法还原，将明确披露限制，不用模拟数据补齐。</p></div>
+</main><footer>龙行天下 · 历史规律与策略回测 | 研究工具，不自动交易</footer>
+<script>
+const $=id=>document.getElementById(id);
+async function refreshStatus(){
+ $("datasetDetails").textContent="正在检查数据集状态…";
+ try{
+  const s=await fetch("/api/status",{cache:"no-store"});const j=await s.json();
+  $("researchState").textContent="页面已就绪";
+  $("datasetDetails").textContent="网站运行环境可访问。历史分片完整性需以 GitHub Actions 的 20 片采集及合并清单为准；此页面不会将接口连通误判为数据集完成。";
+  $("dataStatus").textContent="部署分支："+(j.branch||"未提供")+"；部署提交："+(j.commit||"未提供")+"。历史数据集状态独立验收。";
+ }catch(e){$("datasetDetails").textContent="状态接口暂不可用："+e.message;$("dataStatus").textContent="未能读取部署状态。"}
+}
+async function scan(){
+ $("candidateList").textContent="正在读取行情并筛选…";$("scanNow").disabled=true;
+ try{const r=await fetch("/api/scan",{cache:"no-store"});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"扫描失败");
+ const items=j.items||[];$("candidateList").innerHTML=items.length?items.map(x=>'<div class="candidate"><b>'+x.name+'（'+x.code+'）</b> · '+x.stage+' · '+x.score+'分<br>箱体 '+x.boxLow+'—'+x.boxHigh+'，宽度 '+x.boxWidth+'%；近5/20日量比 '+x.volumeRatio+'；振幅收敛比 '+x.contraction+'<small>'+x.date+' · '+x.reason+'</small></div>').join(""):'本次扫描无符合条件候选，不凑数。';
+ $("dataStatus").textContent="扫描日期："+j.date+"；板块："+(j.boards||[]).length+"；扫描成分股："+j.scanned+"；候选："+j.qualified+"。"+(j.note||"");
+ }catch(e){$("candidateList").textContent="形态初筛暂不可用："+e.message}
+ finally{$("scanNow").disabled=false}
+}
+$("refreshData").addEventListener("click",refreshStatus);$("scanNow").addEventListener("click",scan);refreshStatus();
+</script>
+</body></html>
