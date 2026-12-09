@@ -118,8 +118,9 @@ def process_security(code, bars, calendar_dates, calendar_pos):
         entry_date=bars[trading[j]][0]
         start=calendar_pos.get(entry_date)
         if start is None or start+9>=len(calendar_dates): continue
+        market_days=calendar_dates[start:start+10]
         path=[]
-        for d in calendar_dates[start:start+10]:
+        for d in market_days:
             b=by_date.get(d)
             tradable=bool(b and str(b[7]).strip()=='1' and
                           all(v is not None and v>0 for v in b[1:5]))
