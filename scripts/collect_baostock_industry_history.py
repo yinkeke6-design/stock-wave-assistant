@@ -20,6 +20,11 @@ def month_end_dates_from_calendar(fields,rows,start_date="2006-12-01"):
             if day>last.get(month,""): last[month]=day
     return [last[k] for k in sorted(last)]
 
+def shard_dates(dates,shard_index=0,shard_count=1):
+    if shard_count<1 or shard_index<0 or shard_index>=shard_count:
+        raise ValueError("Invalid shard index/count")
+    return [day for idx,day in enumerate(dates) if idx%shard_count==shard_index]
+
 def read_result(rs):
     if rs.error_code!="0": raise RuntimeError(f"{rs.error_code}: {rs.error_msg}")
     fields=list(rs.fields); rows=[]
@@ -53,9 +58,7 @@ def collect(output_csv,summary_path,start_date="2006-12-01",shard_index=0,shard_
         calendar_fields,calendar_rows=read_result(bs.query_trade_dates(start_date=start_date,
             end_date=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=8)).date().isoformat()))
         all_dates=month_end_dates_from_calendar(calendar_fields,calendar_rows,start_date)
-        if shard_count<1 or shard_index<0 or shard_index>=shard_count:
-            raise ValueError("Invalid shard index/count")
-        dates=[day for idx,day in enumerate(all_dates) if idx%shard_count==shard_index]
+        dates=shard_dates(all_dates,shard_index,shard_count)
     except Exception:
         try: bs.logout()
         except Exception: pass
