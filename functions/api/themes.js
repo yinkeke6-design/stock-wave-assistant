@@ -2,7 +2,7 @@ const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebK
 const boardHosts=["https://79.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2delay.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const memberHosts=["https://29.push2.eastmoney.com/api/qt/clist/get","https://17.push2.eastmoney.com/api/qt/clist/get","https://push2.eastmoney.com/api/qt/clist/get"];
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
-let boardsCache=null,boardsCacheAt=0,boardsPromise=null,thsBoardsCache=null,thsBoardsCacheAt=0,thsBoardsPromise=null;
+let boardsCache=null,boardsCacheAt=0,thsBoardsCache=null,thsBoardsCacheAt=0;
 async function fetchJson(url){const r=await fetch(url,{headers,signal:AbortSignal.timeout(6000),cf:{cacheTtl:0}});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
 async function fetchThsText(url){
  const r=await fetch(url,{headers:{...headers,"Referer":"https://q.10jqka.com.cn/","Accept":"text/html,application/xhtml+xml,*/*"},signal:AbortSignal.timeout(9000),cf:{cacheTtl:0}});
@@ -17,16 +17,16 @@ function thsBoardLinks(html){
  return [...out.values()];
 }
 async function getThsBoards(){
+ // Cache resolved data only. Never share an in-flight Promise across Cloudflare
+ // Pages requests: an isolate may outlive the request that created that Promise.
  if(thsBoardsCache&&Date.now()-thsBoardsCacheAt<30*60*1000)return thsBoardsCache;
- if(thsBoardsPromise)return thsBoardsPromise;
- thsBoardsPromise=(async()=>{
  const errors=[];
  const base="https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/";
  try{
   const first=await fetchThsText(base+"1/ajax/1/");
-  const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
-  const nums=pageInfo.match(/(\d+)\s*\/\s*(\d+)/);
-  const linkedPages=[...first.matchAll(/\/page\/(\d+)\/ajax\/1\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
+  const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\\s\\S]*?)<\\/span>/i)||[])[1]||"";
+  const nums=pageInfo.match(/(\\d+)\\s*\\/\\s*(\\d+)/);
+  const linkedPages=[...first.matchAll(/\\/page\\/(\\d+)\\/ajax\\/1\\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
   const pageCount=Math.min(30,Math.max(1,nums?Number(nums[2])||1:1,...linkedPages));
   let boards=thsBoardLinks(first);
   for(let page=2;page<=pageCount;page++){
@@ -43,8 +43,6 @@ async function getThsBoards(){
   errors.push("备用详情页未解析到板块");
  }catch(e){errors.push(e.message)}
  throw new Error("同花顺概念板块列表备用源失败："+errors.join("；"));
- })();
- try{return await thsBoardsPromise}finally{thsBoardsPromise=null}
 }
 function parseThsMembers(html){
  const out=new Map(),rowRe=/<tr[^>]*>([\s\S]*?)<\/tr>/gi;let row;
@@ -76,42 +74,39 @@ async function getThsMembers(board){
 }
 
 async function getBoards(){
+ // Share only completed cache values. In-flight promises are request-scoped.
  if(boardsCache&&Date.now()-boardsCacheAt<10*60*1000)return boardsCache;
- if(boardsPromise)return boardsPromise;
- boardsPromise=(async()=>{
-  const pageSize=100;
-  const baseParams=new URLSearchParams({pn:"1",pz:String(pageSize),po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
-  const errors=[];
-  for(const host of boardHosts){
-   try{
-    const first=await fetchJson(host+"?"+baseParams);
-    const firstRows=first?.data?.diff;
-    if(!Array.isArray(firstRows)||!firstRows.length)throw new Error("第一页返回空列表或结构异常");
-    const total=Number(first?.data?.total)||firstRows.length;
-    if(!Number.isFinite(total)||total<firstRows.length||total>2000)throw new Error("板块总数异常："+String(first?.data?.total));
-    const pageCount=Math.ceil(total/pageSize);
-    const rest=await Promise.all(Array.from({length:Math.max(0,pageCount-1)},async(_,i)=>{
-     const p=new URLSearchParams(baseParams);p.set("pn",String(i+2));
-     return await fetchJson(host+"?"+p);
-    }));
-    let rows=firstRows.slice();
-    for(let i=0;i<rest.length;i++){
-     const pageRows=rest[i]?.data?.diff;
-     if(!Array.isArray(pageRows))throw new Error("第"+(i+2)+"页返回结构异常");
-     rows.push(...pageRows);
-    }
-    const unique=new Map();
-    for(const x of rows){const code=String(x?.f12||"");if(code&&!unique.has(code))unique.set(code,x)}
-    if(unique.size<total)throw new Error("概念板块分页不完整："+unique.size+"/"+total);
-    const list=[...unique.values()].map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);
-    if(list.length<total)throw new Error("有效概念板块记录不完整："+list.length+"/"+total);
-    boardsCache=list;boardsCacheAt=Date.now();return list;
-   }catch(e){errors.push(host+" "+(e?.message||"请求失败"))}
-  }
-  try{const thsBoards=await getThsBoards();if(thsBoards.length>=30){boardsCache=thsBoards;boardsCacheAt=Date.now();return thsBoards}}catch(e){errors.push(e.message)}
-  throw new Error("概念板块列表获取失败；东方财富与同花顺备用源均未成功："+errors.join("；"));
- })();
- try{return await boardsPromise}finally{boardsPromise=null}
+ const pageSize=100;
+ const baseParams=new URLSearchParams({pn:"1",pz:String(pageSize),po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
+ const errors=[];
+ for(const host of boardHosts){
+  try{
+   const first=await fetchJson(host+"?"+baseParams);
+   const firstRows=first?.data?.diff;
+   if(!Array.isArray(firstRows)||!firstRows.length)throw new Error("第一页返回空列表或结构异常");
+   const total=Number(first?.data?.total)||firstRows.length;
+   if(!Number.isFinite(total)||total<firstRows.length||total>2000)throw new Error("板块总数异常："+String(first?.data?.total));
+   const pageCount=Math.ceil(total/pageSize);
+   const rest=await Promise.all(Array.from({length:Math.max(0,pageCount-1)},async(_,i)=>{
+    const p=new URLSearchParams(baseParams);p.set("pn",String(i+2));
+    return await fetchJson(host+"?"+p);
+   }));
+   let rows=firstRows.slice();
+   for(let i=0;i<rest.length;i++){
+    const pageRows=rest[i]?.data?.diff;
+    if(!Array.isArray(pageRows))throw new Error("第"+(i+2)+"页返回结构异常");
+    rows.push(...pageRows);
+   }
+   const unique=new Map();
+   for(const x of rows){const code=String(x?.f12||"");if(code&&!unique.has(code))unique.set(code,x)}
+   if(unique.size<total)throw new Error("概念板块分页不完整："+unique.size+"/"+total);
+   const list=[...unique.values()].map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||"")})).filter(x=>x.code&&x.name);
+   if(list.length<total)throw new Error("有效概念板块记录不完整："+list.length+"/"+total);
+   boardsCache=list;boardsCacheAt=Date.now();return list;
+  }catch(e){errors.push(host+" "+(e?.message||"请求失败"))}
+ }
+ try{const thsBoards=await getThsBoards();if(thsBoards.length>=30){boardsCache=thsBoards;boardsCacheAt=Date.now();return thsBoards}}catch(e){errors.push(e.message)}
+ throw new Error("概念板块列表获取失败；东方财富与同花顺备用源均未成功："+errors.join("；"));
 }
 function normalizeBoardName(value){return String(value||"").replace(/[概念板块指数]/g,"").replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g,"").toLowerCase()}
 async function getMembers(board){
