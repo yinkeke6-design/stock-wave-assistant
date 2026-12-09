@@ -210,6 +210,7 @@ jobs:
             print(json.dumps({"concept":name,"id":cid,"status":r.status_code,"bytes":len(r.content),"title":soup.title.get_text(" ",strip=True) if soup.title else "","tables":tables[:5],"text_head":soup.get_text(" ",strip=True)[:700]},ensure_ascii=False))
           PY
       - name: Recheck representative categories using correct constituent table
+        if: always()
         run: |
           python - <<'PY'
           import requests, json, re, sys
