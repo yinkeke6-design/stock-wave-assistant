@@ -1,0 +1,50 @@
+name: Themes preview smoke test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "functions/api/themes.js"
+      - ".github/workflows/themes-preview-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preview-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Wait for Cloudflare Pages preview
+        shell: bash
+        run: |
+          URL="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev/api/themes?offset=0&limit=1&codes=000001,600000"
+          for i in $(seq 1 24); do
+            code=$(curl -L -sS --max-time 20 -o /tmp/themes.json -w "%{http_code}" "$URL" || true)
+            if [ "$code" = "200" ] && node -e 'const j=require("/tmp/themes.json");process.exit(j && j.ok===true && Number(j.processed)>0 ? 0 : 1)'; then
+              echo "Preview endpoint is responding with valid JSON."
+              break
+            fi
+            echo "Preview not ready or upstream not healthy yet (attempt $i/24, HTTP $code)."
+            sleep 20
+          done
+          test -s /tmp/themes.json
+          node -e 'const j=require("/tmp/themes.json"); if(!j || j.ok!==true || !(Number(j.processed)>0)) { console.error(j); process.exit(1) } console.log(JSON.stringify({ok:j.ok,totalBoards:j.totalBoards,processed:j.processed,failedBoards:j.failedBoards,incompleteBoards:j.incompleteBoards,themes:j.themes?.length},null,2))'
+      - name: Verify concurrent requests do not fail
+        shell: bash
+        run: |
+          export URL="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev/api/themes?offset=0&limit=1&codes=000001,600000"
+          node <<'NODE'
+          const url = process.env.URL;
+          const results = await Promise.all(Array.from({length: 6}, async (_, i) => {
+            const response = await fetch(url + "&parallel_probe=" + i + "_" + Date.now(), {
+              headers: { "accept": "application/json", "cache-control": "no-cache" },
+              signal: AbortSignal.timeout(60000)
+            });
+            const body = await response.json();
+            return { status: response.status, ok: body?.ok, processed: body?.processed, failedBoards: body?.failedBoards, error: body?.error };
+          }));
+          console.log(JSON.stringify(results, null, 2));
+          const bad = results.filter(x => x.status !== 200 || x.ok !== true || !(Number(x.processed) > 0) || Number(x.failedBoards) > 0);
+          if (bad.length) process.exit(1);
+          NODE
