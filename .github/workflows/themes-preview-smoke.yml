@@ -36,7 +36,7 @@ jobs:
           code=$(curl -L -sS --max-time 45 -o /tmp/limitup.json -w "%{http_code}" "$BASE/api/limitup" || true)
           test "$code" = "200"
           node -e 'const j=require("/tmp/limitup.json"); if(!j?.ok || !Array.isArray(j.items) || !j.items.length) { console.error(j); process.exit(1) } console.log("Trading date:",j.date,"limit-up stocks:",j.items.length)'
-          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\\d{6}$/.test(x)))].join(","))')
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           test -n "$CODES"
           code=$(curl -G -L -sS --max-time 120 -o /tmp/themes.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=0" --data-urlencode "limit=15" --data-urlencode "codes=$CODES" || true)
           test "$code" = "200"
@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           export BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\\d{6}$/.test(x)))].join(","))')
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           export CODES
           node <<'NODE'
           (async () => {
