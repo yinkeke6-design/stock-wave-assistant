@@ -83,7 +83,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: baostock-checkpoint-shard-${{ matrix.shard }}
-          path: "baostock-output/shard-${{ matrix.shard }}/stock-checkpoints/"
+          path: |
+            baostock-output/shard-${{ matrix.shard }}/checkpoint.json
+            baostock-output/shard-${{ matrix.shard }}/stock-checkpoints/
           if-no-files-found: ignore
           retention-days: 90
           overwrite: true
