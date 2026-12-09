@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Audit BaoStock adjustment-factor direction/timing against ex-date preclose continuity.
+
+This is diagnostic only: it does not modify prices or backtest results.
+"""
+from __future__ import annotations
+import argparse, json, math
+from datetime import datetime, timezone
+from pathlib import Path
+
+def quantile(values, q):
+    if not values:
+        return None
+    xs=sorted(values)
+    i=(len(xs)-1)*q
+    lo=int(i); hi=min(lo+1,len(xs)-1); w=i-lo
+    return xs[lo]*(1-w)+xs[hi]*w
+
+def stats(values):
+    if not values:
+        return {"n":0,"median_abs_pct":None,"p90_abs_pct":None,"p95_abs_pct":None,
+                "within_1pct":0,"within_3pct":0}
+    a=[abs(x)*100 for x in values]
+    return {"n":len(a),"median_abs_pct":round(quantile(a,.5),5),
+            "p90_abs_pct":round(quantile(a,.9),5),"p95_abs_pct":round(quantile(a,.95),5),
+            "within_1pct":round(sum(x<=1 for x in a)/len(a)*100,2),
+            "within_3pct":round(sum(x<=3 for x in a)/len(a)*100,2)}
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--daily",default="merged-dataset/daily_all.csv.gz")
+    p.add_argument("--factors",default="merged-dataset/adjust_factors_all.csv.gz")
+    p.add_argument("--output",default="backtest-output/adjust-factor-continuity.json")
+    p.add_argument("--sample-size",type=int,default=12)
+    a=p.parse_args()
+    for f in (a.daily,a.factors):
+        if not Path(f).is_file(): raise SystemExit(f"Missing input: {f}")
+    import duckdb
+    con=duckdb.connect()
+    con.execute("SET threads=2")
+    con.execute("SET memory_limit='8GB'")
+    con.execute("SET temp_directory='/tmp/duckdb-factor-audit-spill'")
+    daily=a.daily.replace("\\","/").replace("'","''")
+    factors=a.factors.replace("\\","/").replace("'","''")
+    sql=f"""
+    WITH d0 AS (
+      SELECT CAST(date AS DATE) AS d, code,
+        TRY_CAST(close AS DOUBLE) AS c,
+        TRY_CAST(preclose AS DOUBLE) AS pc,
+        CAST(tradestatus AS VARCHAR) AS ts
+      FROM read_csv('{daily}', header=true, all_varchar=true, ignore_errors=false)
+    ), d AS (
+      SELECT *, LAG(c) OVER(PARTITION BY code ORDER BY d) AS prev_close,
+        LAG(d) OVER(PARTITION BY code ORDER BY d) AS prev_date
+      FROM d0
+      WHERE ts='1' AND c>0
+    ), f0 AS (
+      SELECT code, CAST(dividOperateDate AS DATE) AS event_date,
+        TRY_CAST(foreAdjustFactor AS DOUBLE) AS fore,
+        TRY_CAST(backAdjustFactor AS DOUBLE) AS back,
+        TRY_CAST(adjustFactor AS DOUBLE) AS adj
+      FROM read_csv('{factors}', header=true, all_varchar=true, ignore_errors=false)
+      WHERE TRY_CAST(foreAdjustFactor AS DOUBLE)>0
+        AND TRY_CAST(backAdjustFactor AS DOUBLE)>0
+        AND TRY_CAST(adjustFactor AS DOUBLE)>0
+    ), f AS (
+      SELECT *, LAG(fore) OVER(PARTITION BY code ORDER BY event_date) AS prev_fore,
+        LAG(back) OVER(PARTITION BY code ORDER BY event_date) AS prev_back,
+        LAG(adj) OVER(PARTITION BY code ORDER BY event_date) AS prev_adj
+      FROM f0
+    ), matched AS (
+      SELECT f.*, d.d AS matched_trade_date, d.prev_date, d.prev_close, d.pc AS ex_preclose,
+        ROW_NUMBER() OVER(PARTITION BY f.code,f.event_date ORDER BY d.d) AS rn
+      FROM f JOIN d ON d.code=f.code AND d.d>=f.event_date
+      WHERE d.prev_close>0 AND d.pc>0
+    )
+    SELECT code, CAST(event_date AS VARCHAR), CAST(matched_trade_date AS VARCHAR),
+      CAST(prev_date AS VARCHAR), prev_close, ex_preclose,
+      fore,prev_fore,back,prev_back,adj,prev_adj
+    FROM matched WHERE rn=1
+    ORDER BY code,event_date
+    """
+    rows=con.execute(sql).fetchall()
+    con.close()
+    variants={"fore_factor":[], "back_factor":[], "adjust_factor":[]}
+    samples=[]
+    skipped_first=0
+    mapped_later=0
+    for r in rows:
+        code,event_date,trade_date,prev_date,prev_close,preclose,fore,prev_fore,back,prev_back,adj,prev_adj=r
+        if trade_date!=event_date: mapped_later+=1
+        for key,cur,prev in (("fore_factor",fore,prev_fore),("back_factor",back,prev_back),("adjust_factor",adj,prev_adj)):
+            if prev is None or prev<=0 or cur is None or cur<=0:
+                continue
+            expected=prev_close/preclose
+            observed=cur/prev
+            # log relative error is symmetric for over/under-adjustment.
+            variants[key].append(math.log(observed/expected))
+        if len(samples)<a.sample_size:
+            samples.append({"code":code,"factor_event_date":event_date,"matched_trading_date":trade_date,
+              "previous_trading_date":prev_date,"previous_close":prev_close,"ex_date_preclose":preclose,
+              "fore_factor":fore,"previous_fore_factor":prev_fore,
+              "back_factor":back,"previous_back_factor":prev_back,
+              "adjust_factor":adj,"previous_adjust_factor":prev_adj,
+              "raw_gap_ratio":round(prev_close/preclose,8)})
+    result={
+      "generated_at_utc":datetime.now(timezone.utc).isoformat(),
+      "purpose":"Determine whether factor changes reproduce the raw previous-close/ex-date-preclose ratio. Diagnostic only; no adjusted prices applied.",
+      "input":{"daily":a.daily,"factors":a.factors},
+      "matched_factor_events_with_prior_trading_bar":len(rows),
+      "events_mapped_to_later_trading_day":mapped_later,
+      "factor_change_vs_raw_gap_error":{k:stats(v) for k,v in variants.items()},
+      "interpretation":"A low median and p95 error, with high within-1% coverage, supports the factor ratio and event timing for bridging ex-date gaps. This alone does not authorize look-ahead use or prove all corporate-action semantics; inspect samples and outliers.",
+      "samples":samples
+    }
+    out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
+    out.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps(result,ensure_ascii=False,indent=2))
+if __name__=="__main__": main()
