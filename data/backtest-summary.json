@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "generated_at_utc": "2026-12-09T15:13:14.776699+00:00",
+  "generated_at_utc": "2026-12-09T15:20:36.618549+00:00",
   "dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
@@ -158,6 +158,7 @@
       },
       "trade_count": 866,
       "open_positions_at_dataset_end": 0,
+      "unresolved_position": null,
       "boundary_crossing_trades_excluded_from_train_validation": 2
     },
     "02_trend_breakout": {
@@ -208,6 +209,13 @@
       },
       "trade_count": 400,
       "open_positions_at_dataset_end": 1,
+      "unresolved_position": {
+        "code": "sh.600296",
+        "signal_date": "2006-12-22",
+        "entry_date": "2006-12-25",
+        "last_stock_date": "2007-04-30",
+        "last_stock_close": 19.63164693
+      },
       "boundary_crossing_trades_excluded_from_train_validation": 0
     },
     "03_pullback_reclaim": {
@@ -268,6 +276,7 @@
       },
       "trade_count": 743,
       "open_positions_at_dataset_end": 0,
+      "unresolved_position": null,
       "boundary_crossing_trades_excluded_from_train_validation": 2
     }
   },
@@ -45109,6 +45118,18 @@
     ]
   },
   "open_positions_at_dataset_end": 0,
+  "unresolved_position": null,
+  "unresolved_positions_by_strategy": {
+    "01_box_contraction": null,
+    "02_trend_breakout": {
+      "code": "sh.600296",
+      "signal_date": "2006-12-22",
+      "entry_date": "2006-12-25",
+      "last_stock_date": "2007-04-30",
+      "last_stock_close": 19.63164693
+    },
+    "03_pullback_reclaim": null
+  },
   "boundary_crossing_trades_excluded_from_train_validation": 2,
   "by_entry_year": {
     "1991": {
