@@ -31,18 +31,6 @@ jobs:
           test "$ready" = "1"
           cat /tmp/status.json
 
-      - name: Diagnose public market data sources
-        shell: bash
-        run: |
-          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          code=$(curl -L -sS --max-time 60 -o /tmp/diagnostics.json -w "%{http_code}" "$BASE/api/diagnostics" || true)
-          echo "Diagnostics HTTP: $code"
-          if [ "$code" = "200" ]; then
-            node -e 'const j=require("/tmp/diagnostics.json"); for(const x of (j.results||[]).filter(x=>/concept|board|ths_sector/i.test(x.id+" "+x.label))) console.log(JSON.stringify({id:x.id,label:x.label,httpStatus:x.httpStatus,ok:x.ok,shapeOk:x.shapeOk,count:x.count,error:x.error,preview:x.preview}))'
-          else
-            cat /tmp/diagnostics.json || true
-          fi
-
       - name: Verify real limit-up to concept mapping
         shell: bash
         run: |
