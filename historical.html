@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7ead0"><title>历史规律与策略回测 · A股波段助手</title>
+<link rel="stylesheet" href="/historical.css">
+</head>
+<body>
+<header class="top"><a class="back" href="/">← 返回每日热点研判</a><span>研究实验室 · 不自动交易</span></header>
+<main>
+<section class="hero">
+  <p class="eyebrow">A股历史研究 · 以真实可交易收益为准</p>
+  <h1>历史规律与策略回测</h1>
+  <p>目标不是寻找历史上最漂亮的曲线，而是筛出扣除成本、考虑成交约束后，仍能在不同市场环境中站得住的交易方法。</p>
+  <div class="status" id="dataStatus"><b>历史数据状态：尚未验收</b><span>全量采集任务完成、数据质量审计和覆盖率核对之前，不展示胜率、收益或策略排名。</span></div>
+</section>
+<section class="metrics">
+  <article><small>真实回测策略</small><strong>待验证</strong><span>不填模拟数字</span></article>
+  <article><small>样本外有效策略</small><strong>待验证</strong><span>独立区间测试</span></article>
+  <article><small>数据覆盖率</small><strong>待审计</strong><span>含退市股检查</span></article>
+</section>
+<section class="panel">
+  <div class="section-head"><div><small>01 / 研究方向</small><h2>先研究哪种赚钱机会？</h2></div><p>选择研究假设，后续统一使用同一套成本和成交规则比较。</p></div>
+  <div class="strategy-grid" id="strategyGrid">
+    <button class="strategy active" data-strategy="contraction"><b>箱体收敛后突破</b><span>横盘整理 → 波动收窄 → 放量突破</span><em>第一优先研究</em></button>
+    <button class="strategy" data-strategy="pullback"><b>强势股缩量回踩</b><span>前期走强 → 回踩支撑 → 再次转强</span><em>第二优先研究</em></button>
+    <button class="strategy" data-strategy="sector"><b>热点板块强势股</b><span>板块走强 → 个股蓄势 → 突破确认</span><em>需要历史板块数据</em></button>
+    <button class="strategy" data-strategy="limitup"><b>涨停后整理再启动</b><span>涨停确认 → 缩量整理 → 二次启动</span><em>单独处理涨跌停成交</em></button>
+  </div>
+</section>
+<section class="panel">
+  <div class="section-head"><div><small>02 / 参数实验</small><h2>设置研究条件</h2></div><p>这些是待检验的参数，不代表已经证明有效。后续应进行参数敏感性分析，不能只挑最优组合。</p></div>
+  <div class="form-grid">
+    <label>箱体观察周期<select id="boxDays"><option value="10">10个交易日</option><option value="20" selected>20个交易日</option><option value="30">30个交易日</option><option value="60">60个交易日</option></select></label>
+    <label>波动收敛要求<select id="contraction"><option value="20">较前期收窄20%</option><option value="30" selected>较前期收窄30%</option><option value="40">较前期收窄40%</option><option value="50">较前期收窄50%</option></select></label>
+    <label>突破成交量<select id="volume"><option value="1.2">达到20日均量1.2倍</option><option value="1.5" selected>达到20日均量1.5倍</option><option value="2">达到20日均量2倍</option></select></label>
+    <label>观察持有期限<select id="holding"><option value="5">5个交易日</option><option value="10" selected>10个交易日</option><option value="20">20个交易日</option></select></label>
+    <label>交易成本模型<select id="cost"><option value="historical" selected>按历史时期规则计算</option><option value="conservative">保守成本压力测试</option></select></label>
+    <label>样本验证方式<select id="validation"><option value="walk" selected>滚动样本外验证</option><option value="fixed">固定训练 / 测试区间</option></select></label>
+  </div>
+  <div class="config" id="configSummary">当前研究：箱体收敛后突破 · 20日箱体 · 波动收窄30% · 突破量1.5倍 · 持有10日 · 历史成本 · 滚动样本外验证。</div>
+</section>
+<section class="panel">
+  <div class="section-head"><div><small>03 / 盈利检验</small><h2>什么结果才算值得实战？</h2></div><p>不能只看胜率。所有结果必须同时显示样本量、交易分布、回撤和数据质量。</p></div>
+  <div class="checklist">
+    <div><b>净收益为正</b><span>扣除佣金、印花税、过户费、滑点及无法成交影响。</span></div>
+    <div><b>盈亏结构合理</b><span>同时看胜率、平均盈利、平均亏损、盈亏比和期望收益。</span></div>
+    <div><b>回撤可承受</b><span>展示最大回撤、最长连续亏损、资金占用和仓位约束。</span></div>
+    <div><b>跨市场有效</b><span>分别检验上涨、震荡、下跌阶段及不同制度时期。</span></div>
+    <div><b>样本外仍有效</b><span>未参与参数选择的年份和滚动窗口必须单独报告。</span></div>
+    <div><b>交易确实可执行</b><span>模拟T+1、涨跌停排队、停牌、上市初期规则及成交量约束。</span></div>
+  </div>
+</section>
+<section class="panel">
+  <div class="section-head"><div><small>04 / 结果区</small><h2>策略成绩单</h2></div><p>真实数据尚未验收，当前不运行、不生成虚构绩效。</p></div>
+  <div class="empty-state"><strong>等待全市场历史数据验收</strong><p>数据到齐后先核对证券名单、退市覆盖、行情缺口、复权因子和交易规则，再启动第一轮回测。</p><span>胜率：—　净收益：—　最大回撤：—　样本数：—</span></div>
+</section>
+<section class="panel roadmap">
+  <div class="section-head"><div><small>05 / 开发顺序</small><h2>从历史研究到实盘扫描</h2></div></div>
+  <ol><li><b>数据审计</b><span>沪深北覆盖、退市样本、缺失与重复记录。</span></li><li><b>基准策略回测</b><span>先建立简单、可解释的基准，再逐项增加条件。</span></li><li><b>样本外与压力测试</b><span>滚动验证、成本敏感性、市场分层和参数稳定性。</span></li><li><b>模拟实盘跟踪</b><span>记录信号出现时刻、理论成交与实际可成交差异。</span></li><li><b>接入每日扫描</b><span>只接入经验证且仍处于有效期的规律；无机会就不推荐。</span></li></ol>
+</section>
+<footer>研究工具，不构成收益承诺；历史表现不代表未来结果。</footer>
+</main>
+<script src="/historical.js"></script>
+</body></html>
