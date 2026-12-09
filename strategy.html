@@ -33,7 +33,7 @@
 </section>
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>价格与成交额规律发现</h2><p>全市场事件研究：六类预先定义信号，分别观察5、10、20个个股可交易日；非重叠样本降低同一股票连续信号重复计数</p></div></div>
 <div id="discoveryState" class="notice">价格与成交额发现报告尚未生成；不会用旧策略成绩代替。</div>
-<div class="table-wrap"><table class="metric-table"><thead><tr><th>信号类型</th><th>持有期</th><th>训练笔数/PF</th><th>验证笔数/PF</th><th>样本外笔数/PF</th><th>样本外均值</th><th>样本外P10</th><th>平均最大不利波动</th><th>信号日数</th><th>前5日集中度</th><th>单日最高占比</th><th>剔除前2信号日后PF</th><th>剔除2024后PF</th></tr></thead><tbody id="discoveryRows"><tr><td colspan="13">等待独立事件研究。</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>信号类型</th><th>持有期</th><th>训练笔数/PF</th><th>验证笔数/PF</th><th>样本外笔数/PF</th><th>样本外均值</th><th>样本外P10</th><th>平均最大不利波动</th><th>信号日数</th><th>前5日集中度</th><th>单日最高占比</th><th>剔除前2信号日后PF</th><th>剔除前5信号日后PF</th><th>剔除2024后PF</th></tr></thead><tbody id="discoveryRows"><tr><td colspan="14">等待独立事件研究。</td></tr></tbody></table></div>
 <h3>急跌反转：样本外市场宽度状态拆分（5日持有）</h3>
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>市场状态</th><th>事件数</th><th>胜率</th><th>PF</th><th>平均净收益</th><th>P10</th></tr></thead><tbody id="oversoldBreadthRows"><tr><td colspan="6">等待市场宽度分层报告。</td></tr></tbody></table></div>
 <h3>2026年单年：急跌反转的市场宽度状态（5日持有）</h3>
@@ -162,10 +162,10 @@ async function loadDiscovery(){
    for(const [h,g] of Object.entries(item.horizons||{})){
     const x=g.non_overlapping_per_stock||{};
     const tr=x.train_1990_2020||{},va=x.validation_2021_2023||{},oo=x.out_of_sample_2024_plus||{};
-    rows.push("<tr><td>"+(names[key]||key)+"</td><td>"+h+"日</td><td>"+fmt(tr.events)+" / "+fmt(tr.profit_factor)+"</td><td>"+fmt(va.events)+" / "+fmt(va.profit_factor)+"</td><td>"+fmt(oo.events)+" / "+fmt(oo.profit_factor)+"</td><td>"+(oo.mean_net_return_pct==null?"—":oo.mean_net_return_pct+"%")+"</td><td>"+(oo.p10_net_return_pct==null?"—":oo.p10_net_return_pct+"%")+"</td><td>"+(oo.mean_mae_pct==null?"—":oo.mean_mae_pct+"%")+"</td><td>"+fmt(oo.unique_signal_dates)+"</td><td>"+(oo.top_5_days_event_share_pct==null?"—":oo.top_5_days_event_share_pct+"%")+"</td><td>"+(oo.max_one_day_event_share_pct==null?"—":oo.max_one_day_event_share_pct+"%")+"</td><td>"+fmt(oo.excluding_top_2_signal_dates?.profit_factor)+"</td><td>"+fmt(oo.excluding_2024?.profit_factor)+"</td></tr>");
+    rows.push("<tr><td>"+(names[key]||key)+"</td><td>"+h+"日</td><td>"+fmt(tr.events)+" / "+fmt(tr.profit_factor)+"</td><td>"+fmt(va.events)+" / "+fmt(va.profit_factor)+"</td><td>"+fmt(oo.events)+" / "+fmt(oo.profit_factor)+"</td><td>"+(oo.mean_net_return_pct==null?"—":oo.mean_net_return_pct+"%")+"</td><td>"+(oo.p10_net_return_pct==null?"—":oo.p10_net_return_pct+"%")+"</td><td>"+(oo.mean_mae_pct==null?"—":oo.mean_mae_pct+"%")+"</td><td>"+fmt(oo.unique_signal_dates)+"</td><td>"+(oo.top_5_days_event_share_pct==null?"—":oo.top_5_days_event_share_pct+"%")+"</td><td>"+(oo.max_one_day_event_share_pct==null?"—":oo.max_one_day_event_share_pct+"%")+"</td><td>"+fmt(oo.excluding_top_2_signal_dates?.profit_factor)+"</td><td>"+fmt(oo.excluding_top_5_signal_dates?.profit_factor)+"</td><td>"+fmt(oo.excluding_2024?.profit_factor)+"</td></tr>");
    }
   }
-  $("discoveryRows").innerHTML=rows.join("")||'<tr><td colspan="13">暂无可统计事件。</td></tr>';
+  $("discoveryRows").innerHTML=rows.join("")||'<tr><td colspan="14">暂无可统计事件。</td></tr>';
   const breadth=j.results?.oversold_reversal?.horizons?.["5"]?.non_overlapping_per_stock?.market_breadth_state_by_period?.out_of_sample_2024_plus||{};
   const breadthNames={below_40_rising:"低于40%，宽度回升",below_40_not_rising:"低于40%，未回升","40_to_55_rising":"40%-55%，宽度回升","40_to_55_not_rising":"40%-55%，未回升",above_55_rising:"高于55%，宽度回升",above_55_not_rising:"高于55%，未回升",missing:"缺少宽度数据"};
   const breadthRows=Object.entries(breadth).map(([k,x])=>"<tr><td>"+(breadthNames[k]||k)+"</td><td>"+fmt(x.events)+"</td><td>"+(x.win_rate_pct==null?"—":x.win_rate_pct+"%")+"</td><td>"+fmt(x.profit_factor)+"</td><td>"+(x.mean_net_return_pct==null?"—":x.mean_net_return_pct+"%")+"</td><td>"+(x.p10_net_return_pct==null?"—":x.p10_net_return_pct+"%")+"</td></tr>");
@@ -182,7 +182,7 @@ async function loadDiscovery(){
   }
  }catch(e){
   $("discoveryState").textContent="独立发现报告暂不可读："+e.message;
-  $("discoveryRows").innerHTML='<tr><td colspan="13">等待发现实验室完成；不展示虚构成绩。</td></tr>';
+  $("discoveryRows").innerHTML='<tr><td colspan="14">等待发现实验室完成；不展示虚构成绩。</td></tr>';
  }
 }
 async function refreshStatus(){
