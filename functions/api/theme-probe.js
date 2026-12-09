@@ -1,57 +1,44 @@
 const headers={
  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36",
- "Referer":"https://q.10jqka.com.cn/",
- "Accept":"text/html,application/xhtml+xml,*/*"
+ "Referer":"https://vip.stock.finance.sina.com.cn/",
+ "Accept":"application/json,text/plain,*/*"
 };
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
-async function html(url){
+async function get(url){
  const r=await fetch(url,{headers,signal:AbortSignal.timeout(12000),cf:{cacheTtl:0}});
  if(!r.ok)throw new Error("HTTP "+r.status);
- return new TextDecoder("gb18030").decode(await r.arrayBuffer());
-}
-function boardLinks(source){
- const out=new Map(),re=/<a[^>]+href=["'][^"']*\/gn\/detail\/code\/(\d+)\/?["'][^>]*>([\s\S]*?)<\/a>/gi;let m;
- while((m=re.exec(source))){
-  const name=m[2].replace(/<[^>]*>/g,"").replace(/&nbsp;/g," ").trim();
-  if(name&&m[1])out.set(m[1],{code:m[1],name});
- }
- return [...out.values()];
-}
-function members(source){
- const out=new Map(),re=/<tr[^>]*>([\s\S]*?)<\/tr>/gi;let row;
- while((row=re.exec(source))){
-  const cells=[...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(x=>x[1]);
-  if(cells.length<3)continue;
-  const code=(cells[1].replace(/<[^>]*>/g,"").match(/\b(\d{6})\b/)||[])[1]||"";
-  const name=cells[2].replace(/<[^>]*>/g,"").replace(/&nbsp;/g," ").trim();
-  if(code&&name)out.set(code,{code,name});
- }
- return [...out.values()];
+ return r;
 }
 export async function onRequestGet(){
  const results={};
  try{
-  const first=await html("https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/1/ajax/1/");
-  const boards=boardLinks(first);
-  const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
-  results.index={ok:true,htmlBytes:first.length,parsedBoards:boards.length,pageInfo:pageInfo.replace(/<[^>]*>/g," ").trim(),sample:boards.slice(0,12)};
+  const rank=await get("https://money.finance.sina.com.cn/q/view/newFLJK.php?param=class");
+  const raw=new TextDecoder("gb18030").decode(await rank.arrayBuffer());
+  const start=raw.indexOf("{"),end=raw.lastIndexOf("}");
+  if(start<0||end<start)throw new Error("新浪概念排行未返回JS对象");
+  const obj=JSON.parse(raw.slice(start,end+1));
+  const boards=[];
+  for(const value of Object.values(obj)){
+   if(typeof value!=="string")continue;
+   const fields=value.split(",");
+   if(fields.length<13)continue;
+   const code=fields[0].trim(),name=fields[1].trim();
+   if(code&&name)boards.push({code,name,change:Number(fields[5])||0,leader:fields[12].trim()});
+  }
+  results.sinaDirectory={ok:true,count:boards.length,sample:boards.slice(0,20)};
   const samples=[];
   for(const board of boards.slice(0,3)){
-   const sample={board};
+   const item={board};
    try{
-    const source=await html("https://q.10jqka.com.cn/gn/detail/code/"+board.code+"/");
-    const rows=members(source);
-    const info=(source.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
-    const links=[...source.matchAll(/\/page\/(\d+)\/ajax\/1\/code\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
-    sample.detail={htmlBytes:source.length,parsedMembers:rows.length,pageInfo:info.replace(/<[^>]*>/g," ").trim(),maxLinkedPage:Math.max(1,...links),sample:rows.slice(0,3)};
-   }catch(e){sample.detailError=e.message}
-   try{
-    const source=await html("https://q.10jqka.com.cn/gn/detail/field/199112/order/desc/page/1/ajax/1/code/"+board.code);
-    sample.ajax={htmlBytes:source.length,parsedMembers:members(source).length,challenge:source.includes("chameleon")};
-   }catch(e){sample.ajaxError=e.message}
-   samples.push(sample);
+    const countResponse=await get("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeStockCount?node="+encodeURIComponent(board.code));
+    item.count=Number((await countResponse.text()).replace(/["']/g,"").trim());
+    const pageResponse=await get("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData?node="+encodeURIComponent(board.code)+"&page=1&num=100&sort=symbol&asc=1");
+    const rows=await pageResponse.json();
+    item.firstPage={isArray:Array.isArray(rows),count:Array.isArray(rows)?rows.length:0,sample:Array.isArray(rows)?rows.slice(0,3):rows};
+   }catch(e){item.error=e.message}
+   samples.push(item);
   }
-  results.memberSamples=samples;
+  results.sinaSamples=samples;
   return json({ok:true,results});
  }catch(e){return json({ok:false,error:e.message,results},502)}
 }
