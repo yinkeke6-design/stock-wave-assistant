@@ -21,7 +21,12 @@ def main():
     for path in manifests:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            by_index[int(data["shard_index"])] = (path.parent, data)
+            shard_index = int(data["shard_index"])
+            if shard_index in by_index:
+                raise RuntimeError(f"duplicate artifact for shard {shard_index}: {path}")
+            if shard_index not in range(a.expected_shards):
+                raise RuntimeError(f"unexpected shard index {shard_index} in {path}")
+            by_index[shard_index] = (path.parent, data)
         except Exception as exc:
             raise RuntimeError(f"invalid shard manifest {path}: {exc}") from exc
     expected = set(range(a.expected_shards))
