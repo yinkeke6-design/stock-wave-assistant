@@ -52,6 +52,7 @@
 <section class="chapter"><div class="chapter-title"><i>四</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
 <div id="datasetDetails" class="notice">正在核对历史数据任务状态。当前页面不会把部分分片标记为全量完成。</div>
 <div id="industryCoverageDetails" class="notice">历史行业快照采集尚未完成；不使用当前行业分类回填历史。</div>
+<div id="marketNewsArchiveDetails" class="notice">历史新闻/政策归档尚未完成；接口近期数据不会被当成长期历史。</div>
 <div id="deploymentDetails" class="source-line">正在读取网站部署状态…</div>
 <div class="research-actions"><button id="refreshData" type="button">刷新数据状态</button><button id="scanNow" class="secondary" type="button">运行今日形态初筛</button></div>
 <div class="source-line" id="dataStatus">历史数据状态尚未读取。</div>
@@ -127,6 +128,17 @@ async function loadBacktest(){
   $("metricsRows").innerHTML='<tr><td colspan="9">历史数据报告暂不可读；请稍后刷新，暂不展示虚构成绩。</td></tr>';
  }
 }
+async function loadMarketNewsArchive(){
+ try{
+  const r=await fetch("/data/market-news-archive/latest.json",{cache:"no-store"});
+  if(!r.ok) throw Error("最新归档索引尚未发布");
+  const j=await r.json(),s=j.sources||{};
+  const parts=Object.entries(s).map(([k,v])=>k+":"+(v.ok?"成功 "+v.count+" 条":"失败"));
+  $("marketNewsArchiveDetails").textContent="最近一次新闻/政策归档："+(j.captured_at_utc||"时间未知")+"；"+parts.join("；")+"。快照文件保存在项目历史归档中，可用于后续政策—行业—个股事件研究。";
+ }catch(e){
+  $("marketNewsArchiveDetails").textContent="历史新闻/政策归档暂不可读："+e.message+"；当前不把8天新闻或60天政策接口冒充长期历史数据。";
+ }
+}
 async function loadIndustryCoverage(){
  try{
   const r=await fetch("/data/industry-history-summary.json",{cache:"no-store"});
@@ -187,6 +199,6 @@ async function scan(){
  }catch(e){$("candidateList").textContent="形态初筛暂不可用："+e.message}
  finally{$("scanNow").disabled=false}
 }
-$("refreshData").addEventListener("click",()=>{refreshStatus();loadBacktest()});$("scanNow").addEventListener("click",scan);refreshStatus();loadBacktest();loadDiscovery();loadIndustryCoverage();
+$("refreshData").addEventListener("click",()=>{refreshStatus();loadBacktest()});$("scanNow").addEventListener("click",scan);refreshStatus();loadBacktest();loadDiscovery();loadIndustryCoverage();loadMarketNewsArchive();
 </script>
 </body></html>
