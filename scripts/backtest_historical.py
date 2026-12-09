@@ -92,7 +92,7 @@ def run(con):
       SELECT s.signal_date,s.code,s.volume_ratio,s.breakout_pct,
         f.d trade_date,f.o,f.h,f.l,f.c,
         ROW_NUMBER() OVER(PARTITION BY s.signal_date,s.code ORDER BY f.d) rn
-      FROM signals s JOIN bars f ON f.code=s.code AND f.d>s.signal_date
+      FROM signals s JOIN bars f ON f.code=s.code AND f.d>s.signal_date AND f.ts='1'
       QUALIFY rn<=10
     """)
     rows=con.execute("""
