@@ -50,3 +50,27 @@ jobs:
             except Exception as e: print(json.dumps({"detail_probe_error":repr(e)},ensure_ascii=False))
           else: print("No concept detail links discovered in listing HTML.")
           PY
+      - name: Inspect concept constituent table and paging
+        run: |
+          python - <<'PY'
+          import requests, json, re
+          from bs4 import BeautifulSoup
+          u="https://q.10jqka.com.cn/gn/detail/code/308614/"
+          s=requests.Session()
+          s.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"})
+          r=s.get(u,timeout=20)
+          soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+          tables=[]
+          for t in soup.select("table"):
+            rows=[[c.get_text(" ",strip=True) for c in tr.select("th,td")] for tr in t.select("tr")]
+            if rows: tables.append(rows)
+          page_links=[(a.get_text(" ",strip=True),a.get("href")) for a in soup.select("a[href]") if any(k in (a.get("href") or "") for k in ["page/","ajax","detail/code"])]
+          scripts=[x.get("src") for x in soup.select("script[src]")]
+          print(json.dumps({"url":u,"status":r.status_code,"tables":len(tables),"table_samples":[x[:4] for x in tables[:3]],"paging_links":page_links[:25],"scripts":scripts[:20],"stock_code_hits":len(re.findall(r"\\b(?:000|001|002|003|300|301|600|601|603|605|688)\\d{3}\\b",r.text))},ensure_ascii=False))
+          for suffix in ["?page=2","?page=2&ajax=1","/page/2/","/page/2/ajax/1/"]:
+            v=u.rstrip("/")+"/"+suffix.lstrip("/") if suffix.startswith("/") else u+suffix
+            try:
+              x=s.get(v,timeout=15)
+              print(json.dumps({"paging_probe":v,"status":x.status_code,"bytes":len(x.content),"content_type":x.headers.get("content-type"),"head":re.sub(r"\\s+"," ",x.text[:160])},ensure_ascii=False))
+            except Exception as e: print(json.dumps({"paging_probe":v,"error":repr(e)},ensure_ascii=False))
+          PY
