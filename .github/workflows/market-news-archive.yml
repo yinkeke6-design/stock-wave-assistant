@@ -1,0 +1,49 @@
+name: Archive market news and policy history
+on:
+  schedule:
+    - cron: "0 1,15 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: market-news-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test archive capture
+        run: |
+          python -m py_compile scripts/archive_market_news.py scripts/test_archive_market_news.py
+          python -m unittest -v scripts/test_archive_market_news.py
+      - name: Capture current news, policy and announcements
+        run: python scripts/archive_market_news.py --base-url https://stock-wave-assistant.pages.dev --output market-news-output/market-news-snapshot.json.gz
+      - name: Upload immutable capture artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-news-snapshot-${{ github.run_id }}
+          path: market-news-output/market-news-snapshot.json.gz
+          retention-days: 90
+      - name: Commit daily snapshot to research archive
+        run: |
+          mkdir -p data/market-news-archive
+          cp market-news-output/market-news-snapshot.json.gz "data/market-news-archive/market-news-$GITHUB_RUN_ID.json.gz"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p data/market-news-archive
+            cp market-news-output/market-news-snapshot.json.gz "data/market-news-archive/market-news-$GITHUB_RUN_ID.json.gz"
+            git add data/market-news-archive/
+            git commit -m "Archive market news and policy snapshot $GITHUB_RUN_ID"
+            if git push origin HEAD:main; then echo "Market information snapshot archived."; exit 0; fi
+            echo "Push raced with another main update; retrying ($attempt/5)."
+          done
+          exit 1
