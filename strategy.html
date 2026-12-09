@@ -24,13 +24,13 @@
 </div>
 <section class="chapter"><div class="chapter-title"><i>一</i><div><h2>策略研究矩阵</h2><p>同一数据口径、同一成本假设、同一出入场约束下横向比较</p></div></div>
 <div class="strategy-card"><h3>01 · 箱体收敛后放量突破 <span class="status-pill">首轮未通过</span></h3><p>寻找波动逐步收敛、价格靠近箱体上沿的个股，收盘有效突破并伴随成交量扩张后，按次日可成交价格模拟入场。</p><ul><li>箱体宽度、整理天数、振幅收敛比例可参数化</li><li>突破幅度、量比、趋势过滤分别做敏感性测试</li><li>跌停无法卖出、跳空高开和滑点纳入执行模拟</li></ul></div>
-<div class="strategy-card"><h3>02 · 强势股缩量回踩</h3><p>先确认板块与个股相对强度，再观察突破后回踩关键位、成交量收缩及重新转强的组合条件。</p><ul><li>区分有效回踩、破位和弱势反抽</li><li>测试不同回踩深度、等待天数与止损规则</li></ul></div>
-<div class="strategy-card"><h3>03 · 热点板块扩散中的前排股</h3><p>按点时可得的板块强度、涨停扩散、成交额与个股相对强度建立每日候选，避免使用事后概念标签。</p><ul><li>行业与概念映射按当时有效版本处理</li><li>比较板块首日、持续日及退潮阶段表现</li></ul></div>
-<div class="strategy-card"><h3>04 · 涨停后整理再启动</h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入涨跌停价与 T+1 交易限制</li></ul></div>
+<div class="strategy-card"><h3>02 · 强势股缩量回踩 <span class="status-pill">待验证</span></h3><p>先确认板块与个股相对强度，再观察突破后回踩关键位、成交量收缩及重新转强的组合条件。</p><ul><li>区分有效回踩、破位和弱势反抽</li><li>测试不同回踩深度、等待天数与止损规则</li></ul></div>
+<div class="strategy-card"><h3>03 · 热点板块扩散中的前排股 <span class="status-pill">待补点时板块数据</span></h3><p>按点时可得的板块强度、涨停扩散、成交额与个股相对强度建立每日候选，避免使用事后概念标签。</p><ul><li>行业与概念映射按当时有效版本处理</li><li>比较板块首日、持续日及退潮阶段表现</li></ul></div>
+<div class="strategy-card"><h3>04 · 涨停后整理再启动 <span class="status-pill">待补历史涨停规则</span></h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入涨跌停价与 T+1 交易限制</li></ul></div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
-<div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th><th>年化收益</th><th>最大回撤（交易级）</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="8">历史数据集尚未通过完整性验收，暂不展示回测成绩。</td></tr></tbody></table></div>
-<div class="research-warning">回测验收标准：计入佣金、印花税、过户费及滑点；遵守 A 股 T+1、涨跌停与停牌成交限制；纳入 ST、退市股票和历史交易规则变化；按时间切分训练/验证/样本外区间，防止未来函数、幸存者偏差和过拟合。</div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th><th>年化收益</th><th>最大回撤（日收盘）</th><th>交易级回撤</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="9">历史数据集尚未通过完整性验收，暂不展示回测成绩。</td></tr></tbody></table></div>
+<div class="research-warning">首轮回测采用单边 0.15% 固定成本代理，遵守 T+1 并处理停牌持有期限；尚未还原历史涨跌停排队成交、逐日盘中回撤、完整点时 ST 与退市样本，不能视为实盘可成交回测。</div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>三</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
 <div id="datasetDetails" class="notice">正在核对历史数据任务状态。当前页面不会把部分分片标记为全量完成。</div>
@@ -54,14 +54,14 @@ async function loadBacktest(){
   const r=await fetch("/data/backtest-summary.json",{cache:"no-store"});
   if(!r.ok) throw Error("历史回测报告尚未生成");
   const j=await r.json();
-  $("datasetState").textContent="已验收";
+  $("datasetState").textContent="可回测（有缺口）";
   $("securityCount").textContent=(j.dataset.securities||0).toLocaleString("zh-CN")+" 只";
   $("researchState").textContent=j.price_adjustment?"策略01首轮复权回测已完成（继续验收）":"策略01首轮未复权回测已完成";
   const labels={train_1990_2020:"训练期（至2020）",validation_2021_2023:"验证期（2021—2023）",out_of_sample_2024_plus:"样本外（2024年至今）",all:"全样本"};
   const fmt=v=>v===null||v===undefined?"—":(typeof v==="number"?v.toLocaleString("zh-CN"):v);
   $("metricsRows").innerHTML=Object.entries(labels).map(([k,label])=>{
    const m=j.metrics[k]||{};
-   return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.annualized_return_pct==null?"—":m.annualized_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
+   return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.annualized_return_pct==null?"—":m.annualized_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(m.max_closed_trade_drawdown_pct==null?"—":m.max_closed_trade_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
   }).join("");
   const oos=j.metrics.out_of_sample_2024_plus;
   if(oos && oos.trades>0){
@@ -69,19 +69,19 @@ async function loadBacktest(){
     ? "策略01首轮样本外未通过：扣费复合收益 "+oos.net_return_pct+"%，盈亏比 "+oos.profit_factor+"。暂不进入实盘观察；下一步验证其他规则，不围绕样本外反复调参。"
     : "策略01首轮样本外扣费收益暂为正，但仍未通过涨跌停可成交、点时退市覆盖、逐日回撤和滚动样本外验收，不能据此认定有效。";
   }
-  $("datasetDetails").textContent="历史数据："+fmt(j.dataset.daily_rows)+" 条日线，覆盖 "+j.dataset.first_date+" 至 "+j.dataset.last_date+"。当前首轮回测不含北交所。";
+  $("datasetDetails").textContent="历史数据："+fmt(j.dataset.securities)+" 只证券、"+fmt(j.dataset.daily_rows)+" 条日线，覆盖 "+j.dataset.first_date+" 至 "+j.dataset.last_date+"；复权因子覆盖 "+fmt(j.dataset.rows_with_factor_record)+" 行，"+fmt(j.dataset.rows_using_1x_default)+" 行使用 1.0 默认因子。北交所未纳入本次回测，历史 ST 与退市覆盖也不完整，因此是可回测数据集，不是完整无偏的全 A 股历史库。";
   const adjustment=j.price_adjustment
    ? "价格口径="+j.price_adjustment.field+"（"+j.price_adjustment.method+"）"
    : "价格口径=原始未复权OHLC";
   const activity=j.strategy.activity_metric||"原始成交量";
-  $("dataStatus").textContent="回测规则："+j.strategy.name+"；入场="+j.strategy.entry+"；持有="+j.strategy.holding_sessions+"个交易日上限（"+(j.strategy.holding_clock||"个股交易日计数")+"）；"+adjustment+"；活跃度指标="+activity+"。";
+  $("dataStatus").textContent="报告生成："+(j.generated_at_utc||"未提供")+"；回测规则："+j.strategy.name+"；入场="+j.strategy.entry+"；持有="+j.strategy.holding_sessions+"个交易日上限（"+(j.strategy.holding_clock||"个股交易日计数")+"）；"+adjustment+"；活跃度指标="+activity+"。";
   const warning=document.querySelector(".research-warning");
   if(warning) warning.textContent="本次回测的已知限制："+(j.limitations||[]).join("；")+"。涨跌停排队成交、停牌成交、完整点时退市证券覆盖及逐日组合回撤尚未全部还原，不作为实盘依据。";
  }catch(e){
-  $("datasetState").textContent="数据已采集";
+  $("datasetState").textContent="报告暂不可读";
   $("securityCount").textContent="5,568 只";
   $("researchState").textContent="等待首轮回测";
-  $("metricsRows").innerHTML='<tr><td colspan="7">历史数据已完整采集；首轮回测报告尚未生成，暂不展示虚构成绩。</td></tr>';
+  $("metricsRows").innerHTML='<tr><td colspan="9">历史数据报告暂不可读；请稍后刷新，暂不展示虚构成绩。</td></tr>';
  }
 }
 async function refreshStatus(){
