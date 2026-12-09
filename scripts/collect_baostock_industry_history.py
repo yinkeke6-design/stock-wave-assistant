@@ -46,13 +46,16 @@ def login():
     rs=bs.login()
     if rs.error_code!="0": raise RuntimeError(f"BaoStock login failed: {rs.error_code} {rs.error_msg}")
 
-def collect(output_csv,summary_path,start_date="2006-12-01"):
+def collect(output_csv,summary_path,start_date="2006-12-01",shard_index=0,shard_count=1):
     socket.setdefaulttimeout(25)
     login()
     try:
         calendar_fields,calendar_rows=read_result(bs.query_trade_dates(start_date=start_date,
             end_date=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=8)).date().isoformat()))
-        dates=month_end_dates_from_calendar(calendar_fields,calendar_rows,start_date)
+        all_dates=month_end_dates_from_calendar(calendar_fields,calendar_rows,start_date)
+        if shard_count<1 or shard_index<0 or shard_index>=shard_count:
+            raise ValueError("Invalid shard index/count")
+        dates=[day for idx,day in enumerate(all_dates) if idx%shard_count==shard_index]
     except Exception:
         try: bs.logout()
         except Exception: pass
@@ -64,7 +67,7 @@ def collect(output_csv,summary_path,start_date="2006-12-01"):
     out=Path(output_csv); out.parent.mkdir(parents=True,exist_ok=True)
     summary={"schema_version":1,"source":"BaoStock query_trade_dates + query_stock_industry(date=...)",
       "snapshot_frequency":"monthly last trading session; previous-snapshot as-of use is required to avoid lookahead",
-      "start_date":start_date,"calendar_trading_days":sum(1 for row in calendar_rows if row[calendar_fields.index("is_trading_day")]=="1"),"requested_snapshots":len(dates),"snapshots":[],
+      "start_date":start_date,"shard_index":shard_index,"shard_count":shard_count,"calendar_trading_days":sum(1 for row in calendar_rows if row[calendar_fields.index("is_trading_day")]=="1"),"requested_snapshots":len(dates),"snapshots":[],
       "limitations":[
         "Monthly snapshots are not daily point-in-time membership; they can be stale between snapshots.",
         "The returned updateDate is retained per row; historical revisions and retroactive corrections cannot be independently ruled out.",
@@ -107,7 +110,7 @@ def collect(output_csv,summary_path,start_date="2006-12-01"):
         try: bs.logout()
         except Exception: pass
     summary["coverage"]={"first_snapshot":dates[0],"last_snapshot":dates[-1],
-      "requested_months":len(dates),"nonempty_months":nonempty,"failed_months":errors,
+      "requested_months":len(dates),"nonempty_months":nonempty,"failed_months":errors,"shard_index":shard_index,"shard_count":shard_count,
       "unique_codes_seen":len(all_codes),"rows_written":sum(x.get("rows",0) for x in summary["snapshots"]),
       "classification_types_row_counts":dict(totals),"csv_gzip":out.name}
     sp=Path(summary_path); sp.parent.mkdir(parents=True,exist_ok=True)
@@ -121,7 +124,9 @@ def main():
     p.add_argument("--output",default="industry-output/industry-snapshots.csv.gz")
     p.add_argument("--summary",default="industry-output/industry-summary.json")
     p.add_argument("--start-date",default="2006-12-01")
+    p.add_argument("--shard-index",type=int,default=0)
+    p.add_argument("--shard-count",type=int,default=1)
     a=p.parse_args()
-    collect(a.output,a.summary,a.start_date)
+    collect(a.output,a.summary,a.start_date,a.shard_index,a.shard_count)
 
 if __name__=="__main__": main()
