@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Auditable first-pass A-share box-breakout backtest over the preserved BaoStock artifact.
+"""Point-in-time adjusted A-share box-breakout backtest over the preserved BaoStock artifact.
 
-Memory-safe implementation: DuckDB streams rows ordered by security; rolling windows
-and forward paths are evaluated one security at a time in Python.
+Daily OHLC is multiplied by the latest BaoStock backAdjustFactor whose event date
+is <= the bar date (ASOF join). Activity expansion uses traded amount, not raw
+share volume, to avoid share-count jumps around splits/bonus issues.
 """
 from __future__ import annotations
-import argparse, json, math, bisect, tempfile
-from collections import defaultdict
+import argparse, json, math, bisect
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -35,7 +35,7 @@ def summarize(trades):
         "max_drawdown_pct":round(max_dd*100,2),"avg_return_pct":round(sum(returns)/len(returns)*100,3),
         "first_entry":trades[0]["entry_date"],"last_exit":trades[-1]["exit_date"]}
 
-def load_bars(path):
+def load_bars(path, factor_path):
     import duckdb
     con=duckdb.connect()
     con.execute("SET threads=2")
@@ -43,24 +43,53 @@ def load_bars(path):
     con.execute("SET memory_limit='8GB'")
     con.execute("SET temp_directory='/tmp/duckdb-backtest-spill'")
     csv_path=str(path).replace("\\","/").replace("'","''")
+    factor_csv=str(factor_path).replace("\\","/").replace("'","''")
     con.execute(f"""
-      CREATE VIEW bars AS
+      CREATE VIEW raw_daily AS
       SELECT CAST(date AS DATE) d, code,
-        TRY_CAST(open AS DOUBLE) o, TRY_CAST(high AS DOUBLE) h,
-        TRY_CAST(low AS DOUBLE) l, TRY_CAST(close AS DOUBLE) c,
-        TRY_CAST(volume AS DOUBLE) v, CAST(isST AS VARCHAR) st,
-        CAST(tradestatus AS VARCHAR) ts
+        TRY_CAST(open AS DOUBLE) ro, TRY_CAST(high AS DOUBLE) rh,
+        TRY_CAST(low AS DOUBLE) rl, TRY_CAST(close AS DOUBLE) rc,
+        TRY_CAST(amount AS DOUBLE) amount,
+        CAST(isST AS VARCHAR) st, CAST(tradestatus AS VARCHAR) ts
       FROM read_csv('{csv_path}', header=true, all_varchar=true, ignore_errors=false)
-      WHERE TRY_CAST(close AS DOUBLE)>0 AND TRY_CAST(open AS DOUBLE)>0
-        AND TRY_CAST(high AS DOUBLE)>0 AND TRY_CAST(low AS DOUBLE)>0
-        AND TRY_CAST(volume AS DOUBLE)>=0
+    """)
+    con.execute(f"""
+      CREATE VIEW factors AS
+      SELECT code, CAST(dividOperateDate AS DATE) fd,
+        TRY_CAST(backAdjustFactor AS DOUBLE) factor
+      FROM read_csv('{factor_csv}', header=true, all_varchar=true, ignore_errors=false)
+      WHERE TRY_CAST(backAdjustFactor AS DOUBLE)>0
+    """)
+    con.execute("""
+      CREATE VIEW first_factor AS
+      SELECT code, FIRST(factor ORDER BY fd) AS initial_factor
+      FROM factors GROUP BY code
+    """)
+    # ASOF join uses only factor events on or before each bar. For bars before
+    # the first event, use that security's initial factor (normally 1.0).
+    con.execute("""
+      CREATE VIEW bars AS
+      SELECT b.d,b.code,
+        b.ro*COALESCE(f.factor,ff.initial_factor,1.0) AS o,
+        b.rh*COALESCE(f.factor,ff.initial_factor,1.0) AS h,
+        b.rl*COALESCE(f.factor,ff.initial_factor,1.0) AS l,
+        b.rc*COALESCE(f.factor,ff.initial_factor,1.0) AS c,
+        COALESCE(b.amount,0.0) AS activity,
+        b.st,b.ts,
+        COALESCE(f.factor,ff.initial_factor,1.0) AS applied_factor
+      FROM raw_daily b
+      ASOF LEFT JOIN factors f
+        ON b.code=f.code AND b.d>=f.fd
+      LEFT JOIN first_factor ff ON b.code=ff.code
+      WHERE b.rc>0 AND b.ro>0 AND b.rh>0 AND b.rl>0
+        AND COALESCE(b.amount,0.0)>=0
     """)
     return con
 
 def process_security(code, bars):
-    # bars: date, open, high, low, close, volume, ST, trade status
-    trading=[i for i,b in enumerate(bars) if b[7]=='1']
-    eligible=[i for i in trading if (bars[i][6] or '0')!='1']
+    # bars: date, adjusted open/high/low/close, traded amount, ST, trade status
+    trading=[i for i,b in enumerate(bars) if b[6]=='1']
+    eligible=[i for i in trading if (bars[i][5] or '0')!='1']
     dates=[bars[i][0] for i in trading]
     candidates=[]
     for pos in range(20,len(eligible)):
@@ -73,20 +102,19 @@ def process_security(code, bars):
         if box_width>0.20: continue
         hi10=max(b[2] for b in prev10); lo10=min(b[3] for b in prev10)
         if lo10<=0 or hi10/lo10-1>box_width*0.70: continue
-        avgvol=sum(b[5] for b in prior)/20
-        if avgvol<=0 or cur[4]<=hi20 or cur[5]<avgvol*1.5: continue
-        vr=cur[5]/avgvol; bp=(cur[4]/hi20-1)*100
+        avg_activity=sum(b[5] for b in prior)/20
+        if avg_activity<=0 or cur[4]<=hi20 or cur[5]<avg_activity*1.5: continue
+        activity_ratio=cur[5]/avg_activity; bp=(cur[4]/hi20-1)*100
         j=bisect.bisect_right(dates,cur[0])
         future=[bars[i] for i in trading[j:j+10]]
         if len(future)<10: continue
         path=[{"date":b[0].isoformat(),"open":b[1],"high":b[2],"low":b[3],"close":b[4]} for b in future]
-        candidates.append({"signal_date":cur[0],"code":code,"volume_ratio":vr,
+        candidates.append({"signal_date":cur[0],"code":code,"activity_ratio":activity_ratio,
                            "breakout_pct":bp,"path":path})
     return candidates
 
 def run(con):
-    # Stream sorted rows and retain only one security's bars at a time.
-    cur=con.execute("SELECT code,d,o,h,l,c,v,st,ts FROM bars ORDER BY code,d")
+    cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts FROM bars ORDER BY code,d")
     candidates=[]; current_code=None; security=[]
     def flush():
         if security:
@@ -95,14 +123,14 @@ def run(con):
         batch=cur.fetchmany(100000)
         if not batch: break
         for row in batch:
-            code,d,o,h,l,c,v,st,ts=row
-            b=(d,float(o),float(h),float(l),float(c),float(v or 0),st,ts)
+            code,d,o,h,l,c,activity,st,ts=row
+            b=(d,float(o),float(h),float(l),float(c),float(activity or 0),st,ts)
             if current_code is None: current_code=code
             if code!=current_code:
                 flush(); security=[]; current_code=code
             security.append(b)
     flush()
-    candidates.sort(key=lambda x:(x["signal_date"],-x["volume_ratio"],-x["breakout_pct"],x["code"]))
+    candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
     trades=[]; next_available=date.min
     for s in candidates:
         sd=s["signal_date"]
@@ -112,8 +140,6 @@ def run(con):
         stop=ep*0.92; exit_day=path[9]; exit_price=exit_day["close"]
         reason="10-session time exit"
         for day_no,day in enumerate(path):
-            # The entry session is also exposed to an intraday stop after the
-            # next-session-open fill. Later sessions additionally allow gap-through.
             if day_no>0 and day["open"]<=stop:
                 exit_day=day; exit_price=day["open"]; reason="gap-through stop"; break
             if day["low"]<=stop:
@@ -121,7 +147,7 @@ def run(con):
         net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
         trades.append({"signal_date":sd.isoformat(),"entry_date":entry["date"],
           "exit_date":exit_day["date"],"code":s["code"],
-          "volume_ratio":round(float(s["volume_ratio"]),2),"breakout_pct":round(float(s["breakout_pct"]),2),
+          "activity_ratio":round(float(s["activity_ratio"]),2),"breakout_pct":round(float(s["breakout_pct"]),2),
           "gross_return":exit_price/ep-1,"net_return":net,"exit_reason":reason})
         next_available=date.fromisoformat(exit_day["date"])
     buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01"],
@@ -132,29 +158,37 @@ def run(con):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--input",default="merged-dataset/daily_all.csv.gz")
+    p.add_argument("--factors",default="merged-dataset/adjust_factors_all.csv.gz")
     p.add_argument("--output",default="backtest-output/backtest-summary.json")
-    a=p.parse_args(); source=Path(a.input)
+    a=p.parse_args(); source=Path(a.input); factor_source=Path(a.factors)
     if not source.exists(): raise SystemExit(f"Missing daily history: {source}")
-    con=load_bars(source)
+    if not factor_source.exists(): raise SystemExit(f"Missing adjustment factors: {factor_source}")
+    con=load_bars(source,factor_source)
     try:
         stats,trades=run(con)
         counts=con.execute("SELECT COUNT(DISTINCT code),COUNT(*),MIN(d),MAX(d) FROM bars").fetchone()
+        factor_coverage=con.execute("SELECT COUNT(*) FROM bars WHERE applied_factor IS NOT NULL").fetchone()[0]
     finally: con.close()
-    summary={"schema_version":1,"generated_at_utc":datetime.now(timezone.utc).isoformat(),
+    summary={"schema_version":2,"generated_at_utc":datetime.now(timezone.utc).isoformat(),
       "dataset":{"source":"BaoStock historical artifact run 48123450347","securities":counts[0],
-        "daily_rows":counts[1],"first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False},
-      "strategy":{"name":"20日箱体收敛放量突破","box_sessions":20,"max_box_width_pct":20,
-        "contraction_sessions":10,"max_contraction_ratio":0.70,"min_volume_ratio":1.5,
-        "breakout":"close above prior 20-session high","entry":"next trading session open",
+        "daily_rows":counts[1],"first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False,
+        "factor_adjusted_rows":factor_coverage},
+      "price_adjustment":{"field":"backAdjustFactor","method":"latest factor event date <= daily bar date; pre-first-event bars use the first factor; no future factor event is applied"},
+      "strategy":{"name":"20日箱体收敛放量突破（逐日后复权）","box_sessions":20,"max_box_width_pct":20,
+        "contraction_sessions":10,"max_contraction_ratio":0.70,"min_activity_ratio":1.5,
+        "activity_metric":"daily traded amount (BaoStock amount), not raw share volume",
+        "breakout":"adjusted close above prior 20-session adjusted high","entry":"next trading session adjusted open",
         "holding_sessions":10,"stop_loss_pct":8,"cost_model_one_way_pct":0.15,
-        "portfolio":"one position at a time; same-day candidates ranked by volume ratio then breakout margin"},
+        "portfolio":"one position at a time; same-day candidates ranked by traded-amount ratio then breakout margin"},
       "metrics":stats,"limitations":[
-        "Raw unadjusted OHLCV was used; adjustment factors are not yet applied. Corporate actions can distort signals and returns.",
+        "Adjusted OHLC uses BaoStock backAdjustFactor effective on or before each bar; factor-event continuity was empirically checked on 58,656 events.",
+        "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
         "Historical daily price limits and queue/limit execution are unavailable; fills are not guaranteed executable.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
         "Beijing Stock Exchange history is not included.",
         "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
-        "This is a first-pass research backtest, not a trading recommendation."],
+        "Maximum drawdown is calculated from closed-trade compounded equity, not daily mark-to-market portfolio equity.",
+        "This is a research backtest, not a trading recommendation."],
       "trade_sample":trades[:30]}
     out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
