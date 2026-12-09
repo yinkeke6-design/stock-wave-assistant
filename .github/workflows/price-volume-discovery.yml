@@ -1,0 +1,71 @@
+name: A-share price-volume discovery
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/discover_price_volume_patterns.py"
+      - "scripts/test_discover_price_volume_patterns.py"
+      - "scripts/validate_price_volume_discovery.py"
+      - ".github/workflows/price-volume-discovery.yml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed BaoStock full-data run ID"
+        required: true
+        default: "48123450347"
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: a-share-price-volume-discovery
+  cancel-in-progress: false
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download preserved full dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: \${{ inputs.source_run_id || '48123450347' }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: merged-dataset
+      - name: Install DuckDB
+        run: python -m pip install --disable-pip-version-check duckdb==1.4.3
+      - name: Compile and unit-test discovery logic
+        run: |
+          python -m py_compile scripts/discover_price_volume_patterns.py scripts/test_discover_price_volume_patterns.py scripts/validate_price_volume_discovery.py
+          python -m unittest -v scripts/test_discover_price_volume_patterns.py
+      - name: Run full-universe event discovery
+        run: python scripts/discover_price_volume_patterns.py --input merged-dataset/daily_all.csv.gz --factors merged-dataset/adjust_factors_all.csv.gz --output discovery-output/price-volume-discovery.json
+      - name: Validate discovery report before publication
+        run: python scripts/validate_price_volume_discovery.py discovery-output/price-volume-discovery.json
+      - name: Upload discovery report
+        uses: actions/upload-artifact@v4
+        with:
+          name: price-volume-discovery-report
+          path: discovery-output/price-volume-discovery.json
+          retention-days: 90
+      - name: Publish discovery JSON
+        run: |
+          mkdir -p data
+          cp discovery-output/price-volume-discovery.json data/price-volume-discovery.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp discovery-output/price-volume-discovery.json data/price-volume-discovery.json
+            git add data/price-volume-discovery.json
+            if git diff --cached --quiet; then echo "No report changes."; exit 0; fi
+            git commit -m "Publish A-share price-volume discovery report"
+            if git push origin HEAD:main; then echo "Discovery report published."; exit 0; fi
+            echo "Push raced with another main update; retrying ($attempt/5)."
+          done
+          echo "Could not publish discovery report after five attempts."
+          exit 1
