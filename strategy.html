@@ -95,7 +95,8 @@ async function loadBacktest(){
    ? "价格口径="+j.price_adjustment.field+"（"+j.price_adjustment.method+"）"
    : "价格口径=原始未复权OHLC";
   const activity=j.strategy.activity_metric||"原始成交量";
-  $("dataStatus").textContent="报告生成："+(j.generated_at_utc||"未提供")+"；回测规则："+j.strategy.name+"；入场="+j.strategy.entry+"；持有="+j.strategy.holding_sessions+"个交易日上限（"+(j.strategy.holding_clock||"个股交易日计数")+"）；"+adjustment+"；活跃度指标="+activity+"；锁单处理="+(j.strategy.limit_lock_heuristic||"尚未模拟")+"；跨样本边界剔除交易="+(j.boundary_crossing_trades_excluded_from_train_validation??"未提供")+"。";
+  const pa=j.dataset.pct_change_audit||{};
+  $("dataStatus").textContent="报告生成："+(j.generated_at_utc||"未提供")+"；回测规则："+j.strategy.name+"；入场="+j.strategy.entry+"；持有="+j.strategy.holding_sessions+"个交易日上限（"+(j.strategy.holding_clock||"个股交易日计数")+"）；"+adjustment+"；活跃度指标="+activity+"；锁单处理="+(j.strategy.limit_lock_heuristic||"尚未模拟")+"；pctChg范围="+(pa.min_pct??"—")+"%至"+(pa.max_pct??"—")+"%；一字板锁单代理行数="+(pa.one_price_limit_proxy_rows??"—")+"；跨样本边界剔除交易="+(j.boundary_crossing_trades_excluded_from_train_validation??"未提供")+"。";
   const warning=document.querySelector(".research-warning");
   if(warning) warning.textContent="本次回测的已知限制："+(j.limitations||[]).join("；")+"。涨跌停排队成交、停牌成交、完整点时退市证券覆盖及逐日组合回撤尚未全部还原，不作为实盘依据。";
  }catch(e){
