@@ -209,3 +209,40 @@ jobs:
               if rows: tables.append(rows[:4])
             print(json.dumps({"concept":name,"id":cid,"status":r.status_code,"bytes":len(r.content),"title":soup.title.get_text(" ",strip=True) if soup.title else "","tables":tables[:5],"text_head":soup.get_text(" ",strip=True)[:700]},ensure_ascii=False))
           PY
+      - name: Recheck representative categories using correct constituent table
+        run: |
+          python - <<'PY'
+          import requests, json, re, sys
+          from bs4 import BeautifulSoup
+          s=requests.Session()
+          s.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"})
+          samples=[("阿尔茨海默概念","308614"),("安防","300800"),("白酒概念","301496"),("阿里巴巴概念","301558")]
+          failures=[]
+          for name,cid in samples:
+            base=f"https://q.10jqka.com.cn/gn/detail/code/{cid}/"
+            seen=set(); pages=[]
+            for n in range(1,9):
+              url=base if n==1 else base+f"page/{n}/"
+              r=s.get(url,timeout=25)
+              if r.status_code!=200:
+                pages.append({"page":n,"status":r.status_code,"rows":0}); break
+              soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+              constituent=None
+              for table in soup.select("table"):
+                headers=[x.get_text(" ",strip=True) for x in table.select("tr th, tr td")[:14]]
+                if "序号" in headers and "代码" in headers and "名称" in headers:
+                  constituent=table; break
+              rows=[]
+              if constituent:
+                for tr in constituent.select("tr")[1:]:
+                  cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
+                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): rows.append((cells[1],cells[2]))
+              overlap=len(set(c for c,_ in rows)&seen)
+              pages.append({"page":n,"rows":len(rows),"overlap":overlap,"first":rows[:2]})
+              if not rows: break
+              seen.update(c for c,_ in rows)
+            print(json.dumps({"concept":name,"id":cid,"pages":pages,"unique_constituents":len(seen)},ensure_ascii=False))
+            if len(pages)<2 or pages[0]["rows"]==0 or pages[1]["rows"]==0 or any(x.get("status",200)!=200 for x in pages): failures.append(name)
+          print(json.dumps({"correct_table_pagination_pass":not failures,"failed":failures},ensure_ascii=False))
+          if failures: sys.exit(1)
+          PY
