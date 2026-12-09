@@ -78,7 +78,7 @@ jobs:
               json.dump(result, out, ensure_ascii=False, indent=2)
           print(json.dumps(result, ensure_ascii=False, indent=2))
           PY
-      - name: Audit factor continuity against ex-date preclose
+      - name: Audit exact ex-date factor continuity against preclose
         run: |
           python -m py_compile scripts/audit_adjustment_factor_continuity.py
           python scripts/audit_adjustment_factor_continuity.py \
