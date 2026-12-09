@@ -1,0 +1,2446 @@
+{
+  "schema_version": 2,
+  "source": "BaoStock query_trade_dates + monthly query_stock_industry snapshots",
+  "snapshot_frequency": "monthly last trading session; previous-snapshot as-of use is required to avoid lookahead",
+  "start_date": "2006-12-01",
+  "requested_snapshots": 241,
+  "snapshots": [
+    {
+      "date": "2006-12-29",
+      "ok": true,
+      "rows": 1455,
+      "distinct_codes": 1455,
+      "nonempty_industry_codes": 1455,
+      "distinct_industries": 191,
+      "min_update_date": "2006-12-25",
+      "max_update_date": "2006-12-25"
+    },
+    {
+      "date": "2007-01-31",
+      "ok": true,
+      "rows": 1470,
+      "distinct_codes": 1470,
+      "nonempty_industry_codes": 1470,
+      "distinct_industries": 196,
+      "min_update_date": "2007-01-29",
+      "max_update_date": "2007-01-29"
+    },
+    {
+      "date": "2007-02-28",
+      "ok": true,
+      "rows": 1476,
+      "distinct_codes": 1476,
+      "nonempty_industry_codes": 1476,
+      "distinct_industries": 197,
+      "min_update_date": "2007-02-26",
+      "max_update_date": "2007-02-26"
+    },
+    {
+      "date": "2007-03-30",
+      "ok": true,
+      "rows": 1484,
+      "distinct_codes": 1484,
+      "nonempty_industry_codes": 1484,
+      "distinct_industries": 198,
+      "min_update_date": "2007-03-26",
+      "max_update_date": "2007-03-26"
+    },
+    {
+      "date": "2007-04-30",
+      "ok": true,
+      "rows": 1501,
+      "distinct_codes": 1501,
+      "nonempty_industry_codes": 1500,
+      "distinct_industries": 200,
+      "min_update_date": "2007-04-30",
+      "max_update_date": "2007-04-30"
+    },
+    {
+      "date": "2007-05-31",
+      "ok": true,
+      "rows": 1503,
+      "distinct_codes": 1503,
+      "nonempty_industry_codes": 1502,
+      "distinct_industries": 200,
+      "min_update_date": "2007-05-28",
+      "max_update_date": "2007-05-28"
+    },
+    {
+      "date": "2007-06-29",
+      "ok": true,
+      "rows": 1507,
+      "distinct_codes": 1507,
+      "nonempty_industry_codes": 1506,
+      "distinct_industries": 200,
+      "min_update_date": "2007-06-25",
+      "max_update_date": "2007-06-25"
+    },
+    {
+      "date": "2007-07-31",
+      "ok": true,
+      "rows": 1515,
+      "distinct_codes": 1515,
+      "nonempty_industry_codes": 1514,
+      "distinct_industries": 201,
+      "min_update_date": "2007-07-30",
+      "max_update_date": "2007-07-30"
+    },
+    {
+      "date": "2007-08-31",
+      "ok": true,
+      "rows": 1536,
+      "distinct_codes": 1536,
+      "nonempty_industry_codes": 1535,
+      "distinct_industries": 201,
+      "min_update_date": "2007-08-27",
+      "max_update_date": "2007-08-27"
+    },
+    {
+      "date": "2007-09-28",
+      "ok": true,
+      "rows": 1545,
+      "distinct_codes": 1545,
+      "nonempty_industry_codes": 1544,
+      "distinct_industries": 201,
+      "min_update_date": "2007-09-24",
+      "max_update_date": "2007-09-24"
+    },
+    {
+      "date": "2007-10-31",
+      "ok": true,
+      "rows": 1552,
+      "distinct_codes": 1552,
+      "nonempty_industry_codes": 1551,
+      "distinct_industries": 202,
+      "min_update_date": "2007-10-29",
+      "max_update_date": "2007-10-29"
+    },
+    {
+      "date": "2007-11-30",
+      "ok": true,
+      "rows": 1565,
+      "distinct_codes": 1565,
+      "nonempty_industry_codes": 1564,
+      "distinct_industries": 203,
+      "min_update_date": "2007-11-26",
+      "max_update_date": "2007-11-26"
+    },
+    {
+      "date": "2007-12-28",
+      "ok": true,
+      "rows": 1581,
+      "distinct_codes": 1581,
+      "nonempty_industry_codes": 1580,
+      "distinct_industries": 204,
+      "min_update_date": "2007-12-24",
+      "max_update_date": "2007-12-24"
+    },
+    {
+      "date": "2008-01-31",
+      "ok": true,
+      "rows": 1591,
+      "distinct_codes": 1591,
+      "nonempty_industry_codes": 1590,
+      "distinct_industries": 205,
+      "min_update_date": "2008-01-28",
+      "max_update_date": "2008-01-28"
+    },
+    {
+      "date": "2008-02-29",
+      "ok": true,
+      "rows": 1601,
+      "distinct_codes": 1601,
+      "nonempty_industry_codes": 1600,
+      "distinct_industries": 207,
+      "min_update_date": "2008-02-25",
+      "max_update_date": "2008-02-25"
+    },
+    {
+      "date": "2008-03-31",
+      "ok": true,
+      "rows": 1607,
+      "distinct_codes": 1607,
+      "nonempty_industry_codes": 1606,
+      "distinct_industries": 208,
+      "min_update_date": "2008-03-31",
+      "max_update_date": "2008-03-31"
+    },
+    {
+      "date": "2008-04-30",
+      "ok": true,
+      "rows": 1612,
+      "distinct_codes": 1612,
+      "nonempty_industry_codes": 1611,
+      "distinct_industries": 209,
+      "min_update_date": "2008-04-28",
+      "max_update_date": "2008-04-28"
+    },
+    {
+      "date": "2008-05-30",
+      "ok": true,
+      "rows": 1628,
+      "distinct_codes": 1628,
+      "nonempty_industry_codes": 1627,
+      "distinct_industries": 212,
+      "min_update_date": "2008-05-26",
+      "max_update_date": "2008-05-26"
+    },
+    {
+      "date": "2008-06-30",
+      "ok": true,
+      "rows": 1643,
+      "distinct_codes": 1643,
+      "nonempty_industry_codes": 1642,
+      "distinct_industries": 213,
+      "min_update_date": "2008-06-30",
+      "max_update_date": "2008-06-30"
+    },
+    {
+      "date": "2008-07-31",
+      "ok": true,
+      "rows": 1649,
+      "distinct_codes": 1649,
+      "nonempty_industry_codes": 1648,
+      "distinct_industries": 213,
+      "min_update_date": "2008-07-28",
+      "max_update_date": "2008-07-28"
+    },
+    {
+      "date": "2008-08-29",
+      "ok": true,
+      "rows": 1655,
+      "distinct_codes": 1655,
+      "nonempty_industry_codes": 1653,
+      "distinct_industries": 214,
+      "min_update_date": "2008-08-25",
+      "max_update_date": "2008-08-25"
+    },
+    {
+      "date": "2008-09-26",
+      "ok": true,
+      "rows": 1660,
+      "distinct_codes": 1660,
+      "nonempty_industry_codes": 1658,
+      "distinct_industries": 215,
+      "min_update_date": "2008-09-22",
+      "max_update_date": "2008-09-22"
+    },
+    {
+      "date": "2008-10-31",
+      "ok": true,
+      "rows": 1661,
+      "distinct_codes": 1661,
+      "nonempty_industry_codes": 1659,
+      "distinct_industries": 215,
+      "min_update_date": "2008-10-27",
+      "max_update_date": "2008-10-27"
+    },
+    {
+      "date": "2008-11-28",
+      "ok": true,
+      "rows": 1661,
+      "distinct_codes": 1661,
+      "nonempty_industry_codes": 1659,
+      "distinct_industries": 215,
+      "min_update_date": "2008-11-24",
+      "max_update_date": "2008-11-24"
+    },
+    {
+      "date": "2008-12-31",
+      "ok": true,
+      "rows": 1662,
+      "distinct_codes": 1662,
+      "nonempty_industry_codes": 1660,
+      "distinct_industries": 215,
+      "min_update_date": "2008-12-29",
+      "max_update_date": "2008-12-29"
+    },
+    {
+      "date": "2009-01-23",
+      "ok": true,
+      "rows": 1662,
+      "distinct_codes": 1662,
+      "nonempty_industry_codes": 1660,
+      "distinct_industries": 209,
+      "min_update_date": "2009-01-19",
+      "max_update_date": "2009-01-19"
+    },
+    {
+      "date": "2009-02-27",
+      "ok": true,
+      "rows": 1662,
+      "distinct_codes": 1662,
+      "nonempty_industry_codes": 1660,
+      "distinct_industries": 209,
+      "min_update_date": "2009-02-23",
+      "max_update_date": "2009-02-23"
+    },
+    {
+      "date": "2009-03-31",
+      "ok": true,
+      "rows": 1662,
+      "distinct_codes": 1662,
+      "nonempty_industry_codes": 1660,
+      "distinct_industries": 210,
+      "min_update_date": "2009-03-30",
+      "max_update_date": "2009-03-30"
+    },
+    {
+      "date": "2009-04-30",
+      "ok": true,
+      "rows": 1662,
+      "distinct_codes": 1662,
+      "nonempty_industry_codes": 1660,
+      "distinct_industries": 210,
+      "min_update_date": "2009-04-27",
+      "max_update_date": "2009-04-27"
+    },
+    {
+      "date": "2009-05-27",
+      "ok": true,
+      "rows": 1662,
+      "distinct_codes": 1662,
+      "nonempty_industry_codes": 1660,
+      "distinct_industries": 209,
+      "min_update_date": "2009-05-25",
+      "max_update_date": "2009-05-25"
+    },
+    {
+      "date": "2009-06-30",
+      "ok": true,
+      "rows": 1662,
+      "distinct_codes": 1662,
+      "nonempty_industry_codes": 1660,
+      "distinct_industries": 210,
+      "min_update_date": "2009-06-29",
+      "max_update_date": "2009-06-29"
+    },
+    {
+      "date": "2009-07-31",
+      "ok": true,
+      "rows": 1666,
+      "distinct_codes": 1666,
+      "nonempty_industry_codes": 1664,
+      "distinct_industries": 210,
+      "min_update_date": "2009-07-27",
+      "max_update_date": "2009-07-27"
+    },
+    {
+      "date": "2009-08-31",
+      "ok": true,
+      "rows": 1678,
+      "distinct_codes": 1678,
+      "nonempty_industry_codes": 1676,
+      "distinct_industries": 210,
+      "min_update_date": "2009-08-31",
+      "max_update_date": "2009-08-31"
+    },
+    {
+      "date": "2009-09-30",
+      "ok": true,
+      "rows": 1686,
+      "distinct_codes": 1686,
+      "nonempty_industry_codes": 1684,
+      "distinct_industries": 211,
+      "min_update_date": "2009-09-28",
+      "max_update_date": "2009-09-28"
+    },
+    {
+      "date": "2009-10-30",
+      "ok": true,
+      "rows": 1694,
+      "distinct_codes": 1694,
+      "nonempty_industry_codes": 1692,
+      "distinct_industries": 212,
+      "min_update_date": "2009-10-26",
+      "max_update_date": "2009-10-26"
+    },
+    {
+      "date": "2009-11-30",
+      "ok": true,
+      "rows": 1733,
+      "distinct_codes": 1733,
+      "nonempty_industry_codes": 1731,
+      "distinct_industries": 216,
+      "min_update_date": "2009-11-30",
+      "max_update_date": "2009-11-30"
+    },
+    {
+      "date": "2009-12-31",
+      "ok": true,
+      "rows": 1758,
+      "distinct_codes": 1758,
+      "nonempty_industry_codes": 1756,
+      "distinct_industries": 218,
+      "min_update_date": "2009-12-28",
+      "max_update_date": "2009-12-28"
+    },
+    {
+      "date": "2010-01-29",
+      "ok": true,
+      "rows": 1791,
+      "distinct_codes": 1791,
+      "nonempty_industry_codes": 1789,
+      "distinct_industries": 222,
+      "min_update_date": "2010-01-25",
+      "max_update_date": "2010-01-25"
+    },
+    {
+      "date": "2010-02-26",
+      "ok": true,
+      "rows": 1816,
+      "distinct_codes": 1816,
+      "nonempty_industry_codes": 1814,
+      "distinct_industries": 226,
+      "min_update_date": "2010-02-22",
+      "max_update_date": "2010-02-22"
+    },
+    {
+      "date": "2010-03-31",
+      "ok": true,
+      "rows": 1850,
+      "distinct_codes": 1850,
+      "nonempty_industry_codes": 1847,
+      "distinct_industries": 229,
+      "min_update_date": "2010-03-29",
+      "max_update_date": "2010-03-29"
+    },
+    {
+      "date": "2010-04-30",
+      "ok": true,
+      "rows": 1873,
+      "distinct_codes": 1873,
+      "nonempty_industry_codes": 1870,
+      "distinct_industries": 229,
+      "min_update_date": "2010-04-26",
+      "max_update_date": "2010-04-26"
+    },
+    {
+      "date": "2010-05-31",
+      "ok": true,
+      "rows": 1910,
+      "distinct_codes": 1910,
+      "nonempty_industry_codes": 1907,
+      "distinct_industries": 232,
+      "min_update_date": "2010-05-31",
+      "max_update_date": "2010-05-31"
+    },
+    {
+      "date": "2010-06-30",
+      "ok": true,
+      "rows": 1938,
+      "distinct_codes": 1938,
+      "nonempty_industry_codes": 1935,
+      "distinct_industries": 232,
+      "min_update_date": "2010-06-28",
+      "max_update_date": "2010-06-28"
+    },
+    {
+      "date": "2010-07-30",
+      "ok": true,
+      "rows": 1959,
+      "distinct_codes": 1959,
+      "nonempty_industry_codes": 1956,
+      "distinct_industries": 238,
+      "min_update_date": "2010-07-26",
+      "max_update_date": "2010-07-26"
+    },
+    {
+      "date": "2010-08-31",
+      "ok": true,
+      "rows": 1991,
+      "distinct_codes": 1991,
+      "nonempty_industry_codes": 1988,
+      "distinct_industries": 244,
+      "min_update_date": "2010-08-30",
+      "max_update_date": "2010-08-30"
+    },
+    {
+      "date": "2010-09-30",
+      "ok": true,
+      "rows": 2016,
+      "distinct_codes": 2016,
+      "nonempty_industry_codes": 2013,
+      "distinct_industries": 244,
+      "min_update_date": "2010-09-27",
+      "max_update_date": "2010-09-27"
+    },
+    {
+      "date": "2010-10-29",
+      "ok": true,
+      "rows": 2039,
+      "distinct_codes": 2039,
+      "nonempty_industry_codes": 2036,
+      "distinct_industries": 246,
+      "min_update_date": "2010-10-25",
+      "max_update_date": "2010-10-25"
+    },
+    {
+      "date": "2010-11-30",
+      "ok": true,
+      "rows": 2073,
+      "distinct_codes": 2073,
+      "nonempty_industry_codes": 2070,
+      "distinct_industries": 247,
+      "min_update_date": "2010-11-29",
+      "max_update_date": "2010-11-29"
+    },
+    {
+      "date": "2010-12-31",
+      "ok": true,
+      "rows": 2101,
+      "distinct_codes": 2101,
+      "nonempty_industry_codes": 2098,
+      "distinct_industries": 247,
+      "min_update_date": "2010-12-27",
+      "max_update_date": "2010-12-27"
+    },
+    {
+      "date": "2011-01-31",
+      "ok": true,
+      "rows": 2141,
+      "distinct_codes": 2141,
+      "nonempty_industry_codes": 2138,
+      "distinct_industries": 249,
+      "min_update_date": "2011-01-31",
+      "max_update_date": "2011-01-31"
+    },
+    {
+      "date": "2011-02-28",
+      "ok": true,
+      "rows": 2169,
+      "distinct_codes": 2169,
+      "nonempty_industry_codes": 2166,
+      "distinct_industries": 249,
+      "min_update_date": "2011-02-28",
+      "max_update_date": "2011-02-28"
+    },
+    {
+      "date": "2011-03-31",
+      "ok": true,
+      "rows": 2197,
+      "distinct_codes": 2197,
+      "nonempty_industry_codes": 2194,
+      "distinct_industries": 248,
+      "min_update_date": "2011-03-28",
+      "max_update_date": "2011-03-28"
+    },
+    {
+      "date": "2011-04-29",
+      "ok": true,
+      "rows": 2217,
+      "distinct_codes": 2217,
+      "nonempty_industry_codes": 2214,
+      "distinct_industries": 249,
+      "min_update_date": "2011-04-25",
+      "max_update_date": "2011-04-25"
+    },
+    {
+      "date": "2011-05-31",
+      "ok": true,
+      "rows": 2247,
+      "distinct_codes": 2247,
+      "nonempty_industry_codes": 2244,
+      "distinct_industries": 249,
+      "min_update_date": "2011-05-30",
+      "max_update_date": "2011-05-30"
+    },
+    {
+      "date": "2011-06-30",
+      "ok": true,
+      "rows": 2271,
+      "distinct_codes": 2271,
+      "nonempty_industry_codes": 2268,
+      "distinct_industries": 250,
+      "min_update_date": "2011-06-27",
+      "max_update_date": "2011-06-27"
+    },
+    {
+      "date": "2011-07-29",
+      "ok": true,
+      "rows": 2293,
+      "distinct_codes": 2293,
+      "nonempty_industry_codes": 2290,
+      "distinct_industries": 252,
+      "min_update_date": "2011-07-25",
+      "max_update_date": "2011-07-25"
+    },
+    {
+      "date": "2011-08-31",
+      "ok": true,
+      "rows": 2319,
+      "distinct_codes": 2319,
+      "nonempty_industry_codes": 2316,
+      "distinct_industries": 254,
+      "min_update_date": "2011-08-29",
+      "max_update_date": "2011-08-29"
+    },
+    {
+      "date": "2011-09-30",
+      "ok": true,
+      "rows": 2336,
+      "distinct_codes": 2336,
+      "nonempty_industry_codes": 2333,
+      "distinct_industries": 253,
+      "min_update_date": "2011-09-26",
+      "max_update_date": "2011-09-26"
+    },
+    {
+      "date": "2011-10-31",
+      "ok": true,
+      "rows": 2354,
+      "distinct_codes": 2354,
+      "nonempty_industry_codes": 2351,
+      "distinct_industries": 253,
+      "min_update_date": "2011-10-31",
+      "max_update_date": "2011-10-31"
+    },
+    {
+      "date": "2011-11-30",
+      "ok": true,
+      "rows": 2373,
+      "distinct_codes": 2373,
+      "nonempty_industry_codes": 2370,
+      "distinct_industries": 252,
+      "min_update_date": "2011-11-28",
+      "max_update_date": "2011-11-28"
+    },
+    {
+      "date": "2011-12-30",
+      "ok": true,
+      "rows": 2386,
+      "distinct_codes": 2386,
+      "nonempty_industry_codes": 2383,
+      "distinct_industries": 253,
+      "min_update_date": "2011-12-26",
+      "max_update_date": "2011-12-26"
+    },
+    {
+      "date": "2012-01-31",
+      "ok": true,
+      "rows": 2402,
+      "distinct_codes": 2402,
+      "nonempty_industry_codes": 2399,
+      "distinct_industries": 255,
+      "min_update_date": "2012-01-30",
+      "max_update_date": "2012-01-30"
+    },
+    {
+      "date": "2012-02-29",
+      "ok": true,
+      "rows": 2412,
+      "distinct_codes": 2412,
+      "nonempty_industry_codes": 2408,
+      "distinct_industries": 255,
+      "min_update_date": "2012-02-27",
+      "max_update_date": "2012-02-27"
+    },
+    {
+      "date": "2012-03-30",
+      "ok": true,
+      "rows": 2435,
+      "distinct_codes": 2435,
+      "nonempty_industry_codes": 2431,
+      "distinct_industries": 255,
+      "min_update_date": "2012-03-26",
+      "max_update_date": "2012-03-26"
+    },
+    {
+      "date": "2012-04-27",
+      "ok": true,
+      "rows": 2449,
+      "distinct_codes": 2449,
+      "nonempty_industry_codes": 2445,
+      "distinct_industries": 256,
+      "min_update_date": "2012-04-23",
+      "max_update_date": "2012-04-23"
+    },
+    {
+      "date": "2012-05-31",
+      "ok": true,
+      "rows": 2473,
+      "distinct_codes": 2473,
+      "nonempty_industry_codes": 2469,
+      "distinct_industries": 257,
+      "min_update_date": "2012-05-28",
+      "max_update_date": "2012-05-28"
+    },
+    {
+      "date": "2012-06-29",
+      "ok": true,
+      "rows": 2494,
+      "distinct_codes": 2494,
+      "nonempty_industry_codes": 2490,
+      "distinct_industries": 257,
+      "min_update_date": "2012-06-25",
+      "max_update_date": "2012-06-25"
+    },
+    {
+      "date": "2012-07-31",
+      "ok": true,
+      "rows": 2512,
+      "distinct_codes": 2512,
+      "nonempty_industry_codes": 2508,
+      "distinct_industries": 258,
+      "min_update_date": "2012-07-30",
+      "max_update_date": "2012-07-30"
+    },
+    {
+      "date": "2012-08-31",
+      "ok": true,
+      "rows": 2530,
+      "distinct_codes": 2530,
+      "nonempty_industry_codes": 2526,
+      "distinct_industries": 259,
+      "min_update_date": "2012-08-27",
+      "max_update_date": "2012-08-27"
+    },
+    {
+      "date": "2012-09-28",
+      "ok": true,
+      "rows": 2540,
+      "distinct_codes": 2540,
+      "nonempty_industry_codes": 2536,
+      "distinct_industries": 259,
+      "min_update_date": "2012-09-24",
+      "max_update_date": "2012-09-24"
+    },
+    {
+      "date": "2012-10-31",
+      "ok": true,
+      "rows": 2546,
+      "distinct_codes": 2546,
+      "nonempty_industry_codes": 2544,
+      "distinct_industries": 259,
+      "min_update_date": "2012-10-29",
+      "max_update_date": "2012-10-29"
+    },
+    {
+      "date": "2012-11-30",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2545,
+      "distinct_industries": 259,
+      "min_update_date": "2012-11-26",
+      "max_update_date": "2012-11-26"
+    },
+    {
+      "date": "2012-12-31",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2547,
+      "distinct_industries": 104,
+      "min_update_date": "2012-12-31",
+      "max_update_date": "2012-12-31"
+    },
+    {
+      "date": "2013-01-31",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2492,
+      "distinct_industries": 75,
+      "min_update_date": "2013-01-28",
+      "max_update_date": "2013-01-28"
+    },
+    {
+      "date": "2013-02-28",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2492,
+      "distinct_industries": 75,
+      "min_update_date": "2013-02-25",
+      "max_update_date": "2013-02-25"
+    },
+    {
+      "date": "2013-03-29",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2492,
+      "distinct_industries": 75,
+      "min_update_date": "2013-03-25",
+      "max_update_date": "2013-03-25"
+    },
+    {
+      "date": "2013-04-26",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2492,
+      "distinct_industries": 75,
+      "min_update_date": "2013-04-22",
+      "max_update_date": "2013-04-22"
+    },
+    {
+      "date": "2013-05-31",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2492,
+      "distinct_industries": 75,
+      "min_update_date": "2013-05-27",
+      "max_update_date": "2013-05-27"
+    },
+    {
+      "date": "2013-06-28",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2492,
+      "distinct_industries": 75,
+      "min_update_date": "2013-06-24",
+      "max_update_date": "2013-06-24"
+    },
+    {
+      "date": "2013-07-31",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2492,
+      "distinct_industries": 76,
+      "min_update_date": "2013-07-29",
+      "max_update_date": "2013-07-29"
+    },
+    {
+      "date": "2013-08-30",
+      "ok": true,
+      "rows": 2547,
+      "distinct_codes": 2547,
+      "nonempty_industry_codes": 2492,
+      "distinct_industries": 76,
+      "min_update_date": "2013-08-26",
+      "max_update_date": "2013-08-26"
+    },
+    {
+      "date": "2013-09-30",
+      "ok": true,
+      "rows": 2548,
+      "distinct_codes": 2548,
+      "nonempty_industry_codes": 2493,
+      "distinct_industries": 76,
+      "min_update_date": "2013-09-30",
+      "max_update_date": "2013-09-30"
+    },
+    {
+      "date": "2013-10-31",
+      "ok": true,
+      "rows": 2548,
+      "distinct_codes": 2548,
+      "nonempty_industry_codes": 2493,
+      "distinct_industries": 76,
+      "min_update_date": "2013-10-28",
+      "max_update_date": "2013-10-28"
+    },
+    {
+      "date": "2013-11-29",
+      "ok": true,
+      "rows": 2548,
+      "distinct_codes": 2548,
+      "nonempty_industry_codes": 2512,
+      "distinct_industries": 76,
+      "min_update_date": "2013-11-25",
+      "max_update_date": "2013-11-25"
+    },
+    {
+      "date": "2013-12-31",
+      "ok": true,
+      "rows": 2549,
+      "distinct_codes": 2549,
+      "nonempty_industry_codes": 2513,
+      "distinct_industries": 76,
+      "min_update_date": "2013-12-30",
+      "max_update_date": "2013-12-30"
+    },
+    {
+      "date": "2014-01-30",
+      "ok": true,
+      "rows": 2576,
+      "distinct_codes": 2576,
+      "nonempty_industry_codes": 2541,
+      "distinct_industries": 76,
+      "min_update_date": "2014-01-27",
+      "max_update_date": "2014-01-27"
+    },
+    {
+      "date": "2014-02-28",
+      "ok": true,
+      "rows": 2597,
+      "distinct_codes": 2597,
+      "nonempty_industry_codes": 2563,
+      "distinct_industries": 76,
+      "min_update_date": "2014-02-24",
+      "max_update_date": "2014-02-24"
+    },
+    {
+      "date": "2014-03-31",
+      "ok": true,
+      "rows": 2597,
+      "distinct_codes": 2597,
+      "nonempty_industry_codes": 2563,
+      "distinct_industries": 76,
+      "min_update_date": "2014-03-31",
+      "max_update_date": "2014-03-31"
+    },
+    {
+      "date": "2014-04-30",
+      "ok": true,
+      "rows": 2597,
+      "distinct_codes": 2597,
+      "nonempty_industry_codes": 2563,
+      "distinct_industries": 76,
+      "min_update_date": "2014-04-28",
+      "max_update_date": "2014-04-28"
+    },
+    {
+      "date": "2014-05-30",
+      "ok": true,
+      "rows": 2597,
+      "distinct_codes": 2597,
+      "nonempty_industry_codes": 2563,
+      "distinct_industries": 76,
+      "min_update_date": "2014-05-26",
+      "max_update_date": "2014-05-26"
+    },
+    {
+      "date": "2014-06-30",
+      "ok": true,
+      "rows": 2601,
+      "distinct_codes": 2601,
+      "nonempty_industry_codes": 2567,
+      "distinct_industries": 76,
+      "min_update_date": "2014-06-30",
+      "max_update_date": "2014-06-30"
+    },
+    {
+      "date": "2014-07-31",
+      "ok": true,
+      "rows": 2607,
+      "distinct_codes": 2607,
+      "nonempty_industry_codes": 2573,
+      "distinct_industries": 76,
+      "min_update_date": "2014-07-28",
+      "max_update_date": "2014-07-28"
+    },
+    {
+      "date": "2014-08-29",
+      "ok": true,
+      "rows": 2619,
+      "distinct_codes": 2619,
+      "nonempty_industry_codes": 2585,
+      "distinct_industries": 76,
+      "min_update_date": "2014-08-25",
+      "max_update_date": "2014-08-25"
+    },
+    {
+      "date": "2014-09-30",
+      "ok": true,
+      "rows": 2629,
+      "distinct_codes": 2629,
+      "nonempty_industry_codes": 2595,
+      "distinct_industries": 76,
+      "min_update_date": "2014-09-29",
+      "max_update_date": "2014-09-29"
+    },
+    {
+      "date": "2014-10-31",
+      "ok": true,
+      "rows": 2641,
+      "distinct_codes": 2641,
+      "nonempty_industry_codes": 2607,
+      "distinct_industries": 76,
+      "min_update_date": "2014-10-27",
+      "max_update_date": "2014-10-27"
+    },
+    {
+      "date": "2014-11-28",
+      "ok": true,
+      "rows": 2652,
+      "distinct_codes": 2652,
+      "nonempty_industry_codes": 2618,
+      "distinct_industries": 76,
+      "min_update_date": "2014-11-24",
+      "max_update_date": "2014-11-24"
+    },
+    {
+      "date": "2014-12-31",
+      "ok": true,
+      "rows": 2666,
+      "distinct_codes": 2666,
+      "nonempty_industry_codes": 2632,
+      "distinct_industries": 76,
+      "min_update_date": "2014-12-29",
+      "max_update_date": "2014-12-29"
+    },
+    {
+      "date": "2015-01-30",
+      "ok": true,
+      "rows": 2691,
+      "distinct_codes": 2691,
+      "nonempty_industry_codes": 2657,
+      "distinct_industries": 76,
+      "min_update_date": "2015-01-26",
+      "max_update_date": "2015-01-26"
+    },
+    {
+      "date": "2015-02-27",
+      "ok": true,
+      "rows": 2714,
+      "distinct_codes": 2714,
+      "nonempty_industry_codes": 2680,
+      "distinct_industries": 75,
+      "min_update_date": "2015-02-23",
+      "max_update_date": "2015-02-23"
+    },
+    {
+      "date": "2015-03-31",
+      "ok": true,
+      "rows": 2745,
+      "distinct_codes": 2745,
+      "nonempty_industry_codes": 2711,
+      "distinct_industries": 75,
+      "min_update_date": "2015-03-30",
+      "max_update_date": "2015-03-30"
+    },
+    {
+      "date": "2015-04-30",
+      "ok": true,
+      "rows": 2774,
+      "distinct_codes": 2774,
+      "nonempty_industry_codes": 2740,
+      "distinct_industries": 75,
+      "min_update_date": "2015-04-27",
+      "max_update_date": "2015-04-27"
+    },
+    {
+      "date": "2015-05-29",
+      "ok": true,
+      "rows": 2799,
+      "distinct_codes": 2799,
+      "nonempty_industry_codes": 2765,
+      "distinct_industries": 75,
+      "min_update_date": "2015-05-25",
+      "max_update_date": "2015-05-25"
+    },
+    {
+      "date": "2015-06-30",
+      "ok": true,
+      "rows": 2853,
+      "distinct_codes": 2853,
+      "nonempty_industry_codes": 2819,
+      "distinct_industries": 75,
+      "min_update_date": "2015-06-29",
+      "max_update_date": "2015-06-29"
+    },
+    {
+      "date": "2015-07-31",
+      "ok": true,
+      "rows": 2867,
+      "distinct_codes": 2867,
+      "nonempty_industry_codes": 2833,
+      "distinct_industries": 75,
+      "min_update_date": "2015-07-27",
+      "max_update_date": "2015-07-27"
+    },
+    {
+      "date": "2015-08-31",
+      "ok": true,
+      "rows": 2867,
+      "distinct_codes": 2867,
+      "nonempty_industry_codes": 2833,
+      "distinct_industries": 75,
+      "min_update_date": "2015-08-31",
+      "max_update_date": "2015-08-31"
+    },
+    {
+      "date": "2015-09-30",
+      "ok": true,
+      "rows": 2867,
+      "distinct_codes": 2867,
+      "nonempty_industry_codes": 2833,
+      "distinct_industries": 75,
+      "min_update_date": "2015-09-28",
+      "max_update_date": "2015-09-28"
+    },
+    {
+      "date": "2015-10-30",
+      "ok": true,
+      "rows": 2867,
+      "distinct_codes": 2867,
+      "nonempty_industry_codes": 2833,
+      "distinct_industries": 75,
+      "min_update_date": "2015-10-26",
+      "max_update_date": "2015-10-26"
+    },
+    {
+      "date": "2015-11-30",
+      "ok": true,
+      "rows": 2868,
+      "distinct_codes": 2868,
+      "nonempty_industry_codes": 2834,
+      "distinct_industries": 75,
+      "min_update_date": "2015-11-30",
+      "max_update_date": "2015-11-30"
+    },
+    {
+      "date": "2015-12-31",
+      "ok": true,
+      "rows": 2889,
+      "distinct_codes": 2889,
+      "nonempty_industry_codes": 2855,
+      "distinct_industries": 75,
+      "min_update_date": "2015-12-28",
+      "max_update_date": "2015-12-28"
+    },
+    {
+      "date": "2016-01-29",
+      "ok": true,
+      "rows": 2898,
+      "distinct_codes": 2898,
+      "nonempty_industry_codes": 2864,
+      "distinct_industries": 75,
+      "min_update_date": "2016-01-25",
+      "max_update_date": "2016-01-25"
+    },
+    {
+      "date": "2016-02-29",
+      "ok": true,
+      "rows": 2905,
+      "distinct_codes": 2905,
+      "nonempty_industry_codes": 2871,
+      "distinct_industries": 75,
+      "min_update_date": "2016-02-29",
+      "max_update_date": "2016-02-29"
+    },
+    {
+      "date": "2016-03-31",
+      "ok": true,
+      "rows": 2918,
+      "distinct_codes": 2918,
+      "nonempty_industry_codes": 2884,
+      "distinct_industries": 75,
+      "min_update_date": "2016-03-28",
+      "max_update_date": "2016-03-28"
+    },
+    {
+      "date": "2016-04-29",
+      "ok": true,
+      "rows": 2928,
+      "distinct_codes": 2928,
+      "nonempty_industry_codes": 2894,
+      "distinct_industries": 75,
+      "min_update_date": "2016-04-25",
+      "max_update_date": "2016-04-25"
+    },
+    {
+      "date": "2016-05-31",
+      "ok": true,
+      "rows": 2945,
+      "distinct_codes": 2945,
+      "nonempty_industry_codes": 2911,
+      "distinct_industries": 75,
+      "min_update_date": "2016-05-30",
+      "max_update_date": "2016-05-30"
+    },
+    {
+      "date": "2016-06-30",
+      "ok": true,
+      "rows": 2955,
+      "distinct_codes": 2955,
+      "nonempty_industry_codes": 2921,
+      "distinct_industries": 75,
+      "min_update_date": "2016-06-27",
+      "max_update_date": "2016-06-27"
+    },
+    {
+      "date": "2016-07-29",
+      "ok": true,
+      "rows": 2967,
+      "distinct_codes": 2967,
+      "nonempty_industry_codes": 2933,
+      "distinct_industries": 75,
+      "min_update_date": "2016-07-25",
+      "max_update_date": "2016-07-25"
+    },
+    {
+      "date": "2016-08-31",
+      "ok": true,
+      "rows": 2998,
+      "distinct_codes": 2998,
+      "nonempty_industry_codes": 2964,
+      "distinct_industries": 75,
+      "min_update_date": "2016-08-29",
+      "max_update_date": "2016-08-29"
+    },
+    {
+      "date": "2016-09-30",
+      "ok": true,
+      "rows": 3017,
+      "distinct_codes": 3017,
+      "nonempty_industry_codes": 2983,
+      "distinct_industries": 75,
+      "min_update_date": "2016-09-26",
+      "max_update_date": "2016-09-26"
+    },
+    {
+      "date": "2016-10-31",
+      "ok": true,
+      "rows": 3045,
+      "distinct_codes": 3045,
+      "nonempty_industry_codes": 3011,
+      "distinct_industries": 75,
+      "min_update_date": "2016-10-31",
+      "max_update_date": "2016-10-31"
+    },
+    {
+      "date": "2016-11-30",
+      "ok": true,
+      "rows": 3075,
+      "distinct_codes": 3075,
+      "nonempty_industry_codes": 3041,
+      "distinct_industries": 75,
+      "min_update_date": "2016-11-28",
+      "max_update_date": "2016-11-28"
+    },
+    {
+      "date": "2016-12-30",
+      "ok": true,
+      "rows": 3113,
+      "distinct_codes": 3113,
+      "nonempty_industry_codes": 3079,
+      "distinct_industries": 75,
+      "min_update_date": "2016-12-26",
+      "max_update_date": "2016-12-26"
+    },
+    {
+      "date": "2017-01-26",
+      "ok": true,
+      "rows": 3168,
+      "distinct_codes": 3168,
+      "nonempty_industry_codes": 3134,
+      "distinct_industries": 77,
+      "min_update_date": "2017-01-23",
+      "max_update_date": "2017-01-23"
+    },
+    {
+      "date": "2017-02-28",
+      "ok": true,
+      "rows": 3210,
+      "distinct_codes": 3210,
+      "nonempty_industry_codes": 3176,
+      "distinct_industries": 77,
+      "min_update_date": "2017-02-27",
+      "max_update_date": "2017-02-27"
+    },
+    {
+      "date": "2017-03-31",
+      "ok": true,
+      "rows": 3250,
+      "distinct_codes": 3250,
+      "nonempty_industry_codes": 3216,
+      "distinct_industries": 78,
+      "min_update_date": "2017-03-27",
+      "max_update_date": "2017-03-27"
+    },
+    {
+      "date": "2017-04-28",
+      "ok": true,
+      "rows": 3289,
+      "distinct_codes": 3289,
+      "nonempty_industry_codes": 3255,
+      "distinct_industries": 78,
+      "min_update_date": "2017-04-24",
+      "max_update_date": "2017-04-24"
+    },
+    {
+      "date": "2017-05-31",
+      "ok": true,
+      "rows": 3334,
+      "distinct_codes": 3334,
+      "nonempty_industry_codes": 3300,
+      "distinct_industries": 79,
+      "min_update_date": "2017-05-29",
+      "max_update_date": "2017-05-29"
+    },
+    {
+      "date": "2017-06-30",
+      "ok": true,
+      "rows": 3364,
+      "distinct_codes": 3364,
+      "nonempty_industry_codes": 3330,
+      "distinct_industries": 79,
+      "min_update_date": "2017-06-26",
+      "max_update_date": "2017-06-26"
+    },
+    {
+      "date": "2017-07-31",
+      "ok": true,
+      "rows": 3401,
+      "distinct_codes": 3401,
+      "nonempty_industry_codes": 3368,
+      "distinct_industries": 79,
+      "min_update_date": "2017-07-31",
+      "max_update_date": "2017-07-31"
+    },
+    {
+      "date": "2017-08-31",
+      "ok": true,
+      "rows": 3436,
+      "distinct_codes": 3436,
+      "nonempty_industry_codes": 3403,
+      "distinct_industries": 79,
+      "min_update_date": "2017-08-28",
+      "max_update_date": "2017-08-28"
+    },
+    {
+      "date": "2017-09-29",
+      "ok": true,
+      "rows": 3467,
+      "distinct_codes": 3467,
+      "nonempty_industry_codes": 3434,
+      "distinct_industries": 79,
+      "min_update_date": "2017-09-25",
+      "max_update_date": "2017-09-25"
+    },
+    {
+      "date": "2017-10-31",
+      "ok": true,
+      "rows": 3499,
+      "distinct_codes": 3499,
+      "nonempty_industry_codes": 3466,
+      "distinct_industries": 80,
+      "min_update_date": "2017-10-30",
+      "max_update_date": "2017-10-30"
+    },
+    {
+      "date": "2017-11-30",
+      "ok": true,
+      "rows": 3536,
+      "distinct_codes": 3536,
+      "nonempty_industry_codes": 3503,
+      "distinct_industries": 80,
+      "min_update_date": "2017-11-27",
+      "max_update_date": "2017-11-27"
+    },
+    {
+      "date": "2017-12-29",
+      "ok": true,
+      "rows": 3555,
+      "distinct_codes": 3555,
+      "nonempty_industry_codes": 3522,
+      "distinct_industries": 80,
+      "min_update_date": "2017-12-25",
+      "max_update_date": "2017-12-25"
+    },
+    {
+      "date": "2018-01-31",
+      "ok": true,
+      "rows": 3576,
+      "distinct_codes": 3576,
+      "nonempty_industry_codes": 3543,
+      "distinct_industries": 81,
+      "min_update_date": "2018-01-29",
+      "max_update_date": "2018-01-29"
+    },
+    {
+      "date": "2018-02-28",
+      "ok": true,
+      "rows": 3588,
+      "distinct_codes": 3588,
+      "nonempty_industry_codes": 3555,
+      "distinct_industries": 81,
+      "min_update_date": "2018-02-26",
+      "max_update_date": "2018-02-26"
+    },
+    {
+      "date": "2018-03-30",
+      "ok": true,
+      "rows": 3596,
+      "distinct_codes": 3596,
+      "nonempty_industry_codes": 3563,
+      "distinct_industries": 81,
+      "min_update_date": "2018-03-26",
+      "max_update_date": "2018-03-26"
+    },
+    {
+      "date": "2018-04-27",
+      "ok": true,
+      "rows": 3605,
+      "distinct_codes": 3605,
+      "nonempty_industry_codes": 3572,
+      "distinct_industries": 81,
+      "min_update_date": "2018-04-23",
+      "max_update_date": "2018-04-23"
+    },
+    {
+      "date": "2018-05-31",
+      "ok": true,
+      "rows": 3616,
+      "distinct_codes": 3616,
+      "nonempty_industry_codes": 3583,
+      "distinct_industries": 81,
+      "min_update_date": "2018-05-28",
+      "max_update_date": "2018-05-28"
+    },
+    {
+      "date": "2018-06-29",
+      "ok": true,
+      "rows": 3624,
+      "distinct_codes": 3624,
+      "nonempty_industry_codes": 3591,
+      "distinct_industries": 81,
+      "min_update_date": "2018-06-25",
+      "max_update_date": "2018-06-25"
+    },
+    {
+      "date": "2018-07-31",
+      "ok": true,
+      "rows": 3632,
+      "distinct_codes": 3632,
+      "nonempty_industry_codes": 3599,
+      "distinct_industries": 81,
+      "min_update_date": "2018-07-30",
+      "max_update_date": "2018-07-30"
+    },
+    {
+      "date": "2018-08-31",
+      "ok": true,
+      "rows": 3635,
+      "distinct_codes": 3635,
+      "nonempty_industry_codes": 3602,
+      "distinct_industries": 81,
+      "min_update_date": "2018-08-27",
+      "max_update_date": "2018-08-27"
+    },
+    {
+      "date": "2018-09-28",
+      "ok": true,
+      "rows": 3646,
+      "distinct_codes": 3646,
+      "nonempty_industry_codes": 3613,
+      "distinct_industries": 81,
+      "min_update_date": "2018-09-24",
+      "max_update_date": "2018-09-24"
+    },
+    {
+      "date": "2018-10-31",
+      "ok": true,
+      "rows": 3654,
+      "distinct_codes": 3654,
+      "nonempty_industry_codes": 3621,
+      "distinct_industries": 81,
+      "min_update_date": "2018-10-29",
+      "max_update_date": "2018-10-29"
+    },
+    {
+      "date": "2018-11-30",
+      "ok": true,
+      "rows": 3658,
+      "distinct_codes": 3658,
+      "nonempty_industry_codes": 3625,
+      "distinct_industries": 81,
+      "min_update_date": "2018-11-26",
+      "max_update_date": "2018-11-26"
+    },
+    {
+      "date": "2018-12-28",
+      "ok": true,
+      "rows": 3665,
+      "distinct_codes": 3665,
+      "nonempty_industry_codes": 3632,
+      "distinct_industries": 81,
+      "min_update_date": "2018-12-24",
+      "max_update_date": "2018-12-24"
+    },
+    {
+      "date": "2019-01-31",
+      "ok": true,
+      "rows": 3681,
+      "distinct_codes": 3681,
+      "nonempty_industry_codes": 3648,
+      "distinct_industries": 81,
+      "min_update_date": "2019-01-28",
+      "max_update_date": "2019-01-28"
+    },
+    {
+      "date": "2019-02-28",
+      "ok": true,
+      "rows": 3688,
+      "distinct_codes": 3688,
+      "nonempty_industry_codes": 3655,
+      "distinct_industries": 81,
+      "min_update_date": "2019-02-25",
+      "max_update_date": "2019-02-25"
+    },
+    {
+      "date": "2019-03-29",
+      "ok": true,
+      "rows": 3696,
+      "distinct_codes": 3696,
+      "nonempty_industry_codes": 3663,
+      "distinct_industries": 81,
+      "min_update_date": "2019-03-25",
+      "max_update_date": "2019-03-25"
+    },
+    {
+      "date": "2019-04-30",
+      "ok": true,
+      "rows": 3710,
+      "distinct_codes": 3710,
+      "nonempty_industry_codes": 3677,
+      "distinct_industries": 81,
+      "min_update_date": "2019-04-29",
+      "max_update_date": "2019-04-29"
+    },
+    {
+      "date": "2019-05-31",
+      "ok": true,
+      "rows": 3722,
+      "distinct_codes": 3722,
+      "nonempty_industry_codes": 3689,
+      "distinct_industries": 81,
+      "min_update_date": "2019-05-27",
+      "max_update_date": "2019-05-27"
+    },
+    {
+      "date": "2019-06-28",
+      "ok": true,
+      "rows": 3730,
+      "distinct_codes": 3730,
+      "nonempty_industry_codes": 3697,
+      "distinct_industries": 81,
+      "min_update_date": "2019-06-24",
+      "max_update_date": "2019-06-24"
+    },
+    {
+      "date": "2019-07-31",
+      "ok": true,
+      "rows": 3769,
+      "distinct_codes": 3769,
+      "nonempty_industry_codes": 3736,
+      "distinct_industries": 81,
+      "min_update_date": "2019-07-29",
+      "max_update_date": "2019-07-29"
+    },
+    {
+      "date": "2019-08-30",
+      "ok": true,
+      "rows": 3782,
+      "distinct_codes": 3782,
+      "nonempty_industry_codes": 3749,
+      "distinct_industries": 81,
+      "min_update_date": "2019-08-26",
+      "max_update_date": "2019-08-26"
+    },
+    {
+      "date": "2019-09-30",
+      "ok": true,
+      "rows": 3796,
+      "distinct_codes": 3796,
+      "nonempty_industry_codes": 3763,
+      "distinct_industries": 81,
+      "min_update_date": "2019-09-30",
+      "max_update_date": "2019-09-30"
+    },
+    {
+      "date": "2019-10-31",
+      "ok": true,
+      "rows": 3805,
+      "distinct_codes": 3805,
+      "nonempty_industry_codes": 3772,
+      "distinct_industries": 81,
+      "min_update_date": "2019-10-28",
+      "max_update_date": "2019-10-28"
+    },
+    {
+      "date": "2019-11-29",
+      "ok": true,
+      "rows": 3840,
+      "distinct_codes": 3840,
+      "nonempty_industry_codes": 3807,
+      "distinct_industries": 81,
+      "min_update_date": "2019-11-25",
+      "max_update_date": "2019-11-25"
+    },
+    {
+      "date": "2019-12-31",
+      "ok": true,
+      "rows": 3869,
+      "distinct_codes": 3869,
+      "nonempty_industry_codes": 3836,
+      "distinct_industries": 81,
+      "min_update_date": "2019-12-30",
+      "max_update_date": "2019-12-30"
+    },
+    {
+      "date": "2020-01-23",
+      "ok": true,
+      "rows": 3881,
+      "distinct_codes": 3881,
+      "nonempty_industry_codes": 3848,
+      "distinct_industries": 81,
+      "min_update_date": "2020-01-20",
+      "max_update_date": "2020-01-20"
+    },
+    {
+      "date": "2020-02-28",
+      "ok": true,
+      "rows": 3905,
+      "distinct_codes": 3905,
+      "nonempty_industry_codes": 3872,
+      "distinct_industries": 81,
+      "min_update_date": "2020-02-24",
+      "max_update_date": "2020-02-24"
+    },
+    {
+      "date": "2020-03-31",
+      "ok": true,
+      "rows": 3921,
+      "distinct_codes": 3921,
+      "nonempty_industry_codes": 3888,
+      "distinct_industries": 81,
+      "min_update_date": "2020-03-30",
+      "max_update_date": "2020-03-30"
+    },
+    {
+      "date": "2020-04-30",
+      "ok": true,
+      "rows": 3939,
+      "distinct_codes": 3939,
+      "nonempty_industry_codes": 3906,
+      "distinct_industries": 81,
+      "min_update_date": "2020-04-27",
+      "max_update_date": "2020-04-27"
+    },
+    {
+      "date": "2020-05-29",
+      "ok": true,
+      "rows": 3960,
+      "distinct_codes": 3960,
+      "nonempty_industry_codes": 3927,
+      "distinct_industries": 81,
+      "min_update_date": "2020-05-25",
+      "max_update_date": "2020-05-25"
+    },
+    {
+      "date": "2020-06-30",
+      "ok": true,
+      "rows": 3987,
+      "distinct_codes": 3987,
+      "nonempty_industry_codes": 3954,
+      "distinct_industries": 81,
+      "min_update_date": "2020-06-29",
+      "max_update_date": "2020-06-29"
+    },
+    {
+      "date": "2020-07-31",
+      "ok": true,
+      "rows": 4030,
+      "distinct_codes": 4030,
+      "nonempty_industry_codes": 3997,
+      "distinct_industries": 81,
+      "min_update_date": "2020-07-27",
+      "max_update_date": "2020-07-27"
+    },
+    {
+      "date": "2020-08-31",
+      "ok": true,
+      "rows": 4098,
+      "distinct_codes": 4098,
+      "nonempty_industry_codes": 4065,
+      "distinct_industries": 81,
+      "min_update_date": "2020-08-31",
+      "max_update_date": "2020-08-31"
+    },
+    {
+      "date": "2020-09-30",
+      "ok": true,
+      "rows": 4160,
+      "distinct_codes": 4160,
+      "nonempty_industry_codes": 4127,
+      "distinct_industries": 81,
+      "min_update_date": "2020-09-28",
+      "max_update_date": "2020-09-28"
+    },
+    {
+      "date": "2020-10-30",
+      "ok": true,
+      "rows": 4183,
+      "distinct_codes": 4183,
+      "nonempty_industry_codes": 4150,
+      "distinct_industries": 81,
+      "min_update_date": "2020-10-26",
+      "max_update_date": "2020-10-26"
+    },
+    {
+      "date": "2020-11-30",
+      "ok": true,
+      "rows": 4212,
+      "distinct_codes": 4212,
+      "nonempty_industry_codes": 4179,
+      "distinct_industries": 81,
+      "min_update_date": "2020-11-30",
+      "max_update_date": "2020-11-30"
+    },
+    {
+      "date": "2020-12-31",
+      "ok": true,
+      "rows": 4259,
+      "distinct_codes": 4259,
+      "nonempty_industry_codes": 4226,
+      "distinct_industries": 81,
+      "min_update_date": "2020-12-28",
+      "max_update_date": "2020-12-28"
+    },
+    {
+      "date": "2021-01-29",
+      "ok": true,
+      "rows": 4290,
+      "distinct_codes": 4290,
+      "nonempty_industry_codes": 4258,
+      "distinct_industries": 81,
+      "min_update_date": "2021-01-25",
+      "max_update_date": "2021-01-25"
+    },
+    {
+      "date": "2021-02-26",
+      "ok": true,
+      "rows": 4319,
+      "distinct_codes": 4319,
+      "nonempty_industry_codes": 4287,
+      "distinct_industries": 81,
+      "min_update_date": "2021-02-22",
+      "max_update_date": "2021-02-22"
+    },
+    {
+      "date": "2021-03-31",
+      "ok": true,
+      "rows": 4362,
+      "distinct_codes": 4362,
+      "nonempty_industry_codes": 4330,
+      "distinct_industries": 81,
+      "min_update_date": "2021-03-29",
+      "max_update_date": "2021-03-29"
+    },
+    {
+      "date": "2021-04-30",
+      "ok": true,
+      "rows": 4409,
+      "distinct_codes": 4409,
+      "nonempty_industry_codes": 4377,
+      "distinct_industries": 81,
+      "min_update_date": "2021-04-26",
+      "max_update_date": "2021-04-26"
+    },
+    {
+      "date": "2021-05-31",
+      "ok": true,
+      "rows": 4462,
+      "distinct_codes": 4462,
+      "nonempty_industry_codes": 4430,
+      "distinct_industries": 81,
+      "min_update_date": "2021-05-31",
+      "max_update_date": "2021-05-31"
+    },
+    {
+      "date": "2021-06-30",
+      "ok": true,
+      "rows": 4479,
+      "distinct_codes": 4479,
+      "nonempty_industry_codes": 4447,
+      "distinct_industries": 81,
+      "min_update_date": "2021-06-14",
+      "max_update_date": "2021-06-14"
+    },
+    {
+      "date": "2021-07-30",
+      "ok": true,
+      "rows": 4549,
+      "distinct_codes": 4549,
+      "nonempty_industry_codes": 4517,
+      "distinct_industries": 81,
+      "min_update_date": "2021-07-26",
+      "max_update_date": "2021-07-26"
+    },
+    {
+      "date": "2021-08-31",
+      "ok": true,
+      "rows": 4570,
+      "distinct_codes": 4570,
+      "nonempty_industry_codes": 4538,
+      "distinct_industries": 81,
+      "min_update_date": "2021-08-09",
+      "max_update_date": "2021-08-09"
+    },
+    {
+      "date": "2021-09-30",
+      "ok": true,
+      "rows": 4632,
+      "distinct_codes": 4632,
+      "nonempty_industry_codes": 4600,
+      "distinct_industries": 81,
+      "min_update_date": "2021-09-27",
+      "max_update_date": "2021-09-27"
+    },
+    {
+      "date": "2021-10-29",
+      "ok": true,
+      "rows": 4647,
+      "distinct_codes": 4647,
+      "nonempty_industry_codes": 4615,
+      "distinct_industries": 81,
+      "min_update_date": "2021-10-18",
+      "max_update_date": "2021-10-18"
+    },
+    {
+      "date": "2021-11-30",
+      "ok": true,
+      "rows": 4686,
+      "distinct_codes": 4686,
+      "nonempty_industry_codes": 4654,
+      "distinct_industries": 81,
+      "min_update_date": "2021-11-15",
+      "max_update_date": "2021-11-15"
+    },
+    {
+      "date": "2021-12-31",
+      "ok": true,
+      "rows": 4686,
+      "distinct_codes": 4686,
+      "nonempty_industry_codes": 4654,
+      "distinct_industries": 81,
+      "min_update_date": "2021-11-15",
+      "max_update_date": "2021-11-15"
+    },
+    {
+      "date": "2022-01-28",
+      "ok": true,
+      "rows": 4763,
+      "distinct_codes": 4763,
+      "nonempty_industry_codes": 4731,
+      "distinct_industries": 81,
+      "min_update_date": "2022-01-17",
+      "max_update_date": "2022-01-17"
+    },
+    {
+      "date": "2022-02-28",
+      "ok": true,
+      "rows": 4763,
+      "distinct_codes": 4763,
+      "nonempty_industry_codes": 4731,
+      "distinct_industries": 81,
+      "min_update_date": "2022-01-17",
+      "max_update_date": "2022-01-17"
+    },
+    {
+      "date": "2022-03-31",
+      "ok": true,
+      "rows": 4812,
+      "distinct_codes": 4812,
+      "nonempty_industry_codes": 4780,
+      "distinct_industries": 81,
+      "min_update_date": "2022-03-21",
+      "max_update_date": "2022-03-21"
+    },
+    {
+      "date": "2022-04-29",
+      "ok": true,
+      "rows": 4812,
+      "distinct_codes": 4812,
+      "nonempty_industry_codes": 4780,
+      "distinct_industries": 81,
+      "min_update_date": "2022-03-21",
+      "max_update_date": "2022-03-21"
+    },
+    {
+      "date": "2022-05-31",
+      "ok": true,
+      "rows": 4812,
+      "distinct_codes": 4812,
+      "nonempty_industry_codes": 4780,
+      "distinct_industries": 81,
+      "min_update_date": "2022-03-21",
+      "max_update_date": "2022-03-21"
+    },
+    {
+      "date": "2022-06-30",
+      "ok": true,
+      "rows": 4886,
+      "distinct_codes": 4886,
+      "nonempty_industry_codes": 4854,
+      "distinct_industries": 81,
+      "min_update_date": "2022-06-13",
+      "max_update_date": "2022-06-13"
+    },
+    {
+      "date": "2022-07-29",
+      "ok": true,
+      "rows": 4886,
+      "distinct_codes": 4886,
+      "nonempty_industry_codes": 4854,
+      "distinct_industries": 81,
+      "min_update_date": "2022-06-13",
+      "max_update_date": "2022-06-13"
+    },
+    {
+      "date": "2022-08-31",
+      "ok": true,
+      "rows": 4930,
+      "distinct_codes": 4930,
+      "nonempty_industry_codes": 4898,
+      "distinct_industries": 81,
+      "min_update_date": "2022-08-01",
+      "max_update_date": "2022-08-01"
+    },
+    {
+      "date": "2022-09-30",
+      "ok": true,
+      "rows": 4930,
+      "distinct_codes": 4930,
+      "nonempty_industry_codes": 4898,
+      "distinct_industries": 81,
+      "min_update_date": "2022-08-01",
+      "max_update_date": "2022-08-01"
+    },
+    {
+      "date": "2022-10-31",
+      "ok": true,
+      "rows": 4930,
+      "distinct_codes": 4930,
+      "nonempty_industry_codes": 4898,
+      "distinct_industries": 81,
+      "min_update_date": "2022-08-01",
+      "max_update_date": "2022-08-01"
+    },
+    {
+      "date": "2022-11-30",
+      "ok": true,
+      "rows": 4930,
+      "distinct_codes": 4930,
+      "nonempty_industry_codes": 4898,
+      "distinct_industries": 81,
+      "min_update_date": "2022-08-01",
+      "max_update_date": "2022-08-01"
+    },
+    {
+      "date": "2022-12-30",
+      "ok": true,
+      "rows": 4930,
+      "distinct_codes": 4930,
+      "nonempty_industry_codes": 4898,
+      "distinct_industries": 81,
+      "min_update_date": "2022-08-01",
+      "max_update_date": "2022-08-01"
+    },
+    {
+      "date": "2023-01-31",
+      "ok": true,
+      "rows": 4930,
+      "distinct_codes": 4930,
+      "nonempty_industry_codes": 4898,
+      "distinct_industries": 81,
+      "min_update_date": "2022-08-01",
+      "max_update_date": "2022-08-01"
+    },
+    {
+      "date": "2023-02-28",
+      "ok": true,
+      "rows": 4930,
+      "distinct_codes": 4930,
+      "nonempty_industry_codes": 4898,
+      "distinct_industries": 81,
+      "min_update_date": "2022-08-01",
+      "max_update_date": "2022-08-01"
+    },
+    {
+      "date": "2023-03-31",
+      "ok": true,
+      "rows": 5135,
+      "distinct_codes": 5135,
+      "nonempty_industry_codes": 5103,
+      "distinct_industries": 81,
+      "min_update_date": "2023-03-27",
+      "max_update_date": "2023-03-27"
+    },
+    {
+      "date": "2023-04-28",
+      "ok": true,
+      "rows": 5167,
+      "distinct_codes": 5167,
+      "nonempty_industry_codes": 5135,
+      "distinct_industries": 81,
+      "min_update_date": "2023-04-24",
+      "max_update_date": "2023-04-24"
+    },
+    {
+      "date": "2023-05-31",
+      "ok": true,
+      "rows": 5191,
+      "distinct_codes": 5191,
+      "nonempty_industry_codes": 5159,
+      "distinct_industries": 81,
+      "min_update_date": "2023-05-29",
+      "max_update_date": "2023-05-29"
+    },
+    {
+      "date": "2023-06-30",
+      "ok": true,
+      "rows": 5214,
+      "distinct_codes": 5214,
+      "nonempty_industry_codes": 5182,
+      "distinct_industries": 81,
+      "min_update_date": "2023-06-26",
+      "max_update_date": "2023-06-26"
+    },
+    {
+      "date": "2023-07-31",
+      "ok": true,
+      "rows": 5256,
+      "distinct_codes": 5256,
+      "nonempty_industry_codes": 5224,
+      "distinct_industries": 84,
+      "min_update_date": "2023-07-31",
+      "max_update_date": "2023-07-31"
+    },
+    {
+      "date": "2023-08-31",
+      "ok": true,
+      "rows": 5282,
+      "distinct_codes": 5282,
+      "nonempty_industry_codes": 5250,
+      "distinct_industries": 84,
+      "min_update_date": "2023-08-28",
+      "max_update_date": "2023-08-28"
+    },
+    {
+      "date": "2023-09-28",
+      "ok": true,
+      "rows": 5296,
+      "distinct_codes": 5296,
+      "nonempty_industry_codes": 5264,
+      "distinct_industries": 84,
+      "min_update_date": "2023-09-25",
+      "max_update_date": "2023-09-25"
+    },
+    {
+      "date": "2023-10-31",
+      "ok": true,
+      "rows": 5305,
+      "distinct_codes": 5305,
+      "nonempty_industry_codes": 5273,
+      "distinct_industries": 84,
+      "min_update_date": "2023-10-30",
+      "max_update_date": "2023-10-30"
+    },
+    {
+      "date": "2023-11-30",
+      "ok": true,
+      "rows": 5313,
+      "distinct_codes": 5313,
+      "nonempty_industry_codes": 5281,
+      "distinct_industries": 84,
+      "min_update_date": "2023-11-27",
+      "max_update_date": "2023-11-27"
+    },
+    {
+      "date": "2023-12-29",
+      "ok": true,
+      "rows": 5326,
+      "distinct_codes": 5326,
+      "nonempty_industry_codes": 5294,
+      "distinct_industries": 84,
+      "min_update_date": "2023-12-25",
+      "max_update_date": "2023-12-25"
+    },
+    {
+      "date": "2024-01-31",
+      "ok": true,
+      "rows": 5339,
+      "distinct_codes": 5339,
+      "nonempty_industry_codes": 5307,
+      "distinct_industries": 84,
+      "min_update_date": "2024-01-29",
+      "max_update_date": "2024-01-29"
+    },
+    {
+      "date": "2024-02-29",
+      "ok": true,
+      "rows": 5344,
+      "distinct_codes": 5344,
+      "nonempty_industry_codes": 5312,
+      "distinct_industries": 84,
+      "min_update_date": "2024-02-26",
+      "max_update_date": "2024-02-26"
+    },
+    {
+      "date": "2024-03-29",
+      "ok": true,
+      "rows": 5350,
+      "distinct_codes": 5350,
+      "nonempty_industry_codes": 5318,
+      "distinct_industries": 84,
+      "min_update_date": "2024-03-25",
+      "max_update_date": "2024-03-25"
+    },
+    {
+      "date": "2024-04-30",
+      "ok": true,
+      "rows": 5356,
+      "distinct_codes": 5356,
+      "nonempty_industry_codes": 5324,
+      "distinct_industries": 85,
+      "min_update_date": "2024-04-29",
+      "max_update_date": "2024-04-29"
+    },
+    {
+      "date": "2024-05-31",
+      "ok": true,
+      "rows": 5358,
+      "distinct_codes": 5358,
+      "nonempty_industry_codes": 5326,
+      "distinct_industries": 85,
+      "min_update_date": "2024-05-27",
+      "max_update_date": "2024-05-27"
+    },
+    {
+      "date": "2024-06-28",
+      "ok": true,
+      "rows": 5362,
+      "distinct_codes": 5362,
+      "nonempty_industry_codes": 5330,
+      "distinct_industries": 85,
+      "min_update_date": "2024-06-24",
+      "max_update_date": "2024-06-24"
+    },
+    {
+      "date": "2024-07-31",
+      "ok": true,
+      "rows": 5369,
+      "distinct_codes": 5369,
+      "nonempty_industry_codes": 5337,
+      "distinct_industries": 85,
+      "min_update_date": "2024-07-29",
+      "max_update_date": "2024-07-29"
+    },
+    {
+      "date": "2024-08-30",
+      "ok": true,
+      "rows": 5376,
+      "distinct_codes": 5376,
+      "nonempty_industry_codes": 5344,
+      "distinct_industries": 85,
+      "min_update_date": "2024-08-26",
+      "max_update_date": "2024-08-26"
+    },
+    {
+      "date": "2024-09-30",
+      "ok": true,
+      "rows": 5385,
+      "distinct_codes": 5385,
+      "nonempty_industry_codes": 5353,
+      "distinct_industries": 85,
+      "min_update_date": "2024-09-30",
+      "max_update_date": "2024-09-30"
+    },
+    {
+      "date": "2024-10-31",
+      "ok": true,
+      "rows": 5391,
+      "distinct_codes": 5391,
+      "nonempty_industry_codes": 5359,
+      "distinct_industries": 85,
+      "min_update_date": "2024-10-28",
+      "max_update_date": "2024-10-28"
+    },
+    {
+      "date": "2024-11-29",
+      "ok": true,
+      "rows": 5397,
+      "distinct_codes": 5397,
+      "nonempty_industry_codes": 5365,
+      "distinct_industries": 85,
+      "min_update_date": "2024-11-25",
+      "max_update_date": "2024-11-25"
+    },
+    {
+      "date": "2024-12-31",
+      "ok": true,
+      "rows": 5407,
+      "distinct_codes": 5407,
+      "nonempty_industry_codes": 5375,
+      "distinct_industries": 85,
+      "min_update_date": "2024-12-30",
+      "max_update_date": "2024-12-30"
+    },
+    {
+      "date": "2025-01-27",
+      "ok": true,
+      "rows": 5418,
+      "distinct_codes": 5418,
+      "nonempty_industry_codes": 5386,
+      "distinct_industries": 85,
+      "min_update_date": "2025-01-27",
+      "max_update_date": "2025-01-27"
+    },
+    {
+      "date": "2025-02-28",
+      "ok": true,
+      "rows": 5418,
+      "distinct_codes": 5418,
+      "nonempty_industry_codes": 5386,
+      "distinct_industries": 85,
+      "min_update_date": "2025-02-24",
+      "max_update_date": "2025-02-24"
+    },
+    {
+      "date": "2025-03-31",
+      "ok": true,
+      "rows": 5431,
+      "distinct_codes": 5431,
+      "nonempty_industry_codes": 5140,
+      "distinct_industries": 85,
+      "min_update_date": "2025-03-31",
+      "max_update_date": "2025-03-31"
+    },
+    {
+      "date": "2025-04-30",
+      "ok": true,
+      "rows": 5441,
+      "distinct_codes": 5441,
+      "nonempty_industry_codes": 5150,
+      "distinct_industries": 85,
+      "min_update_date": "2025-04-28",
+      "max_update_date": "2025-04-28"
+    },
+    {
+      "date": "2025-05-30",
+      "ok": true,
+      "rows": 5445,
+      "distinct_codes": 5445,
+      "nonempty_industry_codes": 5149,
+      "distinct_industries": 85,
+      "min_update_date": "2025-05-26",
+      "max_update_date": "2025-05-26"
+    },
+    {
+      "date": "2025-06-30",
+      "ok": true,
+      "rows": 5452,
+      "distinct_codes": 5452,
+      "nonempty_industry_codes": 5152,
+      "distinct_industries": 85,
+      "min_update_date": "2025-06-30",
+      "max_update_date": "2025-06-30"
+    },
+    {
+      "date": "2025-07-31",
+      "ok": true,
+      "rows": 5458,
+      "distinct_codes": 5458,
+      "nonempty_industry_codes": 5149,
+      "distinct_industries": 85,
+      "min_update_date": "2025-07-28",
+      "max_update_date": "2025-07-28"
+    },
+    {
+      "date": "2025-08-29",
+      "ok": true,
+      "rows": 5462,
+      "distinct_codes": 5462,
+      "nonempty_industry_codes": 5153,
+      "distinct_industries": 85,
+      "min_update_date": "2025-08-25",
+      "max_update_date": "2025-08-25"
+    },
+    {
+      "date": "2025-09-30",
+      "ok": true,
+      "rows": 5468,
+      "distinct_codes": 5468,
+      "nonempty_industry_codes": 5158,
+      "distinct_industries": 85,
+      "min_update_date": "2025-09-29",
+      "max_update_date": "2025-09-29"
+    },
+    {
+      "date": "2025-10-31",
+      "ok": true,
+      "rows": 5473,
+      "distinct_codes": 5473,
+      "nonempty_industry_codes": 5161,
+      "distinct_industries": 83,
+      "min_update_date": "2025-10-27",
+      "max_update_date": "2025-10-27"
+    },
+    {
+      "date": "2025-11-28",
+      "ok": true,
+      "rows": 5481,
+      "distinct_codes": 5481,
+      "nonempty_industry_codes": 5168,
+      "distinct_industries": 83,
+      "min_update_date": "2025-11-24",
+      "max_update_date": "2025-11-24"
+    },
+    {
+      "date": "2025-12-31",
+      "ok": true,
+      "rows": 5493,
+      "distinct_codes": 5493,
+      "nonempty_industry_codes": 5179,
+      "distinct_industries": 83,
+      "min_update_date": "2025-12-29",
+      "max_update_date": "2025-12-29"
+    },
+    {
+      "date": "2026-01-30",
+      "ok": true,
+      "rows": 5499,
+      "distinct_codes": 5499,
+      "nonempty_industry_codes": 5183,
+      "distinct_industries": 83,
+      "min_update_date": "2026-01-26",
+      "max_update_date": "2026-01-26"
+    },
+    {
+      "date": "2026-02-27",
+      "ok": true,
+      "rows": 5506,
+      "distinct_codes": 5506,
+      "nonempty_industry_codes": 5190,
+      "distinct_industries": 83,
+      "min_update_date": "2026-02-23",
+      "max_update_date": "2026-02-23"
+    },
+    {
+      "date": "2026-03-31",
+      "ok": true,
+      "rows": 5509,
+      "distinct_codes": 5509,
+      "nonempty_industry_codes": 5192,
+      "distinct_industries": 83,
+      "min_update_date": "2026-03-30",
+      "max_update_date": "2026-03-30"
+    },
+    {
+      "date": "2026-04-30",
+      "ok": true,
+      "rows": 5521,
+      "distinct_codes": 5521,
+      "nonempty_industry_codes": 5200,
+      "distinct_industries": 83,
+      "min_update_date": "2026-04-27",
+      "max_update_date": "2026-04-27"
+    },
+    {
+      "date": "2026-05-29",
+      "ok": true,
+      "rows": 5528,
+      "distinct_codes": 5528,
+      "nonempty_industry_codes": 5207,
+      "distinct_industries": 83,
+      "min_update_date": "2026-05-25",
+      "max_update_date": "2026-05-25"
+    },
+    {
+      "date": "2026-06-30",
+      "ok": true,
+      "rows": 5532,
+      "distinct_codes": 5532,
+      "nonempty_industry_codes": 5205,
+      "distinct_industries": 83,
+      "min_update_date": "2026-06-29",
+      "max_update_date": "2026-06-29"
+    },
+    {
+      "date": "2026-07-31",
+      "ok": true,
+      "rows": 5536,
+      "distinct_codes": 5536,
+      "nonempty_industry_codes": 5202,
+      "distinct_industries": 83,
+      "min_update_date": "2026-07-27",
+      "max_update_date": "2026-07-27"
+    },
+    {
+      "date": "2026-08-31",
+      "ok": true,
+      "rows": 5546,
+      "distinct_codes": 5546,
+      "nonempty_industry_codes": 5212,
+      "distinct_industries": 83,
+      "min_update_date": "2026-08-31",
+      "max_update_date": "2026-08-31"
+    },
+    {
+      "date": "2026-09-30",
+      "ok": true,
+      "rows": 5556,
+      "distinct_codes": 5556,
+      "nonempty_industry_codes": 5222,
+      "distinct_industries": 83,
+      "min_update_date": "2026-09-28",
+      "max_update_date": "2026-09-28"
+    },
+    {
+      "date": "2026-10-30",
+      "ok": true,
+      "rows": 5561,
+      "distinct_codes": 5561,
+      "nonempty_industry_codes": 5224,
+      "distinct_industries": 83,
+      "min_update_date": "2026-10-26",
+      "max_update_date": "2026-10-26"
+    },
+    {
+      "date": "2026-11-30",
+      "ok": true,
+      "rows": 5563,
+      "distinct_codes": 5563,
+      "nonempty_industry_codes": 5224,
+      "distinct_industries": 83,
+      "min_update_date": "2026-11-30",
+      "max_update_date": "2026-11-30"
+    },
+    {
+      "date": "2026-12-10",
+      "ok": true,
+      "rows": 5564,
+      "distinct_codes": 5564,
+      "nonempty_industry_codes": 5224,
+      "distinct_industries": 83,
+      "min_update_date": "2026-12-07",
+      "max_update_date": "2026-12-07"
+    }
+  ],
+  "limitations": [
+    "Monthly snapshots are not daily point-in-time membership; they can be stale between snapshots.",
+    "The returned updateDate is retained per row; historical revisions and retroactive corrections cannot be independently ruled out.",
+    "BaoStock SDK does not expose query_stock_concept; this dataset covers industry only.",
+    "Industry taxonomy and category names change across historical periods; cross-era normalization is still required.",
+    "Historical ST/delisting and full-universe coverage remain incomplete."
+  ],
+  "coverage": {
+    "first_snapshot": "2006-12-29",
+    "last_snapshot": "2026-12-10",
+    "requested_months": 241,
+    "nonempty_months": 241,
+    "failed_months": 0,
+    "unique_codes_seen": 5567,
+    "rows_written": 820309,
+    "calendar_trading_days": 4866,
+    "classification_types_row_counts": {
+      "证监会行业分类": 820309
+    },
+    "csv_gzip_files": [
+      "industry-snapshots-0.csv.gz",
+      "industry-snapshots-1.csv.gz",
+      "industry-snapshots-2.csv.gz",
+      "industry-snapshots-3.csv.gz"
+    ],
+    "shard_count": 4
+  }
+}
