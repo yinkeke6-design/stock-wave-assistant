@@ -133,53 +133,11 @@ function normalizeBoardName(value){
  return String(value||"").replace(/[\s·•（）()【】\[\]—_-]/g,"").replace(/概念$/,"").replace(/板块$/,"").toLowerCase();
 }
 async function getBoards(){
- if(boardsCache&&Date.now()-boardsCacheAt<10*60*1000)return boardsCache;
- try{
-  const pageSize=100;
-  const baseParams=new URLSearchParams({pn:"1",pz:String(pageSize),po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"m:90 t:3 f:!50",fields:"f2,f3,f8,f12,f14,f104,f105,f128,f136,f140"});
-  const errors=[];
-  let first=null,primaryHost="";
-  for(const host of boardHosts){
-   try{
-    const result=await fetchJsonFast(host+"?"+baseParams),rows=result?.data?.diff;
-    if(!Array.isArray(rows)||!rows.length)throw new Error("第一页返回空列表或结构异常");
-    first=result;primaryHost=host;break;
-   }catch(e){errors.push(host+" "+(e?.message||"请求失败"))}
-  }
-  if(!first)throw new Error("东方财富概念板块第一页失败："+errors.join("；"));
-  const firstRows=first.data.diff,total=Number(first?.data?.total)||firstRows.length;
-  if(!Number.isFinite(total)||total<firstRows.length||total>2000)throw new Error("东方财富概念板块总数异常："+String(first?.data?.total));
-  const pageCount=Math.ceil(total/pageSize),alternateHost=boardHosts.find(x=>x!==primaryHost);
-  const rest=await mapLimit(Array.from({length:Math.max(0,pageCount-1)},(_,i)=>i+2),2,async pageNo=>{
-   const p=new URLSearchParams(baseParams);p.set("pn",String(pageNo));
-   try{return await fetchJsonFast(primaryHost+"?"+p)}
-   catch(primaryError){
-    if(!alternateHost)throw primaryError;
-    try{return await fetchJsonFast(alternateHost+"?"+p)}
-    catch(alternateError){throw new Error("主源 "+primaryError.message+"；备用源 "+alternateError.message)}
-   }
-  });
-  const rows=firstRows.slice();
-  for(let i=0;i<rest.length;i++){
-   if(rest[i]?.error)throw new Error("第"+(i+2)+"页请求失败："+rest[i].error);
-   const pageRows=rest[i]?.data?.diff;
-   if(!Array.isArray(pageRows)||!pageRows.length)throw new Error("第"+(i+2)+"页返回空列表或结构异常");
-   rows.push(...pageRows);
-  }
-  const unique=new Map();
-  for(const x of rows){const code=String(x?.f12||"");if(code&&!unique.has(code))unique.set(code,x)}
-  if(unique.size<total)throw new Error("东方财富概念板块分页不完整："+unique.size+"/"+total);
-  const list=[...unique.values()].map(x=>({code:String(x.f12||""),name:String(x.f14||""),change:Number(x.f3)||0,up:Number(x.f104)||0,down:Number(x.f105)||0,leader:String(x.f128||""),provider:"eastmoney"})).filter(x=>x.code&&x.name);
-  if(list.length<total)throw new Error("东方财富有效概念板块不完整："+list.length+"/"+total);
-  boardsCache=list;boardsCacheAt=Date.now();return list;
- }catch(eastmoneyError){
-  try{
-   const list=await getSinaBoards();
-   boardsCache=list;boardsCacheAt=Date.now();return list;
-  }catch(sinaError){
-   throw new Error("东方财富失败："+eastmoneyError.message+"；新浪备用源失败："+sinaError.message);
-  }
- }
+ // Use one deterministic directory across all isolates and pages. Mixing the
+ // intermittently reachable Eastmoney 567-board catalogue with Sina's 172
+ // board catalogue makes offset pagination inconsistent between requests.
+ const list=await getSinaBoards();
+ return list.slice().sort((a,b)=>a.code.localeCompare(b.code));
 }
 async function getMembers(board,reserveFallback,loadSinaBoards){
  if(board.provider==="sina")return getSinaMembers(board);
