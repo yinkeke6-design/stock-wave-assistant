@@ -63,10 +63,10 @@ jobs:
           name: baostock-checkpoint-shard-${{ matrix.shard }}
           path: "baostock-output/shard-${{ matrix.shard }}"
       - name: Install BaoStock SDK
-        if: inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
+        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
         run: python -m pip install --upgrade pip baostock
       - name: Collect historical data
-        if: inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
+        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
         run: |
           if [[ "${{ inputs.mode == 'full' || github.event_name == 'push' }}" == "true" ]]; then
             timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index "${{ matrix.shard }}" --shard-count 20 --output "baostock-output/shard-${{ matrix.shard }}"
