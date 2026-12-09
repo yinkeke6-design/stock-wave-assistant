@@ -33,7 +33,7 @@
 </section>
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>价格与成交额规律发现</h2><p>全市场事件研究：六类预先定义信号，分别观察5、10、20个个股可交易日；非重叠样本降低同一股票连续信号重复计数</p></div></div>
 <div id="discoveryState" class="notice">价格与成交额发现报告尚未生成；不会用旧策略成绩代替。</div>
-<div class="table-wrap"><table class="metric-table"><thead><tr><th>信号类型</th><th>持有期</th><th>训练笔数/PF</th><th>验证笔数/PF</th><th>样本外笔数/PF</th><th>样本外均值</th><th>样本外P10</th><th>平均最大不利波动</th><th>信号日数</th><th>前5日集中度</th><th>单日最高占比</th></tr></thead><tbody id="discoveryRows"><tr><td colspan="11">等待独立事件研究。</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>信号类型</th><th>持有期</th><th>训练笔数/PF</th><th>验证笔数/PF</th><th>样本外笔数/PF</th><th>样本外均值</th><th>样本外P10</th><th>平均最大不利波动</th><th>信号日数</th><th>前5日集中度</th><th>单日最高占比</th><th>剔除前2信号日后PF</th><th>剔除2024后PF</th></tr></thead><tbody id="discoveryRows"><tr><td colspan="13">等待独立事件研究。</td></tr></tbody></table></div>
 <div class="research-warning">这里展示的是逐信号事件统计，不是资金曲线，也不是可直接执行的组合策略。样本外盈亏比、样本数、尾部损失和不同年份稳定性必须一起看；只有通过后续组合回测和滚动验证，才考虑实盘观察。</div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>三</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
@@ -134,14 +134,14 @@ async function loadDiscovery(){
    for(const [h,g] of Object.entries(item.horizons||{})){
     const x=g.non_overlapping_per_stock||{};
     const tr=x.train_1990_2020||{},va=x.validation_2021_2023||{},oo=x.out_of_sample_2024_plus||{};
-    rows.push("<tr><td>"+(names[key]||key)+"</td><td>"+h+"日</td><td>"+fmt(tr.events)+" / "+fmt(tr.profit_factor)+"</td><td>"+fmt(va.events)+" / "+fmt(va.profit_factor)+"</td><td>"+fmt(oo.events)+" / "+fmt(oo.profit_factor)+"</td><td>"+(oo.mean_net_return_pct==null?"—":oo.mean_net_return_pct+"%")+"</td><td>"+(oo.p10_net_return_pct==null?"—":oo.p10_net_return_pct+"%")+"</td><td>"+(oo.mean_mae_pct==null?"—":oo.mean_mae_pct+"%")+"</td><td>"+fmt(oo.unique_signal_dates)+"</td><td>"+(oo.top_5_days_event_share_pct==null?"—":oo.top_5_days_event_share_pct+"%")+"</td><td>"+(oo.max_one_day_event_share_pct==null?"—":oo.max_one_day_event_share_pct+"%")+"</td></tr>");
+    rows.push("<tr><td>"+(names[key]||key)+"</td><td>"+h+"日</td><td>"+fmt(tr.events)+" / "+fmt(tr.profit_factor)+"</td><td>"+fmt(va.events)+" / "+fmt(va.profit_factor)+"</td><td>"+fmt(oo.events)+" / "+fmt(oo.profit_factor)+"</td><td>"+(oo.mean_net_return_pct==null?"—":oo.mean_net_return_pct+"%")+"</td><td>"+(oo.p10_net_return_pct==null?"—":oo.p10_net_return_pct+"%")+"</td><td>"+(oo.mean_mae_pct==null?"—":oo.mean_mae_pct+"%")+"</td><td>"+fmt(oo.unique_signal_dates)+"</td><td>"+(oo.top_5_days_event_share_pct==null?"—":oo.top_5_days_event_share_pct+"%")+"</td><td>"+(oo.max_one_day_event_share_pct==null?"—":oo.max_one_day_event_share_pct+"%")+"</td><td>"+fmt(oo.excluding_top_2_signal_dates?.profit_factor)+"</td><td>"+fmt(oo.excluding_2024?.profit_factor)+"</td></tr>");
    }
   }
-  $("discoveryRows").innerHTML=rows.join("")||'<tr><td colspan="11">暂无可统计事件。</td></tr>';
+  $("discoveryRows").innerHTML=rows.join("")||'<tr><td colspan="13">暂无可统计事件。</td></tr>';
   $("discoveryState").textContent="报告生成："+(j.dataset.last_date||"日期未知")+"；覆盖 "+fmt(j.dataset.securities)+" 只证券、"+fmt(j.dataset.eligible_daily_rows)+" 条非ST正常交易日线；事件行 "+fmt(j.dataset.event_rows)+"。成本按单边0.15%代理；这是一轮发现筛选，不是实盘策略。";
  }catch(e){
   $("discoveryState").textContent="独立发现报告暂不可读："+e.message;
-  $("discoveryRows").innerHTML='<tr><td colspan="11">等待发现实验室完成；不展示虚构成绩。</td></tr>';
+  $("discoveryRows").innerHTML='<tr><td colspan="13">等待发现实验室完成；不展示虚构成绩。</td></tr>';
  }
 }
 async function refreshStatus(){
