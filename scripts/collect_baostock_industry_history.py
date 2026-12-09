@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect monthly point-in-time BaoStock industry snapshots from preserved A-share dates."""
 from __future__ import annotations
-import argparse,csv,gzip,json,socket,sys,time
+import argparse,csv,gzip,json,socket,sys,time,datetime as dt
 from collections import defaultdict
 from pathlib import Path
 import baostock as bs
