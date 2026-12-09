@@ -1,5 +1,11 @@
 name: Archive market news and policy history
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/archive_market_news.py"
+      - "scripts/test_archive_market_news.py"
+      - ".github/workflows/market-news-archive.yml"
   schedule:
     - cron: "0 1,15 * * *"
   workflow_dispatch:
@@ -10,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   archive:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
