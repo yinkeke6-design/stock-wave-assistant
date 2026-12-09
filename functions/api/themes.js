@@ -101,8 +101,8 @@ async function getSinaBoards(){
 }
 async function getSinaMembers(board){
  const countUrl="https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeStockCount?node="+encodeURIComponent(board.code);
- const countText=(await fetchSina(countUrl)).text;
- const total=Number(String(await countText).replace(/["']/g,"").trim());
+ const countText=await (await fetchSina(countUrl)).text();
+ const total=Number(String(countText).replace(/["']/g,"").trim());
  if(!Number.isInteger(total)||total<0||total>5000)throw new Error(board.name+"：新浪成分股总数异常");
  const pageSize=100,pageCount=Math.ceil(total/pageSize);
  const pages=await mapLimit(Array.from({length:pageCount},(_,i)=>i+1),2,async pageNo=>{
