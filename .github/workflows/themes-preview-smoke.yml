@@ -139,7 +139,7 @@ jobs:
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           : > /tmp/full-scan.tsv
           for offset in $(seq 0 15 165); do
-            code=$(curl -G -L -sS --max-time 90 -o /tmp/scan-page.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" || true)
+            code=$(curl -G -L -sS --max-time 90 -o /tmp/scan-page.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=15" --data-urlencode "codes=$CODES" || true)
             echo "Offset $offset HTTP $code"
             if [ "$code" != "200" ]; then cat /tmp/scan-page.json; exit 1; fi
             node -e 'const j=require("/tmp/scan-page.json"); console.log(JSON.stringify({offset:j.offset,totalBoards:j.totalBoards,processed:j.processed,failed:j.failedBoards,incomplete:j.incompleteBoards,failedDetails:j.failedBoardDetails,incompleteDetails:j.incompleteBoardDetails,source:j.boardSource,themes:j.themes?.length},null,2)); if(!j?.ok || j.totalBoards!==172 || j.failedBoards!==0 || j.incompleteBoards!==0 || j.processed!==Math.min(15,172-j.offset)) process.exit(1)'
