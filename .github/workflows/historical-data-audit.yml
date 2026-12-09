@@ -42,9 +42,9 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
-        if: inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0
+        if: inputs.mode == 'full' || matrix.shard == 0
       - uses: actions/setup-python@v5
-        if: inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0
+        if: inputs.mode == 'full' || matrix.shard == 0
         with:
           python-version: "3.11"
       - name: Compile research scripts
@@ -53,36 +53,36 @@ jobs:
           python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py scripts/backtest_historical.py scripts/backtest_historical.py
           python scripts/test_merge_baostock_shards.py
       - name: Restore same-run shard checkpoint
-        if: inputs.mode == 'full' || github.event_name == 'push'
+        if: inputs.mode == 'full'
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: baostock-checkpoint-shard-${{ matrix.shard }}
           path: "baostock-output/shard-${{ matrix.shard }}"
       - name: Install BaoStock SDK
-        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
+        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || matrix.shard == 0)
         run: python -m pip install --upgrade pip baostock
       - name: Collect historical data
-        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
+        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || matrix.shard == 0)
         run: |
-          if [[ "${{ inputs.mode == 'full' || github.event_name == 'push' }}" == "true" ]]; then
+          if [[ "${{ inputs.mode == 'full' }}" == "true" ]]; then
             timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index "${{ matrix.shard }}" --shard-count 20 --output "baostock-output/shard-${{ matrix.shard }}"
           else
             timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
       - name: Restore same-run BSE checkpoints
-        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push' )
+        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' )
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: baostock-checkpoint-bse
           path: baostock-output/bse-checkpoints
       - name: Probe Beijing Stock Exchange coverage
-        if: matrix.shard == 0 && github.event_name != 'pull_request' && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push')
+        if: matrix.shard == 0 && github.event_name != 'pull_request' && (inputs.mode == 'bse_only' || inputs.mode == 'full')
         continue-on-error: true
         run: timeout 30m python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
       - name: Upload resumable BSE checkpoints
-        if: always() && matrix.shard == 0 && github.event_name != 'pull_request' && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event_name == 'push')
+        if: always() && matrix.shard == 0 && github.event_name != 'pull_request' && (inputs.mode == 'bse_only' || inputs.mode == 'full')
         uses: actions/upload-artifact@v4
         with:
           name: baostock-checkpoint-bse
@@ -91,7 +91,7 @@ jobs:
           retention-days: 90
           overwrite: true
       - name: Upload resumable shard checkpoint
-        if: always() && (inputs.mode == 'full' || github.event_name == 'push')
+        if: always() && (inputs.mode == 'full')
         uses: actions/upload-artifact@v4
         with:
           name: baostock-checkpoint-shard-${{ matrix.shard }}
@@ -102,7 +102,7 @@ jobs:
           retention-days: 90
           overwrite: true
       - name: Upload audit data
-        if: always() && (inputs.mode == 'full' || github.event_name == 'push' || matrix.shard == 0)
+        if: always() && (inputs.mode == 'full' || matrix.shard == 0)
         uses: actions/upload-artifact@v4
         with:
           name: baostock-audit-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
@@ -112,7 +112,7 @@ jobs:
           compression-level: 0
 
   assemble:
-    if: inputs.mode == 'full' || github.event_name == 'push'
+    if: inputs.mode == 'full'
     needs: collect
     runs-on: ubuntu-latest
     steps:
