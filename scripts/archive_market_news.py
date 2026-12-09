@@ -16,7 +16,7 @@ def fetch_json(url,timeout=30):
     if not isinstance(payload.get("items"),list): raise RuntimeError("response has no items array")
     return payload
 
-def capture(base_url,output_path,now=None):
+def capture(base_url,output_path,now=None,latest_path=None):
     now=now or dt.datetime.now(dt.timezone.utc)
     snapshot_id=now.strftime("%Y-%m-%dT%H-%MZ")
     base_url=base_url.rstrip("/")
@@ -54,6 +54,11 @@ def capture(base_url,output_path,now=None):
     out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
     with gzip.open(out,"wt",encoding="utf-8") as f:
         json.dump(result,f,ensure_ascii=False,separators=(",",":"),allow_nan=False)
+    latest=Path(latest_path) if latest_path else out.with_name("latest.json")
+    latest.parent.mkdir(parents=True,exist_ok=True)
+    latest.write_text(json.dumps({"schema_version":1,"snapshot_id":snapshot_id,
+        "captured_at_utc":now.isoformat(),"sources":{k:{key:v.get(key) for key in ("ok","count","error","requested_codes") if key in v}
+        for k,v in result["sources"].items()}},ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"snapshot_id":snapshot_id,"successful_sources":success,
         "counts":{k:v["count"] for k,v in result["sources"].items()},"output":str(out)},
         ensure_ascii=False,indent=2),flush=True)
@@ -63,7 +68,8 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--base-url",default="https://stock-wave-assistant.pages.dev")
     p.add_argument("--output",default="market-news-output/market-news-snapshot.json.gz")
+    p.add_argument("--latest",default="market-news-output/latest.json")
     a=p.parse_args()
-    capture(a.base_url,a.output)
+    capture(a.base_url,a.output,latest_path=a.latest)
 
 if __name__=="__main__": main()
