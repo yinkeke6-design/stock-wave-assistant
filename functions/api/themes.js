@@ -81,15 +81,15 @@ async function fetchJsonFast(url){
 }
 async function fetchSina(url){
  let last;
- for(let attempt=0;attempt<2;attempt++){
+ for(let attempt=0;attempt<3;attempt++){
   try{
-   const r=await fetch(url,{headers:{...headers,"Referer":"https://vip.stock.finance.sina.com.cn/","Accept":"application/json,text/plain,*/*"},signal:AbortSignal.timeout(12000),cf:{cacheTtl:30}});
+   const r=await fetch(url,{headers:{...headers,"Referer":"https://vip.stock.finance.sina.com.cn/","Accept":"application/json,text/plain,*/*"},signal:AbortSignal.timeout(10000),cf:{cacheTtl:30}});
    if(!r.ok)throw new Error("新浪 HTTP "+r.status);
    return r;
   }catch(e){
    last=e;
-   if(attempt===1||/新浪 HTTP 4\\d\\d/.test(e.message))break;
-   await new Promise(resolve=>setTimeout(resolve,250));
+   if(attempt===2||/新浪 HTTP 4\\d\\d/.test(e.message))break;
+   await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
   }
  }
  throw last||new Error("新浪请求失败");
@@ -126,7 +126,7 @@ async function getSinaMembers(board){
   if(!Array.isArray(rows))throw new Error("新浪第"+pageNo+"页不是数组");
   return rows.map(x=>({code:String(x.code||x.symbol||"").replace(/^(sh|sz|bj)/i,""),name:String(x.name||"").trim()})).filter(x=>/^\d{6}$/.test(x.code)&&x.name);
  };
- const pages=await mapLimit(Array.from({length:pageCount},(_,i)=>i+1),2,fetchPage);
+ const pages=await mapLimit(Array.from({length:pageCount},(_,i)=>i+1),1,fetchPage);
  const all=pages.flat();
  // Sina's count endpoint can under-report by one while page 1 still contains
  // 100 unique rows. In that case probe subsequent pages rather than flagging
@@ -219,7 +219,7 @@ export async function onRequestGet({request}){
   let memberFallbackBudget=4,sinaBoardsPromise=null;
   const reserveMemberFallback=()=>{if(memberFallbackBudget<=0)return false;memberFallbackBudget--;return true};
   const loadSinaBoards=()=>sinaBoardsPromise||(sinaBoardsPromise=getSinaBoards());
-  const results=await mapLimit(slice,3,async board=>{
+  const results=await mapLimit(slice,2,async board=>{
    const memberResult=await getMembers(board,reserveMemberFallback,loadSinaBoards);
    const matched=memberResult.members.filter(x=>codes.includes(x.code));
    return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsReportedTotal:memberResult.reportedTotal??memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated,provider:memberResult.provider,constituentsWarning:memberResult.pageError||""};
