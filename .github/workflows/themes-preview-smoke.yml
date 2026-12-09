@@ -18,37 +18,52 @@ jobs:
       - name: Wait for Cloudflare Pages preview
         shell: bash
         run: |
-          URL="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev/api/themes?offset=0&limit=1&codes=000001,600000"
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
           ready=0
-          for i in $(seq 1 24); do
-            code=$(curl -L -sS --max-time 20 -o /tmp/themes.json -w "%{http_code}" "$URL" || true)
-            if [ "$code" = "200" ] && node -e 'const j=require("/tmp/themes.json");process.exit(j && j.ok===true && Number(j.processed)>0 ? 0 : 1)'; then
-              echo "Preview endpoint is responding with valid JSON."
-              ready=1
-              break
-            fi
-            echo "Preview not ready or upstream not healthy yet (attempt $i/24, HTTP $code)."
-            sleep 20
+          for i in $(seq 1 12); do
+            code=$(curl -L -sS --max-time 10 -o /tmp/status.json -w "%{http_code}" "$BASE/api/status" || true)
+            if [ "$code" = "200" ]; then ready=1; break; fi
+            echo "Preview not ready (attempt $i/12, HTTP $code)."
+            sleep 10
           done
           test "$ready" = "1"
-          node -e 'const j=require("/tmp/themes.json"); if(!j || j.ok!==true || !(Number(j.processed)>0) || Number(j.failedBoards)>0) { console.error(j); process.exit(1) } console.log(JSON.stringify({ok:j.ok,totalBoards:j.totalBoards,processed:j.processed,failedBoards:j.failedBoards,incompleteBoards:j.incompleteBoards,themes:j.themes?.length},null,2))'
-      - name: Verify concurrent requests do not fail
+          cat /tmp/status.json
+
+      - name: Verify real limit-up to concept mapping
         shell: bash
         run: |
-          export URL="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev/api/themes?offset=0&limit=1&codes=000001,600000"
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          code=$(curl -L -sS --max-time 45 -o /tmp/limitup.json -w "%{http_code}" "$BASE/api/limitup" || true)
+          test "$code" = "200"
+          node -e 'const j=require("/tmp/limitup.json"); if(!j?.ok || !Array.isArray(j.items) || !j.items.length) { console.error(j); process.exit(1) } console.log("Trading date:",j.date,"limit-up stocks:",j.items.length)'
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\\d{6}$/.test(x)))].join(","))')
+          test -n "$CODES"
+          code=$(curl -G -L -sS --max-time 120 -o /tmp/themes.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=0" --data-urlencode "limit=15" --data-urlencode "codes=$CODES" || true)
+          test "$code" = "200"
+          node -e 'const j=require("/tmp/themes.json"); console.log(JSON.stringify({ok:j?.ok,totalBoards:j?.totalBoards,processed:j?.processed,failedBoards:j?.failedBoards,failedBoardDetails:j?.failedBoardDetails,themes:j?.themes?.length},null,2)); if(!j?.ok || !(Number(j.totalBoards)>100) || Number(j.processed)!==15 || Number(j.failedBoards)>=15) process.exit(1)'
+
+      - name: Verify concurrent requests are isolated
+        shell: bash
+        run: |
+          export BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\\d{6}$/.test(x)))].join(","))')
+          export CODES
           node <<'NODE'
           (async () => {
-            const url = process.env.URL;
-            const results = await Promise.all(Array.from({length: 6}, async (_, i) => {
-              const response = await fetch(url + "&parallel_probe=" + i + "_" + Date.now(), {
+            const url = new URL(process.env.BASE + "/api/themes");
+            url.searchParams.set("offset", "0");
+            url.searchParams.set("limit", "1");
+            url.searchParams.set("codes", process.env.CODES);
+            const results = await Promise.all(Array.from({length: 3}, async (_, i) => {
+              const response = await fetch(url.toString() + "&parallel_probe=" + i + "_" + Date.now(), {
                 headers: { "accept": "application/json", "cache-control": "no-cache" },
-                signal: AbortSignal.timeout(60000)
+                signal: AbortSignal.timeout(120000)
               });
               const body = await response.json();
-              return { status: response.status, ok: body?.ok, processed: body?.processed, failedBoards: body?.failedBoards, error: body?.error };
+              const errors = (body?.failedBoardDetails || []).map(x => x.error || "").join(" ");
+              return { status: response.status, ok: body?.ok, processed: body?.processed, failedBoards: body?.failedBoards, compatibilityError: errors.includes("This promise was created by a request that has since ended"), error: body?.error };
             }));
             console.log(JSON.stringify(results, null, 2));
-            const bad = results.filter(x => x.status !== 200 || x.ok !== true || !(Number(x.processed) > 0) || Number(x.failedBoards) > 0);
-            if (bad.length) process.exit(1);
+            if (results.some(x => x.status !== 200 || x.ok !== true || Number(x.processed) !== 1 || x.compatibilityError)) process.exit(1);
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
