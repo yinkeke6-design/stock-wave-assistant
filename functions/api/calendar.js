@@ -74,6 +74,62 @@ function normalize(item,day,type){
   url:"https://rili.jin10.com/"
  };
 }
+const FF_COUNTRY={USD:"美国",CNY:"中国",EUR:"欧元区",GBP:"英国",JPY:"日本",AUD:"澳大利亚",CAD:"加拿大",CHF:"瑞士",NZD:"新西兰",KRW:"韩国",HKD:"中国香港",TWD:"中国台湾",INR:"印度",BRL:"巴西",SGD:"新加坡"};
+const FF_TITLE={
+ "Non-Farm Employment Change":"非农就业人数","Unemployment Rate":"失业率",
+ "CPI y/y":"CPI同比","CPI m/m":"CPI环比","Core CPI y/y":"核心CPI同比","Core CPI m/m":"核心CPI环比",
+ "PPI m/m":"PPI环比","GDP q/q":"GDP季率","GDP y/y":"GDP同比",
+ "Retail Sales m/m":"零售销售环比","Retail Sales y/y":"零售销售同比",
+ "ISM Manufacturing PMI":"ISM制造业PMI","ISM Services PMI":"ISM服务业PMI",
+ "Jobless Claims":"初请失业金人数","Fed Interest Rate Decision":"美联储利率决议",
+ "FOMC Statement":"FOMC声明","FOMC Press Conference":"美联储主席新闻发布会",
+ "ECB Interest Rate Decision":"欧洲央行利率决议","BoE Interest Rate Decision":"英国央行利率决议",
+ "BoJ Interest Rate Decision":"日本央行利率决议","China CPI y/y":"中国CPI同比",
+ "China GDP y/y":"中国GDP同比","China Retail Sales y/y":"中国零售销售同比",
+ "China Industrial Production y/y":"中国工业增加值同比"
+};
+async function fetchForexFactory(start,end){
+ const response=await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json",{
+  headers:{"User-Agent":"Mozilla/5.0","Accept":"application/json","Referer":"https://www.forexfactory.com/"},
+  signal:AbortSignal.timeout(12000),cf:{cacheTtl:300}
+ });
+ if(!response.ok)throw new Error("ForexFactory HTTP "+response.status);
+ const payload=await response.json();
+ const list=Array.isArray(payload)?payload:(Array.isArray(payload?.events)?payload.events:[]);
+ if(!list.length)throw new Error("ForexFactory日历没有返回事件数组");
+ const items=[];
+ for(const item of list){
+  const timestamp=Date.parse(item.date||item.datetime||item.time||"");
+  if(!Number.isFinite(timestamp))continue;
+  const dateParts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(timestamp)).map(part=>[part.type,part.value]));
+  const date=dateParts.year+"-"+dateParts.month+"-"+dateParts.day;
+  if(date<start||date>end)continue;
+  const impact=String(item.impact||item.Impact||"").toLowerCase();
+  if(!impact.includes("high")&&!impact.includes("medium"))continue;
+  const currency=String(item.currency||item.country||"").toUpperCase();
+  const country=FF_COUNTRY[currency]||currency||"全球";
+  const rawTitle=String(item.title||item.event||item.name||"").trim();
+  if(!rawTitle)continue;
+  const translated=FF_TITLE[rawTitle]||rawTitle;
+  const title=country+" "+translated;
+  const timeLabel=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Shanghai",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(timestamp));
+  const actual=clean(item.actual||""),forecast=clean(item.forecast||""),previous=clean(item.previous||"");
+  const parts=[];
+  if(previous)parts.push("前值 "+previous);
+  if(forecast)parts.push("预期 "+forecast);
+  if(actual)parts.push("实际 "+actual);
+  if(!parts.length)parts.push("待公布");
+  const star=impact.includes("high")?4:3;
+  items.push({
+   date,dateLabel:date,timeLabel,publishedAt:new Date(timestamp).toISOString(),
+   country,title,type:"经济指标",star,importanceLabel:star===4?"高":"中",
+   actual,consensus:forecast,previous,revised:"",unit:"",
+   details:parts.join(" / "),source:"Forex Factory（备用）",
+   sourceId:"forexfactory_calendar",url:item.url||"https://www.forexfactory.com/calendar"
+  });
+ }
+ return items;
+}
 export async function onRequestGet({request}){
  const url=new URL(request.url);
  const start=(url.searchParams.get("date")||beijingToday()).slice(0,10);
@@ -105,6 +161,10 @@ export async function onRequestGet({request}){
   {source:"金十经济指标",ok:status.indicator.ok>0,count:status.indicator.count,failed:status.indicator.failed},
   {source:"金十重大事件",ok:status.event.ok>0,count:status.event.count,failed:status.event.failed}
  ];
+ if(!items.length){
+  try{const fallback=await fetchForexFactory(start,days[1]);items.push(...fallback);sources.push({source:"Forex Factory备用",ok:true,count:fallback.length,failed:0});}
+  catch(error){sources.push({source:"Forex Factory备用",ok:false,count:0,failed:1,error:error?.message||"请求失败"});errors.push("Forex Factory: "+(error?.message||"请求失败"));}
+ }
  return json({
   ok:sources.some(source=>source.ok),
   source:"金十财经日历",
