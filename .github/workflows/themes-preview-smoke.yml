@@ -53,7 +53,8 @@ jobs:
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           test -n "$CODES"
           code=$(curl -G -L -sS --max-time 120 -o /tmp/themes.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=0" --data-urlencode "limit=15" --data-urlencode "codes=$CODES" || true)
-          test "$code" = "200"
+          echo "Themes HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/themes.json || true; exit 1; fi
           node -e 'const j=require("/tmp/themes.json"); console.log(JSON.stringify({ok:j?.ok,totalBoards:j?.totalBoards,processed:j?.processed,failedBoards:j?.failedBoards,failedBoardDetails:j?.failedBoardDetails,themes:j?.themes?.length},null,2)); if(!j?.ok || !(Number(j.totalBoards)>100) || Number(j.processed)!==15 || Number(j.failedBoards)>=15 || !(Number(j.themes?.length)>0)) process.exit(1)'
 
       - name: Verify concurrent requests are isolated
