@@ -29,6 +29,10 @@ def merge(input_dir,output_path,expected_shards=4):
             for row in reader:
                 if row.get("code"): codes.add(row["code"])
                 rows_written+=1
+    class_counts=defaultdict(int)
+    for part in parts:
+        for name,count in part["coverage"].get("classification_types_row_counts",{}).items():
+            class_counts[name]+=count
     coverage={
       "first_snapshot":min(dates),"last_snapshot":max(dates),
       "requested_months":sum(p["coverage"]["requested_months"] for p in parts),
@@ -36,7 +40,7 @@ def merge(input_dir,output_path,expected_shards=4):
       "failed_months":sum(p["coverage"]["failed_months"] for p in parts),
       "unique_codes_seen":len(codes),"rows_written":rows_written,
       "calendar_trading_days":parts[0].get("calendar_trading_days"),
-      "classification_types_row_counts":dict(sum((p["coverage"].get("classification_types_row_counts",{}) for p in parts),{})),
+      "classification_types_row_counts":dict(class_counts),
       "csv_gzip_files":[p.name for p in csv_files],
       "shard_count":expected_shards
     }
