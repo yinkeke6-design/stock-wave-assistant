@@ -38,16 +38,53 @@ jobs:
           path: merged-dataset
       - name: Install DuckDB
         run: python -m pip install --disable-pip-version-check duckdb==1.4.3
-      - name: Verify input and run first-pass backtest
+      - name: Verify input and inspect preserved adjustment factors
         run: |
+          set -euo pipefail
           test -s merged-dataset/daily_all.csv.gz
+          test -s merged-dataset/adjust_factors_all.csv.gz
           gzip -t merged-dataset/daily_all.csv.gz
-          python scripts/backtest_historical.py --input merged-dataset/daily_all.csv.gz --output backtest-output/backtest-summary.json
+          gzip -t merged-dataset/adjust_factors_all.csv.gz
+          mkdir -p backtest-output
+          python - <<'PY'
+          import csv, gzip, json
+          from collections import Counter
+          path = "merged-dataset/adjust_factors_all.csv.gz"
+          with gzip.open(path, "rt", newline="", encoding="utf-8") as f:
+              reader = csv.DictReader(f)
+              fields = reader.fieldnames or []
+              count = 0
+              codes = set()
+              dates = []
+              samples = []
+              for row in reader:
+                  count += 1
+                  codes.add(row.get("code", ""))
+                  d = row.get("dividOperateDate") or row.get("date") or ""
+                  if d:
+                      dates.append(d)
+                  if len(samples) < 5:
+                      samples.append(row)
+          result = {
+              "file": path,
+              "columns": fields,
+              "rows": count,
+              "unique_codes": len(codes),
+              "min_date": min(dates) if dates else None,
+              "max_date": max(dates) if dates else None,
+              "samples": samples
+          }
+          with open("backtest-output/adjust-factor-schema.json", "w", encoding="utf-8") as out:
+              json.dump(result, out, ensure_ascii=False, indent=2)
+          print(json.dumps(result, ensure_ascii=False, indent=2))
+          PY
+      - name: Run first-pass backtest
+        run: python scripts/backtest_historical.py --input merged-dataset/daily_all.csv.gz --output backtest-output/backtest-summary.json
       - name: Upload backtest report
         uses: actions/upload-artifact@v4
         with:
           name: historical-backtest-report
-          path: backtest-output/backtest-summary.json
+          path: backtest-output/
           retention-days: 90
       - name: Publish verified report JSON to site
         run: |
