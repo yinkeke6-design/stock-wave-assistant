@@ -90,8 +90,10 @@ def load_bars(path, factor_path):
 
 def process_security(code, bars):
     # bars: date, adjusted open/high/low/close, traded amount, ST, trade status
-    trading=[i for i,b in enumerate(bars) if b[6]=='1']
-    eligible=[i for i in trading if (bars[i][5] or '0')!='1']
+    # BaoStock daily fields are (date, OHLC, amount, isST, tradestatus).
+    # tradestatus is index 7; isST is index 6. Never infer either from amount.
+    trading=[i for i,b in enumerate(bars) if str(b[7]).strip()=='1']
+    eligible=[i for i in trading if str(bars[i][6]).strip() not in ('1','true','True')]
     dates=[bars[i][0] for i in trading]
     candidates=[]
     for pos in range(20,len(eligible)):
@@ -193,6 +195,7 @@ def main():
         "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
         "Historical daily price limits and queue/limit execution are unavailable; fills are not guaranteed executable.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
+        "Trading-day eligibility uses BaoStock tradestatus=1; ST filtering uses isST separately. Suspended bars are excluded from signal and execution sessions.",
         "Beijing Stock Exchange history is not included.",
         "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
         "Maximum drawdown is calculated from closed-trade compounded equity, not daily mark-to-market portfolio equity.",
