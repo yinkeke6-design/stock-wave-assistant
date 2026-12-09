@@ -9,7 +9,7 @@ import json, socket, sys, time
 from pathlib import Path
 import baostock as bs
 
-DATES = ["2005-12-30", "2010-12-31", "2015-12-31", "2020-12-31", "2024-12-31", "2026-12-09"]
+DATES = ["1991-12-31", "1995-12-29", "2000-12-29", "2005-12-30", "2006-12-29", "2007-12-31", "2008-12-31", "2009-12-31", "2010-12-31", "2015-12-31", "2020-12-31", "2024-12-31", "2026-12-09"]
 
 def read_result(rs):
     if rs.error_code != "0":
@@ -59,7 +59,7 @@ def main():
     socket.setdefaulttimeout(25)
     out = Path("classification-probe")
     out.mkdir(parents=True, exist_ok=True)
-    report = {"source": "BaoStock Python SDK", "dates": DATES, "results": [],
+    report = {"source": "BaoStock Python SDK", "dates": DATES, "concept_api_available": callable(getattr(bs, "query_stock_concept", None)), "results": [],
               "limitations": ["A successful historical-date response does not by itself prove complete point-in-time coverage.",
                               "Counts and returned fields must be compared with independent historical constituent sources.",
                               "A single year-end sample cannot establish daily membership continuity."]}
@@ -68,7 +68,10 @@ def main():
         for day in DATES:
             item = {"date": day}
             industry = query_with_retry(lambda d=day: bs.query_stock_industry(date=d), f"industry {day}")
-            concept = query_with_retry(lambda d=day: bs.query_stock_concept(date=d), f"concept {day}")
+            concept_fn = getattr(bs, "query_stock_concept", None)
+            concept = (query_with_retry(lambda d=day: concept_fn(date=d), f"concept {day}")
+                       if callable(concept_fn) else
+                       {"ok": False, "error": "BaoStock SDK does not expose query_stock_concept", "fields": [], "rows": []})
             item["industry"] = {k:v for k,v in industry.items() if k != "rows"}
             item["concept"] = {k:v for k,v in concept.items() if k != "rows"}
             if industry["ok"]:
@@ -80,7 +83,7 @@ def main():
             report["results"].append(item)
         (out / "summary.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
-        return 0 if all(x["industry"]["ok"] and x["concept"]["ok"] for x in report["results"]) else 1
+        return 0 if all(x["industry"]["ok"] for x in report["results"]) else 1
     finally:
         try: bs.logout()
         except Exception: pass
