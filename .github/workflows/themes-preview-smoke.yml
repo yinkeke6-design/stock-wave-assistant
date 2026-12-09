@@ -77,7 +77,7 @@ jobs:
         shell: bash
         run: |
           BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\\d{6}$/.test(x)))].join(","))')
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           code=$(curl -G -L -sS --max-time 90 -o /tmp/announcements.json -w "%{http_code}" "$BASE/api/announcements" --data-urlencode "codes=$CODES" || true)
           echo "Announcements HTTP: $code"
           if [ "$code" != "200" ]; then cat /tmp/announcements.json; exit 1; fi
