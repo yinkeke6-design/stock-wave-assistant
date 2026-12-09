@@ -18,7 +18,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: historical-strategy-backtest-factor-audit-v3
+  group: historical-strategy-backtest-factor-audit-v4
   cancel-in-progress: false
 jobs:
   backtest:
