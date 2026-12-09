@@ -50,10 +50,6 @@ def query_retry(fn, label, attempts=2):
         except Exception as exc:
             last = exc
             print(f"[QUERY ERROR] {label}: {exc}", flush=True)
-        finally:
-            signal.alarm(0)
-            signal.signal(signal.SIGALRM, previous)
-        except Exception as exc:
             if attempt < attempts:
                 try:
                     bs.logout()
@@ -61,6 +57,9 @@ def query_retry(fn, label, attempts=2):
                     pass
                 time.sleep(min(2 ** attempt, 8))
                 login()
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, previous)
     raise RuntimeError(f"{label} failed after {attempts} attempts: {last}")
 
 def parse_date(value, name):
