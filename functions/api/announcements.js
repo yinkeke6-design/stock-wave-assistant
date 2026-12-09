@@ -2,8 +2,8 @@ const HEADERS={
  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36",
  "Accept":"application/json,text/html,*/*"
 };
-const GOOD=/(中标|中标候选|签署|签订|合同|订单|项目|获批|批准|通过|投产|量产|合作|战略合作|投资|增资|扩产|回购|增持|分红|业绩预增|扭亏|净利润增长|新产品|新技术|专利|突破|中选|入围)/;
-const BAD=/(风险提示|减持|终止|解除|诉讼|仲裁|处罚|立案|监管函|问询函|退市|亏损|业绩预减|预亏|下修|商誉减值|合同解除|取消合作|不确定性)/;
+const GOOD=/(中标|中标候选|中选|入围|订单|采购合同|销售合同|重大合同|签订.{0,24}(采购|销售|供货|工程|施工|服务|建设)合同|获批|批准|取得.{0,12}(许可|批文)|通过.{0,12}(认证|验收)|投产|量产|战略合作|签署.{0,24}合作|签订.{0,24}合作|增资扩产|回购|增持|现金分红|业绩预增|扭亏为盈|净利润增长|新产品|新技术|专利授权|技术突破|收购|并购)/;
+const BAD=/(风险提示|减持|终止|解除|诉讼|仲裁|处罚|立案|监管函|问询函|退市|亏损|业绩预减|预亏|下修|商誉减值|合同解除|取消合作|不确定性|管理办法|制度|募集资金|监管协议|股权结构变更|变更实施主体|投资者关系|更换审计|聘任|选举|会议决议)/;
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 function strip(value){
  return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/\s+/g," ").trim();
