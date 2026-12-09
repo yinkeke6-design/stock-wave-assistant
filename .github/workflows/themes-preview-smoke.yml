@@ -21,7 +21,9 @@ jobs:
       - name: Wait for Cloudflare Pages preview
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           HEAD_REF="${{ github.event.pull_request.head.ref }}"
           EXPECTED_SHA=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$HEAD_REF" | awk '{print $1}')
           if [ -z "$EXPECTED_SHA" ]; then echo "Unable to resolve latest PR branch commit"; exit 1; fi
@@ -40,7 +42,9 @@ jobs:
       - name: Diagnose real limit-up to concept mapping
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           code=$(curl -L -sS --max-time 45 -o /tmp/limitup.json -w "%{http_code}" "$BASE/api/limitup" || true)
           test "$code" = "200"
           node -e 'const j=require("/tmp/limitup.json"); if(!j?.ok || !Array.isArray(j.items) || !j.items.length) { console.error(j); process.exit(1) } const ladder=j.ladder||[]; const core=ladder.filter(x=>Number(x.boards)>=2); console.log("Trading date:",j.date,"limit-up stocks:",j.items.length,"ladder:",ladder.length,"core:",core.length,"maxBoards:",j.maxBoards); if(!ladder.length || !core.length || !j.boardDistribution?.length || Math.max(...ladder.map(x=>Number(x.boards)||0))!==Number(j.maxBoards)) process.exit(1)'
@@ -54,7 +58,9 @@ jobs:
       - name: Verify concurrent request isolation
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           for offset in 0 5; do
             (curl -G -L -sS --max-time 90 -o "/tmp/concurrent-$offset.json" -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" > "/tmp/concurrent-$offset.status") &
@@ -70,7 +76,9 @@ jobs:
       - name: Verify Sina rolling news and independent CCTV broadcast
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           code=$(curl -L -sS --max-time 45 -o /tmp/news.json -w "%{http_code}" "$BASE/api/news" || true)
           echo "News HTTP: $code"
           if [ "$code" != "200" ]; then cat /tmp/news.json; exit 1; fi
@@ -79,7 +87,9 @@ jobs:
       - name: Verify official policy originals
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           code=$(curl -L -sS --max-time 45 -o /tmp/policy.json -w "%{http_code}" "$BASE/api/policy" || true)
           echo "Policy HTTP: $code"
           if [ "$code" != "200" ]; then cat /tmp/policy.json; exit 1; fi
@@ -88,7 +98,9 @@ jobs:
       - name: Verify TradingView economic calendar
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           code=$(curl -L -sS --max-time 45 -o /tmp/calendar.json -w "%{http_code}" "$BASE/api/calendar" || true)
           echo "Calendar HTTP: $code"
           if [ "$code" != "200" ]; then cat /tmp/calendar.json; exit 1; fi
@@ -97,7 +109,9 @@ jobs:
       - name: Verify announcements and investor-interaction endpoints
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           code=$(curl -G -L -sS --max-time 90 -o /tmp/announcements.json -w "%{http_code}" "$BASE/api/announcements" --data-urlencode "codes=$CODES" || true)
           echo "Announcements HTTP: $code"
@@ -107,7 +121,9 @@ jobs:
       - name: Verify preview page and JavaScript syntax
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           curl -f -L -sS --max-time 30 "$BASE/" -o /tmp/index.html
           curl -f -L -sS --max-time 30 "$BASE/app.js" -o /tmp/app.js
           node --check /tmp/app.js
@@ -117,7 +133,9 @@ jobs:
       - name: Scan every Sina concept board
         shell: bash
         run: |
-          BASE="https://fix-daily-brief-render-and-p.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          SLUG=$(printf "%s" "$HEAD_REF" | tr "[:upper:]" "[:lower:]" | sed "s/[^a-z0-9-]/-/g" | cut -c1-28)
+          BASE="https://${SLUG}.stock-wave-assistant.pages.dev"
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           : > /tmp/full-scan.tsv
           for offset in $(seq 0 5 170); do
