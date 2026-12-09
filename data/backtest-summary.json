@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-09T14:48:51.101534+00:00",
+  "generated_at_utc": "2026-12-09T14:55:03.308129+00:00",
   "dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
@@ -36,12 +36,12 @@
     "train_1990_2020": {
       "trades": 685,
       "win_rate": 39.56,
-      "profit_factor": 0.8,
+      "profit_factor": 0.803,
       "net_return_pct": -99.99,
-      "simple_return_sum_pct": -537.02,
-      "annualized_return_pct": -26.68,
+      "simple_return_sum_pct": -528.87,
+      "annualized_return_pct": -26.47,
       "max_drawdown_pct": -100.0,
-      "avg_return_pct": -0.784,
+      "avg_return_pct": -0.772,
       "first_entry": "1991-01-21",
       "last_exit": "2021-01-06"
     },
@@ -72,12 +72,12 @@
     "all": {
       "trades": 867,
       "win_rate": 38.75,
-      "profit_factor": 0.807,
+      "profit_factor": 0.809,
       "net_return_pct": -100.0,
-      "simple_return_sum_pct": -675.14,
-      "annualized_return_pct": -28.02,
+      "simple_return_sum_pct": -666.99,
+      "annualized_return_pct": -27.84,
       "max_drawdown_pct": -100.0,
-      "avg_return_pct": -0.779,
+      "avg_return_pct": -0.769,
       "first_entry": "1991-01-21",
       "last_exit": "2026-12-04"
     }
@@ -139,9 +139,9 @@
       "code": "sz.002017",
       "activity_ratio": 3.37,
       "breakout_pct": 2.0,
-      "gross_return": -0.07999999999999996,
-      "net_return": -0.08275586620069897,
-      "exit_reason": "8% stop",
+      "gross_return": -0.058878504672897125,
+      "net_return": -0.06169764045520498,
+      "exit_reason": "time exit after suspension",
       "holding_calendar_days": 35
     },
     {
@@ -151,9 +151,9 @@
       "code": "sz.000069",
       "activity_ratio": 8.23,
       "breakout_pct": 2.43,
-      "gross_return": -0.07999999999999996,
-      "net_return": -0.08275586620069897,
-      "exit_reason": "8% stop",
+      "gross_return": -0.01936619718309851,
+      "net_return": -0.022303692348800697,
+      "exit_reason": "time exit after suspension",
       "holding_calendar_days": 31
     },
     {
@@ -331,7 +331,8 @@
     "Historical daily price limits and queue/limit execution are unavailable; fills are not guaranteed executable.",
     "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
     "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable session after expiry. An unresolved position at dataset end blocks later entries.",
-    "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.Beijing Stock Exchange history is not included.",
+    "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
+    "Beijing Stock Exchange history is not included.",
     "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
     "Maximum drawdown is calculated from closed-trade compounded equity, not daily mark-to-market portfolio equity.",
     "This is a research backtest, not a trading recommendation."
