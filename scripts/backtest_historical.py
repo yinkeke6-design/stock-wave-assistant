@@ -301,7 +301,7 @@ def main():
         "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
         "Beijing Stock Exchange history is not included.",
         "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
-        "Maximum drawdown uses daily-close marked-to-market returns while positions are open; intraday mark-to-market excursions are not fully captured. Closed-trade drawdown is reported separately."
+        "Maximum drawdown uses daily-close marked-to-market returns while positions are open; intraday mark-to-market excursions are not fully captured. Closed-trade drawdown is reported separately.",
         "This is a research backtest, not a trading recommendation."],
       "trade_sample":trades[:30]}
     out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
