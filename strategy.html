@@ -24,8 +24,8 @@
 </div>
 <section class="chapter"><div class="chapter-title"><i>一</i><div><h2>策略研究矩阵</h2><p>同一数据口径、同一成本假设、同一出入场约束下横向比较</p></div></div>
 <div class="strategy-card"><h3>01 · 箱体收敛后放量突破 <span class="status-pill">首轮未通过</span></h3><p>寻找波动逐步收敛、价格靠近箱体上沿的个股，收盘有效突破并伴随成交量扩张后，按次日可成交价格模拟入场。</p><ul><li>箱体宽度、整理天数、振幅收敛比例可参数化</li><li>突破幅度、量比、趋势过滤分别做敏感性测试</li><li>跌停无法卖出、跳空高开和滑点纳入执行模拟</li></ul></div>
-<div class="strategy-card"><h3>02 · 强势股缩量回踩 <span class="status-pill">待验证</span></h3><p>先确认板块与个股相对强度，再观察突破后回踩关键位、成交量收缩及重新转强的组合条件。</p><ul><li>区分有效回踩、破位和弱势反抽</li><li>测试不同回踩深度、等待天数与止损规则</li></ul></div>
-<div class="strategy-card"><h3>03 · 热点板块扩散中的前排股 <span class="status-pill">待补点时板块数据</span></h3><p>按点时可得的板块强度、涨停扩散、成交额与个股相对强度建立每日候选，避免使用事后概念标签。</p><ul><li>行业与概念映射按当时有效版本处理</li><li>比较板块首日、持续日及退潮阶段表现</li></ul></div>
+<div class="strategy-card"><h3>02 · 55日趋势新高突破 <span id="strategy02Status" class="status-pill">待验证</span></h3><p>先确认板块与个股相对强度，再观察突破后回踩关键位、成交量收缩及重新转强的组合条件。</p><ul><li>区分有效回踩、破位和弱势反抽</li><li>测试不同回踩深度、等待天数与止损规则</li></ul></div>
+<div class="strategy-card"><h3>03 · 强势突破后缩量回踩 <span id="strategy03Status" class="status-pill">待验证</span></h3><p>按点时可得的板块强度、涨停扩散、成交额与个股相对强度建立每日候选，避免使用事后概念标签。</p><ul><li>行业与概念映射按当时有效版本处理</li><li>比较板块首日、持续日及退潮阶段表现</li></ul></div>
 <div class="strategy-card"><h3>04 · 涨停后整理再启动 <span class="status-pill">待补历史涨停规则</span></h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入涨跌停价与 T+1 交易限制</li></ul></div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>二</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
@@ -33,6 +33,7 @@
 <div class="chapter-title" style="margin-top:14px"><i>年</i><div><h2>年度表现与退出原因</h2><p>按入场年份统计，帮助识别收益是否集中在少数行情年份</p></div></div>
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>入场年份</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th></tr></thead><tbody id="yearlyRows"><tr><td colspan="5">等待年度统计。</td></tr></tbody></table></div>
 <div class="source-line" id="exitReasonDetails">退出原因统计尚未加载。</div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>策略</th><th>训练期笔数</th><th>验证期盈亏比</th><th>样本外笔数</th><th>样本外盈亏比</th><th>样本外扣费收益</th></tr></thead><tbody id="strategyCompareRows"><tr><td colspan="6">策略矩阵结果尚未加载。</td></tr></tbody></table></div>
 <div class="research-warning">首轮回测采用单边 0.15% 固定成本代理，遵守 T+1 并处理停牌持有期限；尚未还原历史涨跌停排队成交、逐日盘中回撤、完整点时 ST 与退市样本，不能视为实盘可成交回测。</div>
 </section>
 <section class="chapter"><div class="chapter-title"><i>三</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
@@ -70,6 +71,13 @@ async function loadBacktest(){
    const m=j.metrics[k]||{};
    return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.annualized_return_pct==null?"—":m.annualized_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(m.max_closed_trade_drawdown_pct==null?"—":m.max_closed_trade_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
   }).join("");
+  const matrix=j.strategy_results||{};
+  $("strategyCompareRows").innerHTML=Object.entries(matrix).map(([key,s])=>{
+   const tr=s.metrics.train_1990_2020||{},va=s.metrics.validation_2021_2023||{},oo=s.metrics.out_of_sample_2024_plus||{};
+   return "<tr><td>"+s.name+"</td><td>"+fmt(tr.trades)+"</td><td>"+fmt(va.profit_factor)+"</td><td>"+fmt(oo.trades)+"</td><td>"+fmt(oo.profit_factor)+"</td><td>"+(oo.net_return_pct==null?"—":oo.net_return_pct+"%")+"</td></tr>";
+  }).join("")||'<tr><td colspan="6">暂无多策略结果。</td></tr>';
+  $("strategy02Status").textContent=matrix["02_trend_breakout"]?"首轮已测":"待验证";
+  $("strategy03Status").textContent=matrix["03_pullback_reclaim"]?"首轮已测":"待验证";
   const yearly=Object.entries(j.by_entry_year||{}).filter(([year])=>Number(year)>=2015).sort((a,b)=>a[0].localeCompare(b[0]));
   $("yearlyRows").innerHTML=yearly.length?yearly.map(([year,m])=>"<tr><td>"+year+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td></tr>").join(""):'<tr><td colspan="5">年度明细尚未生成。</td></tr>';
   const exits=Object.entries(j.exit_reason_counts||{}).map(([reason,count])=>reason+"："+count+"笔");
