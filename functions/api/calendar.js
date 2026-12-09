@@ -3,6 +3,8 @@ const COUNTRY={US:"美国",CN:"中国",EU:"欧元区",GB:"英国",JP:"日本",AU
 const TITLE={
  "Non-Farm Employment Change":"非农就业人数","Unemployment Rate":"失业率",
  "CPI y/y":"CPI同比","CPI m/m":"CPI环比","Core CPI y/y":"核心CPI同比","Core CPI m/m":"核心CPI环比",
+ "Inflation Rate YoY":"通胀率同比","Inflation Rate MoM":"通胀率环比","Core Inflation Rate YoY":"核心通胀率同比","Core Inflation Rate MoM":"核心通胀率环比",
+ "Interest Rate":"利率决议","Existing Home Sales":"成屋销售",
  "PPI m/m":"PPI环比","GDP q/q":"GDP季率","GDP y/y":"GDP同比",
  "Retail Sales m/m":"零售销售环比","Retail Sales y/y":"零售销售同比",
  "ISM Manufacturing PMI":"ISM制造业PMI","ISM Services PMI":"ISM服务业PMI",
@@ -47,7 +49,7 @@ async function fetchTradingView(start,end){
   const country=COUNTRY[currency]||currency||"全球";
   const rawTitle=clean(event.title||"");
   if(!rawTitle)continue;
-  const title=(TITLE[rawTitle]||rawTitle);
+  let title=(TITLE[rawTitle]||rawTitle);if(currency==="CN"&&rawTitle==="Inflation Rate YoY")title="CPI同比";
   const actual=clean(event.actual||""),forecast=clean(event.forecast||""),previous=clean(event.previous||"");
   const details=[];
   if(previous)details.push("前值 "+previous);
