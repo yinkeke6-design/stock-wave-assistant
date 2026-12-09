@@ -292,3 +292,61 @@ jobs:
           print(json.dumps({"listing_status":r.status_code,"concepts_found":len(concepts),"detail_pages_ok":sum(x.get("status")==200 for x in results),"nonempty_constituent_pages":sum(x.get("rows",0)>0 for x in results),"first_page_constituent_rows_sum":total,"empty_or_failed_count":len(bad),"sample_failures":bad[:30]},ensure_ascii=False))
           if len(concepts)<300 or len(bad)>max(10,len(concepts)*0.05): sys.exit(1)
           PY
+      - name: Diagnose three empty concept constituent pages
+        if: always()
+        run: |
+          python - <<'PY'
+          import requests, json, re
+          from bs4 import BeautifulSoup
+          H={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"}
+          for name,cid in [("举牌","300269"),("禽流感","300075"),("央企国企改革","301546")]:
+            r=requests.get(f"https://q.10jqka.com.cn/gn/detail/code/{cid}/",headers=H,timeout=25)
+            soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+            tables=[]
+            for t in soup.select("table"):
+              rows=[[c.get_text(" ",strip=True) for c in tr.select("th,td")] for tr in t.select("tr")]
+              if rows: tables.append(rows[:4])
+            print(json.dumps({"concept":name,"id":cid,"status":r.status_code,"bytes":len(r.content),"title":soup.title.get_text(" ",strip=True) if soup.title else "","tables":tables[:6],"text_end":soup.get_text(" ",strip=True)[-600:]},ensure_ascii=False))
+          PY
+      - name: Deep pagination sample across concept directory
+        if: always()
+        run: |
+          python - <<'PY'
+          import requests, json, re
+          from bs4 import BeautifulSoup
+          H={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"}
+          r=requests.get("https://q.10jqka.com.cn/gn/",headers=H,timeout=25)
+          soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+          cs=[]; seen=set()
+          for a in soup.select('a[href*="/gn/detail/code/"]'):
+            m=re.search(r"/gn/detail/code/(\d+)/",a.get("href",""))
+            if m and m.group(1) not in seen:
+              seen.add(m.group(1)); cs.append((a.get_text(" ",strip=True),m.group(1)))
+          chosen=[cs[round(i*(len(cs)-1)/11)] for i in range(12)]
+          failures=[]
+          for name,cid in chosen:
+            base=f"https://q.10jqka.com.cn/gn/detail/code/{cid}/"
+            codes=set(); out=[]
+            for n in range(1,11):
+              u=base if n==1 else base+f"page/{n}/"
+              x=requests.get(u,headers=H,timeout=25)
+              if x.status_code!=200:
+                out.append({"page":n,"status":x.status_code,"rows":0}); failures.append((name,n,x.status_code)); break
+              p=BeautifulSoup(x.content,"html.parser",from_encoding="gbk")
+              table=None
+              for t in p.select("table"):
+                h=[z.get_text(" ",strip=True) for z in t.select("tr th, tr td")[:14]]
+                if all(k in h for k in ["序号","代码","名称"]): table=t; break
+              rows=[]
+              if table:
+                for tr in table.select("tr")[1:]:
+                  cells=[z.get_text(" ",strip=True) for z in tr.select("td")]
+                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): rows.append(cells[1])
+              dup=len(set(rows)&codes)
+              out.append({"page":n,"rows":len(rows),"duplicates":dup})
+              if not rows: break
+              codes.update(rows)
+            print(json.dumps({"concept":name,"id":cid,"pages":out,"unique_codes":len(codes)},ensure_ascii=False))
+          print(json.dumps({"deep_sample_concepts":len(chosen),"failures":failures},ensure_ascii=False))
+          if failures: raise SystemExit(1)
+          PY
