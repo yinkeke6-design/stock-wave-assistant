@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "functions/api/themes.js"
+      - "functions/api/announcements.js"
+      - "functions/api/limitup.js"
+      - "app.js"
       - ".github/workflows/themes-preview-smoke.yml"
 
 permissions:
