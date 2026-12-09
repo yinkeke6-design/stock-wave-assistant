@@ -109,7 +109,7 @@ async function getBoards(){
  throw new Error("概念板块列表获取失败；东方财富与同花顺备用源均未成功："+errors.join("；"));
 }
 function normalizeBoardName(value){return String(value||"").replace(/[概念板块指数]/g,"").replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g,"").toLowerCase()}
-async function getMembers(board){
+async function getMembers(board,getRequestThsBoards){
  let last="";
  if(board.provider==="ths")return await getThsMembers(board);
  const p=new URLSearchParams({pn:"1",pz:"500",po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"b:"+board.code+" f:!50",fields:"f12,f14"});
@@ -134,7 +134,7 @@ async function getMembers(board){
  }
  // 东方财富成分股源失败时，按板块名称匹配同花顺板块代码；两家平台的板块代码不能混用。
  try{
-  const thsBoards=await getThsBoards(),wanted=normalizeBoardName(board.name);
+  const thsBoards=await getRequestThsBoards(),wanted=normalizeBoardName(board.name);
   const matched=thsBoards.find(x=>normalizeBoardName(x.name)===wanted);
   if(!matched)throw new Error("同花顺列表中没有同名板块："+board.name);
   const result=await getThsMembers(matched);
@@ -148,8 +148,12 @@ export async function onRequestGet({request}){
  if(!codes.length)return json({ok:false,error:"缺少涨停股票代码 codes",themes:[]},400);
  try{
   const boards=await getBoards(),slice=boards.slice(offset,offset+limit);
-  const results=await mapLimit(slice,8,async board=>{const memberResult=await getMembers(board);const matched=memberResult.members.filter(x=>codes.includes(x.code));return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated}});
+  // Share the THS fallback Promise only inside this request. Never store an in-flight
+  // Promise at module scope, where another Pages request could inherit it.
+  let requestThsBoardsPromise;
+  const getRequestThsBoards=()=>requestThsBoardsPromise||(requestThsBoardsPromise=getThsBoards());
+  const results=await mapLimit(slice,8,async board=>{const memberResult=await getMembers(board,getRequestThsBoards);const matched=memberResult.members.filter(x=>codes.includes(x.code));return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated}});
   const failed=results.filter(x=>x?.error).length,incomplete=results.filter(x=>x?.truncated).length,themes=results.filter(x=>x&&!x.error&&x.limitUpCount>0).sort((a,b)=>b.limitUpCount-a.limitUpCount||b.change-a.change);
-  return json({ok:true,source:"东方财富概念板块成分股与当日真实涨停池交叉统计",totalBoards:boards.length,offset,processed:slice.length,nextOffset:offset+slice.length<boards.length?offset+slice.length:null,done:offset+slice.length>=boards.length,failedBoards:failed,incompleteBoards:incomplete,scannedBoards:slice.length,themes,note:"涨停家数来自当日涨停池代码与概念板块成分股代码交集；同一只股票可同时计入多个概念。只统计已成功扫描的概念板块。"});
+  return json({ok:true,source:"东方财富概念板块成分股与当日真实涨停池交叉统计",totalBoards:boards.length,offset,processed:slice.length,nextOffset:offset+slice.length<boards.length?offset+slice.length:null,done:offset+slice.length>=boards.length,failedBoards:failed,failedBoardDetails:results.filter(x=>x?.error).slice(0,10).map(x=>({code:x.code||"",name:x.name||"",error:x.error})),incompleteBoards:incomplete,scannedBoards:slice.length,themes,note:"涨停家数来自当日涨停池代码与概念板块成分股代码交集；同一只股票可同时计入多个概念。只统计已成功扫描的概念板块。"});
  }catch(e){return json({ok:false,error:e.message,offset,processed:0,themes:[]},502)}
 }
