@@ -56,7 +56,7 @@ async function getSinaMembers(board){
   if(!Array.isArray(rows))throw new Error("新浪第"+pageNo+"页不是数组");
   return rows.map(item=>({code:String(item.code||item.symbol||"").replace(/^(sh|sz|bj)/i,""),name:String(item.name||"").trim()})).filter(item=>/^\d{6}$/.test(item.code)&&item.name);
  };
- const pages=await mapLimit(Array.from({length:pageCount},(_,index)=>index+1),1,fetchPage);
+ const pages=await mapLimit(Array.from({length:pageCount},(_,index)=>index+1),2,fetchPage);
  const all=pages.flat();
  if(reportedTotal<=pageSize&&pages[0]?.length>=pageSize){
   for(let pageNo=2;pageNo<=5;pageNo++){
@@ -84,11 +84,11 @@ export async function onRequestGet({request}){
  const url=new URL(request.url);
  const codes=(url.searchParams.get("codes")||"").split(",").map(code=>code.trim()).filter(code=>/^\d{6}$/.test(code));
  const offset=Math.max(0,Number(url.searchParams.get("offset"))||0);
- const limit=Math.min(5,Math.max(1,Number(url.searchParams.get("limit"))||5));
+ const limit=Math.min(15,Math.max(1,Number(url.searchParams.get("limit"))||5));
  if(!codes.length)return json({ok:false,error:"缺少涨停股票代码 codes",themes:[]},400);
  try{
   const boards=await getSinaBoards(),slice=boards.slice(offset,offset+limit);
-  const results=await mapLimit(slice,2,async board=>{
+  const results=await mapLimit(slice,3,async board=>{
    try{
     const memberResult=await getSinaMembers(board);
     const matched=memberResult.members.filter(item=>codes.includes(item.code));
