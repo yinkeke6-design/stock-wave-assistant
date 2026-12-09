@@ -251,3 +251,44 @@ jobs:
           print(json.dumps({"correct_table_pagination_pass":not failures,"failed":failures},ensure_ascii=False))
           if failures: sys.exit(1)
           PY
+      - name: Audit all listed Tonghuashun concept first pages
+        run: |
+          python - <<'PY'
+          import requests, json, re, sys, concurrent.futures, time
+          from bs4 import BeautifulSoup
+          H={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"}
+          def parse_table(content):
+            soup=BeautifulSoup(content,"html.parser",from_encoding="gbk")
+            for t in soup.select("table"):
+              h=[x.get_text(" ",strip=True) for x in t.select("tr th, tr td")[:14]]
+              if all(k in h for k in ["序号","代码","名称"]):
+                out=[]
+                for tr in t.select("tr")[1:]:
+                  cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
+                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]): out.append((cells[1],cells[2]))
+                return soup,out
+            return soup,[]
+          r=requests.get("https://q.10jqka.com.cn/gn/",headers=H,timeout=25)
+          r.raise_for_status()
+          soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+          concepts=[]; seen=set()
+          for a in soup.select('a[href*="/gn/detail/code/"]'):
+            m=re.search(r"/gn/detail/code/(\d+)/",a.get("href",""))
+            if m and m.group(1) not in seen:
+              seen.add(m.group(1))
+              concepts.append({"id":m.group(1),"name":a.get_text(" ",strip=True)})
+          def fetch(c):
+            try:
+              x=requests.get(f"https://q.10jqka.com.cn/gn/detail/code/{c['id']}/",headers=H,timeout=25)
+              if x.status_code!=200: return {"id":c["id"],"name":c["name"],"status":x.status_code,"rows":0}
+              ps,rows=parse_table(x.content)
+              return {"id":c["id"],"name":c["name"],"status":200,"rows":len(rows),"unique":len(set(k for k,v in rows)),"bytes":len(x.content)}
+            except Exception as e:
+              return {"id":c["id"],"name":c["name"],"error":repr(e),"rows":0}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            results=list(pool.map(fetch,concepts))
+          bad=[x for x in results if x.get("status")!=200 or x.get("rows",0)==0]
+          total=sum(x.get("rows",0) for x in results)
+          print(json.dumps({"listing_status":r.status_code,"concepts_found":len(concepts),"detail_pages_ok":sum(x.get("status")==200 for x in results),"nonempty_constituent_pages":sum(x.get("rows",0)>0 for x in results),"first_page_constituent_rows_sum":total,"empty_or_failed_count":len(bad),"sample_failures":bad[:30]},ensure_ascii=False))
+          if len(concepts)<300 or len(bad)>max(10,len(concepts)*0.05): sys.exit(1)
+          PY
