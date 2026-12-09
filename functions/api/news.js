@@ -20,14 +20,14 @@ function articleUrl(source,url){
   const u=new URL(url),p=u.pathname.toLowerCase();
   if(!["http:","https:"].includes(u.protocol))return false;
   switch(source.id){
-   case"cctv_xwlb":return /\\/20\\d{2}\\/\\d{2}\\/\\d{2}\\/(?:arti|vide)/i.test(p)||/\\/(?:VIDE|ARTI)[A-Za-z0-9_-]*20\\d{6,8}/i.test(p);
-   case"cctv":return /\\/20\\d{2}\\/\\d{2}\\/\\d{2}\\/(?:arti|vide)/i.test(p);
-   case"eastmoney":return /\\/a\\/20\\d{12,}/i.test(p);
-   case"sina_roll":return /(?:^|\\.)sina\\.com\\.cn$/i.test(u.hostname)&&/\\/(?:20\\d{2}|roll|stock|market)\\//i.test(p);
-   case"chinanews":return /(?:^|\\.)chinanews\\.com$/i.test(u.hostname)&&p.length>8;
-   case"people_finance":return /(?:^|\\.)people\\.com\\.cn$/i.test(u.hostname)&&p.length>8;
-   case"dzh":return /\\/(?:news|article|stock|finance)\\//i.test(p)&&!/(pay|mall|download)/i.test(p);
-   case"ths":return /\\/(?:news|article|flash|stock|market)\\//i.test(p)||/news\\.10jqka\\.com\\.cn\\/(?:\\d{8}|\\w+\\/)/i.test(u.href);
+   case"cctv_xwlb":return /\/20\d{2}\/\d{2}\/\d{2}\/(?:arti|vide)/i.test(p)||/\/(?:VIDE|ARTI)[A-Za-z0-9_-]*20\d{6,8}/i.test(p);
+   case"cctv":return /\/20\d{2}\/\d{2}\/\d{2}\/(?:arti|vide)/i.test(p);
+   case"eastmoney":return /\/a\/20\d{12,}/i.test(p);
+   case"sina_roll":return /(?:^|\.)sina\.com\.cn$/i.test(u.hostname)&&/\/(?:20\d{2}|roll|stock|market)\//i.test(p);
+   case"chinanews":return /(?:^|\.)chinanews\.com$/i.test(u.hostname)&&p.length>8;
+   case"people_finance":return /(?:^|\.)people\.com\.cn$/i.test(u.hostname)&&p.length>8;
+   case"dzh":return /\/(?:news|article|stock|finance)\//i.test(p)&&!/(pay|mall|download)/i.test(p);
+   case"ths":return /\/(?:news|article|flash|stock|market)\//i.test(p)||/news\.10jqka\.com\.cn\/(?:\d{8}|\w+\/)/i.test(u.href);
    default:return p.length>8;
   }
  }catch{return false}
@@ -36,7 +36,7 @@ function makeItem(title,url,publishedAt,source,summary=""){
  return{title,url,publishedAt:publishedAt||dateFromUrl(url),source:source.name,sourceId:source.id,summary:summary||""}
 }
 function chinaTimeIso(value){
- const m=String(value||"").match(/(20\\d{2})[-/年](\\d{1,2})[-/月](\\d{1,2})日?\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+ const m=String(value||"").match(/(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})日?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/);
  if(!m)return dateFromText(value);
  return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4]-8,+m[5],+(m[6]||0))).toISOString();
 }
@@ -58,7 +58,7 @@ function parseCntv(payload,source){
  const nowChina=new Date(Date.now()+8*3600000),target=new Date(nowChina);
  if(nowChina.getUTCHours()<20)target.setUTCDate(target.getUTCDate()-1);
  const targetDate=target.toISOString().slice(0,10);
- const dateOf=item=>{const m=String(item.time||item.date||item.publishTime||"").match(/(20\\d{2})[-/年](\\d{1,2})[-/月](\\d{1,2})/);return m?m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0"):""};
+ const dateOf=item=>{const m=String(item.time||item.date||item.publishTime||"").match(/(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})/);return m?m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0"):""};
  const sameDay=episodes.filter(item=>dateOf(item)===targetDate).sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));
  const chosen=sameDay[0]||episodes.slice().sort((a,b)=>String(a.time||"").localeCompare(String(b.time||""))).at(-1);
  const url=absolute(chosen.url||chosen.videoPath,source.url),title=clean(chosen.title||"央视新闻联播");
