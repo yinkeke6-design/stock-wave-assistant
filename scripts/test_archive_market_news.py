@@ -5,11 +5,18 @@ from scripts.archive_market_news import capture
 
 class ArchiveTests(unittest.TestCase):
     @patch("scripts.archive_market_news.fetch_json")
-    def test_capture_keeps_partial_sources_and_timestamp(self,mock):
+    def test_capture_archives_multiple_market_factors_and_partial_failures(self,mock):
         mock.side_effect=[
             {"ok":True,"items":[{"title":"news"}],"updatedAt":"2026-12-10T10:00:00Z"},
             RuntimeError("policy unavailable"),
             {"ok":True,"items":[{"code":"600000"},{"code":"000001"}],"date":"2026-12-10"},
+            {"ok":True,"items":[{"name":"industry board"}]},
+            {"ok":True,"items":[{"name":"concept board"}]},
+            {"ok":True,"boards":[{"name":"sector flow"}],"stocks":[{"code":"600000"}]},
+            {"ok":True,"items":[{"code":"600000"}],"date":"2026-12-10"},
+            {"ok":True,"items":[{"code":"600000"}],"month":"2026-12"},
+            {"ok":True,"items":[{"code":"600000"}],"updatedAt":"2026-12-10T10:00:00Z"},
+            {"ok":True,"themes":[{"name":"theme"}]},
             {"ok":True,"items":[{"title":"announcement"}],"date":"2026-12-10"}]
         with tempfile.TemporaryDirectory() as td:
             out=Path(td)/"snapshot.json.gz"
@@ -19,6 +26,9 @@ class ArchiveTests(unittest.TestCase):
             self.assertTrue(result["sources"]["news"]["ok"])
             self.assertFalse(result["sources"]["policy"]["ok"])
             self.assertEqual(result["sources"]["limitup"]["count"],2)
+            self.assertEqual(result["sources"]["boards_industry"]["count"],1)
+            self.assertEqual(result["sources"]["flow"]["count"],2)
+            self.assertEqual(result["sources"]["themes"]["count"],1)
             self.assertEqual(result["sources"]["announcements"]["count"],1)
             self.assertEqual(mock.call_args_list[-1].args[0],"https://example.test/api/announcements?codes=600000,000001")
             with gzip.open(out,"rt",encoding="utf-8") as f:
