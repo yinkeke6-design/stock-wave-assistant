@@ -13,7 +13,7 @@ async function calendar(){
   const j=await json("/api/calendar");
   const items=j.items||[];
   $("calendarRows").innerHTML=items.length?items.map(x=>row([x.dateLabel+" "+x.timeLabel,x.country+" · "+x.title+" · "+x.importanceLabel+"重要性",x.details])).join(""):'<tr><td colspan="3" class="empty-cell">'+(j.ok?"今日及次日暂无符合筛选条件的高重要性财经事件。":"财经日历暂不可用；不会编造事件。")+'</td></tr>';
-  $("calendarSource").textContent="来源：金十财经日历；范围："+(j.dateRange?.start||"")+" 至 "+(j.dateRange?.end||"")+"；经济指标 "+((j.sources||[]).find(x=>x.source==="金十经济指标")?.ok?"可用":"异常")+"；重大事件 "+((j.sources||[]).find(x=>x.source==="金十重大事件")?.ok?"可用":"异常")+"。免费数据未开放的实际值/预期值不补造。";
+  $("calendarSource").textContent="范围："+(j.dateRange?.start||"")+" 至 "+(j.dateRange?.end||"")+"；"+(j.sources||[]).map(x=>x.source+"："+(x.ok?"可用":"异常")+"（"+x.count+"）").join("；")+"。未开放的实际值/预期值不补造。";
  }catch(error){
   $("calendarRows").innerHTML='<tr><td colspan="3" class="empty-cell">财经日历读取失败：'+esc(error.message)+'</td></tr>';
   $("calendarSource").textContent="金十财经日历暂不可用："+error.message;
