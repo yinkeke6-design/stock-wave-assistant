@@ -47,6 +47,19 @@ export async function onRequestGet(){
    const rows=await (await get(url)).json();
    results.baiJiuHttpStyle={ok:true,count,rows:Array.isArray(rows)?rows.length:null,sample:Array.isArray(rows)?rows.slice(0,3):rows};
   }catch(e){results.baiJiuHttpStyle={ok:false,error:e.message}}
+  results.byjjVariants=[];
+  for(const [label,host,scheme,num,extra] of [
+   ["vip-http","vip.stock.finance.sina.com.cn","http",80,"&symbol=&_s_r_a=init"],
+   ["vip-https","vip.stock.finance.sina.com.cn","https",100,""],
+   ["money-http","money.finance.sina.com.cn","http",80,"&symbol=&_s_r_a=init"],
+   ["money-https","money.finance.sina.com.cn","https",100,""]
+  ]){
+   try{
+    const url=scheme+"://"+host+"/quotes_service/api/json_v2.php/Market_Center.getHQNodeData?page=1&num="+num+"&sort=symbol&asc=1&node=gn_byjj"+extra;
+    const rows=await (await get(url)).json();
+    results.byjjVariants.push({label,isArray:Array.isArray(rows),count:Array.isArray(rows)?rows.length:null,sample:Array.isArray(rows)?rows.slice(0,2):rows});
+   }catch(e){results.byjjVariants.push({label,error:e.message})}
+  }
   return json({ok:true,results});
  }catch(e){return json({ok:false,error:e.message,results},502)}
 }
