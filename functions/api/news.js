@@ -2,11 +2,11 @@ const SOURCES=[
  {id:"sina_roll",name:"新浪财经滚动",url:"https://feed.mix.sina.com.cn/api/roll/get?pageid=384&lid=2519&k=&num=30&page=1",kind:"sina_roll"},
  {id:"cctv",name:"央视财经",url:"https://finance.cctv.com/",kind:"html"},
  {id:"cctv_xwlb",name:"央视新闻联播",url:"https://api.cntv.cn/NewVideo/getVideoListByColumn?id=TOPC1451528971114112&n=50&sort=desc&p=1&mode=0&serviceId=tvcctv",kind:"cntv"},
- {id:"ths",name:"同花顺",url:"https://news.10jqka.com.cn/",kind:"html"},
- {id:"dzh",name:"大智慧",url:"https://www.gw.com.cn/",kind:"html"},
  {id:"eastmoney",name:"东方财富",url:"https://finance.eastmoney.com/",kind:"html"},
- {id:"chinanews",name:"中国新闻网财经",url:"https://www.chinanews.com/rss/finance.xml",kind:"rss"},
- {id:"people_finance",name:"人民网财经",url:"https://finance.people.com.cn/",kind:"html"}
+ {id:"people_finance",name:"人民网财经",url:"https://finance.people.com.cn/",kind:"html"},
+ {id:"xinhua_finance",name:"新华网财经",url:"https://www.news.cn/fortune/",kind:"html"},
+ {id:"cs",name:"中国证券报",url:"https://www.cs.com.cn/xwzx/hg/",kind:"html"},
+ {id:"stcn",name:"证券时报",url:"https://www.stcn.com/article/list/kx.html",kind:"html"}
 ];
 const HEADERS={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36","Accept":"text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"};
 const FINANCE=/股市|A股|沪指|深成指|创业板|科创板|证券|金融|财经|经济|产业|政策|央行|证监会|交易所|上市公司|人工智能|半导体|机器人|新能源|汽车|消费|医药|地产|房地产|国资|国企|制造业|外贸|出口|投资|资本市场|涨停|跌停|板块|资金|市场|债券|基金|期货|宏观|财政|货币|IPO|并购|重组|分红|业绩|订单/;
@@ -87,5 +87,5 @@ export async function onRequestGet(){
  const seen=new Set(),items=[];for(const x of fresh){const key=x.title.replace(/[\s\p{P}]/gu,"");if(seen.has(key))continue;seen.add(key);items.push(x)}
  items.sort((a,b)=>(b.publishedAt||"").localeCompare(a.publishedAt||""));
  const okCount=settled.filter(x=>x.ok).length;
- return Response.json({ok:true,items:items.slice(0,60),sources:settled.map(({source,ok,count,error})=>({source,ok,count,error:error||""})),updatedAt:new Date().toISOString(),note:"已过滤推广、导航和非文章链接；晚间版应在北京时间20:00后刷新，并纳入央视新闻联播公开报道与晚间公告。优先保留近8天新闻；只有日期而无时分的条目不补造发布时间。此接口只采集公开页面可见标题，不代表完整栏目；网站反爬或改版会导致单站失败。",availableSources:okCount,totalSources:SOURCES.length},{headers:{"cache-control":"no-store, no-cache, must-revalidate"}});
+ return Response.json({ok:true,items:items.slice(0,60),sources:settled.map(({source,ok,count,error})=>({source,ok,count,error:error||""})),updatedAt:new Date().toISOString(),note:"已过滤推广、导航和非文章链接；优先保留近8天新闻，只有日期而无时分的条目不补造发布时间。央视新闻联播通过CNTV公开节目列表接口独立获取，并按北京时间20:00选择当日或最近一期节目；来源失败不会用其他财经新闻冒充新闻联播。网站反爬或改版会导致单站失败。",availableSources:okCount,totalSources:SOURCES.length},{headers:{"cache-control":"no-store, no-cache, must-revalidate"}});
 }
