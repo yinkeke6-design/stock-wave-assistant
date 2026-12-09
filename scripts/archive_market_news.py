@@ -1,10 +1,26 @@
 #!/usr/bin/env python3
-"""Capture current market news/policy/announcements before their API lookback windows expire."""
+"""Capture current market news, policy, sector, flow and event data before API lookback windows expire."""
 import argparse,datetime as dt,gzip,json,urllib.request
 from pathlib import Path
 
-ENDPOINTS=("news","policy","limitup")
+ENDPOINTS={
+    "news":"/api/news",
+    "policy":"/api/policy",
+    "limitup":"/api/limitup",
+    "boards_industry":"/api/boards?type=industry",
+    "boards_concept":"/api/boards?type=concept",
+    "flow":"/api/flow",
+    "lhb":"/api/lhb",
+    "survey":"/api/survey",
+    "changes":"/api/changes"
+}
 UA="LongXingTianXia-ResearchArchive/1.0 (+https://stock-wave-assistant.pages.dev/)"
+
+def payload_count(payload):
+    for key in ("items","themes"):
+        if isinstance(payload.get(key),list): return len(payload[key])
+    return sum(len(payload.get(key,[])) for key in ("boards","stocks","institutions","departments")
+               if isinstance(payload.get(key),list))
 
 def fetch_json(url,timeout=30):
     req=urllib.request.Request(url,headers={"User-Agent":UA,"Accept":"application/json"})
@@ -13,7 +29,9 @@ def fetch_json(url,timeout=30):
         payload=json.loads(response.read().decode("utf-8"))
     if not isinstance(payload,dict): raise RuntimeError("response is not a JSON object")
     if payload.get("ok") is not True: raise RuntimeError(payload.get("error") or "API returned ok=false")
-    if not isinstance(payload.get("items"),list): raise RuntimeError("response has no items array")
+    arrays=("items","boards","stocks","themes","institutions","departments")
+    if not any(isinstance(payload.get(key),list) for key in arrays):
+        raise RuntimeError("response has no recognized result arrays")
     return payload
 
 def capture(base_url,output_path,now=None,latest_path=None):
@@ -23,15 +41,14 @@ def capture(base_url,output_path,now=None,latest_path=None):
     result={"schema_version":1,"snapshot_id":snapshot_id,"captured_at_utc":now.isoformat(),
             "base_url":base_url,"sources":{}}
     success=0
-    for endpoint in ENDPOINTS:
-        url=base_url+"/api/"+endpoint
+    for endpoint,path in ENDPOINTS.items():
         try:
-            payload=fetch_json(url)
-            result["sources"][endpoint]={"ok":True,"count":len(payload["items"]),
-                "updated_at":payload.get("updatedAt") or payload.get("date") or None,
+            payload=fetch_json(base_url+path)
+            result["sources"][endpoint]={"ok":True,"count":payload_count(payload),
+                "updated_at":payload.get("updatedAt") or payload.get("date") or payload.get("month") or None,
                 "payload":payload}
             success+=1
-            print(f"[OK] {endpoint}: {len(payload['items'])} items",flush=True)
+            print(f"[OK] {endpoint}: {payload_count(payload)} records",flush=True)
         except Exception as exc:
             result["sources"][endpoint]={"ok":False,"count":0,"error":str(exc),"payload":None}
             print(f"[ERROR] {endpoint}: {exc}",flush=True)
@@ -40,16 +57,26 @@ def capture(base_url,output_path,now=None,latest_path=None):
     codes=list(dict.fromkeys(codes))[:50]
     if codes:
         try:
+            payload=fetch_json(base_url+"/api/themes?codes="+",".join(codes)+"&offset=0&limit=15")
+            result["sources"]["themes"]={"ok":True,"count":payload_count(payload),
+                "updated_at":payload.get("updatedAt"),"requested_codes":len(codes),"payload":payload}
+            success+=1
+            print(f"[OK] themes: {payload_count(payload)} matched boards",flush=True)
+        except Exception as exc:
+            result["sources"]["themes"]={"ok":False,"count":0,"error":str(exc),"requested_codes":len(codes),"payload":None}
+            print(f"[ERROR] themes: {exc}",flush=True)
+        try:
             payload=fetch_json(base_url+"/api/announcements?codes="+",".join(codes))
-            result["sources"]["announcements"]={"ok":True,"count":len(payload["items"]),
+            result["sources"]["announcements"]={"ok":True,"count":payload_count(payload),
                 "updated_at":payload.get("date"),"requested_codes":len(codes),"payload":payload}
             success+=1
-            print(f"[OK] announcements: {len(payload['items'])} items for {len(codes)} limit-up codes",flush=True)
+            print(f"[OK] announcements: {payload_count(payload)} records for {len(codes)} limit-up codes",flush=True)
         except Exception as exc:
             result["sources"]["announcements"]={"ok":False,"count":0,"error":str(exc),"requested_codes":len(codes),"payload":None}
             print(f"[ERROR] announcements: {exc}",flush=True)
     else:
-        result["sources"]["announcements"]={"ok":False,"count":0,"error":"No limit-up stock codes available","requested_codes":0,"payload":None}
+        for key in ("themes","announcements"):
+            result["sources"][key]={"ok":False,"count":0,"error":"No limit-up stock codes available","requested_codes":0,"payload":None}
     if success==0: raise SystemExit("All market information endpoints failed; no archive written")
     out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
     with gzip.open(out,"wt",encoding="utf-8") as f:
