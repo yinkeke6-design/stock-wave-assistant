@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           export BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\\d{6}$/.test(x)))].join(","))')
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
           export CODES
           node <<'NODE'
           (async () => {
