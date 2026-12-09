@@ -31,7 +31,12 @@
 <div class="strategy-card"><h3>06 · 涨停后整理再启动 <span class="status-pill">待补历史涨停规则</span></h3><p>研究涨停后不同整理形态、成交量变化与再次启动概率，严格处理一字板、封板失败及次日买入不可成交情况。</p><ul><li>区分连板、趋势涨停和消息脉冲</li><li>纳入各时期涨跌停价与T+1成交约束</li></ul></div>
 <div class="strategy-card"><h3>07 · 热点板块扩散中的前排股 <span class="status-pill">待补点时行业映射</span></h3><p>按当时可见的行业/概念强度、涨停扩散和个股相对强度建立候选，不能用今天的板块标签回填历史。</p><ul><li>需要带生效日期的历史行业与概念成分</li><li>区分板块启动、扩散、高潮与退潮阶段</li></ul></div>
 </section>
-<section class="chapter"><div class="chapter-title"><i>二</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
+<section class="chapter"><div class="chapter-title"><i>二</i><div><h2>价格与成交额规律发现</h2><p>全市场事件研究：六类预先定义信号，分别观察5、10、20个个股可交易日；非重叠样本降低同一股票连续信号重复计数</p></div></div>
+<div id="discoveryState" class="notice">价格与成交额发现报告尚未生成；不会用旧策略成绩代替。</div>
+<div class="table-wrap"><table class="metric-table"><thead><tr><th>信号类型</th><th>持有期</th><th>训练笔数/PF</th><th>验证笔数/PF</th><th>样本外笔数/PF</th><th>样本外均值</th><th>样本外P10</th><th>平均最大不利波动</th></tr></thead><tbody id="discoveryRows"><tr><td colspan="8">等待独立事件研究。</td></tr></tbody></table></div>
+<div class="research-warning">这里展示的是逐信号事件统计，不是资金曲线，也不是可直接执行的组合策略。样本外盈亏比、样本数、尾部损失和不同年份稳定性必须一起看；只有通过后续组合回测和滚动验证，才考虑实盘观察。</div>
+</section>
+<section class="chapter"><div class="chapter-title"><i>三</i><div><h2>回测成绩单</h2><p>所有数值必须由完整历史样本真实计算；数据不足时保持空白</p></div></div>
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>样本区间</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th><th>年化收益</th><th>最大回撤（日收盘）</th><th>交易级回撤</th><th>样本属性</th></tr></thead><tbody id="metricsRows"><tr><td colspan="9">回测报告尚未加载，暂不展示成绩。</td></tr></tbody></table></div>
 <div class="chapter-title" style="margin-top:14px"><i>年</i><div><h2>年度表现与退出原因</h2><p>按入场年份统计，帮助识别收益是否集中在少数行情年份</p></div></div>
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>入场年份</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>扣费复合收益</th></tr></thead><tbody id="yearlyRows"><tr><td colspan="5">等待年度统计。</td></tr></tbody></table></div>
@@ -40,17 +45,17 @@
 <div class="table-wrap"><table class="metric-table"><thead><tr><th>策略</th><th>训练期笔数</th><th>训练期盈亏比</th><th>验证期盈亏比</th><th>样本外笔数</th><th>样本外盈亏比</th><th>样本外扣费收益</th></tr></thead><tbody id="strategyCompareRows"><tr><td colspan="7">策略矩阵结果尚未加载。</td></tr></tbody></table></div>
 <div class="research-warning">首轮回测采用单边 0.15% 固定成本代理，遵守 T+1 并处理停牌持有期限；尚未还原历史涨跌停排队成交、逐日盘中回撤、完整点时 ST 与退市样本，不能视为实盘可成交回测。</div>
 </section>
-<section class="chapter"><div class="chapter-title"><i>三</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
+<section class="chapter"><div class="chapter-title"><i>四</i><div><h2>全市场历史数据</h2><p>采集覆盖和质量先于回测结果</p></div></div>
 <div id="datasetDetails" class="notice">正在核对历史数据任务状态。当前页面不会把部分分片标记为全量完成。</div>
 <div id="deploymentDetails" class="source-line">正在读取网站部署状态…</div>
 <div class="research-actions"><button id="refreshData" type="button">刷新数据状态</button><button id="scanNow" class="secondary" type="button">运行今日形态初筛</button></div>
 <div class="source-line" id="dataStatus">历史数据状态尚未读取。</div>
 </section>
-<section class="chapter"><div class="chapter-title"><i>四</i><div><h2>今日形态候选观察</h2><p>调用现有行情初筛作为观察名单，不代表历史策略已验证</p></div></div>
+<section class="chapter"><div class="chapter-title"><i>五</i><div><h2>今日形态候选观察</h2><p>调用现有行情初筛作为观察名单，不代表历史策略已验证</p></div></div>
 <div id="candidateList" class="notice">点击“运行今日形态初筛”获取候选；无合格标的不凑数。</div>
 <div class="source-line">候选扫描目前是行情板块成分股的第一层筛选，并非全市场完整扫描，也不是买入建议。</div>
 </section>
-<section class="chapter"><div class="chapter-title"><i>五</i><div><h2>研究结论与版本记录</h2><p>保留每次参数、数据版本和验证区间，避免只展示成功结果</p></div></div>
+<section class="chapter"><div class="chapter-title"><i>六</i><div><h2>研究结论与版本记录</h2><p>保留每次参数、数据版本和验证区间，避免只展示成功结果</p></div></div>
 <div class="strategy-card"><h3>当前结论</h3><p id="researchConclusion">尚无通过完整历史数据与样本外检验的策略结论。现阶段只建立研究框架，不宣布任何策略胜率或收益优势。</p></div>
 <div class="strategy-card"><h3>下一步验收顺序</h3><ul><li>20 个历史数据分片完整汇总，核对证券、日期、字段和缺失率</li><li>补齐北交所及退市证券历史覆盖说明，明确不可用区间</li><li>构建无未来函数的点时信号与可成交模拟</li><li>多类策略统一回测、成本压力测试与滚动样本外验证</li><li>仅将稳定策略转为每日观察规则</li></ul></div>
 </section>
@@ -117,6 +122,28 @@ async function loadBacktest(){
   $("metricsRows").innerHTML='<tr><td colspan="9">历史数据报告暂不可读；请稍后刷新，暂不展示虚构成绩。</td></tr>';
  }
 }
+async function loadDiscovery(){
+ try{
+  const r=await fetch("/data/price-volume-discovery.json",{cache:"no-store"});
+  if(!r.ok) throw Error("独立发现报告尚未发布");
+  const j=await r.json();
+  const names={trend_pullback_reclaim:"趋势回踩再收复",oversold_reversal:"超跌反转",momentum_continuation:"动量延续",contraction_breakout:"缩量收敛突破",volume_climax_strength:"放量强势",55_session_trend_breakout:"55日趋势突破"};
+  const fmt=v=>v===null||v===undefined?"—":(typeof v==="number"?v.toLocaleString("zh-CN"):v);
+  const rows=[];
+  for(const [key,item] of Object.entries(j.results||{})){
+   for(const [h,g] of Object.entries(item.horizons||{})){
+    const x=g.non_overlapping_per_stock||{};
+    const tr=x.train_1990_2020||{},va=x.validation_2021_2023||{},oo=x.out_of_sample_2024_plus||{};
+    rows.push("<tr><td>"+(names[key]||key)+"</td><td>"+h+"日</td><td>"+fmt(tr.events)+" / "+fmt(tr.profit_factor)+"</td><td>"+fmt(va.events)+" / "+fmt(va.profit_factor)+"</td><td>"+fmt(oo.events)+" / "+fmt(oo.profit_factor)+"</td><td>"+(oo.mean_net_return_pct==null?"—":oo.mean_net_return_pct+"%")+"</td><td>"+(oo.p10_net_return_pct==null?"—":oo.p10_net_return_pct+"%")+"</td><td>"+(oo.mean_mae_pct==null?"—":oo.mean_mae_pct+"%")+"</td></tr>");
+   }
+  }
+  $("discoveryRows").innerHTML=rows.join("")||'<tr><td colspan="8">暂无可统计事件。</td></tr>';
+  $("discoveryState").textContent="报告生成："+(j.dataset.last_date||"日期未知")+"；覆盖 "+fmt(j.dataset.securities)+" 只证券、"+fmt(j.dataset.eligible_daily_rows)+" 条非ST正常交易日线；事件行 "+fmt(j.dataset.event_rows)+"。成本按单边0.15%代理；这是一轮发现筛选，不是实盘策略。";
+ }catch(e){
+  $("discoveryState").textContent="独立发现报告暂不可读："+e.message;
+  $("discoveryRows").innerHTML='<tr><td colspan="8">等待发现实验室完成；不展示虚构成绩。</td></tr>';
+ }
+}
 async function refreshStatus(){
  try{
   const s=await fetch("/api/status",{cache:"no-store"});if(!s.ok)throw Error("HTTP "+s.status);const j=await s.json();
@@ -131,6 +158,6 @@ async function scan(){
  }catch(e){$("candidateList").textContent="形态初筛暂不可用："+e.message}
  finally{$("scanNow").disabled=false}
 }
-$("refreshData").addEventListener("click",()=>{refreshStatus();loadBacktest()});$("scanNow").addEventListener("click",scan);refreshStatus();loadBacktest();
+$("refreshData").addEventListener("click",()=>{refreshStatus();loadBacktest()});$("scanNow").addEventListener("click",scan);refreshStatus();loadBacktest();loadDiscovery();
 </script>
 </body></html>
