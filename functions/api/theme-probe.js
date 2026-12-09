@@ -1,34 +1,55 @@
 const headers={
  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36",
- "Referer":"https://quote.eastmoney.com/center/boardlist.html",
- "Accept":"application/json,text/plain,*/*"
+ "Referer":"https://q.10jqka.com.cn/",
+ "Accept":"text/html,application/xhtml+xml,*/*"
 };
-const hosts=[
- "https://push2delay.eastmoney.com/api/qt/clist/get",
- "https://29.push2.eastmoney.com/api/qt/clist/get",
- "https://17.push2.eastmoney.com/api/qt/clist/get",
- "https://push2.eastmoney.com/api/qt/clist/get"
-];
-const pageSizes=[5,20,50,100];
-const hostsToProbe=[
- "https://push2delay.eastmoney.com/api/qt/clist/get",
- "https://29.push2.eastmoney.com/api/qt/clist/get",
- "https://push2.eastmoney.com/api/qt/clist/get"
-];
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
-export async function onRequestGet({request}){
- const u=new URL(request.url);
- const codes=(u.searchParams.get("codes")||"BK1794,BK06551").split(",").map(x=>x.trim()).filter(x=>/^BK\d{4,6}$/.test(x)).slice(0,3);
- if(!codes.length)return json({ok:false,error:"需要 BK 开头的概念板块代码"},400);
- const tasks=[];
- for(const code of codes)for(const pz of pageSizes)for(const host of hostsToProbe)tasks.push((async()=>{
-  const p=new URLSearchParams({pn:"1",pz:String(pz),po:"1",np:"1",ut:"bd1d9ddb04089700cf9c27f6f7426281",fltt:"2",invt:"2",fid:"f12",fs:"b:"+code+" f:!50",fields:"f12,f14"});
-  try{
-   const r=await fetch(host+"?"+p,{headers,signal:AbortSignal.timeout(12000),cf:{cacheTtl:0}});
-   const body=await r.json().catch(()=>null);
-   return {code,host,pz,status:r.status,shapeOk:Array.isArray(body?.data?.diff),count:body?.data?.diff?.length||0,total:body?.data?.total??null,first:body?.data?.diff?.[0]||null,error:r.ok?null:"HTTP "+r.status};
-  }catch(e){return {code,host,pz,status:0,shapeOk:false,count:0,error:e.message}}
- })());
- const results=await Promise.all(tasks);
- return json({ok:true,results});
+async function html(url){
+ const r=await fetch(url,{headers,signal:AbortSignal.timeout(12000),cf:{cacheTtl:0}});
+ if(!r.ok)throw new Error("HTTP "+r.status);
+ const bytes=await r.arrayBuffer();
+ return new TextDecoder("gb18030").decode(bytes);
+}
+function boardLinks(source){
+ const out=new Map(),re=/<a[^>]+href=["'][^"']*\/gn\/detail\/code\/(\d+)\/?["'][^>]*>([\s\S]*?)<\/a>/gi;let m;
+ while((m=re.exec(source))){
+  const name=m[2].replace(/<[^>]*>/g,"").replace(/&nbsp;/g," ").trim();
+  if(name&&m[1])out.set(m[1],{code:m[1],name});
+ }
+ return [...out.values()];
+}
+function members(source){
+ const out=new Map(),re=/<tr[^>]*>([\s\S]*?)<\/tr>/gi;let row;
+ while((row=re.exec(source))){
+  const cells=[...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(x=>x[1]);
+  if(cells.length<3)continue;
+  const code=(cells[1].replace(/<[^>]*>/g,"").match(/\b(\d{6})\b/)||[])[1]||"";
+  const name=cells[2].replace(/<[^>]*>/g,"").replace(/&nbsp;/g," ").trim();
+  if(code&&name)out.set(code,{code,name});
+ }
+ return [...out.values()];
+}
+export async function onRequestGet(){
+ const base="https://q.10jqka.com.cn/gn/index/field/addtime/order/desc/page/";
+ const results={};
+ try{
+  const first=await html(base+"1/ajax/1/");
+  const boards=boardLinks(first);
+  const pageInfo=(first.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
+  const pageLinks=[...first.matchAll(/\/page\/(\d+)\/ajax\/1\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
+  results.index={ok:true,htmlBytes:first.length,parsedBoards:boards.length,pageInfo:pageInfo.replace(/<[^>]*>/g," ").trim(),maxLinkedPage:Math.max(1,...pageLinks),sample:boards.slice(0,12)};
+  const samples=[];
+  for(const board of boards.slice(0,5)){
+   try{
+    const url="https://q.10jqka.com.cn/gn/detail/field/199112/order/desc/page/1/ajax/1/code/"+board.code;
+    const source=await html(url);
+    const rows=members(source);
+    const links=[...source.matchAll(/\/page\/(\d+)\/ajax\/1\/code\//g)].map(x=>Number(x[1])).filter(Number.isFinite);
+    const info=(source.match(/class=["']page_info["'][^>]*>([\s\S]*?)<\/span>/i)||[])[1]||"";
+    samples.push({board,htmlBytes:source.length,parsedMembers:rows.length,pageInfo:info.replace(/<[^>]*>/g," ").trim(),maxLinkedPage:Math.max(1,...links),sample:rows.slice(0,3)});
+   }catch(e){samples.push({board,error:e.message})}
+  }
+  results.memberSamples=samples;
+  return json({ok:true,results});
+ }catch(e){return json({ok:false,error:e.message,results},502)}
 }
