@@ -86,11 +86,13 @@ def load_bars(path, factor_path):
     """)
     return con
 
-def process_security(code, bars):
-    # bars: date, adjusted open/high/low/close, traded amount, ST, trade status
-    # BaoStock daily fields are (date, OHLC, amount, isST, tradestatus).
-    # tradestatus is index 7; isST is index 6. Never infer either from amount.
-    trading=[i for i,b in enumerate(bars) if str(b[7]).strip()=='1']
+def process_security(code, bars, calendar_dates, calendar_pos):
+    # bars: date, adjusted OHLC, traded amount, isST, tradestatus.
+    # Missing dates are treated as suspended/non-tradable using the
+    # exchange-wide calendar derived from the preserved daily dataset.
+    by_date={b[0]:b for b in bars}
+    trading=[i for i,b in enumerate(bars)
+             if str(b[7]).strip()=='1' and all(v is not None and v>0 for v in b[1:5])]
     eligible=[i for i in trading if str(bars[i][6]).strip() not in ('1','true','True')]
     dates=[bars[i][0] for i in trading]
     candidates=[]
@@ -107,20 +109,47 @@ def process_security(code, bars):
         avg_activity=sum(b[5] for b in prior)/20
         if avg_activity<=0 or cur[4]<=hi20 or cur[5]<avg_activity*1.5: continue
         activity_ratio=cur[5]/avg_activity; bp=(cur[4]/hi20-1)*100
-        j=bisect.bisect_right(dates,cur[0])
-        future=[bars[i] for i in trading[j:j+10]]
-        if len(future)<10: continue
-        path=[{"date":b[0].isoformat(),"open":b[1],"high":b[2],"low":b[3],"close":b[4]} for b in future]
-        candidates.append({"signal_date":cur[0],"code":code,"activity_ratio":activity_ratio,
-                           "breakout_pct":bp,"path":path})
-    return candidates
 
+        # Enter at the next tradable open, but count holding time by exchange
+        # sessions. This prevents multi-year suspensions from extending a
+        # nominal 10-session holding period by years.
+        j=bisect.bisect_right(dates,cur[0])
+        if j>=len(trading): continue
+        entry_date=bars[trading[j]][0]
+        start=calendar_pos.get(entry_date)
+        if start is None or start+9>=len(calendar_dates): continue
+        path=[]
+        for d in calendar_dates[start:start+10]:
+            b=by_date.get(d)
+            tradable=bool(b and str(b[7]).strip()=='1' and
+                          all(v is not None and v>0 for v in b[1:5]))
+            path.append({"date":d.isoformat(),"tradable":tradable,
+                "open":b[1] if tradable else None,"high":b[2] if tradable else None,
+                "low":b[3] if tradable else None,"close":b[4] if tradable else None})
+        unresolved=False
+        if not path[-1]["tradable"]:
+            resume=None
+            for d in calendar_dates[start+10:]:
+                b=by_date.get(d)
+                if b and str(b[7]).strip()=='1' and all(v is not None and v>0 for v in b[1:5]):
+                    resume={"date":d.isoformat(),"tradable":True,"open":b[1],
+                            "high":b[2],"low":b[3],"close":b[4]}
+                    break
+            if resume is None:
+                unresolved=True
+            else:
+                path.append(resume)
+        candidates.append({"signal_date":cur[0],"code":code,"activity_ratio":activity_ratio,
+                           "breakout_pct":bp,"path":path,"unresolved":unresolved})
+    return candidates
 def run(con):
+    calendar_dates=[r[0] for r in con.execute("SELECT DISTINCT d FROM raw_daily ORDER BY d").fetchall()]
+    calendar_pos={d:i for i,d in enumerate(calendar_dates)}
     cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts FROM bars ORDER BY code,d")
     candidates=[]; current_code=None; security=[]
     def flush():
         if security:
-            candidates.extend(process_security(current_code,security))
+            candidates.extend(process_security(current_code,security,calendar_dates,calendar_pos))
     while True:
         batch=cur.fetchmany(100000)
         if not batch: break
@@ -133,33 +162,42 @@ def run(con):
             security.append(b)
     flush()
     candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
-    trades=[]; next_available=date.min
+    trades=[]; next_available=date.min; open_positions=0
     for s in candidates:
         sd=s["signal_date"]
         if sd<next_available: continue
         path=s["path"]; entry=path[0]; ep=entry["open"]
         if not ep or ep<=0: continue
-        stop=ep*0.92; exit_day=path[9]; exit_price=exit_day["close"]
-        reason="10-session time exit"
+        stop=ep*0.92; exit_day=None; exit_price=None; reason=None
         for day_no,day in enumerate(path):
-            # A-share T+1: shares bought at today's open cannot be sold today.
-            # The earliest stop/exit check is the next trading session.
-            if day_no==0:
+            # T+1: no sale on entry day. Suspended dates count toward the
+            # holding clock but have no executable open/low.
+            if day_no==0 or not day["tradable"]:
                 continue
             if day["open"]<=stop:
                 exit_day=day; exit_price=day["open"]; reason="gap-through stop"; break
             if day["low"]<=stop:
                 exit_day=day; exit_price=stop; reason="8% stop"; break
+        if exit_day is None:
+            if s["unresolved"]:
+                open_positions=1
+                next_available=date.max
+                break
+            if len(path)>10 and not path[9]["tradable"]:
+                exit_day=path[10]; exit_price=exit_day["open"]; reason="time exit after suspension"
+            else:
+                exit_day=path[9]; exit_price=exit_day["close"]; reason="10-exchange-session time exit"
         net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
         trades.append({"signal_date":sd.isoformat(),"entry_date":entry["date"],
           "exit_date":exit_day["date"],"code":s["code"],
           "activity_ratio":round(float(s["activity_ratio"]),2),"breakout_pct":round(float(s["breakout_pct"]),2),
-          "gross_return":exit_price/ep-1,"net_return":net,"exit_reason":reason})
+          "gross_return":exit_price/ep-1,"net_return":net,"exit_reason":reason,
+          "holding_calendar_days":(date.fromisoformat(exit_day["date"])-date.fromisoformat(entry["date"])).days})
         next_available=date.fromisoformat(exit_day["date"])
     buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01"],
       "validation_2021_2023":[t for t in trades if "2021-01-01"<=t["entry_date"]<"2024-01-01"],
       "out_of_sample_2024_plus":[t for t in trades if t["entry_date"]>="2024-01-01"],"all":trades}
-    return {k:summarize(v) for k,v in buckets.items()},trades
+    return {k:summarize(v) for k,v in buckets.items()},trades,open_positions,len(calendar_dates)
 
 def main():
     p=argparse.ArgumentParser()
@@ -171,27 +209,32 @@ def main():
     if not factor_source.exists(): raise SystemExit(f"Missing adjustment factors: {factor_source}")
     con=load_bars(source,factor_source)
     try:
-        stats,trades=run(con)
+        stats,trades,open_positions,calendar_sessions=run(con)
         counts=con.execute("SELECT COUNT(DISTINCT code),COUNT(*),MIN(d),MAX(d) FROM bars").fetchone()
         factor_coverage=con.execute("SELECT COUNT(*) FROM bars WHERE has_factor_record").fetchone()[0]
     finally: con.close()
     summary={"schema_version":2,"generated_at_utc":datetime.now(timezone.utc).isoformat(),
       "dataset":{"source":"BaoStock historical artifact run 48123450347","securities":counts[0],
-        "daily_rows":counts[1],"first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False,
+        "daily_rows":counts[1],"exchange_calendar_sessions":calendar_sessions,
+        "first_date":str(counts[2]),"last_date":str(counts[3]),"bse_included":False,
         "rows_with_factor_record":factor_coverage,"rows_using_1x_default":counts[1]-factor_coverage},
       "price_adjustment":{"field":"backAdjustFactor","method":"latest factor event date <= daily bar date; bars before the first recorded event use 1.0 to prevent future-factor leakage"},
       "strategy":{"name":"20日箱体收敛放量突破（逐日后复权）","box_sessions":20,"max_box_width_pct":20,
         "contraction_sessions":10,"max_contraction_ratio":0.70,"min_activity_ratio":1.5,
         "activity_metric":"daily traded amount (BaoStock amount), not raw share volume",
         "breakout":"adjusted close above prior 20-session adjusted high","entry":"next trading session adjusted open",
-        "holding_sessions":10,"stop_loss_pct":8,"cost_model_one_way_pct":0.15,
+        "holding_sessions":10,"holding_clock":"exchange sessions; suspended dates count",
+        "stop_loss_pct":8,"cost_model_one_way_pct":0.15,
         "portfolio":"one position at a time; same-day candidates ranked by traded-amount ratio then breakout margin"},
-      "metrics":stats,"limitations":[
+      "metrics":stats,"open_positions_at_dataset_end":open_positions,
+      "longest_holds":sorted(trades,key=lambda t:t.get("holding_calendar_days",0),reverse=True)[:20],
+      "limitations":[
         "Adjusted OHLC uses BaoStock backAdjustFactor effective on or before each bar; factor-event continuity was empirically checked on 58,656 events.",
         "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
         "Historical daily price limits and queue/limit execution are unavailable; fills are not guaranteed executable.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
-        "Trading-day eligibility uses BaoStock tradestatus=1; ST filtering uses isST separately. Suspended bars are excluded from signal and execution sessions.",
+        "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable session after expiry. An unresolved position at dataset end blocks later entries.",
+        "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar."
         "Beijing Stock Exchange history is not included.",
         "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
         "Maximum drawdown is calculated from closed-trade compounded equity, not daily mark-to-market portfolio equity.",
