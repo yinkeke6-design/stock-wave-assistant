@@ -129,12 +129,12 @@ def process_security(code, bars, calendar_dates, calendar_pos):
         unresolved=False
         if not path[-1]["tradable"]:
             resume=None
-            for d in calendar_dates[start+10:]:
-                b=by_date.get(d)
-                if b and str(b[7]).strip()=='1' and all(v is not None and v>0 for v in b[1:5]):
-                    resume={"date":d.isoformat(),"tradable":True,"open":b[1],
-                            "high":b[2],"low":b[3],"close":b[4]}
-                    break
+            resume_j=bisect.bisect_right(dates,market_days[-1])
+            if resume_j<len(dates):
+                d=dates[resume_j]
+                b=by_date[d]
+                resume={"date":d.isoformat(),"tradable":True,"open":b[1],
+                        "high":b[2],"low":b[3],"close":b[4]}
             if resume is None:
                 unresolved=True
             else:
@@ -234,7 +234,7 @@ def main():
         "Historical daily price limits and queue/limit execution are unavailable; fills are not guaranteed executable.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
         "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable session after expiry. An unresolved position at dataset end blocks later entries.",
-        "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar."
+        "The exchange calendar is the union of dates present in the BaoStock daily dataset; BSE is not included in this calendar.",
         "Beijing Stock Exchange history is not included.",
         "Fixed 0.15% one-way cost is a standardized proxy, not the exact historical fee schedule.",
         "Maximum drawdown is calculated from closed-trade compounded equity, not daily mark-to-market portfolio equity.",
