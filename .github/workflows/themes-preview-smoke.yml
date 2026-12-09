@@ -1,0 +1,126 @@
+name: Themes preview smoke test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "functions/api/themes.js"
+      - ".github/workflows/themes-preview-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preview-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wait for Cloudflare Pages preview
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          HEAD_REF="${{ github.event.pull_request.head.ref }}"
+          EXPECTED_SHA=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$HEAD_REF" | awk '{print $1}')
+          if [ -z "$EXPECTED_SHA" ]; then echo "Unable to resolve latest PR branch commit"; exit 1; fi
+          echo "Waiting for latest PR branch commit: $EXPECTED_SHA"
+          export EXPECTED_SHA
+          ready=0
+          for i in $(seq 1 18); do
+            code=$(curl -L -sS --max-time 10 -o /tmp/status.json -w "%{http_code}" "$BASE/api/status" || true)
+            if [ "$code" = "200" ] && node -e 'const j=require("/tmp/status.json");process.exit(j?.deployCommit===process.env.EXPECTED_SHA?0:1)'; then ready=1; break; fi
+            echo "Waiting for preview commit $EXPECTED_SHA (attempt $i/18, HTTP $code)."
+            sleep 10
+          done
+          test "$ready" = "1"
+          cat /tmp/status.json
+
+      - name: Diagnose real limit-up to concept mapping
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          code=$(curl -L -sS --max-time 45 -o /tmp/limitup.json -w "%{http_code}" "$BASE/api/limitup" || true)
+          test "$code" = "200"
+          node -e 'const j=require("/tmp/limitup.json"); if(!j?.ok || !Array.isArray(j.items) || !j.items.length) { console.error(j); process.exit(1) } console.log("Trading date:",j.date,"limit-up stocks:",j.items.length)'
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
+          test -n "$CODES"
+          code=$(curl -G -L -sS --max-time 120 -o /tmp/themes.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=0" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" || true)
+          echo "Themes HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/themes.json; exit 1; fi
+          node -e 'const j=require("/tmp/themes.json"); console.log(JSON.stringify({ok:j.ok,totalBoards:j.totalBoards,processed:j.processed,failedBoards:j.failedBoards,incompleteBoards:j.incompleteBoards,boardSource:j.boardSource,source:j.source,themes:j.themes?.length},null,2)); if(!j?.ok || Number(j.totalBoards)<100 || Number(j.processed)!==5 || Number(j.failedBoards)!==0 || Number(j.incompleteBoards)!==0) process.exit(1)'
+
+      - name: Verify concurrent request isolation
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
+          for offset in 0 5; do
+            (curl -G -L -sS --max-time 90 -o "/tmp/concurrent-$offset.json" -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" > "/tmp/concurrent-$offset.status") &
+          done
+          wait
+          for offset in 0 5; do
+            code=$(cat "/tmp/concurrent-$offset.status")
+            echo "Concurrent offset $offset HTTP $code"
+            test "$code" = "200"
+            node -e 'const j=require(process.argv[1]); console.log(JSON.stringify({offset:j.offset,processed:j.processed,failed:j.failedBoards,incomplete:j.incompleteBoards,source:j.boardSource})); if(!j?.ok || j.failedBoards!==0 || j.incompleteBoards!==0 || j.processed!==5) process.exit(1)' "/tmp/concurrent-$offset.json"
+          done
+
+      - name: Verify Sina rolling news and independent CCTV broadcast
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          code=$(curl -L -sS --max-time 45 -o /tmp/news.json -w "%{http_code}" "$BASE/api/news" || true)
+          echo "News HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/news.json; exit 1; fi
+          node -e 'const j=require("/tmp/news.json"); const c=j.sources?.find(x=>x.source==="央视新闻联播"); const s=j.sources?.find(x=>x.source==="新浪财经滚动"); console.log(JSON.stringify({available:j.availableSources,total:j.totalSources,sources:j.sources,cctvItem:j.items?.filter(x=>x.sourceId==="cctv_xwlb").slice(0,1)},null,2)); if(!j?.ok || j.availableSources<5 || !c?.ok || c.count<1 || !s?.ok || s.count<1) process.exit(1)'
+
+      - name: Verify official policy originals
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          code=$(curl -L -sS --max-time 45 -o /tmp/policy.json -w "%{http_code}" "$BASE/api/policy" || true)
+          echo "Policy HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/policy.json; exit 1; fi
+          node -e 'const j=require("/tmp/policy.json"); console.log(JSON.stringify({ok:j.ok,source:j.source,items:j.items?.slice(0,5),error:j.error,details:j.details},null,2)); if(!j?.ok || !Array.isArray(j.items) || !j.items.length) process.exit(1)'
+
+      - name: Verify TradingView economic calendar
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          code=$(curl -L -sS --max-time 45 -o /tmp/calendar.json -w "%{http_code}" "$BASE/api/calendar" || true)
+          echo "Calendar HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/calendar.json; exit 1; fi
+          node -e 'const j=require("/tmp/calendar.json"); console.log(JSON.stringify({ok:j.ok,dateRange:j.dateRange,totalItems:j.totalItems,sources:j.sources,items:j.items?.slice(0,8),errors:j.errors},null,2)); if(!j?.ok || !j.sources?.some(x=>x.ok)) process.exit(1)'
+
+      - name: Verify announcements and investor-interaction endpoints
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
+          code=$(curl -G -L -sS --max-time 90 -o /tmp/announcements.json -w "%{http_code}" "$BASE/api/announcements" --data-urlencode "codes=$CODES" || true)
+          echo "Announcements HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/announcements.json; exit 1; fi
+          node -e 'const j=require("/tmp/announcements.json"); console.log(JSON.stringify({ok:j.ok,requestedCodes:j.requestedCodes,totalItems:j.totalItems,sources:j.sources,items:j.items?.slice(0,5)},null,2)); const em=j.sources?.find(x=>x.source==="东方财富公告"); if(!j?.ok || !em?.ok) process.exit(1)'
+
+      - name: Verify preview page and JavaScript syntax
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          curl -f -L -sS --max-time 30 "$BASE/" -o /tmp/index.html
+          curl -f -L -sS --max-time 30 "$BASE/app.js" -o /tmp/app.js
+          node --check /tmp/app.js
+          echo "Preview homepage and app.js syntax passed"
+
+      - name: Scan every Sina concept board
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
+          : > /tmp/full-scan.tsv
+          for offset in $(seq 0 5 170); do
+            code=$(curl -G -L -sS --max-time 90 -o /tmp/scan-page.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" || true)
+            echo "Offset $offset HTTP $code"
+            if [ "$code" != "200" ]; then cat /tmp/scan-page.json; exit 1; fi
+            node -e 'const j=require("/tmp/scan-page.json"); console.log(JSON.stringify({offset:j.offset,totalBoards:j.totalBoards,processed:j.processed,failed:j.failedBoards,incomplete:j.incompleteBoards,failedDetails:j.failedBoardDetails,incompleteDetails:j.incompleteBoardDetails,source:j.boardSource,themes:j.themes?.length},null,2)); if(!j?.ok || j.totalBoards!==172 || j.failedBoards!==0 || j.incompleteBoards!==0 || j.processed!==Math.min(5,172-j.offset)) process.exit(1)'
+            node -e 'const j=require("/tmp/scan-page.json"); process.stdout.write([j.offset,j.processed,j.failedBoards,j.incompleteBoards].join("\t")+"\n")' >> /tmp/full-scan.tsv
+          done
+          node -e 'const fs=require("fs");const rows=fs.readFileSync("/tmp/full-scan.tsv","utf8").trim().split("\n").map(x=>x.split("\t").map(Number));const total=rows.reduce((s,x)=>s+x[1],0),failed=rows.reduce((s,x)=>s+x[2],0),incomplete=rows.reduce((s,x)=>s+x[3],0);console.log({pages:rows.length,boardsScanned:total,failed,incomplete});if(total!==172||failed!==0||incomplete!==0)process.exit(1)'
