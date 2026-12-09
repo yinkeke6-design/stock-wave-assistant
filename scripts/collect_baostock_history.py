@@ -31,7 +31,7 @@ def login():
     if result.error_code != "0":
         raise RuntimeError(f"BaoStock login failed: {result.error_code} {result.error_msg}")
 
-def query_retry(fn, label, attempts=2):
+def query_retry(fn, label, attempts=3):
     last = None
     for attempt in range(1, attempts + 1):
         try:
@@ -47,7 +47,7 @@ def query_retry(fn, label, attempts=2):
                     bs.logout()
                 except Exception:
                     pass
-                time.sleep(min(2 ** attempt, 8))
+                time.sleep(min(5 * (2 ** (attempt - 1)), 30))
                 login()
     raise RuntimeError(f"{label} failed after {attempts} attempts: {last}")
 
@@ -189,7 +189,7 @@ def main():
         (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         (out / "errors.json").write_text(json.dumps(errors, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(manifest, ensure_ascii=False, indent=2))
-        return 1 if errors and a.mode == "smoke" else 0
+        return 1 if errors else 0
     finally:
         try:
             bs.logout()
