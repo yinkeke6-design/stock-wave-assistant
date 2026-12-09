@@ -8,16 +8,16 @@ import baostock as bs
 
 FIELDS=("updateDate","code","code_name","industry","industryClassification")
 
-def month_end_dates(daily_path,start_date="2006-12-01"):
+def month_end_dates_from_calendar(fields,rows,start_date="2006-12-01"):
+    if "calendar_date" not in fields or "is_trading_day" not in fields:
+        raise ValueError(f"trade calendar fields missing: {fields}")
+    date_i=fields.index("calendar_date"); trading_i=fields.index("is_trading_day")
     last={}
-    with gzip.open(daily_path,"rt",newline="",encoding="utf-8-sig") as f:
-        reader=csv.DictReader(f)
-        if "date" not in (reader.fieldnames or []): raise ValueError("daily file has no date column")
-        for row in reader:
-            day=(row.get("date") or "")[:10]
-            if len(day)==10 and day>=start_date:
-                month=day[:7]
-                if day>last.get(month,""): last[month]=day
+    for row in rows:
+        day=(row[date_i] or "")[:10]
+        if len(day)==10 and day>=start_date and row[trading_i]=="1":
+            month=day[:7]
+            if day>last.get(month,""): last[month]=day
     return [last[k] for k in sorted(last)]
 
 def read_result(rs):
@@ -46,13 +46,25 @@ def login():
     rs=bs.login()
     if rs.error_code!="0": raise RuntimeError(f"BaoStock login failed: {rs.error_code} {rs.error_msg}")
 
-def collect(daily_path,output_csv,summary_path,start_date="2006-12-01"):
-    dates=month_end_dates(daily_path,start_date)
-    if not dates: raise SystemExit("No month-end trading dates in preserved daily dataset")
+def collect(output_csv,summary_path,start_date="2006-12-01"):
+    socket.setdefaulttimeout(25)
+    login()
+    try:
+        calendar_fields,calendar_rows=read_result(bs.query_trade_dates(start_date=start_date,
+            end_date=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(hours=8)).date().isoformat()))
+        dates=month_end_dates_from_calendar(calendar_fields,calendar_rows,start_date)
+    except Exception:
+        try: bs.logout()
+        except Exception: pass
+        raise
+    if not dates:
+        try: bs.logout()
+        except Exception: pass
+        raise SystemExit("BaoStock trade calendar returned no month-end trading dates")
     out=Path(output_csv); out.parent.mkdir(parents=True,exist_ok=True)
-    summary={"schema_version":1,"source":"BaoStock query_stock_industry(date=...)",
+    summary={"schema_version":1,"source":"BaoStock query_trade_dates + query_stock_industry(date=...)",
       "snapshot_frequency":"monthly last trading session; previous-snapshot as-of use is required to avoid lookahead",
-      "start_date":start_date,"requested_snapshots":len(dates),"snapshots":[],
+      "start_date":start_date,"calendar_trading_days":sum(1 for row in calendar_rows if row[calendar_fields.index("is_trading_day")]=="1"),"requested_snapshots":len(dates),"snapshots":[],
       "limitations":[
         "Monthly snapshots are not daily point-in-time membership; they can be stale between snapshots.",
         "The returned updateDate is retained per row; historical revisions and retroactive corrections cannot be independently ruled out.",
@@ -61,8 +73,6 @@ def collect(daily_path,output_csv,summary_path,start_date="2006-12-01"):
         "Historical ST/delisting and full-universe coverage remain incomplete."
       ]}
     totals=defaultdict(int); all_codes=set(); nonempty=0; errors=0
-    socket.setdefaulttimeout(25)
-    login()
     try:
         with gzip.open(out,"wt",newline="",encoding="utf-8") as f:
             writer=csv.writer(f); writer.writerow(["snapshot_date",*FIELDS])
@@ -108,12 +118,10 @@ def collect(daily_path,output_csv,summary_path,start_date="2006-12-01"):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--daily",default="merged-dataset/daily_all.csv.gz")
     p.add_argument("--output",default="industry-output/industry-snapshots.csv.gz")
     p.add_argument("--summary",default="industry-output/industry-summary.json")
     p.add_argument("--start-date",default="2006-12-01")
     a=p.parse_args()
-    if not Path(a.daily).exists(): raise SystemExit(f"Missing preserved daily dataset: {a.daily}")
-    collect(a.daily,a.output,a.summary,a.start_date)
+    collect(a.output,a.summary,a.start_date)
 
 if __name__=="__main__": main()
