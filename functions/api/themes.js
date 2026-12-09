@@ -142,13 +142,13 @@ async function getMembers(board,reserveFallback){
 async function mapLimit(items,limit,fn){const out=new Array(items.length);let cursor=0;const workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i])}catch(e){out[i]={code:items[i]?.code||"",name:items[i]?.name||"",error:e.message}}}});await Promise.all(workers);return out}
 export async function onRequestGet({request}){
  const u=new URL(request.url),codes=(u.searchParams.get("codes")||"").split(",").map(x=>x.trim()).filter(x=>/^\d{6}$/.test(x));
- const offset=Math.max(0,Number(u.searchParams.get("offset"))||0),limit=Math.min(15,Math.max(1,Number(u.searchParams.get("limit"))||15));
+ const offset=Math.max(0,Number(u.searchParams.get("offset"))||0),limit=Math.min(10,Math.max(1,Number(u.searchParams.get("limit"))||10));
  if(!codes.length)return json({ok:false,error:"缺少涨停股票代码 codes",themes:[]},400);
  try{
   const boards=await getBoards(),slice=boards.slice(offset,offset+limit);
   let memberFallbackBudget=8;
   const reserveMemberFallback=()=>{if(memberFallbackBudget<=0)return false;memberFallbackBudget--;return true};
-  const results=await mapLimit(slice,6,async board=>{const memberResult=await getMembers(board,reserveMemberFallback);const matched=memberResult.members.filter(x=>codes.includes(x.code));return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated}});
+  const results=await mapLimit(slice,4,async board=>{const memberResult=await getMembers(board,reserveMemberFallback);const matched=memberResult.members.filter(x=>codes.includes(x.code));return {...board,limitUpCount:matched.length,limitUpStocks:matched,constituentsTotal:memberResult.total,constituentsFetched:memberResult.fetched,truncated:memberResult.truncated}});
   const failed=results.filter(x=>x?.error).length,incomplete=results.filter(x=>x?.truncated).length,themes=results.filter(x=>x&&!x.error&&x.limitUpCount>0).sort((a,b)=>b.limitUpCount-a.limitUpCount||b.change-a.change);
   return json({ok:true,source:"东方财富概念板块成分股与当日真实涨停池交叉统计",totalBoards:boards.length,offset,processed:slice.length,nextOffset:offset+slice.length<boards.length?offset+slice.length:null,done:offset+slice.length>=boards.length,failedBoards:failed,failedBoardDetails:results.filter(x=>x?.error).slice(0,10).map(x=>({code:x.code||"",name:x.name||"",error:x.error})),incompleteBoards:incomplete,scannedBoards:slice.length,themes,note:"涨停家数来自当日涨停池代码与概念板块成分股代码交集；同一只股票可同时计入多个概念。只统计已成功扫描的概念板块。"});
  }catch(e){return json({ok:false,error:e.message,offset,processed:0,themes:[]},502)}
