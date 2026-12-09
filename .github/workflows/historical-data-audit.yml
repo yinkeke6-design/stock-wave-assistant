@@ -75,9 +75,9 @@ jobs:
             timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
       - name: Probe Beijing Stock Exchange coverage
-        if: matrix.shard == 0
+        if: matrix.shard == 0 && github.event_name != 'pull_request'
         continue-on-error: true
-        run: python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
+        run: timeout 3m python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
       - name: Upload resumable shard checkpoint
         if: always() && (inputs.mode == 'full' || github.event_name == 'push')
         uses: actions/upload-artifact@v4
