@@ -353,35 +353,45 @@ jobs:
       - name: Full 361-category constituent parser audit
         run: |
           python - <<'PY'
-          import requests, re, json, concurrent.futures, sys
+          import requests, re, json, concurrent.futures, sys, time
           from bs4 import BeautifulSoup
           H={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":"https://q.10jqka.com.cn/gn/"}
+          def listing():
+            last=None
+            for attempt in range(4):
+              try:
+                r=requests.get("https://q.10jqka.com.cn/gn/",headers=H,timeout=25)
+                r.raise_for_status()
+                soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
+                concepts=[];seen=set()
+                for a in soup.select('a[href*="/gn/detail/code/"]'):
+                  m=re.search(r"/gn/detail/code/(\d+)/",a.get("href",""))
+                  if m and m.group(1) not in seen:
+                    seen.add(m.group(1)); concepts.append({"id":m.group(1),"name":a.get_text(" ",strip=True),"url":"https://q.10jqka.com.cn/gn/detail/code/"+m.group(1)+"/"})
+                if len(concepts)>=300:return concepts
+                last=f"目录只解析到{len(concepts)}个"
+              except Exception as e:last=repr(e)
+              time.sleep(2*(attempt+1))
+            raise RuntimeError("目录多次请求仍不完整："+str(last))
           def parse(c):
             try:
               r=requests.get(c["url"],headers=H,timeout=25)
-              if r.status_code!=200: return {**c,"status":r.status_code,"rows":0,"error":"http"}
+              if r.status_code!=200:return {**c,"status":r.status_code,"rows":0,"error":"http"}
               soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
               table=None
               for t in soup.select("table"):
                 h=[x.get_text(" ",strip=True) for x in t.select("tr th, tr td")[:14]]
-                if all(k in h for k in ["序号","代码","名称"]): table=t; break
+                if all(k in h for k in ["序号","代码","名称"]):table=t;break
               rows=[]
               if table:
                 for tr in table.select("tr")[1:]:
                   cells=[x.get_text(" ",strip=True) for x in tr.select("td")]
-                  if len(cells)>=3 and re.fullmatch(r"\\d{6}",cells[1]): rows.append(cells[1])
+                  if len(cells)>=3 and re.fullmatch(r"\d{6}",cells[1]):rows.append(cells[1])
               return {**c,"status":200,"rows":len(rows),"unique":len(set(rows)),"duplicate_rows":len(rows)-len(set(rows)),"error":"" if rows else "empty"}
-            except Exception as e: return {**c,"status":0,"rows":0,"error":repr(e)}
-          s=requests.Session();s.headers.update(H)
-          r=s.get("https://q.10jqka.com.cn/gn/",timeout=25);r.raise_for_status()
-          soup=BeautifulSoup(r.content,"html.parser",from_encoding="gbk")
-          concepts=[];seen=set()
-          for a in soup.select('a[href*="/gn/detail/code/"]'):
-            m=re.search(r"/gn/detail/code/(\\d+)/",a.get("href",""))
-            if m and m.group(1) not in seen:
-              seen.add(m.group(1)); concepts.append({"id":m.group(1),"name":a.get_text(" ",strip=True),"url":"https://q.10jqka.com.cn/gn/detail/code/"+m.group(1)+"/"})
-          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: results=list(ex.map(parse,concepts))
+            except Exception as e:return {**c,"status":0,"rows":0,"error":repr(e)}
+          concepts=listing()
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:results=list(ex.map(parse,concepts))
           bad=[x for x in results if x["status"]!=200 or x["rows"]==0 or x["duplicate_rows"]]
           print(json.dumps({"directory":len(concepts),"detail_http_200":sum(x["status"]==200 for x in results),"parsed_nonempty":sum(x["rows"]>0 for x in results),"total_constituent_rows":sum(x["rows"] for x in results),"empty_or_failed":bad},ensure_ascii=False))
-          if len(concepts)!=361 or bad: sys.exit(1)
+          if len(concepts)!=361 or bad:sys.exit(1)
           PY
