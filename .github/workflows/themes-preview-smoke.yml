@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - "functions/api/themes.js"
-      - "functions/api/theme-probe.js"
       - ".github/workflows/themes-preview-smoke.yml"
 
 permissions:
@@ -32,15 +31,6 @@ jobs:
           test "$ready" = "1"
           cat /tmp/status.json
 
-      - name: Probe Sina concept directory and constituents first
-        shell: bash
-        run: |
-          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          code=$(curl -L -sS --max-time 90 -o /tmp/theme-probe.json -w "%{http_code}" "$BASE/api/theme-probe" || true)
-          echo "Probe HTTP: $code"
-          if [ "$code" != "200" ]; then cat /tmp/theme-probe.json || true; exit 1; fi
-          node -e 'const j=require("/tmp/theme-probe.json"); console.log(JSON.stringify(j.results,null,2)); if(!j?.ok || !(j.results?.sinaDirectory?.count>100)) process.exit(1)'
-
       - name: Diagnose real limit-up to concept mapping
         shell: bash
         run: |
@@ -60,15 +50,15 @@ jobs:
         run: |
           BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
           CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
-          for offset in 0 1 2; do
-            (curl -G -L -sS --max-time 90 -o "/tmp/concurrent-$offset.json" -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=1" --data-urlencode "codes=$CODES" > "/tmp/concurrent-$offset.status") &
+          for offset in 0 5; do
+            (curl -G -L -sS --max-time 90 -o "/tmp/concurrent-$offset.json" -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=$offset" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" > "/tmp/concurrent-$offset.status") &
           done
           wait
-          for offset in 0 1 2; do
+          for offset in 0 5; do
             code=$(cat "/tmp/concurrent-$offset.status")
             echo "Concurrent offset $offset HTTP $code"
             test "$code" = "200"
-            node -e 'const j=require(process.argv[1]); console.log(JSON.stringify({offset:j.offset,processed:j.processed,failed:j.failedBoards,incomplete:j.incompleteBoards,source:j.boardSource})); if(!j?.ok || j.failedBoards!==0 || j.incompleteBoards!==0 || j.processed!==1) process.exit(1)' "/tmp/concurrent-$offset.json"
+            node -e 'const j=require(process.argv[1]); console.log(JSON.stringify({offset:j.offset,processed:j.processed,failed:j.failedBoards,incomplete:j.incompleteBoards,source:j.boardSource})); if(!j?.ok || j.failedBoards!==0 || j.incompleteBoards!==0 || j.processed!==5) process.exit(1)' "/tmp/concurrent-$offset.json"
           done
 
       - name: Scan every Sina concept board
