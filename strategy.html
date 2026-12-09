@@ -56,7 +56,7 @@ async function loadBacktest(){
   const j=await r.json();
   $("datasetState").textContent="已验收";
   $("securityCount").textContent=(j.dataset.securities||0).toLocaleString("zh-CN")+" 只";
-  $("researchState").textContent="首轮回测已完成";
+  $("researchState").textContent=j.price_adjustment?"首轮逐日复权回测已完成":"首轮未复权回测已完成";
   const labels={train_1990_2020:"训练期（至2020）",validation_2021_2023:"验证期（2021—2023）",out_of_sample_2024_plus:"样本外（2024年至今）",all:"全样本"};
   const fmt=v=>v===null||v===undefined?"—":(typeof v==="number"?v.toLocaleString("zh-CN"):v);
   $("metricsRows").innerHTML=Object.entries(labels).map(([k,label])=>{
@@ -64,9 +64,13 @@ async function loadBacktest(){
    return "<tr><td>"+label+"</td><td>"+fmt(m.trades)+"</td><td>"+(m.win_rate==null?"—":m.win_rate+"%")+"</td><td>"+fmt(m.profit_factor)+"</td><td>"+(m.net_return_pct==null?"—":m.net_return_pct+"%")+"</td><td>"+(m.max_drawdown_pct==null?"—":m.max_drawdown_pct+"%")+"</td><td>"+(k==="out_of_sample_2024_plus"?"独立样本":"—")+"</td></tr>";
   }).join("");
   $("datasetDetails").textContent="历史数据："+fmt(j.dataset.daily_rows)+" 条日线，覆盖 "+j.dataset.first_date+" 至 "+j.dataset.last_date+"。当前首轮回测不含北交所。";
-  $("dataStatus").textContent="回测规则："+j.strategy.name+"；入场="+j.strategy.entry+"；持有="+j.strategy.holding_sessions+"个交易日上限。请阅读下方数据限制。";
+  const adjustment=j.price_adjustment
+   ? "价格口径="+j.price_adjustment.field+"（"+j.price_adjustment.method+"）"
+   : "价格口径=原始未复权OHLC";
+  const activity=j.strategy.activity_metric||"原始成交量";
+  $("dataStatus").textContent="回测规则："+j.strategy.name+"；入场="+j.strategy.entry+"；持有="+j.strategy.holding_sessions+"个交易日上限；"+adjustment+"；活跃度指标="+activity+"。";
   const warning=document.querySelector(".research-warning");
-  if(warning) warning.textContent="首轮结果存在明确限制："+(j.limitations||[]).join("；")+"。未经复权、历史涨跌停与点时退市覆盖修正前，不作为实盘依据。";
+  if(warning) warning.textContent="本次回测的已知限制："+(j.limitations||[]).join("；")+"。涨跌停排队成交、停牌成交、完整点时退市证券覆盖及逐日组合回撤尚未全部还原，不作为实盘依据。";
  }catch(e){
   $("datasetState").textContent="数据已采集";
   $("securityCount").textContent="5,568 只";
