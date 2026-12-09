@@ -5,18 +5,17 @@ import csv
 import gzip
 import json
 import socket
+import sys
 import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-BASE = "https://push2.eastmoney.com/api/qt/clist/get"
 BASE_FALLBACKS = [
     "https://push2.eastmoney.com/api/qt/clist/get",
     "https://push2delay.eastmoney.com/api/qt/clist/get",
 ]
-KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 KLINE_FALLBACKS = [
     "https://push2his.eastmoney.com/api/qt/stock/kline/get",
     "https://push2.eastmoney.com/api/qt/stock/kline/get",
@@ -25,10 +24,11 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
     "Referer": "https://quote.eastmoney.com/",
 }
-# s:2048 is the exchange/board selector. Do not union the broad m:0+t:81
-# query: it also returns non-BSE securities and contaminates the universe.
+FIELDS = ["date", "code", "open", "close", "high", "low", "volume",
+          "amount", "amplitude", "pct_change", "change", "turnover", "market_cap"]
 
-def get_json(base_urls, params, attempts=6):
+
+def get_json(base_urls, params, attempts=8):
     last_error = None
     for attempt in range(attempts):
         base = base_urls[attempt % len(base_urls)]
@@ -36,17 +36,19 @@ def get_json(base_urls, params, attempts=6):
             request = Request(base + "?" + urlencode(params), headers=HEADERS)
             with urlopen(request, timeout=25) as response:
                 return json.loads(response.read().decode("utf-8"))
-        except (HTTPError, URLError, TimeoutError, socket.timeout) as exc:
+        except (HTTPError, URLError, TimeoutError, socket.timeout, ValueError) as exc:
             last_error = exc
             if attempt + 1 < attempts:
-                time.sleep(min(2 ** attempt, 12))
+                time.sleep(min(1.5 * (2 ** attempt), 20))
     raise RuntimeError(f"request failed after {attempts} attempts: {last_error}")
+
 
 def rows_from(payload):
     data = payload.get("data") or {}
     diff = data.get("diff") or []
     rows = list(diff.values()) if isinstance(diff, dict) else list(diff)
     return data, rows
+
 
 def fetch_universe():
     params = {
@@ -56,32 +58,49 @@ def fetch_universe():
         "ut": "7eea3edcaed734bea9cbfc24409ed989",
     }
     payload = get_json(BASE_FALLBACKS, params)
-    data, rows = rows_from(payload)
-    total = int(data.get("total") or len(rows))
-    securities = {str(x.get("f12")): x for x in rows if x.get("f12")}
+    data, first_page = rows_from(payload)
+    total = int(data.get("total") or len(first_page))
     page_size = 100
-    pages = (total + page_size - 1) // page_size
-    errors = []
-    pages_fetched = 1 if rows else 0
+    pages = max(1, (total + page_size - 1) // page_size)
+    all_rows = list(first_page)
+    page_errors = []
+    pages_fetched = 1 if first_page else 0
+
     for page in range(2, pages + 1):
         params["pn"] = str(page)
-        time.sleep(1.5)
+        time.sleep(1.0)
         try:
             _, more = rows_from(get_json(BASE_FALLBACKS, params))
+            all_rows.extend(more)
             pages_fetched += 1
-            for item in more:
-                if item.get("f12"):
-                    securities[str(item["f12"])] = item
+            print(json.dumps({"list_page": page, "pages": pages,
+                              "rows_received": len(more)}), flush=True)
         except Exception as exc:
-            errors.append({"page": page, "error": str(exc)})
-            break
+            page_errors.append({"page": page, "error": str(exc)})
+            print(f"[BSE LIST PAGE ERROR] page={page}: {exc}", flush=True)
+            # Continue to later pages; a failed page is retried on the next workflow attempt.
+
+    raw_codes = {str(x.get("f12")): x for x in all_rows if x.get("f12")}
     # Strictly retain exchange-coded BSE securities only.
-    securities = {c: x for c, x in securities.items()
-                  if c.startswith(("4", "8", "9"))}
-    return securities, {"filter": params["fs"], "reported_total": total,
-                        "unique_rows": len(securities), "pages_expected": pages,
-                        "pages_fetched": pages_fetched,
-                        "page_errors": errors}
+    securities = {code: item for code, item in raw_codes.items()
+                  if code.startswith(("4", "8", "9"))}
+    report = {
+        "filter": params["fs"],
+        "reported_total": total,
+        "raw_rows_fetched": len(all_rows),
+        "raw_unique_rows": len(raw_codes),
+        "unique_rows": len(securities),
+        "pages_expected": pages,
+        "pages_fetched": pages_fetched,
+        "page_errors": page_errors,
+        # The API total describes all rows returned by the filter, before
+        # the additional strict code-prefix check. Do not compare it to the
+        # smaller filtered BSE-only universe.
+        "list_complete": (not page_errors and pages_fetched == pages
+                         and len(all_rows) == total),
+    }
+    return securities, report
+
 
 def fetch_kline(code, end_date):
     params = {
@@ -91,12 +110,26 @@ def fetch_kline(code, end_date):
         "klt": "101", "fqt": "0", "secid": "0." + code,
         "beg": "20210101", "end": end_date,
     }
-    payload = get_json([KLINE], params, attempts=4)
+    payload = get_json(KLINE_FALLBACKS, params, attempts=6)
     data = payload.get("data") or {}
     rows = data.get("klines") or []
     if not rows:
         raise RuntimeError("empty daily K-line response")
     return rows
+
+
+def load_checkpoint(path, code):
+    if not path.exists():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload.get("code") == code and isinstance(payload.get("rows"), list) and payload["rows"]:
+            return payload["rows"]
+    except Exception:
+        pass
+    path.unlink(missing_ok=True)
+    return None
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -106,6 +139,8 @@ def main():
     socket.setdefaulttimeout(30)
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
+    checkpoint_dir = out.parent / "bse-checkpoints"
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
     securities, list_report = fetch_universe()
     if not securities:
@@ -117,52 +152,81 @@ def main():
         for code, item in sorted(securities.items()):
             writer.writerow([code, item.get("f14", ""), item.get("f26", "")])
 
-    daily_path = out / "bse_daily.csv.gz"
-    daily_rows = success = 0
     errors = []
-    first_date = last_date = None
-    fields = ["date", "code", "open", "close", "high", "low", "volume",
-              "amount", "amplitude", "pct_change", "change", "turnover", "market_cap"]
-    with gzip.open(daily_path, "wt", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(fields)
-        for index, (code, item) in enumerate(sorted(securities.items()), start=1):
-            try:
-                klines = fetch_kline(code, args.end_date)
-                for line in klines:
-                    parts = line.split(",")
-                    writer.writerow([parts[0], code] + parts[1:])
-                    daily_rows += 1
-                    d = parts[0]
-                    first_date = min(first_date, d) if first_date else d
-                    last_date = max(last_date, d) if last_date else d
-                success += 1
-            except Exception as exc:
-                errors.append({"code": code, "name": item.get("f14", ""), "error": str(exc)})
+    for index, (code, item) in enumerate(sorted(securities.items()), start=1):
+        checkpoint = checkpoint_dir / f"{code}.json"
+        cached = load_checkpoint(checkpoint, code)
+        if cached is not None:
             if index % 25 == 0:
                 print(json.dumps({"processed": index, "total": len(securities),
-                                  "daily_rows": daily_rows, "errors": len(errors)}), flush=True)
-            time.sleep(0.18)
+                                  "checkpointed": True}), flush=True)
+            continue
+        try:
+            klines = fetch_kline(code, args.end_date)
+            tmp = checkpoint.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps({"code": code, "rows": klines},
+                                      ensure_ascii=False), encoding="utf-8")
+            tmp.replace(checkpoint)
+        except Exception as exc:
+            errors.append({"code": code, "name": item.get("f14", ""), "error": str(exc)})
+            print(f"[BSE KLINE ERROR] {code}: {exc}", flush=True)
+        if index % 10 == 0:
+            print(json.dumps({"processed": index, "total": len(securities),
+                              "checkpointed": len(list(checkpoint_dir.glob("*.json"))),
+                              "errors_this_attempt": len(errors)}), flush=True)
+        # Slow down between securities to reduce Eastmoney connection resets/rate limits.
+        time.sleep(0.8)
+
+    daily_path = out / "bse_daily.csv.gz"
+    daily_rows = success = 0
+    first_date = last_date = None
+    with gzip.open(daily_path, "wt", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(FIELDS)
+        for code in sorted(securities):
+            rows = load_checkpoint(checkpoint_dir / f"{code}.json", code)
+            if rows is None:
+                continue
+            success += 1
+            for line in rows:
+                parts = line.split(",")
+                if len(parts) != len(FIELDS) - 1:
+                    errors.append({"code": code, "error": f"unexpected K-line column count: {len(parts)}"})
+                    continue
+                writer.writerow([parts[0], code] + parts[1:])
+                daily_rows += 1
+                d = parts[0]
+                first_date = min(first_date, d) if first_date else d
+                last_date = max(last_date, d) if last_date else d
+
+    failed_codes = sorted(set(securities) - {
+        p.stem for p in checkpoint_dir.glob("*.json")
+    })
+    for code in failed_codes:
+        if not any(x.get("code") == code for x in errors):
+            errors.append({"code": code, "name": securities[code].get("f14", ""),
+                           "error": "no valid per-security checkpoint"})
 
     report = {
         "source": "Eastmoney public quote API",
         "universe_filter": list_report,
         "bse_security_count": len(securities),
         "daily_securities_success": success,
-        "daily_securities_failed": len(errors),
+        "daily_securities_failed": len(failed_codes),
         "daily_rows": daily_rows,
         "daily_first_date": first_date,
         "daily_last_date": last_date,
         "daily_errors": errors,
-        "coverage_complete": (not list_report["page_errors"]
-                              and list_report["unique_rows"] == list_report["reported_total"]
-                              and success == len(securities) and not errors),
+        "coverage_complete": (list_report["list_complete"]
+                              and success == len(securities) and not failed_codes and not errors),
         "historical_delisted_bse_coverage": False,
         "warning": "This is the current BSE universe only. Historical BSE delisted securities are not yet covered."
     }
     (out / "bse_probe_manifest.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
+    return 0 if report["coverage_complete"] else 1
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
