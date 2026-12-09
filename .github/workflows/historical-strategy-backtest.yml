@@ -87,6 +87,8 @@ jobs:
             --output backtest-output/adjust-factor-continuity.json
       - name: Run first-pass backtest
         run: python scripts/backtest_historical.py --input merged-dataset/daily_all.csv.gz --output backtest-output/backtest-summary.json
+      - name: Validate report before publication
+        run: python scripts/validate_backtest_report.py backtest-output/backtest-summary.json
       - name: Upload backtest report
         uses: actions/upload-artifact@v4
         with:
