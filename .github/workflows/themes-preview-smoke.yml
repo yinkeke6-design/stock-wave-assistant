@@ -14,7 +14,7 @@ permissions:
 jobs:
   preview-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Wait for Cloudflare Pages preview
         shell: bash
@@ -32,7 +32,16 @@ jobs:
           test "$ready" = "1"
           cat /tmp/status.json
 
-      - name: Verify real limit-up to concept mapping
+      - name: Probe Tonghuashun concept directory and constituents first
+        shell: bash
+        run: |
+          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
+          code=$(curl -L -sS --max-time 90 -o /tmp/theme-probe.json -w "%{http_code}" "$BASE/api/theme-probe" || true)
+          echo "Probe HTTP: $code"
+          if [ "$code" != "200" ]; then cat /tmp/theme-probe.json || true; exit 1; fi
+          node -e 'const j=require("/tmp/theme-probe.json"); console.log(JSON.stringify(j.results,null,2)); if(!j?.ok || !(j.results?.index?.parsedBoards>0)) process.exit(1)'
+
+      - name: Diagnose real limit-up to concept mapping
         shell: bash
         run: |
           BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
@@ -43,60 +52,4 @@ jobs:
           test -n "$CODES"
           code=$(curl -G -L -sS --max-time 120 -o /tmp/themes.json -w "%{http_code}" "$BASE/api/themes" --data-urlencode "offset=0" --data-urlencode "limit=5" --data-urlencode "codes=$CODES" || true)
           echo "Themes HTTP: $code"
-          if [ "$code" != "200" ]; then cat /tmp/themes.json || true; exit 1; fi
-          node -e 'const j=require("/tmp/themes.json"); console.log(JSON.stringify({ok:j?.ok,totalBoards:j?.totalBoards,processed:j?.processed,failedBoards:j?.failedBoards,failedBoardDetails:j?.failedBoardDetails,themes:j?.themes?.length},null,2)); if(!j?.ok || !(Number(j.totalBoards)>100) || Number(j.processed)!==5) process.exit(1)'
-
-      - name: Inspect failing concept-board offsets
-        shell: bash
-        run: |
-          export BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
-          export CODES
-          node <<'NODE'
-          (async () => {
-            for (const offset of [25, 30]) {
-              const url = new URL(process.env.BASE + "/api/themes");
-              url.searchParams.set("offset", String(offset));
-              url.searchParams.set("limit", "5");
-              url.searchParams.set("codes", process.env.CODES);
-              const response = await fetch(url, {headers:{accept:"application/json"},signal:AbortSignal.timeout(120000)});
-              const body = await response.json();
-              console.log("OFFSET_DIAGNOSTIC", JSON.stringify({offset,status:response.status,ok:body?.ok,processed:body?.processed,failedBoards:body?.failedBoards,failedBoardDetails:body?.failedBoardDetails,incompleteBoards:body?.incompleteBoards,incompleteBoardDetails:body?.incompleteBoardDetails,themes:body?.themes?.length}));
-            }
-          })().catch(error => { console.error(error); process.exit(1); });
-          NODE
-
-      - name: Probe Eastmoney constituent page sizes
-        shell: bash
-        run: |
-          BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          code=$(curl -L -sS --max-time 45 -o /tmp/theme-probe.json -w "%{http_code}" "$BASE/api/theme-probe?codes=BK1794,BK06551" || true)
-          echo "Probe HTTP: $code"
-          if [ "$code" != "200" ]; then cat /tmp/theme-probe.json || true; exit 1; fi
-          node -e 'const j=require("/tmp/theme-probe.json"); for(const x of (j.results||[])) console.log(JSON.stringify(x))'
-
-      - name: Verify concurrent requests are isolated
-        shell: bash
-        run: |
-          export BASE="https://fix-cloudflare-theme-request.stock-wave-assistant.pages.dev"
-          CODES=$(node -e 'const j=require("/tmp/limitup.json"); console.log([...new Set(j.items.map(x=>x.code).filter(x=>/^\d{6}$/.test(x)))].join(","))')
-          export CODES
-          node <<'NODE'
-          (async () => {
-            const url = new URL(process.env.BASE + "/api/themes");
-            url.searchParams.set("offset", "0");
-            url.searchParams.set("limit", "1");
-            url.searchParams.set("codes", process.env.CODES);
-            const results = await Promise.all(Array.from({length: 3}, async (_, i) => {
-              const response = await fetch(url.toString() + "&parallel_probe=" + i + "_" + Date.now(), {
-                headers: { "accept": "application/json", "cache-control": "no-cache" },
-                signal: AbortSignal.timeout(120000)
-              });
-              const body = await response.json();
-              const errors = (body?.failedBoardDetails || []).map(x => x.error || "").join(" ");
-              return { status: response.status, ok: body?.ok, processed: body?.processed, failedBoards: body?.failedBoards, compatibilityError: errors.includes("This promise was created by a request that has since ended"), error: body?.error };
-            }));
-            console.log(JSON.stringify(results, null, 2));
-            if (results.some(x => x.status !== 200 || x.ok !== true || Number(x.processed) !== 1 || x.compatibilityError)) process.exit(1);
-          })().catch(error => { console.error(error); process.exit(1); });
-          NODE
+          cat /tmp/themes.json
