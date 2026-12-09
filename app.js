@@ -38,7 +38,52 @@ async function loadGoodNews(codes){
   $("goodNewsRows").innerHTML='<tr><td colspan="3" class="empty-cell">公告与互动平台数据暂不可用；不以普通新闻替代个股公告。</td></tr>';
  }
 }
-async function limitup(){try{const j=await json("/api/limitup");const items=j.items||[],ladder=j.ladder||[],core=ladder.filter(x=>x.boards>=2);$("limitStats").textContent=(j.totalLimit??items.length)+" / "+(j.totalDown??"—");$("sealRate").textContent=j.sealRate==null?"—":j.sealRate+"%";const total=(j.totalLimit||0)+(j.totalBroken||0);$("failedRate").textContent=total?((j.totalBroken/total*100).toFixed(1)+"%"):"—";$("mood").textContent=j.maxBoards>=5?"高标活跃 · "+j.maxBoards+"板":j.maxBoards>=3?"存在连板梯队 · "+j.maxBoards+"板":"低位轮动 · 最高"+(j.maxBoards||0)+"板";$("posterDate").textContent=(j.date||dateText)+(j.date!==j.requestedDate?"（最近交易日）":"");let conceptThemes=[],conceptOffset=0,conceptTotal=null,conceptScanned=0,conceptFailed=0,conceptIncomplete=0,conceptError="",conceptListFailed=false;const codes=items.map(x=>x.code).filter(Boolean).join(",");loadGoodNews(codes);try{let first=await json("/api/themes?offset=0&limit=5&codes="+encodeURIComponent(codes));conceptThemes.push(...(first.themes||[]));conceptTotal=Number.isFinite(Number(first.totalBoards))?Number(first.totalBoards):null;conceptScanned+=first.processed||0;conceptFailed+=first.failedBoards||0;conceptIncomplete+=first.incompleteBoards||0;conceptOffset=first.nextOffset;while(conceptOffset!==null){const offsets=[conceptOffset];if(conceptOffset+5<conceptTotal)offsets.push(conceptOffset+5);const pages=await Promise.all(offsets.map(o=>json("/api/themes?offset="+o+"&limit=5&codes="+encodeURIComponent(codes))));for(const page of pages){conceptThemes.push(...(page.themes||[]));conceptScanned+=page.processed||0;conceptFailed+=page.failedBoards||0;conceptIncomplete+=page.incompleteBoards||0;}conceptOffset=offsets[offsets.length-1]+5<conceptTotal?offsets[offsets.length-1]+5:null;}}catch(te){conceptError=te.message;conceptListFailed=conceptTotal===null}latestThemeSnapshot={date:j.date,themes:conceptThemes,meta:{totalBoards:conceptTotal,processed:conceptScanned,failedBoards:conceptListFailed?null:conceptFailed,incompleteBoards:conceptListFailed?null:conceptIncomplete,done:conceptOffset===null&&!conceptError&&!conceptListFailed&&conceptFailed===0&&conceptIncomplete===0,scannedAll:conceptOffset===null&&!conceptError&&!conceptListFailed,stage:conceptListFailed?"board_list":"constituents",error:conceptError||""}};conceptThemes.sort((a,b)=>b.limitUpCount-a.limitUpCount||b.change-a.change);$("themeRows").innerHTML=conceptThemes.slice(0,15).map((x,i)=>row([i+1+" · "+x.name,x.limitUpCount+"只",x.limitUpStocks.map(y=>y.name).join("、"),x.change.toFixed(2)+"%"])).join("")||'<tr><td colspan="4" class="empty-cell">概念成分股映射未取得有效结果：'+esc(conceptError||"没有概念板块包含当日涨停股")+'</td></tr>';$("themeScores").innerHTML=(j.boardDistribution||[]).map(x=>'<div class="score-item"><b>'+esc(x.boards+'连板')+'</b><span>'+esc(x.count+'只：'+x.stocks.map(y=>y.name).join('、'))+'</span></div>').join("")||'<div class="notice">没有取得连板梯队分布</div>';$("coreRows").innerHTML=core.length?core.slice(0,15).map(x=>row([x.name+" "+x.code,x.boards+"连板",x.industry,"真实涨停池记录；趋势结构与主线地位待复核"])).join(""):'<tr><td colspan="4" class="empty-cell">当日没有取得2连板及以上个股；首板不冒充连板核心。</td></tr>';$("nextPlan").textContent="真实涨停池日期："+j.date+"；涨停 "+j.totalLimit+" 只、跌停 "+j.totalDown+" 只、炸板 "+j.totalBroken+" 只；最高连板 "+j.maxBoards+" 板。概念题材按涨停池与概念成分股交集统计："+(conceptListFailed?"概念板块列表获取失败，扫描数量未知；不能把未知记为0。":"已扫描 "+conceptScanned+"/"+conceptTotal+" 个概念板块，接口失败 "+conceptFailed+" 个，成分股分页不完整 "+conceptIncomplete+" 个。")+(conceptError?" 映射中断："+conceptError:"")+"；板块目录来源：新浪财经概念目录，共"+conceptTotal+"个分类；分类口径与东方财富567个板块目录不同。"+"；同一股票可计入多个概念，仍需结合政策催化、资金持续性与公告判断。"+((j.warnings||[]).length?" 数据提醒："+j.warnings.join("；"):"");}catch(e){$("limitStats").textContent="暂不可用";$("mood").textContent="数据待核验";$("themeRows").innerHTML='<tr><td colspan="4" class="empty-cell">'+esc(e.message)+'</td></tr>';$("themeScores").innerHTML='<div class="notice">涨停梯队接口失败：'+esc(e.message)+'</div>';$("coreRows").innerHTML='<tr><td colspan="4" class="empty-cell">真实连板数据暂不可用，不以普通涨幅榜代替。</td></tr>'}}
+async function limitup(){
+ try{
+  const j=await json("/api/limitup");
+  const items=j.items||[];
+  const ladder=Array.isArray(j.ladder)&&j.ladder.length?j.ladder:[...items].sort((a,b)=>(Number(b.boards)||0)-(Number(a.boards)||0));
+  const core=ladder.filter(x=>(Number(x.boards)||0)>=2);
+  $("limitStats").textContent=(j.totalLimit??items.length)+" / "+(j.totalDown??"—");
+  $("sealRate").textContent=j.sealRate==null?"—":j.sealRate+"%";
+  const total=(j.totalLimit||0)+(j.totalBroken||0);
+  $("failedRate").textContent=total?((j.totalBroken/total*100).toFixed(1)+"%"):"—";
+  $("mood").textContent=j.maxBoards>=5?"高标活跃 · "+j.maxBoards+"板":j.maxBoards>=3?"存在连板梯队 · "+j.maxBoards+"板":"低位轮动 · 最高"+(j.maxBoards||0)+"板";
+  $("posterDate").textContent=(j.date||dateText)+(j.date!==j.requestedDate?"（最近交易日）":"");
+
+  // Render the verified limit-up ladder immediately; do not wait for the much slower concept scan.
+  $("themeScores").innerHTML=(j.boardDistribution||[]).map(x=>'<div class="score-item"><b>'+esc(x.boards+'连板')+'</b><span>'+esc(x.count+'只：'+x.stocks.map(y=>y.name).join('、'))+'</span></div>').join("")||'<div class="notice">真实涨停池暂未返回连板梯队</div>';
+  $("coreRows").innerHTML=core.length?core.slice(0,15).map(x=>row([x.name+" "+x.code,x.boards+"连板",x.industry,"真实涨停池记录；趋势结构与主线地位待复核"])).join(""):'<tr><td colspan="4" class="empty-cell">当日涨停池没有2连板及以上个股；首板不冒充连板核心。</td></tr>';
+  $("nextPlan").textContent="真实涨停池日期："+j.date+"；涨停 "+j.totalLimit+" 只、跌停 "+j.totalDown+" 只、炸板 "+j.totalBroken+" 只；最高连板 "+j.maxBoards+" 板。连板梯队与核心池已先按真实涨停池展示；概念题材成分股扫描正在独立进行。"+((j.warnings||[]).length?" 数据提醒："+j.warnings.join("；"):"");
+
+  const codes=items.map(x=>x.code).filter(Boolean).join(",");
+  loadGoodNews(codes);
+  let conceptThemes=[],conceptOffset=0,conceptTotal=null,conceptScanned=0,conceptFailed=0,conceptIncomplete=0,conceptError="",conceptListFailed=false;
+  try{
+   const first=await json("/api/themes?offset=0&limit=5&codes="+encodeURIComponent(codes));
+   conceptThemes.push(...(first.themes||[]));
+   conceptTotal=Number.isFinite(Number(first.totalBoards))?Number(first.totalBoards):null;
+   conceptScanned+=first.processed||0;conceptFailed+=first.failedBoards||0;conceptIncomplete+=first.incompleteBoards||0;
+   conceptOffset=first.nextOffset;
+   while(conceptOffset!==null){
+    const offsets=[conceptOffset];
+    if(conceptOffset+5<conceptTotal)offsets.push(conceptOffset+5);
+    const pages=await Promise.all(offsets.map(o=>json("/api/themes?offset="+o+"&limit=5&codes="+encodeURIComponent(codes))));
+    for(const page of pages){conceptThemes.push(...(page.themes||[]));conceptScanned+=page.processed||0;conceptFailed+=page.failedBoards||0;conceptIncomplete+=page.incompleteBoards||0;}
+    conceptOffset=offsets[offsets.length-1]+5<conceptTotal?offsets[offsets.length-1]+5:null;
+   }
+  }catch(te){conceptError=te.message;conceptListFailed=conceptTotal===null}
+  latestThemeSnapshot={date:j.date,themes:conceptThemes,meta:{totalBoards:conceptTotal,processed:conceptScanned,failedBoards:conceptListFailed?null:conceptFailed,incompleteBoards:conceptListFailed?null:conceptIncomplete,done:conceptOffset===null&&!conceptError&&!conceptListFailed&&conceptFailed===0&&conceptIncomplete===0,scannedAll:conceptOffset===null&&!conceptError&&!conceptListFailed,stage:conceptListFailed?"board_list":"constituents",error:conceptError||""}};
+  conceptThemes.sort((a,b)=>b.limitUpCount-a.limitUpCount||b.change-a.change);
+  $("themeRows").innerHTML=conceptThemes.slice(0,15).map((x,i)=>row([i+1+" · "+x.name,x.limitUpCount+"只",x.limitUpStocks.map(y=>y.name).join("、"),x.change.toFixed(2)+"%"])).join("")||'<tr><td colspan="4" class="empty-cell">概念成分股映射未取得有效结果：'+esc(conceptError||(conceptListFailed?"概念板块列表获取失败":"没有概念板块包含当日涨停股"))+'</td></tr>';
+  $("nextPlan").textContent="真实涨停池日期："+j.date+"；涨停 "+j.totalLimit+" 只、跌停 "+j.totalDown+" 只、炸板 "+j.totalBroken+" 只；最高连板 "+j.maxBoards+" 板。概念题材按涨停池与概念成分股交集统计："+(conceptListFailed?"概念板块列表获取失败，扫描数量未知："+conceptError:"已扫描 "+conceptScanned+"/"+conceptTotal+" 个概念板块，接口失败 "+conceptFailed+" 个，成分股分页不完整 "+conceptIncomplete+" 个。")+(conceptError?" 映射中断："+conceptError:"")+"；板块目录来源：新浪财经概念目录，共"+conceptTotal+"个分类；分类口径与东方财富567个板块目录不同。"+"；同一股票可计入多个概念，仍需结合政策催化、资金持续性与公告判断。"+((j.warnings||[]).length?" 数据提醒："+j.warnings.join("；"):"");
+ }catch(e){
+  $("limitStats").textContent="暂不可用";$("mood").textContent="数据待核验";
+  $("themeRows").innerHTML='<tr><td colspan="4" class="empty-cell">'+esc(e.message)+'</td></tr>';
+  $("themeScores").innerHTML='<div class="notice">涨停梯队接口失败：'+esc(e.message)+'</div>';
+  $("coreRows").innerHTML='<tr><td colspan="4" class="empty-cell">真实连板数据暂不可用，不以普通涨幅榜代替。</td></tr>';
+ }
+}
 const WATCH_KEY="stock-wave-watchlist-v1",WATCH_COOLDOWN_KEY="stock-wave-watch-cooldown-v1";
 function readWatchlist(){try{return JSON.parse(localStorage.getItem(WATCH_KEY)||"[]").filter(x=>/^\d{6}$/.test(x))}catch{return[]}}
 function loadWatchlist(){const el=$("watchInput");if(el)el.value=readWatchlist().join(",");$("watchStatus").textContent=readWatchlist().length?"已保存 "+readWatchlist().length+" 只自选股；仅在本页面打开期间监控。":"尚未设置自选股。"}
