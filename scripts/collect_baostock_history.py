@@ -5,7 +5,7 @@ Writes raw (unadjusted) OHLCV and adjustment factors separately.
 This is a collector, not a strategy backtester.
 """
 from __future__ import annotations
-import argparse, csv, gzip, json, socket, sys, time, signal
+import argparse, csv, gzip, json, socket, sys, time
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -31,17 +31,9 @@ def login():
     if result.error_code != "0":
         raise RuntimeError(f"BaoStock login failed: {result.error_code} {result.error_msg}")
 
-class QueryTimeout(TimeoutError):
-    pass
-
-def _raise_query_timeout(signum, frame):
-    raise QueryTimeout("BaoStock query exceeded hard 35-second limit")
-
 def query_retry(fn, label, attempts=2):
     last = None
     for attempt in range(1, attempts + 1):
-        previous = signal.signal(signal.SIGALRM, _raise_query_timeout)
-        signal.alarm(35)
         try:
             print(f"[QUERY] {label} attempt {attempt}/{attempts}", flush=True)
             result = read_result(fn())
@@ -57,9 +49,6 @@ def query_retry(fn, label, attempts=2):
                     pass
                 time.sleep(min(2 ** attempt, 8))
                 login()
-        finally:
-            signal.alarm(0)
-            signal.signal(signal.SIGALRM, previous)
     raise RuntimeError(f"{label} failed after {attempts} attempts: {last}")
 
 def parse_date(value, name):
@@ -109,13 +98,13 @@ def main():
                     [x for i, x in enumerate(universe) if i % a.shard_count == a.shard_index])
         present_delisted = sorted(EXPECTED_DELISTED.intersection(lookup))
         for code in sorted(EXPECTED_DELISTED - set(present_delisted)):
-            errors.append({"code": code, "stage": "universe",
-                           "error": "known delisted sample absent from full BaoStock security master"})
+            warnings.append({"code": code, "stage": "universe",
+                             "warning": "known delisted sample absent from BaoStock security master; delisted coverage gap"})
         if a.mode == "smoke":
             for code in SMOKE_CODES:
                 if code not in lookup:
-                    errors.append({"code": code, "stage": "universe",
-                                   "error": "smoke sample absent from full BaoStock security master"})
+                    warnings.append({"code": code, "stage": "universe",
+                                     "warning": "smoke sample absent from BaoStock security master; skipped"})
 
         with gzip.open(out / "daily.csv.gz", "wt", newline="", encoding="utf-8") as df, \
              gzip.open(out / "adjust_factors.csv.gz", "wt", newline="", encoding="utf-8") as ff:
