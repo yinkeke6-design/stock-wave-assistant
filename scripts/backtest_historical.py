@@ -8,6 +8,7 @@ share volume, to avoid share-count jumps around splits/bonus issues.
 from __future__ import annotations
 import argparse, json, math, bisect
 from datetime import date, datetime, timezone
+from collections import deque
 from pathlib import Path
 
 def summarize(trades):
