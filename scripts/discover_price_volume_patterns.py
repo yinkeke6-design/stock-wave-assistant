@@ -81,7 +81,7 @@ def non_overlapping(events,horizon):
     return chosen
 
 def build_report(events,dataset):
-    report={"schema_version":1,"study":"A-share point-in-time price/volume event discovery",
+    report={"schema_version":2,"study":"A-share point-in-time price/volume event discovery",
       "dataset":dataset,"cost_model":{"one_way_pct":COST*100,"round_trip_approx_pct":0.30},
       "execution":{"signal":"signal-date close","entry":"next eligible stock-session open",
         "exit":"close after 5/10/20 eligible stock sessions","universe":"tradestatus=1, non-ST rows",
@@ -98,9 +98,18 @@ def build_report(events,dataset):
                 for p in PERIODS: groups[label][p]=summarize([e for e in sample if e["period"]==p])
                 groups[label]["by_year"]={y:summarize([e for e in sample if e["signal_date"].startswith(y)])
                     for y in sorted({e["signal_date"][:4] for e in sample})}
+                regimes=("below_40pct","40_to_55pct","55pct_and_above","missing")
                 groups[label]["market_breadth"]={}
-                for regime in ("below_40pct","40_to_55pct","55pct_and_above","missing"):
+                for regime in regimes:
                     groups[label]["market_breadth"][regime]=summarize([e for e in sample if e["breadth_regime"]==regime])
+                if signal=="oversold_reversal":
+                    groups[label]["market_breadth_by_period"]={}
+                    groups[label]["market_breadth_state_by_period"]={}
+                    states=("below_40_rising","below_40_not_rising","40_to_55_rising","40_to_55_not_rising","above_55_rising","above_55_not_rising","missing")
+                    for period in PERIODS:
+                        period_events=[e for e in sample if e["period"]==period]
+                        groups[label]["market_breadth_by_period"][period]={regime:summarize([e for e in period_events if e["breadth_regime"]==regime]) for regime in regimes}
+                        groups[label]["market_breadth_state_by_period"][period]={state:summarize([e for e in period_events if e["breadth_state"]==state]) for state in states}
             report["results"][signal]["horizons"][str(h)]=groups
     report["limitations"]=[
       "Event-level statistics are not a capital-constrained portfolio backtest and do not prove deployable profitability.",
@@ -163,10 +172,16 @@ def run(input_path,factor_path,output_path):
         future5 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 5 FOLLOWING),
         future10 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 10 FOLLOWING),
         future20 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 20 FOLLOWING)""")
-    con.execute("""CREATE TABLE breadth AS SELECT d,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth
+    con.execute("""CREATE TABLE breadth_raw AS SELECT d,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth
       FROM feat WHERE rn>=60 GROUP BY d""")
+    con.execute("""CREATE TABLE breadth AS WITH smoothed AS (
+      SELECT d,AVG(breadth) OVER(ORDER BY d ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) breadth_5d
+      FROM breadth_raw)
+      SELECT d,breadth_5d breadth,
+        breadth_5d-LAG(breadth_5d,5) OVER(ORDER BY d) breadth_change_5d
+      FROM smoothed""")
     con.execute("""CREATE TABLE events AS WITH x AS (
-      SELECT f.*,b.breadth,(c/prev_close-1) ret1,(c/close_5ago-1) ret5,
+      SELECT f.*,b.breadth,b.breadth_change_5d,(c/prev_close-1) ret1,(c/close_5ago-1) ret5,
         (c/close_20ago-1) ret20,(c/close_60ago-1) ret60,
         (high10/low10-1) range10,(prior_high20/prior_low20-1) range20,
         activity/NULLIF(avg_activity20,0) amount_ratio
@@ -200,17 +215,20 @@ def run(input_path,factor_path,output_path):
       (CASE h.horizon WHEN 5 THEN e.exit_close5 WHEN 10 THEN e.exit_close10 ELSE e.exit_close20 END*(1-0.0015))/(e.entry_open*(1+0.0015))-1 net_return,
       (CASE h.horizon WHEN 5 THEN e.min_low5 WHEN 10 THEN e.min_low10 ELSE e.min_low20 END)/e.entry_open-1 mae,
       (CASE h.horizon WHEN 5 THEN e.max_high5 WHEN 10 THEN e.max_high10 ELSE e.max_high20 END)/e.entry_open-1 mfe,
-      e.breadth
+      e.breadth,e.breadth_change_5d
     FROM signal_events s JOIN events e ON e.code=s.code AND e.d=s.d
     CROSS JOIN horizons h
     WHERE e.entry_open>0
       AND CASE h.horizon WHEN 5 THEN e.exit_date5 WHEN 10 THEN e.exit_date10 ELSE e.exit_date20 END IS NOT NULL"""
     rows=con.execute(query).fetchall(); events=[]
-    for signal,code,sd,rn,ed,h,ret,mae,mfe,breadth in rows:
+    for signal,code,sd,rn,ed,h,ret,mae,mfe,breadth,breadth_change in rows:
         if any(x is None or not math.isfinite(float(x)) for x in (ret,mae,mfe)): continue
         regime="missing" if breadth is None else ("below_40pct" if breadth<.4 else ("40_to_55pct" if breadth<.55 else "55pct_and_above"))
+        if regime=="missing" or breadth_change is None: breadth_state="missing"
+        else: breadth_state=("below_40" if breadth<.4 else ("40_to_55" if breadth<.55 else "above_55"))+("_rising" if breadth_change>0 else "_not_rising")
         e={"signal":signal,"code":code,"signal_date":sd,"exit_date":ed,"rn":rn,"horizon":h,
-           "net_return":float(ret),"mae":float(mae),"mfe":float(mfe),"breadth_regime":regime}
+           "net_return":float(ret),"mae":float(mae),"mfe":float(mfe),"breadth_regime":regime,
+           "breadth_state":breadth_state}
         e["period"]=period_for(e); events.append(e)
     ds=con.execute("SELECT COUNT(*),COUNT(DISTINCT code),MIN(d),MAX(d) FROM bars").fetchone()
     report=build_report(events,{"eligible_daily_rows":ds[0],"securities":ds[1],
