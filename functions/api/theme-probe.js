@@ -39,6 +39,14 @@ export async function onRequestGet(){
    samples.push(item);
   }
   results.sinaSamples=samples;
+  try{
+   const node="gn_bjgn";
+   const countText=await (await get("http://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeStockCount?node="+node)).text();
+   const count=Number(String(countText).replace(/["']/g,"").trim());
+   const url="http://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData?page=1&num=80&sort=symbol&asc=1&node="+node+"&symbol=&_s_r_a=init";
+   const rows=await (await get(url)).json();
+   results.baiJiuHttpStyle={ok:true,count,rows:Array.isArray(rows)?rows.length:null,sample:Array.isArray(rows)?rows.slice(0,3):rows};
+  }catch(e){results.baiJiuHttpStyle={ok:false,error:e.message}}
   return json({ok:true,results});
  }catch(e){return json({ok:false,error:e.message,results},502)}
 }
