@@ -74,6 +74,11 @@ async function getThsMembers(board){
  return {members:all,total:truncated?null:all.length,fetched:all.length,truncated};
 }
 
+async function fetchJsonFast(url){
+ const r=await fetch(url,{headers,signal:AbortSignal.timeout(6000),cf:{cacheTtlByStatus:{"200-299":60,"400-599":0}}});
+ if(!r.ok)throw new Error("HTTP "+r.status);
+ return await r.json();
+}
 async function fetchSina(url){
  let last;
  for(let attempt=0;attempt<2;attempt++){
@@ -136,7 +141,7 @@ async function getBoards(){
   let first=null,primaryHost="";
   for(const host of boardHosts){
    try{
-    const result=await fetchJsonRetry(host+"?"+baseParams),rows=result?.data?.diff;
+    const result=await fetchJsonFast(host+"?"+baseParams),rows=result?.data?.diff;
     if(!Array.isArray(rows)||!rows.length)throw new Error("第一页返回空列表或结构异常");
     first=result;primaryHost=host;break;
    }catch(e){errors.push(host+" "+(e?.message||"请求失败"))}
@@ -147,10 +152,10 @@ async function getBoards(){
   const pageCount=Math.ceil(total/pageSize),alternateHost=boardHosts.find(x=>x!==primaryHost);
   const rest=await mapLimit(Array.from({length:Math.max(0,pageCount-1)},(_,i)=>i+2),2,async pageNo=>{
    const p=new URLSearchParams(baseParams);p.set("pn",String(pageNo));
-   try{return await fetchJsonRetry(primaryHost+"?"+p)}
+   try{return await fetchJsonFast(primaryHost+"?"+p)}
    catch(primaryError){
     if(!alternateHost)throw primaryError;
-    try{return await fetchJson(alternateHost+"?"+p)}
+    try{return await fetchJsonFast(alternateHost+"?"+p)}
     catch(alternateError){throw new Error("主源 "+primaryError.message+"；备用源 "+alternateError.message)}
    }
   });
