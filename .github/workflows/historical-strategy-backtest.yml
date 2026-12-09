@@ -18,7 +18,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: historical-strategy-backtest-factor-audit-v2
+  group: historical-strategy-backtest-factor-audit-v3
   cancel-in-progress: false
 jobs:
   backtest:
@@ -78,7 +78,7 @@ jobs:
               json.dump(result, out, ensure_ascii=False, indent=2)
           print(json.dumps(result, ensure_ascii=False, indent=2))
           PY
-      - name: Audit exact ex-date factor continuity against preclose
+      - name: Audit exact ex-date factor continuity with bounded memory
         run: |
           python -m py_compile scripts/audit_adjustment_factor_continuity.py
           python scripts/audit_adjustment_factor_continuity.py \
