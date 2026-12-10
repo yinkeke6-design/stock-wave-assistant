@@ -66,8 +66,12 @@ def capture(base_url,output_path,now=None,latest_path=None):
     decliner_codes=[str(x.get("code","")).strip() for x in movers.get("decliners",[]) if str(x.get("code","")).strip().isdigit()]
     up_codes=[str(x.get("code","")).strip() for x in limitup.get("items",[]) if str(x.get("code","")).strip().isdigit()]
     down_codes=[str(x.get("code","")).strip() for x in limitup.get("downItems",[]) if str(x.get("code","")).strip().isdigit()]
-    # Reserve capacity for both winners and losers; avoid an up-limit-only announcement sample.
-    codes=list(dict.fromkeys(advancer_codes[:20]+decliner_codes[:20]+up_codes[:5]+down_codes[:5]))[:50]
+    # Reserve capacity for both winners and losers. If the broad mover API fails,
+    # fall back to a wider sample of limit-up and limit-down constituents.
+    if advancer_codes or decliner_codes:
+        codes=list(dict.fromkeys(advancer_codes[:20]+decliner_codes[:20]+up_codes[:5]+down_codes[:5]))[:50]
+    else:
+        codes=list(dict.fromkeys(up_codes[:25]+down_codes[:25]))[:50]
     if codes:
         try:
             payload=fetch_json(base_url+"/api/themes?codes="+",".join(codes)+"&offset=0&limit=15")
