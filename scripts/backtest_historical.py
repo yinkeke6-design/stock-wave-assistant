@@ -703,6 +703,7 @@ def main():
         "by_entry_year":v.get("by_entry_year",{}),
         "oos_concentration_audit":v.get("oos_concentration_audit"),
         "breadth_filter_experiments":v.get("breadth_filter_experiments"),
+        "stop_loss_sensitivity_breadth_ma60_55pct":v.get("stop_loss_sensitivity_breadth_ma60_55pct"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
