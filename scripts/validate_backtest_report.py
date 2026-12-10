@@ -10,7 +10,7 @@ missing = sorted(required - data.keys())
 if missing: raise SystemExit(f"Missing report fields: {missing}")
 if data["schema_version"] < 3: raise SystemExit("Unexpected report schema version")
 expected = {"01_box_contraction", "02_trend_breakout", "03_pullback_reclaim",
-            "04_breadth_filtered_box", "05_breakout_retest", "06_oversold_reversal"}
+            "04_breadth_filtered_box", "05_breakout_retest", "05_filtered_retest", "06_oversold_reversal"}
 if set(data["strategy_results"]) != expected:
     raise SystemExit("Strategy result set is incomplete or unexpected")
 periods = {"train_1990_2020", "validation_2021_2023",
