@@ -57,7 +57,7 @@ def capture(base_url,output_path,now=None,latest_path=None):
     up_codes=[str(x.get("code","")).strip() for x in limitup.get("items",[]) if str(x.get("code","")).strip().isdigit()]
     down_codes=[str(x.get("code","")).strip() for x in limitup.get("downItems",[]) if str(x.get("code","")).strip().isdigit()]
     # Reserve capacity for both winners and losers; avoid an up-limit-only announcement sample.
-    codes=list(dict.fromkeys(advancer_codes[:25]+decliner_codes[:25]+up_codes[:10]+down_codes[:10]))[:50]
+    codes=list(dict.fromkeys(advancer_codes[:20]+decliner_codes[:20]+up_codes[:5]+down_codes[:5]))[:50]
     if codes:
         try:
             payload=fetch_json(base_url+"/api/themes?codes="+",".join(codes)+"&offset=0&limit=15")
