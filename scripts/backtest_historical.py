@@ -400,6 +400,49 @@ def simulate_candidates(candidates, one_way_cost=0.0015, stop_loss_pct=8):
     return trades,open_positions,unresolved_position,delisted_proxy_count
 
 
+def summarize_multi_position_period(items, slot_count, period_start, period_end):
+    """Rebuild a fixed-slot portfolio for one chronological split, with idle cash retained."""
+    start=date.fromisoformat(period_start); end=date.fromisoformat(period_end)
+    eligible=[x for x in items
+      if date.fromisoformat(x["trade"]["entry_date"])>=start
+      and date.fromisoformat(x["trade"]["exit_date"])<end]
+    slots=[{"available":date.min,"daily":{}} for _ in range(slot_count)]
+    assigned=[]
+    for item in sorted(eligible,key=lambda x:(x["trade"]["entry_date"],
+                                               x["trade"]["signal_date"],x["trade"]["code"])):
+        trade=item["trade"]; entry_date=date.fromisoformat(trade["entry_date"])
+        available=[(slot["available"],i) for i,slot in enumerate(slots)
+                   if slot["available"]<=entry_date]
+        if not available: continue
+        _,idx=min(available); slot=slots[idx]
+        path=item["candidate"]["path"]; returns=trade.get("daily_returns",[])
+        dates=[d["date"] for d in path[:len(returns)]]
+        if len(returns)>len(dates): dates.append(trade["exit_date"])
+        for day,ret in zip(dates,returns):
+            slot["daily"][day]=slot["daily"].get(day,1.0)*(1.0+float(ret))
+        slot["available"]=date.fromisoformat(trade["exit_date"])
+        assigned.append(trade)
+    all_dates=sorted({day for slot in slots for day in slot["daily"]})
+    values=[1.0/slot_count for _ in slots]
+    equity=1.0; peak=1.0; max_dd=0.0
+    for day in all_dates:
+        for i,slot in enumerate(slots):
+            if day in slot["daily"]: values[i]*=slot["daily"][day]
+        equity=sum(values); peak=max(peak,equity)
+        max_dd=min(max_dd,equity/peak-1.0)
+    wins=[t["net_return"] for t in assigned if t["net_return"]>0]
+    losses=[t["net_return"] for t in assigned if t["net_return"]<0]
+    years=max((end-start).days/365.25,1/365.25)
+    cagr=((equity**(1.0/years)-1.0)*100.0) if equity>0 else -100.0
+    return {"trades":len(assigned),
+      "win_rate_pct":round(100.0*len(wins)/len(assigned),2) if assigned else None,
+      "profit_factor":round(sum(wins)/abs(sum(losses)),3) if losses else ("inf" if wins else None),
+      "portfolio_return_pct":round((equity-1.0)*100.0,2),
+      "portfolio_cagr_pct":round(cagr,2),
+      "daily_marked_drawdown_pct":round(max_dd*100.0,2),
+      "period_start":period_start,"period_end_exclusive":period_end}
+
+
 def simulate_multi_position_portfolio(candidates, max_positions, one_way_cost=0.0015, stop_loss_pct=8):
     """Independent 05 candidate execution plus an equal-slot portfolio simulation."""
     ranked=sorted(candidates,key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
@@ -462,6 +505,17 @@ def simulate_multi_position_portfolio(candidates, max_positions, one_way_cost=0.
     wins=sum(1 for t in assigned if t["net_return"]>0)
     gross_win=sum(t["net_return"] for t in assigned if t["net_return"]>0)
     gross_loss=abs(sum(t["net_return"] for t in assigned if t["net_return"]<0))
+    dataset_end=max((x["candidate"]["path"][-1]["date"] for x in selected
+                      if x["candidate"].get("path")),default="2026-12-09")
+    period_audit={
+      "train_1990_2020":summarize_multi_position_period(
+        completed,slot_count,"1990-12-19","2021-01-01"),
+      "validation_2021_2023":summarize_multi_position_period(
+        completed,slot_count,"2021-01-01","2024-01-01"),
+      "out_of_sample_2024_plus":summarize_multi_position_period(
+        completed,slot_count,"2024-01-01",
+        (date.fromisoformat(dataset_end)+timedelta(days=1)).isoformat())
+    }
     return {
         "max_positions":"unlimited" if max_positions is None else max_positions,
         "portfolio_slots":slot_count,
@@ -474,6 +528,7 @@ def simulate_multi_position_portfolio(candidates, max_positions, one_way_cost=0.
         "portfolio_total_return_pct":round((equity-1)*100,2) if all_dates else None,
         "portfolio_cagr_pct":round(cagr,2) if cagr is not None else None,
         "portfolio_max_drawdown_pct":round(max_dd*100,2) if all_dates else None,
+        "period_audit":period_audit,
         "portfolio_equity_curve":curve,"trades":assigned
     }
 
@@ -602,12 +657,15 @@ def run(con,security_meta=None):
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
-    # Multi-stock portfolio audit for every stock-level 05 signal.
-    multi_position_audit={}
-    for capacity,label in ((1,"1"),(3,"3"),(5,"5"),(10,"10"),(None,"unlimited")):
-        multi_position_audit[label]=simulate_multi_position_portfolio(
-            candidates["05_breakout_retest"],capacity)
-    results["05_breakout_retest"]["multi_position_portfolio_audit"]=multi_position_audit
+    # Multi-stock portfolio audits for both the original and pre-filtered 05
+    # candidate streams. Each capacity is selected chronologically and then
+    # independently summarized in train, validation and untouched OOS periods.
+    for strategy_key in ("05_breakout_retest","05_filtered_retest"):
+        multi_position_audit={}
+        for capacity,label in ((1,"1"),(3,"3"),(5,"5"),(10,"10"),(None,"unlimited")):
+            multi_position_audit[label]=simulate_multi_position_portfolio(
+                candidates[strategy_key],capacity)
+        results[strategy_key]["multi_position_portfolio_audit"]=multi_position_audit
 
     # Pre-specified robustness checks for the strongest exploratory candidate.
     # Re-simulate after filtering candidates (rather than filtering completed trades)
