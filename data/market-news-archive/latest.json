@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-10T07-07Z",
-  "captured_at_utc": "2026-12-10T07:07:00.977903+00:00",
+  "snapshot_id": "2026-12-10T15-02Z",
+  "captured_at_utc": "2026-12-10T15:02:40.291875+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 59
+      "count": 60
     },
     "policy": {
       "ok": true,
@@ -25,14 +25,12 @@
       "decliners_count": 0
     },
     "boards_industry": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"type\":\"industry\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
+      "ok": true,
+      "count": 100
     },
     "boards_concept": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"type\":\"concept\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
+      "ok": true,
+      "count": 100
     },
     "flow": {
       "ok": false,
@@ -53,22 +51,23 @@
       "count": 198
     },
     "themes": {
-      "ok": true,
-      "count": 4,
+      "ok": false,
+      "count": 0,
+      "error": "The read operation timed out",
       "requested_codes": 26
     },
     "announcements": {
       "ok": true,
-      "count": 2,
+      "count": 1,
       "requested_codes": 26,
       "sentiment_counts": {
-        "positive": 1,
+        "positive": 0,
         "negative": 0,
         "mixed": 0,
         "unclear": 1
       },
       "event_category_counts": {
-        "定期报告": 2
+        "定期报告": 1
       }
     }
   }
