@@ -136,7 +136,8 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     n=len(eligible_bars)
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
-                "06_oversold_reversal":[]}
+                "06_oversold_reversal":[],"07_false_break_reclaim_120":[],
+                "07_false_break_reclaim_180":[],"07_false_break_reclaim_250":[]}
     if n<20: return candidates
 
     def limit_state(b):
@@ -275,6 +276,41 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
             if ret5<=-0.12 and cur[4]>prior[-1][2] and cur[4]>cur[1] and cur[5]>=avg_activity:
                 add_candidate("06_oversold_reversal",cur,cur[5]/avg_activity,
                               (cur[4]/prior[-1][2]-1)*100)
+
+        # Strategy 07: long-base false-break recovery, an exploratory pre-ignition
+        # hypothesis. The base excludes the most recent 20 sessions. A recent
+        # downside undercut must recover through the base floor on this close;
+        # the signal must remain below the old ceiling (not chase a breakout).
+        # This describes observable prices only and makes no claim about intent.
+        if pos>=140 and ma60 is not None and avg_activity>0:
+            recent_under=eligible_bars[max(0,pos-5):pos]
+            for base_sessions in (120,180,250):
+                if pos < base_sessions+20: continue
+                base=eligible_bars[pos-base_sessions-20:pos-20]
+                if len(base)!=base_sessions: continue
+                base_high=max(b[2] for b in base)
+                base_low=min(b[3] for b in base)
+                if base_low<=0 or base_high/base_low-1>0.45: continue
+                undercut_lows=[b[3] for b in recent_under
+                               if b[3]<base_low*0.985 and b[3]>=base_low*0.94]
+                if not undercut_lows: continue
+                prior_close=eligible_bars[pos-1][4]
+                first_reclaim=(prior_close<=base_low*1.01 and cur[4]>base_low*1.01)
+                trend_ok=(cur[4]>=ma20*0.98 and ma20>=ma60*0.94)
+                pre_breakout=(cur[4]<=base_high*0.97)
+                activity_ok=(0.80<=activity_ratio<=2.50)
+                if first_reclaim and trend_ok and pre_breakout and activity_ok:
+                    deepest=min(undercut_lows)
+                    extra={
+                      "base_sessions":base_sessions,
+                      "base_width_pct":(base_high/base_low-1)*100,
+                      "undercut_depth_pct":(base_low-deepest)/base_low*100,
+                      "close_vs_base_ceiling_pct":(cur[4]/base_high-1)*100,
+                      "signal_close_vs_ma20":(cur[4]/ma20-1) if ma20>0 else None,
+                      "ma20_vs_ma60":(ma20/ma60-1) if ma60>0 else None
+                    }
+                    add_candidate(f"07_false_break_reclaim_{base_sessions}",cur,
+                                  activity_ratio,(cur[4]/base_low-1)*100,extra)
 
         # Strategy 03: after a recent 20-session breakout, buy a low-volume
         # pullback toward MA20 only when price reclaims the prior session high.
@@ -659,7 +695,10 @@ def run(con,security_meta=None):
            "04_breadth_filtered_box":"市场广度过滤的20日箱体突破",
            "05_breakout_retest":"20日箱顶回踩确认再启动",
            "05_filtered_retest":"05筛选条件在信号生成阶段应用（独立重模拟）",
-           "06_oversold_reversal":"急跌后放量收复前高反转"}
+           "06_oversold_reversal":"急跌后放量收复前高反转",
+           "07_false_break_reclaim_120":"120日蓄势区假跌破修复（探索组）",
+           "07_false_break_reclaim_180":"180日蓄势区假跌破修复（探索组）",
+           "07_false_break_reclaim_250":"250日蓄势区假跌破修复（探索组）"}
     for key,items in candidates.items():
         trades,open_positions,unresolved_position,delisted_proxy_count=simulate_candidates(items)
         analysis=analyze_trades(trades)
@@ -672,6 +711,39 @@ def run(con,security_meta=None):
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
+    # Strategy 07 robustness audit: higher costs, limited capacity, and
+    # OOS top-winner removal for each predeclared base length.
+    for strategy_key in ("07_false_break_reclaim_120","07_false_break_reclaim_180",
+                         "07_false_break_reclaim_250"):
+        stream=candidates[strategy_key]
+        strict_trades,strict_open,strict_unresolved,strict_delisted=simulate_candidates(
+            list(stream),one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+        strict_analysis=analyze_trades(strict_trades)
+        oos_trades=[t for t in strict_trades if t["entry_date"]>="2024-01-01"]
+        ranked=sorted(oos_trades,key=lambda t:t["net_return"],reverse=True)
+        concentration={}
+        for top_n in (3,5):
+            excluded={(t["signal_date"],t["code"]) for t in ranked[:top_n]}
+            remaining=[x for x in stream
+                       if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun,_,_,_=simulate_candidates(list(remaining),one_way_cost=0.0030,
+                                            stop_loss_pct=8,holding_sessions=10)
+            concentration[f"excluding_top{top_n}_resimulated_oos"]=analyze_trades(rerun)["metrics"]["out_of_sample_2024_plus"]
+        capacities={}
+        for capacity,label in ((1,"1"),(3,"3")):
+            capacities[label]=simulate_multi_position_portfolio(
+                stream,capacity,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+        results[strategy_key]["strict_cost_audit"]={
+          "one_way_cost_pct":0.30,
+          "metrics":strict_analysis["metrics"],
+          "by_entry_year":strict_analysis["by_entry_year"],
+          "top_winner_concentration":concentration,
+          "portfolio_capacities":capacities,
+          "open_positions_at_dataset_end":strict_open,
+          "unresolved_position":strict_unresolved,
+          "delisted_proxy_count":strict_delisted
+        }
+
     # Multi-stock portfolio audits for both the original and pre-filtered 05
     # candidate streams. Each capacity is selected chronologically and then
     # independently summarized in train, validation and untouched OOS periods.
@@ -1241,7 +1313,8 @@ def main():
         "04_breadth_filtered_box":"策略01全部条件不变，额外要求全市场非ST、正常交易股票中，收盘高于各自MA60的比例，最近5个市场交易日平均>=55%。",
         "05_breakout_retest":"此前20日高点放量收盘突破且成交额>=前20日均额1.5倍；3-10个可交易日后，回踩最低价触及突破位的98%-103%，回踩期间最低收盘不低于突破位97%，回踩均额<=当前前20日均额85%；当日收盘重新站上突破位及前一日高点、不高于突破位108%，成交额>=前20日均额1.2倍，次日入场。",
         "05_filtered_retest":"在05原始信号全部条件上，信号确认日突破幅度<=5%，成交额/前20日均额在1.2-2.5之间；在生成候选信号时应用过滤条件，并对过滤后的全部候选独立重跑单仓模拟。",
-        "06_oversold_reversal":"过去5个可交易日收盘跌幅<=12%；信号日收盘高于前一交易日最高价且收阳线，成交额不低于前20日均额；次日开盘入场。"
+        "06_oversold_reversal":"过去5个可交易日收盘跌幅<=12%；信号日收盘高于前一交易日最高价且收阳线，成交额不低于前20日均额；次日开盘入场。",
+        "07_false_break_reclaim_120/180/250":"此前120/180/250个可交易日形成宽度<=45%的蓄势区（不含最近20日）；最近5日内最低价短暂跌破箱底1.5%-6%，信号日首次收盘收复箱底1%；MA20不低于MA60的94%，收盘不低于MA20的98%，且仍低于箱顶3%以上；成交额为前20日均额0.8-2.5倍。仅为可观察价格行为，不推断操盘意图。"
       },
       "metrics":stats,"strategy_results":{k:{"name":v["name"],"metrics":v["metrics"],
         "trade_count":v["trade_count"],"open_positions_at_dataset_end":v["open_positions_at_dataset_end"],
