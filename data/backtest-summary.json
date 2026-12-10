@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "generated_at_utc": "2026-12-10T15:35:48.499537+00:00",
+  "generated_at_utc": "2026-12-10T15:47:24.230452+00:00",
   "dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
@@ -861,6 +861,7 @@
       "ten_session_cost_matched_multi_position_audit": null,
       "seven_session_breadth_multi_position_audit": null,
       "batch_parameter_matrix": null,
+      "multi_position_parameter_matrix": null,
       "combined_market_stock_retest_sensitivity": null,
       "multi_position_portfolio_audit": null,
       "boundary_crossing_trades_excluded_from_train_validation": 1
@@ -1613,6 +1614,7 @@
       "ten_session_cost_matched_multi_position_audit": null,
       "seven_session_breadth_multi_position_audit": null,
       "batch_parameter_matrix": null,
+      "multi_position_parameter_matrix": null,
       "combined_market_stock_retest_sensitivity": null,
       "multi_position_portfolio_audit": null,
       "boundary_crossing_trades_excluded_from_train_validation": 2
@@ -2365,6 +2367,7 @@
       "ten_session_cost_matched_multi_position_audit": null,
       "seven_session_breadth_multi_position_audit": null,
       "batch_parameter_matrix": null,
+      "multi_position_parameter_matrix": null,
       "combined_market_stock_retest_sensitivity": null,
       "multi_position_portfolio_audit": null,
       "boundary_crossing_trades_excluded_from_train_validation": 2
@@ -3117,6 +3120,7 @@
       "ten_session_cost_matched_multi_position_audit": null,
       "seven_session_breadth_multi_position_audit": null,
       "batch_parameter_matrix": null,
+      "multi_position_parameter_matrix": null,
       "combined_market_stock_retest_sensitivity": null,
       "multi_position_portfolio_audit": null,
       "boundary_crossing_trades_excluded_from_train_validation": 0
@@ -5813,6 +5817,7 @@
       "ten_session_cost_matched_multi_position_audit": null,
       "seven_session_breadth_multi_position_audit": null,
       "batch_parameter_matrix": null,
+      "multi_position_parameter_matrix": null,
       "combined_market_stock_retest_sensitivity": null,
       "multi_position_portfolio_audit": {
         "1": {
@@ -669923,6 +669928,7 @@
           }
         }
       },
+      "multi_position_parameter_matrix": null,
       "combined_market_stock_retest_sensitivity": {
         "breadth55_and_shallow_retest15": {
           "candidate_signals": 535,
@@ -899318,6 +899324,2567 @@
       "ten_session_cost_matched_multi_position_audit": null,
       "seven_session_breadth_multi_position_audit": null,
       "batch_parameter_matrix": null,
+      "multi_position_parameter_matrix": {
+        "matrix_cells": 22,
+        "max_positions": 3,
+        "one_way_cost_pct": 0.3,
+        "stop_loss_pct": 8,
+        "selection_note": "Independent candidate-stream experiment; inspect train/validation/OOS and top-3/top-5 exclusions; do not choose by OOS alone.",
+        "results": {
+          "holding_5": {
+            "candidate_signals": 8221,
+            "holding_sessions": 5,
+            "completed_trades": 1762,
+            "trade_profit_factor": 0.673,
+            "portfolio_cagr_pct": -29.4,
+            "portfolio_max_drawdown_pct": -100.0,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 1176,
+                "win_rate_pct": 36.22,
+                "profit_factor": 0.613,
+                "portfolio_return_pct": -99.98,
+                "portfolio_cagr_pct": -25.06,
+                "daily_marked_drawdown_pct": -99.98,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 300,
+                "win_rate_pct": 37.0,
+                "profit_factor": 0.811,
+                "portfolio_return_pct": -68.92,
+                "portfolio_cagr_pct": -32.28,
+                "daily_marked_drawdown_pct": -77.67,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 280,
+                "win_rate_pct": 37.14,
+                "profit_factor": 0.791,
+                "portfolio_return_pct": -78.23,
+                "portfolio_cagr_pct": -40.51,
+                "daily_marked_drawdown_pct": -82.26,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-12-08"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1176,
+                  "win_rate_pct": 36.22,
+                  "profit_factor": 0.613,
+                  "portfolio_return_pct": -99.98,
+                  "portfolio_cagr_pct": -25.06,
+                  "daily_marked_drawdown_pct": -99.98,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 300,
+                  "win_rate_pct": 37.0,
+                  "profit_factor": 0.811,
+                  "portfolio_return_pct": -68.92,
+                  "portfolio_cagr_pct": -32.28,
+                  "daily_marked_drawdown_pct": -77.67,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 279,
+                  "win_rate_pct": 36.56,
+                  "profit_factor": 0.707,
+                  "portfolio_return_pct": -83.35,
+                  "portfolio_cagr_pct": -45.71,
+                  "daily_marked_drawdown_pct": -86.17,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1761,
+              "trade_profit_factor": 0.659,
+              "portfolio_cagr_pct": -29.91,
+              "portfolio_max_drawdown_pct": -100.0
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1176,
+                  "win_rate_pct": 36.22,
+                  "profit_factor": 0.613,
+                  "portfolio_return_pct": -99.98,
+                  "portfolio_cagr_pct": -25.06,
+                  "daily_marked_drawdown_pct": -99.98,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 300,
+                  "win_rate_pct": 37.0,
+                  "profit_factor": 0.811,
+                  "portfolio_return_pct": -68.92,
+                  "portfolio_cagr_pct": -32.28,
+                  "daily_marked_drawdown_pct": -77.67,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 279,
+                  "win_rate_pct": 36.56,
+                  "profit_factor": 0.662,
+                  "portfolio_return_pct": -80.45,
+                  "portfolio_cagr_pct": -42.66,
+                  "daily_marked_drawdown_pct": -82.32,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1761,
+              "trade_profit_factor": 0.652,
+              "portfolio_cagr_pct": -30.39,
+              "portfolio_max_drawdown_pct": -100.0
+            }
+          },
+          "holding_7": {
+            "candidate_signals": 8221,
+            "holding_sessions": 7,
+            "completed_trades": 1636,
+            "trade_profit_factor": 0.751,
+            "portfolio_cagr_pct": -21.91,
+            "portfolio_max_drawdown_pct": -99.99,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 1110,
+                "win_rate_pct": 36.4,
+                "profit_factor": 0.682,
+                "portfolio_return_pct": -99.9,
+                "portfolio_cagr_pct": -20.66,
+                "daily_marked_drawdown_pct": -99.91,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 265,
+                "win_rate_pct": 36.98,
+                "profit_factor": 1.007,
+                "portfolio_return_pct": -25.76,
+                "portfolio_cagr_pct": -9.46,
+                "daily_marked_drawdown_pct": -70.3,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 257,
+                "win_rate_pct": 35.02,
+                "profit_factor": 0.817,
+                "portfolio_return_pct": -70.74,
+                "portfolio_cagr_pct": -34.21,
+                "daily_marked_drawdown_pct": -71.26,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-12-08"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1110,
+                  "win_rate_pct": 36.4,
+                  "profit_factor": 0.682,
+                  "portfolio_return_pct": -99.9,
+                  "portfolio_cagr_pct": -20.66,
+                  "daily_marked_drawdown_pct": -99.91,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 265,
+                  "win_rate_pct": 36.98,
+                  "profit_factor": 1.007,
+                  "portfolio_return_pct": -25.76,
+                  "portfolio_cagr_pct": -9.46,
+                  "daily_marked_drawdown_pct": -70.3,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 256,
+                  "win_rate_pct": 33.98,
+                  "profit_factor": 0.682,
+                  "portfolio_return_pct": -80.01,
+                  "portfolio_cagr_pct": -42.22,
+                  "daily_marked_drawdown_pct": -80.37,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1635,
+              "trade_profit_factor": 0.729,
+              "portfolio_cagr_pct": -24.45,
+              "portfolio_max_drawdown_pct": -99.99
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1110,
+                  "win_rate_pct": 36.4,
+                  "profit_factor": 0.682,
+                  "portfolio_return_pct": -99.9,
+                  "portfolio_cagr_pct": -20.66,
+                  "daily_marked_drawdown_pct": -99.91,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 265,
+                  "win_rate_pct": 36.98,
+                  "profit_factor": 1.007,
+                  "portfolio_return_pct": -25.76,
+                  "portfolio_cagr_pct": -9.46,
+                  "daily_marked_drawdown_pct": -70.3,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 255,
+                  "win_rate_pct": 34.12,
+                  "profit_factor": 0.649,
+                  "portfolio_return_pct": -80.14,
+                  "portfolio_cagr_pct": -42.35,
+                  "daily_marked_drawdown_pct": -80.49,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1634,
+              "trade_profit_factor": 0.724,
+              "portfolio_cagr_pct": -24.81,
+              "portfolio_max_drawdown_pct": -99.99
+            }
+          },
+          "holding_10": {
+            "candidate_signals": 8221,
+            "holding_sessions": 10,
+            "completed_trades": 1461,
+            "trade_profit_factor": 0.867,
+            "portfolio_cagr_pct": -15.71,
+            "portfolio_max_drawdown_pct": -99.9,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 1017,
+                "win_rate_pct": 35.4,
+                "profit_factor": 0.755,
+                "portfolio_return_pct": -99.62,
+                "portfolio_cagr_pct": -16.92,
+                "daily_marked_drawdown_pct": -99.63,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 218,
+                "win_rate_pct": 36.24,
+                "profit_factor": 1.028,
+                "portfolio_return_pct": -27.74,
+                "portfolio_cagr_pct": -10.27,
+                "daily_marked_drawdown_pct": -79.53,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 220,
+                "win_rate_pct": 35.91,
+                "profit_factor": 1.226,
+                "portfolio_return_pct": 253.73,
+                "portfolio_cagr_pct": 53.79,
+                "daily_marked_drawdown_pct": -42.58,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-12-08"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1017,
+                  "win_rate_pct": 35.4,
+                  "profit_factor": 0.755,
+                  "portfolio_return_pct": -99.62,
+                  "portfolio_cagr_pct": -16.92,
+                  "daily_marked_drawdown_pct": -99.63,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 218,
+                  "win_rate_pct": 36.24,
+                  "profit_factor": 1.028,
+                  "portfolio_return_pct": -27.74,
+                  "portfolio_cagr_pct": -10.27,
+                  "daily_marked_drawdown_pct": -79.53,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 221,
+                  "win_rate_pct": 34.84,
+                  "profit_factor": 1.023,
+                  "portfolio_return_pct": 27.68,
+                  "portfolio_cagr_pct": 8.68,
+                  "daily_marked_drawdown_pct": -58.56,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1462,
+              "trade_profit_factor": 0.837,
+              "portfolio_cagr_pct": -17.22,
+              "portfolio_max_drawdown_pct": -99.9
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1017,
+                  "win_rate_pct": 35.4,
+                  "profit_factor": 0.755,
+                  "portfolio_return_pct": -99.62,
+                  "portfolio_cagr_pct": -16.92,
+                  "daily_marked_drawdown_pct": -99.63,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 218,
+                  "win_rate_pct": 36.24,
+                  "profit_factor": 1.028,
+                  "portfolio_return_pct": -27.74,
+                  "portfolio_cagr_pct": -10.27,
+                  "daily_marked_drawdown_pct": -79.53,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 220,
+                  "win_rate_pct": 35.0,
+                  "profit_factor": 0.93,
+                  "portfolio_return_pct": -17.53,
+                  "portfolio_cagr_pct": -6.36,
+                  "daily_marked_drawdown_pct": -58.8,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1461,
+              "trade_profit_factor": 0.822,
+              "portfolio_cagr_pct": -18.17,
+              "portfolio_max_drawdown_pct": -99.91
+            }
+          },
+          "holding_15": {
+            "candidate_signals": 8221,
+            "holding_sessions": 15,
+            "completed_trades": 1461,
+            "trade_profit_factor": 0.874,
+            "portfolio_cagr_pct": -15.48,
+            "portfolio_max_drawdown_pct": -99.89,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 1017,
+                "win_rate_pct": 35.59,
+                "profit_factor": 0.764,
+                "portfolio_return_pct": -99.59,
+                "portfolio_cagr_pct": -16.7,
+                "daily_marked_drawdown_pct": -99.6,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 218,
+                "win_rate_pct": 36.24,
+                "profit_factor": 1.028,
+                "portfolio_return_pct": -27.74,
+                "portfolio_cagr_pct": -10.27,
+                "daily_marked_drawdown_pct": -79.53,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 220,
+                "win_rate_pct": 35.91,
+                "profit_factor": 1.231,
+                "portfolio_return_pct": 253.99,
+                "portfolio_cagr_pct": 53.83,
+                "daily_marked_drawdown_pct": -42.59,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-12-08"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1017,
+                  "win_rate_pct": 35.59,
+                  "profit_factor": 0.764,
+                  "portfolio_return_pct": -99.59,
+                  "portfolio_cagr_pct": -16.7,
+                  "daily_marked_drawdown_pct": -99.6,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 218,
+                  "win_rate_pct": 36.24,
+                  "profit_factor": 1.028,
+                  "portfolio_return_pct": -27.74,
+                  "portfolio_cagr_pct": -10.27,
+                  "daily_marked_drawdown_pct": -79.53,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 221,
+                  "win_rate_pct": 34.84,
+                  "profit_factor": 1.027,
+                  "portfolio_return_pct": 27.85,
+                  "portfolio_cagr_pct": 8.73,
+                  "daily_marked_drawdown_pct": -58.57,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1462,
+              "trade_profit_factor": 0.844,
+              "portfolio_cagr_pct": -17.02,
+              "portfolio_max_drawdown_pct": -99.89
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1017,
+                  "win_rate_pct": 35.59,
+                  "profit_factor": 0.764,
+                  "portfolio_return_pct": -99.59,
+                  "portfolio_cagr_pct": -16.7,
+                  "daily_marked_drawdown_pct": -99.6,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 218,
+                  "win_rate_pct": 36.24,
+                  "profit_factor": 1.028,
+                  "portfolio_return_pct": -27.74,
+                  "portfolio_cagr_pct": -10.27,
+                  "daily_marked_drawdown_pct": -79.53,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 220,
+                  "win_rate_pct": 35.0,
+                  "profit_factor": 0.935,
+                  "portfolio_return_pct": -17.35,
+                  "portfolio_cagr_pct": -6.29,
+                  "daily_marked_drawdown_pct": -58.82,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1461,
+              "trade_profit_factor": 0.829,
+              "portfolio_cagr_pct": -17.96,
+              "portfolio_max_drawdown_pct": -99.9
+            }
+          },
+          "breadth60_45_holding7": {
+            "candidate_signals": 2017,
+            "holding_sessions": 7,
+            "completed_trades": 699,
+            "trade_profit_factor": 0.662,
+            "portfolio_cagr_pct": -11.35,
+            "portfolio_max_drawdown_pct": -98.97,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 438,
+                "win_rate_pct": 33.56,
+                "profit_factor": 0.594,
+                "portfolio_return_pct": -97.39,
+                "portfolio_cagr_pct": -11.43,
+                "daily_marked_drawdown_pct": -97.56,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 139,
+                "win_rate_pct": 33.09,
+                "profit_factor": 0.752,
+                "portfolio_return_pct": -48.72,
+                "portfolio_cagr_pct": -19.97,
+                "daily_marked_drawdown_pct": -69.24,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 122,
+                "win_rate_pct": 36.07,
+                "profit_factor": 0.825,
+                "portfolio_return_pct": -44.16,
+                "portfolio_cagr_pct": -18.65,
+                "daily_marked_drawdown_pct": -58.31,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-10-28"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 438,
+                  "win_rate_pct": 33.56,
+                  "profit_factor": 0.594,
+                  "portfolio_return_pct": -97.39,
+                  "portfolio_cagr_pct": -11.43,
+                  "daily_marked_drawdown_pct": -97.56,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 139,
+                  "win_rate_pct": 33.09,
+                  "profit_factor": 0.752,
+                  "portfolio_return_pct": -48.72,
+                  "portfolio_cagr_pct": -19.97,
+                  "daily_marked_drawdown_pct": -69.24,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 120,
+                  "win_rate_pct": 33.33,
+                  "profit_factor": 0.558,
+                  "portfolio_return_pct": -64.05,
+                  "portfolio_cagr_pct": -30.4,
+                  "daily_marked_drawdown_pct": -64.65,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-28"
+                }
+              },
+              "completed_trades": 697,
+              "trade_profit_factor": 0.617,
+              "portfolio_cagr_pct": -13.13,
+              "portfolio_max_drawdown_pct": -99.24
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 438,
+                  "win_rate_pct": 33.56,
+                  "profit_factor": 0.594,
+                  "portfolio_return_pct": -97.39,
+                  "portfolio_cagr_pct": -11.43,
+                  "daily_marked_drawdown_pct": -97.56,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 139,
+                  "win_rate_pct": 33.09,
+                  "profit_factor": 0.752,
+                  "portfolio_return_pct": -48.72,
+                  "portfolio_cagr_pct": -19.97,
+                  "daily_marked_drawdown_pct": -69.24,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 119,
+                  "win_rate_pct": 31.93,
+                  "profit_factor": 0.471,
+                  "portfolio_return_pct": -64.52,
+                  "portfolio_cagr_pct": -30.72,
+                  "daily_marked_drawdown_pct": -65.11,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-28"
+                }
+              },
+              "completed_trades": 696,
+              "trade_profit_factor": 0.602,
+              "portfolio_cagr_pct": -13.67,
+              "portfolio_max_drawdown_pct": -99.38
+            }
+          },
+          "breadth60_50_holding7": {
+            "candidate_signals": 1611,
+            "holding_sessions": 7,
+            "completed_trades": 602,
+            "trade_profit_factor": 0.659,
+            "portfolio_cagr_pct": -12.28,
+            "portfolio_max_drawdown_pct": -99.22,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 391,
+                "win_rate_pct": 33.25,
+                "profit_factor": 0.585,
+                "portfolio_return_pct": -96.99,
+                "portfolio_cagr_pct": -11.01,
+                "daily_marked_drawdown_pct": -97.1,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 109,
+                "win_rate_pct": 32.11,
+                "profit_factor": 0.659,
+                "portfolio_return_pct": -48.97,
+                "portfolio_cagr_pct": -20.1,
+                "daily_marked_drawdown_pct": -65.19,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 102,
+                "win_rate_pct": 36.27,
+                "profit_factor": 0.963,
+                "portfolio_return_pct": -21.63,
+                "portfolio_cagr_pct": -8.31,
+                "daily_marked_drawdown_pct": -49.71,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-10-23"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 391,
+                  "win_rate_pct": 33.25,
+                  "profit_factor": 0.585,
+                  "portfolio_return_pct": -96.99,
+                  "portfolio_cagr_pct": -11.01,
+                  "daily_marked_drawdown_pct": -97.1,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 109,
+                  "win_rate_pct": 32.11,
+                  "profit_factor": 0.659,
+                  "portfolio_return_pct": -48.97,
+                  "portfolio_cagr_pct": -20.1,
+                  "daily_marked_drawdown_pct": -65.19,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 100,
+                  "win_rate_pct": 34.0,
+                  "profit_factor": 0.685,
+                  "portfolio_return_pct": -46.29,
+                  "portfolio_cagr_pct": -19.85,
+                  "daily_marked_drawdown_pct": -53.2,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-23"
+                }
+              },
+              "completed_trades": 600,
+              "trade_profit_factor": 0.614,
+              "portfolio_cagr_pct": -12.82,
+              "portfolio_max_drawdown_pct": -99.28
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 391,
+                  "win_rate_pct": 33.25,
+                  "profit_factor": 0.585,
+                  "portfolio_return_pct": -96.99,
+                  "portfolio_cagr_pct": -11.01,
+                  "daily_marked_drawdown_pct": -97.1,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 109,
+                  "win_rate_pct": 32.11,
+                  "profit_factor": 0.659,
+                  "portfolio_return_pct": -48.97,
+                  "portfolio_cagr_pct": -20.1,
+                  "daily_marked_drawdown_pct": -65.19,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 99,
+                  "win_rate_pct": 32.32,
+                  "profit_factor": 0.579,
+                  "portfolio_return_pct": -55.34,
+                  "portfolio_cagr_pct": -24.95,
+                  "daily_marked_drawdown_pct": -56.89,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-23"
+                }
+              },
+              "completed_trades": 599,
+              "trade_profit_factor": 0.596,
+              "portfolio_cagr_pct": -13.3,
+              "portfolio_max_drawdown_pct": -99.32
+            }
+          },
+          "breadth60_55_holding7": {
+            "candidate_signals": 1365,
+            "holding_sessions": 7,
+            "completed_trades": 505,
+            "trade_profit_factor": 0.637,
+            "portfolio_cagr_pct": -11.09,
+            "portfolio_max_drawdown_pct": -98.24,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 339,
+                "win_rate_pct": 32.74,
+                "profit_factor": 0.62,
+                "portfolio_return_pct": -94.07,
+                "portfolio_cagr_pct": -8.98,
+                "daily_marked_drawdown_pct": -94.07,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 86,
+                "win_rate_pct": 32.56,
+                "profit_factor": 0.757,
+                "portfolio_return_pct": -40.53,
+                "portfolio_cagr_pct": -15.91,
+                "daily_marked_drawdown_pct": -57.54,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 80,
+                "win_rate_pct": 30.0,
+                "profit_factor": 0.59,
+                "portfolio_return_pct": -51.57,
+                "portfolio_cagr_pct": -23.33,
+                "daily_marked_drawdown_pct": -51.57,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-09-24"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 339,
+                  "win_rate_pct": 32.74,
+                  "profit_factor": 0.62,
+                  "portfolio_return_pct": -94.07,
+                  "portfolio_cagr_pct": -8.98,
+                  "daily_marked_drawdown_pct": -94.07,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 86,
+                  "win_rate_pct": 32.56,
+                  "profit_factor": 0.757,
+                  "portfolio_return_pct": -40.53,
+                  "portfolio_cagr_pct": -15.91,
+                  "daily_marked_drawdown_pct": -57.54,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 80,
+                  "win_rate_pct": 28.75,
+                  "profit_factor": 0.408,
+                  "portfolio_return_pct": -60.72,
+                  "portfolio_cagr_pct": -28.99,
+                  "daily_marked_drawdown_pct": -60.72,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-09-24"
+                }
+              },
+              "completed_trades": 505,
+              "trade_profit_factor": 0.608,
+              "portfolio_cagr_pct": -11.6,
+              "portfolio_max_drawdown_pct": -98.56
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 339,
+                  "win_rate_pct": 32.74,
+                  "profit_factor": 0.62,
+                  "portfolio_return_pct": -94.07,
+                  "portfolio_cagr_pct": -8.98,
+                  "daily_marked_drawdown_pct": -94.07,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 86,
+                  "win_rate_pct": 32.56,
+                  "profit_factor": 0.757,
+                  "portfolio_return_pct": -40.53,
+                  "portfolio_cagr_pct": -15.91,
+                  "daily_marked_drawdown_pct": -57.54,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 80,
+                  "win_rate_pct": 27.5,
+                  "profit_factor": 0.322,
+                  "portfolio_return_pct": -65.59,
+                  "portfolio_cagr_pct": -32.35,
+                  "daily_marked_drawdown_pct": -65.59,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-09-24"
+                }
+              },
+              "completed_trades": 505,
+              "trade_profit_factor": 0.593,
+              "portfolio_cagr_pct": -11.94,
+              "portfolio_max_drawdown_pct": -98.74
+            }
+          },
+          "breadth60_60_holding7": {
+            "candidate_signals": 1157,
+            "holding_sessions": 7,
+            "completed_trades": 423,
+            "trade_profit_factor": 0.613,
+            "portfolio_cagr_pct": -9.52,
+            "portfolio_max_drawdown_pct": -96.64,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 301,
+                "win_rate_pct": 33.22,
+                "profit_factor": 0.694,
+                "portfolio_return_pct": -83.45,
+                "portfolio_cagr_pct": -5.81,
+                "daily_marked_drawdown_pct": -83.97,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 58,
+                "win_rate_pct": 18.97,
+                "profit_factor": 0.318,
+                "portfolio_return_pct": -54.25,
+                "portfolio_cagr_pct": -22.96,
+                "daily_marked_drawdown_pct": -59.78,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 64,
+                "win_rate_pct": 26.56,
+                "profit_factor": 0.533,
+                "portfolio_return_pct": -46.13,
+                "portfolio_cagr_pct": -24.58,
+                "daily_marked_drawdown_pct": -48.01,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-03-12"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 301,
+                  "win_rate_pct": 33.22,
+                  "profit_factor": 0.694,
+                  "portfolio_return_pct": -83.45,
+                  "portfolio_cagr_pct": -5.81,
+                  "daily_marked_drawdown_pct": -83.97,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 58,
+                  "win_rate_pct": 18.97,
+                  "profit_factor": 0.318,
+                  "portfolio_return_pct": -54.25,
+                  "portfolio_cagr_pct": -22.96,
+                  "daily_marked_drawdown_pct": -59.78,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 64,
+                  "win_rate_pct": 25.0,
+                  "profit_factor": 0.301,
+                  "portfolio_return_pct": -55.6,
+                  "portfolio_cagr_pct": -30.94,
+                  "daily_marked_drawdown_pct": -57.2,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-03-12"
+                }
+              },
+              "completed_trades": 423,
+              "trade_profit_factor": 0.577,
+              "portfolio_cagr_pct": -10.13,
+              "portfolio_max_drawdown_pct": -97.32
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 301,
+                  "win_rate_pct": 33.22,
+                  "profit_factor": 0.694,
+                  "portfolio_return_pct": -83.45,
+                  "portfolio_cagr_pct": -5.81,
+                  "daily_marked_drawdown_pct": -83.97,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 58,
+                  "win_rate_pct": 18.97,
+                  "profit_factor": 0.318,
+                  "portfolio_return_pct": -54.25,
+                  "portfolio_cagr_pct": -22.96,
+                  "daily_marked_drawdown_pct": -59.78,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 64,
+                  "win_rate_pct": 20.31,
+                  "profit_factor": 0.183,
+                  "portfolio_return_pct": -64.37,
+                  "portfolio_cagr_pct": -37.54,
+                  "daily_marked_drawdown_pct": -65.55,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-03-12"
+                }
+              },
+              "completed_trades": 423,
+              "trade_profit_factor": 0.555,
+              "portfolio_cagr_pct": -10.38,
+              "portfolio_max_drawdown_pct": -97.56
+            }
+          },
+          "breadth60_65_holding7": {
+            "candidate_signals": 937,
+            "holding_sessions": 7,
+            "completed_trades": 358,
+            "trade_profit_factor": 0.638,
+            "portfolio_cagr_pct": -6.92,
+            "portfolio_max_drawdown_pct": -91.4,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 261,
+                "win_rate_pct": 32.18,
+                "profit_factor": 0.706,
+                "portfolio_return_pct": -70.03,
+                "portfolio_cagr_pct": -3.93,
+                "daily_marked_drawdown_pct": -71.74,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 39,
+                "win_rate_pct": 15.38,
+                "profit_factor": 0.211,
+                "portfolio_return_pct": -46.12,
+                "portfolio_cagr_pct": -18.64,
+                "daily_marked_drawdown_pct": -47.75,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 58,
+                "win_rate_pct": 31.03,
+                "profit_factor": 0.653,
+                "portfolio_return_pct": -34.79,
+                "portfolio_cagr_pct": -17.61,
+                "daily_marked_drawdown_pct": -42.36,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-03-17"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 261,
+                  "win_rate_pct": 32.18,
+                  "profit_factor": 0.706,
+                  "portfolio_return_pct": -70.03,
+                  "portfolio_cagr_pct": -3.93,
+                  "daily_marked_drawdown_pct": -71.74,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 39,
+                  "win_rate_pct": 15.38,
+                  "profit_factor": 0.211,
+                  "portfolio_return_pct": -46.12,
+                  "portfolio_cagr_pct": -18.64,
+                  "daily_marked_drawdown_pct": -47.75,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 58,
+                  "win_rate_pct": 29.31,
+                  "profit_factor": 0.383,
+                  "portfolio_return_pct": -47.23,
+                  "portfolio_cagr_pct": -25.15,
+                  "daily_marked_drawdown_pct": -52.37,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-03-17"
+                }
+              },
+              "completed_trades": 358,
+              "trade_profit_factor": 0.595,
+              "portfolio_cagr_pct": -7.07,
+              "portfolio_max_drawdown_pct": -91.86
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 261,
+                  "win_rate_pct": 32.18,
+                  "profit_factor": 0.706,
+                  "portfolio_return_pct": -70.03,
+                  "portfolio_cagr_pct": -3.93,
+                  "daily_marked_drawdown_pct": -71.74,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 39,
+                  "win_rate_pct": 15.38,
+                  "profit_factor": 0.211,
+                  "portfolio_return_pct": -46.12,
+                  "portfolio_cagr_pct": -18.64,
+                  "daily_marked_drawdown_pct": -47.75,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 58,
+                  "win_rate_pct": 24.14,
+                  "profit_factor": 0.241,
+                  "portfolio_return_pct": -56.34,
+                  "portfolio_cagr_pct": -31.31,
+                  "daily_marked_drawdown_pct": -57.51,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-03-17"
+                }
+              },
+              "completed_trades": 358,
+              "trade_profit_factor": 0.569,
+              "portfolio_cagr_pct": -7.64,
+              "portfolio_max_drawdown_pct": -93.39
+            }
+          },
+          "activity_1.0_holding7": {
+            "candidate_signals": 8221,
+            "holding_sessions": 7,
+            "completed_trades": 1636,
+            "trade_profit_factor": 0.751,
+            "portfolio_cagr_pct": -21.91,
+            "portfolio_max_drawdown_pct": -99.99,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 1110,
+                "win_rate_pct": 36.4,
+                "profit_factor": 0.682,
+                "portfolio_return_pct": -99.9,
+                "portfolio_cagr_pct": -20.66,
+                "daily_marked_drawdown_pct": -99.91,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 265,
+                "win_rate_pct": 36.98,
+                "profit_factor": 1.007,
+                "portfolio_return_pct": -25.76,
+                "portfolio_cagr_pct": -9.46,
+                "daily_marked_drawdown_pct": -70.3,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 257,
+                "win_rate_pct": 35.02,
+                "profit_factor": 0.817,
+                "portfolio_return_pct": -70.74,
+                "portfolio_cagr_pct": -34.21,
+                "daily_marked_drawdown_pct": -71.26,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-12-08"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1110,
+                  "win_rate_pct": 36.4,
+                  "profit_factor": 0.682,
+                  "portfolio_return_pct": -99.9,
+                  "portfolio_cagr_pct": -20.66,
+                  "daily_marked_drawdown_pct": -99.91,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 265,
+                  "win_rate_pct": 36.98,
+                  "profit_factor": 1.007,
+                  "portfolio_return_pct": -25.76,
+                  "portfolio_cagr_pct": -9.46,
+                  "daily_marked_drawdown_pct": -70.3,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 256,
+                  "win_rate_pct": 33.98,
+                  "profit_factor": 0.682,
+                  "portfolio_return_pct": -80.01,
+                  "portfolio_cagr_pct": -42.22,
+                  "daily_marked_drawdown_pct": -80.37,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1635,
+              "trade_profit_factor": 0.729,
+              "portfolio_cagr_pct": -24.45,
+              "portfolio_max_drawdown_pct": -99.99
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 1110,
+                  "win_rate_pct": 36.4,
+                  "profit_factor": 0.682,
+                  "portfolio_return_pct": -99.9,
+                  "portfolio_cagr_pct": -20.66,
+                  "daily_marked_drawdown_pct": -99.91,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 265,
+                  "win_rate_pct": 36.98,
+                  "profit_factor": 1.007,
+                  "portfolio_return_pct": -25.76,
+                  "portfolio_cagr_pct": -9.46,
+                  "daily_marked_drawdown_pct": -70.3,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 255,
+                  "win_rate_pct": 34.12,
+                  "profit_factor": 0.649,
+                  "portfolio_return_pct": -80.14,
+                  "portfolio_cagr_pct": -42.35,
+                  "daily_marked_drawdown_pct": -80.49,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-08"
+                }
+              },
+              "completed_trades": 1634,
+              "trade_profit_factor": 0.724,
+              "portfolio_cagr_pct": -24.81,
+              "portfolio_max_drawdown_pct": -99.99
+            }
+          },
+          "activity_1.5_holding7": {
+            "candidate_signals": 3186,
+            "holding_sessions": 7,
+            "completed_trades": 1170,
+            "trade_profit_factor": 0.767,
+            "portfolio_cagr_pct": -11.66,
+            "portfolio_max_drawdown_pct": -99.1,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 773,
+                "win_rate_pct": 36.87,
+                "profit_factor": 0.735,
+                "portfolio_return_pct": -98.29,
+                "portfolio_cagr_pct": -12.67,
+                "daily_marked_drawdown_pct": -98.4,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 187,
+                "win_rate_pct": 35.29,
+                "profit_factor": 0.77,
+                "portfolio_return_pct": -41.65,
+                "portfolio_cagr_pct": -16.45,
+                "daily_marked_drawdown_pct": -69.68,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 207,
+                "win_rate_pct": 37.68,
+                "profit_factor": 0.89,
+                "portfolio_return_pct": -49.74,
+                "portfolio_cagr_pct": -20.88,
+                "daily_marked_drawdown_pct": -54.42,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-12-09"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 773,
+                  "win_rate_pct": 36.87,
+                  "profit_factor": 0.735,
+                  "portfolio_return_pct": -98.29,
+                  "portfolio_cagr_pct": -12.67,
+                  "daily_marked_drawdown_pct": -98.4,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 187,
+                  "win_rate_pct": 35.29,
+                  "profit_factor": 0.77,
+                  "portfolio_return_pct": -41.65,
+                  "portfolio_cagr_pct": -16.45,
+                  "daily_marked_drawdown_pct": -69.68,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 208,
+                  "win_rate_pct": 37.02,
+                  "profit_factor": 0.719,
+                  "portfolio_return_pct": -60.86,
+                  "portfolio_cagr_pct": -27.33,
+                  "daily_marked_drawdown_pct": -63.7,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-09"
+                }
+              },
+              "completed_trades": 1171,
+              "trade_profit_factor": 0.737,
+              "portfolio_cagr_pct": -15.19,
+              "portfolio_max_drawdown_pct": -99.68
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 773,
+                  "win_rate_pct": 36.87,
+                  "profit_factor": 0.735,
+                  "portfolio_return_pct": -98.29,
+                  "portfolio_cagr_pct": -12.67,
+                  "daily_marked_drawdown_pct": -98.4,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 187,
+                  "win_rate_pct": 35.29,
+                  "profit_factor": 0.77,
+                  "portfolio_return_pct": -41.65,
+                  "portfolio_cagr_pct": -16.45,
+                  "daily_marked_drawdown_pct": -69.68,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 207,
+                  "win_rate_pct": 36.71,
+                  "profit_factor": 0.646,
+                  "portfolio_return_pct": -74.23,
+                  "portfolio_cagr_pct": -36.97,
+                  "daily_marked_drawdown_pct": -74.69,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-09"
+                }
+              },
+              "completed_trades": 1170,
+              "trade_profit_factor": 0.724,
+              "portfolio_cagr_pct": -14.84,
+              "portfolio_max_drawdown_pct": -99.63
+            }
+          },
+          "activity_2.0_holding7": {
+            "candidate_signals": 1508,
+            "holding_sessions": 7,
+            "completed_trades": 797,
+            "trade_profit_factor": 0.801,
+            "portfolio_cagr_pct": -10.13,
+            "portfolio_max_drawdown_pct": -98.22,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 559,
+                "win_rate_pct": 37.75,
+                "profit_factor": 0.726,
+                "portfolio_return_pct": -91.23,
+                "portfolio_cagr_pct": -7.78,
+                "daily_marked_drawdown_pct": -91.46,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 99,
+                "win_rate_pct": 39.39,
+                "profit_factor": 0.834,
+                "portfolio_return_pct": -33.42,
+                "portfolio_cagr_pct": -12.69,
+                "daily_marked_drawdown_pct": -51.0,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 136,
+                "win_rate_pct": 41.18,
+                "profit_factor": 1.135,
+                "portfolio_return_pct": 15.7,
+                "portfolio_cagr_pct": 5.08,
+                "daily_marked_drawdown_pct": -42.6,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-12-10"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 559,
+                  "win_rate_pct": 37.75,
+                  "profit_factor": 0.726,
+                  "portfolio_return_pct": -91.23,
+                  "portfolio_cagr_pct": -7.78,
+                  "daily_marked_drawdown_pct": -91.46,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 99,
+                  "win_rate_pct": 39.39,
+                  "profit_factor": 0.834,
+                  "portfolio_return_pct": -33.42,
+                  "portfolio_cagr_pct": -12.69,
+                  "daily_marked_drawdown_pct": -51.0,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 136,
+                  "win_rate_pct": 40.44,
+                  "profit_factor": 0.937,
+                  "portfolio_return_pct": -28.08,
+                  "portfolio_cagr_pct": -10.61,
+                  "daily_marked_drawdown_pct": -53.18,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-10"
+                }
+              },
+              "completed_trades": 797,
+              "trade_profit_factor": 0.77,
+              "portfolio_cagr_pct": -10.87,
+              "portfolio_max_drawdown_pct": -98.31
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 559,
+                  "win_rate_pct": 37.75,
+                  "profit_factor": 0.726,
+                  "portfolio_return_pct": -91.23,
+                  "portfolio_cagr_pct": -7.78,
+                  "daily_marked_drawdown_pct": -91.46,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 99,
+                  "win_rate_pct": 39.39,
+                  "profit_factor": 0.834,
+                  "portfolio_return_pct": -33.42,
+                  "portfolio_cagr_pct": -12.69,
+                  "daily_marked_drawdown_pct": -51.0,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 136,
+                  "win_rate_pct": 39.71,
+                  "profit_factor": 0.835,
+                  "portfolio_return_pct": -43.27,
+                  "portfolio_cagr_pct": -17.53,
+                  "daily_marked_drawdown_pct": -53.41,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-12-10"
+                }
+              },
+              "completed_trades": 797,
+              "trade_profit_factor": 0.753,
+              "portfolio_cagr_pct": -10.51,
+              "portfolio_max_drawdown_pct": -98.36
+            }
+          },
+          "activity_2.5_holding7": {
+            "candidate_signals": 856,
+            "holding_sessions": 7,
+            "completed_trades": 543,
+            "trade_profit_factor": 0.947,
+            "portfolio_cagr_pct": -3.86,
+            "portfolio_max_drawdown_pct": -91.58,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 409,
+                "win_rate_pct": 38.88,
+                "profit_factor": 0.768,
+                "portfolio_return_pct": -90.4,
+                "portfolio_cagr_pct": -7.51,
+                "daily_marked_drawdown_pct": -90.4,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 56,
+                "win_rate_pct": 42.86,
+                "profit_factor": 1.186,
+                "portfolio_return_pct": 3.13,
+                "portfolio_cagr_pct": 1.03,
+                "daily_marked_drawdown_pct": -19.8,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 77,
+                "win_rate_pct": 49.35,
+                "profit_factor": 2.022,
+                "portfolio_return_pct": 115.12,
+                "portfolio_cagr_pct": 30.37,
+                "daily_marked_drawdown_pct": -21.65,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-11-21"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 409,
+                  "win_rate_pct": 38.88,
+                  "profit_factor": 0.768,
+                  "portfolio_return_pct": -90.4,
+                  "portfolio_cagr_pct": -7.51,
+                  "daily_marked_drawdown_pct": -90.4,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 56,
+                  "win_rate_pct": 42.86,
+                  "profit_factor": 1.186,
+                  "portfolio_return_pct": 3.13,
+                  "portfolio_cagr_pct": 1.03,
+                  "daily_marked_drawdown_pct": -19.8,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 77,
+                  "win_rate_pct": 49.35,
+                  "profit_factor": 1.627,
+                  "portfolio_return_pct": 58.12,
+                  "portfolio_cagr_pct": 17.19,
+                  "daily_marked_drawdown_pct": -27.35,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-11-21"
+                }
+              },
+              "completed_trades": 543,
+              "trade_profit_factor": 0.901,
+              "portfolio_cagr_pct": -4.83,
+              "portfolio_max_drawdown_pct": -92.56
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 409,
+                  "win_rate_pct": 38.88,
+                  "profit_factor": 0.768,
+                  "portfolio_return_pct": -90.4,
+                  "portfolio_cagr_pct": -7.51,
+                  "daily_marked_drawdown_pct": -90.4,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 56,
+                  "win_rate_pct": 42.86,
+                  "profit_factor": 1.186,
+                  "portfolio_return_pct": 3.13,
+                  "portfolio_cagr_pct": 1.03,
+                  "daily_marked_drawdown_pct": -19.8,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 76,
+                  "win_rate_pct": 48.68,
+                  "profit_factor": 1.348,
+                  "portfolio_return_pct": 23.25,
+                  "portfolio_cagr_pct": 7.51,
+                  "daily_marked_drawdown_pct": -27.35,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-11-21"
+                }
+              },
+              "completed_trades": 542,
+              "trade_profit_factor": 0.869,
+              "portfolio_cagr_pct": -6.14,
+              "portfolio_max_drawdown_pct": -92.56
+            }
+          },
+          "joint_b45_a1.5": {
+            "candidate_signals": 868,
+            "holding_sessions": 7,
+            "completed_trades": 474,
+            "trade_profit_factor": 0.68,
+            "portfolio_cagr_pct": -8.46,
+            "portfolio_max_drawdown_pct": -96.32,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 300,
+                "win_rate_pct": 34.33,
+                "profit_factor": 0.625,
+                "portfolio_return_pct": -90.45,
+                "portfolio_cagr_pct": -7.52,
+                "daily_marked_drawdown_pct": -90.89,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 87,
+                "win_rate_pct": 29.89,
+                "profit_factor": 0.644,
+                "portfolio_return_pct": -37.01,
+                "portfolio_cagr_pct": -14.29,
+                "daily_marked_drawdown_pct": -59.9,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 87,
+                "win_rate_pct": 41.38,
+                "profit_factor": 0.928,
+                "portfolio_return_pct": -24.07,
+                "portfolio_cagr_pct": -9.3,
+                "daily_marked_drawdown_pct": -37.34,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-10-28"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 300,
+                  "win_rate_pct": 34.33,
+                  "profit_factor": 0.625,
+                  "portfolio_return_pct": -90.45,
+                  "portfolio_cagr_pct": -7.52,
+                  "daily_marked_drawdown_pct": -90.89,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 87,
+                  "win_rate_pct": 29.89,
+                  "profit_factor": 0.644,
+                  "portfolio_return_pct": -37.01,
+                  "portfolio_cagr_pct": -14.29,
+                  "daily_marked_drawdown_pct": -59.9,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 86,
+                  "win_rate_pct": 39.53,
+                  "profit_factor": 0.598,
+                  "portfolio_return_pct": -47.37,
+                  "portfolio_cagr_pct": -20.34,
+                  "daily_marked_drawdown_pct": -48.46,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-28"
+                }
+              },
+              "completed_trades": 473,
+              "trade_profit_factor": 0.624,
+              "portfolio_cagr_pct": -9.81,
+              "portfolio_max_drawdown_pct": -97.28
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 300,
+                  "win_rate_pct": 34.33,
+                  "profit_factor": 0.625,
+                  "portfolio_return_pct": -90.45,
+                  "portfolio_cagr_pct": -7.52,
+                  "daily_marked_drawdown_pct": -90.89,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 87,
+                  "win_rate_pct": 29.89,
+                  "profit_factor": 0.644,
+                  "portfolio_return_pct": -37.01,
+                  "portfolio_cagr_pct": -14.29,
+                  "daily_marked_drawdown_pct": -59.9,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 86,
+                  "win_rate_pct": 38.37,
+                  "profit_factor": 0.514,
+                  "portfolio_return_pct": -53.38,
+                  "portfolio_cagr_pct": -23.69,
+                  "daily_marked_drawdown_pct": -54.34,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-28"
+                }
+              },
+              "completed_trades": 473,
+              "trade_profit_factor": 0.609,
+              "portfolio_cagr_pct": -9.51,
+              "portfolio_max_drawdown_pct": -96.96
+            }
+          },
+          "joint_b45_a2.0": {
+            "candidate_signals": 430,
+            "holding_sessions": 7,
+            "completed_trades": 290,
+            "trade_profit_factor": 0.732,
+            "portfolio_cagr_pct": -3.78,
+            "portfolio_max_drawdown_pct": -83.55,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 202,
+                "win_rate_pct": 38.12,
+                "profit_factor": 0.625,
+                "portfolio_return_pct": -80.3,
+                "portfolio_cagr_pct": -5.26,
+                "daily_marked_drawdown_pct": -80.3,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 40,
+                "win_rate_pct": 32.5,
+                "profit_factor": 0.83,
+                "portfolio_return_pct": -12.86,
+                "portfolio_cagr_pct": -4.49,
+                "daily_marked_drawdown_pct": -22.17,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 48,
+                "win_rate_pct": 41.67,
+                "profit_factor": 1.186,
+                "portfolio_return_pct": 3.24,
+                "portfolio_cagr_pct": 1.13,
+                "daily_marked_drawdown_pct": -16.02,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-10-28"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 202,
+                  "win_rate_pct": 38.12,
+                  "profit_factor": 0.625,
+                  "portfolio_return_pct": -80.3,
+                  "portfolio_cagr_pct": -5.26,
+                  "daily_marked_drawdown_pct": -80.3,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 40,
+                  "win_rate_pct": 32.5,
+                  "profit_factor": 0.83,
+                  "portfolio_return_pct": -12.86,
+                  "portfolio_cagr_pct": -4.49,
+                  "daily_marked_drawdown_pct": -22.17,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 48,
+                  "win_rate_pct": 37.5,
+                  "profit_factor": 0.673,
+                  "portfolio_return_pct": -27.28,
+                  "portfolio_cagr_pct": -10.67,
+                  "daily_marked_drawdown_pct": -31.53,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-28"
+                }
+              },
+              "completed_trades": 290,
+              "trade_profit_factor": 0.656,
+              "portfolio_cagr_pct": -5.41,
+              "portfolio_max_drawdown_pct": -85.27
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 202,
+                  "win_rate_pct": 38.12,
+                  "profit_factor": 0.625,
+                  "portfolio_return_pct": -80.3,
+                  "portfolio_cagr_pct": -5.26,
+                  "daily_marked_drawdown_pct": -80.3,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 40,
+                  "win_rate_pct": 32.5,
+                  "profit_factor": 0.83,
+                  "portfolio_return_pct": -12.86,
+                  "portfolio_cagr_pct": -4.49,
+                  "daily_marked_drawdown_pct": -22.17,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 46,
+                  "win_rate_pct": 34.78,
+                  "profit_factor": 0.501,
+                  "portfolio_return_pct": -35.39,
+                  "portfolio_cagr_pct": -14.33,
+                  "daily_marked_drawdown_pct": -39.16,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-28"
+                }
+              },
+              "completed_trades": 288,
+              "trade_profit_factor": 0.63,
+              "portfolio_cagr_pct": -5.77,
+              "portfolio_max_drawdown_pct": -87.09
+            }
+          },
+          "joint_b45_a2.5": {
+            "candidate_signals": 254,
+            "holding_sessions": 7,
+            "completed_trades": 185,
+            "trade_profit_factor": 0.865,
+            "portfolio_cagr_pct": -1.6,
+            "portfolio_max_drawdown_pct": -68.83,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 143,
+                "win_rate_pct": 39.86,
+                "profit_factor": 0.597,
+                "portfolio_return_pct": -64.46,
+                "portfolio_cagr_pct": -3.39,
+                "daily_marked_drawdown_pct": -65.4,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 23,
+                "win_rate_pct": 34.78,
+                "profit_factor": 1.382,
+                "portfolio_return_pct": 7.83,
+                "portfolio_cagr_pct": 2.55,
+                "daily_marked_drawdown_pct": -11.11,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 19,
+                "win_rate_pct": 63.16,
+                "profit_factor": 3.965,
+                "portfolio_return_pct": 54.88,
+                "portfolio_cagr_pct": 17.1,
+                "daily_marked_drawdown_pct": -9.25,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-10-09"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 143,
+                  "win_rate_pct": 39.86,
+                  "profit_factor": 0.597,
+                  "portfolio_return_pct": -64.46,
+                  "portfolio_cagr_pct": -3.39,
+                  "daily_marked_drawdown_pct": -65.4,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 23,
+                  "win_rate_pct": 34.78,
+                  "profit_factor": 1.382,
+                  "portfolio_return_pct": 7.83,
+                  "portfolio_cagr_pct": 2.55,
+                  "daily_marked_drawdown_pct": -11.11,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 17,
+                  "win_rate_pct": 58.82,
+                  "profit_factor": 1.881,
+                  "portfolio_return_pct": 13.9,
+                  "portfolio_cagr_pct": 4.81,
+                  "daily_marked_drawdown_pct": -8.2,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-09"
+                }
+              },
+              "completed_trades": 183,
+              "trade_profit_factor": 0.745,
+              "portfolio_cagr_pct": -2.36,
+              "portfolio_max_drawdown_pct": -68.83
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 143,
+                  "win_rate_pct": 39.86,
+                  "profit_factor": 0.597,
+                  "portfolio_return_pct": -64.46,
+                  "portfolio_cagr_pct": -3.39,
+                  "daily_marked_drawdown_pct": -65.4,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 23,
+                  "win_rate_pct": 34.78,
+                  "profit_factor": 1.382,
+                  "portfolio_return_pct": 7.83,
+                  "portfolio_cagr_pct": 2.55,
+                  "daily_marked_drawdown_pct": -11.11,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 15,
+                  "win_rate_pct": 53.33,
+                  "profit_factor": 1.17,
+                  "portfolio_return_pct": 1.45,
+                  "portfolio_cagr_pct": 0.52,
+                  "daily_marked_drawdown_pct": -12.71,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-10-09"
+                }
+              },
+              "completed_trades": 181,
+              "trade_profit_factor": 0.705,
+              "portfolio_cagr_pct": -2.78,
+              "portfolio_max_drawdown_pct": -68.83
+            }
+          },
+          "joint_b55_a1.5": {
+            "candidate_signals": 607,
+            "holding_sessions": 7,
+            "completed_trades": 329,
+            "trade_profit_factor": 0.747,
+            "portfolio_cagr_pct": -4.7,
+            "portfolio_max_drawdown_pct": -88.09,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 219,
+                "win_rate_pct": 34.7,
+                "profit_factor": 0.695,
+                "portfolio_return_pct": -75.47,
+                "portfolio_cagr_pct": -4.57,
+                "daily_marked_drawdown_pct": -78.36,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 55,
+                "win_rate_pct": 32.73,
+                "profit_factor": 0.838,
+                "portfolio_return_pct": -7.03,
+                "portfolio_cagr_pct": -2.4,
+                "daily_marked_drawdown_pct": -50.7,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 55,
+                "win_rate_pct": 36.36,
+                "profit_factor": 0.873,
+                "portfolio_return_pct": -16.63,
+                "portfolio_cagr_pct": -6.45,
+                "daily_marked_drawdown_pct": -34.15,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-09-24"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 219,
+                  "win_rate_pct": 34.7,
+                  "profit_factor": 0.695,
+                  "portfolio_return_pct": -75.47,
+                  "portfolio_cagr_pct": -4.57,
+                  "daily_marked_drawdown_pct": -78.36,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 55,
+                  "win_rate_pct": 32.73,
+                  "profit_factor": 0.838,
+                  "portfolio_return_pct": -7.03,
+                  "portfolio_cagr_pct": -2.4,
+                  "daily_marked_drawdown_pct": -50.7,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 55,
+                  "win_rate_pct": 34.55,
+                  "profit_factor": 0.49,
+                  "portfolio_return_pct": -39.96,
+                  "portfolio_cagr_pct": -17.05,
+                  "daily_marked_drawdown_pct": -39.96,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-09-24"
+                }
+              },
+              "completed_trades": 329,
+              "trade_profit_factor": 0.685,
+              "portfolio_cagr_pct": -5.56,
+              "portfolio_max_drawdown_pct": -88.09
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 219,
+                  "win_rate_pct": 34.7,
+                  "profit_factor": 0.695,
+                  "portfolio_return_pct": -75.47,
+                  "portfolio_cagr_pct": -4.57,
+                  "daily_marked_drawdown_pct": -78.36,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 55,
+                  "win_rate_pct": 32.73,
+                  "profit_factor": 0.838,
+                  "portfolio_return_pct": -7.03,
+                  "portfolio_cagr_pct": -2.4,
+                  "daily_marked_drawdown_pct": -50.7,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 54,
+                  "win_rate_pct": 33.33,
+                  "profit_factor": 0.363,
+                  "portfolio_return_pct": -46.85,
+                  "portfolio_cagr_pct": -20.67,
+                  "daily_marked_drawdown_pct": -46.85,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-09-24"
+                }
+              },
+              "completed_trades": 328,
+              "trade_profit_factor": 0.665,
+              "portfolio_cagr_pct": -5.99,
+              "portfolio_max_drawdown_pct": -89.33
+            }
+          },
+          "joint_b55_a2.0": {
+            "candidate_signals": 318,
+            "holding_sessions": 7,
+            "completed_trades": 200,
+            "trade_profit_factor": 0.774,
+            "portfolio_cagr_pct": -3.56,
+            "portfolio_max_drawdown_pct": -76.41,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 148,
+                "win_rate_pct": 37.16,
+                "profit_factor": 0.706,
+                "portfolio_return_pct": -66.12,
+                "portfolio_cagr_pct": -3.54,
+                "daily_marked_drawdown_pct": -68.81,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 23,
+                "win_rate_pct": 26.09,
+                "profit_factor": 0.598,
+                "portfolio_return_pct": -16.06,
+                "portfolio_cagr_pct": -5.67,
+                "daily_marked_drawdown_pct": -23.36,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 29,
+                "win_rate_pct": 37.93,
+                "profit_factor": 1.321,
+                "portfolio_return_pct": 5.87,
+                "portfolio_cagr_pct": 2.11,
+                "daily_marked_drawdown_pct": -17.8,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-09-24"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 148,
+                  "win_rate_pct": 37.16,
+                  "profit_factor": 0.706,
+                  "portfolio_return_pct": -66.12,
+                  "portfolio_cagr_pct": -3.54,
+                  "daily_marked_drawdown_pct": -68.81,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 23,
+                  "win_rate_pct": 26.09,
+                  "profit_factor": 0.598,
+                  "portfolio_return_pct": -16.06,
+                  "portfolio_cagr_pct": -5.67,
+                  "daily_marked_drawdown_pct": -23.36,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 29,
+                  "win_rate_pct": 31.03,
+                  "profit_factor": 0.523,
+                  "portfolio_return_pct": -23.67,
+                  "portfolio_cagr_pct": -9.42,
+                  "daily_marked_drawdown_pct": -29.35,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-09-24"
+                }
+              },
+              "completed_trades": 200,
+              "trade_profit_factor": 0.668,
+              "portfolio_cagr_pct": -4.4,
+              "portfolio_max_drawdown_pct": -80.42
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 148,
+                  "win_rate_pct": 37.16,
+                  "profit_factor": 0.706,
+                  "portfolio_return_pct": -66.12,
+                  "portfolio_cagr_pct": -3.54,
+                  "daily_marked_drawdown_pct": -68.81,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 23,
+                  "win_rate_pct": 26.09,
+                  "profit_factor": 0.598,
+                  "portfolio_return_pct": -16.06,
+                  "portfolio_cagr_pct": -5.67,
+                  "daily_marked_drawdown_pct": -23.36,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 28,
+                  "win_rate_pct": 25.0,
+                  "profit_factor": 0.289,
+                  "portfolio_return_pct": -32.73,
+                  "portfolio_cagr_pct": -13.52,
+                  "daily_marked_drawdown_pct": -32.73,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-09-24"
+                }
+              },
+              "completed_trades": 199,
+              "trade_profit_factor": 0.633,
+              "portfolio_cagr_pct": -4.8,
+              "portfolio_max_drawdown_pct": -83.04
+            }
+          },
+          "joint_b55_a2.5": {
+            "candidate_signals": 196,
+            "holding_sessions": 7,
+            "completed_trades": 129,
+            "trade_profit_factor": 0.917,
+            "portfolio_cagr_pct": -0.88,
+            "portfolio_max_drawdown_pct": -63.0,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 105,
+                "win_rate_pct": 39.05,
+                "profit_factor": 0.66,
+                "portfolio_return_pct": -55.01,
+                "portfolio_cagr_pct": -2.62,
+                "daily_marked_drawdown_pct": -58.03,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 13,
+                "win_rate_pct": 30.77,
+                "profit_factor": 1.203,
+                "portfolio_return_pct": 1.68,
+                "portfolio_cagr_pct": 0.56,
+                "daily_marked_drawdown_pct": -11.62,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 11,
+                "win_rate_pct": 63.64,
+                "profit_factor": 5.916,
+                "portfolio_return_pct": 47.13,
+                "portfolio_cagr_pct": 19.57,
+                "daily_marked_drawdown_pct": -8.93,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-02-28"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 105,
+                  "win_rate_pct": 39.05,
+                  "profit_factor": 0.66,
+                  "portfolio_return_pct": -55.01,
+                  "portfolio_cagr_pct": -2.62,
+                  "daily_marked_drawdown_pct": -58.03,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 13,
+                  "win_rate_pct": 30.77,
+                  "profit_factor": 1.203,
+                  "portfolio_return_pct": 1.68,
+                  "portfolio_cagr_pct": 0.56,
+                  "daily_marked_drawdown_pct": -11.62,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 9,
+                  "win_rate_pct": 55.56,
+                  "profit_factor": 1.615,
+                  "portfolio_return_pct": 4.42,
+                  "portfolio_cagr_pct": 2.02,
+                  "daily_marked_drawdown_pct": -8.37,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-02-28"
+                }
+              },
+              "completed_trades": 127,
+              "trade_profit_factor": 0.748,
+              "portfolio_cagr_pct": -2.16,
+              "portfolio_max_drawdown_pct": -63.0
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 105,
+                  "win_rate_pct": 39.05,
+                  "profit_factor": 0.66,
+                  "portfolio_return_pct": -55.01,
+                  "portfolio_cagr_pct": -2.62,
+                  "daily_marked_drawdown_pct": -58.03,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 13,
+                  "win_rate_pct": 30.77,
+                  "profit_factor": 1.203,
+                  "portfolio_return_pct": 1.68,
+                  "portfolio_cagr_pct": 0.56,
+                  "daily_marked_drawdown_pct": -11.62,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 9,
+                  "win_rate_pct": 33.33,
+                  "profit_factor": 0.443,
+                  "portfolio_return_pct": -7.81,
+                  "portfolio_cagr_pct": -3.69,
+                  "daily_marked_drawdown_pct": -9.59,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-02-28"
+                }
+              },
+              "completed_trades": 127,
+              "trade_profit_factor": 0.695,
+              "portfolio_cagr_pct": -2.55,
+              "portfolio_max_drawdown_pct": -63.0
+            }
+          },
+          "joint_b65_a1.5": {
+            "candidate_signals": 428,
+            "holding_sessions": 7,
+            "completed_trades": 238,
+            "trade_profit_factor": 0.786,
+            "portfolio_cagr_pct": -3.59,
+            "portfolio_max_drawdown_pct": -74.41,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 177,
+                "win_rate_pct": 33.33,
+                "profit_factor": 0.771,
+                "portfolio_return_pct": -64.54,
+                "portfolio_cagr_pct": -3.39,
+                "daily_marked_drawdown_pct": -64.67,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 22,
+                "win_rate_pct": 18.18,
+                "profit_factor": 0.543,
+                "portfolio_return_pct": -18.37,
+                "portfolio_cagr_pct": -6.55,
+                "daily_marked_drawdown_pct": -28.96,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 39,
+                "win_rate_pct": 38.46,
+                "profit_factor": 1.023,
+                "portfolio_return_pct": -8.7,
+                "portfolio_cagr_pct": -4.06,
+                "daily_marked_drawdown_pct": -35.57,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-03-12"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 177,
+                  "win_rate_pct": 33.33,
+                  "profit_factor": 0.771,
+                  "portfolio_return_pct": -64.54,
+                  "portfolio_cagr_pct": -3.39,
+                  "daily_marked_drawdown_pct": -64.67,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 22,
+                  "win_rate_pct": 18.18,
+                  "profit_factor": 0.543,
+                  "portfolio_return_pct": -18.37,
+                  "portfolio_cagr_pct": -6.55,
+                  "daily_marked_drawdown_pct": -28.96,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 39,
+                  "win_rate_pct": 35.9,
+                  "profit_factor": 0.486,
+                  "portfolio_return_pct": -30.96,
+                  "portfolio_cagr_pct": -15.54,
+                  "daily_marked_drawdown_pct": -38.96,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-03-12"
+                }
+              },
+              "completed_trades": 238,
+              "trade_profit_factor": 0.704,
+              "portfolio_cagr_pct": -4.52,
+              "portfolio_max_drawdown_pct": -79.56
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 177,
+                  "win_rate_pct": 33.33,
+                  "profit_factor": 0.771,
+                  "portfolio_return_pct": -64.54,
+                  "portfolio_cagr_pct": -3.39,
+                  "daily_marked_drawdown_pct": -64.67,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 22,
+                  "win_rate_pct": 18.18,
+                  "profit_factor": 0.543,
+                  "portfolio_return_pct": -18.37,
+                  "portfolio_cagr_pct": -6.55,
+                  "daily_marked_drawdown_pct": -28.96,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 39,
+                  "win_rate_pct": 30.77,
+                  "profit_factor": 0.288,
+                  "portfolio_return_pct": -40.87,
+                  "portfolio_cagr_pct": -21.31,
+                  "daily_marked_drawdown_pct": -42.45,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-03-12"
+                }
+              },
+              "completed_trades": 238,
+              "trade_profit_factor": 0.668,
+              "portfolio_cagr_pct": -4.97,
+              "portfolio_max_drawdown_pct": -82.39
+            }
+          },
+          "joint_b65_a2.0": {
+            "candidate_signals": 221,
+            "holding_sessions": 7,
+            "completed_trades": 143,
+            "trade_profit_factor": 0.86,
+            "portfolio_cagr_pct": -1.98,
+            "portfolio_max_drawdown_pct": -58.14,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 117,
+                "win_rate_pct": 35.04,
+                "profit_factor": 0.756,
+                "portfolio_return_pct": -52.19,
+                "portfolio_cagr_pct": -2.43,
+                "daily_marked_drawdown_pct": -53.74,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 4,
+                "win_rate_pct": 0.0,
+                "profit_factor": 0.0,
+                "portfolio_return_pct": -6.47,
+                "portfolio_cagr_pct": -2.21,
+                "daily_marked_drawdown_pct": -7.12,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 22,
+                "win_rate_pct": 40.91,
+                "profit_factor": 1.658,
+                "portfolio_return_pct": 15.72,
+                "portfolio_cagr_pct": 7.16,
+                "daily_marked_drawdown_pct": -15.92,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-02-10"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 117,
+                  "win_rate_pct": 35.04,
+                  "profit_factor": 0.756,
+                  "portfolio_return_pct": -52.19,
+                  "portfolio_cagr_pct": -2.43,
+                  "daily_marked_drawdown_pct": -53.74,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 4,
+                  "win_rate_pct": 0.0,
+                  "profit_factor": 0.0,
+                  "portfolio_return_pct": -6.47,
+                  "portfolio_cagr_pct": -2.21,
+                  "daily_marked_drawdown_pct": -7.12,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 22,
+                  "win_rate_pct": 31.82,
+                  "profit_factor": 0.559,
+                  "portfolio_return_pct": -15.95,
+                  "portfolio_cagr_pct": -7.9,
+                  "daily_marked_drawdown_pct": -27.1,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-02-10"
+                }
+              },
+              "completed_trades": 143,
+              "trade_profit_factor": 0.707,
+              "portfolio_cagr_pct": -2.96,
+              "portfolio_max_drawdown_pct": -65.08
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 117,
+                  "win_rate_pct": 35.04,
+                  "profit_factor": 0.756,
+                  "portfolio_return_pct": -52.19,
+                  "portfolio_cagr_pct": -2.43,
+                  "daily_marked_drawdown_pct": -53.74,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 4,
+                  "win_rate_pct": 0.0,
+                  "profit_factor": 0.0,
+                  "portfolio_return_pct": -6.47,
+                  "portfolio_cagr_pct": -2.21,
+                  "daily_marked_drawdown_pct": -7.12,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 21,
+                  "win_rate_pct": 23.81,
+                  "profit_factor": 0.249,
+                  "portfolio_return_pct": -25.31,
+                  "portfolio_cagr_pct": -12.91,
+                  "daily_marked_drawdown_pct": -26.07,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-02-10"
+                }
+              },
+              "completed_trades": 142,
+              "trade_profit_factor": 0.657,
+              "portfolio_cagr_pct": -3.24,
+              "portfolio_max_drawdown_pct": -68.14
+            }
+          },
+          "joint_b65_a2.5": {
+            "candidate_signals": 135,
+            "holding_sessions": 7,
+            "completed_trades": 93,
+            "trade_profit_factor": 0.985,
+            "portfolio_cagr_pct": -0.66,
+            "portfolio_max_drawdown_pct": -47.38,
+            "period_audit": {
+              "train_1990_2020": {
+                "trades": 83,
+                "win_rate_pct": 34.94,
+                "profit_factor": 0.696,
+                "portfolio_return_pct": -42.12,
+                "portfolio_cagr_pct": -1.8,
+                "daily_marked_drawdown_pct": -44.24,
+                "period_start": "1990-12-19",
+                "period_end_exclusive": "2021-01-01"
+              },
+              "validation_2021_2023": {
+                "trades": 3,
+                "win_rate_pct": 0.0,
+                "profit_factor": 0.0,
+                "portfolio_return_pct": -3.67,
+                "portfolio_cagr_pct": -1.24,
+                "daily_marked_drawdown_pct": -5.52,
+                "period_start": "2021-01-01",
+                "period_end_exclusive": "2024-01-01"
+              },
+              "out_of_sample_2024_plus": {
+                "trades": 7,
+                "win_rate_pct": 85.71,
+                "profit_factor": 37.748,
+                "portfolio_return_pct": 53.01,
+                "portfolio_cagr_pct": 22.45,
+                "daily_marked_drawdown_pct": -9.09,
+                "period_start": "2024-01-01",
+                "period_end_exclusive": "2026-02-06"
+              }
+            },
+            "oos_excluding_top3": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 83,
+                  "win_rate_pct": 34.94,
+                  "profit_factor": 0.696,
+                  "portfolio_return_pct": -42.12,
+                  "portfolio_cagr_pct": -1.8,
+                  "daily_marked_drawdown_pct": -44.24,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 3,
+                  "win_rate_pct": 0.0,
+                  "profit_factor": 0.0,
+                  "portfolio_return_pct": -3.67,
+                  "portfolio_cagr_pct": -1.24,
+                  "daily_marked_drawdown_pct": -5.52,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 5,
+                  "win_rate_pct": 80.0,
+                  "profit_factor": 8.856,
+                  "portfolio_return_pct": 9.75,
+                  "portfolio_cagr_pct": 4.54,
+                  "daily_marked_drawdown_pct": -5.8,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-02-04"
+                }
+              },
+              "completed_trades": 91,
+              "trade_profit_factor": 0.747,
+              "portfolio_cagr_pct": -1.46,
+              "portfolio_max_drawdown_pct": -47.38
+            },
+            "oos_excluding_top5": {
+              "period_audit": {
+                "train_1990_2020": {
+                  "trades": 83,
+                  "win_rate_pct": 34.94,
+                  "profit_factor": 0.696,
+                  "portfolio_return_pct": -42.12,
+                  "portfolio_cagr_pct": -1.8,
+                  "daily_marked_drawdown_pct": -44.24,
+                  "period_start": "1990-12-19",
+                  "period_end_exclusive": "2021-01-01"
+                },
+                "validation_2021_2023": {
+                  "trades": 3,
+                  "win_rate_pct": 0.0,
+                  "profit_factor": 0.0,
+                  "portfolio_return_pct": -3.67,
+                  "portfolio_cagr_pct": -1.24,
+                  "daily_marked_drawdown_pct": -5.52,
+                  "period_start": "2021-01-01",
+                  "period_end_exclusive": "2024-01-01"
+                },
+                "out_of_sample_2024_plus": {
+                  "trades": 5,
+                  "win_rate_pct": 60.0,
+                  "profit_factor": 1.796,
+                  "portfolio_return_pct": 3.48,
+                  "portfolio_cagr_pct": 1.65,
+                  "daily_marked_drawdown_pct": -3.02,
+                  "period_start": "2024-01-01",
+                  "period_end_exclusive": "2026-02-04"
+                }
+              },
+              "completed_trades": 91,
+              "trade_profit_factor": 0.709,
+              "portfolio_cagr_pct": -1.55,
+              "portfolio_max_drawdown_pct": -47.38
+            }
+          }
+        }
+      },
       "combined_market_stock_retest_sensitivity": null,
       "multi_position_portfolio_audit": null,
       "boundary_crossing_trades_excluded_from_train_validation": 2
