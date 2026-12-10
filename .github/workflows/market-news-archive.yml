@@ -5,6 +5,9 @@ on:
     paths:
       - "scripts/archive_market_news.py"
       - "scripts/test_archive_market_news.py"
+      - "functions/api/market-movers.js"
+      - "functions/api/announcements.js"
+      - "functions/api/limitup.js"
       - ".github/workflows/market-news-archive.yml"
   schedule:
     - cron: "0 1,15 * * *"
