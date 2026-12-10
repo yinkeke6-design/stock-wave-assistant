@@ -996,6 +996,19 @@ def run(con,security_meta=None):
           and x.get("market_features",{}).get("breadth_ma60") is not None
           and x["market_features"]["breadth_ma60"]>=breadth]
         six_matrix[f"joint_b{int(breadth*100)}_a{activity}"]=compact_six_grid(chosen,7)
+    # Focused refinement around the activity-expansion signal. This is a
+    # predeclared threshold x holding-period grid, not an OOS-only optimizer.
+    activity_holding_refinement={}
+    for activity in (2.0,2.2,2.4,2.6,2.8,3.0,3.5):
+      chosen=[x for x in six_candidates if x.get("activity_ratio",0)>=activity]
+      for holding in (7,10,15):
+        activity_holding_refinement[f"activity_{activity}_holding{holding}"]=compact_six_grid(chosen,holding)
+    results["06_oversold_reversal"]["activity_holding_refinement"]={
+      "matrix_cells":len(activity_holding_refinement),"max_positions":3,
+      "one_way_cost_pct":0.30,"stop_loss_pct":8,
+      "thresholds":[2.0,2.2,2.4,2.6,2.8,3.0,3.5],
+      "holding_sessions":[7,10,15],
+      "results":activity_holding_refinement}
     results["06_oversold_reversal"]["multi_position_parameter_matrix"]={
       "matrix_cells":len(six_matrix),"max_positions":3,
       "one_way_cost_pct":0.30,"stop_loss_pct":8,
