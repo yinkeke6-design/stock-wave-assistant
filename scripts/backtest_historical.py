@@ -291,7 +291,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         while high55 and high55[0][0]<=pos-55: high55.popleft()
     return candidates
 
-def simulate_candidates(candidates):
+def simulate_candidates(candidates, one_way_cost=one_way_cost)
     candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
     trades=[]; next_available=date.min; open_positions=0; unresolved_position=None; delisted_proxy_count=0
     for s in candidates:
@@ -324,7 +324,7 @@ def simulate_candidates(candidates):
                         net=-1.0; daily_returns=[-1.0]; exit_price=0.0
                         reason="delisted before T+1 exit (write-off proxy)"
                     else:
-                        net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
+                        net=(exit_price*(1-one_way_cost))/(ep*(1+one_way_cost))-1
                         daily_returns=[]; previous_mark=ep
                         for day_no,day in enumerate(path):
                             day_date=date.fromisoformat(day["date"])
@@ -339,8 +339,8 @@ def simulate_candidates(candidates):
                         if not daily_returns: daily_returns=[net]
                         elif date.fromisoformat(path[-1]["date"])<exit_date:
                             daily_returns.append(exit_price/previous_mark-1)
-                        daily_returns[0]=(entry["close"]/(ep*(1+0.0015)))-1
-                        daily_returns[-1]=(1+daily_returns[-1])*(1-0.0015)-1
+                        daily_returns[0]=(entry["close"]/(ep*(1+one_way_cost)))-1
+                        daily_returns[-1]=(1+daily_returns[-1])*(1-one_way_cost)-1
                         reason="delisted last-observed-close proxy"
                     trades.append({"signal_date":sd.isoformat(),"entry_date":entry["date"],
                       "exit_date":exit_date.isoformat(),"code":s["code"],
@@ -367,7 +367,7 @@ def simulate_candidates(candidates):
                 exit_day=path[11]; exit_price=exit_day["open"]; reason="time exit after suspension/limit lock"
             else:
                 exit_day=path[10]; exit_price=exit_day["close"]; reason="10-exchange-session time exit"
-        net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
+        net=(exit_price*(1-one_way_cost))/(ep*(1+one_way_cost))-1
         daily_returns=[]; previous_mark=ep
         for day_no,day in enumerate(path):
             if day_no==0: mark=day["close"]
@@ -379,8 +379,8 @@ def simulate_candidates(candidates):
             previous_mark=mark
             if day["date"]==exit_day["date"]: break
         if daily_returns:
-            daily_returns[0]=(entry["close"]/(ep*(1+0.0015)))-1
-            daily_returns[-1]=(1+daily_returns[-1])*(1-0.0015)-1
+            daily_returns[0]=(entry["close"]/(ep*(1+one_way_cost)))-1
+            daily_returns[-1]=(1+daily_returns[-1])*(1-one_way_cost)-1
         trades.append({"signal_date":sd.isoformat(),"entry_date":entry["date"],
           "exit_date":exit_day["date"],"code":s["code"],
           "activity_ratio":round(float(s["activity_ratio"]),2),"breakout_pct":round(float(s["breakout_pct"]),2),
@@ -574,6 +574,17 @@ def run(con,security_meta=None):
         selected=[x for x in filtered_candidates if rule(x.get("market_features",{}))]
         selected_trades,selected_open,selected_unresolved,selected_delisted=simulate_candidates(list(selected))
         selected_analysis=analyze_trades(selected_trades)
+        # Re-run the same selected candidate stream at higher one-way transaction costs.
+        # This is a genuine candidate-level re-simulation, not a post-hoc haircut.
+        cost_sensitivity={}
+        for fee in (0.0015,0.0020,0.0030):
+          fee_trades,fee_open,fee_unresolved,fee_delisted=simulate_candidates(list(selected),one_way_cost=fee)
+          fee_analysis=analyze_trades(fee_trades)
+          cost_sensitivity[f"one_way_{fee*100:.2f}pct"]={
+            "metrics":fee_analysis["metrics"],
+            "open_positions_at_dataset_end":fee_open,
+            "unresolved_position":fee_unresolved,
+            "delisted_proxy_count":fee_delisted}
         oos_trades=[t for t in selected_trades if t["entry_date"]>="2024-01-01"]
         ranked=sorted(oos_trades,key=lambda t:t["net_return"],reverse=True)
         gross_positive=sum(t["net_return"] for t in oos_trades if t["net_return"]>0)
@@ -586,6 +597,7 @@ def run(con,security_meta=None):
         regime_audits[rule_name]={
           "candidate_signals":len(selected),"trade_count":len(selected_trades),
           "metrics":selected_analysis["metrics"],"by_entry_year":selected_analysis["by_entry_year"],
+          "transaction_cost_sensitivity":cost_sensitivity,
           "oos_concentration":{
             "oos_trades":len(oos_trades),
             "top3_share_of_net_sum_pct":round(100*sum(t["net_return"] for t in ranked[:3])/net_sum,2) if net_sum>0 else None,
