@@ -42,6 +42,15 @@ def fetch_json(url,timeout=30):
         raise RuntimeError("response has no recognized result arrays")
     return payload
 
+def announcement_sample_codes(limitup,movers):
+    advancer_codes=[str(x.get("code","")).strip() for x in movers.get("advancers",[]) if str(x.get("code","")).strip().isdigit()]
+    decliner_codes=[str(x.get("code","")).strip() for x in movers.get("decliners",[]) if str(x.get("code","")).strip().isdigit()]
+    up_codes=[str(x.get("code","")).strip() for x in limitup.get("items",[]) if str(x.get("code","")).strip().isdigit()]
+    down_codes=[str(x.get("code","")).strip() for x in limitup.get("downItems",[]) if str(x.get("code","")).strip().isdigit()]
+    if advancer_codes or decliner_codes:
+        return list(dict.fromkeys(advancer_codes[:20]+decliner_codes[:20]+up_codes[:5]+down_codes[:5]))[:50]
+    return list(dict.fromkeys(up_codes[:25]+down_codes[:25]))[:50]
+
 def capture(base_url,output_path,now=None,latest_path=None):
     now=now or dt.datetime.now(dt.timezone.utc)
     snapshot_id=now.strftime("%Y-%m-%dT%H-%MZ")
@@ -62,16 +71,7 @@ def capture(base_url,output_path,now=None,latest_path=None):
             print(f"[ERROR] {endpoint}: {exc}",flush=True)
     limitup=result["sources"].get("limitup",{}).get("payload") or {}
     movers=result["sources"].get("movers",{}).get("payload") or {}
-    advancer_codes=[str(x.get("code","")).strip() for x in movers.get("advancers",[]) if str(x.get("code","")).strip().isdigit()]
-    decliner_codes=[str(x.get("code","")).strip() for x in movers.get("decliners",[]) if str(x.get("code","")).strip().isdigit()]
-    up_codes=[str(x.get("code","")).strip() for x in limitup.get("items",[]) if str(x.get("code","")).strip().isdigit()]
-    down_codes=[str(x.get("code","")).strip() for x in limitup.get("downItems",[]) if str(x.get("code","")).strip().isdigit()]
-    # Reserve capacity for both winners and losers. If the broad mover API fails,
-    # fall back to a wider sample of limit-up and limit-down constituents.
-    if advancer_codes or decliner_codes:
-        codes=list(dict.fromkeys(advancer_codes[:20]+decliner_codes[:20]+up_codes[:5]+down_codes[:5]))[:50]
-    else:
-        codes=list(dict.fromkeys(up_codes[:25]+down_codes[:25]))[:50]
+    codes=announcement_sample_codes(limitup,movers)
     if codes:
         try:
             payload=fetch_json(base_url+"/api/themes?codes="+",".join(codes)+"&offset=0&limit=15")
