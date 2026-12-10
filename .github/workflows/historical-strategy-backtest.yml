@@ -6,6 +6,7 @@ on:
     paths:
       - "scripts/backtest_historical.py"
       - "scripts/research_strategy_variants.py"
+      - "scripts/validate_backtest_report.py"
       - ".github/workflows/historical-strategy-backtest.yml"
   workflow_dispatch:
     inputs:
