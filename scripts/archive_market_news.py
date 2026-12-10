@@ -17,8 +17,9 @@ ENDPOINTS={
 UA="LongXingTianXia-ResearchArchive/1.0 (+https://stock-wave-assistant.pages.dev/)"
 
 def payload_count(payload):
-    for key in ("items","themes"):
-        if isinstance(payload.get(key),list): return len(payload[key])
+    if isinstance(payload.get("items"),list) or isinstance(payload.get("downItems"),list):
+        return len(payload.get("items",[]))+len(payload.get("downItems",[]))
+    if isinstance(payload.get("themes"),list): return len(payload["themes"])
     return sum(len(payload.get(key,[])) for key in ("boards","stocks","institutions","departments")
                if isinstance(payload.get(key),list))
 
@@ -53,8 +54,10 @@ def capture(base_url,output_path,now=None,latest_path=None):
             result["sources"][endpoint]={"ok":False,"count":0,"error":str(exc),"payload":None}
             print(f"[ERROR] {endpoint}: {exc}",flush=True)
     limitup=result["sources"].get("limitup",{}).get("payload") or {}
-    codes=[str(x.get("code","")).strip() for x in limitup.get("items",[]) if str(x.get("code","")).strip().isdigit()]
-    codes=list(dict.fromkeys(codes))[:50]
+    up_codes=[str(x.get("code","")).strip() for x in limitup.get("items",[]) if str(x.get("code","")).strip().isdigit()]
+    down_codes=[str(x.get("code","")).strip() for x in limitup.get("downItems",[]) if str(x.get("code","")).strip().isdigit()]
+    # Reserve capacity for both winners and losers; avoid an up-limit-only announcement sample.
+    codes=list(dict.fromkeys(up_codes[:25]+down_codes[:25]))[:50]
     if codes:
         try:
             payload=fetch_json(base_url+"/api/themes?codes="+",".join(codes)+"&offset=0&limit=15")
