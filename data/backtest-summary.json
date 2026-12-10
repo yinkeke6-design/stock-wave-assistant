@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "generated_at_utc": "2026-12-10T12:08:34.118281+00:00",
+  "generated_at_utc": "2026-12-10T12:17:22.448457+00:00",
   "dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
@@ -854,6 +854,7 @@
       "stop_loss_sensitivity_breadth_ma60_55pct": null,
       "joint_cost_stop_sensitivity_breadth_ma60_55pct": null,
       "breadth_threshold_sensitivity": null,
+      "participation_confirmation_sensitivity": null,
       "boundary_crossing_trades_excluded_from_train_validation": 1
     },
     "02_trend_breakout": {
@@ -1597,6 +1598,7 @@
       "stop_loss_sensitivity_breadth_ma60_55pct": null,
       "joint_cost_stop_sensitivity_breadth_ma60_55pct": null,
       "breadth_threshold_sensitivity": null,
+      "participation_confirmation_sensitivity": null,
       "boundary_crossing_trades_excluded_from_train_validation": 2
     },
     "03_pullback_reclaim": {
@@ -2340,6 +2342,7 @@
       "stop_loss_sensitivity_breadth_ma60_55pct": null,
       "joint_cost_stop_sensitivity_breadth_ma60_55pct": null,
       "breadth_threshold_sensitivity": null,
+      "participation_confirmation_sensitivity": null,
       "boundary_crossing_trades_excluded_from_train_validation": 2
     },
     "04_breadth_filtered_box": {
@@ -3083,6 +3086,7 @@
       "stop_loss_sensitivity_breadth_ma60_55pct": null,
       "joint_cost_stop_sensitivity_breadth_ma60_55pct": null,
       "breadth_threshold_sensitivity": null,
+      "participation_confirmation_sensitivity": null,
       "boundary_crossing_trades_excluded_from_train_validation": 0
     },
     "05_breakout_retest": {
@@ -5770,6 +5774,7 @@
       "stop_loss_sensitivity_breadth_ma60_55pct": null,
       "joint_cost_stop_sensitivity_breadth_ma60_55pct": null,
       "breadth_threshold_sensitivity": null,
+      "participation_confirmation_sensitivity": null,
       "boundary_crossing_trades_excluded_from_train_validation": 1
     },
     "05_filtered_retest": {
@@ -13905,6 +13910,304 @@
           "delisted_proxy_count": 1
         }
       },
+      "participation_confirmation_sensitivity": {
+        "breadth55_and_advancers5d50": {
+          "candidate_signals": 615,
+          "trade_count": 149,
+          "metrics": {
+            "train_1990_2020": {
+              "trades": 119,
+              "win_rate": 49.58,
+              "profit_factor": 1.725,
+              "net_return_pct": 459.69,
+              "simple_return_sum_pct": 218.73,
+              "annualized_return_pct": 6.1,
+              "max_drawdown_pct": -40.42,
+              "max_closed_trade_drawdown_pct": -37.39,
+              "avg_return_pct": 1.838,
+              "first_entry": "1991-06-17",
+              "last_exit": "2020-07-20"
+            },
+            "validation_2021_2023": {
+              "trades": 17,
+              "win_rate": 58.82,
+              "profit_factor": 1.663,
+              "net_return_pct": 20.55,
+              "simple_return_sum_pct": 21.81,
+              "annualized_return_pct": 7.35,
+              "max_drawdown_pct": -18.85,
+              "max_closed_trade_drawdown_pct": -14.01,
+              "avg_return_pct": 1.283,
+              "first_entry": "2021-04-12",
+              "last_exit": "2023-11-30"
+            },
+            "out_of_sample_2024_plus": {
+              "trades": 13,
+              "win_rate": 61.54,
+              "profit_factor": 2.724,
+              "net_return_pct": 27.2,
+              "simple_return_sum_pct": 25.68,
+              "annualized_return_pct": 10.17,
+              "max_drawdown_pct": -14.54,
+              "max_closed_trade_drawdown_pct": -7.0,
+              "avg_return_pct": 1.975,
+              "first_entry": "2024-03-25",
+              "last_exit": "2026-09-18"
+            },
+            "all": {
+              "trades": 149,
+              "win_rate": 51.68,
+              "profit_factor": 1.762,
+              "net_return_pct": 758.22,
+              "simple_return_sum_pct": 266.21,
+              "annualized_return_pct": 6.29,
+              "max_drawdown_pct": -40.42,
+              "max_closed_trade_drawdown_pct": -37.39,
+              "avg_return_pct": 1.787,
+              "first_entry": "1991-06-17",
+              "last_exit": "2026-09-18"
+            }
+          },
+          "oos_excluding_top3_re_simulated": {
+            "trades": 11,
+            "win_rate": 54.55,
+            "profit_factor": 1.639,
+            "net_return_pct": 8.93,
+            "simple_return_sum_pct": 9.52,
+            "annualized_return_pct": 3.69,
+            "max_drawdown_pct": -19.26,
+            "max_closed_trade_drawdown_pct": -9.08,
+            "avg_return_pct": 0.866,
+            "first_entry": "2024-05-10",
+            "last_exit": "2026-09-18"
+          },
+          "open_positions_at_dataset_end": 0,
+          "unresolved_position": null,
+          "delisted_proxy_count": 1
+        },
+        "breadth55_and_advancers5d55": {
+          "candidate_signals": 553,
+          "trade_count": 142,
+          "metrics": {
+            "train_1990_2020": {
+              "trades": 113,
+              "win_rate": 48.67,
+              "profit_factor": 1.774,
+              "net_return_pct": 482.08,
+              "simple_return_sum_pct": 223.68,
+              "annualized_return_pct": 6.24,
+              "max_drawdown_pct": -44.46,
+              "max_closed_trade_drawdown_pct": -41.64,
+              "avg_return_pct": 1.979,
+              "first_entry": "1991-06-17",
+              "last_exit": "2020-07-20"
+            },
+            "validation_2021_2023": {
+              "trades": 16,
+              "win_rate": 62.5,
+              "profit_factor": 1.696,
+              "net_return_pct": 21.25,
+              "simple_return_sum_pct": 22.38,
+              "annualized_return_pct": 7.59,
+              "max_drawdown_pct": -18.85,
+              "max_closed_trade_drawdown_pct": -14.01,
+              "avg_return_pct": 1.399,
+              "first_entry": "2021-04-12",
+              "last_exit": "2023-11-30"
+            },
+            "out_of_sample_2024_plus": {
+              "trades": 13,
+              "win_rate": 61.54,
+              "profit_factor": 3.084,
+              "net_return_pct": 33.83,
+              "simple_return_sum_pct": 31.03,
+              "annualized_return_pct": 12.45,
+              "max_drawdown_pct": -14.54,
+              "max_closed_trade_drawdown_pct": -7.0,
+              "avg_return_pct": 2.387,
+              "first_entry": "2024-03-25",
+              "last_exit": "2026-09-18"
+            },
+            "all": {
+              "trades": 142,
+              "win_rate": 51.41,
+              "profit_factor": 1.825,
+              "net_return_pct": 844.55,
+              "simple_return_sum_pct": 277.08,
+              "annualized_return_pct": 6.58,
+              "max_drawdown_pct": -44.46,
+              "max_closed_trade_drawdown_pct": -41.64,
+              "avg_return_pct": 1.951,
+              "first_entry": "1991-06-17",
+              "last_exit": "2026-09-18"
+            }
+          },
+          "oos_excluding_top3_re_simulated": {
+            "trades": 10,
+            "win_rate": 50.0,
+            "profit_factor": 1.455,
+            "net_return_pct": 5.86,
+            "simple_return_sum_pct": 6.57,
+            "annualized_return_pct": 2.44,
+            "max_drawdown_pct": -16.5,
+            "max_closed_trade_drawdown_pct": -8.67,
+            "avg_return_pct": 0.657,
+            "first_entry": "2024-05-10",
+            "last_exit": "2026-09-18"
+          },
+          "open_positions_at_dataset_end": 0,
+          "unresolved_position": null,
+          "delisted_proxy_count": 1
+        },
+        "breadth55_and_advancers5d60": {
+          "candidate_signals": 479,
+          "trade_count": 127,
+          "metrics": {
+            "train_1990_2020": {
+              "trades": 104,
+              "win_rate": 47.12,
+              "profit_factor": 1.767,
+              "net_return_pct": 391.27,
+              "simple_return_sum_pct": 203.95,
+              "annualized_return_pct": 5.64,
+              "max_drawdown_pct": -36.34,
+              "max_closed_trade_drawdown_pct": -32.36,
+              "avg_return_pct": 1.961,
+              "first_entry": "1991-06-17",
+              "last_exit": "2020-06-24"
+            },
+            "validation_2021_2023": {
+              "trades": 13,
+              "win_rate": 53.85,
+              "profit_factor": 1.359,
+              "net_return_pct": 7.57,
+              "simple_return_sum_pct": 9.33,
+              "annualized_return_pct": 2.97,
+              "max_drawdown_pct": -16.02,
+              "max_closed_trade_drawdown_pct": -9.96,
+              "avg_return_pct": 0.717,
+              "first_entry": "2021-06-01",
+              "last_exit": "2023-11-30"
+            },
+            "out_of_sample_2024_plus": {
+              "trades": 10,
+              "win_rate": 40.0,
+              "profit_factor": 0.982,
+              "net_return_pct": -1.8,
+              "simple_return_sum_pct": -0.41,
+              "annualized_return_pct": -0.73,
+              "max_drawdown_pct": -17.72,
+              "max_closed_trade_drawdown_pct": -11.94,
+              "avg_return_pct": -0.041,
+              "first_entry": "2024-03-25",
+              "last_exit": "2026-09-18"
+            },
+            "all": {
+              "trades": 127,
+              "win_rate": 47.24,
+              "profit_factor": 1.677,
+              "net_return_pct": 418.98,
+              "simple_return_sum_pct": 212.87,
+              "annualized_return_pct": 4.78,
+              "max_drawdown_pct": -36.34,
+              "max_closed_trade_drawdown_pct": -32.36,
+              "avg_return_pct": 1.676,
+              "first_entry": "1991-06-17",
+              "last_exit": "2026-09-18"
+            }
+          },
+          "oos_excluding_top3_re_simulated": {
+            "trades": 8,
+            "win_rate": 25.0,
+            "profit_factor": 0.36,
+            "net_return_pct": -13.99,
+            "simple_return_sum_pct": -14.16,
+            "annualized_return_pct": -6.19,
+            "max_drawdown_pct": -18.88,
+            "max_closed_trade_drawdown_pct": -13.99,
+            "avg_return_pct": -1.77,
+            "first_entry": "2024-05-10",
+            "last_exit": "2026-09-18"
+          },
+          "open_positions_at_dataset_end": 0,
+          "unresolved_position": null,
+          "delisted_proxy_count": 1
+        },
+        "breadth20_55_and_breadth60_55": {
+          "candidate_signals": 701,
+          "trade_count": 153,
+          "metrics": {
+            "train_1990_2020": {
+              "trades": 125,
+              "win_rate": 47.2,
+              "profit_factor": 1.606,
+              "net_return_pct": 339.92,
+              "simple_return_sum_pct": 195.43,
+              "annualized_return_pct": 5.21,
+              "max_drawdown_pct": -49.1,
+              "max_closed_trade_drawdown_pct": -47.68,
+              "avg_return_pct": 1.563,
+              "first_entry": "1991-06-17",
+              "last_exit": "2020-08-21"
+            },
+            "validation_2021_2023": {
+              "trades": 16,
+              "win_rate": 56.25,
+              "profit_factor": 1.053,
+              "net_return_pct": -0.2,
+              "simple_return_sum_pct": 1.74,
+              "annualized_return_pct": -0.08,
+              "max_drawdown_pct": -16.09,
+              "max_closed_trade_drawdown_pct": -14.01,
+              "avg_return_pct": 0.109,
+              "first_entry": "2021-04-12",
+              "last_exit": "2023-11-30"
+            },
+            "out_of_sample_2024_plus": {
+              "trades": 12,
+              "win_rate": 66.67,
+              "profit_factor": 4.06,
+              "net_return_pct": 43.72,
+              "simple_return_sum_pct": 39.47,
+              "annualized_return_pct": 15.73,
+              "max_drawdown_pct": -19.26,
+              "max_closed_trade_drawdown_pct": -9.08,
+              "avg_return_pct": 3.289,
+              "first_entry": "2024-03-25",
+              "last_exit": "2026-09-18"
+            },
+            "all": {
+              "trades": 153,
+              "win_rate": 49.67,
+              "profit_factor": 1.642,
+              "net_return_pct": 530.97,
+              "simple_return_sum_pct": 236.64,
+              "annualized_return_pct": 5.36,
+              "max_drawdown_pct": -49.1,
+              "max_closed_trade_drawdown_pct": -47.68,
+              "avg_return_pct": 1.547,
+              "first_entry": "1991-06-17",
+              "last_exit": "2026-09-18"
+            }
+          },
+          "oos_excluding_top3_re_simulated": {
+            "trades": 10,
+            "win_rate": 60.0,
+            "profit_factor": 1.892,
+            "net_return_pct": 11.14,
+            "simple_return_sum_pct": 11.51,
+            "annualized_return_pct": 4.58,
+            "max_drawdown_pct": -19.26,
+            "max_closed_trade_drawdown_pct": -9.08,
+            "avg_return_pct": 1.151,
+            "first_entry": "2024-05-10",
+            "last_exit": "2026-09-18"
+          },
+          "open_positions_at_dataset_end": 0,
+          "unresolved_position": null,
+          "delisted_proxy_count": 1
+        }
+      },
       "boundary_crossing_trades_excluded_from_train_validation": 1
     },
     "06_oversold_reversal": {
@@ -14635,6 +14938,7 @@
       "stop_loss_sensitivity_breadth_ma60_55pct": null,
       "joint_cost_stop_sensitivity_breadth_ma60_55pct": null,
       "breadth_threshold_sensitivity": null,
+      "participation_confirmation_sensitivity": null,
       "boundary_crossing_trades_excluded_from_train_validation": 2
     }
   },
