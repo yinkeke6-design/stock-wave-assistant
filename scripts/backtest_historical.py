@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Point-in-time adjusted A-share box-breakout backtest over the preserved BaoStock artifact.
 
+Filtered strategy streams are independently simulated alongside their parent strategy.
+
 Daily OHLC is multiplied by the latest BaoStock backAdjustFactor whose event date
 is <= the bar date (ASOF join). Activity expansion uses traded amount, not raw
 share volume, to avoid share-count jumps around splits/bonus issues.
