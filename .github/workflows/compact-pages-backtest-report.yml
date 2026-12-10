@@ -1,0 +1,66 @@
+name: Compact Pages backtest report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "strategy.html"
+      - ".github/workflows/compact-pages-backtest-report.yml"
+  workflow_run:
+    workflows: ["Historical strategy backtest"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compact-pages-backtest-report
+  cancel-in-progress: false
+
+jobs:
+  compact:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Compact the public report while preserving research metrics
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("data/backtest-summary.json")
+          if not p.exists():
+              raise SystemExit("No published backtest summary to compact.")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          required = ["dataset", "strategy", "strategy_definitions", "metrics", "strategy_results",
+                      "unresolved_positions_by_strategy", "by_entry_year", "exit_reason_counts", "limitations"]
+          missing = [k for k in required if k not in data]
+          if missing:
+              raise SystemExit("Refusing to compact; required report sections missing: " + ", ".join(missing))
+          removed = []
+          for key in ["strategy_trade_details", "trade_details", "trade_sample", "longest_holds"]:
+              if key in data:
+                  data.pop(key)
+                  removed.append(key)
+          p.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\\n", encoding="utf-8")
+          size = p.stat().st_size
+          print(f"Removed bulky detail arrays: {removed}; compact report size: {size:,} bytes")
+          if size >= 20 * 1024 * 1024:
+              raise SystemExit("Compacted report is still too large for safe Pages deployment.")
+          PY
+      - name: Publish compact report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/backtest-summary.json
+          if git diff --cached --quiet; then
+            echo "Report is already compact."
+            exit 0
+          fi
+          git commit -m "Compact public backtest report for Pages deployment"
+          git push origin HEAD:main
