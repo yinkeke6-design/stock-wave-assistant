@@ -1,9 +1,23 @@
 import datetime as dt,gzip,json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from scripts.archive_market_news import capture,fetch_json,payload_count
+from scripts.archive_market_news import capture,fetch_json,payload_count,announcement_sample_codes
 
 class ArchiveTests(unittest.TestCase):
+    def test_announcement_sample_balances_movers_and_falls_back_to_limit_pools(self):
+        limitup={"items":[{"code":f"600{i:03d}"} for i in range(30)],
+                 "downItems":[{"code":f"000{i:03d}"} for i in range(30)]}
+        movers={"advancers":[{"code":f"601{i:03d}"} for i in range(25)],
+                "decliners":[{"code":f"002{i:03d}"} for i in range(25)]}
+        selected=announcement_sample_codes(limitup,movers)
+        self.assertEqual(len(selected),50)
+        self.assertEqual(selected[:20],[f"601{i:03d}" for i in range(20)])
+        self.assertEqual(selected[20:40],[f"002{i:03d}" for i in range(20)])
+        fallback=announcement_sample_codes(limitup,{})
+        self.assertEqual(len(fallback),50)
+        self.assertEqual(fallback[:25],[f"600{i:03d}" for i in range(25)])
+        self.assertEqual(fallback[25:],[f"000{i:03d}" for i in range(25)])
+
     def test_fetch_json_accepts_market_mover_arrays(self):
         class FakeResponse:
             status=200
