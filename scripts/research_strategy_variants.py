@@ -92,9 +92,11 @@ def main():
     source = json.loads(Path(args.input).read_text(encoding="utf-8"))
     details = source["strategy_trade_details"]
     t05 = details["05_breakout_retest"]
+    t05f = details["05_filtered_retest"]
     t06 = details["06_oversold_reversal"]
     periods = ("train_1990_2020", "validation_2021_2023", "oos_2024_plus")
     p05 = {p: [t for t in t05 if period(t) == p] for p in periods}
+    p05f = {p: [t for t in t05f if period(t) == p] for p in periods}
     p06 = {p: [t for t in t06 if period(t) == p] for p in periods}
 
     # Fixed diagnostic hypotheses; no parameter search is performed here.
@@ -116,6 +118,10 @@ def main():
             "drawdown": "Sequential closed-trade compounded equity drawdown, not portfolio-level simultaneous-position drawdown.",
         },
         "05_original": {p: metrics(xs) for p, xs in p05.items()},
+        "05_filtered_retest_independent": {p: metrics(xs) for p, xs in p05f.items()},
+        "05_filtered_retest_by_entry_year": {},
+        "05_filtered_retest_oos_concentration": {},
+        "05_filtered_retest_delisting_writeoff_stress": {},
         "05_candidate": {p: metrics(xs) for p, xs in selected05.items()},
         "05_candidate_by_entry_year": {},
         "05_candidate_7_session_close_mark_exit": {},
@@ -133,6 +139,24 @@ def main():
             "OOS data ends on the last available backtest dataset date; sample counts are small and regime-dependent.",
             "No result in this report is approved for live trading.",
         ],
+    }
+
+    for year in sorted({t["entry_date"][:4] for t in t05f if period(t) in ("validation_2021_2023", "oos_2024_plus")}):
+        xs = [t for t in t05f if t["entry_date"].startswith(year)]
+        results["05_filtered_retest_by_entry_year"][year] = metrics(xs)
+
+    oos05f = sorted(p05f["oos_2024_plus"], key=lambda t: float(t["net_return"]), reverse=True)
+    total_net05f = sum(float(t["net_return"]) for t in oos05f)
+    results["05_filtered_retest_oos_concentration"] = {
+        "top_3_share_of_simple_net_return_pct": round(sum(float(t["net_return"]) for t in oos05f[:3]) / total_net05f * 100, 2) if total_net05f else None,
+        "excluding_top_3": metrics(oos05f[3:]),
+        "excluding_top_5": metrics(oos05f[5:]),
+    }
+    stressed05f = [dict(t, net_return=-1.0) if t.get("delisted_proxy") else t for t in p05f["oos_2024_plus"]]
+    results["05_filtered_retest_delisting_writeoff_stress"] = {
+        "delisted_proxy_trades": sum(1 for t in p05f["oos_2024_plus"] if t.get("delisted_proxy")),
+        "base_oos": metrics(p05f["oos_2024_plus"]),
+        "one_hundred_percent_writeoff_sensitivity": metrics(stressed05f),
     }
 
     for year in sorted({t["entry_date"][:4] for t in t05 if period(t) in ("validation_2021_2023", "oos_2024_plus")}):
@@ -178,6 +202,9 @@ def main():
     print(json.dumps({
         "output": str(output),
         "05_candidate_oos": results["05_candidate"]["oos_2024_plus"],
+        "05_filtered_retest_independent_oos": results["05_filtered_retest_independent"]["oos_2024_plus"],
+        "05_filtered_retest_concentration": results["05_filtered_retest_oos_concentration"],
+        "05_filtered_retest_writeoff_stress": results["05_filtered_retest_delisting_writeoff_stress"],
         "05_candidate_7_session_oos": results["05_candidate_7_session_close_mark_exit"]["oos_2024_plus"],
         "06_candidate_oos": results["06_candidate_activity_gt_2_5"]["oos_2024_plus"],
     }, ensure_ascii=False, indent=2))
