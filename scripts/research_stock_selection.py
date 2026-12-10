@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Stock selection inside point-in-time industry turn/leadership signals."""
+import argparse, json
+from pathlib import Path
+import duckdb
+
+def stat(xs):
+    xs=sorted(float(x) for x in xs if x is not None)
+    if not xs:return {"n":0,"mean_net_pct":None,"median_net_pct":None,"win_pct":None}
+    n=len(xs)
+    return {"n":n,"mean_net_pct":round(sum(xs)/n*100,3),
+      "median_net_pct":round((xs[(n-1)//2]+xs[n//2])/2*100,3),
+      "win_pct":round(sum(x>0 for x in xs)/n*100,2)}
+
+def main(a):
+    q=lambda x:str(x).replace("'","''")
+    db=duckdb.connect()
+    db.execute("SET threads=2")
+    db.execute("SET memory_limit='6GB'")
+    db.execute("SET temp_directory='/tmp/duckdb-stock-picks'")
+    db.execute(f"""CREATE VIEW raw AS SELECT CAST(date AS DATE) d,code,
+      TRY_CAST(open AS DOUBLE) op,TRY_CAST(high AS DOUBLE) hi,
+      TRY_CAST(low AS DOUBLE) lo,TRY_CAST(close AS DOUBLE) cl,
+      TRY_CAST(amount AS DOUBLE) amount,CAST(isST AS VARCHAR) st,
+      CAST(tradestatus AS VARCHAR) ts
+      FROM read_csv('{q(a.daily)}',header=true,all_varchar=true)""")
+    db.execute(f"""CREATE VIEW fac AS SELECT code,CAST(dividOperateDate AS DATE) fd,
+      TRY_CAST(backAdjustFactor AS DOUBLE) f FROM read_csv('{q(a.factors)}',
+      header=true,all_varchar=true) WHERE TRY_CAST(backAdjustFactor AS DOUBLE)>0""")
+    db.execute("""CREATE VIEW b AS SELECT r.d,r.code,r.op*COALESCE(f.f,1) op,
+      r.cl*COALESCE(f.f,1) cl,r.amount
+      FROM raw r ASOF LEFT JOIN fac f ON r.code=f.code AND r.d>=f.fd
+      WHERE r.cl>0 AND r.op>0 AND r.amount>0 AND r.ts='1'
+      AND LOWER(COALESCE(r.st,'')) NOT IN ('1','true')""")
+    db.execute(f"""CREATE VIEW m0 AS SELECT CAST(snapshot_date AS DATE) snap,code,industry
+      FROM read_csv('{q(a.industry_glob)}',header=true,all_varchar=true,union_by_name=true)
+      WHERE industryClassification='证监会行业分类' AND industry IS NOT NULL
+      AND trim(industry)<>'' AND TRY_CAST(updateDate AS DATE)<=TRY_CAST(snapshot_date AS DATE)""")
+    db.execute("""CREATE VIEW m AS SELECT *,LEAD(snap) OVER(PARTITION BY code ORDER BY snap) ns FROM m0""")
+    db.execute("""CREATE VIEW s0 AS SELECT *,cl/LAG(cl,5) OVER(PARTITION BY code ORDER BY d)-1 r5,
+      cl/LAG(cl,20) OVER(PARTITION BY code ORDER BY d)-1 r20,
+      amount/NULLIF(AVG(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),0) ar,
+      LEAD(d,5) OVER(PARTITION BY code ORDER BY d) d5
+      FROM b""")
+    db.execute("""CREATE VIEW s AS SELECT x.*,m.industry FROM s0 x JOIN m
+      ON x.code=m.code AND x.d>m.snap AND (m.ns IS NULL OR x.d<=m.ns)
+      WHERE r5 IS NOT NULL AND r20 IS NOT NULL AND ar IS NOT NULL""")
+    # Rebuild industry signals only from information available at the signal close.
+    db.execute("""CREATE VIEW iday AS SELECT d,industry,COUNT(*) n,AVG(cl/LAG(cl) OVER(PARTITION BY code ORDER BY d)-1) dummy
+      FROM s GROUP BY d,industry""".replace(",AVG(cl/LAG(cl) OVER(PARTITION BY code ORDER BY d)-1) dummy",""))
+    db.execute("""CREATE VIEW ir AS SELECT d,industry,n,
+      AVG(r5) sr5,AVG(r20) sr20,
+      AVG(CASE WHEN r5>0 THEN 1.0 ELSE 0.0 END) breadth
+      FROM s GROUP BY d,industry HAVING COUNT(*)>=20""")
+    db.execute("""CREATE VIEW market AS SELECT d,AVG(r5) mr5,AVG(r20) mr20,
+      AVG(CASE WHEN r20>0 THEN 1.0 ELSE 0.0 END) mb FROM s GROUP BY d""")
+    db.execute("""CREATE VIEW signals AS WITH z AS (SELECT i.*,m.mr5,m.mr20,m.mb,
+      LAG(i.sr5-m.mr5) OVER(PARTITION BY i.industry ORDER BY i.d) p5
+      FROM ir i JOIN market m USING(d)),
+      t AS (SELECT *,CASE WHEN sr20-mr20>=.03 AND sr5-mr5>0 AND breadth>=.55 THEN 'leader'
+      WHEN sr5-mr5>=.02 AND sr20-mr20<=0 AND breadth>=.55 THEN 'early_turn' END typ
+      FROM z),
+      c AS (SELECT *,LAG(typ) OVER(PARTITION BY industry ORDER BY d) prev FROM t)
+      SELECT d,industry,typ,CASE WHEN mb>=.55 AND mr20>0 THEN 'risk_on'
+      WHEN mb<.45 OR mr20<0 THEN 'risk_off' ELSE 'mixed' END regime
+      FROM c WHERE typ IS NOT NULL AND typ IS DISTINCT FROM prev""")
+    # Each signal's constituents are ranked cross-sectionally using only signal-day data.
+    db.execute("""CREATE VIEW picks AS WITH x AS (SELECT s.*,g.typ,g.regime,
+      PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.r20) p20,
+      PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.r5) p5,
+      PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.ar) pa,
+      LEAD(s.op,1) OVER(PARTITION BY s.code ORDER BY s.d) entry,
+      LEAD(s.cl,1) OVER(PARTITION BY s.code ORDER BY s.d) c1,
+      LEAD(s.cl,3) OVER(PARTITION BY s.code ORDER BY s.d) c3,
+      LEAD(s.cl,5) OVER(PARTITION BY s.code ORDER BY s.d) c5
+      FROM s JOIN signals g ON s.d=g.d AND s.industry=g.industry)
+      SELECT *,CASE WHEN p20>=.8 AND p5>=.6 THEN 'leader'
+        WHEN p20>=.4 AND p20<.8 THEN 'follower'
+        ELSE 'laggard' END bucket,
+      CASE WHEN entry>0 THEN c1/entry-1-.003 END net1,
+      CASE WHEN entry>0 THEN c3/entry-1-.003 END net3,
+      CASE WHEN entry>0 THEN c5/entry-1-.003 END net5
+      FROM x WHERE entry>0""")
+    rows=db.execute("SELECT typ,regime,bucket,d,net1,net3,net5,ar,p20,p5,pa FROM picks").fetchall()
+    cols=["signal_type","regime","bucket","date","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
+    data=[dict(zip(cols,r)) for r in rows]
+    out={}
+    for typ in ("leader","early_turn"):
+      out[typ]={}
+      for bucket in ("leader","follower","laggard"):
+        sub=[x for x in data if x["signal_type"]==typ and x["bucket"]==bucket]
+        out[typ][bucket]={"net_1d":stat([x["net1"] for x in sub]),
+          "net_3d":stat([x["net3"] for x in sub]),"net_5d":stat([x["net5"] for x in sub])}
+    regimes={}
+    for reg in ("risk_on","mixed","risk_off"):
+      for bucket in ("leader","follower","laggard"):
+        sub=[x for x in data if x["regime"]==reg and x["bucket"]==bucket]
+        regimes[reg+"_"+bucket]={"net_5d":stat([x["net5"] for x in sub])}
+    periods={}
+    for name,lo,hi in [("train_2007_2020","2007-01-01","2021-01-01"),
+      ("validation_2021_2023","2021-01-01","2024-01-01"),("oos_2024_plus","2024-01-01","9999-12-31")]:
+      for typ in ("leader","early_turn"):
+       for bucket in ("leader","follower","laggard"):
+        sub=[x for x in data if lo<=str(x["date"])<hi and x["signal_type"]==typ and x["bucket"]==bucket]
+        periods[name+"_"+typ+"_"+bucket]={"net_5d":stat([x["net5"] for x in sub])}
+    report={"schema_version":1,"title":"行业信号内个股领涨/跟随/滞后分层测试",
+      "method":"行业信号收盘后，按当日个股5/20日收益率与成交额相对过去20日均值排名；次日开盘入场，次日/3日/5日收盘退出；每笔往返成本统一扣0.30%。",
+      "warning":"研究筛选而非实盘策略。开盘成交按可成交假设近似；未建模涨跌停无法成交、滑点分布、停牌退市完整性和组合重叠。",
+      "universe":{"rows":len(data),"signal_industry_pairs":db.execute("SELECT COUNT(*) FROM signals").fetchone()[0]},
+      "selection":out,"market_regimes":regimes,"periods":periods}
+    Path(a.output).parent.mkdir(parents=True,exist_ok=True)
+    Path(a.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps({"universe":report["universe"],"selection":out,"oos":{k:v for k,v in periods.items() if k.startswith("oos_")}},ensure_ascii=False))
+if __name__=="__main__":
+ p=argparse.ArgumentParser();p.add_argument("--daily",required=True);p.add_argument("--factors",required=True);p.add_argument("--industry-glob",required=True);p.add_argument("--output",default="research-output/stock-selection.json");main(p.parse_args())
