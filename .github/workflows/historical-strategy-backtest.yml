@@ -1,5 +1,6 @@
 name: Historical strategy backtest
 # Re-run on workflow changes while validating the corrected backtest logic.
+# Research audit: improving market-breadth gates are included in the full historical run.
 on:
   push:
     branches: [main]
