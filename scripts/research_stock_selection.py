@@ -87,8 +87,8 @@ def main(a):
       CASE WHEN entry>0 THEN c3/entry-1-.003 END net3,
       CASE WHEN entry>0 THEN c5/entry-1-.003 END net5
       FROM x WHERE entry>0""")
-    rows=db.execute("SELECT typ,regime,bucket,amount_bucket,d,net1,net3,net5,ar,p20,p5,pa FROM picks").fetchall()
-    cols=["signal_type","regime","bucket","amount_bucket","date","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
+    rows=db.execute("SELECT typ,regime,bucket,amount_bucket,d,code,net1,net3,net5,ar,p20,p5,pa FROM picks").fetchall()
+    cols=["signal_type","regime","bucket","amount_bucket","date","code","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
     data=[dict(zip(cols,r)) for r in rows]
     # Same-date equal-weight benchmark from the same eligible stock universe.
     bench_rows=db.execute("""WITH u AS (SELECT DISTINCT d,code,op,cl FROM s),
@@ -100,6 +100,12 @@ def main(a):
     benchmark={str(d):float(v) for d,v in bench_rows if v is not None}
     for x in data:
       x["net5_excess"] = (x["net5"]-benchmark[str(x["date"])]) if x["net5"] is not None and str(x["date"]) in benchmark else None
+    unique={}
+    for x in data:
+      key=(x["signal_type"],str(x["date"]),x["code"])
+      score=(float(x["rank20"] or -1),float(x["rank_amount"] or -1),float(x["rank5"] or -1))
+      if key not in unique or score>unique[key][0]: unique[key]=(score,x)
+    dedup_data=[v[1] for v in unique.values()]
     out={}
     for typ in ("leader","early_turn"):
       out[typ]={}
@@ -125,6 +131,17 @@ def main(a):
         sub=[x for x in data if lo<=str(x["date"])<hi and x["signal_type"]=="early_turn" and x["bucket"]=="follower" and x["amount_bucket"]==ab]
         amount_periods[name+"_"+ab]={"net_5d":stat([x["net5"] for x in sub]),
           "net_5d_excess_vs_same_day_market":stat([x["net5_excess"] for x in sub])}
+    dedup_amount_periods={}
+    for name,lo,hi in [("validation_2021_2023","2021-01-01","2024-01-01"),("oos_2024_plus","2024-01-01","9999-12-31")]:
+      for ab in ("amount_low","amount_mid","amount_high"):
+        sub=[x for x in dedup_data if lo<=str(x["date"])<hi and x["signal_type"]=="early_turn" and x["bucket"]=="follower" and x["amount_bucket"]==ab]
+        dedup_amount_periods[name+"_"+ab]={"net_5d":stat([x["net5"] for x in sub]),"net_5d_excess_vs_same_day_market":stat([x["net5_excess"] for x in sub])}
+    dedup_amount_years={}
+    for year in range(2021,2027):
+      lo=str(year)+"-01-01"; hi=str(year+1)+"-01-01"
+      for ab in ("amount_low","amount_mid","amount_high"):
+        sub=[x for x in dedup_data if lo<=str(x["date"])<hi and x["signal_type"]=="early_turn" and x["bucket"]=="follower" and x["amount_bucket"]==ab]
+        dedup_amount_years[str(year)+"_"+ab]={"net_5d":stat([x["net5"] for x in sub]),"net_5d_excess_vs_same_day_market":stat([x["net5_excess"] for x in sub])}
     periods={}
     for name,lo,hi in [("train_2007_2020","2007-01-01","2021-01-01"),
       ("validation_2021_2023","2021-01-01","2024-01-01"),("oos_2024_plus","2024-01-01","9999-12-31")]:
@@ -136,10 +153,13 @@ def main(a):
     report={"schema_version":1,"title":"行业信号内个股领涨/跟随/滞后分层测试",
       "method":"行业信号收盘后，按当日个股5/20日收益率与成交额相对过去20日均值排名；次日开盘入场，次日/3日/5日收盘退出；每笔往返成本统一扣0.30%。新增同日同样本市场基准超额收益及5%-95%缩尾均值，降低极端值对均值的误导。",
       "warning":"研究筛选而非实盘策略。开盘成交按可成交假设近似；未建模涨跌停无法成交、滑点分布、停牌退市完整性和组合重叠。",
-      "universe":{"rows":len(data),"signal_industry_pairs":db.execute("SELECT COUNT(*) FROM signals").fetchone()[0]},
+      "universe":{"rows":len(data),"unique_security_date_type_rows":len(dedup_data),"duplicate_security_date_type_rows":len(data)-len(dedup_data),"signal_industry_pairs":db.execute("SELECT COUNT(*) FROM signals").fetchone()[0]},
       "selection":out,"market_regimes":regimes,"periods":periods,
       "early_turn_follower_amount_slices":amount_slices,
       "early_turn_follower_amount_periods":amount_periods,
+      "deduplicated_early_turn_follower_amount_periods":dedup_amount_periods,
+      "deduplicated_early_turn_follower_amount_by_year":dedup_amount_years,
+      "deduplication_rule":"For repeated same-security, same-date, same-signal-type candidates across industry memberships, retain highest within-industry 20-session rank, tie-break by amount rank then 5-session rank. Raw results remain unchanged.",
       "benchmark":"同一日期、具备20日历史且符合数据筛选的全市场股票等权基准（按日期和股票代码去重），计算次日开盘至第5个交易日收盘收益并扣除相同0.30%成本；超额为个股净收益减该日全市场基准。"}
     Path(a.output).parent.mkdir(parents=True,exist_ok=True)
     Path(a.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
