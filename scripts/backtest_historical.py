@@ -846,6 +846,42 @@ def run(con,security_meta=None):
       "one_way_cost_pct":0.30,"stop_loss_pct":8,
       "capacities":seven_session_portfolio}
 
+    # Cost-matched 10-session control and 7-session market-breadth portfolio
+    # tests. Filters are applied to the full candidate stream before slot
+    # allocation, then top winners are removed and the portfolio re-simulated.
+    ten_session_control=simulate_multi_position_portfolio(
+        filtered_candidates,3,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+    results["05_filtered_retest"]["ten_session_cost_matched_multi_position_audit"]={
+      "candidate_signals":len(filtered_candidates),"holding_sessions_after_entry":10,
+      "max_positions":3,"one_way_cost_pct":0.30,"stop_loss_pct":8,
+      "portfolio":ten_session_control}
+
+    breadth_seven_audits={}
+    for threshold in (0.55,0.60):
+        chosen=[x for x in filtered_candidates
+          if x.get("market_features",{}).get("breadth_ma60") is not None
+          and x["market_features"]["breadth_ma60"]>=threshold]
+        base=simulate_multi_position_portfolio(
+            chosen,3,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=7)
+        oos=[t for t in base["trades"] if t["entry_date"]>="2024-01-01"]
+        ranked=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+        def breadth_rerun_without_top(n):
+            excluded={(t["signal_date"],t["code"]) for t in ranked[:n]}
+            remaining=[x for x in chosen
+              if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun=simulate_multi_position_portfolio(
+                remaining,3,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=7)
+            return {"period_audit":rerun["period_audit"],
+                    "completed_trades":rerun["completed_trades"],
+                    "trade_profit_factor":rerun["trade_profit_factor"]}
+        breadth_seven_audits[f"breadth_ma60_at_least_{int(threshold*100)}pct"]={
+          "candidate_signals":len(chosen),"base":base,
+          "oos_excluding_top3_resimulation":breadth_rerun_without_top(3),
+          "oos_excluding_top5_resimulation":breadth_rerun_without_top(5)}
+    results["05_filtered_retest"]["seven_session_breadth_multi_position_audit"]={
+      "holding_sessions_after_entry":7,"max_positions":3,
+      "one_way_cost_pct":0.30,"stop_loss_pct":8,"gates":breadth_seven_audits}
+
     # Pre-declared interaction tests: combine shallow stock-level retests with
     # broad-market participation regimes. Each candidate set is independently
     # re-simulated at 0.30% one-way cost and an 8% stop; top-3/top-5 winners are
@@ -1053,6 +1089,8 @@ def main():
         "stock_level_retest_quality_sensitivity":v.get("stock_level_retest_quality_sensitivity"),
         "trend_aligned_multi_position_audit":v.get("trend_aligned_multi_position_audit"),
         "seven_session_exit_multi_position_audit":v.get("seven_session_exit_multi_position_audit"),
+        "ten_session_cost_matched_multi_position_audit":v.get("ten_session_cost_matched_multi_position_audit"),
+        "seven_session_breadth_multi_position_audit":v.get("seven_session_breadth_multi_position_audit"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
         "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
