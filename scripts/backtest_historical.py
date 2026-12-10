@@ -469,7 +469,7 @@ def simulate_multi_position_portfolio(candidates, max_positions, one_way_cost=0.
         "completed_trades":len(assigned),
         "unresolved_positions":sum(1 for x in selected if x["unresolved"]),
         "skipped_for_capacity_or_same_stock":len(isolated)-len(selected),
-        "trade_win_rate_pct":round(100*win/len(assigned),2) if assigned else None,
+        "trade_win_rate_pct":round(100*wins/len(assigned),2) if assigned else None,
         "trade_profit_factor":round(gross_win/gross_loss,3) if gross_loss else ("inf" if gross_win else None),
         "portfolio_total_return_pct":round((equity-1)*100,2) if all_dates else None,
         "portfolio_cagr_pct":round(cagr,2) if cagr is not None else None,
