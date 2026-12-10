@@ -1,0 +1,356 @@
+{
+  "schema_version": 1,
+  "title": "行业信号内个股领涨/跟随/滞后分层测试",
+  "method": "行业信号收盘后，按当日个股5/20日收益率与成交额相对过去20日均值排名；次日开盘入场，次日/3日/5日收盘退出；每笔往返成本统一扣0.30%。",
+  "warning": "研究筛选而非实盘策略。开盘成交按可成交假设近似；未建模涨跌停无法成交、滑点分布、停牌退市完整性和组合重叠。",
+  "universe": {
+    "rows": 449470,
+    "signal_industry_pairs": 6225
+  },
+  "selection": {
+    "leader": {
+      "leader": {
+        "net_1d": {
+          "n": 49707,
+          "mean_net_pct": 1.62,
+          "median_net_pct": 1.091,
+          "win_pct": 66.13
+        },
+        "net_3d": {
+          "n": 48802,
+          "mean_net_pct": 3.828,
+          "median_net_pct": 1.285,
+          "win_pct": 53.24
+        },
+        "net_5d": {
+          "n": 47675,
+          "mean_net_pct": 6.325,
+          "median_net_pct": 0.189,
+          "win_pct": 50.26
+        }
+      },
+      "follower": {
+        "net_1d": {
+          "n": 136389,
+          "mean_net_pct": 1.274,
+          "median_net_pct": 0.857,
+          "win_pct": 66.44
+        },
+        "net_3d": {
+          "n": 133889,
+          "mean_net_pct": 4.571,
+          "median_net_pct": 2.139,
+          "win_pct": 56.44
+        },
+        "net_5d": {
+          "n": 130637,
+          "mean_net_pct": 8.073,
+          "median_net_pct": 2.086,
+          "win_pct": 53.97
+        }
+      },
+      "laggard": {
+        "net_1d": {
+          "n": 159169,
+          "mean_net_pct": 1.117,
+          "median_net_pct": 0.724,
+          "win_pct": 64.52
+        },
+        "net_3d": {
+          "n": 156077,
+          "mean_net_pct": 4.113,
+          "median_net_pct": 1.677,
+          "win_pct": 55.11
+        },
+        "net_5d": {
+          "n": 152141,
+          "mean_net_pct": 7.294,
+          "median_net_pct": 1.515,
+          "win_pct": 52.86
+        }
+      }
+    },
+    "early_turn": {
+      "leader": {
+        "net_1d": {
+          "n": 14386,
+          "mean_net_pct": 1.445,
+          "median_net_pct": 0.913,
+          "win_pct": 64.97
+        },
+        "net_3d": {
+          "n": 13900,
+          "mean_net_pct": 3.652,
+          "median_net_pct": 1.809,
+          "win_pct": 55.63
+        },
+        "net_5d": {
+          "n": 13629,
+          "mean_net_pct": 5.751,
+          "median_net_pct": 0.966,
+          "win_pct": 51.87
+        }
+      },
+      "follower": {
+        "net_1d": {
+          "n": 41117,
+          "mean_net_pct": 1.278,
+          "median_net_pct": 0.839,
+          "win_pct": 67.03
+        },
+        "net_3d": {
+          "n": 39507,
+          "mean_net_pct": 4.587,
+          "median_net_pct": 2.478,
+          "win_pct": 59.16
+        },
+        "net_5d": {
+          "n": 38646,
+          "mean_net_pct": 7.265,
+          "median_net_pct": 3.036,
+          "win_pct": 56.93
+        }
+      },
+      "laggard": {
+        "net_1d": {
+          "n": 48702,
+          "mean_net_pct": 1.337,
+          "median_net_pct": 0.87,
+          "win_pct": 66.61
+        },
+        "net_3d": {
+          "n": 46714,
+          "mean_net_pct": 4.47,
+          "median_net_pct": 2.38,
+          "win_pct": 58.61
+        },
+        "net_5d": {
+          "n": 45671,
+          "mean_net_pct": 6.605,
+          "median_net_pct": 2.367,
+          "win_pct": 55.08
+        }
+      }
+    }
+  },
+  "market_regimes": {
+    "risk_on_leader": {
+      "net_5d": {
+        "n": 30015,
+        "mean_net_pct": 6.162,
+        "median_net_pct": -0.143,
+        "win_pct": 49.77
+      }
+    },
+    "risk_on_follower": {
+      "net_5d": {
+        "n": 82415,
+        "mean_net_pct": 7.995,
+        "median_net_pct": 2.084,
+        "win_pct": 53.91
+      }
+    },
+    "risk_on_laggard": {
+      "net_5d": {
+        "n": 96210,
+        "mean_net_pct": 6.713,
+        "median_net_pct": 1.165,
+        "win_pct": 52.15
+      }
+    },
+    "mixed_leader": {
+      "net_5d": {
+        "n": 7686,
+        "mean_net_pct": 4.353,
+        "median_net_pct": -0.867,
+        "win_pct": 48.04
+      }
+    },
+    "mixed_follower": {
+      "net_5d": {
+        "n": 21015,
+        "mean_net_pct": 5.956,
+        "median_net_pct": 0.495,
+        "win_pct": 51.12
+      }
+    },
+    "mixed_laggard": {
+      "net_5d": {
+        "n": 24388,
+        "mean_net_pct": 5.184,
+        "median_net_pct": -0.161,
+        "win_pct": 49.75
+      }
+    },
+    "risk_off_leader": {
+      "net_5d": {
+        "n": 23603,
+        "mean_net_pct": 6.843,
+        "median_net_pct": 1.384,
+        "win_pct": 52.54
+      }
+    },
+    "risk_off_follower": {
+      "net_5d": {
+        "n": 65853,
+        "mean_net_pct": 8.374,
+        "median_net_pct": 3.233,
+        "win_pct": 56.67
+      }
+    },
+    "risk_off_laggard": {
+      "net_5d": {
+        "n": 77214,
+        "mean_net_pct": 8.278,
+        "median_net_pct": 2.976,
+        "win_pct": 56.04
+      }
+    }
+  },
+  "periods": {
+    "train_2007_2020_leader_leader": {
+      "net_5d": {
+        "n": 21211,
+        "mean_net_pct": 9.473,
+        "median_net_pct": 1.962,
+        "win_pct": 52.61
+      }
+    },
+    "train_2007_2020_leader_follower": {
+      "net_5d": {
+        "n": 57102,
+        "mean_net_pct": 11.26,
+        "median_net_pct": 3.263,
+        "win_pct": 54.96
+      }
+    },
+    "train_2007_2020_leader_laggard": {
+      "net_5d": {
+        "n": 66774,
+        "mean_net_pct": 10.311,
+        "median_net_pct": 2.75,
+        "win_pct": 54.23
+      }
+    },
+    "train_2007_2020_early_turn_leader": {
+      "net_5d": {
+        "n": 5150,
+        "mean_net_pct": 7.162,
+        "median_net_pct": 2.069,
+        "win_pct": 52.87
+      }
+    },
+    "train_2007_2020_early_turn_follower": {
+      "net_5d": {
+        "n": 14336,
+        "mean_net_pct": 8.295,
+        "median_net_pct": 3.811,
+        "win_pct": 56.19
+      }
+    },
+    "train_2007_2020_early_turn_laggard": {
+      "net_5d": {
+        "n": 17091,
+        "mean_net_pct": 7.68,
+        "median_net_pct": 3.474,
+        "win_pct": 55.36
+      }
+    },
+    "validation_2021_2023_leader_leader": {
+      "net_5d": {
+        "n": 14529,
+        "mean_net_pct": 0.174,
+        "median_net_pct": -2.958,
+        "win_pct": 44.41
+      }
+    },
+    "validation_2021_2023_leader_follower": {
+      "net_5d": {
+        "n": 40309,
+        "mean_net_pct": 2.078,
+        "median_net_pct": -0.406,
+        "win_pct": 49.14
+      }
+    },
+    "validation_2021_2023_leader_laggard": {
+      "net_5d": {
+        "n": 46956,
+        "mean_net_pct": 1.111,
+        "median_net_pct": -1.247,
+        "win_pct": 47.12
+      }
+    },
+    "validation_2021_2023_early_turn_leader": {
+      "net_5d": {
+        "n": 4299,
+        "mean_net_pct": 0.684,
+        "median_net_pct": -1.434,
+        "win_pct": 46.08
+      }
+    },
+    "validation_2021_2023_early_turn_follower": {
+      "net_5d": {
+        "n": 12005,
+        "mean_net_pct": 2.957,
+        "median_net_pct": 1.15,
+        "win_pct": 53.16
+      }
+    },
+    "validation_2021_2023_early_turn_laggard": {
+      "net_5d": {
+        "n": 14058,
+        "mean_net_pct": 2.006,
+        "median_net_pct": 0.033,
+        "win_pct": 50.07
+      }
+    },
+    "oos_2024_plus_leader_leader": {
+      "net_5d": {
+        "n": 11935,
+        "mean_net_pct": 8.219,
+        "median_net_pct": 1.737,
+        "win_pct": 53.19
+      }
+    },
+    "oos_2024_plus_leader_follower": {
+      "net_5d": {
+        "n": 33226,
+        "mean_net_pct": 9.87,
+        "median_net_pct": 3.848,
+        "win_pct": 58.12
+      }
+    },
+    "oos_2024_plus_leader_laggard": {
+      "net_5d": {
+        "n": 38411,
+        "mean_net_pct": 9.609,
+        "median_net_pct": 3.529,
+        "win_pct": 57.5
+      }
+    },
+    "oos_2024_plus_early_turn_leader": {
+      "net_5d": {
+        "n": 4180,
+        "mean_net_pct": 9.223,
+        "median_net_pct": 3.14,
+        "win_pct": 56.58
+      }
+    },
+    "oos_2024_plus_early_turn_follower": {
+      "net_5d": {
+        "n": 12305,
+        "mean_net_pct": 10.269,
+        "median_net_pct": 4.7,
+        "win_pct": 61.45
+      }
+    },
+    "oos_2024_plus_early_turn_laggard": {
+      "net_5d": {
+        "n": 14522,
+        "mean_net_pct": 9.791,
+        "median_net_pct": 4.125,
+        "win_pct": 59.59
+      }
+    }
+  }
+}
