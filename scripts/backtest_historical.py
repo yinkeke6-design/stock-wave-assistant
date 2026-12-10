@@ -882,6 +882,74 @@ def run(con,security_meta=None):
       "holding_sessions_after_entry":7,"max_positions":3,
       "one_way_cost_pct":0.30,"stop_loss_pct":8,"gates":breadth_seven_audits}
 
+    # Batch research matrix: one-factor sweeps and predeclared interactions.
+    # All cells use the same 3-slot portfolio, 0.30% one-way cost and 8% stop.
+    # Top-winner exclusions are candidate-level re-simulations, not trade deletion.
+    def compact_portfolio_grid(chosen, holding):
+        base=simulate_multi_position_portfolio(
+            chosen,3,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=holding)
+        oos=[t for t in base["trades"] if t["entry_date"]>="2024-01-01"]
+        ranked=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+        def rerun_without(n):
+            excluded={(t["signal_date"],t["code"]) for t in ranked[:n]}
+            remaining=[x for x in chosen
+              if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun=simulate_multi_position_portfolio(
+                remaining,3,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=holding)
+            return {"period_audit":rerun["period_audit"],
+              "completed_trades":rerun["completed_trades"],
+              "trade_profit_factor":rerun["trade_profit_factor"],
+              "portfolio_cagr_pct":rerun["portfolio_cagr_pct"],
+              "portfolio_max_drawdown_pct":rerun["portfolio_max_drawdown_pct"]}
+        return {"candidate_signals":len(chosen),"holding_sessions":holding,
+          "completed_trades":base["completed_trades"],
+          "trade_profit_factor":base["trade_profit_factor"],
+          "portfolio_cagr_pct":base["portfolio_cagr_pct"],
+          "portfolio_max_drawdown_pct":base["portfolio_max_drawdown_pct"],
+          "period_audit":base["period_audit"],
+          "oos_excluding_top3":rerun_without(3),
+          "oos_excluding_top5":rerun_without(5)}
+
+    batch_matrix={}
+    # Holding period sweep on the unfiltered candidate stream.
+    for holding in (5,7,10,15,20):
+        batch_matrix[f"holding_{holding}_sessions"]=compact_portfolio_grid(
+            filtered_candidates,holding)
+    # Market breadth level sweep; no threshold is presumed optimal.
+    for threshold in (0.45,0.50,0.55,0.60,0.65):
+        chosen=[x for x in filtered_candidates
+          if x.get("market_features",{}).get("breadth_ma60") is not None
+          and x["market_features"]["breadth_ma60"]>=threshold]
+        batch_matrix[f"breadth60_{int(threshold*100)}_holding7"]=compact_portfolio_grid(chosen,7)
+    # Stock-level retest quality sweeps.
+    for depth in (1.0,1.5,2.0,2.5):
+        chosen=[x for x in filtered_candidates
+          if x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=depth]
+        batch_matrix[f"pullback_depth_le_{depth}_holding7"]=compact_portfolio_grid(chosen,7)
+    for volume_ratio in (0.60,0.70,0.80,0.90):
+        chosen=[x for x in filtered_candidates
+          if x.get("pullback_amount_ratio") is not None
+          and x["pullback_amount_ratio"]<=volume_ratio]
+        batch_matrix[f"pullback_amount_ratio_le_{volume_ratio}_holding7"]=compact_portfolio_grid(chosen,7)
+    # Joint breadth x pullback-depth x contraction matrix.
+    for breadth in (0.50,0.55,0.60):
+      for depth in (1.5,2.0,2.5):
+        for volume_ratio in (0.70,0.80,0.90):
+          chosen=[x for x in filtered_candidates
+            if x.get("pullback_depth_pct") is not None
+            and x.get("pullback_amount_ratio") is not None
+            and x.get("market_features",{}).get("breadth_ma60") is not None
+            and x["pullback_depth_pct"]<=depth
+            and x["pullback_amount_ratio"]<=volume_ratio
+            and x["market_features"]["breadth_ma60"]>=breadth]
+          key=f"joint_b{int(breadth*100)}_d{depth}_v{volume_ratio}"
+          batch_matrix[key]=compact_portfolio_grid(chosen,7)
+    results["05_filtered_retest"]["batch_parameter_matrix"]={
+      "matrix_cells":len(batch_matrix),"max_positions":3,
+      "one_way_cost_pct":0.30,"stop_loss_pct":8,
+      "selection_note":"Exploratory grid; compare predeclared periods and top-winner exclusions; do not select by OOS alone.",
+      "results":batch_matrix}
+
     # Pre-declared interaction tests: combine shallow stock-level retests with
     # broad-market participation regimes. Each candidate set is independently
     # re-simulated at 0.30% one-way cost and an 8% stop; top-3/top-5 winners are
@@ -1091,6 +1159,7 @@ def main():
         "seven_session_exit_multi_position_audit":v.get("seven_session_exit_multi_position_audit"),
         "ten_session_cost_matched_multi_position_audit":v.get("ten_session_cost_matched_multi_position_audit"),
         "seven_session_breadth_multi_position_audit":v.get("seven_session_breadth_multi_position_audit"),
+        "batch_parameter_matrix":v.get("batch_parameter_matrix"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
         "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
