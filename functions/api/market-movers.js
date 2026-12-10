@@ -13,7 +13,7 @@ async function fetchSide(order){
   code:String(x.f12||""),name:String(x.f14||""),price:Number(x.f2)||0,
   changePct:Number(x.f3),amount:Number(x.f6)||0,turnoverPct:Number(x.f8)||0,
   market:Number(x.f13)
- })).filter(x=>/^\\d{6}$/.test(x.code)&&x.name&&Number.isFinite(x.changePct))};
+ })).filter(x=>/^\d{6}$/.test(x.code)&&x.name&&Number.isFinite(x.changePct))};
 }
 export async function onRequestGet(){
  try{
