@@ -92,10 +92,11 @@ def main(a):
     cols=["signal_type","regime","bucket","amount_bucket","date","code","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
     data=[dict(zip(cols,r)) for r in rows]
     # Same-date equal-weight benchmark from the same eligible stock universe.
-    bench_rows=db.execute("""WITH u AS (SELECT DISTINCT d,code,op,cl FROM s),
-      f AS (SELECT d,
+    # Benchmark must use the full eligible daily universe, not the industry-membership
+    # subset in s. Keep it separate from signal constituents to avoid universe leakage.
+    bench_rows=db.execute("""WITH f AS (SELECT d,
       LEAD(op,1) OVER(PARTITION BY code ORDER BY d) entry,
-      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) exit5 FROM u)
+      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) exit5 FROM b)
       SELECT d,AVG(exit5/entry-1-.003) FROM f
       WHERE entry>0 AND exit5>0 GROUP BY d""").fetchall()
     benchmark={str(d):float(v) for d,v in bench_rows if v is not None}
@@ -161,7 +162,7 @@ def main(a):
       "deduplicated_early_turn_follower_amount_periods":dedup_amount_periods,
       "deduplicated_early_turn_follower_amount_by_year":dedup_amount_years,
       "deduplication_rule":"For repeated same-security, same-date, same-signal-type candidates across industry memberships, retain highest within-industry 20-session rank, tie-break by amount rank then 5-session rank. Raw results remain unchanged.",
-      "benchmark":"同一日期、具备20日历史且符合数据筛选的全市场股票等权基准（按日期和股票代码去重），计算次日开盘至第5个交易日收盘收益并扣除相同0.30%成本；超额为个股净收益减该日全市场基准。"}
+      "benchmark":"基准从全市场有效日线表b计算，不再局限于行业快照成员；对符合当前数据筛选的股票等权，按每只股票有效行情序列取次日开盘至第5条有效行情收盘并扣除相同0.30%成本。仍未严格处理停牌跨日、涨跌停及无法成交，不能视为严格交易日可执行基准。"}
     Path(a.output).parent.mkdir(parents=True,exist_ok=True)
     Path(a.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"universe":report["universe"],"selection":out,"oos":{k:v for k,v in periods.items() if k.startswith("oos_")}},ensure_ascii=False))
