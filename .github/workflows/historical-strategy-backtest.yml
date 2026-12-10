@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "scripts/backtest_historical.py"
+      - "scripts/research_strategy_variants.py"
       - ".github/workflows/historical-strategy-backtest.yml"
   workflow_dispatch:
     inputs:
@@ -89,6 +90,8 @@ jobs:
         run: python scripts/backtest_historical.py --input merged-dataset/daily_all.csv.gz --output backtest-output/backtest-summary.json
       - name: Validate report before publication
         run: python scripts/validate_backtest_report.py backtest-output/backtest-summary.json
+      - name: Audit strategy variants and concentration
+        run: python scripts/research_strategy_variants.py --input backtest-output/backtest-summary.json --output backtest-output/strategy-variant-audit.json
       - name: Upload backtest report
         uses: actions/upload-artifact@v4
         with:
@@ -98,14 +101,18 @@ jobs:
       - name: Publish verified report JSON to site
         run: |
           mkdir -p data
+          mkdir -p data/research
           cp backtest-output/backtest-summary.json data/backtest-summary.json
+          cp backtest-output/strategy-variant-audit.json data/research/strategy-variant-audit.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard origin/main
+            mkdir -p data/research
             cp backtest-output/backtest-summary.json data/backtest-summary.json
-            git add data/backtest-summary.json
+            cp backtest-output/strategy-variant-audit.json data/research/strategy-variant-audit.json
+            git add data/backtest-summary.json data/research/strategy-variant-audit.json
             if git diff --cached --quiet; then
               echo "No report changes."
               exit 0
