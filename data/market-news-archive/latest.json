@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-10T07-05Z",
-  "captured_at_utc": "2026-12-10T07:05:29.535876+00:00",
+  "snapshot_id": "2026-12-10T07-07Z",
+  "captured_at_utc": "2026-12-10T07:07:00.977903+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 58
+      "count": 59
     },
     "policy": {
       "ok": true,
@@ -13,20 +13,26 @@
     },
     "limitup": {
       "ok": true,
-      "count": 60
+      "count": 60,
+      "limit_up_count": 59,
+      "limit_down_count": 1
     },
     "movers": {
       "ok": false,
       "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：The operation was aborted due to timeout；东方财富涨跌幅榜 HTTP 502\"}"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：东方财富涨跌幅榜 HTTP 502；东方财富涨跌幅榜 HTTP 502\"}",
+      "advancers_count": 0,
+      "decliners_count": 0
     },
     "boards_industry": {
-      "ok": true,
-      "count": 100
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"type\":\"industry\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
     },
     "boards_concept": {
-      "ok": true,
-      "count": 100
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"type\":\"concept\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
     },
     "flow": {
       "ok": false,
@@ -54,7 +60,16 @@
     "announcements": {
       "ok": true,
       "count": 2,
-      "requested_codes": 26
+      "requested_codes": 26,
+      "sentiment_counts": {
+        "positive": 1,
+        "negative": 0,
+        "mixed": 0,
+        "unclear": 1
+      },
+      "event_category_counts": {
+        "定期报告": 2
+      }
     }
   }
 }
