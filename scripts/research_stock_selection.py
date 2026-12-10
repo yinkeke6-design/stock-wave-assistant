@@ -88,9 +88,10 @@ def main(a):
     cols=["signal_type","regime","bucket","date","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
     data=[dict(zip(cols,r)) for r in rows]
     # Same-date equal-weight benchmark from the same eligible stock universe.
-    bench_rows=db.execute("""WITH f AS (SELECT d,
+    bench_rows=db.execute("""WITH u AS (SELECT DISTINCT d,code,op,cl FROM s),
+      f AS (SELECT d,
       LEAD(op,1) OVER(PARTITION BY code ORDER BY d) entry,
-      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) exit5 FROM s)
+      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) exit5 FROM u)
       SELECT d,AVG(exit5/entry-1-.003) FROM f
       WHERE entry>0 AND exit5>0 GROUP BY d""").fetchall()
     benchmark={str(d):float(v) for d,v in bench_rows if v is not None}
@@ -109,6 +110,18 @@ def main(a):
       for bucket in ("leader","follower","laggard"):
         sub=[x for x in data if x["regime"]==reg and x["bucket"]==bucket]
         regimes[reg+"_"+bucket]={"net_5d":stat([x["net5"] for x in sub])}
+    amount_slices={}
+    for ab in ("amount_low","amount_mid","amount_high"):
+      sub=[x for x in data if x["signal_type"]=="early_turn" and x["bucket"]=="follower" and x["amount_bucket"]==ab]
+      amount_slices[ab]={"net_5d":stat([x["net5"] for x in sub]),
+        "net_5d_excess_vs_same_day_market":stat([x["net5_excess"] for x in sub])}
+    amount_periods={}
+    for name,lo,hi in [("validation_2021_2023","2021-01-01","2024-01-01"),
+      ("oos_2024_plus","2024-01-01","9999-12-31")]:
+      for ab in ("amount_low","amount_mid","amount_high"):
+        sub=[x for x in data if lo<=str(x["date"])<hi and x["signal_type"]=="early_turn" and x["bucket"]=="follower" and x["amount_bucket"]==ab]
+        amount_periods[name+"_"+ab]={"net_5d":stat([x["net5"] for x in sub]),
+          "net_5d_excess_vs_same_day_market":stat([x["net5_excess"] for x in sub])}
     periods={}
     for name,lo,hi in [("train_2007_2020","2007-01-01","2021-01-01"),
       ("validation_2021_2023","2021-01-01","2024-01-01"),("oos_2024_plus","2024-01-01","9999-12-31")]:
@@ -122,7 +135,9 @@ def main(a):
       "warning":"研究筛选而非实盘策略。开盘成交按可成交假设近似；未建模涨跌停无法成交、滑点分布、停牌退市完整性和组合重叠。",
       "universe":{"rows":len(data),"signal_industry_pairs":db.execute("SELECT COUNT(*) FROM signals").fetchone()[0]},
       "selection":out,"market_regimes":regimes,"periods":periods,
-      "benchmark":"同一日期、同一可交易且具备20日历史的行业成分样本，等权计算次日开盘至第5个交易日收盘收益，扣除相同0.30%成本；超额为个股净收益减该日基准。"}
+      "early_turn_follower_amount_slices":amount_slices,
+      "early_turn_follower_amount_periods":amount_periods,
+      "benchmark":"同一日期、具备20日历史且符合数据筛选的全市场股票等权基准（按日期和股票代码去重），计算次日开盘至第5个交易日收盘收益并扣除相同0.30%成本；超额为个股净收益减该日全市场基准。"}
     Path(a.output).parent.mkdir(parents=True,exist_ok=True)
     Path(a.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"universe":report["universe"],"selection":out,"oos":{k:v for k,v in periods.items() if k.startswith("oos_")}},ensure_ascii=False))
