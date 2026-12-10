@@ -5,6 +5,8 @@
   "warning": "研究筛选而非实盘策略。开盘成交按可成交假设近似；未建模涨跌停无法成交、滑点分布、停牌退市完整性和组合重叠。",
   "universe": {
     "rows": 449470,
+    "unique_security_date_type_rows": 449470,
+    "duplicate_security_date_type_rows": 0,
     "signal_industry_pairs": 6225
   },
   "selection": {
@@ -714,5 +716,394 @@
       }
     }
   },
+  "deduplicated_early_turn_follower_amount_periods": {
+    "validation_2021_2023_amount_low": {
+      "net_5d": {
+        "n": 1862,
+        "mean_net_pct": 2.652,
+        "winsorized_mean_pct": 1.456,
+        "median_net_pct": 0.538,
+        "win_pct": 51.4
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 1862,
+        "mean_net_pct": 3.104,
+        "winsorized_mean_pct": 1.905,
+        "median_net_pct": 1.036,
+        "win_pct": 52.52
+      }
+    },
+    "validation_2021_2023_amount_mid": {
+      "net_5d": {
+        "n": 7692,
+        "mean_net_pct": 3.053,
+        "winsorized_mean_pct": 1.919,
+        "median_net_pct": 1.302,
+        "win_pct": 54.02
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 7692,
+        "mean_net_pct": 3.436,
+        "winsorized_mean_pct": 2.297,
+        "median_net_pct": 1.699,
+        "win_pct": 54.65
+      }
+    },
+    "validation_2021_2023_amount_high": {
+      "net_5d": {
+        "n": 2451,
+        "mean_net_pct": 2.887,
+        "winsorized_mean_pct": 1.766,
+        "median_net_pct": 0.89,
+        "win_pct": 51.82
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 2451,
+        "mean_net_pct": 3.171,
+        "winsorized_mean_pct": 2.051,
+        "median_net_pct": 1.399,
+        "win_pct": 52.88
+      }
+    },
+    "oos_2024_plus_amount_low": {
+      "net_5d": {
+        "n": 1969,
+        "mean_net_pct": 10.052,
+        "winsorized_mean_pct": 7.61,
+        "median_net_pct": 3.955,
+        "win_pct": 60.18
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 1969,
+        "mean_net_pct": 9.248,
+        "winsorized_mean_pct": 6.827,
+        "median_net_pct": 3.243,
+        "win_pct": 57.44
+      }
+    },
+    "oos_2024_plus_amount_mid": {
+      "net_5d": {
+        "n": 7838,
+        "mean_net_pct": 10.475,
+        "winsorized_mean_pct": 8.765,
+        "median_net_pct": 4.804,
+        "win_pct": 61.9
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 7838,
+        "mean_net_pct": 9.728,
+        "winsorized_mean_pct": 7.968,
+        "median_net_pct": 4.037,
+        "win_pct": 59.21
+      }
+    },
+    "oos_2024_plus_amount_high": {
+      "net_5d": {
+        "n": 2498,
+        "mean_net_pct": 9.795,
+        "winsorized_mean_pct": 7.938,
+        "median_net_pct": 4.853,
+        "win_pct": 61.05
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 2498,
+        "mean_net_pct": 9.159,
+        "winsorized_mean_pct": 7.239,
+        "median_net_pct": 4.16,
+        "win_pct": 58.57
+      }
+    }
+  },
+  "deduplicated_early_turn_follower_amount_by_year": {
+    "2021_amount_low": {
+      "net_5d": {
+        "n": 513,
+        "mean_net_pct": 7.139,
+        "winsorized_mean_pct": 5.307,
+        "median_net_pct": 3.195,
+        "win_pct": 58.48
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 513,
+        "mean_net_pct": 7.238,
+        "winsorized_mean_pct": 5.365,
+        "median_net_pct": 3.361,
+        "win_pct": 58.28
+      }
+    },
+    "2021_amount_mid": {
+      "net_5d": {
+        "n": 2075,
+        "mean_net_pct": 7.338,
+        "winsorized_mean_pct": 5.878,
+        "median_net_pct": 4.512,
+        "win_pct": 62.65
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 2075,
+        "mean_net_pct": 7.362,
+        "winsorized_mean_pct": 5.909,
+        "median_net_pct": 4.195,
+        "win_pct": 62.55
+      }
+    },
+    "2021_amount_high": {
+      "net_5d": {
+        "n": 692,
+        "mean_net_pct": 4.927,
+        "winsorized_mean_pct": 4.194,
+        "median_net_pct": 3.46,
+        "win_pct": 57.8
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 692,
+        "mean_net_pct": 4.727,
+        "winsorized_mean_pct": 3.883,
+        "median_net_pct": 3.404,
+        "win_pct": 56.65
+      }
+    },
+    "2022_amount_low": {
+      "net_5d": {
+        "n": 616,
+        "mean_net_pct": 4.897,
+        "winsorized_mean_pct": 4.145,
+        "median_net_pct": 2.236,
+        "win_pct": 55.19
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 616,
+        "mean_net_pct": 5.592,
+        "winsorized_mean_pct": 4.985,
+        "median_net_pct": 3.24,
+        "win_pct": 57.79
+      }
+    },
+    "2022_amount_mid": {
+      "net_5d": {
+        "n": 2478,
+        "mean_net_pct": 4.63,
+        "winsorized_mean_pct": 3.661,
+        "median_net_pct": 1.806,
+        "win_pct": 55.49
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 2478,
+        "mean_net_pct": 5.226,
+        "winsorized_mean_pct": 4.235,
+        "median_net_pct": 2.764,
+        "win_pct": 57.02
+      }
+    },
+    "2022_amount_high": {
+      "net_5d": {
+        "n": 777,
+        "mean_net_pct": 4.37,
+        "winsorized_mean_pct": 3.656,
+        "median_net_pct": 1.019,
+        "win_pct": 52.77
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 777,
+        "mean_net_pct": 4.91,
+        "winsorized_mean_pct": 4.256,
+        "median_net_pct": 2.03,
+        "win_pct": 55.73
+      }
+    },
+    "2023_amount_low": {
+      "net_5d": {
+        "n": 733,
+        "mean_net_pct": -2.375,
+        "winsorized_mean_pct": -3.497,
+        "median_net_pct": -2.503,
+        "win_pct": 43.25
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 733,
+        "mean_net_pct": -1.881,
+        "winsorized_mean_pct": -3.009,
+        "median_net_pct": -1.947,
+        "win_pct": 44.07
+      }
+    },
+    "2023_amount_mid": {
+      "net_5d": {
+        "n": 3139,
+        "mean_net_pct": -1.025,
+        "winsorized_mean_pct": -2.035,
+        "median_net_pct": -1.158,
+        "win_pct": 47.15
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 3139,
+        "mean_net_pct": -0.572,
+        "winsorized_mean_pct": -1.618,
+        "median_net_pct": -0.798,
+        "win_pct": 47.56
+      }
+    },
+    "2023_amount_high": {
+      "net_5d": {
+        "n": 982,
+        "mean_net_pct": 0.277,
+        "winsorized_mean_pct": -1.523,
+        "median_net_pct": -1.189,
+        "win_pct": 46.84
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 982,
+        "mean_net_pct": 0.698,
+        "winsorized_mean_pct": -1.014,
+        "median_net_pct": -0.823,
+        "win_pct": 47.96
+      }
+    },
+    "2024_amount_low": {
+      "net_5d": {
+        "n": 741,
+        "mean_net_pct": 15.442,
+        "winsorized_mean_pct": 12.188,
+        "median_net_pct": 6.413,
+        "win_pct": 64.1
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 741,
+        "mean_net_pct": 14.018,
+        "winsorized_mean_pct": 10.799,
+        "median_net_pct": 4.02,
+        "win_pct": 58.03
+      }
+    },
+    "2024_amount_mid": {
+      "net_5d": {
+        "n": 2671,
+        "mean_net_pct": 16.39,
+        "winsorized_mean_pct": 14.144,
+        "median_net_pct": 7.309,
+        "win_pct": 67.02
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 2671,
+        "mean_net_pct": 14.975,
+        "winsorized_mean_pct": 12.669,
+        "median_net_pct": 5.574,
+        "win_pct": 59.98
+      }
+    },
+    "2024_amount_high": {
+      "net_5d": {
+        "n": 852,
+        "mean_net_pct": 14.794,
+        "winsorized_mean_pct": 12.417,
+        "median_net_pct": 6.785,
+        "win_pct": 64.2
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 852,
+        "mean_net_pct": 13.671,
+        "winsorized_mean_pct": 11.304,
+        "median_net_pct": 4.196,
+        "win_pct": 58.45
+      }
+    },
+    "2025_amount_low": {
+      "net_5d": {
+        "n": 730,
+        "mean_net_pct": 12.902,
+        "winsorized_mean_pct": 10.775,
+        "median_net_pct": 7.458,
+        "win_pct": 69.18
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 730,
+        "mean_net_pct": 12.231,
+        "winsorized_mean_pct": 10.12,
+        "median_net_pct": 6.831,
+        "win_pct": 67.67
+      }
+    },
+    "2025_amount_mid": {
+      "net_5d": {
+        "n": 3008,
+        "mean_net_pct": 12.995,
+        "winsorized_mean_pct": 11.339,
+        "median_net_pct": 7.464,
+        "win_pct": 69.88
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 3008,
+        "mean_net_pct": 12.37,
+        "winsorized_mean_pct": 10.679,
+        "median_net_pct": 7.081,
+        "win_pct": 69.18
+      }
+    },
+    "2025_amount_high": {
+      "net_5d": {
+        "n": 932,
+        "mean_net_pct": 13.454,
+        "winsorized_mean_pct": 11.943,
+        "median_net_pct": 8.379,
+        "win_pct": 71.24
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 932,
+        "mean_net_pct": 12.812,
+        "winsorized_mean_pct": 11.332,
+        "median_net_pct": 7.943,
+        "win_pct": 69.53
+      }
+    },
+    "2026_amount_low": {
+      "net_5d": {
+        "n": 498,
+        "mean_net_pct": -2.144,
+        "winsorized_mean_pct": -3.28,
+        "median_net_pct": -4.009,
+        "win_pct": 41.16
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 498,
+        "mean_net_pct": -2.222,
+        "winsorized_mean_pct": -3.226,
+        "median_net_pct": -3.789,
+        "win_pct": 41.57
+      }
+    },
+    "2026_amount_mid": {
+      "net_5d": {
+        "n": 2159,
+        "mean_net_pct": -0.354,
+        "winsorized_mean_pct": -1.335,
+        "median_net_pct": -2.743,
+        "win_pct": 44.47
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 2159,
+        "mean_net_pct": -0.446,
+        "winsorized_mean_pct": -1.41,
+        "median_net_pct": -2.936,
+        "win_pct": 44.37
+      }
+    },
+    "2026_amount_high": {
+      "net_5d": {
+        "n": 714,
+        "mean_net_pct": -0.946,
+        "winsorized_mean_pct": -2.347,
+        "median_net_pct": -2.851,
+        "win_pct": 43.98
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 714,
+        "mean_net_pct": -0.994,
+        "winsorized_mean_pct": -2.306,
+        "median_net_pct": -2.734,
+        "win_pct": 44.4
+      }
+    }
+  },
+  "deduplication_rule": "For repeated same-security, same-date, same-signal-type candidates across industry memberships, retain highest within-industry 20-session rank, tie-break by amount rank then 5-session rank. Raw results remain unchanged.",
   "benchmark": "同一日期、具备20日历史且符合数据筛选的全市场股票等权基准（按日期和股票代码去重），计算次日开盘至第5个交易日收盘收益并扣除相同0.30%成本；超额为个股净收益减该日全市场基准。"
 }
