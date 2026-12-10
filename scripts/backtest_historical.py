@@ -399,6 +399,85 @@ def simulate_candidates(candidates, one_way_cost=0.0015, stop_loss_pct=8):
         next_available=date.fromisoformat(exit_day["date"])
     return trades,open_positions,unresolved_position,delisted_proxy_count
 
+
+def simulate_multi_position_portfolio(candidates, max_positions, one_way_cost=0.0015, stop_loss_pct=8):
+    """Independent 05 candidate execution plus an equal-slot portfolio simulation."""
+    ranked=sorted(candidates,key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
+    isolated=[]
+    for candidate in ranked:
+        trades,opened,unresolved,delisted=simulate_candidates([dict(candidate)],one_way_cost,stop_loss_pct)
+        if trades:
+            trade=trades[0]
+            isolated.append({"candidate":candidate,"trade":trade,"unresolved":False,
+                             "exit_date":date.fromisoformat(trade["exit_date"])})
+        elif opened and unresolved:
+            isolated.append({"candidate":candidate,"trade":None,"unresolved":True,
+                             "exit_date":date.max,"unresolved_detail":unresolved})
+    selected=[]; active=[]
+    for item in isolated:
+        c=item["candidate"]; signal=c["signal_date"]
+        active=[p for p in active if p["exit_date"]>signal]
+        if max_positions is not None and len(active)>=max_positions: continue
+        if any(p["code"]==c["code"] for p in active): continue
+        selected.append(item)
+        active.append({"code":c["code"],"exit_date":item["exit_date"]})
+    completed=[x for x in selected if x["trade"] is not None]
+    if max_positions is None:
+        events=[]
+        for x in selected:
+            start=date.fromisoformat(x["trade"]["entry_date"]) if x["trade"] else x["candidate"]["path"][0]["date"]
+            events.append((str(start),1))
+            if x["exit_date"]!=date.max: events.append((x["exit_date"].isoformat(),-1))
+        running=peak_slots=0
+        for _,delta in sorted(events,key=lambda z:(z[0],z[1])):
+            running+=delta; peak_slots=max(peak_slots,running)
+        slot_count=max(1,peak_slots)
+    else:
+        slot_count=max_positions
+    slots=[{"available":date.min,"equity":1.0/slot_count,"daily":{}} for _ in range(slot_count)]
+    assigned=[]
+    for item in sorted(completed,key=lambda x:(x["trade"]["entry_date"],x["trade"]["signal_date"],x["trade"]["code"])):
+        trade=item["trade"]; entry_date=date.fromisoformat(trade["entry_date"])
+        available=[(s["available"],i) for i,s in enumerate(slots) if s["available"]<=entry_date]
+        if not available: continue
+        _,slot_idx=min(available); slot=slots[slot_idx]
+        path=item["candidate"]["path"]; returns=trade.get("daily_returns",[])
+        dates=[d["date"] for d in path[:len(returns)]]
+        if len(returns)>len(dates): dates.append(trade["exit_date"])
+        for day,ret in zip(dates,returns):
+            slot["daily"][day]=slot["daily"].get(day,1.0)*(1.0+float(ret))
+        slot["available"]=date.fromisoformat(trade["exit_date"])
+        assigned.append(trade)
+    all_dates=sorted({d for s in slots for d in s["daily"]})
+    equity=1.0; peak=1.0; max_dd=0.0; curve=[]
+    slot_values=[1.0/slot_count for _ in slots]
+    for day in all_dates:
+        for i,slot in enumerate(slots):
+            if day in slot["daily"]: slot_values[i]*=slot["daily"][day]
+        equity=sum(slot_values); peak=max(peak,equity)
+        max_dd=min(max_dd,equity/peak-1.0)
+        curve.append({"date":day,"equity":round(equity,8)})
+    years=max((date.fromisoformat(all_dates[-1])-date.fromisoformat(all_dates[0])).days/365.25,1/365.25) if all_dates else None
+    cagr=((equity**(1.0/years)-1.0)*100) if years and equity>0 else (-100.0 if years else None)
+    wins=sum(1 for t in assigned if t["net_return"]>0)
+    gross_win=sum(t["net_return"] for t in assigned if t["net_return"]>0)
+    gross_loss=abs(sum(t["net_return"] for t in assigned if t["net_return"]<0))
+    return {
+        "max_positions":"unlimited" if max_positions is None else max_positions,
+        "portfolio_slots":slot_count,
+        "candidate_signals":len(candidates),"selected_positions":len(selected),
+        "completed_trades":len(assigned),
+        "unresolved_positions":sum(1 for x in selected if x["unresolved"]),
+        "skipped_for_capacity_or_same_stock":len(isolated)-len(selected),
+        "trade_win_rate_pct":round(100*win/len(assigned),2) if assigned else None,
+        "trade_profit_factor":round(gross_win/gross_loss,3) if gross_loss else ("inf" if gross_win else None),
+        "portfolio_total_return_pct":round((equity-1)*100,2) if all_dates else None,
+        "portfolio_cagr_pct":round(cagr,2) if cagr is not None else None,
+        "portfolio_max_drawdown_pct":round(max_dd*100,2) if all_dates else None,
+        "portfolio_equity_curve":curve,"trades":assigned
+    }
+
+
 def analyze_trades(trades):
     buckets={"train_1990_2020":[t for t in trades if t["entry_date"]<"2021-01-01" and t["exit_date"]<"2021-01-01"],
       "validation_2021_2023":[t for t in trades if "2021-01-01"<=t["entry_date"]<"2024-01-01" and t["exit_date"]<"2024-01-01"],
@@ -523,6 +602,13 @@ def run(con,security_meta=None):
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
+    # Multi-stock portfolio audit for every stock-level 05 signal.
+    multi_position_audit={}
+    for capacity,label in ((1,"1"),(3,"3"),(5,"5"),(10,"10"),(None,"unlimited")):
+        multi_position_audit[label]=simulate_multi_position_portfolio(
+            candidates["05_breakout_retest"],capacity)
+    results["05_breakout_retest"]["multi_position_portfolio_audit"]=multi_position_audit
+
     # Pre-specified robustness checks for the strongest exploratory candidate.
     # Re-simulate after filtering candidates (rather than filtering completed trades)
     # so rejected signals correctly release the single-position slot.
@@ -850,6 +936,7 @@ def main():
         "participation_confirmation_sensitivity":v.get("participation_confirmation_sensitivity"),
         "stock_level_retest_quality_sensitivity":v.get("stock_level_retest_quality_sensitivity"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
+        "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
