@@ -122,9 +122,10 @@ def load_bars(path, factor_path):
     """)
     return con
 
-def process_security(code, bars, calendar_dates, calendar_pos, security_meta=None, market_breadth=None):
+def process_security(code, bars, calendar_dates, calendar_pos, security_meta=None, market_breadth=None, market_features=None):
     security_meta=security_meta or {}
     market_breadth=market_breadth or {}
+    market_features=market_features or {}
     # bars: date, adjusted OHLC, traded amount, isST, tradestatus, pctChg.
     by_date={b[0]:b for b in bars}
     trading=[i for i,b in enumerate(bars)
@@ -193,6 +194,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
             "activity_ratio":activity_ratio,"breakout_pct":breakout_pct,
             "path":path,"unresolved":unresolved,
             "market_breadth_5d":market_breadth.get(cur[0]),
+            "market_features":market_features.get(cur[0],{}),
             "last_stock_date":bars[-1][0].isoformat(),"last_stock_close":bars[-1][4],
             "security_status":security_meta.get("status"),
             "security_out_date":security_meta.get("outDate"),
@@ -347,6 +349,7 @@ def simulate_candidates(candidates):
                       "gross_return":exit_price/ep-1,"net_return":net,"daily_returns":daily_returns,
                       "exit_reason":reason,"delisted_proxy":True,
                       "market_breadth_5d":s.get("market_breadth_5d"),
+                      "market_features":s.get("market_features",{}),
                       "holding_calendar_days":(exit_date-date.fromisoformat(entry["date"])).days})
                     delisted_proxy_count+=1
                     next_available=exit_date
@@ -383,6 +386,7 @@ def simulate_candidates(candidates):
           "activity_ratio":round(float(s["activity_ratio"]),2),"breakout_pct":round(float(s["breakout_pct"]),2),
           "gross_return":exit_price/ep-1,"net_return":net,"daily_returns":daily_returns,
           "exit_reason":reason,"market_breadth_5d":s.get("market_breadth_5d"),
+          "market_features":s.get("market_features",{}),
           "holding_calendar_days":(date.fromisoformat(exit_day["date"])-date.fromisoformat(entry["date"])).days})
         next_available=date.fromisoformat(exit_day["date"])
     return trades,open_positions,unresolved_position,delisted_proxy_count
@@ -425,28 +429,51 @@ def run(con,security_meta=None):
     security_meta=security_meta or {}
     calendar_dates=[r[0] for r in con.execute("SELECT DISTINCT d FROM raw_daily ORDER BY d").fetchall()]
     calendar_pos={d:i for i,d in enumerate(calendar_dates)}
-    # Point-in-time market breadth: share of non-ST, trading stocks above
-    # their own 60-trading-session moving average, smoothed over 5 market days.
+    # Point-in-time market regime features. Every value is computed from
+    # information available at that day's close and smoothed over the trailing
+    # five exchange sessions; execution remains next-session open.
     breadth_rows=con.execute("""
       WITH rolling AS (
         SELECT code,d,c,
+          AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) ma20,
           AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) ma60,
-          COUNT(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n
+          LAG(c,1) OVER(PARTITION BY code ORDER BY d) c1,
+          LAG(c,5) OVER(PARTITION BY code ORDER BY d) c5,
+          LAG(c,20) OVER(PARTITION BY code ORDER BY d) c20,
+          COUNT(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n60
         FROM bars
         WHERE ts='1' AND COALESCE(st,'0') NOT IN ('1','true','True')
       )
-      SELECT d,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth,COUNT(*) stocks
-      FROM rolling WHERE n=60 GROUP BY d ORDER BY d
+      SELECT d,
+        AVG(CASE WHEN c>ma20 THEN 1.0 ELSE 0.0 END) breadth_ma20,
+        AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth_ma60,
+        AVG(CASE WHEN c>c1 THEN 1.0 ELSE 0.0 END) advancers_1d,
+        AVG(CASE WHEN c>c5 THEN 1.0 ELSE 0.0 END) advancers_5d,
+        AVG(CASE WHEN c>c20 THEN 1.0 ELSE 0.0 END) advancers_20d,
+        COUNT(*) stocks
+      FROM rolling WHERE n60=60 AND c1 IS NOT NULL AND c5 IS NOT NULL AND c20 IS NOT NULL
+      GROUP BY d ORDER BY d
     """).fetchall()
-    market_breadth={}; raw_breadth=[]
-    for d,breadth,stocks in breadth_rows:
-        raw_breadth.append((d,float(breadth),int(stocks)))
-    for i,(d,_,_) in enumerate(raw_breadth):
-        market_breadth[d]=sum(x[1] for x in raw_breadth[max(0,i-4):i+1])/len(raw_breadth[max(0,i-4):i+1])
-    market_stats={"days":len(market_breadth),
+    raw_features=[]
+    for row in breadth_rows:
+        d=row[0]
+        raw_features.append((d,{
+          "breadth_ma20":float(row[1]),"breadth_ma60":float(row[2]),
+          "advancers_1d":float(row[3]),"advancers_5d":float(row[4]),
+          "advancers_20d":float(row[5]),"stocks":int(row[6])}))
+    market_features={}
+    for i,(d,_) in enumerate(raw_features):
+        window=raw_features[max(0,i-4):i+1]
+        keys=("breadth_ma20","breadth_ma60","advancers_1d","advancers_5d","advancers_20d")
+        market_features[d]={key:sum(x[1][key] for x in window)/len(window) for key in keys}
+        market_features[d]["stocks"]=raw_features[i][1]["stocks"]
+    market_breadth={d:v["breadth_ma60"] for d,v in market_features.items()}
+    market_stats={"days":len(market_features),
       "risk_on_days":sum(1 for v in market_breadth.values() if v>=0.55),
       "risk_on_days_pct":round(100*sum(1 for v in market_breadth.values() if v>=0.55)/len(market_breadth),2) if market_breadth else None,
-      "mean_5day_breadth_pct":round(100*sum(market_breadth.values())/len(market_breadth),2) if market_breadth else None}
+      "mean_5day_breadth_pct":round(100*sum(market_breadth.values())/len(market_breadth),2) if market_breadth else None,
+      "mean_5day_ma20_breadth_pct":round(100*sum(v["breadth_ma20"] for v in market_features.values())/len(market_features),2) if market_features else None,
+      "mean_5day_advancers_5d_pct":round(100*sum(v["advancers_5d"] for v in market_features.values())/len(market_features),2) if market_features else None}
     cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
@@ -455,7 +482,7 @@ def run(con,security_meta=None):
     def flush():
         if security:
             found=process_security(current_code,security,calendar_dates,calendar_pos,
-                                   security_meta.get(current_code,{}),market_breadth)
+                                   security_meta.get(current_code,{}),market_breadth,market_features)
             for key,items in found.items(): candidates[key].extend(items)
     while True:
         batch=cur.fetchmany(100000)
@@ -531,6 +558,43 @@ def run(con,security_meta=None):
           "delisted_proxy_count":filtered_delisted
         }
     results["05_breakout_retest"]["breadth_filter_experiments"]=breadth_experiments
+
+    # Pre-declared market regime filters for the independently simulated 05
+    # filtered-retest candidate stream. "2 of 3" requires broad participation
+    # across medium-term trend, short-term trend and 5-session advance breadth.
+    filtered_candidates=candidates["05_filtered_retest"]
+    regime_rules={
+      "breadth_ma60_at_least_55pct":lambda f: f.get("breadth_ma60",0)>=0.55,
+      "two_of_three_at_least_50pct":lambda f: sum(
+        f.get(k,0)>=0.50 for k in ("breadth_ma20","breadth_ma60","advancers_5d"))>=2,
+      "advancers_5d_at_least_55pct":lambda f: f.get("advancers_5d",0)>=0.55
+    }
+    regime_audits={}
+    for rule_name,rule in regime_rules.items():
+        selected=[x for x in filtered_candidates if rule(x.get("market_features",{}))]
+        selected_trades,selected_open,selected_unresolved,selected_delisted=simulate_candidates(list(selected))
+        selected_analysis=analyze_trades(selected_trades)
+        oos_trades=[t for t in selected_trades if t["entry_date"]>="2024-01-01"]
+        ranked=sorted(oos_trades,key=lambda t:t["net_return"],reverse=True)
+        gross_positive=sum(t["net_return"] for t in oos_trades if t["net_return"]>0)
+        net_sum=sum(t["net_return"] for t in oos_trades)
+        def re_sim_without(top_n):
+            excluded={(t["signal_date"],t["code"]) for t in ranked[:top_n]}
+            kept=[x for x in selected if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun,_,_,_=simulate_candidates(list(kept))
+            return analyze_trades(rerun)["metrics"]["out_of_sample_2024_plus"]
+        regime_audits[rule_name]={
+          "candidate_signals":len(selected),"trade_count":len(selected_trades),
+          "metrics":selected_analysis["metrics"],"by_entry_year":selected_analysis["by_entry_year"],
+          "oos_concentration":{
+            "oos_trades":len(oos_trades),
+            "top3_share_of_net_sum_pct":round(100*sum(t["net_return"] for t in ranked[:3])/net_sum,2) if net_sum>0 else None,
+            "top3_share_of_positive_gross_pct":round(100*sum(t["net_return"] for t in ranked[:3])/gross_positive,2) if gross_positive>0 else None,
+            "excluding_top3_re_simulated":re_sim_without(3),
+            "excluding_top5_re_simulated":re_sim_without(5)},
+          "open_positions_at_dataset_end":selected_open,
+          "unresolved_position":selected_unresolved,"delisted_proxy_count":selected_delisted}
+    results["05_filtered_retest"]["breadth_filter_experiments"]=regime_audits
     return results,len(calendar_dates),market_stats
 
 def main():
@@ -619,7 +683,7 @@ def main():
         "Traded amount is used as the activity expansion measure; historical share-volume normalization across all corporate actions is not assumed.",
         "One-price bars with absolute pctChg >=4.5% are conservatively treated as limit-locked for entry/exit; this heuristic does not reconstruct historical board/ST limit rules or queue depth.",
         "BaoStock-confirmed delisted positions with no tradable resumption are liquidated at the last observed close on outDate as a proxy; a separate full-write-off sensitivity is reported because actual delisting settlement and sellability are unavailable.",
-        "Strategies 02-05 are fixed exploratory hypotheses tested with the same execution/cost model. Strategy 04 uses cross-sectional breadth from the available BaoStock stock universe; BSE and incomplete historical security coverage can affect the breadth denominator.",
+        "Strategies 02-05 are fixed exploratory hypotheses tested with the same execution/cost model. Market regime features use the available BaoStock non-ST trading universe, are calculated at each signal-day close, and are smoothed over the trailing five exchange sessions; BSE and incomplete historical security coverage can affect the breadth denominator.",
         "Strategy 06 still requires point-in-time historical limit-up rules; strategy 07 requires point-in-time sector/industry membership history.",
         "Historical point-in-time ST and delisting coverage is incomplete; current BaoStock security master is not a complete survivorship-free universe.",
         "Signal lookback uses tradable bars only. Holding duration counts 10 exchange-wide sessions; missing or suspended stock bars are non-tradable, and exit waits for the first tradable, non-limit-down session after expiry. An unresolved position at dataset end blocks later entries.",
