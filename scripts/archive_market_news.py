@@ -18,6 +18,8 @@ ENDPOINTS={
 UA="LongXingTianXia-ResearchArchive/1.0 (+https://stock-wave-assistant.pages.dev/)"
 
 def payload_count(payload):
+    if any(isinstance(payload.get(key),list) for key in ("advancers","decliners")):
+        return len(payload.get("advancers",[]))+len(payload.get("decliners",[]))
     if isinstance(payload.get("items"),list) or isinstance(payload.get("downItems"),list):
         return len(payload.get("items",[]))+len(payload.get("downItems",[]))
     if isinstance(payload.get("themes"),list): return len(payload["themes"])
