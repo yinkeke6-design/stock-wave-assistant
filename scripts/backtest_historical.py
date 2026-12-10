@@ -696,7 +696,7 @@ def run(con,security_meta=None):
         gate_no_top3,_,_,_=simulate_candidates(list(gate_kept),one_way_cost=0.0030,stop_loss_pct=8)
         participation_sensitivity[gate_name]={
           "candidate_signals":len(chosen),"trade_count":len(gate_trades),
-          "metrics":gate_analysis["metrics"],
+          "metrics":gate_analysis["metrics"],"by_entry_year":gate_analysis["by_entry_year"],
           "oos_excluding_top3_re_simulated":analyze_trades(gate_no_top3)["metrics"]["out_of_sample_2024_plus"],
           "open_positions_at_dataset_end":gate_open,
           "unresolved_position":gate_unresolved,"delisted_proxy_count":gate_delisted}
