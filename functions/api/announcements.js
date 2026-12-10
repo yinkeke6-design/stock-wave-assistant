@@ -131,7 +131,7 @@ async function fetchCninfoQuestions(code){
    publishedAt,source:"巨潮互动易",sourceId:"cninfo_irm",
    url:questionId?"https://irm.cninfo.com.cn/ircs/question/questionDetail?questionId="+encodeURIComponent(questionId):"https://irm.cninfo.com.cn/"
   };
- }).filter(item=>item.answer&&relevant(item.answer)&&withinSevenDays(item.publishedAt)).map(item=>({...item,sentiment:sentiment(item.answer)}));
+ }).filter(item=>item.answer&&relevant(item.answer)&&withinSevenDays(item.publishedAt)).map(item=>({...item,sentiment:sentiment(item.answer+" "+item.question)}));
 }
 async function mapLimit(items,limit,worker){
  const results=new Array(items.length);let next=0;
