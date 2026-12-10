@@ -1,7 +1,7 @@
 import datetime as dt,gzip,json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from scripts.archive_market_news import capture,fetch_json,payload_count,announcement_sample_codes
+from scripts.archive_market_news import capture,fetch_json,payload_count,announcement_sample_codes,summarize_source
 
 class ArchiveTests(unittest.TestCase):
     def test_announcement_sample_balances_movers_and_falls_back_to_limit_pools(self):
@@ -17,6 +17,22 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(len(fallback),50)
         self.assertEqual(fallback[:25],[f"600{i:03d}" for i in range(25)])
         self.assertEqual(fallback[25:],[f"000{i:03d}" for i in range(25)])
+
+    def test_latest_summary_exposes_event_sentiment_and_cause_counts(self):
+        summary=summarize_source("announcements",{"ok":True,"count":3,"payload":{"items":[
+            {"sentiment":"positive","eventCategory":"业绩财务"},
+            {"sentiment":"negative","eventCategory":"监管诉讼"},
+            {"sentiment":"unclear","eventCategory":"并购股权"}
+        ]}})
+        self.assertEqual(summary["sentiment_counts"]["positive"],1)
+        self.assertEqual(summary["sentiment_counts"]["negative"],1)
+        self.assertEqual(summary["event_category_counts"]["业绩财务"],1)
+        movers=summarize_source("movers",{"ok":True,"count":5,"payload":{
+            "advancers":[{"code":"600001"},{"code":"600002"}],
+            "decliners":[{"code":"000001"},{"code":"000002"},{"code":"000003"}]
+        }})
+        self.assertEqual(movers["advancers_count"],2)
+        self.assertEqual(movers["decliners_count"],3)
 
     def test_fetch_json_accepts_market_mover_arrays(self):
         class FakeResponse:
