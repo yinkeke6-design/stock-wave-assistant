@@ -673,6 +673,34 @@ def run(con,security_meta=None):
           "open_positions_at_dataset_end":threshold_open,
           "unresolved_position":threshold_unresolved,"delisted_proxy_count":threshold_delisted}
     results["05_filtered_retest"]["breadth_threshold_sensitivity"]=breadth_threshold_sweep
+
+    # Pre-declared conjunctive regime checks: breadth trend must be confirmed
+    # by recent participation. These are robustness tests, not threshold tuning.
+    participation_gates = {
+      "breadth55_and_advancers5d50": lambda f: f.get("breadth_ma60",0)>=0.55 and f.get("advancers_5d",0)>=0.50,
+      "breadth55_and_advancers5d55": lambda f: f.get("breadth_ma60",0)>=0.55 and f.get("advancers_5d",0)>=0.55,
+      "breadth55_and_advancers5d60": lambda f: f.get("breadth_ma60",0)>=0.55 and f.get("advancers_5d",0)>=0.60,
+      "breadth20_55_and_breadth60_55": lambda f: f.get("breadth_ma20",0)>=0.55 and f.get("breadth_ma60",0)>=0.55
+    }
+    participation_sensitivity={}
+    for gate_name,gate in participation_gates.items():
+        chosen=[x for x in filtered_candidates if gate(x.get("market_features",{}))]
+        gate_trades,gate_open,gate_unresolved,gate_delisted=simulate_candidates(
+          list(chosen),one_way_cost=0.0030,stop_loss_pct=8)
+        gate_analysis=analyze_trades(gate_trades)
+        gate_oos=[t for t in gate_trades if t["entry_date"]>="2024-01-01"]
+        gate_ranked=sorted(gate_oos,key=lambda t:t["net_return"],reverse=True)
+        gate_excluded={(t["signal_date"],t["code"]) for t in gate_ranked[:3]}
+        gate_kept=[x for x in chosen
+          if (x["signal_date"].isoformat(),x["code"]) not in gate_excluded]
+        gate_no_top3,_,_,_=simulate_candidates(list(gate_kept),one_way_cost=0.0030,stop_loss_pct=8)
+        participation_sensitivity[gate_name]={
+          "candidate_signals":len(chosen),"trade_count":len(gate_trades),
+          "metrics":gate_analysis["metrics"],
+          "oos_excluding_top3_re_simulated":analyze_trades(gate_no_top3)["metrics"]["out_of_sample_2024_plus"],
+          "open_positions_at_dataset_end":gate_open,
+          "unresolved_position":gate_unresolved,"delisted_proxy_count":gate_delisted}
+    results["05_filtered_retest"]["participation_confirmation_sensitivity"]=participation_sensitivity
     return results,len(calendar_dates),market_stats
 
 def main():
@@ -748,6 +776,7 @@ def main():
         "stop_loss_sensitivity_breadth_ma60_55pct":v.get("stop_loss_sensitivity_breadth_ma60_55pct"),
         "joint_cost_stop_sensitivity_breadth_ma60_55pct":v.get("joint_cost_stop_sensitivity_breadth_ma60_55pct"),
         "breadth_threshold_sensitivity":v.get("breadth_threshold_sensitivity"),
+        "participation_confirmation_sensitivity":v.get("participation_confirmation_sensitivity"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
