@@ -132,7 +132,8 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     eligible_bars=[bars[i] for i in eligible]
     n=len(eligible_bars)
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
-                "04_breadth_filtered_box":[],"05_breakout_retest":[],"06_oversold_reversal":[]}
+                "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
+                "06_oversold_reversal":[]}
     if n<20: return candidates
 
     def limit_state(b):
@@ -245,8 +246,14 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
                 reclaim_ok=(cur[4]>level and cur[4]>prior[-1][2] and
                             cur[4]<=level*1.08 and cur[5]>=avg_activity*1.20)
                 if retest_ok and reclaim_ok:
-                    add_candidate("05_breakout_retest",cur,cur[5]/avg_activity,
-                                  (cur[4]/level-1)*100)
+                    breakout_pct=(cur[4]/level-1)*100
+                    activity_ratio=cur[5]/avg_activity
+                    add_candidate("05_breakout_retest",cur,activity_ratio,breakout_pct)
+                    # Pre-specified 05 filter is applied at signal-generation time.
+                    # This creates a separate candidate stream and independent
+                    # portfolio simulation; it is not a post-hoc filter of trades.
+                    if breakout_pct<=5 and 1.2<=activity_ratio<=2.5:
+                        add_candidate("05_filtered_retest",cur,activity_ratio,breakout_pct)
 
         # Strategy 06: sharp five-session drawdown followed by a bullish reclaim.
         # Signal is evaluated only with information available at the signal close;
@@ -440,7 +447,8 @@ def run(con,security_meta=None):
       "mean_5day_breadth_pct":round(100*sum(market_breadth.values())/len(market_breadth),2) if market_breadth else None}
     cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
-                "04_breadth_filtered_box":[],"05_breakout_retest":[],"06_oversold_reversal":[]}
+                "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
+                "06_oversold_reversal":[]}
     current_code=None; security=[]
     def flush():
         if security:
@@ -464,6 +472,7 @@ def run(con,security_meta=None):
            "03_pullback_reclaim":"强势突破后缩量回踩MA20再转强",
            "04_breadth_filtered_box":"市场广度过滤的20日箱体突破",
            "05_breakout_retest":"20日箱顶回踩确认再启动",
+           "05_filtered_retest":"05筛选条件在信号生成阶段应用（独立重模拟）",
            "06_oversold_reversal":"急跌后放量收复前高反转"}
     for key,items in candidates.items():
         trades,open_positions,unresolved_position,delisted_proxy_count=simulate_candidates(items)
@@ -580,6 +589,7 @@ def main():
         "03_pullback_reclaim":"此前10个可交易日内出现20日新高；此前5日低点回到MA20的90%-105%，5日均额<=20日均额85%；当日收盘重新站上前一日高点及MA20，且成交额>=20日均额1.2倍、收盘不高于MA20的108%。",
         "04_breadth_filtered_box":"策略01全部条件不变，额外要求全市场非ST、正常交易股票中，收盘高于各自MA60的比例，最近5个市场交易日平均>=55%。",
         "05_breakout_retest":"此前20日高点放量收盘突破且成交额>=前20日均额1.5倍；3-10个可交易日后，回踩最低价触及突破位的98%-103%，回踩期间最低收盘不低于突破位97%，回踩均额<=当前前20日均额85%；当日收盘重新站上突破位及前一日高点、不高于突破位108%，成交额>=前20日均额1.2倍，次日入场。",
+        "05_filtered_retest":"在05原始信号全部条件上，信号确认日突破幅度<=5%，成交额/前20日均额在1.2-2.5之间；在生成候选信号时应用过滤条件，并对过滤后的全部候选独立重跑单仓模拟。",
         "06_oversold_reversal":"过去5个可交易日收盘跌幅<=12%；信号日收盘高于前一交易日最高价且收阳线，成交额不低于前20日均额；次日开盘入场。"
       },
       "metrics":stats,"strategy_results":{k:{"name":v["name"],"metrics":v["metrics"],
