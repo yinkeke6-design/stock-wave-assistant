@@ -46,7 +46,9 @@ def run(daily,factors,industry_glob,out):
     db.execute("""CREATE VIEW stock AS SELECT d,code,c,amount,
       c/LAG(c) OVER(PARTITION BY code ORDER BY d)-1 ret,
       amount/NULLIF(AVG(amount) OVER(PARTITION BY code ORDER BY d
-      ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),0) amount_ratio
+      ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),0) amount_ratio,
+      AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) ma60,
+      COUNT(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n60
       FROM bars""")
     db.execute("""CREATE VIEW mapped AS SELECT s.*,m.industry FROM stock s
       JOIN mem m ON s.code=m.code AND s.d>m.snap
@@ -56,9 +58,11 @@ def run(daily,factors,industry_glob,out):
       SELECT d,industry,COUNT(*) n,AVG(ret) sr,
       AVG(CASE WHEN ret>0 THEN 1.0 ELSE 0.0 END) breadth,AVG(amount_ratio) ar
       FROM mapped GROUP BY d,industry HAVING COUNT(*)>=5),
-      m AS (SELECT d,AVG(ret) mr FROM stock WHERE ret IS NOT NULL
-      AND ret>-.95 AND ret<5 GROUP BY d)
-      SELECT a.*,m.mr FROM a JOIN m USING(d)""")
+      m AS (SELECT d,AVG(ret) mr,
+      AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) mb
+      FROM stock WHERE ret IS NOT NULL AND ret>-.95 AND ret<5
+      AND n60>=60 GROUP BY d)
+      SELECT a.*,m.mr,m.mb FROM a JOIN m USING(d)""")
     db.execute("""CREATE VIEW roll AS SELECT *,
       EXP(SUM(LN(GREATEST(.000001,1+sr))) OVER(PARTITION BY industry ORDER BY d
         ROWS BETWEEN 4 PRECEDING AND CURRENT ROW))-1 s5,
@@ -74,12 +78,21 @@ def run(daily,factors,industry_glob,out):
         ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 m20,
       AVG(breadth) OVER(PARTITION BY industry ORDER BY d
         ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) b5,
+      AVG(mb) OVER(PARTITION BY industry ORDER BY d
+        ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) market_b5,
+      EXP(SUM(LN(GREATEST(.000001,1+mr))) OVER(PARTITION BY industry ORDER BY d
+        ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 market_r20,
       COUNT(*) OVER(PARTITION BY industry ORDER BY d
         ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) n20 FROM iday""")
-    rows=db.execute("""WITH sig AS (SELECT *,s5-m5 e5,s10-m10 e10,s20-m20 e20,
-      ROW_NUMBER() OVER(PARTITION BY d ORDER BY s20-m20 DESC,b5 DESC,n DESC) rk
-      FROM roll WHERE n20>=20 AND s20-m20>=.03 AND s10-m10>0
-      AND s5-m5>0 AND b5>=.55),
+    rows=db.execute("""WITH qualified AS (
+      SELECT *,CASE WHEN n20>=20 AND s20-m20>=.03 AND s10-m10>0
+        AND s5-m5>0 AND b5>=.55 THEN 1 ELSE 0 END qualifies
+      FROM roll),
+      crossed AS (SELECT *,LAG(qualifies,1,0) OVER(PARTITION BY industry ORDER BY d) prior_qualifies
+        FROM qualified),
+      sig AS (SELECT *,s5-m5 e5,s10-m10 e10,s20-m20 e20,
+        ROW_NUMBER() OVER(PARTITION BY d ORDER BY s20-m20 DESC,b5 DESC,n DESC) rk
+        FROM crossed WHERE qualifies=1 AND prior_qualifies=0),
       f AS (SELECT industry,d,
       EXP(SUM(LN(GREATEST(.000001,1+sr))) OVER(PARTITION BY industry ORDER BY d
         ROWS BETWEEN 1 FOLLOWING AND 1 FOLLOWING))-1 r1,
@@ -88,11 +101,17 @@ def run(daily,factors,industry_glob,out):
       EXP(SUM(LN(GREATEST(.000001,1+sr))) OVER(PARTITION BY industry ORDER BY d
         ROWS BETWEEN 1 FOLLOWING AND 5 FOLLOWING))-1 r5,
       LEAD(d,5) OVER(PARTITION BY industry ORDER BY d) d5 FROM iday)
-      SELECT s.d,s.industry,s.n,s.e5,s.e10,s.e20,s.b5,s.ar,f.r1,f.r3,f.r5
+      SELECT s.d,s.industry,s.n,s.e5,s.e10,s.e20,s.b5,s.ar,
+        s.market_b5,s.market_r20,
+        CASE WHEN s.market_b5>=.55 AND s.market_r20>0 THEN 'risk_on'
+             WHEN s.market_b5<.45 OR s.market_r20<0 THEN 'risk_off'
+             ELSE 'mixed' END market_regime,
+        f.r1,f.r3,f.r5
       FROM sig s JOIN f USING(industry,d) WHERE s.rk<=3 AND f.d5 IS NOT NULL
       ORDER BY s.d,s.rk""").fetchall()
     keys=["signal_date","industry","stocks","excess_5d","excess_10d","excess_20d",
-          "breadth_5d","amount_ratio","forward_1d","forward_3d","forward_5d"]
+          "breadth_5d","amount_ratio","market_breadth_5d","market_20d_return",
+          "market_regime","forward_1d","forward_3d","forward_5d"]
     samples=[]
     for row in rows:
         x={}
@@ -102,6 +121,10 @@ def run(daily,factors,industry_glob,out):
             else: x[k]=round(float(v),7) if v is not None else None
         samples.append(x)
     overall={f"forward_{n}d":stats(samples,f"forward_{n}d") for n in (1,3,5)}
+    regimes={}
+    for regime in ("risk_on","mixed","risk_off"):
+        sub=[x for x in samples if x["market_regime"]==regime]
+        regimes[regime]={"signals":len(sub),**{f"forward_{n}d":stats(sub,f"forward_{n}d") for n in (1,3,5)}}
     periods={}
     for name,lo,hi in [("train_2007_2020","2007-01-01","2021-01-01"),
       ("validation_2021_2023","2021-01-01","2024-01-01"),
@@ -120,7 +143,8 @@ def run(daily,factors,industry_glob,out):
       "data":{"daily_rows":ds[0],"daily_codes":ds[1],"first_date":str(ds[2]),"last_date":str(ds[3]),
       "membership_rows":ms[0],"industries":ms[1],"first_snapshot":str(ms[2]),"last_snapshot":str(ms[3])},
       "signal_rule":"20-session sector excess >=3%; 10-session and 5-session excess positive; 5-session constituent breadth >=55%; at least 20 observations; top 3 sectors per day.",
-      "overall":{"signals":len(samples),**overall},"periods":periods,"by_year":years,"sample":samples[:1000]}
+      "overall":{"signals":len(samples),**overall},"market_regimes":regimes,
+      "periods":periods,"by_year":years,"sample":samples[:1000]}
     Path(out).parent.mkdir(parents=True,exist_ok=True);Path(out).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     return report
 
