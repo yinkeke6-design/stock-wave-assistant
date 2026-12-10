@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-10T07-02Z",
-  "captured_at_utc": "2026-12-10T07:02:24.382165+00:00",
+  "snapshot_id": "2026-12-10T07-03Z",
+  "captured_at_utc": "2026-12-10T07:03:28.186538+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 58
+      "count": 56
     },
     "policy": {
       "ok": true,
@@ -18,7 +18,7 @@
     "movers": {
       "ok": false,
       "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：东方财富涨跌幅榜 HTTP 502\"}"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：东方财富涨跌幅榜 HTTP 502；东方财富涨跌幅榜 HTTP 502\"}"
     },
     "boards_industry": {
       "ok": true,
@@ -53,7 +53,7 @@
     },
     "announcements": {
       "ok": true,
-      "count": 0,
+      "count": 2,
       "requested_codes": 6
     }
   }
