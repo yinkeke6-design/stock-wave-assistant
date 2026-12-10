@@ -299,7 +299,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         while high55 and high55[0][0]<=pos-55: high55.popleft()
     return candidates
 
-def simulate_candidates(candidates, one_way_cost=0.0015, stop_loss_pct=8):
+def simulate_candidates(candidates, one_way_cost=0.0015, stop_loss_pct=8, holding_sessions=10):
     candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
     trades=[]; next_available=date.min; open_positions=0; unresolved_position=None; delisted_proxy_count=0
     for s in candidates:
@@ -371,10 +371,25 @@ def simulate_candidates(candidates, one_way_cost=0.0015, stop_loss_pct=8):
                   "security_name":s.get("security_name")}
                 next_available=date.max
                 break
-            if len(path)>11 and (not path[10]["tradable"] or path[10].get("locked_down",False)):
-                exit_day=path[11]; exit_price=exit_day["open"]; reason="time exit after suspension/limit lock"
+            target_idx=min(max(1,int(holding_sessions)),len(path)-1)
+            if not path[target_idx]["tradable"] or path[target_idx].get("locked_down",False):
+                next_idx=next((i for i in range(target_idx+1,len(path))
+                               if path[i]["tradable"] and not path[i].get("locked_down",False)),None)
+                if next_idx is None:
+                    open_positions=1
+                    unresolved_position={"code":s["code"],"signal_date":sd.isoformat(),
+                      "entry_date":entry["date"],"last_stock_date":s["last_stock_date"],
+                      "last_stock_close":s["last_stock_close"],
+                      "security_status":s.get("security_status"),
+                      "security_out_date":s.get("security_out_date"),
+                      "security_name":s.get("security_name")}
+                    next_available=date.max
+                    break
+                exit_day=path[next_idx]; exit_price=exit_day["open"]
+                reason=f"time exit after {holding_sessions} sessions; delayed for suspension/limit lock"
             else:
-                exit_day=path[10]; exit_price=exit_day["close"]; reason="10-exchange-session time exit"
+                exit_day=path[target_idx]; exit_price=exit_day["close"]
+                reason=f"{holding_sessions}-exchange-session time exit"
         net=(exit_price*(1-one_way_cost))/(ep*(1+one_way_cost))-1
         daily_returns=[]; previous_mark=ep
         for day_no,day in enumerate(path):
@@ -443,12 +458,12 @@ def summarize_multi_position_period(items, slot_count, period_start, period_end)
       "period_start":period_start,"period_end_exclusive":period_end}
 
 
-def simulate_multi_position_portfolio(candidates, max_positions, one_way_cost=0.0015, stop_loss_pct=8):
+def simulate_multi_position_portfolio(candidates, max_positions, one_way_cost=0.0015, stop_loss_pct=8, holding_sessions=10):
     """Independent 05 candidate execution plus an equal-slot portfolio simulation."""
     ranked=sorted(candidates,key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
     isolated=[]
     for candidate in ranked:
-        trades,opened,unresolved,delisted=simulate_candidates([dict(candidate)],one_way_cost,stop_loss_pct)
+        trades,opened,unresolved,delisted=simulate_candidates([dict(candidate)],one_way_cost,stop_loss_pct,holding_sessions)
         if trades:
             trade=trades[0]
             isolated.append({"candidate":candidate,"trade":trade,"unresolved":False,
@@ -801,6 +816,36 @@ def run(con,security_meta=None):
       "one_way_cost_pct":0.30,"stop_loss_pct":8,
       "capacities":trend_aligned_portfolio}
 
+    # Full candidate-stream audit of the 7-session exit hypothesis.
+    # Filters are applied before portfolio selection; all capacities share
+    # the same 0.30% one-way cost and 8% stop.
+    seven_session_portfolio={}
+    for capacity,label in ((1,"1"),(2,"2"),(3,"3"),(5,"5")):
+        base=simulate_multi_position_portfolio(
+            filtered_candidates,capacity,one_way_cost=0.0030,
+            stop_loss_pct=8,holding_sessions=7)
+        oos=[t for t in base["trades"] if t["entry_date"]>="2024-01-01"]
+        ranked=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+        def rerun_without_top(n):
+            excluded={(t["signal_date"],t["code"]) for t in ranked[:n]}
+            remaining=[x for x in filtered_candidates
+                       if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun=simulate_multi_position_portfolio(
+                remaining,capacity,one_way_cost=0.0030,
+                stop_loss_pct=8,holding_sessions=7)
+            return {"period_audit":rerun["period_audit"],
+                    "completed_trades":rerun["completed_trades"],
+                    "trade_profit_factor":rerun["trade_profit_factor"]}
+        seven_session_portfolio[label]={
+            "base":base,
+            "oos_excluding_top3_resimulation":rerun_without_top(3),
+            "oos_excluding_top5_resimulation":rerun_without_top(5)}
+    results["05_filtered_retest"]["seven_session_exit_multi_position_audit"]={
+      "candidate_signals":len(filtered_candidates),
+      "holding_sessions_after_entry":7,
+      "one_way_cost_pct":0.30,"stop_loss_pct":8,
+      "capacities":seven_session_portfolio}
+
     # Pre-declared interaction tests: combine shallow stock-level retests with
     # broad-market participation regimes. Each candidate set is independently
     # re-simulated at 0.30% one-way cost and an 8% stop; top-3/top-5 winners are
@@ -1007,6 +1052,7 @@ def main():
         "participation_confirmation_sensitivity":v.get("participation_confirmation_sensitivity"),
         "stock_level_retest_quality_sensitivity":v.get("stock_level_retest_quality_sensitivity"),
         "trend_aligned_multi_position_audit":v.get("trend_aligned_multi_position_audit"),
+        "seven_session_exit_multi_position_audit":v.get("seven_session_exit_multi_position_audit"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
         "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
