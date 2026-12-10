@@ -8,7 +8,10 @@ def stat(xs):
     xs=sorted(float(x) for x in xs if x is not None)
     if not xs:return {"n":0,"mean_net_pct":None,"median_net_pct":None,"win_pct":None}
     n=len(xs)
+    lo,hi=xs[int((n-1)*0.05)],xs[int((n-1)*0.95)]
+    wins=[min(hi,max(lo,x)) for x in xs]
     return {"n":n,"mean_net_pct":round(sum(xs)/n*100,3),
+      "winsorized_mean_pct":round(sum(wins)/n*100,3),
       "median_net_pct":round((xs[(n-1)//2]+xs[n//2])/2*100,3),
       "win_pct":round(sum(x>0 for x in xs)/n*100,2)}
 
@@ -84,13 +87,23 @@ def main(a):
     rows=db.execute("SELECT typ,regime,bucket,d,net1,net3,net5,ar,p20,p5,pa FROM picks").fetchall()
     cols=["signal_type","regime","bucket","date","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
     data=[dict(zip(cols,r)) for r in rows]
+    # Same-date equal-weight benchmark from the same eligible stock universe.
+    bench_rows=db.execute("""WITH f AS (SELECT d,
+      LEAD(op,1) OVER(PARTITION BY code ORDER BY d) entry,
+      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) exit5 FROM s)
+      SELECT d,AVG(exit5/entry-1-.003) FROM f
+      WHERE entry>0 AND exit5>0 GROUP BY d""").fetchall()
+    benchmark={str(d):float(v) for d,v in bench_rows if v is not None}
+    for x in data:
+      x["net5_excess"] = (x["net5"]-benchmark[str(x["date"])]) if x["net5"] is not None and str(x["date"]) in benchmark else None
     out={}
     for typ in ("leader","early_turn"):
       out[typ]={}
       for bucket in ("leader","follower","laggard"):
         sub=[x for x in data if x["signal_type"]==typ and x["bucket"]==bucket]
         out[typ][bucket]={"net_1d":stat([x["net1"] for x in sub]),
-          "net_3d":stat([x["net3"] for x in sub]),"net_5d":stat([x["net5"] for x in sub])}
+          "net_3d":stat([x["net3"] for x in sub]),"net_5d":stat([x["net5"] for x in sub]),
+          "net_5d_excess_vs_same_day_market":stat([x["net5_excess"] for x in sub])}
     regimes={}
     for reg in ("risk_on","mixed","risk_off"):
       for bucket in ("leader","follower","laggard"):
@@ -102,12 +115,14 @@ def main(a):
       for typ in ("leader","early_turn"):
        for bucket in ("leader","follower","laggard"):
         sub=[x for x in data if lo<=str(x["date"])<hi and x["signal_type"]==typ and x["bucket"]==bucket]
-        periods[name+"_"+typ+"_"+bucket]={"net_5d":stat([x["net5"] for x in sub])}
+        periods[name+"_"+typ+"_"+bucket]={"net_5d":stat([x["net5"] for x in sub]),
+          "net_5d_excess_vs_same_day_market":stat([x["net5_excess"] for x in sub])}
     report={"schema_version":1,"title":"行业信号内个股领涨/跟随/滞后分层测试",
-      "method":"行业信号收盘后，按当日个股5/20日收益率与成交额相对过去20日均值排名；次日开盘入场，次日/3日/5日收盘退出；每笔往返成本统一扣0.30%。",
+      "method":"行业信号收盘后，按当日个股5/20日收益率与成交额相对过去20日均值排名；次日开盘入场，次日/3日/5日收盘退出；每笔往返成本统一扣0.30%。新增同日同样本市场基准超额收益及5%-95%缩尾均值，降低极端值对均值的误导。",
       "warning":"研究筛选而非实盘策略。开盘成交按可成交假设近似；未建模涨跌停无法成交、滑点分布、停牌退市完整性和组合重叠。",
       "universe":{"rows":len(data),"signal_industry_pairs":db.execute("SELECT COUNT(*) FROM signals").fetchone()[0]},
-      "selection":out,"market_regimes":regimes,"periods":periods}
+      "selection":out,"market_regimes":regimes,"periods":periods,
+      "benchmark":"同一日期、同一可交易且具备20日历史的行业成分样本，等权计算次日开盘至第5个交易日收盘收益，扣除相同0.30%成本；超额为个股净收益减该日基准。"}
     Path(a.output).parent.mkdir(parents=True,exist_ok=True)
     Path(a.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"universe":report["universe"],"selection":out,"oos":{k:v for k,v in periods.items() if k.startswith("oos_")}},ensure_ascii=False))
