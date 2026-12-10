@@ -55,6 +55,9 @@ def capture(base_url,output_path,now=None,latest_path=None):
             result["sources"][endpoint]={"ok":False,"count":0,"error":str(exc),"payload":None}
             print(f"[ERROR] {endpoint}: {exc}",flush=True)
     limitup=result["sources"].get("limitup",{}).get("payload") or {}
+    movers=result["sources"].get("movers",{}).get("payload") or {}
+    advancer_codes=[str(x.get("code","")).strip() for x in movers.get("advancers",[]) if str(x.get("code","")).strip().isdigit()]
+    decliner_codes=[str(x.get("code","")).strip() for x in movers.get("decliners",[]) if str(x.get("code","")).strip().isdigit()]
     up_codes=[str(x.get("code","")).strip() for x in limitup.get("items",[]) if str(x.get("code","")).strip().isdigit()]
     down_codes=[str(x.get("code","")).strip() for x in limitup.get("downItems",[]) if str(x.get("code","")).strip().isdigit()]
     # Reserve capacity for both winners and losers; avoid an up-limit-only announcement sample.
