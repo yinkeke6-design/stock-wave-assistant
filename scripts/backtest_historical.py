@@ -631,6 +631,23 @@ def run(con,security_meta=None):
           "unresolved_position":stop_unresolved,
           "delisted_proxy_count":stop_delisted}
     results["05_filtered_retest"]["stop_loss_sensitivity_breadth_ma60_55pct"]=stop_sensitivity
+
+    # Joint robustness matrix: vary stop distance and transaction costs together.
+    # Every cell independently re-simulates the same breadth-filtered candidate stream.
+    joint_sensitivity={}
+    for fee in (0.0015,0.0020,0.0030):
+        fee_key=f"one_way_{fee*100:.2f}pct"
+        joint_sensitivity[fee_key]={}
+        for stop_pct in (6,8,10,12):
+            joint_trades,joint_open,joint_unresolved,joint_delisted=simulate_candidates(
+                list(selected),one_way_cost=fee,stop_loss_pct=stop_pct)
+            joint_analysis=analyze_trades(joint_trades)
+            joint_sensitivity[fee_key][f"stop_{stop_pct}pct"]={
+                "metrics":joint_analysis["metrics"],
+                "open_positions_at_dataset_end":joint_open,
+                "unresolved_position":joint_unresolved,
+                "delisted_proxy_count":joint_delisted}
+    results["05_filtered_retest"]["joint_cost_stop_sensitivity_breadth_ma60_55pct"]=joint_sensitivity
     return results,len(calendar_dates),market_stats
 
 def main():
@@ -704,6 +721,7 @@ def main():
         "oos_concentration_audit":v.get("oos_concentration_audit"),
         "breadth_filter_experiments":v.get("breadth_filter_experiments"),
         "stop_loss_sensitivity_breadth_ma60_55pct":v.get("stop_loss_sensitivity_breadth_ma60_55pct"),
+        "joint_cost_stop_sensitivity_breadth_ma60_55pct":v.get("joint_cost_stop_sensitivity_breadth_ma60_55pct"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
