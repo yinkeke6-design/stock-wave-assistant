@@ -670,7 +670,9 @@ def run(con,security_meta=None):
     cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
-                "06_oversold_reversal":[]}
+                "06_oversold_reversal":[],
+                "07_false_break_reclaim_120":[],"07_false_break_reclaim_180":[],
+                "07_false_break_reclaim_250":[]}
     current_code=None; security=[]
     def flush():
         if security:
