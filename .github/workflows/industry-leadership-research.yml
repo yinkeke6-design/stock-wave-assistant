@@ -1,0 +1,74 @@
+name: Industry leadership research
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/research_industry_leadership.py"
+      - ".github/workflows/industry-leadership-research.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/research_industry_leadership.py"
+      - ".github/workflows/industry-leadership-research.yml"
+  workflow_dispatch:
+    inputs:
+      daily_run_id:
+        description: "Completed full BaoStock dataset run ID"
+        required: true
+        default: "48123450347"
+      industry_run_id:
+        description: "Completed industry snapshots run ID"
+        required: true
+        default: "48382524277"
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: industry-leadership-research
+  cancel-in-progress: false
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download preserved daily dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.daily_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: merged-dataset
+      - name: Download monthly industry snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: ${{ inputs.industry_run_id || '48382524277' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: industry-input
+      - name: Verify source files and install DuckDB
+        run: |
+          set -euo pipefail
+          test -s merged-dataset/daily_all.csv.gz
+          test -s merged-dataset/adjust_factors_all.csv.gz
+          find industry-input -name 'industry-snapshots-*.csv.gz' -print -quit | grep -q .
+          gzip -t merged-dataset/daily_all.csv.gz
+          gzip -t merged-dataset/adjust_factors_all.csv.gz
+          python -m pip install --disable-pip-version-check duckdb==1.4.3
+      - name: Compile and run point-in-time industry research
+        run: |
+          python -m py_compile scripts/research_industry_leadership.py
+          python scripts/research_industry_leadership.py \
+            --daily merged-dataset/daily_all.csv.gz \
+            --factors merged-dataset/adjust_factors_all.csv.gz \
+            --industry-glob 'industry-input/industry-shards/*.csv.gz' \
+            --output research-output/industry-leadership.json
+      - name: Upload research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: industry-leadership-research
+          path: research-output/industry-leadership.json
+          retention-days: 90
