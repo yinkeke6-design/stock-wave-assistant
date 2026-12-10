@@ -22,7 +22,7 @@ on:
         default: "48382524277"
 permissions:
   actions: read
-  contents: read
+  contents: write
 concurrency:
   group: industry-leadership-research
   cancel-in-progress: false
@@ -72,3 +72,18 @@ jobs:
           name: industry-leadership-research
           path: research-output/industry-leadership.json
           retention-days: 90
+      - name: Publish research report to repository
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p data/research
+          cp research-output/industry-leadership.json data/research/industry-leadership.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git reset --hard origin/main
+          mkdir -p data/research
+          cp research-output/industry-leadership.json data/research/industry-leadership.json
+          git add data/research/industry-leadership.json
+          if git diff --cached --quiet; then echo "No report changes."; exit 0; fi
+          git commit -m "Publish point-in-time industry leadership research"
+          git push origin HEAD:main
