@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-10T07-00Z",
-  "captured_at_utc": "2026-12-10T07:00:41.464418+00:00",
+  "snapshot_id": "2026-12-10T07-02Z",
+  "captured_at_utc": "2026-12-10T07:02:24.382165+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 55
+      "count": 58
     },
     "policy": {
       "ok": true,
@@ -18,12 +18,11 @@
     "movers": {
       "ok": false,
       "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：The operation was aborted due to timeout\"}"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：东方财富涨跌幅榜 HTTP 502\"}"
     },
     "boards_industry": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"type\":\"industry\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
+      "ok": true,
+      "count": 100
     },
     "boards_concept": {
       "ok": true,
@@ -32,7 +31,7 @@
     "flow": {
       "ok": false,
       "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"资金动向暂不可用：The operation was aborted due to timeout\"}"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"资金动向暂不可用：行情源 HTTP 502\"}"
     },
     "lhb": {
       "ok": true,
