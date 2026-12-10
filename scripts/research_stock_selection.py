@@ -84,8 +84,8 @@ def main(a):
       CASE WHEN entry>0 THEN c3/entry-1-.003 END net3,
       CASE WHEN entry>0 THEN c5/entry-1-.003 END net5
       FROM x WHERE entry>0""")
-    rows=db.execute("SELECT typ,regime,bucket,d,net1,net3,net5,ar,p20,p5,pa FROM picks").fetchall()
-    cols=["signal_type","regime","bucket","date","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
+    rows=db.execute("SELECT typ,regime,bucket,amount_bucket,d,net1,net3,net5,ar,p20,p5,pa FROM picks").fetchall()
+    cols=["signal_type","regime","bucket","amount_bucket","date","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
     data=[dict(zip(cols,r)) for r in rows]
     # Same-date equal-weight benchmark from the same eligible stock universe.
     bench_rows=db.execute("""WITH u AS (SELECT DISTINCT d,code,op,cl FROM s),
