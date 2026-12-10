@@ -1,60 +1,29 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f7ead0"><title>龙行天下 · 涨停潜力热点概念表</title>
-<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css">
-</head>
-<body>
-<header class="topbar"><div class="brand"><span class="brand-mark">龙</span><div><b>龙行天下</b><small>涨停潜力热点概念表</small></div></div><div class="top-date" id="reportDate">每日市场情报</div></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5efe2"><title>龙行天下｜政策与主升浪</title><link rel="stylesheet" href="/style.css">
+<style>
+body{background:#f4f1e9;color:#292820}.topbar{position:static;background:#202e32;color:#fff;border:0}.brand small,.top-date{color:#d8c9a7}main{max-width:760px;padding:14px 14px 35px}.cover{background:#20343a;border:0;box-shadow:none;text-align:left;padding:23px 18px}.cover-kicker{color:#e5c88c}.cover h1{font-size:27px;letter-spacing:2px}.cover-sub{font-size:13px;letter-spacing:1px}.cover-note{color:#d3d0c5;line-height:1.7}.cover-actions{justify-content:flex-start;flex-wrap:wrap}.cover-actions button{background:#c49b54;border-color:#c49b54;color:#202e32}.cover-actions .outline{background:transparent;color:#f2e7ce;border-color:#d8c18d}.research-entry{background:#f8f3e7;border-color:#d8c9a7;border-left-color:#a67b39}.research-entry a{color:#785522}.chapter{background:#fffdf8;border:1px solid #e6dece;padding:14px;margin:14px 0;border-radius:5px}.chapter-title{border-color:#b69a68}.chapter-title i{background:#33494c}.chapter-title h2{color:#314447}.chapter-title p{line-height:1.6}.report-table{min-width:0;font-size:11px}.report-table th{background:#e9e0cc;color:#4b4b3d;border-color:#ddd2ba}.report-table td{background:#fffdf8;border-color:#eee7d9;white-space:normal;overflow-wrap:anywhere}.table-wrap{border-color:#e2d9c8}.notice{background:#f7f2e6;border-color:#d6c6a2;color:#645b48}.source-line{font-size:10px}.method{border-color:#a58a5b}.method b{color:#4a5b4c}.source-line a,.report-table a{color:#75572b}.surge-card{padding:10px}.surge-item{font-size:12px;padding:10px 2px}.pill{background:#eee7d7;color:#66552e}.signal-warn{padding:12px;background:#f6efe0;border-left:3px solid #a67b39;color:#5d5546;font-size:11px;line-height:1.8;margin-top:10px}.candidate-group{margin:10px 0}.candidate-group h3{font-size:13px;color:#35494b;margin:8px 0}.empty-cell{white-space:normal!important}.chapter-title p{max-width:95%}
+</style></head><body>
+<header class="topbar"><div class="brand"><span class="brand-mark">龙</span><div><b>龙行天下</b><small>政策驱动 · 主升浪发现</small></div></div><div class="top-date" id="reportDate">研究版</div></header>
 <main>
-<section class="cover">
-  <div class="cover-kicker">政策 · 热点 · 利好 · 龙头 · 机构 · 龙虎榜</div>
-  <h1>涨停潜力热点概念表</h1><p class="cover-sub">龙行天下 · 每日市场情报专刊</p>
-  <div class="cover-meta"><span id="reportDay">等待交易日数据</span><span id="updateTime">数据尚未更新</span></div>
-  <div class="cover-actions"><button id="updateBtn">更新今日专刊</button><button id="refreshBtn" class="outline">刷新数据</button></div>
-  <p class="cover-note">北京时间20:00后更新晚间版 · 纳入新闻联播与晚间公告 · 缺失项明确标注</p>
-</section>
-<section class="research-entry"><div><b>独立研究栏目</b><span>历史规律与策略回测 · 不影响每日热点专刊</span></div><a href="/strategy.html">进入策略研究 →</a></section>
-<section class="research-entry"><div><b>主升浪发现研究</b><span>央视新闻政策 → 行业催化 → 长期蓄势 → 启动确认</span></div><a href="/surge.html">进入主升浪研究 →</a></section>
-<section class="market-strip">
-  <div><small>市场情绪</small><b id="mood">待统计</b></div><div><small>涨停 / 跌停</small><b id="limitStats">— / —</b></div><div><small>封板率</small><b id="sealRate">—</b></div><div><small>炸板率</small><b id="failedRate">—</b></div>
-</section>
-<section class="chapter"><div class="chapter-title"><i>一</i><div><h2>要闻回顾</h2><p>隔夜至收盘后重要政策、产业事件与宏观数据；北京时间20:00后补充央视新闻联播与晚间公告</p></div></div>
-<div class="table-wrap"><table class="report-table"><thead><tr><th colspan="3">要 闻 回 顾</th></tr><tr><th>重要程度</th><th>核心事件 / 政策</th><th>潜在影响方向</th></tr></thead><tbody id="newsRows"><tr><td colspan="3" class="empty-cell">正在读取公开信息；暂无核实内容时不会编造。</td></tr></tbody></table></div>
-<div class="table-wrap calendar-wrap"><table class="report-table"><thead><tr><th colspan="3">财 经 日 历</th></tr><tr><th>日期</th><th>事件 / 数据</th><th>关注方向</th></tr></thead><tbody id="calendarRows"><tr><td colspan="3" class="empty-cell">正在读取金十财经日历</td></tr></tbody></table></div><div class="source-line" id="calendarSource">TradingView财经日历来源状态读取中…</div><div class="source-line" id="newsSource">来源状态读取中…</div><h3>央视新闻联播（独立来源）</h3><div class="table-wrap"><table class="report-table"><thead><tr><th>栏目</th><th>报道标题</th><th>发布时间</th></tr></thead><tbody id="xwlbRows"><tr><td colspan="3" class="empty-cell">等待核验新闻联播公开文章</td></tr></tbody></table></div><h3>新闻来源逐站状态</h3><div class="table-wrap"><table class="report-table"><thead><tr><th>来源</th><th>状态</th><th>文章数</th><th>失败原因 / 说明</th></tr></thead><tbody id="newsStatusRows"><tr><td colspan="4" class="empty-cell">等待读取逐站状态</td></tr></tbody></table></div></section>
-<section class="chapter"><div class="chapter-title"><i>二</i><div><h2>今日涨停分布与热点概念</h2><p>先按真实涨停池统计行业归属与连板前排；概念映射、催化逻辑需进一步交叉核验</p></div></div>
-<div class="poster">
-  <div class="poster-head"><small id="posterDate">每日热点</small><b>今 日 概 念 板 块 行 情</b><span>涨停家数 · 题材逻辑 · 前排个股</span></div>
-  <div class="table-wrap"><table class="poster-table"><thead><tr><th>概念题材排名</th><th>真实涨停家数</th><th>对应涨停个股</th><th>板块涨跌幅</th></tr></thead><tbody id="themeRows"><tr><td colspan="4" class="empty-cell">正在逐个核对概念成分股与当日真实涨停池，按概念实际涨停家数排序。</td></tr></tbody></table></div>
-  <div class="poster-foot">主线识别：涨停扩散 + 前排强度 + 催化持续性</div>
-</div>
-<div class="score-title">真实连板梯队分布</div><div id="themeScores" class="score-list"><div class="notice">待取得真实涨停梯队与板块数据后评分；不预填主观分数。</div></div></section>
-<section class="chapter"><div class="chapter-title"><i>三</i><div><h2>个股利好精选</h2><p>公告、互动平台与产业新闻交叉筛选，剔除无关噪声</p></div></div>
-<div class="table-wrap"><table class="report-table"><thead><tr><th>公司 / 代码</th><th>利好事项</th><th>来源与日期</th></tr></thead><tbody id="goodNewsRows"><tr><td colspan="3" class="empty-cell">正在核验当日涨停股公告与互动平台回复。</td></tr></tbody></table></div><div class="source-line" id="goodNewsSource">公告与互动平台来源状态读取中…</div></section>
-<section class="chapter"><div class="chapter-title"><i>四</i><div><h2>龙行天下核心池</h2><p>市场辨识度最高的连板高度标杆与趋势核心，观察主线地位</p></div></div>
-<div class="core-banner"><b>龙 行 天 下</b><span>连板高度 · 趋势核心 · 主线辨识度</span></div>
-<div class="table-wrap"><table class="report-table"><thead><tr><th>核心个股</th><th>连板高度</th><th>所属主线</th><th>结构状态</th></tr></thead><tbody id="coreRows"><tr><td colspan="4" class="empty-cell">尚未取得真实连板梯队数据；不以普通涨幅榜代替核心池。</td></tr></tbody></table></div>
-<div class="next-plan"><h3>次日观察计划</h3><div id="nextPlan" class="notice">等待核心池和日线数据。取得数据后给出观察区间、支撑 / 压力与失效条件，不凭空编造价位。</div></div></section>
-<section class="chapter"><div class="chapter-title"><i>五</i><div><h2>AI 综合研判报告</h2><p>汇总政策、新闻、真实涨停题材、连板梯队、龙虎榜与箱体候选；缺失数据明确标记</p></div></div>
-<div class="cover-actions"><button id="aiReportBtn" type="button">生成今日综合研判</button><button id="configCheckBtn" type="button" class="outline">检查AI/推送配置</button><button id="diagnosticsBtn" type="button" class="outline">检查数据源</button></div>
-<div class="source-line" id="configStatus">正在检查服务端配置状态（只检查是否已设置，不读取密钥内容）…</div>
-<div class="source-line" id="diagnosticsStatus">点击“检查数据源”可检查Cloudflare运行环境到公开数据源的连接和返回结构。</div><pre id="diagnosticsText" class="ai-report"></pre>
-<div class="source-line" id="aiReportStatus">点击后读取各项数据；配置模型 API Key 后启用AI分析，未配置时生成规则版报告。</div>
-<pre id="aiReportText" class="ai-report">等待生成报告。AI分析需要在 Cloudflare Pages 环境变量中配置 AI_API_KEY 与 AI_MODEL。</pre></section>
-<section class="chapter"><div class="chapter-title"><i>六</i><div><h2>盘中异动雷达</h2><p>跟踪火箭发射、快速反弹、大笔买入、封板开板、新高与异常波动；异动提示不等于买入信号</p></div></div>
-<div class="table-wrap"><table class="report-table"><thead><tr><th>时间</th><th>股票</th><th>异动类型</th><th>价格 / 涨跌幅</th><th>成交信息</th></tr></thead><tbody id="changeRows"><tr><td colspan="5" class="empty-cell">正在读取东方财富盘中异动；接口无数据时会明确显示。</td></tr></tbody></table></div>
-<div class="source-line" id="changeSource">盘中异动来源状态读取中…</div>
-<div class="chart-card"><div class="chart-heading"><b>自选股盯盘提醒</b><small>仅监控你填写的沪深 A 股代码；提醒需页面保持打开</small></div>
-<div class="watch-controls"><input id="watchInput" type="text" placeholder="输入股票代码，逗号分隔，例如 600519,000001" autocomplete="off"><div class="cover-actions"><button id="watchSaveBtn" type="button">保存自选股</button><button id="watchNotifyBtn" type="button" class="outline">开启消息通知</button></div></div>
-<div class="source-line" id="watchStatus">自选股仅保存在当前手机浏览器；尚未设置。</div><div class="notice" id="watchEvents">保存自选股后，出现对应盘中异动时会提示；同一股票同类事件设有5分钟冷却。</div></div></section>
-<section class="chapter"><div class="chapter-title"><i>七</i><div><h2>机构动向可视化</h2><p>机构专用席位净买入与五日资金趋势分开呈现，不混淆主力资金口径</p></div></div>
-<div class="chart-card"><div class="chart-heading"><b>机构专用席位净买入 TOP（按个股汇总）</b><small>单位：亿元 · 机构专用席位日统计；数据未返回则不展示排名</small></div><div id="institutionChart" class="bar-chart"><div class="notice">机构专用席位买卖明细暂无可用数据，暂不展示排名</div></div></div>
-<div class="chart-card"><div class="chart-heading"><b>五日主力资金流向（非机构席位）</b><small>本图仅展示行情平台主力资金统计，不代表机构专用席位</small></div><div id="flowChart" class="bar-chart"><div class="notice">五日机构资金序列尚未接入</div></div></div>
-<div class="source-line" id="flowSource">不会把东方财富主力净流入统计标注为机构买入。</div></section>
-<section class="chapter"><div class="chapter-title"><i>八</i><div><h2>龙虎榜公开数据</h2><p>个股上榜汇总、机构专用席位统计与活跃营业部汇总分开呈现；没有逐股席位明细时不作席位归因</p></div></div>
-<div class="table-wrap"><table class="report-table"><thead><tr><th>营业部 / 个股</th><th>数据类别</th><th>买入 / 卖出 / 净额</th><th>关联股票与口径说明</th></tr></thead><tbody id="lhbRows"><tr><td colspan="4" class="empty-cell">当前接口仅能尝试取得个股上榜汇总，未取得营业部席位买卖明细；不猜测席位意图。</td></tr></tbody></table></div><div class="source-line" id="lhbSource">龙虎榜数据口径读取中…</div></section>
-<section class="method"><b>数据口径说明</b><p>本专刊以公开政策原文、上市公司公告、交易所披露及公开行情为依据。题材主线最终排序以真实涨停家数及成分股映射为准；机构专用席位与主力资金统计分开；调研记录不等于买入或持仓。任何接口失败、字段缺失或尚未接入的项目都会明确显示，不使用模拟行情填充。</p><p>次日计划仅提供条件观察、关键价位与失效条件，不构成确定性买卖指令。所有行情请以交易所及券商终端复核。</p></section>
-</main><footer>龙行天下 · 每日市场情报专刊　|　研究工具，不自动交易</footer>
-<script src="/app.js?v=concept-status-2"></script>
-</body></html>
+<section class="cover"><div class="cover-kicker">POLICY → INDUSTRY → BASE → IGNITION → TREND</div><h1>先发现蓄势，再捕捉主升浪</h1><p class="cover-sub">只保留三件事：政策催化、长期蓄势、启动确认</p><div class="cover-meta"><span id="updateTime">正在读取公开来源</span></div><div class="cover-actions"><button id="refreshBtn">更新政策与候选</button><button id="scanBtn" class="outline">重新扫描形态</button></div><p class="cover-note">宁可没有候选，也不凑数。新闻不是买点；技术形态也不能单独证明庄家意图。</p></section>
+<section class="market-strip"><div><small>央视新闻</small><b id="cctvCount">—</b></div><div><small>政策文件</small><b id="policyCount">—</b></div><div><small>形态候选</small><b id="scanCount">—</b></div><div><small>行情日期</small><b id="marketDate">—</b></div></section>
+<section class="chapter"><div class="chapter-title"><i>一</i><div><h2>政策与央视新闻</h2><p>先看政策原文和权威报道，识别真正有产业影响的变化</p></div></div><div id="cctvNews" class="surge-card">读取央视新闻中……</div><div id="policyNews" class="surge-card">读取政策原文中……</div><div id="otherNews" class="surge-card">读取其他财经新闻中……</div></section>
+<section class="chapter"><div class="chapter-title"><i>二</i><div><h2>政策映射到行业</h2><p>从政策目标、资金投向、实施时间、供需变化，逐层找到真实受益行业</p></div></div><div id="sectorMap" class="surge-card">等待政策映射。</div><div class="signal-warn">概念关键词命中不等于公司受益。必须进一步核对政策原文、实施细则、公司主营收入、订单和业绩兑现；不因新闻热度直接追涨。</div></section>
+<section class="chapter"><div class="chapter-title"><i>三</i><div><h2>长期蓄势与启动信号</h2><p>寻找半年以上箱体整理、波动收敛、假跌破修复和放量启动</p></div></div><div id="candidates" class="surge-card">等待行情扫描。</div><div class="signal-warn"><b>关于“庄家挖坑”：</b>我们不把每次跌破都认定为庄家故意洗盘。系统只识别可观察的价格行为：跌破长期支撑后迅速收回、收盘重新站回箱体、抛压衰减、板块相对强度改善、随后放量突破。若跌破后持续收在箱体下方、放量下跌、行业同步走弱，则按破位风险处理，不能当成洗盘。</div></section>
+<section class="chapter"><div class="chapter-title"><i>四</i><div><h2>交易规则与风险</h2><p>候选不等于买入；等待确认后才形成交易计划</p></div></div><div class="surge-card"><div class="surge-item"><b>发现阶段</b><div>长周期横盘、箱体边界稳定、波动率收敛、成交量变化；保留未突破的蓄势股。</div></div><div class="surge-item"><b>挖坑辨别阶段</b><div>记录跌破幅度、持续天数、收回速度、下影线、量能、收盘位置及行业同步情况；只标记“疑似假跌破修复”，不臆测操盘者意图。</div></div><div class="surge-item"><b>启动确认阶段</b><div>箱顶有效突破、成交额放大、行业强度确认、回踩承接良好；信号日期和次日可成交价格分开记录。</div></div><div class="surge-item"><b>持有与退出阶段</b><div>不机械持有10天；比较趋势跟踪、结构破坏退出和风险止损，控制回撤与跳空风险。</div></div></div></section>
+<div class="method"><b>研究纪律</b><p>05原策略和历史回测基础设施保留，不覆盖、不删除。新主升浪研究独立建组；必须用当时已公开的政策与行情数据，纳入失败突破、退市股和交易成本，做训练/验证/样本外检验。当前形态接口仍只扫描有限强势板块成分股，不是全市场长期蓄势扫描，未通过验证前不发布实盘买入信号。</p></div>
+</main><footer>龙行天下 · 政策与主升浪研究系统 | 不自动交易</footer>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const themes=[["人工智能/算力",["人工智能","大模型","生成式人工智能","算力","数据中心","数据要素"]],["半导体/芯片",["半导体","集成电路","芯片","晶圆","封装测试"]],["机器人",["机器人","具身智能","工业机器人"]],["新能源/储能",["新能源","储能","光伏","风电","氢能","动力电池"]],["低空经济",["低空经济","低空飞行","无人机","eVTOL"]],["商业航天",["商业航天","卫星互联网","卫星","火箭"]],["汽车/智能驾驶",["新能源汽车","智能网联汽车","自动驾驶"]],["医药医疗",["创新药","生物医药","医疗器械","医药","医疗"]],["消费/文旅",["促消费","消费品","零售","家电","文旅","服务业"]],["金融资本市场",["资本市场","证券","金融监管","保险","银行"]],["电力/基建",["电力","电网","核电","水利","基础设施"]],["房地产/城市更新",["房地产","住房","城市更新"]]];
+let news=[],policies=[],scan=null;
+function hits(s,keys){return keys.filter(k=>String(s||"").toLowerCase().includes(k.toLowerCase()))}
+function renderList(items){return items.length?items.slice(0,12).map(x=>'<div class="surge-item"><b>'+esc(x.title)+'</b><small>'+esc(x.source||"公开来源")+' · '+esc((x.publishedAt||x.date||"").slice(0,10)||"日期待核实")+'</small>'+(x.summary?'<div>'+esc(x.summary)+'</div>':'')+'<a href="'+esc(x.url||"#")+'" target="_blank" rel="noopener">阅读原文</a></div>').join(""):'<div class="notice">当前没有取得可核实内容；不以其他来源冒充。</div>'}
+function render(){const c=news.filter(x=>x.sourceId==="cctv_xwlb"),o=news.filter(x=>!c.includes(x));$("cctvCount").textContent=c.length+"条";$("policyCount").textContent=policies.length+"条";$("cctvNews").innerHTML="<h3>央视新闻联播（独立来源）</h3>"+renderList(c);$("policyNews").innerHTML="<h3>国务院政策文件库</h3>"+renderList(policies);$("otherNews").innerHTML="<h3>其他财经新闻（辅助参考）</h3>"+renderList(o);
+const all=[...news,...policies].map(x=>(x.title||"")+" "+(x.summary||"")+" "+(x.tags||[]).join(" ")).join(" ");
+const matches=themes.map(([name,keys])=>({name,words:hits(all,keys),count:[...news,...policies].filter(x=>hits((x.title||"")+" "+(x.summary||"")+" "+(x.tags||[]).join(" "),keys).length).length})).filter(x=>x.words.length);
+$("sectorMap").innerHTML=matches.length?matches.map(x=>'<div class="surge-item"><b>'+esc(x.name)+'</b><small>命中：'+esc([...new Set(x.words)].join("、"))+' · 关联公开材料 '+x.count+' 条</small><div>政策主题线索，仍需核对受益链条和公司兑现情况。</div></div>').join(""):'<div class="notice">当前政策/新闻没有命中预设产业主题。</div>';
+if(scan){$("scanCount").textContent=(scan.qualified??0)+"只";$("marketDate").textContent=scan.date||"—";const arr=scan.items||[];$("candidates").innerHTML=arr.length?arr.map(x=>'<div class="surge-item"><b>'+esc(x.name)+'（'+esc(x.code)+'）</b> <span class="pill">'+esc(x.stage)+'</span><small>'+esc(x.board||"")+' · '+esc(x.date||"")+' · 形态分 '+esc(x.score)+'</small><div>箱体观察 '+esc(x.boxDays)+'日；宽度 '+esc(x.boxWidth)+'%；箱顶 '+esc(x.boxHigh)+'；近5/20日量比 '+esc(x.volumeRatio)+'</div><div>'+esc(x.reason)+'</div></div>').join(""):'<div class="notice">没有合格候选，不凑数。'+esc(scan.note||"")+'</div>'}}
+async function load(){ $("updateTime").textContent="正在更新……";const results=await Promise.allSettled([fetch("/api/news",{cache:"no-store"}).then(r=>r.json()),fetch("/api/policy",{cache:"no-store"}).then(r=>r.json()),fetch("/api/scan",{cache:"no-store"}).then(r=>r.json())]);if(results[0].status==="fulfilled")news=results[0].value.items||[];if(results[1].status==="fulfilled")policies=results[1].value.items||[];if(results[2].status==="fulfilled")scan=results[2].value;render();$("updateTime").textContent="最近读取："+new Date().toLocaleString("zh-CN");}
+$("refreshBtn").addEventListener("click",load);$("scanBtn").addEventListener("click",load);$("reportDate").textContent=new Date().toLocaleDateString("zh-CN");load();
+</script></body></html>
