@@ -1,9 +1,20 @@
 import datetime as dt,gzip,json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from scripts.archive_market_news import capture
+from scripts.archive_market_news import capture,fetch_json,payload_count
 
 class ArchiveTests(unittest.TestCase):
+    def test_fetch_json_accepts_market_mover_arrays(self):
+        class FakeResponse:
+            status=200
+            def __enter__(self): return self
+            def __exit__(self,*args): return False
+            def read(self):
+                return b'{"ok":true,"advancers":[{"code":"600001"}],"decliners":[{"code":"000001"}]}'
+        with patch("scripts.archive_market_news.urllib.request.urlopen",return_value=FakeResponse()):
+            payload=fetch_json("https://example.test/api/market-movers")
+        self.assertEqual(payload_count(payload),2)
+
     @patch("scripts.archive_market_news.fetch_json")
     def test_capture_archives_multiple_market_factors_and_partial_failures(self,mock):
         mock.side_effect=[
