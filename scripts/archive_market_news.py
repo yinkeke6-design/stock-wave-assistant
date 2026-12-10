@@ -33,7 +33,7 @@ def fetch_json(url,timeout=30):
         payload=json.loads(response.read().decode("utf-8"))
     if not isinstance(payload,dict): raise RuntimeError("response is not a JSON object")
     if payload.get("ok") is not True: raise RuntimeError(payload.get("error") or "API returned ok=false")
-    arrays=("items","boards","stocks","themes","institutions","departments")
+    arrays=("items","boards","stocks","themes","institutions","departments","advancers","decliners")
     if not any(isinstance(payload.get(key),list) for key in arrays):
         raise RuntimeError("response has no recognized result arrays")
     return payload
