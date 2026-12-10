@@ -644,6 +644,37 @@ def run(con,security_meta=None):
           "unresolved_position":gate_unresolved,"delisted_proxy_count":gate_delisted}
     results["05_filtered_retest"]["stock_level_retest_quality_sensitivity"]=stock_quality_audits
 
+    # Pre-declared interaction tests: combine shallow stock-level retests with
+    # broad-market participation regimes. Each candidate set is independently
+    # re-simulated at 0.30% one-way cost and an 8% stop; top-3/top-5 winners are
+    # removed at candidate level and the portfolio is re-simulated.
+    combined_retest_gates = {
+      "breadth55_and_shallow_retest15": lambda x: x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=1.5 and x.get("market_features",{}).get("breadth_ma60",0)>=0.55,
+      "breadth50_advancers50_and_shallow_retest15": lambda x: x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=1.5 and x.get("market_features",{}).get("breadth_ma60",0)>=0.50 and x.get("market_features",{}).get("advancers_5d",0)>=0.50,
+      "improving_breadth45_and_shallow_retest15": lambda x: x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=1.5 and x.get("market_features",{}).get("breadth_ma60",0)>=0.45 and x.get("market_features",{}).get("breadth_ma20",0)>=x.get("market_features",{}).get("breadth_ma60",0)
+    }
+    combined_retest_audits={}
+    for gate_name,gate in combined_retest_gates.items():
+        chosen=[x for x in filtered_candidates if gate(x)]
+        gate_trades,gate_open,gate_unresolved,gate_delisted=simulate_candidates(
+            list(chosen),one_way_cost=0.0030,stop_loss_pct=8)
+        gate_analysis=analyze_trades(gate_trades)
+        gate_oos=[t for t in gate_trades if t["entry_date"]>="2024-01-01"]
+        ranked=sorted(gate_oos,key=lambda t:t["net_return"],reverse=True)
+        def combined_resim_without(top_n):
+            excluded={(t["signal_date"],t["code"]) for t in ranked[:top_n]}
+            kept=[x for x in chosen if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun,_,_,_=simulate_candidates(list(kept),one_way_cost=0.0030,stop_loss_pct=8)
+            return analyze_trades(rerun)["metrics"]["out_of_sample_2024_plus"]
+        combined_retest_audits[gate_name]={
+          "candidate_signals":len(chosen),"trade_count":len(gate_trades),
+          "metrics":gate_analysis["metrics"],"by_entry_year":gate_analysis["by_entry_year"],
+          "oos_excluding_top3_re_simulated":combined_resim_without(3),
+          "oos_excluding_top5_re_simulated":combined_resim_without(5),
+          "open_positions_at_dataset_end":gate_open,
+          "unresolved_position":gate_unresolved,"delisted_proxy_count":gate_delisted}
+    results["05_filtered_retest"]["combined_market_stock_retest_sensitivity"]=combined_retest_audits
+
     # Exit-risk sensitivity for the strongest pre-declared breadth regime.
     # Same candidate stream and one-position rules; vary only the stop distance.
     selected=[x for x in filtered_candidates
