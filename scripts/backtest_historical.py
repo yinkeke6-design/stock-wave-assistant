@@ -680,7 +680,11 @@ def run(con,security_meta=None):
       "breadth55_and_advancers5d50": lambda f: f.get("breadth_ma60",0)>=0.55 and f.get("advancers_5d",0)>=0.50,
       "breadth55_and_advancers5d55": lambda f: f.get("breadth_ma60",0)>=0.55 and f.get("advancers_5d",0)>=0.55,
       "breadth55_and_advancers5d60": lambda f: f.get("breadth_ma60",0)>=0.55 and f.get("advancers_5d",0)>=0.60,
-      "breadth20_55_and_breadth60_55": lambda f: f.get("breadth_ma20",0)>=0.55 and f.get("breadth_ma60",0)>=0.55
+      "breadth20_55_and_breadth60_55": lambda f: f.get("breadth_ma20",0)>=0.55 and f.get("breadth_ma60",0)>=0.55,
+      # New predeclared regime hypotheses: improving breadth, not just a high level.
+      "breadth60_45_and_breadth20_above_breadth60": lambda f: f.get("breadth_ma60",0)>=0.45 and f.get("breadth_ma20",0)>=f.get("breadth_ma60",0),
+      "breadth60_50_and_breadth20_leads_by5": lambda f: f.get("breadth_ma60",0)>=0.50 and f.get("breadth_ma20",0)>=f.get("breadth_ma60",0)+0.05,
+      "breadth60_45_and_improving_plus_advancers50": lambda f: f.get("breadth_ma60",0)>=0.45 and f.get("breadth_ma20",0)>=f.get("breadth_ma60",0) and f.get("advancers_5d",0)>=0.50
     }
     participation_sensitivity={}
     for gate_name,gate in participation_gates.items():
