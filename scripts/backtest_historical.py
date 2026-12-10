@@ -648,6 +648,31 @@ def run(con,security_meta=None):
                 "unresolved_position":joint_unresolved,
                 "delisted_proxy_count":joint_delisted}
     results["05_filtered_retest"]["joint_cost_stop_sensitivity_breadth_ma60_55pct"]=joint_sensitivity
+
+    # Breadth threshold sweep: determine whether the 55% gate is robust or
+    # merely a narrow threshold selected from this dataset. Re-simulate signals.
+    breadth_threshold_sweep={}
+    for threshold in (0.45,0.50,0.55,0.60,0.65):
+        threshold_selected=[x for x in filtered_candidates
+          if x.get("market_features",{}).get("breadth_ma60") is not None
+          and x["market_features"]["breadth_ma60"]>=threshold]
+        threshold_trades,threshold_open,threshold_unresolved,threshold_delisted=simulate_candidates(
+          list(threshold_selected),one_way_cost=0.0030,stop_loss_pct=8)
+        threshold_analysis=analyze_trades(threshold_trades)
+        oos_threshold=[t for t in threshold_trades if t["entry_date"]>="2024-01-01"]
+        ranked_threshold=sorted(oos_threshold,key=lambda t:t["net_return"],reverse=True)
+        excluded={(t["signal_date"],t["code"]) for t in ranked_threshold[:3]}
+        kept=[x for x in threshold_selected
+          if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+        no_top3,_,_,_=simulate_candidates(list(kept),one_way_cost=0.0030,stop_loss_pct=8)
+        breadth_threshold_sweep[f"breadth_ma60_at_least_{int(threshold*100)}pct"]={
+          "threshold_pct":int(threshold*100),"candidate_signals":len(threshold_selected),
+          "trade_count":len(threshold_trades),"metrics":threshold_analysis["metrics"],
+          "by_entry_year":threshold_analysis["by_entry_year"],
+          "oos_excluding_top3_re_simulated":analyze_trades(no_top3)["metrics"]["out_of_sample_2024_plus"],
+          "open_positions_at_dataset_end":threshold_open,
+          "unresolved_position":threshold_unresolved,"delisted_proxy_count":threshold_delisted}
+    results["05_filtered_retest"]["breadth_threshold_sensitivity"]=breadth_threshold_sweep
     return results,len(calendar_dates),market_stats
 
 def main():
@@ -722,6 +747,7 @@ def main():
         "breadth_filter_experiments":v.get("breadth_filter_experiments"),
         "stop_loss_sensitivity_breadth_ma60_55pct":v.get("stop_loss_sensitivity_breadth_ma60_55pct"),
         "joint_cost_stop_sensitivity_breadth_ma60_55pct":v.get("joint_cost_stop_sensitivity_breadth_ma60_55pct"),
+        "breadth_threshold_sensitivity":v.get("breadth_threshold_sensitivity"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
