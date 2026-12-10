@@ -28,9 +28,13 @@ def payload_count(payload):
 
 def fetch_json(url,timeout=30):
     req=urllib.request.Request(url,headers={"User-Agent":UA,"Accept":"application/json"})
-    with urllib.request.urlopen(req,timeout=timeout) as response:
-        if response.status!=200: raise RuntimeError(f"HTTP {response.status}")
-        payload=json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req,timeout=timeout) as response:
+            if response.status!=200: raise RuntimeError(f"HTTP {response.status}")
+            payload=json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body=exc.read().decode("utf-8","replace")[:500]
+        raise RuntimeError(f"HTTP {exc.code}: {body}") from exc
     if not isinstance(payload,dict): raise RuntimeError("response is not a JSON object")
     if payload.get("ok") is not True: raise RuntimeError(payload.get("error") or "API returned ok=false")
     arrays=("items","boards","stocks","themes","institutions","departments","advancers","decliners")
