@@ -40,13 +40,21 @@ def main(a):
       WHERE industryClassification='证监会行业分类' AND industry IS NOT NULL
       AND trim(industry)<>'' AND TRY_CAST(updateDate AS DATE)<=TRY_CAST(snapshot_date AS DATE)""")
     db.execute("""CREATE VIEW m AS SELECT *,LEAD(snap) OVER(PARTITION BY code ORDER BY snap) ns FROM m0""")
-    # Market calendar is derived from all source dates, not each stock's sparse valid rows.
+    # Market calendar is derived from all source dates; valid stock rows are indexed once.
     db.execute("""CREATE VIEW cal AS SELECT d,ROW_NUMBER() OVER(ORDER BY d) idx
       FROM (SELECT DISTINCT d FROM raw WHERE d IS NOT NULL)""")
+    db.execute("""CREATE VIEW bcal AS SELECT b.*,c.idx FROM b JOIN cal c USING(d)""")
     db.execute("""CREATE VIEW s0 AS SELECT *,cl/LAG(cl,5) OVER(PARTITION BY code ORDER BY d)-1 r5,
       cl/LAG(cl,20) OVER(PARTITION BY code ORDER BY d)-1 r20,
-      amount/NULLIF(AVG(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),0) ar
-      FROM b""")
+      amount/NULLIF(AVG(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),0) ar,
+      LEAD(op,1) OVER(PARTITION BY code ORDER BY d) next_op,
+      LEAD(cl,1) OVER(PARTITION BY code ORDER BY d) next_cl,
+      LEAD(cl,3) OVER(PARTITION BY code ORDER BY d) next_cl3,
+      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) next_cl5,
+      LEAD(idx,1) OVER(PARTITION BY code ORDER BY d) idx1,
+      LEAD(idx,3) OVER(PARTITION BY code ORDER BY d) idx3,
+      LEAD(idx,5) OVER(PARTITION BY code ORDER BY d) idx5
+      FROM bcal""")
     db.execute("""CREATE VIEW s AS SELECT x.*,m.industry FROM s0 x JOIN m
       ON x.code=m.code AND x.d>m.snap AND (m.ns IS NULL OR x.d<=m.ns)
       WHERE r5 IS NOT NULL AND r20 IS NOT NULL AND ar IS NOT NULL""")
@@ -74,29 +82,19 @@ def main(a):
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.r20) p20,
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.r5) p5,
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.ar) pa,
-      ce.d entry_date,c1.op entry,c1.cl entry_close,
-      c2.cl c1,c4.cl c3,c6.cl c5,
-      CASE WHEN c1.code IS NOT NULL THEN 1 ELSE 0 END entry_filled,
-      CASE WHEN c6.code IS NOT NULL THEN 1 ELSE 0 END exit5_filled
-      FROM s JOIN signals g ON s.d=g.d AND s.industry=g.industry
-      JOIN cal cs ON s.d=cs.d
-      LEFT JOIN cal ce ON ce.idx=cs.idx+1
-      LEFT JOIN cal c3d ON c3d.idx=cs.idx+2
-      LEFT JOIN cal c4d ON c4d.idx=cs.idx+3
-      LEFT JOIN cal c6d ON c6d.idx=cs.idx+5
-      LEFT JOIN b c1 ON c1.code=s.code AND c1.d=ce.d
-      LEFT JOIN b c2 ON c2.code=s.code AND c2.d=c3d.d
-      LEFT JOIN b c4 ON c4.code=s.code AND c4.d=c4d.d
-      LEFT JOIN b c6 ON c6.code=s.code AND c6.d=c6d.d)
+      s.next_op entry,s.next_cl entry_close,s.next_cl3 c3,s.next_cl5 c5,
+      CASE WHEN s.idx1=s.idx+1 THEN 1 ELSE 0 END entry_filled,
+      CASE WHEN s.idx5=s.idx+5 THEN 1 ELSE 0 END exit5_filled
+      FROM s JOIN signals g ON s.d=g.d AND s.industry=g.industry)
       SELECT *,CASE WHEN p20>=.8 AND p5>=.6 THEN 'leader'
         WHEN p20>=.4 AND p20<.8 THEN 'follower'
         ELSE 'laggard' END bucket,
       CASE WHEN pa>=.8 THEN 'amount_high'
         WHEN pa<=.2 THEN 'amount_low'
         ELSE 'amount_mid' END amount_bucket,
-      CASE WHEN entry>0 AND entry_close>0 THEN entry_close/entry-1-.003 END net1,
-      CASE WHEN entry>0 AND c3>0 THEN c3/entry-1-.003 END net3,
-      CASE WHEN entry>0 AND c5>0 THEN c5/entry-1-.003 END net5
+      CASE WHEN entry_filled=1 AND entry>0 AND entry_close>0 THEN entry_close/entry-1-.003 END net1,
+      CASE WHEN idx3=idx+3 AND entry_filled=1 AND entry>0 AND c3>0 THEN c3/entry-1-.003 END net3,
+      CASE WHEN exit5_filled=1 AND entry_filled=1 AND entry>0 AND c5>0 THEN c5/entry-1-.003 END net5
       FROM x""")
     rows=db.execute("SELECT typ,regime,bucket,amount_bucket,d,code,net1,net3,net5,ar,p20,p5,pa,entry_filled,exit5_filled FROM picks").fetchall()
     cols=["signal_type","regime","bucket","amount_bucket","date","code","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount","entry_filled","exit5_filled"]
@@ -104,15 +102,15 @@ def main(a):
     # Same-date equal-weight benchmark from the same eligible stock universe.
     # Benchmark must use the full eligible daily universe, not the industry-membership
     # subset in s. Keep it separate from signal constituents to avoid universe leakage.
-    bench_rows=db.execute("""WITH f AS (SELECT s.d,ce.d entry_date,c1.op entry,c6.cl exit5
-      FROM (SELECT d,idx FROM cal) s
-      JOIN cal ce ON ce.idx=s.idx+1
-      JOIN cal cx ON cx.idx=s.idx+5
-      JOIN b c1 ON c1.d=ce.d
-      JOIN b c6 ON c6.d=cx.d AND c6.code=c1.code)
-      SELECT s.d,AVG(f.exit5/f.entry-1-.003)
-      FROM (SELECT DISTINCT d FROM signals) s JOIN f ON f.d=s.d
-      WHERE f.entry>0 AND f.exit5>0 GROUP BY s.d""").fetchall()
+    bench_rows=db.execute("""WITH f AS (SELECT d,idx,
+      LEAD(op,1) OVER(PARTITION BY code ORDER BY d) entry,
+      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) exit5,
+      LEAD(idx,1) OVER(PARTITION BY code ORDER BY d) idx1,
+      LEAD(idx,5) OVER(PARTITION BY code ORDER BY d) idx5
+      FROM bcal)
+      SELECT d,AVG(exit5/entry-1-.003) FROM f
+      WHERE idx1=idx+1 AND idx5=idx+5 AND entry>0 AND exit5>0
+      GROUP BY d""").fetchall()
     benchmark={str(d):float(v) for d,v in bench_rows if v is not None}
     for x in data:
       x["net5_excess"] = (x["net5"]-benchmark[str(x["date"])]) if x["net5"] is not None and str(x["date"]) in benchmark else None
