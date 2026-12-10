@@ -80,6 +80,9 @@ def main(a):
       SELECT *,CASE WHEN p20>=.8 AND p5>=.6 THEN 'leader'
         WHEN p20>=.4 AND p20<.8 THEN 'follower'
         ELSE 'laggard' END bucket,
+      CASE WHEN pa>=.8 THEN 'amount_high'
+        WHEN pa<=.2 THEN 'amount_low'
+        ELSE 'amount_mid' END amount_bucket,
       CASE WHEN entry>0 THEN c1/entry-1-.003 END net1,
       CASE WHEN entry>0 THEN c3/entry-1-.003 END net3,
       CASE WHEN entry>0 THEN c5/entry-1-.003 END net5
