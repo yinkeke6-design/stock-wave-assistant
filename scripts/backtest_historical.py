@@ -537,7 +537,7 @@ def main():
         "unresolved_position":v["unresolved_position"],"delisted_proxy_count":v["delisted_proxy_count"],
         "delisting_writeoff_sensitivity":v["delisting_writeoff_sensitivity"],
         "market_breadth_regimes":v["market_breadth_regimes"],
-        "market_breadth_by_period":v["market_breadth_by_period"],
+        "market_breadth_by_period":v.get("market_breadth_by_period",{}),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
