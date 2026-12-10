@@ -96,7 +96,10 @@ def run(daily,factors,industry_glob,out):
     samples=[]
     for row in rows:
         x={}
-        for k,v in zip(keys,row): x[k]=str(v) if k=="signal_date" else (round(float(v),7) if v is not None else None)
+        for k,v in zip(keys,row):
+            if k in ("signal_date","industry"): x[k]=str(v)
+            elif k=="stocks": x[k]=int(v) if v is not None else None
+            else: x[k]=round(float(v),7) if v is not None else None
         samples.append(x)
     overall={f"forward_{n}d":stats(samples,f"forward_{n}d") for n in (1,3,5)}
     periods={}
