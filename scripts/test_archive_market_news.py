@@ -9,7 +9,7 @@ class ArchiveTests(unittest.TestCase):
         mock.side_effect=[
             {"ok":True,"items":[{"title":"news"}],"updatedAt":"2026-12-10T10:00:00Z"},
             RuntimeError("policy unavailable"),
-            {"ok":True,"items":[{"code":"600000"},{"code":"000001"}],"date":"2026-12-10"},
+            {"ok":True,"items":[{"code":"600000"},{"code":"000001"}],"downItems":[{"code":"600002"}],"date":"2026-12-10"},
             {"ok":True,"items":[{"name":"industry board"}]},
             {"ok":True,"items":[{"name":"concept board"}]},
             {"ok":True,"boards":[{"name":"sector flow"}],"stocks":[{"code":"600000"}]},
@@ -25,12 +25,12 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(result["snapshot_id"],"2026-12-10T10-30Z")
             self.assertTrue(result["sources"]["news"]["ok"])
             self.assertFalse(result["sources"]["policy"]["ok"])
-            self.assertEqual(result["sources"]["limitup"]["count"],2)
+            self.assertEqual(result["sources"]["limitup"]["count"],3)
             self.assertEqual(result["sources"]["boards_industry"]["count"],1)
             self.assertEqual(result["sources"]["flow"]["count"],2)
             self.assertEqual(result["sources"]["themes"]["count"],1)
             self.assertEqual(result["sources"]["announcements"]["count"],1)
-            self.assertEqual(mock.call_args_list[-1].args[0],"https://example.test/api/announcements?codes=600000,000001")
+            self.assertEqual(mock.call_args_list[-1].args[0],"https://example.test/api/announcements?codes=600000,000001,600002")
             with gzip.open(out,"rt",encoding="utf-8") as f:
                 loaded=json.load(f)
             self.assertEqual(loaded["snapshot_id"],result["snapshot_id"])
