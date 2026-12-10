@@ -8,7 +8,7 @@ const AMBIGUOUS=/(重大资产重组|资产重组|并购|收购|停牌|复牌|�
 const EVENT_RULES=[
  ["监管诉讼",/(立案|处罚|监管函|问询函|诉讼|仲裁|退市|违规|财务造假|审计否定意见|无法表示意见)/],
  ["债务流动性",/(债务|逾期|违约|冻结|质押|破产|清算|资金占用|违规担保|强制执行)/],
- ["业绩财务",/(业绩预增|业绩预减|预亏|亏损|扭亏|净利润|营业收入|商誉减值|减值准备)/],
+ ["定期报告",/(年度报告|年报|半年度报告|半年报|季度报告|季报|业绩预告|业绩快报)/],\n ["业绩财务",/(业绩预增|业绩预减|预亏|亏损|扭亏|净利润|营业收入|商誉减值|减值准备)/],
  ["并购股权",/(重组|并购|收购|股权转让|定向增发|非公开发行|控制权)/],
  ["订单经营",/(中标|订单|合同|采购|销售|供货|投产|停产|复产|量产)/],
  ["股东资本运作",/(增持|减持|回购|分红|解禁)/],
@@ -43,7 +43,7 @@ function sentiment(value){
 }
 function relevant(value){
  const text=strip(value);
- return text.length>=6&&(GOOD.test(text)||BAD.test(text)||AMBIGUOUS.test(text));
+ return text.length>=6&&(GOOD.test(text)||BAD.test(text)||AMBIGUOUS.test(text)||EVENT_RULES.some(([,pattern])=>pattern.test(text)));
 }
 async function getJson(url,options={}){
  const response=await fetch(url,{headers:{...HEADERS,...(options.headers||{})},signal:AbortSignal.timeout(15000),cf:{cacheTtl:30},...options});
