@@ -18,9 +18,16 @@ function withinSevenDays(value){
  const time=Date.parse(value||"");
  return Number.isFinite(time)&&time<=Date.now()+86400000&&time>=Date.now()-8*86400000;
 }
-function positive(value){
+function sentiment(value){
+ const text=strip(value),good=GOOD.test(text),bad=BAD.test(text);
+ if(good&&bad)return "mixed";
+ if(good)return "positive";
+ if(bad)return "negative";
+ return "unclear";
+}
+function relevant(value){
  const text=strip(value);
- return text.length>=6&&!BAD.test(text)&&GOOD.test(text);
+ return text.length>=6&&(GOOD.test(text)||BAD.test(text));
 }
 async function getJson(url,options={}){
  const response=await fetch(url,{headers:{...HEADERS,...(options.headers||{})},signal:AbortSignal.timeout(15000),cf:{cacheTtl:30},...options});
@@ -37,7 +44,7 @@ async function fetchEastmoneyAnnouncements(codes){
  const items=[];
  for(const item of list){
   const title=strip(item.title||item.title_ch||"");
-  if(!positive(title))continue;
+  if(!relevant(title))continue;
   const date=chinaDateTime(item.notice_date||item.display_time||"");
   if(!withinSevenDays(date))continue;
   const matches=(Array.isArray(item.codes)?item.codes:[]).filter(entry=>codes.includes(String(entry.stock_code||"")));
@@ -46,7 +53,7 @@ async function fetchEastmoneyAnnouncements(codes){
    if(!code||!item.art_code)continue;
    items.push({
     type:"announcement",code,name:strip(entry.short_name||""),
-    title,summary:strip(item.columns?.[0]?.column_name||"上市公司公告"),
+    title,sentiment:sentiment(title),summary:strip(item.columns?.[0]?.column_name||"上市公司公告"),
     publishedAt:date,source:"东方财富公告",sourceId:"eastmoney_announcement",
     url:"https://data.eastmoney.com/notices/detail/"+code+"/"+item.art_code+".html"
    });
@@ -66,10 +73,10 @@ function parseSseFeed(body,codeSet){
   const answerTime=answerPart.match(/<div class="m_feed_from"[^>]*>\s*<span>([^<]+)<\/span>/);
   if(!question||!answer||!answerTime)continue;
   const code=question[2],answerText=strip(answer[1]),date=chinaDateTime(answerTime[1]);
-  if(!codeSet.has(code)||!positive(answerText)||!withinSevenDays(date))continue;
+  if(!codeSet.has(code)||!relevant(answerText)||!withinSevenDays(date))continue;
   items.push({
    type:"interaction",code,name:strip(question[1]),
-   title:answerText,summary:"投资者提问："+strip(question[3]),
+   title:answerText,sentiment:sentiment(answerText),summary:"投资者提问："+strip(question[3]),
    question:strip(question[3]),answer:answerText,publishedAt:date,
    source:"上证e互动",sourceId:"sse_e_interaction",
    url:"https://sns.sseinfo.com/"
@@ -108,7 +115,7 @@ async function fetchCninfoQuestions(code){
    publishedAt,source:"巨潮互动易",sourceId:"cninfo_irm",
    url:questionId?"https://irm.cninfo.com.cn/ircs/question/questionDetail?questionId="+encodeURIComponent(questionId):"https://irm.cninfo.com.cn/"
   };
- }).filter(item=>item.answer&&positive(item.answer)&&withinSevenDays(item.publishedAt));
+ }).filter(item=>item.answer&&relevant(item.answer)&&withinSevenDays(item.publishedAt)).map(item=>({...item,sentiment:sentiment(item.answer)}));
 }
 async function mapLimit(items,limit,worker){
  const results=new Array(items.length);let next=0;
@@ -155,6 +162,6 @@ export async function onRequestGet({request}){
   items:unique.slice(0,30),
   totalItems:unique.length,
   sources,
-  note:"只检索当日真实涨停池中的股票；公告与互动回复按近7天和正向关键词筛选。未检索到不代表公司没有公告，需以交易所原文为准。"
+  note:"检索传入的涨停/跌停股票代码；公告与互动回复按近7天正向、负向关键词分类为positive/negative/mixed。关键词只作线索，不构成因果判断；未检索到不代表公司没有公告，需以交易所原文为准。"
  });
 }
