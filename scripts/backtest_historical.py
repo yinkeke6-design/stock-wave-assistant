@@ -291,7 +291,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         while high55 and high55[0][0]<=pos-55: high55.popleft()
     return candidates
 
-def simulate_candidates(candidates, one_way_cost=one_way_cost)
+def simulate_candidates(candidates, one_way_cost=0.0015):
     candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
     trades=[]; next_available=date.min; open_positions=0; unresolved_position=None; delisted_proxy_count=0
     for s in candidates:
