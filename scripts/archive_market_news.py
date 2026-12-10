@@ -6,7 +6,7 @@ from pathlib import Path
 ENDPOINTS={
     "news":"/api/news",
     "policy":"/api/policy",
-    "limitup":"/api/limitup",
+    "limitup":"/api/limitup",\n    "movers":"/api/market-movers",
     "boards_industry":"/api/boards?type=industry",
     "boards_concept":"/api/boards?type=concept",
     "flow":"/api/flow",
@@ -57,7 +57,7 @@ def capture(base_url,output_path,now=None,latest_path=None):
     up_codes=[str(x.get("code","")).strip() for x in limitup.get("items",[]) if str(x.get("code","")).strip().isdigit()]
     down_codes=[str(x.get("code","")).strip() for x in limitup.get("downItems",[]) if str(x.get("code","")).strip().isdigit()]
     # Reserve capacity for both winners and losers; avoid an up-limit-only announcement sample.
-    codes=list(dict.fromkeys(up_codes[:25]+down_codes[:25]))[:50]
+    codes=list(dict.fromkeys(advancer_codes[:25]+decliner_codes[:25]+up_codes[:10]+down_codes[:10]))[:50]
     if codes:
         try:
             payload=fetch_json(base_url+"/api/themes?codes="+",".join(codes)+"&offset=0&limit=15")
@@ -73,13 +73,13 @@ def capture(base_url,output_path,now=None,latest_path=None):
             result["sources"]["announcements"]={"ok":True,"count":payload_count(payload),
                 "updated_at":payload.get("date"),"requested_codes":len(codes),"payload":payload}
             success+=1
-            print(f"[OK] announcements: {payload_count(payload)} records for {len(codes)} up/down-limit codes",flush=True)
+            print(f"[OK] announcements: {payload_count(payload)} records for {len(codes)} advancer/decliner/limit-up/down samples",flush=True)
         except Exception as exc:
             result["sources"]["announcements"]={"ok":False,"count":0,"error":str(exc),"requested_codes":len(codes),"payload":None}
             print(f"[ERROR] announcements: {exc}",flush=True)
     else:
         for key in ("themes","announcements"):
-            result["sources"][key]={"ok":False,"count":0,"error":"No limit-up stock codes available","requested_codes":0,"payload":None}
+            result["sources"][key]={"ok":False,"count":0,"error":"No advancer/decliner or limit-up/down stock codes available","requested_codes":0,"payload":None}
     if success==0: raise SystemExit("All market information endpoints failed; no archive written")
     out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
     with gzip.open(out,"wt",encoding="utf-8") as f:
