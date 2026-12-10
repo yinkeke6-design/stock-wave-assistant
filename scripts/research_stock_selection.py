@@ -43,6 +43,10 @@ def main(a):
     db.execute("""CREATE VIEW s0 AS SELECT *,cl/LAG(cl,5) OVER(PARTITION BY code ORDER BY d)-1 r5,
       cl/LAG(cl,20) OVER(PARTITION BY code ORDER BY d)-1 r20,
       amount/NULLIF(AVG(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),0) ar,
+      LEAD(op,1) OVER(PARTITION BY code ORDER BY d) next_op,
+      LEAD(cl,1) OVER(PARTITION BY code ORDER BY d) next_cl,
+      LEAD(cl,3) OVER(PARTITION BY code ORDER BY d) next_cl3,
+      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) next_cl5,
       LEAD(d,5) OVER(PARTITION BY code ORDER BY d) d5
       FROM b""")
     db.execute("""CREATE VIEW s AS SELECT x.*,m.industry FROM s0 x JOIN m
@@ -72,10 +76,7 @@ def main(a):
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.r20) p20,
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.r5) p5,
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.ar) pa,
-      LEAD(s.op,1) OVER(PARTITION BY s.code ORDER BY s.d) entry,
-      LEAD(s.cl,1) OVER(PARTITION BY s.code ORDER BY s.d) c1,
-      LEAD(s.cl,3) OVER(PARTITION BY s.code ORDER BY s.d) c3,
-      LEAD(s.cl,5) OVER(PARTITION BY s.code ORDER BY s.d) c5
+      s.next_op entry,s.next_cl c1,s.next_cl3 c3,s.next_cl5 c5
       FROM s JOIN signals g ON s.d=g.d AND s.industry=g.industry)
       SELECT *,CASE WHEN p20>=.8 AND p5>=.6 THEN 'leader'
         WHEN p20>=.4 AND p20<.8 THEN 'follower'
