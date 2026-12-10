@@ -157,7 +157,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         high55.append((k,eligible_bars[k][2]))
     breakout_flags=[]; breakout_events=[]
 
-    def add_candidate(strategy_id,cur,activity_ratio,breakout_pct):
+    def add_candidate(strategy_id,cur,activity_ratio,breakout_pct,extra_fields=None):
         j=bisect.bisect_right(dates,cur[0])
         if j>=len(trading): return
         entry_bar=bars[trading[j]]
@@ -198,7 +198,8 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
             "last_stock_date":bars[-1][0].isoformat(),"last_stock_close":bars[-1][4],
             "security_status":security_meta.get("status"),
             "security_out_date":security_meta.get("outDate"),
-            "security_name":security_meta.get("code_name")})
+            "security_name":security_meta.get("code_name"),
+            **(extra_fields or {})})
 
     for pos in range(20,n):
         cur=eligible_bars[pos]
@@ -252,12 +253,19 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
                 if retest_ok and reclaim_ok:
                     breakout_pct=(cur[4]/level-1)*100
                     activity_ratio=cur[5]/avg_activity
-                    add_candidate("05_breakout_retest",cur,activity_ratio,breakout_pct)
+                    retest_features={
+                        "signal_close_vs_ma20":(cur[4]/ma20-1) if ma20>0 else None,
+                        "signal_close_vs_ma60":(cur[4]/ma60-1) if ma60 and ma60>0 else None,
+                        "ma20_vs_ma60":(ma20/ma60-1) if ma60 and ma60>0 else None,
+                        "pullback_depth_pct":(level-retest_low)/level*100,
+                        "pullback_amount_ratio":retest_amount/avg_activity if avg_activity>0 else None
+                    }
+                    add_candidate("05_breakout_retest",cur,activity_ratio,breakout_pct,retest_features)
                     # Pre-specified 05 filter is applied at signal-generation time.
                     # This creates a separate candidate stream and independent
                     # portfolio simulation; it is not a post-hoc filter of trades.
                     if breakout_pct<=5 and 1.2<=activity_ratio<=2.5:
-                        add_candidate("05_filtered_retest",cur,activity_ratio,breakout_pct)
+                        add_candidate("05_filtered_retest",cur,activity_ratio,breakout_pct,retest_features)
 
         # Strategy 06: sharp five-session drawdown followed by a bullish reclaim.
         # Signal is evaluated only with information available at the signal close;
@@ -607,6 +615,34 @@ def run(con,security_meta=None):
           "open_positions_at_dataset_end":selected_open,
           "unresolved_position":selected_unresolved,"delisted_proxy_count":selected_delisted}
     results["05_filtered_retest"]["breadth_filter_experiments"]=regime_audits
+
+    # Stock-level retest quality and trend-alignment hypotheses.
+    # Each gate is applied to candidates before a fresh single-position simulation.
+    stock_quality_gates = {
+      "signal_above_ma20_and_ma20_above_ma60": lambda x: x.get("signal_close_vs_ma20") is not None and x.get("ma20_vs_ma60") is not None and x["signal_close_vs_ma20"]>0 and x["ma20_vs_ma60"]>0,
+      "ma20_above_ma60": lambda x: x.get("ma20_vs_ma60") is not None and x["ma20_vs_ma60"]>0,
+      "pullback_depth_at_most_1_5pct": lambda x: x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=1.5,
+      "pullback_amount_at_most_70pct": lambda x: x.get("pullback_amount_ratio") is not None and x["pullback_amount_ratio"]<=0.70,
+      "trend_plus_shallow_low_volume_retest": lambda x: x.get("signal_close_vs_ma20") is not None and x.get("ma20_vs_ma60") is not None and x.get("pullback_depth_pct") is not None and x.get("pullback_amount_ratio") is not None and x["signal_close_vs_ma20"]>0 and x["ma20_vs_ma60"]>0 and x["pullback_depth_pct"]<=2.0 and x["pullback_amount_ratio"]<=0.75
+    }
+    stock_quality_audits={}
+    for gate_name,gate in stock_quality_gates.items():
+        chosen=[x for x in filtered_candidates if gate(x)]
+        gate_trades,gate_open,gate_unresolved,gate_delisted=simulate_candidates(
+            list(chosen),one_way_cost=0.0030,stop_loss_pct=8)
+        gate_analysis=analyze_trades(gate_trades)
+        gate_oos=[t for t in gate_trades if t["entry_date"]>="2024-01-01"]
+        ranked=sorted(gate_oos,key=lambda t:t["net_return"],reverse=True)
+        excluded={(t["signal_date"],t["code"]) for t in ranked[:3]}
+        kept=[x for x in chosen if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+        no_top3,_,_,_=simulate_candidates(list(kept),one_way_cost=0.0030,stop_loss_pct=8)
+        stock_quality_audits[gate_name]={
+          "candidate_signals":len(chosen),"trade_count":len(gate_trades),
+          "metrics":gate_analysis["metrics"],"by_entry_year":gate_analysis["by_entry_year"],
+          "oos_excluding_top3_re_simulated":analyze_trades(no_top3)["metrics"]["out_of_sample_2024_plus"],
+          "open_positions_at_dataset_end":gate_open,
+          "unresolved_position":gate_unresolved,"delisted_proxy_count":gate_delisted}
+    results["05_filtered_retest"]["stock_level_retest_quality_sensitivity"]=stock_quality_audits
 
     # Exit-risk sensitivity for the strongest pre-declared breadth regime.
     # Same candidate stream and one-position rules; vary only the stop distance.
