@@ -788,6 +788,19 @@ def run(con,security_meta=None):
           "unresolved_position":gate_unresolved,"delisted_proxy_count":gate_delisted}
     results["05_filtered_retest"]["stock_level_retest_quality_sensitivity"]=stock_quality_audits
 
+    # Portfolio-capacity audit for the predeclared trend-aligned retest gate.
+    # This is evaluated at 0.30% one-way cost (stricter than the base 0.15%).
+    trend_aligned_candidates=[x for x in filtered_candidates
+      if stock_quality_gates["signal_above_ma20_and_ma20_above_ma60"](x)]
+    trend_aligned_portfolio={}
+    for capacity,label in ((1,"1"),(2,"2"),(3,"3"),(5,"5")):
+        trend_aligned_portfolio[label]=simulate_multi_position_portfolio(
+            trend_aligned_candidates,capacity,one_way_cost=0.0030,stop_loss_pct=8)
+    results["05_filtered_retest"]["trend_aligned_multi_position_audit"]={
+      "candidate_signals":len(trend_aligned_candidates),
+      "one_way_cost_pct":0.30,"stop_loss_pct":8,
+      "capacities":trend_aligned_portfolio}
+
     # Pre-declared interaction tests: combine shallow stock-level retests with
     # broad-market participation regimes. Each candidate set is independently
     # re-simulated at 0.30% one-way cost and an 8% stop; top-3/top-5 winners are
@@ -993,6 +1006,7 @@ def main():
         "breadth_threshold_sensitivity":v.get("breadth_threshold_sensitivity"),
         "participation_confirmation_sensitivity":v.get("participation_confirmation_sensitivity"),
         "stock_level_retest_quality_sensitivity":v.get("stock_level_retest_quality_sensitivity"),
+        "trend_aligned_multi_position_audit":v.get("trend_aligned_multi_position_audit"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
         "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
