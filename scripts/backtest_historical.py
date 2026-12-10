@@ -849,6 +849,7 @@ def main():
         "breadth_threshold_sensitivity":v.get("breadth_threshold_sensitivity"),
         "participation_confirmation_sensitivity":v.get("participation_confirmation_sensitivity"),
         "stock_level_retest_quality_sensitivity":v.get("stock_level_retest_quality_sensitivity"),
+        "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
