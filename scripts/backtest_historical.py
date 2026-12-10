@@ -162,8 +162,8 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         if entry_locked_up or entry_locked_down: return
         entry_date=entry_bar[0]
         start=calendar_pos.get(entry_date)
-        if start is None or start+9>=len(calendar_dates): return
-        market_days=calendar_dates[start:start+10]
+        if start is None or start+10>=len(calendar_dates): return
+        market_days=calendar_dates[start:start+11]
         path=[]
         for d in market_days:
             b=by_date.get(d)
@@ -292,10 +292,6 @@ def simulate_candidates(candidates):
         for day_no,day in enumerate(path):
             if day_no==0 or not day["tradable"] or day.get("locked_down",False):
                 continue
-            if day_no>=10:
-                exit_day=day; exit_price=day["open"]
-                reason="gap-through stop" if day["open"]<=stop else "time exit after suspension/limit lock"
-                break
             if day["open"]<=stop:
                 exit_day=day; exit_price=day["open"]; reason="gap-through stop"; break
             if day["low"]<=stop:
@@ -355,10 +351,10 @@ def simulate_candidates(candidates):
                   "security_name":s.get("security_name")}
                 next_available=date.max
                 break
-            if len(path)>10 and (not path[9]["tradable"] or path[9].get("locked_down",False)):
-                exit_day=path[10]; exit_price=exit_day["open"]; reason="time exit after suspension/limit lock"
+            if len(path)>11 and (not path[10]["tradable"] or path[10].get("locked_down",False)):
+                exit_day=path[11]; exit_price=exit_day["open"]; reason="time exit after suspension/limit lock"
             else:
-                exit_day=path[9]; exit_price=exit_day["close"]; reason="10-exchange-session time exit"
+                exit_day=path[10]; exit_price=exit_day["close"]; reason="10-exchange-session time exit"
         net=(exit_price*(1-0.0015))/(ep*(1+0.0015))-1
         daily_returns=[]; previous_mark=ep
         for day_no,day in enumerate(path):
@@ -531,7 +527,7 @@ def main():
         "contraction_sessions":10,"max_contraction_ratio":0.70,"min_activity_ratio":1.5,
         "activity_metric":"daily traded amount (BaoStock amount), not raw share volume",
         "breakout":"adjusted close above prior 20-session adjusted high","entry":"next trading session adjusted open",
-        "holding_sessions":10,"holding_clock":"exchange sessions; suspended and locked-limit sessions count",
+        "holding_sessions":10,"holding_clock":"10 full exchange sessions after entry; entry date is day 0; suspended and locked-limit sessions count",
         "limit_lock_heuristic":"one-price bar with absolute pctChg >=4.5%; conservative proxy, not exact historical regime",
         "stop_loss_pct":8,"cost_model_one_way_pct":0.15,
         "portfolio":"one position at a time; same-day candidates ranked by traded-amount ratio then breakout margin"},
