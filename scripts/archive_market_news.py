@@ -42,6 +42,26 @@ def fetch_json(url,timeout=30):
         raise RuntimeError("response has no recognized result arrays")
     return payload
 
+def summarize_source(key,source):
+    summary={name:source.get(name) for name in ("ok","count","error","requested_codes") if name in source}
+    payload=source.get("payload") or {}
+    if key=="movers":
+        summary["advancers_count"]=len(payload.get("advancers",[]))
+        summary["decliners_count"]=len(payload.get("decliners",[]))
+    elif key=="limitup":
+        summary["limit_up_count"]=len(payload.get("items",[]))
+        summary["limit_down_count"]=len(payload.get("downItems",[]))
+    elif key=="announcements":
+        items=payload.get("items",[])
+        summary["sentiment_counts"]={label:sum(1 for item in items if item.get("sentiment")==label)
+                                     for label in ("positive","negative","mixed","unclear")}
+        categories={}
+        for item in items:
+            category=item.get("eventCategory") or "其他待核实"
+            categories[category]=categories.get(category,0)+1
+        summary["event_category_counts"]=categories
+    return summary
+
 def announcement_sample_codes(limitup,movers):
     advancer_codes=[str(x.get("code","")).strip() for x in movers.get("advancers",[]) if str(x.get("code","")).strip().isdigit()]
     decliner_codes=[str(x.get("code","")).strip() for x in movers.get("decliners",[]) if str(x.get("code","")).strip().isdigit()]
@@ -101,7 +121,7 @@ def capture(base_url,output_path,now=None,latest_path=None):
     latest=Path(latest_path) if latest_path else out.with_name("latest.json")
     latest.parent.mkdir(parents=True,exist_ok=True)
     latest.write_text(json.dumps({"schema_version":1,"snapshot_id":snapshot_id,
-        "captured_at_utc":now.isoformat(),"sources":{k:{key:v.get(key) for key in ("ok","count","error","requested_codes") if key in v}
+        "captured_at_utc":now.isoformat(),"sources":{k:summarize_source(k,v)
         for k,v in result["sources"].items()}},ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"snapshot_id":snapshot_id,"successful_sources":success,
         "counts":{k:v["count"] for k,v in result["sources"].items()},"output":str(out)},
