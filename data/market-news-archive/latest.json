@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-10T07-03Z",
-  "captured_at_utc": "2026-12-10T07:03:28.186538+00:00",
+  "snapshot_id": "2026-12-10T07-04Z",
+  "captured_at_utc": "2026-12-10T07:04:26.443197+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 56
+      "count": 58
     },
     "policy": {
       "ok": true,
@@ -21,8 +21,9 @@
       "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：东方财富涨跌幅榜 HTTP 502；东方财富涨跌幅榜 HTTP 502\"}"
     },
     "boards_industry": {
-      "ok": true,
-      "count": 100
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"type\":\"industry\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get The operation was aborted due to timeout\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
     },
     "boards_concept": {
       "ok": true,
@@ -48,13 +49,13 @@
     },
     "themes": {
       "ok": true,
-      "count": 1,
-      "requested_codes": 6
+      "count": 4,
+      "requested_codes": 26
     },
     "announcements": {
       "ok": true,
       "count": 2,
-      "requested_codes": 6
+      "requested_codes": 26
     }
   }
 }
