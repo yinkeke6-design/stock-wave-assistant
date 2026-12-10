@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-10T06-50Z",
-  "captured_at_utc": "2026-12-10T06:50:36.283240+00:00",
+  "snapshot_id": "2026-12-10T06-51Z",
+  "captured_at_utc": "2026-12-10T06:51:42.700045+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 57
+      "count": 56
     },
     "policy": {
       "ok": true,
@@ -20,9 +20,8 @@
       "count": 100
     },
     "boards_concept": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP Error 502: Bad Gateway"
+      "ok": true,
+      "count": 100
     },
     "flow": {
       "ok": false,
@@ -40,7 +39,7 @@
     },
     "changes": {
       "ok": true,
-      "count": 200
+      "count": 199
     },
     "themes": {
       "ok": true,
