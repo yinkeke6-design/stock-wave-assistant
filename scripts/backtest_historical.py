@@ -9,7 +9,7 @@ share volume, to avoid share-count jumps around splits/bonus issues.
 """
 from __future__ import annotations
 import argparse, json, math, bisect, csv
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from collections import deque
 from pathlib import Path
 
