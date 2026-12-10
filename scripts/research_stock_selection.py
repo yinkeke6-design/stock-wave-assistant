@@ -40,14 +40,12 @@ def main(a):
       WHERE industryClassification='证监会行业分类' AND industry IS NOT NULL
       AND trim(industry)<>'' AND TRY_CAST(updateDate AS DATE)<=TRY_CAST(snapshot_date AS DATE)""")
     db.execute("""CREATE VIEW m AS SELECT *,LEAD(snap) OVER(PARTITION BY code ORDER BY snap) ns FROM m0""")
+    # Market calendar is derived from all source dates, not each stock's sparse valid rows.
+    db.execute("""CREATE VIEW cal AS SELECT d,ROW_NUMBER() OVER(ORDER BY d) idx
+      FROM (SELECT DISTINCT d FROM raw WHERE d IS NOT NULL)""")
     db.execute("""CREATE VIEW s0 AS SELECT *,cl/LAG(cl,5) OVER(PARTITION BY code ORDER BY d)-1 r5,
       cl/LAG(cl,20) OVER(PARTITION BY code ORDER BY d)-1 r20,
-      amount/NULLIF(AVG(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),0) ar,
-      LEAD(op,1) OVER(PARTITION BY code ORDER BY d) next_op,
-      LEAD(cl,1) OVER(PARTITION BY code ORDER BY d) next_cl,
-      LEAD(cl,3) OVER(PARTITION BY code ORDER BY d) next_cl3,
-      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) next_cl5,
-      LEAD(d,5) OVER(PARTITION BY code ORDER BY d) d5
+      amount/NULLIF(AVG(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),0) ar
       FROM b""")
     db.execute("""CREATE VIEW s AS SELECT x.*,m.industry FROM s0 x JOIN m
       ON x.code=m.code AND x.d>m.snap AND (m.ns IS NULL OR x.d<=m.ns)
@@ -76,29 +74,45 @@ def main(a):
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.r20) p20,
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.r5) p5,
       PERCENT_RANK() OVER(PARTITION BY s.d,s.industry ORDER BY s.ar) pa,
-      s.next_op entry,s.next_cl c1,s.next_cl3 c3,s.next_cl5 c5
-      FROM s JOIN signals g ON s.d=g.d AND s.industry=g.industry)
+      ce.d entry_date,c1.op entry,c1.cl entry_close,
+      c2.cl c1,c4.cl c3,c6.cl c5,
+      CASE WHEN c1.code IS NOT NULL THEN 1 ELSE 0 END entry_filled,
+      CASE WHEN c6.code IS NOT NULL THEN 1 ELSE 0 END exit5_filled
+      FROM s JOIN signals g ON s.d=g.d AND s.industry=g.industry
+      JOIN cal cs ON s.d=cs.d
+      LEFT JOIN cal ce ON ce.idx=cs.idx+1
+      LEFT JOIN cal c3d ON c3d.idx=cs.idx+2
+      LEFT JOIN cal c4d ON c4d.idx=cs.idx+3
+      LEFT JOIN cal c6d ON c6d.idx=cs.idx+5
+      LEFT JOIN b c1 ON c1.code=s.code AND c1.d=ce.d
+      LEFT JOIN b c2 ON c2.code=s.code AND c2.d=c3d.d
+      LEFT JOIN b c4 ON c4.code=s.code AND c4.d=c4d.d
+      LEFT JOIN b c6 ON c6.code=s.code AND c6.d=c6d.d)
       SELECT *,CASE WHEN p20>=.8 AND p5>=.6 THEN 'leader'
         WHEN p20>=.4 AND p20<.8 THEN 'follower'
         ELSE 'laggard' END bucket,
       CASE WHEN pa>=.8 THEN 'amount_high'
         WHEN pa<=.2 THEN 'amount_low'
         ELSE 'amount_mid' END amount_bucket,
-      CASE WHEN entry>0 THEN c1/entry-1-.003 END net1,
-      CASE WHEN entry>0 THEN c3/entry-1-.003 END net3,
-      CASE WHEN entry>0 THEN c5/entry-1-.003 END net5
-      FROM x WHERE entry>0""")
-    rows=db.execute("SELECT typ,regime,bucket,amount_bucket,d,code,net1,net3,net5,ar,p20,p5,pa FROM picks").fetchall()
-    cols=["signal_type","regime","bucket","amount_bucket","date","code","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount"]
+      CASE WHEN entry>0 AND c1>0 THEN c1/entry-1-.003 END net1,
+      CASE WHEN entry>0 AND c3>0 THEN c3/entry-1-.003 END net3,
+      CASE WHEN entry>0 AND c5>0 THEN c5/entry-1-.003 END net5
+      FROM x""")
+    rows=db.execute("SELECT typ,regime,bucket,amount_bucket,d,code,net1,net3,net5,ar,p20,p5,pa,entry_filled,exit5_filled FROM picks").fetchall()
+    cols=["signal_type","regime","bucket","amount_bucket","date","code","net1","net3","net5","amount_ratio","rank20","rank5","rank_amount","entry_filled","exit5_filled"]
     data=[dict(zip(cols,r)) for r in rows]
     # Same-date equal-weight benchmark from the same eligible stock universe.
     # Benchmark must use the full eligible daily universe, not the industry-membership
     # subset in s. Keep it separate from signal constituents to avoid universe leakage.
-    bench_rows=db.execute("""WITH f AS (SELECT d,
-      LEAD(op,1) OVER(PARTITION BY code ORDER BY d) entry,
-      LEAD(cl,5) OVER(PARTITION BY code ORDER BY d) exit5 FROM b)
-      SELECT d,AVG(exit5/entry-1-.003) FROM f
-      WHERE entry>0 AND exit5>0 GROUP BY d""").fetchall()
+    bench_rows=db.execute("""WITH f AS (SELECT s.d,ce.d entry_date,c1.op entry,c6.cl exit5
+      FROM (SELECT d,idx FROM cal) s
+      JOIN cal ce ON ce.idx=s.idx+1
+      JOIN cal cx ON cx.idx=s.idx+5
+      JOIN b c1 ON c1.d=ce.d
+      JOIN b c6 ON c6.d=cx.d AND c6.code=c1.code)
+      SELECT s.d,AVG(f.exit5/f.entry-1-.003)
+      FROM (SELECT DISTINCT d FROM signals) s JOIN f ON f.d=s.d
+      WHERE f.entry>0 AND f.exit5>0 GROUP BY s.d""").fetchall()
     benchmark={str(d):float(v) for d,v in bench_rows if v is not None}
     for x in data:
       x["net5_excess"] = (x["net5"]-benchmark[str(x["date"])]) if x["net5"] is not None and str(x["date"]) in benchmark else None
@@ -153,8 +167,9 @@ def main(a):
         periods[name+"_"+typ+"_"+bucket]={"net_5d":stat([x["net5"] for x in sub]),
           "net_5d_excess_vs_same_day_market":stat([x["net5_excess"] for x in sub])}
     report={"schema_version":1,"title":"行业信号内个股领涨/跟随/滞后分层测试",
-      "method":"行业信号收盘后，按当日个股5/20日收益率与成交额相对过去20日均值排名；次日开盘入场，次日/3日/5日收盘退出；每笔往返成本统一扣0.30%。新增同日同样本市场基准超额收益及5%-95%缩尾均值，降低极端值对均值的误导。",
-      "warning":"研究筛选而非实盘策略。开盘成交按可成交假设近似；未建模涨跌停无法成交、滑点分布、停牌退市完整性和组合重叠。",
+      "method":"行业信号收盘后，按当日个股5/20日收益率与成交额相对过去20日均值排名；按全市场原始行情日期构造交易日历，下一市场交易日开盘入场，第1/3/5个后续市场交易日收盘退出；目标日无有效成交行情则不假定成交。每笔往返成本统一扣0.30%。市场基准采用同一严格日历日期和可成交股票样本。",
+      "warning":"按全市场原始日期构造交易日历，信号后第1个市场交易日开盘尝试入场，第5个市场交易日收盘尝试退出；目标日无有效成交行情视为未成交/无法退出，不再用该股票下一条有效行情冒充市场交易日。停牌退出未模拟延期成交；涨跌停、滑点、退市完整性和组合资金约束仍未解决。",
+      "execution_calendar":{"market_sessions":db.execute("SELECT COUNT(*) FROM cal").fetchone()[0],"candidate_rows":len(data),"entry_not_filled_rows":sum(1 for x in data if not x["entry_filled"]),"entry_filled_rows":sum(1 for x in data if x["entry_filled"]),"exit5_not_filled_after_entry_rows":sum(1 for x in data if x["entry_filled"] and not x["exit5_filled"]),"completed_5_session_rows":sum(1 for x in data if x["entry_filled"] and x["exit5_filled"]),"exit_policy":"strict target fifth market session; if no valid row on target date, exclude from completed-return statistics; no assumed suspension exit"},
       "universe":{"rows":len(data),"unique_security_date_type_rows":len(dedup_data),"duplicate_security_date_type_rows":len(data)-len(dedup_data),"signal_industry_pairs":db.execute("SELECT COUNT(*) FROM signals").fetchone()[0]},
       "selection":out,"market_regimes":regimes,"periods":periods,
       "early_turn_follower_amount_slices":amount_slices,
