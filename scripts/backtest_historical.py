@@ -485,12 +485,16 @@ def run(con,security_meta=None):
     winners=sorted(oos,key=lambda t:t["net_return"],reverse=True)
     gross_positive=sum(t["net_return"] for t in oos if t["net_return"]>0)
     net_sum=sum(t["net_return"] for t in oos)
+    top3_ids={id(t) for t in winners[:3]}
+    top5_ids={id(t) for t in winners[:5]}
+    excluding_top3=[t for t in oos if id(t) not in top3_ids]
+    excluding_top5=[t for t in oos if id(t) not in top5_ids]
     concentration={
       "oos_trades":len(oos),
       "top3_share_of_positive_gross_pct":round(100*sum(t["net_return"] for t in winners[:3])/gross_positive,2) if gross_positive>0 else None,
       "top3_share_of_net_sum_pct":round(100*sum(t["net_return"] for t in winners[:3])/net_sum,2) if net_sum>0 else None,
-      "excluding_top3":summarize(oos[3:]) if len(oos)>3 else summarize([]),
-      "excluding_top5":summarize(oos[5:]) if len(oos)>5 else summarize([])
+      "excluding_top3":summarize(excluding_top3) if excluding_top3 else summarize([]),
+      "excluding_top5":summarize(excluding_top5) if excluding_top5 else summarize([])
     }
     results["05_breakout_retest"]["oos_concentration_audit"]=concentration
     breadth_experiments={}
