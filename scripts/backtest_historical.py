@@ -1263,6 +1263,7 @@ def main():
         "seven_session_breadth_multi_position_audit":v.get("seven_session_breadth_multi_position_audit"),
         "batch_parameter_matrix":v.get("batch_parameter_matrix"),
         "multi_position_parameter_matrix":v.get("multi_position_parameter_matrix"),
+        "activity_holding_refinement":v.get("activity_holding_refinement"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
         "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
