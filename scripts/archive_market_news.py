@@ -6,7 +6,8 @@ from pathlib import Path
 ENDPOINTS={
     "news":"/api/news",
     "policy":"/api/policy",
-    "limitup":"/api/limitup",\n    "movers":"/api/market-movers",
+    "limitup":"/api/limitup",
+    "movers":"/api/market-movers",
     "boards_industry":"/api/boards?type=industry",
     "boards_concept":"/api/boards?type=concept",
     "flow":"/api/flow",
