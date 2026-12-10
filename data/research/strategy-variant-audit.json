@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_from": "2026-12-10T10:03:34.524333+00:00",
+  "generated_from": "2026-12-10T10:08:39.589421+00:00",
   "source_dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
@@ -58,6 +58,120 @@
       "avg_net_return_pct": 1.733,
       "compounded_return_pct": 72.84,
       "closed_trade_drawdown_pct": -19.08
+    }
+  },
+  "05_filtered_retest_independent": {
+    "train_1990_2020": {
+      "trades": 256,
+      "win_rate_pct": 50.0,
+      "profit_factor": 1.483,
+      "avg_net_return_pct": 1.215,
+      "compounded_return_pct": 820.11,
+      "closed_trade_drawdown_pct": -54.18
+    },
+    "validation_2021_2023": {
+      "trades": 37,
+      "win_rate_pct": 48.65,
+      "profit_factor": 1.64,
+      "avg_net_return_pct": 1.523,
+      "compounded_return_pct": 51.16,
+      "closed_trade_drawdown_pct": -43.23
+    },
+    "oos_2024_plus": {
+      "trades": 35,
+      "win_rate_pct": 54.29,
+      "profit_factor": 2.041,
+      "avg_net_return_pct": 2.08,
+      "compounded_return_pct": 85.32,
+      "closed_trade_drawdown_pct": -18.37
+    }
+  },
+  "05_filtered_retest_by_entry_year": {
+    "2021": {
+      "trades": 12,
+      "win_rate_pct": 33.33,
+      "profit_factor": 0.673,
+      "avg_net_return_pct": -0.87,
+      "compounded_return_pct": -11.74,
+      "closed_trade_drawdown_pct": -23.81
+    },
+    "2022": {
+      "trades": 11,
+      "win_rate_pct": 36.36,
+      "profit_factor": 0.764,
+      "avg_net_return_pct": -0.738,
+      "compounded_return_pct": -10.31,
+      "closed_trade_drawdown_pct": -25.5
+    },
+    "2023": {
+      "trades": 15,
+      "win_rate_pct": 66.67,
+      "profit_factor": 4.258,
+      "avg_net_return_pct": 4.924,
+      "compounded_return_pct": 88.95,
+      "closed_trade_drawdown_pct": -8.28
+    },
+    "2024": {
+      "trades": 12,
+      "win_rate_pct": 33.33,
+      "profit_factor": 1.58,
+      "avg_net_return_pct": 1.572,
+      "compounded_return_pct": 14.36,
+      "closed_trade_drawdown_pct": -18.37
+    },
+    "2025": {
+      "trades": 16,
+      "win_rate_pct": 68.75,
+      "profit_factor": 3.829,
+      "avg_net_return_pct": 3.386,
+      "compounded_return_pct": 64.69,
+      "closed_trade_drawdown_pct": -10.86
+    },
+    "2026": {
+      "trades": 7,
+      "win_rate_pct": 57.14,
+      "profit_factor": 0.988,
+      "avg_net_return_pct": -0.032,
+      "compounded_return_pct": -1.6,
+      "closed_trade_drawdown_pct": -15.87
+    }
+  },
+  "05_filtered_retest_oos_concentration": {
+    "top_3_share_of_simple_net_return_pct": 85.56,
+    "excluding_top_3": {
+      "trades": 32,
+      "win_rate_pct": 50.0,
+      "profit_factor": 1.15,
+      "avg_net_return_pct": 0.329,
+      "compounded_return_pct": 5.24,
+      "closed_trade_drawdown_pct": -27.68
+    },
+    "excluding_top_5": {
+      "trades": 30,
+      "win_rate_pct": 46.67,
+      "profit_factor": 0.78,
+      "avg_net_return_pct": -0.512,
+      "compounded_return_pct": -17.45,
+      "closed_trade_drawdown_pct": -27.68
+    }
+  },
+  "05_filtered_retest_delisting_writeoff_stress": {
+    "delisted_proxy_trades": 0,
+    "base_oos": {
+      "trades": 35,
+      "win_rate_pct": 54.29,
+      "profit_factor": 2.041,
+      "avg_net_return_pct": 2.08,
+      "compounded_return_pct": 85.32,
+      "closed_trade_drawdown_pct": -18.37
+    },
+    "one_hundred_percent_writeoff_sensitivity": {
+      "trades": 35,
+      "win_rate_pct": 54.29,
+      "profit_factor": 2.041,
+      "avg_net_return_pct": 2.08,
+      "compounded_return_pct": 85.32,
+      "closed_trade_drawdown_pct": -18.37
     }
   },
   "05_candidate": {
