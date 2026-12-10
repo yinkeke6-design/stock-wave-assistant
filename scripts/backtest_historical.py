@@ -291,7 +291,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         while high55 and high55[0][0]<=pos-55: high55.popleft()
     return candidates
 
-def simulate_candidates(candidates, one_way_cost=0.0015):
+def simulate_candidates(candidates, one_way_cost=0.0015, stop_loss_pct=8):
     candidates.sort(key=lambda x:(x["signal_date"],-x["activity_ratio"],-x["breakout_pct"],x["code"]))
     trades=[]; next_available=date.min; open_positions=0; unresolved_position=None; delisted_proxy_count=0
     for s in candidates:
@@ -299,14 +299,14 @@ def simulate_candidates(candidates, one_way_cost=0.0015):
         if sd<next_available: continue
         path=s["path"]; entry=path[0]; ep=entry["open"]
         if not ep or ep<=0: continue
-        stop=ep*0.92; exit_day=None; exit_price=None; reason=None
+        stop=ep*(1-stop_loss_pct/100); exit_day=None; exit_price=None; reason=None
         for day_no,day in enumerate(path):
             if day_no==0 or not day["tradable"] or day.get("locked_down",False):
                 continue
             if day["open"]<=stop:
                 exit_day=day; exit_price=day["open"]; reason="gap-through stop"; break
             if day["low"]<=stop:
-                exit_day=day; exit_price=stop; reason="8% stop"; break
+                exit_day=day; exit_price=stop; reason=f"{stop_loss_pct}% stop"; break
         if exit_day is None:
             if s["unresolved"]:
                 status=str(s.get("security_status") or "").strip()
@@ -607,6 +607,30 @@ def run(con,security_meta=None):
           "open_positions_at_dataset_end":selected_open,
           "unresolved_position":selected_unresolved,"delisted_proxy_count":selected_delisted}
     results["05_filtered_retest"]["breadth_filter_experiments"]=regime_audits
+
+    # Exit-risk sensitivity for the strongest pre-declared breadth regime.
+    # Same candidate stream and one-position rules; vary only the stop distance.
+    selected=[x for x in filtered_candidates
+              if x.get("market_features",{}).get("breadth_ma60",0)>=0.55]
+    stop_sensitivity={}
+    for stop_pct in (6,8,10,12):
+        stop_trades,stop_open,stop_unresolved,stop_delisted=simulate_candidates(
+            list(selected),stop_loss_pct=stop_pct)
+        stop_analysis=analyze_trades(stop_trades)
+        oos_stop=[t for t in stop_trades if t["entry_date"]>="2024-01-01"]
+        ranked_stop=sorted(oos_stop,key=lambda t:t["net_return"],reverse=True)
+        top3_stop={(t["signal_date"],t["code"]) for t in ranked_stop[:3]}
+        remaining=[x for x in selected
+                   if (x["signal_date"].isoformat(),x["code"]) not in top3_stop]
+        no_top3,_,_,_=simulate_candidates(list(remaining),stop_loss_pct=stop_pct)
+        stop_sensitivity[f"stop_{stop_pct}pct"]={
+          "metrics":stop_analysis["metrics"],
+          "by_entry_year":stop_analysis["by_entry_year"],
+          "oos_without_top3_re_simulated":analyze_trades(no_top3)["metrics"]["out_of_sample_2024_plus"],
+          "open_positions_at_dataset_end":stop_open,
+          "unresolved_position":stop_unresolved,
+          "delisted_proxy_count":stop_delisted}
+    results["05_filtered_retest"]["stop_loss_sensitivity_breadth_ma60_55pct"]=stop_sensitivity
     return results,len(calendar_dates),market_stats
 
 def main():
