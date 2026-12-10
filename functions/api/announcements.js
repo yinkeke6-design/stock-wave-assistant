@@ -29,7 +29,7 @@ function sentiment(value){
 }
 function relevant(value){
  const text=strip(value);
- return text.length>=6&&(GOOD.test(text)||BAD.test(text));
+ return text.length>=6&&(GOOD.test(text)||BAD.test(text)||AMBIGUOUS.test(text));
 }
 async function getJson(url,options={}){
  const response=await fetch(url,{headers:{...HEADERS,...(options.headers||{})},signal:AbortSignal.timeout(15000),cf:{cacheTtl:30},...options});
