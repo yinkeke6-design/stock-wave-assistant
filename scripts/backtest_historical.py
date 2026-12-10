@@ -485,16 +485,24 @@ def run(con,security_meta=None):
     winners=sorted(oos,key=lambda t:t["net_return"],reverse=True)
     gross_positive=sum(t["net_return"] for t in oos if t["net_return"]>0)
     net_sum=sum(t["net_return"] for t in oos)
-    top3_ids={id(t) for t in winners[:3]}
-    top5_ids={id(t) for t in winners[:5]}
-    excluding_top3=[t for t in oos if id(t) not in top3_ids]
-    excluding_top5=[t for t in oos if id(t) not in top5_ids]
+    top3_keys={(t["signal_date"],t["code"]) for t in winners[:3]}
+    top5_keys={(t["signal_date"],t["code"]) for t in winners[:5]}
+    remaining_top3=[x for x in candidates["05_breakout_retest"]
+                    if (x["signal_date"].isoformat(),x["code"]) not in top3_keys]
+    remaining_top5=[x for x in candidates["05_breakout_retest"]
+                    if (x["signal_date"].isoformat(),x["code"]) not in top5_keys]
+    trades_without_top3,_,_,_=simulate_candidates(list(remaining_top3))
+    trades_without_top5,_,_,_=simulate_candidates(list(remaining_top5))
+    audit_without_top3=analyze_trades(trades_without_top3)
+    audit_without_top5=analyze_trades(trades_without_top5)
     concentration={
       "oos_trades":len(oos),
       "top3_share_of_positive_gross_pct":round(100*sum(t["net_return"] for t in winners[:3])/gross_positive,2) if gross_positive>0 else None,
       "top3_share_of_net_sum_pct":round(100*sum(t["net_return"] for t in winners[:3])/net_sum,2) if net_sum>0 else None,
-      "excluding_top3":summarize(excluding_top3) if excluding_top3 else summarize([]),
-      "excluding_top5":summarize(excluding_top5) if excluding_top5 else summarize([])
+      "excluding_top3_re_simulated_oos":audit_without_top3["metrics"]["out_of_sample_2024_plus"],
+      "excluding_top3_re_simulated_by_year":audit_without_top3["by_entry_year"],
+      "excluding_top5_re_simulated_oos":audit_without_top5["metrics"]["out_of_sample_2024_plus"],
+      "excluding_top5_re_simulated_by_year":audit_without_top5["by_entry_year"]
     }
     results["05_breakout_retest"]["oos_concentration_audit"]=concentration
     breadth_experiments={}
