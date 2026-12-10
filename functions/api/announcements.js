@@ -5,6 +5,20 @@ const HEADERS={
 const GOOD=/(中标|中标候选|中选|入围|订单|采购合同|销售合同|重大合同|签订.{0,24}(采购|销售|供货|工程|施工|服务|建设)合同|获批|批准|取得.{0,12}(许可|批文)|通过.{0,12}(认证|验收)|投产|量产|签署.{0,24}合作|签订.{0,24}合作|增资扩产|股份回购|回购股份|回购公司股份|增持|现金分红|业绩预增|扭亏为盈|净利润增长|新产品|新技术|专利授权|技术突破)/;
 const BAD=/(风险提示|减持|终止|解除|诉讼|仲裁|处罚|立案|监管函|问询函|退市|亏损|业绩预减|预亏|下修|商誉减值|合同解除|取消合作|不确定性|债务违约|逾期债务|债务逾期|资金占用|违规担保|冻结|司法拍卖|强制执行|被执行人|失信|破产|清算|审计否定意见|无法表示意见|内部控制重大缺陷|财务造假|重大差错|重大风险|重大安全事故|停产整顿|许可证被吊销|否认|不存在|无您所述|未涉及|未签订|暂无相关|不属实|澄清公告)/;
 const AMBIGUOUS=/(重大资产重组|资产重组|并购|收购|停牌|复牌|重大事项|股权转让|定向增发|非公开发行|战略合作|框架协议|拟投资|投资项目)/;
+const EVENT_RULES=[
+ ["监管诉讼",/(立案|处罚|监管函|问询函|诉讼|仲裁|退市|违规|财务造假|审计否定意见|无法表示意见)/],
+ ["债务流动性",/(债务|逾期|违约|冻结|质押|破产|清算|资金占用|违规担保|强制执行)/],
+ ["业绩财务",/(业绩预增|业绩预减|预亏|亏损|扭亏|净利润|营业收入|商誉减值|减值准备)/],
+ ["并购股权",/(重组|并购|收购|股权转让|定向增发|非公开发行|控制权)/],
+ ["订单经营",/(中标|订单|合同|采购|销售|供货|投产|停产|复产|量产)/],
+ ["股东资本运作",/(增持|减持|回购|分红|解禁)/],
+ ["停复牌事项",/(停牌|复牌|重大事项)/]
+];
+function eventCategory(value){
+ const text=strip(value);
+ for(const [name,pattern] of EVENT_RULES)if(pattern.test(text))return name;
+ return "其他待核实";
+}
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 function strip(value){
  return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/\s+/g," ").trim();
@@ -55,7 +69,7 @@ async function fetchEastmoneyAnnouncements(codes){
    if(!code||!item.art_code)continue;
    items.push({
     type:"announcement",code,name:strip(entry.short_name||""),
-    title,sentiment:sentiment(title),summary:strip(item.columns?.[0]?.column_name||"上市公司公告"),
+    title,sentiment:sentiment(title),eventCategory:eventCategory(title),summary:strip(item.columns?.[0]?.column_name||"上市公司公告"),
     publishedAt:date,source:"东方财富公告",sourceId:"eastmoney_announcement",
     url:"https://data.eastmoney.com/notices/detail/"+code+"/"+item.art_code+".html"
    });
@@ -78,7 +92,7 @@ function parseSseFeed(body,codeSet){
   if(!codeSet.has(code)||!relevant(answerText)||!withinSevenDays(date))continue;
   items.push({
    type:"interaction",code,name:strip(question[1]),
-   title:answerText,sentiment:sentiment(answerText),summary:"投资者提问："+strip(question[3]),
+   title:answerText,sentiment:sentiment(answerText),eventCategory:eventCategory(answerText+" "+question[3]),summary:"投资者提问："+strip(question[3]),
    question:strip(question[3]),answer:answerText,publishedAt:date,
    source:"上证e互动",sourceId:"sse_e_interaction",
    url:"https://sns.sseinfo.com/"
@@ -113,7 +127,7 @@ async function fetchCninfoQuestions(code){
   const questionId=String(item.questionId||item.id||"");
   return {
    type:"interaction",code:String(item.stockCode||code),name:strip(item.companyShortName||""),
-   title:answer,summary:"投资者提问："+question,question,answer,
+   title:answer,sentiment:sentiment(answer+" "+question),eventCategory:eventCategory(answer+" "+question),summary:"投资者提问："+question,question,answer,
    publishedAt,source:"巨潮互动易",sourceId:"cninfo_irm",
    url:questionId?"https://irm.cninfo.com.cn/ircs/question/questionDetail?questionId="+encodeURIComponent(questionId):"https://irm.cninfo.com.cn/"
   };
@@ -164,6 +178,6 @@ export async function onRequestGet({request}){
   items:unique.slice(0,30),
   totalItems:unique.length,
   sources,
-  note:"检索传入的涨停/跌停股票代码；公告与互动回复按近7天正向、负向关键词分类为positive/negative/mixed。关键词只作线索，不构成因果判断；并购重组、停复牌、框架合作等方向不明事件标记为unclear，不直接算利好；未检索到不代表公司没有公告，需以交易所原文为准。"
+  note:"检索传入的涨停/跌停股票代码；公告与互动回复按近7天正向、负向关键词分类为positive/negative/mixed。关键词只作线索，不构成因果判断；输出正向/负向/混合/不明情绪及业绩、监管、债务、并购、经营、股东、停复牌等事件类别；并购重组、停复牌、框架合作等方向不明事件标记为unclear，不直接算利好；未检索到不代表公司没有公告，需以交易所原文为准。"
  });
 }
