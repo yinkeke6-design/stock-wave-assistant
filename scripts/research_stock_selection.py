@@ -48,7 +48,7 @@ def main(a):
     # Rebuild industry signals only from information available at the signal close.
     db.execute("""CREATE VIEW iday AS SELECT d,industry,COUNT(*) n,AVG(cl/LAG(cl) OVER(PARTITION BY code ORDER BY d)-1) dummy
       FROM s GROUP BY d,industry""".replace(",AVG(cl/LAG(cl) OVER(PARTITION BY code ORDER BY d)-1) dummy",""))
-    db.execute("""CREATE VIEW ir AS SELECT d,industry,n,
+    db.execute("""CREATE VIEW ir AS SELECT d,industry,COUNT(*) n,
       AVG(r5) sr5,AVG(r20) sr20,
       AVG(CASE WHEN r5>0 THEN 1.0 ELSE 0.0 END) breadth
       FROM s GROUP BY d,industry HAVING COUNT(*)>=20""")
