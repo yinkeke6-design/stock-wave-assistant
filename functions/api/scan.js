@@ -40,7 +40,7 @@ function analyze(rows,q,b){
  if(last.close>=ma20){score+=8;why.push("收盘站在20日线上方")}
  if(ma20>=ma60*.97){score+=5;why.push("中期均线未明显走弱")}
  if(change>7){score-=8;why.push("当日涨幅偏大，谨防追高")}
- return{code:String(q.f12),name:String(q.f14),price:Number(q.f2),change,score,stage,board:b.name,boxHigh:Number(hi.toFixed(2)),boxLow:Number(lo.toFixed(2)),boxDays:hist.length,boxWidth:Number((width*100).toFixed(1)),volumeRatio:Number((v20?v5/v20:0).toFixed(2)),contraction:Number(contraction.toFixed(2)),date:last.date,reason:why.join("；")+"。历史形态初筛，需人工核对。"}
+ return{code:String(q.f12),name:String(q.f14),price:Number(q.f2),change,score,stage,board:b.name,boxHigh:Number(hi.toFixed(2)),boxLow:Number(lo.toFixed(2)),boxDays:base.length,boxWidth:Number((width*100).toFixed(1)),volumeRatio:Number((v20?v5/v20:0).toFixed(2)),contraction:Number(contraction.toFixed(2)),date:last.date,reason:why.join("；")+"。历史形态初筛，需人工核对。"}
 }
 export async function onRequestGet({request}){latestMarketDate="";const u=new URL(request.url);if(!u.pathname.endsWith("/api/scan"))return json({ok:false,error:"Not found"},404);try{
  const boardUrl=BASE+"/api/qt/clist/get?pn=1&pz=500&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:2,m:90+t:3&fields=f12,f14,f2,f3,f5,f6,f8";
