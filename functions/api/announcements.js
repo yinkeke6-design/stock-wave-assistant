@@ -141,7 +141,7 @@ export async function onRequestGet({request}){
    items.push(...rows);
    sources.push({source:"上证e互动",ok:true,count:rows.length,error:""});
   }catch(error){sources.push({source:"上证e互动",ok:false,count:0,error:error?.message||"请求失败"});}
- }else sources.push({source:"上证e互动",ok:true,count:0,error:"当日涨停池没有沪市代码"});
+ }else sources.push({source:"上证e互动",ok:true,count:0,error:"当日涨跌停样本没有沪市代码"});
  const szCodes=codes.filter(code=>/^(00|30)/.test(code)).slice(0,3);
  if(szCodes.length){
   const results=await mapLimit(szCodes,2,async code=>{
@@ -151,7 +151,7 @@ export async function onRequestGet({request}){
   for(const result of results)items.push(...result.items);
   const good=results.filter(result=>result.ok).length;
   sources.push({source:"巨潮互动易",ok:good>0,count:results.reduce((sum,result)=>sum+result.items.length,0),queried:szCodes.length,error:good===results.length?"":results.filter(result=>!result.ok).map(result=>result.code+":"+result.error).join("；")});
- }else sources.push({source:"巨潮互动易",ok:true,count:0,error:"当日涨停池没有深市代码"});
+ }else sources.push({source:"巨潮互动易",ok:true,count:0,error:"当日涨跌停样本没有深市代码"});
  const unique=[...new Map(items.map(item=>[(item.sourceId||"")+"|"+item.code+"|"+item.title,item])).values()];
  unique.sort((a,b)=>Date.parse(b.publishedAt||"")-Date.parse(a.publishedAt||""));
  const successful=sources.filter(source=>source.ok).length;
