@@ -116,7 +116,7 @@ def run(daily,factors,industry_glob,out):
     for row in rows:
         x={}
         for k,v in zip(keys,row):
-            if k in ("signal_date","industry"): x[k]=str(v)
+            if k in ("signal_date","industry","market_regime"): x[k]=str(v)
             elif k=="stocks": x[k]=int(v) if v is not None else None
             else: x[k]=round(float(v),7) if v is not None else None
         samples.append(x)
