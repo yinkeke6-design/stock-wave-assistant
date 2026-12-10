@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_from": "2026-12-10T10:08:39.589421+00:00",
+  "generated_from": "2026-12-10T10:26:33.941590+00:00",
   "source_dataset": {
     "source": "BaoStock historical artifact run 48123450347",
     "securities": 5568,
@@ -11,7 +11,9 @@
       "days": 8721,
       "risk_on_days": 3592,
       "risk_on_days_pct": 41.19,
-      "mean_5day_breadth_pct": 48.48
+      "mean_5day_breadth_pct": 48.48,
+      "mean_5day_ma20_breadth_pct": 49.38,
+      "mean_5day_advancers_5d_pct": 49.43
     },
     "first_date": "1990-12-19",
     "last_date": "2026-12-09",
