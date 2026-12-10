@@ -36,6 +36,6 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(loaded["snapshot_id"],result["snapshot_id"])
             latest=json.loads((Path(td)/"latest.json").read_text(encoding="utf-8"))
             self.assertEqual(latest["snapshot_id"],result["snapshot_id"])
-            self.assertEqual(latest["sources"]["limitup"]["count"],2)
+            self.assertEqual(latest["sources"]["limitup"]["count"],3)
 
 if __name__=="__main__": unittest.main()
