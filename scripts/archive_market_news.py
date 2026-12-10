@@ -73,7 +73,7 @@ def capture(base_url,output_path,now=None,latest_path=None):
             result["sources"]["announcements"]={"ok":True,"count":payload_count(payload),
                 "updated_at":payload.get("date"),"requested_codes":len(codes),"payload":payload}
             success+=1
-            print(f"[OK] announcements: {payload_count(payload)} records for {len(codes)} limit-up codes",flush=True)
+            print(f"[OK] announcements: {payload_count(payload)} records for {len(codes)} up/down-limit codes",flush=True)
         except Exception as exc:
             result["sources"]["announcements"]={"ok":False,"count":0,"error":str(exc),"requested_codes":len(codes),"payload":None}
             print(f"[ERROR] announcements: {exc}",flush=True)
