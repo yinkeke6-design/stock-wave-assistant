@@ -950,6 +950,58 @@ def run(con,security_meta=None):
       "selection_note":"Exploratory grid; compare predeclared periods and top-winner exclusions; do not select by OOS alone.",
       "results":batch_matrix}
 
+    # Independent strategy-06 batch: oversold reversal candidates are tested
+    # as a full candidate stream, not as a post-hoc subset of completed trades.
+    # All cells use 3 equal slots, 0.30% one-way cost and an 8% stop.
+    six_candidates=candidates["06_oversold_reversal"]
+    def compact_six_grid(chosen,holding):
+        base=simulate_multi_position_portfolio(
+            chosen,3,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=holding)
+        oos=[t for t in base["trades"] if t["entry_date"]>="2024-01-01"]
+        ranked=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+        def rerun_without(n):
+            excluded={(t["signal_date"],t["code"]) for t in ranked[:n]}
+            remaining=[x for x in chosen
+              if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun=simulate_multi_position_portfolio(
+                remaining,3,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=holding)
+            return {"period_audit":rerun["period_audit"],
+              "completed_trades":rerun["completed_trades"],
+              "trade_profit_factor":rerun["trade_profit_factor"],
+              "portfolio_cagr_pct":rerun["portfolio_cagr_pct"],
+              "portfolio_max_drawdown_pct":rerun["portfolio_max_drawdown_pct"]}
+        return {"candidate_signals":len(chosen),"holding_sessions":holding,
+          "completed_trades":base["completed_trades"],
+          "trade_profit_factor":base["trade_profit_factor"],
+          "portfolio_cagr_pct":base["portfolio_cagr_pct"],
+          "portfolio_max_drawdown_pct":base["portfolio_max_drawdown_pct"],
+          "period_audit":base["period_audit"],
+          "oos_excluding_top3":rerun_without(3),
+          "oos_excluding_top5":rerun_without(5)}
+    six_matrix={}
+    for holding in (5,7,10,15):
+        six_matrix[f"holding_{holding}"]=compact_six_grid(six_candidates,holding)
+    for threshold in (0.45,0.50,0.55,0.60,0.65):
+        chosen=[x for x in six_candidates
+          if x.get("market_features",{}).get("breadth_ma60") is not None
+          and x["market_features"]["breadth_ma60"]>=threshold]
+        six_matrix[f"breadth60_{int(threshold*100)}_holding7"]=compact_six_grid(chosen,7)
+    for activity in (1.0,1.5,2.0,2.5):
+        chosen=[x for x in six_candidates if x.get("activity_ratio",0)>=activity]
+        six_matrix[f"activity_{activity}_holding7"]=compact_six_grid(chosen,7)
+    for breadth in (0.45,0.55,0.65):
+      for activity in (1.5,2.0,2.5):
+        chosen=[x for x in six_candidates
+          if x.get("activity_ratio",0)>=activity
+          and x.get("market_features",{}).get("breadth_ma60") is not None
+          and x["market_features"]["breadth_ma60"]>=breadth]
+        six_matrix[f"joint_b{int(breadth*100)}_a{activity}"]=compact_six_grid(chosen,7)
+    results["06_oversold_reversal"]["multi_position_parameter_matrix"]={
+      "matrix_cells":len(six_matrix),"max_positions":3,
+      "one_way_cost_pct":0.30,"stop_loss_pct":8,
+      "selection_note":"Independent candidate-stream experiment; inspect train/validation/OOS and top-3/top-5 exclusions; do not choose by OOS alone.",
+      "results":six_matrix}
+
     # Pre-declared interaction tests: combine shallow stock-level retests with
     # broad-market participation regimes. Each candidate set is independently
     # re-simulated at 0.30% one-way cost and an 8% stop; top-3/top-5 winners are
@@ -1160,6 +1212,7 @@ def main():
         "ten_session_cost_matched_multi_position_audit":v.get("ten_session_cost_matched_multi_position_audit"),
         "seven_session_breadth_multi_position_audit":v.get("seven_session_breadth_multi_position_audit"),
         "batch_parameter_matrix":v.get("batch_parameter_matrix"),
+        "multi_position_parameter_matrix":v.get("multi_position_parameter_matrix"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
         "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
