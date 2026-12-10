@@ -566,5 +566,153 @@
       }
     }
   },
-  "benchmark": "同一日期、同一可交易且具备20日历史的行业成分样本，等权计算次日开盘至第5个交易日收盘收益，扣除相同0.30%成本；超额为个股净收益减该日基准。"
+  "early_turn_follower_amount_slices": {
+    "amount_low": {
+      "net_5d": {
+        "n": 6367,
+        "mean_net_pct": 6.96,
+        "winsorized_mean_pct": 5.255,
+        "median_net_pct": 2.736,
+        "win_pct": 55.83
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 6367,
+        "mean_net_pct": 6.721,
+        "winsorized_mean_pct": 5.061,
+        "median_net_pct": 2.514,
+        "win_pct": 55.1
+      }
+    },
+    "amount_mid": {
+      "net_5d": {
+        "n": 24301,
+        "mean_net_pct": 7.334,
+        "winsorized_mean_pct": 5.92,
+        "median_net_pct": 3.101,
+        "win_pct": 57.44
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 24301,
+        "mean_net_pct": 7.074,
+        "winsorized_mean_pct": 5.684,
+        "median_net_pct": 3.019,
+        "win_pct": 56.63
+      }
+    },
+    "amount_high": {
+      "net_5d": {
+        "n": 7978,
+        "mean_net_pct": 7.301,
+        "winsorized_mean_pct": 5.581,
+        "median_net_pct": 3.206,
+        "win_pct": 56.24
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 7978,
+        "mean_net_pct": 7.017,
+        "winsorized_mean_pct": 5.251,
+        "median_net_pct": 2.967,
+        "win_pct": 55.82
+      }
+    }
+  },
+  "early_turn_follower_amount_periods": {
+    "validation_2021_2023_amount_low": {
+      "net_5d": {
+        "n": 1862,
+        "mean_net_pct": 2.652,
+        "winsorized_mean_pct": 1.456,
+        "median_net_pct": 0.538,
+        "win_pct": 51.4
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 1862,
+        "mean_net_pct": 3.104,
+        "winsorized_mean_pct": 1.905,
+        "median_net_pct": 1.036,
+        "win_pct": 52.52
+      }
+    },
+    "validation_2021_2023_amount_mid": {
+      "net_5d": {
+        "n": 7692,
+        "mean_net_pct": 3.053,
+        "winsorized_mean_pct": 1.919,
+        "median_net_pct": 1.302,
+        "win_pct": 54.02
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 7692,
+        "mean_net_pct": 3.436,
+        "winsorized_mean_pct": 2.297,
+        "median_net_pct": 1.699,
+        "win_pct": 54.65
+      }
+    },
+    "validation_2021_2023_amount_high": {
+      "net_5d": {
+        "n": 2451,
+        "mean_net_pct": 2.887,
+        "winsorized_mean_pct": 1.766,
+        "median_net_pct": 0.89,
+        "win_pct": 51.82
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 2451,
+        "mean_net_pct": 3.171,
+        "winsorized_mean_pct": 2.051,
+        "median_net_pct": 1.399,
+        "win_pct": 52.88
+      }
+    },
+    "oos_2024_plus_amount_low": {
+      "net_5d": {
+        "n": 1969,
+        "mean_net_pct": 10.052,
+        "winsorized_mean_pct": 7.61,
+        "median_net_pct": 3.955,
+        "win_pct": 60.18
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 1969,
+        "mean_net_pct": 9.248,
+        "winsorized_mean_pct": 6.827,
+        "median_net_pct": 3.243,
+        "win_pct": 57.44
+      }
+    },
+    "oos_2024_plus_amount_mid": {
+      "net_5d": {
+        "n": 7838,
+        "mean_net_pct": 10.475,
+        "winsorized_mean_pct": 8.765,
+        "median_net_pct": 4.804,
+        "win_pct": 61.9
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 7838,
+        "mean_net_pct": 9.728,
+        "winsorized_mean_pct": 7.968,
+        "median_net_pct": 4.037,
+        "win_pct": 59.21
+      }
+    },
+    "oos_2024_plus_amount_high": {
+      "net_5d": {
+        "n": 2498,
+        "mean_net_pct": 9.795,
+        "winsorized_mean_pct": 7.938,
+        "median_net_pct": 4.853,
+        "win_pct": 61.05
+      },
+      "net_5d_excess_vs_same_day_market": {
+        "n": 2498,
+        "mean_net_pct": 9.159,
+        "winsorized_mean_pct": 7.239,
+        "median_net_pct": 4.16,
+        "win_pct": 58.57
+      }
+    }
+  },
+  "benchmark": "同一日期、具备20日历史且符合数据筛选的全市场股票等权基准（按日期和股票代码去重），计算次日开盘至第5个交易日收盘收益并扣除相同0.30%成本；超额为个股净收益减该日全市场基准。"
 }
