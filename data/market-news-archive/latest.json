@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-10T06-59Z",
-  "captured_at_utc": "2026-12-10T06:59:15.004997+00:00",
+  "snapshot_id": "2026-12-10T07-00Z",
+  "captured_at_utc": "2026-12-10T07:00:41.464418+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -13,26 +13,26 @@
     },
     "limitup": {
       "ok": true,
-      "count": 59
+      "count": 60
     },
     "movers": {
       "ok": false,
       "count": 0,
-      "error": "HTTP Error 502: Bad Gateway"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：The operation was aborted due to timeout\"}"
     },
     "boards_industry": {
-      "ok": true,
-      "count": 100
-    },
-    "boards_concept": {
       "ok": false,
       "count": 0,
-      "error": "HTTP Error 502: Bad Gateway"
+      "error": "HTTP 502: {\"ok\":false,\"type\":\"industry\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
+    },
+    "boards_concept": {
+      "ok": true,
+      "count": 100
     },
     "flow": {
       "ok": false,
       "count": 0,
-      "error": "HTTP Error 502: Bad Gateway"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"资金动向暂不可用：The operation was aborted due to timeout\"}"
     },
     "lhb": {
       "ok": true,
@@ -41,7 +41,7 @@
     "survey": {
       "ok": false,
       "count": 0,
-      "error": "HTTP Error 502: Bad Gateway"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"获取机构调研排名失败：数据源未返回可识别的调研记录\"}"
     },
     "changes": {
       "ok": true,
