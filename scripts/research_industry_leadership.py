@@ -100,18 +100,27 @@ def run(daily,factors,industry_glob,out):
         ROWS BETWEEN 1 FOLLOWING AND 3 FOLLOWING))-1 r3,
       EXP(SUM(LN(GREATEST(.000001,1+sr))) OVER(PARTITION BY industry ORDER BY d
         ROWS BETWEEN 1 FOLLOWING AND 5 FOLLOWING))-1 r5,
+      EXP(SUM(LN(GREATEST(.000001,1+mr))) OVER(PARTITION BY industry ORDER BY d
+        ROWS BETWEEN 1 FOLLOWING AND 1 FOLLOWING))-1 m1,
+      EXP(SUM(LN(GREATEST(.000001,1+mr))) OVER(PARTITION BY industry ORDER BY d
+        ROWS BETWEEN 1 FOLLOWING AND 3 FOLLOWING))-1 m3,
+      EXP(SUM(LN(GREATEST(.000001,1+mr))) OVER(PARTITION BY industry ORDER BY d
+        ROWS BETWEEN 1 FOLLOWING AND 5 FOLLOWING))-1 m5,
       LEAD(d,5) OVER(PARTITION BY industry ORDER BY d) d5 FROM iday)
       SELECT s.d,s.industry,s.n,s.e5,s.e10,s.e20,s.b5,s.ar,
         s.market_b5,s.market_r20,
         CASE WHEN s.market_b5>=.55 AND s.market_r20>0 THEN 'risk_on'
              WHEN s.market_b5<.45 OR s.market_r20<0 THEN 'risk_off'
              ELSE 'mixed' END market_regime,
-        f.r1,f.r3,f.r5
+        f.r1,f.r3,f.r5,f.m1,f.m3,f.m5,
+        f.r1-f.m1 x1,f.r3-f.m3 x3,f.r5-f.m5 x5
       FROM sig s JOIN f USING(industry,d) WHERE s.rk<=3 AND f.d5 IS NOT NULL
       ORDER BY s.d,s.rk""").fetchall()
     keys=["signal_date","industry","stocks","excess_5d","excess_10d","excess_20d",
           "breadth_5d","amount_ratio","market_breadth_5d","market_20d_return",
-          "market_regime","forward_1d","forward_3d","forward_5d"]
+          "market_regime","forward_1d","forward_3d","forward_5d",
+          "market_forward_1d","market_forward_3d","market_forward_5d",
+          "excess_forward_1d","excess_forward_3d","excess_forward_5d"]
     samples=[]
     for row in rows:
         x={}
@@ -121,20 +130,36 @@ def run(daily,factors,industry_glob,out):
             else: x[k]=round(float(v),7) if v is not None else None
         samples.append(x)
     overall={f"forward_{n}d":stats(samples,f"forward_{n}d") for n in (1,3,5)}
+    overall.update({f"excess_forward_{n}d":stats(samples,f"excess_forward_{n}d") for n in (1,3,5)})
     regimes={}
     for regime in ("risk_on","mixed","risk_off"):
         sub=[x for x in samples if x["market_regime"]==regime]
-        regimes[regime]={"signals":len(sub),**{f"forward_{n}d":stats(sub,f"forward_{n}d") for n in (1,3,5)}}
+        regimes[regime]={"signals":len(sub),
+          **{f"forward_{n}d":stats(sub,f"forward_{n}d") for n in (1,3,5)},
+          "excess_forward_5d":stats(sub,"excess_forward_5d")}
     periods={}
     for name,lo,hi in [("train_2007_2020","2007-01-01","2021-01-01"),
       ("validation_2021_2023","2021-01-01","2024-01-01"),
       ("oos_2024_plus","2024-01-01","9999-12-31")]:
         sub=[x for x in samples if lo<=x["signal_date"]<hi]
-        periods[name]={"signals":len(sub),**{f"forward_{n}d":stats(sub,f"forward_{n}d") for n in (1,3,5)}}
+        periods[name]={"signals":len(sub),
+          **{f"forward_{n}d":stats(sub,f"forward_{n}d") for n in (1,3,5)},
+          "excess_forward_5d":stats(sub,"excess_forward_5d")}
+    period_regimes={}
+    for period,lo,hi in [("train_2007_2020","2007-01-01","2021-01-01"),
+      ("validation_2021_2023","2021-01-01","2024-01-01"),
+      ("oos_2024_plus","2024-01-01","9999-12-31")]:
+        for regime in ("risk_on","mixed","risk_off"):
+            sub=[x for x in samples if lo<=x["signal_date"]<hi and x["market_regime"]==regime]
+            period_regimes[f"{period}_{regime}"]={"signals":len(sub),
+              "forward_5d":stats(sub,"forward_5d"),
+              "market_forward_5d":stats(sub,"market_forward_5d"),
+              "excess_forward_5d":stats(sub,"excess_forward_5d")}
     years={}
     for y in sorted({x["signal_date"][:4] for x in samples}):
         sub=[x for x in samples if x["signal_date"].startswith(y)]
-        years[y]={"signals":len(sub),"forward_5d":stats(sub,"forward_5d")}
+        years[y]={"signals":len(sub),"forward_5d":stats(sub,"forward_5d"),
+          "excess_forward_5d":stats(sub,"excess_forward_5d")}
     ds=db.execute("SELECT COUNT(*),COUNT(DISTINCT code),MIN(d),MAX(d) FROM bars").fetchone()
     ms=db.execute("SELECT COUNT(*),COUNT(DISTINCT industry),MIN(snap),MAX(snap) FROM mem0").fetchone()
     db.close()
@@ -144,7 +169,8 @@ def run(daily,factors,industry_glob,out):
       "membership_rows":ms[0],"industries":ms[1],"first_snapshot":str(ms[2]),"last_snapshot":str(ms[3])},
       "signal_rule":"20-session sector excess >=3%; 10-session and 5-session excess positive; 5-session constituent breadth >=55%; at least 20 observations; top 3 sectors per day.",
       "overall":{"signals":len(samples),**overall},"market_regimes":regimes,
-      "periods":periods,"by_year":years,"sample":samples[:1000]}
+      "periods":periods,"period_market_regimes":period_regimes,
+      "by_year":years,"sample":samples[:1000]}
     Path(out).parent.mkdir(parents=True,exist_ok=True);Path(out).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     return report
 
