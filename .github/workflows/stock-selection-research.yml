@@ -1,0 +1,83 @@
+name: Stock selection research
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/research_stock_selection.py"
+      - ".github/workflows/stock-selection-research.yml"
+  workflow_dispatch:
+    inputs:
+      daily_run_id:
+        description: "Completed BaoStock daily dataset run ID"
+        required: true
+        default: "48123450347"
+      industry_run_id:
+        description: "Completed industry snapshot run ID"
+        required: true
+        default: "48382524277"
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: stock-selection-research
+  cancel-in-progress: false
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download daily data
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.daily_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: merged-dataset
+      - name: Download industry history
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: ${{ inputs.industry_run_id || '48382524277' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: industry-input
+      - name: Verify inputs and install DuckDB
+        run: |
+          set -euo pipefail
+          test -s merged-dataset/daily_all.csv.gz
+          test -s merged-dataset/adjust_factors_all.csv.gz
+          find industry-input -name 'industry-shards-*.csv.gz' -o -name '*.csv.gz' | grep -q .
+          gzip -t merged-dataset/daily_all.csv.gz
+          gzip -t merged-dataset/adjust_factors_all.csv.gz
+          python -m pip install --disable-pip-version-check duckdb==1.4.3
+      - name: Compile and run
+        run: |
+          python -m py_compile scripts/research_stock_selection.py
+          python scripts/research_stock_selection.py \
+            --daily merged-dataset/daily_all.csv.gz \
+            --factors merged-dataset/adjust_factors_all.csv.gz \
+            --industry-glob 'industry-input/industry-shards/*.csv.gz' \
+            --output research-output/stock-selection.json
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: stock-selection-research
+          path: research-output/stock-selection.json
+          retention-days: 90
+      - name: Publish report
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p data/research
+          cp research-output/stock-selection.json data/research/stock-selection.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git reset --hard origin/main
+          cp research-output/stock-selection.json data/research/stock-selection.json
+          git add data/research/stock-selection.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Publish stock selection research"
+          git push origin HEAD:main
