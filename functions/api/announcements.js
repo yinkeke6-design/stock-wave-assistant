@@ -2,8 +2,9 @@ const HEADERS={
  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36",
  "Accept":"application/json,text/html,*/*"
 };
-const GOOD=/(中标|中标候选|中选|入围|订单|采购合同|销售合同|重大合同|签订.{0,24}(采购|销售|供货|工程|施工|服务|建设)合同|获批|批准|取得.{0,12}(许可|批文)|通过.{0,12}(认证|验收)|投产|量产|战略合作|签署.{0,24}合作|签订.{0,24}合作|增资扩产|股份回购|回购股份|回购公司股份|增持|现金分红|业绩预增|扭亏为盈|净利润增长|新产品|新技术|专利授权|技术突破|收购|并购)/;
+const GOOD=/(中标|中标候选|中选|入围|订单|采购合同|销售合同|重大合同|签订.{0,24}(采购|销售|供货|工程|施工|服务|建设)合同|获批|批准|取得.{0,12}(许可|批文)|通过.{0,12}(认证|验收)|投产|量产|签署.{0,24}合作|签订.{0,24}合作|增资扩产|股份回购|回购股份|回购公司股份|增持|现金分红|业绩预增|扭亏为盈|净利润增长|新产品|新技术|专利授权|技术突破)/;
 const BAD=/(风险提示|减持|终止|解除|诉讼|仲裁|处罚|立案|监管函|问询函|退市|亏损|业绩预减|预亏|下修|商誉减值|合同解除|取消合作|不确定性|债务违约|逾期债务|债务逾期|资金占用|违规担保|冻结|司法拍卖|强制执行|被执行人|失信|破产|清算|审计否定意见|无法表示意见|内部控制重大缺陷|财务造假|重大差错|重大风险|重大安全事故|停产整顿|许可证被吊销|否认|不存在|无您所述|未涉及|未签订|暂无相关|不属实|澄清公告)/;
+const AMBIGUOUS=/(重大资产重组|资产重组|并购|收购|停牌|复牌|重大事项|股权转让|定向增发|非公开发行|战略合作|框架协议|拟投资|投资项目)/;
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json;charset=utf-8","cache-control":"no-store"}});
 function strip(value){
  return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/\s+/g," ").trim();
@@ -21,8 +22,9 @@ function withinSevenDays(value){
 function sentiment(value){
  const text=strip(value),good=GOOD.test(text),bad=BAD.test(text);
  if(good&&bad)return "mixed";
- if(good)return "positive";
  if(bad)return "negative";
+ if(AMBIGUOUS.test(text))return "unclear";
+ if(good)return "positive";
  return "unclear";
 }
 function relevant(value){
@@ -162,6 +164,6 @@ export async function onRequestGet({request}){
   items:unique.slice(0,30),
   totalItems:unique.length,
   sources,
-  note:"检索传入的涨停/跌停股票代码；公告与互动回复按近7天正向、负向关键词分类为positive/negative/mixed。关键词只作线索，不构成因果判断；未检索到不代表公司没有公告，需以交易所原文为准。"
+  note:"检索传入的涨停/跌停股票代码；公告与互动回复按近7天正向、负向关键词分类为positive/negative/mixed。关键词只作线索，不构成因果判断；并购重组、停复牌、框架合作等方向不明事件标记为unclear，不直接算利好；未检索到不代表公司没有公告，需以交易所原文为准。"
  });
 }
