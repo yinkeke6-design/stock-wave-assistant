@@ -477,6 +477,37 @@ def run(con,security_meta=None):
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
+    # Pre-specified robustness checks for the strongest exploratory candidate.
+    # Re-simulate after filtering candidates (rather than filtering completed trades)
+    # so rejected signals correctly release the single-position slot.
+    base=results["05_breakout_retest"]["trades"]
+    oos=[t for t in base if t["entry_date"]>="2024-01-01"]
+    winners=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+    gross_positive=sum(t["net_return"] for t in oos if t["net_return"]>0)
+    net_sum=sum(t["net_return"] for t in oos)
+    concentration={
+      "oos_trades":len(oos),
+      "top3_share_of_positive_gross_pct":round(100*sum(t["net_return"] for t in winners[:3])/gross_positive,2) if gross_positive>0 else None,
+      "top3_share_of_net_sum_pct":round(100*sum(t["net_return"] for t in winners[:3])/net_sum,2) if net_sum>0 else None,
+      "excluding_top3":summarize(oos[3:]) if len(oos)>3 else summarize([]),
+      "excluding_top5":summarize(oos[5:]) if len(oos)>5 else summarize([])
+    }
+    results["05_breakout_retest"]["oos_concentration_audit"]=concentration
+    breadth_experiments={}
+    for threshold in (0.40,0.55):
+        selected=[x for x in candidates["05_breakout_retest"]
+                  if x.get("market_breadth_5d") is not None and x["market_breadth_5d"]>=threshold]
+        filtered_trades,filtered_open,filtered_unresolved,filtered_delisted=simulate_candidates(list(selected))
+        filtered_analysis=analyze_trades(filtered_trades)
+        breadth_experiments[f"breadth_at_least_{int(threshold*100)}pct"]={
+          "threshold_pct":int(threshold*100),"candidate_signals":len(selected),
+          "trade_count":len(filtered_trades),"metrics":filtered_analysis["metrics"],
+          "by_entry_year":filtered_analysis["by_entry_year"],
+          "open_positions_at_dataset_end":filtered_open,
+          "unresolved_position":filtered_unresolved,
+          "delisted_proxy_count":filtered_delisted
+        }
+    results["05_breakout_retest"]["breadth_filter_experiments"]=breadth_experiments
     return results,len(calendar_dates),market_stats
 
 def main():
@@ -545,6 +576,9 @@ def main():
         "delisting_writeoff_sensitivity":v["delisting_writeoff_sensitivity"],
         "market_breadth_regimes":v["market_breadth_regimes"],
         "market_breadth_by_period":v.get("market_breadth_by_period",{}),
+        "by_entry_year":v.get("by_entry_year",{}),
+        "oos_concentration_audit":v.get("oos_concentration_audit"),
+        "breadth_filter_experiments":v.get("breadth_filter_experiments"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
