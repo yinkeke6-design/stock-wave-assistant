@@ -950,6 +950,43 @@ def run(con,security_meta=None):
       "selection_note":"Exploratory grid; compare predeclared periods and top-winner exclusions; do not select by OOS alone.",
       "results":batch_matrix}
 
+    # Independent portfolio audit for the 05 shallow-retest hypothesis.
+    # The single-position sensitivity suggested <=1.5% pullback depth may
+    # generalize across splits; now test capacity and exits on full candidate flow.
+    five_candidates=candidates["05_filtered_retest"]
+    five_quality_gates={
+      "all_filtered_candidates":lambda x:True,
+      "pullback_depth_le_1_5":lambda x:x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=1.5,
+      "pullback_depth_le_2_0":lambda x:x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=2.0,
+      "pullback_amount_le_70pct":lambda x:x.get("pullback_amount_ratio") is not None and x["pullback_amount_ratio"]<=0.70,
+      "trend_and_shallow_1_5":lambda x:x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=1.5 and x.get("signal_close_vs_ma20") is not None and x.get("ma20_vs_ma60") is not None and x["signal_close_vs_ma20"]>0 and x["ma20_vs_ma60"]>0,
+      "breadth55_and_shallow_1_5":lambda x:x.get("pullback_depth_pct") is not None and x["pullback_depth_pct"]<=1.5 and x.get("market_features",{}).get("breadth_ma60",0)>=0.55,
+    }
+    five_quality_portfolios={}
+    for gate_name,gate in five_quality_gates.items():
+      chosen=[x for x in five_candidates if gate(x)]
+      for holding in (7,10):
+        for capacity in (1,2,3):
+          base=simulate_multi_position_portfolio(chosen,capacity,one_way_cost=0.0030,
+              stop_loss_pct=8,holding_sessions=holding)
+          cell={"candidate_signals":len(chosen),"holding_sessions":holding,
+                "max_positions":capacity,"base":{k:v for k,v in base.items() if k!="trades"}}
+          if capacity==3:
+            oos=[t for t in base["trades"] if t["entry_date"]>="2024-01-01"]
+            ranked=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+            for n in (3,5):
+              excluded={(t["signal_date"],t["code"]) for t in ranked[:n]}
+              remaining=[x for x in chosen if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+              rerun=simulate_multi_position_portfolio(remaining,capacity,one_way_cost=0.0030,
+                  stop_loss_pct=8,holding_sessions=holding)
+              cell[f"oos_excluding_top{n}_resimulation"]={k:v for k,v in rerun.items() if k!="trades"}
+          five_quality_portfolios[f"{gate_name}_hold{holding}_cap{capacity}"]=cell
+    results["05_filtered_retest"]["quality_gate_multi_position_audit"]={
+      "one_way_cost_pct":0.30,"stop_loss_pct":8,
+      "holding_sessions":[7,10],"capacities":[1,2,3],
+      "gates":list(five_quality_gates.keys()),
+      "results":five_quality_portfolios}
+
     # Independent strategy-06 batch: oversold reversal candidates are tested
     # as a full candidate stream, not as a post-hoc subset of completed trades.
     # All cells use 3 equal slots, 0.30% one-way cost and an 8% stop.
