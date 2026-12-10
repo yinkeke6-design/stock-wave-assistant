@@ -94,7 +94,7 @@ def main(a):
       CASE WHEN pa>=.8 THEN 'amount_high'
         WHEN pa<=.2 THEN 'amount_low'
         ELSE 'amount_mid' END amount_bucket,
-      CASE WHEN entry>0 AND c1>0 THEN c1/entry-1-.003 END net1,
+      CASE WHEN entry>0 AND entry_close>0 THEN entry_close/entry-1-.003 END net1,
       CASE WHEN entry>0 AND c3>0 THEN c3/entry-1-.003 END net3,
       CASE WHEN entry>0 AND c5>0 THEN c5/entry-1-.003 END net5
       FROM x""")
@@ -118,7 +118,7 @@ def main(a):
       x["net5_excess"] = (x["net5"]-benchmark[str(x["date"])]) if x["net5"] is not None and str(x["date"]) in benchmark else None
     unique={}
     for x in data:
-      key=(x["signal_type"],str(x["date"]),x["code"])
+      key=(str(x["date"]),x["code"])
       score=(float(x["rank20"] or -1),float(x["rank_amount"] or -1),float(x["rank5"] or -1))
       if key not in unique or score>unique[key][0]: unique[key]=(score,x)
     dedup_data=[v[1] for v in unique.values()]
@@ -176,7 +176,7 @@ def main(a):
       "early_turn_follower_amount_periods":amount_periods,
       "deduplicated_early_turn_follower_amount_periods":dedup_amount_periods,
       "deduplicated_early_turn_follower_amount_by_year":dedup_amount_years,
-      "deduplication_rule":"For repeated same-security, same-date, same-signal-type candidates across industry memberships, retain highest within-industry 20-session rank, tie-break by amount rank then 5-session rank. Raw results remain unchanged.",
+      "deduplication_rule":"For repeated same-security, same-date candidates across all industry memberships and signal types, retain highest within-industry 20-session rank, tie-break by 5-session rank then amount rank. This global key prevents the same stock-day being counted twice across signal types in deduplicated slices. Raw descriptive results remain unchanged.",
       "benchmark":"基准从全市场有效日线表b计算，不再局限于行业快照成员；对符合当前数据筛选的股票等权，按每只股票有效行情序列取次日开盘至第5条有效行情收盘并扣除相同0.30%成本。仍未严格处理停牌跨日、涨跌停及无法成交，不能视为严格交易日可执行基准。"}
     Path(a.output).parent.mkdir(parents=True,exist_ok=True)
     Path(a.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
