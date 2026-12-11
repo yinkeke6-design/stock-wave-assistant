@@ -99,7 +99,8 @@ jobs:
         run: python scripts/validate_backtest_report.py backtest-output/backtest-summary.json
       - name: Audit strategy variants and concentration
         run: python scripts/research_strategy_variants.py --input backtest-output/backtest-summary.json --output backtest-output/strategy-variant-audit.json
-      - name: Run prelaunch 2x event study
+      - name: Run optional prelaunch 2x event study
+        continue-on-error: true
         run: python scripts/prelaunch_event_study.py --input merged-dataset/daily_all.csv.gz --factors merged-dataset/adjust_factors_all.csv.gz --output backtest-output/prelaunch-event-study.json --horizon 60 --sample-step 10
       - name: Upload backtest report
         uses: actions/upload-artifact@v4
@@ -113,7 +114,7 @@ jobs:
           mkdir -p data/research
           cp backtest-output/backtest-summary.json data/backtest-summary.json
           cp backtest-output/strategy-variant-audit.json data/research/strategy-variant-audit.json
-          cp backtest-output/prelaunch-event-study.json data/research/prelaunch-event-study.json
+          if [ -s backtest-output/prelaunch-event-study.json ]; then cp backtest-output/prelaunch-event-study.json data/research/prelaunch-event-study.json; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3 4 5; do
@@ -122,8 +123,9 @@ jobs:
             mkdir -p data/research
             cp backtest-output/backtest-summary.json data/backtest-summary.json
             cp backtest-output/strategy-variant-audit.json data/research/strategy-variant-audit.json
-            cp backtest-output/prelaunch-event-study.json data/research/prelaunch-event-study.json
-            git add data/backtest-summary.json data/research/strategy-variant-audit.json data/research/prelaunch-event-study.json
+            if [ -s backtest-output/prelaunch-event-study.json ]; then cp backtest-output/prelaunch-event-study.json data/research/prelaunch-event-study.json; fi
+            git add data/backtest-summary.json data/research/strategy-variant-audit.json
+            if [ -s data/research/prelaunch-event-study.json ]; then git add data/research/prelaunch-event-study.json; fi
             if git diff --cached --quiet; then
               echo "No report changes."
               exit 0
