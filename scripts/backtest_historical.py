@@ -835,6 +835,50 @@ def run(con,security_meta=None):
             kept=[x for x in selected if (x["signal_date"].isoformat(),x["code"]) not in excluded]
             rerun,_,_,_=simulate_candidates(list(kept))
             return analyze_trades(rerun)["metrics"]["out_of_sample_2024_plus"]
+        # Strict follow-up: all costs, concentration exclusions and capacity
+        # variants below use the same 0.30% one-way cost, 8% stop and 10-session exit.
+        strict_trades,strict_open,strict_unresolved,strict_delisted=simulate_candidates(
+            list(selected),one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+        strict_analysis=analyze_trades(strict_trades)
+        strict_oos=[t for t in strict_trades if t["entry_date"]>="2024-01-01"]
+        strict_ranked=sorted(strict_oos,key=lambda t:t["net_return"],reverse=True)
+        strict_concentration={}
+        for top_n in (3,5):
+            strict_excluded={(t["signal_date"],t["code"]) for t in strict_ranked[:top_n]}
+            strict_kept=[x for x in selected
+                if (x["signal_date"].isoformat(),x["code"]) not in strict_excluded]
+            strict_rerun,_,_,_=simulate_candidates(
+                list(strict_kept),one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+            strict_concentration[f"excluding_top{top_n}_resimulated_oos"]=analyze_trades(
+                strict_rerun)["metrics"]["out_of_sample_2024_plus"]
+        strict_capacities={}
+        for capacity,label in ((1,"1"),(3,"3"),(5,"5")):
+            portfolio=simulate_multi_position_portfolio(
+                selected,capacity,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+            cap_oos=[t for t in portfolio["trades"] if t["entry_date"]>="2024-01-01"]
+            cap_ranked=sorted(cap_oos,key=lambda t:t["net_return"],reverse=True)
+            cap_concentration={}
+            for top_n in (3,5):
+                cap_excluded={(t["signal_date"],t["code"]) for t in cap_ranked[:top_n]}
+                cap_kept=[x for x in selected
+                    if (x["signal_date"].isoformat(),x["code"]) not in cap_excluded]
+                cap_rerun=simulate_multi_position_portfolio(
+                    cap_kept,capacity,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+                cap_concentration[f"excluding_top{top_n}"]={
+                    "period_audit":cap_rerun["period_audit"],
+                    "completed_trades":cap_rerun["completed_trades"],
+                    "trade_profit_factor":cap_rerun["trade_profit_factor"],
+                    "portfolio_cagr_pct":cap_rerun["portfolio_cagr_pct"],
+                    "portfolio_max_drawdown_pct":cap_rerun["portfolio_max_drawdown_pct"]}
+            strict_capacities[label]={
+                "base":portfolio,"oos_concentration":cap_concentration}
+        strict_cost_audit={
+          "one_way_cost_pct":0.30,"stop_loss_pct":8,"holding_sessions":10,
+          "metrics":strict_analysis["metrics"],"by_entry_year":strict_analysis["by_entry_year"],
+          "excluding_top_winners":strict_concentration,
+          "portfolio_capacities":strict_capacities,
+          "open_positions_at_dataset_end":strict_open,
+          "unresolved_position":strict_unresolved,"delisted_proxy_count":strict_delisted}
         regime_audits[rule_name]={
           "candidate_signals":len(selected),"trade_count":len(selected_trades),
           "metrics":selected_analysis["metrics"],"by_entry_year":selected_analysis["by_entry_year"],
@@ -845,6 +889,7 @@ def run(con,security_meta=None):
             "top3_share_of_positive_gross_pct":round(100*sum(t["net_return"] for t in ranked[:3])/gross_positive,2) if gross_positive>0 else None,
             "excluding_top3_re_simulated":re_sim_without(3),
             "excluding_top5_re_simulated":re_sim_without(5)},
+          "strict_cost_030_audit":strict_cost_audit,
           "open_positions_at_dataset_end":selected_open,
           "unresolved_position":selected_unresolved,"delisted_proxy_count":selected_delisted}
     results["05_filtered_retest"]["breadth_filter_experiments"]=regime_audits
