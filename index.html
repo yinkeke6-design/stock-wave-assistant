@@ -17,7 +17,7 @@ main{max-width:1080px;padding:18px 18px 38px;display:grid;grid-template-columns:
 .market-strip div{background:#fffdf8;border:1px solid #e4dccd;border-radius:12px;padding:12px 6px;box-shadow:0 3px 12px #263b3810}
 .market-strip div:last-child{border-right:1px solid #e4dccd}
 .market-strip small{font-size:10px}.market-strip b{font-size:16px}
-.chapter{background:#fffdf9;border:1px solid #e6dfd2;border-radius:14px;padding:16px;margin:0;box-shadow:0 4px 18px #293b3509;min-width:0}
+.chapter{background:#fffdf9;border:1px solid #e6dfd2;border-radius:14px;padding:16px;margin:0;box-shadow:0 4px 18px #293b3509;min-width:0;scroll-margin-top:82px}
 .chapter-title{align-items:flex-start;padding-bottom:10px;margin-bottom:12px}
 .chapter-title i{flex:0 0 28px}
 .chapter-title h2{font-size:16px;line-height:1.4}
@@ -26,7 +26,7 @@ main{max-width:1080px;padding:18px 18px 38px;display:grid;grid-template-columns:
 .surge-item{overflow-wrap:anywhere;line-height:1.75}
 .notice,.signal-warn{border-radius:9px}
 .method{border:1px solid #e2d8c6;border-top:3px solid #a58a5b;border-radius:12px;padding:15px 17px;background:#fffdf8}
-.page-nav{display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 2px}
+.page-nav{position:sticky;top:60px;z-index:18;display:flex;gap:7px;flex-wrap:wrap;margin:-2px 0 2px;padding:8px 0;background:#f1eee6;border-bottom:1px solid #e1d8c9;scrollbar-width:thin}
 .page-nav a{display:inline-flex;align-items:center;padding:9px 12px;border-radius:9px;border:1px solid #d9cfbd;background:#fffdf8;color:#425658;text-decoration:none;font-size:11px;font-weight:700}
 .page-nav a:first-child{background:#e9e1d1;border-color:#d4c5a7}
 footer{padding:20px 12px}
@@ -41,22 +41,22 @@ footer{padding:20px 12px}
  .chapter{margin:0 0 12px;padding:13px;border-radius:12px}
  .chapter-title h2{font-size:15px}
  .chapter-title p{font-size:10px}
- .page-nav{margin:0 0 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- .page-nav a{justify-content:center;text-align:center;padding:10px 7px}
+ .page-nav{margin:0 0 12px;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:8px 0;gap:7px}
+ .page-nav a{flex:0 0 auto;justify-content:center;text-align:center;padding:10px 11px;white-space:nowrap}
  .method{margin-top:2px}
  .report-table{font-size:11px}
 }
 </style></head><body>
 <header class="topbar"><div class="brand"><span class="brand-mark">龙</span><div><b>龙行天下</b><small>政策驱动 · 主升浪发现</small></div></div><div class="top-date" id="reportDate">研究版</div></header>
 <main>
-<section class="cover"><div class="cover-kicker">POLICY → INDUSTRY → BASE → IGNITION → TREND</div><h1>先发现蓄势，再捕捉主升浪</h1><p class="cover-sub">核心流程：政策催化 → 长期蓄势 → 预启动观察 → 启动确认 → 趋势退出</p><div class="cover-meta"><span id="updateTime">正在读取公开来源</span></div><div class="cover-actions"><button id="refreshBtn">更新政策与候选</button><button id="scanBtn" class="outline">重新扫描形态</button></div><p class="cover-note">宁可没有候选，也不凑数。提前发现不等于提前下注；新闻不是买点，形态也不能证明庄家意图。</p></section>
-<nav class="page-nav" aria-label="研究栏目"><a href="/surge.html">主升浪发现与跟踪</a><a href="#history-backtest">历史策略回测</a></nav>
+<section class="cover" id="overview"><div class="cover-kicker">POLICY → INDUSTRY → BASE → IGNITION → TREND</div><h1>先发现蓄势，再捕捉主升浪</h1><p class="cover-sub">核心流程：政策催化 → 长期蓄势 → 预启动观察 → 启动确认 → 趋势退出</p><div class="cover-meta"><span id="updateTime">正在读取公开来源</span></div><div class="cover-actions"><button id="refreshBtn">更新政策与候选</button><button id="scanBtn" class="outline">重新扫描形态</button></div><p class="cover-note">宁可没有候选，也不凑数。提前发现不等于提前下注；新闻不是买点，形态也不能证明庄家意图。</p></section>
+<nav class="page-nav" aria-label="龙行天下统一栏目导航"><a href="#overview">总览</a><a href="#policy-news">政策新闻</a><a href="#sector-map">行业映射</a><a href="#long-base">长期蓄势</a><a href="#prelaunch-radar">预启动雷达</a><a href="#entry-exit">买卖纪律</a><a href="#history-backtest">历史回测</a></nav>
 <section class="market-strip"><div><small>央视新闻</small><b id="cctvCount">—</b></div><div><small>政策文件</small><b id="policyCount">—</b></div><div><small>形态候选</small><b id="scanCount">—</b></div><div><small>行情日期</small><b id="marketDate">—</b></div></section>
-<section class="chapter"><div class="chapter-title"><i>一</i><div><h2>政策与央视新闻</h2><p>先看政策原文和权威报道，识别真正有产业影响的变化</p></div></div><div id="cctvNews" class="surge-card">读取央视新闻中……</div><div id="policyNews" class="surge-card">读取政策原文中……</div><div id="otherNews" class="surge-card">读取其他财经新闻中……</div></section>
-<section class="chapter"><div class="chapter-title"><i>二</i><div><h2>政策映射到行业</h2><p>从政策目标、资金投向、实施时间、供需变化，逐层找到真实受益行业</p></div></div><div id="sectorMap" class="surge-card">等待政策映射。</div><div class="signal-warn">概念关键词命中不等于公司受益。必须进一步核对政策原文、实施细则、公司主营收入、订单和业绩兑现；不因新闻热度直接追涨。</div></section>
-<section class="chapter"><div class="chapter-title"><i>三</i><div><h2>长期蓄势与启动信号</h2><p>寻找半年以上箱体整理、波动收敛、假跌破修复和放量启动</p></div></div><div id="candidates" class="surge-card">等待行情扫描。</div><div class="signal-warn"><b>关于“庄家挖坑”：</b>我们不把每次跌破都认定为庄家故意洗盘。系统只识别可观察的价格行为：跌破长期支撑后迅速收回、收盘重新站回箱体、抛压衰减、板块相对强度改善、随后放量突破。若跌破后持续收在箱体下方、放量下跌、行业同步走弱，则按破位风险处理，不能当成洗盘。</div></section>
-<section class="chapter"><div class="chapter-title"><i>四</i><div><h2>主升浪预启动雷达</h2><p>重点不是追涨，而是在市场充分确认之前，持续跟踪即将发生变化的股票</p></div></div><div class="surge-card"><div class="surge-item"><b>预启动观察池</b><div>横盘达到120个交易日后纳入重点观察；继续记录横盘长度、箱体宽度、波动率、成交量和行业变化。先观察，不自动买入。</div></div><div class="surge-item"><b>结构异动池</b><div>短暂跌破后快速收回、回撤幅度受控、卖压减轻，或低位出现量价异动。记录跌破深度、持续天数、收复速度和行业相对强度，区分疑似修复与真实破位。</div></div><div class="surge-item"><b>临界启动池</b><div>价格逐步靠近箱顶，成交额开始改善，板块先行走强，但个股尚未大幅加速。重点评估风险收益比、潜在买入区间和失效条件。</div></div><div class="surge-item"><b>启动确认池</b><div>有效突破、量能配合、板块共振；同时记录涨幅、跳空、封板和次日可成交性，不能把无法买入的一字板收益算进策略。</div></div></div><div class="signal-warn">每只股票必须保留“首次进入观察池日期”，防止事后挑选赢家；每个阶段都要记录当时可见的数据，不能用未来信息回填。</div></section>
-<section class="chapter"><div class="chapter-title"><i>五</i><div><h2>买入机会与一字板处理</h2><p>解决“等启动买不到”和“提前买容易买错”的矛盾</p></div></div><div class="surge-card"><div class="surge-item"><b>启动前</b><div>只在预先定义的条件满足、失效位明确且回测通过时，研究分批试探；不因“可能有庄家挖坑”而提前下注。</div></div><div class="surge-item"><b>启动当日</b><div>区分可成交突破、跳空高开、快速封板和一字涨停。若无法成交，策略记为错失机会，不虚构买入价。</div></div><div class="surge-item"><b>连续一字板</b><div>不追无法成交的龙头；观察同一政策/行业链条中尚未启动的股票，但必须独立满足蓄势、催化、量价和风险条件，不能机械做补涨。</div></div><div class="surge-item"><b>持有与退出</b><div>比较趋势跟踪、结构破坏退出和风险止损；纳入涨跌停、停牌、滑点、手续费、跳空和无法成交约束。</div></div></div></section>
+<section class="chapter" id="policy-news"><div class="chapter-title"><i>一</i><div><h2>政策与央视新闻</h2><p>先看政策原文和权威报道，识别真正有产业影响的变化</p></div></div><div id="cctvNews" class="surge-card">读取央视新闻中……</div><div id="policyNews" class="surge-card">读取政策原文中……</div><div id="otherNews" class="surge-card">读取其他财经新闻中……</div></section>
+<section class="chapter" id="sector-map"><div class="chapter-title"><i>二</i><div><h2>政策映射到行业</h2><p>从政策目标、资金投向、实施时间、供需变化，逐层找到真实受益行业</p></div></div><div id="sectorMap" class="surge-card">等待政策映射。</div><div class="signal-warn">概念关键词命中不等于公司受益。必须进一步核对政策原文、实施细则、公司主营收入、订单和业绩兑现；不因新闻热度直接追涨。</div></section>
+<section class="chapter" id="long-base"><div class="chapter-title"><i>三</i><div><h2>长期蓄势与启动信号</h2><p>寻找半年以上箱体整理、波动收敛、假跌破修复和放量启动</p></div></div><div id="candidates" class="surge-card">等待行情扫描。</div><div class="signal-warn"><b>关于“庄家挖坑”：</b>我们不把每次跌破都认定为庄家故意洗盘。系统只识别可观察的价格行为：跌破长期支撑后迅速收回、收盘重新站回箱体、抛压衰减、板块相对强度改善、随后放量突破。若跌破后持续收在箱体下方、放量下跌、行业同步走弱，则按破位风险处理，不能当成洗盘。</div></section>
+<section class="chapter" id="prelaunch-radar"><div class="chapter-title"><i>四</i><div><h2>主升浪预启动雷达</h2><p>重点不是追涨，而是在市场充分确认之前，持续跟踪即将发生变化的股票</p></div></div><div class="surge-card"><div class="surge-item"><b>预启动观察池</b><div>横盘达到120个交易日后纳入重点观察；继续记录横盘长度、箱体宽度、波动率、成交量和行业变化。先观察，不自动买入。</div></div><div class="surge-item"><b>结构异动池</b><div>短暂跌破后快速收回、回撤幅度受控、卖压减轻，或低位出现量价异动。记录跌破深度、持续天数、收复速度和行业相对强度，区分疑似修复与真实破位。</div></div><div class="surge-item"><b>临界启动池</b><div>价格逐步靠近箱顶，成交额开始改善，板块先行走强，但个股尚未大幅加速。重点评估风险收益比、潜在买入区间和失效条件。</div></div><div class="surge-item"><b>启动确认池</b><div>有效突破、量能配合、板块共振；同时记录涨幅、跳空、封板和次日可成交性，不能把无法买入的一字板收益算进策略。</div></div></div><div class="signal-warn">每只股票必须保留“首次进入观察池日期”，防止事后挑选赢家；每个阶段都要记录当时可见的数据，不能用未来信息回填。</div></section>
+<section class="chapter" id="entry-exit"><div class="chapter-title"><i>五</i><div><h2>买入机会与一字板处理</h2><p>解决“等启动买不到”和“提前买容易买错”的矛盾</p></div></div><div class="surge-card"><div class="surge-item"><b>启动前</b><div>只在预先定义的条件满足、失效位明确且回测通过时，研究分批试探；不因“可能有庄家挖坑”而提前下注。</div></div><div class="surge-item"><b>启动当日</b><div>区分可成交突破、跳空高开、快速封板和一字涨停。若无法成交，策略记为错失机会，不虚构买入价。</div></div><div class="surge-item"><b>连续一字板</b><div>不追无法成交的龙头；观察同一政策/行业链条中尚未启动的股票，但必须独立满足蓄势、催化、量价和风险条件，不能机械做补涨。</div></div><div class="surge-item"><b>持有与退出</b><div>比较趋势跟踪、结构破坏退出和风险止损；纳入涨跌停、停牌、滑点、手续费、跳空和无法成交约束。</div></div></div></section>
 
 <section class="chapter" id="history-backtest">
  <div class="chapter-title"><i>六</i><div><h2>历史策略回测与规律验证</h2><p>把历史成绩放在主升浪研究主页面统一查看；训练、验证、样本外分开，未通过的策略不包装成实盘方法</p></div></div>
