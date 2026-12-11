@@ -93,22 +93,28 @@ jobs:
       - name: Compile research scripts
         run: |
           python -m py_compile scripts/backtest_historical.py scripts/research_strategy_variants.py scripts/prelaunch_event_study.py scripts/validate_backtest_report.py
-      - name: Run first-pass backtest
+      - id: backtest
+        name: Run first-pass backtest
         run: python scripts/backtest_historical.py --input merged-dataset/daily_all.csv.gz --output backtest-output/backtest-summary.json
-      - name: Validate report before publication
+      - id: validate
+        name: Validate report before publication
         run: python scripts/validate_backtest_report.py backtest-output/backtest-summary.json
-      - name: Audit strategy variants and concentration
+      - id: audit
+        name: Audit strategy variants and concentration
         run: python scripts/research_strategy_variants.py --input backtest-output/backtest-summary.json --output backtest-output/strategy-variant-audit.json
-      - name: Run optional prelaunch 2x event study
+      - id: prelaunch
+        name: Run optional prelaunch 2x event study
         continue-on-error: true
         run: python scripts/prelaunch_event_study.py --input merged-dataset/daily_all.csv.gz --factors merged-dataset/adjust_factors_all.csv.gz --output backtest-output/prelaunch-event-study.json --horizon 60 --sample-step 10
       - name: Upload backtest report
+        if: ${{ always() && steps.backtest.outcome == 'success' && steps.validate.outcome == 'success' && steps.audit.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: historical-backtest-report
           path: backtest-output/
           retention-days: 90
       - name: Publish verified report JSON to site
+        if: ${{ always() && steps.backtest.outcome == 'success' && steps.validate.outcome == 'success' && steps.audit.outcome == 'success' }}
         run: |
           mkdir -p data
           mkdir -p data/research
