@@ -61,5 +61,5 @@ export async function onRequestGet({request}){latestMarketDate="";const u=new UR
  const stages=["疑似假跌破修复观察","即将突破观察","刚刚放量突破","突破回踩确认"];
  const items=stages.flatMap(s=>unique.filter(x=>x.stage===s).sort((a,b)=>b.score-a.score).slice(0,15));
  const date=latestMarketDate||groups.flatMap(g=>g.items||[]).map(x=>x.date).filter(Boolean).sort().at(-1)||"—";
- return json({ok:true,scanned:groups.reduce((n,g)=>n+(g.members||0),0),qualified:unique.length,items,boards:groups.map(g=>({name:g.board.name,change:g.board.change,count:(g.items||[]).length})),failedBoards:failed.length,date,note:"扫描涨幅靠前且排除连板、新高等行情标签的最多8个强势板块，每板块最多15只成分股；这里只做第一层板块过滤，行业归属仍需核对。候选须满足长周期箱体宽度不超过42%、近期振幅收敛及趋势条件；另标记短暂跌破长期箱体下沿后重新收复的疑似修复形态；无合格标的不凑数。"}
+ return json({ok:true,scanned:groups.reduce((n,g)=>n+(g.members||0),0),qualified:unique.length,items,boards:groups.map(g=>({name:g.board.name,change:g.board.change,count:(g.items||[]).length})),failedBoards:failed.length,date,coverage:{type:"sampled_strong_boards",boardLimit:8,memberLimitPerBoard:15,label:"扫描范围：最多8个涨幅靠前的强势板块，每板块最多15只成分股；不是全市场扫描，也不能代表全市场120日横盘观察池。"},note:"扫描涨幅靠前且排除连板、新高等行情标签的最多8个强势板块，每板块最多15只成分股；这里只做第一层板块过滤，行业归属仍需核对。候选须满足长周期箱体宽度不超过42%、近期振幅收敛及趋势条件；另标记短暂跌破长期箱体下沿后重新收复的疑似修复形态；无合格标的不凑数。"}
  )}catch(e){return json({ok:false,error:"扫描失败："+e.message},502)}}
