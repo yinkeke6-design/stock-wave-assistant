@@ -137,7 +137,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
                 "06_oversold_reversal":[],"07_false_break_reclaim_120":[],
-                "07_false_break_reclaim_180":[],"07_false_break_reclaim_250":[]}
+                "07_false_break_reclaim_180":[],"07_false_break_reclaim_250":[],"08_long_base_breakout_retest_120":[]}
     if n<20: return candidates
 
     def limit_state(b):
@@ -156,7 +156,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     for k in range(min(20,n)):
         while high55 and high55[-1][1]<=eligible_bars[k][2]: high55.pop()
         high55.append((k,eligible_bars[k][2]))
-    breakout_flags=[]; breakout_events=[]
+    breakout_flags=[]; breakout_events=[]; long_base_breakouts=[]
 
     def add_candidate(strategy_id,cur,activity_ratio,breakout_pct,extra_fields=None):
         j=bisect.bisect_right(dates,cur[0])
@@ -316,6 +316,46 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
                     add_candidate(f"07_false_break_reclaim_{base_sessions}",cur,
                                   activity_ratio,(cur[4]/base_low-1)*100,extra)
 
+        # Strategy 08: 120-session base breakout followed by a controlled,
+        # low-activity retest and close reclaim. The base excludes the latest
+        # 20 sessions; all levels are calculated using information available
+        # on the event/signal date only.
+        if pos>=140 and avg_activity>0:
+            base=eligible_bars[pos-140:pos-20]
+            if len(base)==120:
+                base_high=max(b[2] for b in base)
+                base_low=min(b[3] for b in base)
+                base_activity=(prefix_amount[pos-20]-prefix_amount[pos-140])/120
+                if base_low>0 and base_high/base_low-1<=0.45 and base_activity>0:
+                    previous_close=eligible_bars[pos-1][4]
+                    if previous_close<=base_high and cur[4]>base_high and cur[5]>=base_activity*1.5:
+                        long_base_breakouts.append({
+                            "pos":pos,"level":base_high,
+                            "base_width_pct":(base_high/base_low-1)*100,
+                            "base_activity_ratio":cur[5]/base_activity})
+        recent_long_breakouts=[e for e in long_base_breakouts if 3<=pos-e["pos"]<=10]
+        if recent_long_breakouts and avg_activity>0:
+            event=recent_long_breakouts[-1]
+            pullback=eligible_bars[event["pos"]+1:pos]
+            if len(pullback)>=2:
+                level=event["level"]
+                retest_low=min(b[3] for b in pullback)
+                retest_close_low=min(b[4] for b in pullback)
+                retest_amount=sum(b[5] for b in pullback)/len(pullback)
+                retest_ok=(level*0.98<=retest_low<=level*1.03 and
+                           retest_close_low>=level*0.97 and
+                           retest_amount<=avg_activity*0.85)
+                reclaim_ok=(cur[4]>level and cur[4]>prior[-1][2] and
+                            cur[4]<=level*1.08 and cur[5]>=avg_activity*1.20)
+                if retest_ok and reclaim_ok:
+                    add_candidate("08_long_base_breakout_retest_120",cur,
+                        cur[5]/avg_activity,(cur[4]/level-1)*100,{
+                          "base_sessions":120,
+                          "base_width_pct":event["base_width_pct"],
+                          "base_breakout_activity_ratio":event["base_activity_ratio"],
+                          "pullback_depth_pct":(level-retest_low)/level*100,
+                          "pullback_amount_ratio":retest_amount/avg_activity})
+
         # Strategy 03: after a recent 20-session breakout, buy a low-volume
         # pullback toward MA20 only when price reclaims the prior session high.
         if pos>=60 and recent_breakout and ma60 is not None and ma20>ma60 and avg_activity>0:
@@ -334,6 +374,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         if breakout and avg_activity>0 and cur[5]>=avg_activity*1.5:
             breakout_events.append({"pos":pos,"level":hi20})
         breakout_events=[e for e in breakout_events if pos-e["pos"]<=10]
+        long_base_breakouts=[e for e in long_base_breakouts if pos-e["pos"]<=10]
         while high55 and high55[-1][1]<=cur[2]: high55.pop()
         high55.append((pos,cur[2]))
         while high55 and high55[0][0]<=pos-55: high55.popleft()
@@ -704,7 +745,8 @@ def run(con,security_meta=None):
            "06_oversold_reversal":"急跌后放量收复前高反转",
            "07_false_break_reclaim_120":"120日蓄势区假跌破修复（探索组）",
            "07_false_break_reclaim_180":"180日蓄势区假跌破修复（探索组）",
-           "07_false_break_reclaim_250":"250日蓄势区假跌破修复（探索组）"}
+           "07_false_break_reclaim_250":"250日蓄势区假跌破修复（探索组）",
+           "08_long_base_breakout_retest_120":"120日长期蓄势突破—缩量回踩—重新站回"}
     for key,items in candidates.items():
         trades,open_positions,unresolved_position,delisted_proxy_count=simulate_candidates(items)
         analysis=analyze_trades(trades)
@@ -806,6 +848,43 @@ def run(con,security_meta=None):
           "selection_note":"Exploratory within-base candidate matrix. Compare train and validation first; inspect untouched OOS only after gate/exit choices are frozen. Each OOS top-3/top-5 exclusion is independently re-simulated. Does not test candidates outside the original base definition.",
           "results":matrix
         }
+
+    # Strategy 08 strict-cost exit-horizon audit. The candidate stream is
+    # generated before execution; each holding horizon is independently
+    # simulated at 0.30% one-way cost and an 8% stop. OOS top-winner removal
+    # re-simulates the remaining candidate stream to release occupied slots.
+    stream08=candidates["08_long_base_breakout_retest_120"]
+    matrix08={}
+    for holding in (5,7,10,15,20):
+        trades08,opened08,unresolved08,delisted08=simulate_candidates(
+            list(stream08),one_way_cost=0.0030,stop_loss_pct=8,
+            holding_sessions=holding)
+        analysis08=analyze_trades(trades08)
+        oos08=[t for t in trades08 if t["entry_date"]>="2024-01-01"]
+        ranked08=sorted(oos08,key=lambda t:t["net_return"],reverse=True)
+        exclusions08={}
+        for top_n in (3,5):
+            excluded={(t["signal_date"],t["code"]) for t in ranked08[:top_n]}
+            remaining=[x for x in stream08
+                if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun08,_,_,_=simulate_candidates(
+                list(remaining),one_way_cost=0.0030,stop_loss_pct=8,
+                holding_sessions=holding)
+            exclusions08[f"excluding_top{top_n}_resimulated_oos"]=(
+                analyze_trades(rerun08)["metrics"]["out_of_sample_2024_plus"])
+        matrix08[f"hold_{holding}"]={
+            "candidate_signals":len(stream08),"completed_trades":len(trades08),
+            "metrics":analysis08["metrics"],
+            "by_entry_year":{y:v for y,v in analysis08["by_entry_year"].items() if y>="2021"},
+            "oos_top_winner_exclusions":exclusions08,
+            "open_positions_at_dataset_end":opened08,
+            "unresolved_position":unresolved08,"delisted_proxy_count":delisted08}
+    results["08_long_base_breakout_retest_120"]["strict_cost_exit_matrix"]={
+        "base_sessions":120,"base_width_max_pct":45,
+        "one_way_cost_pct":0.30,"stop_loss_pct":8,
+        "holding_sessions":[5,7,10,15,20],
+        "selection_note":"Predeclared 120-session base breakout, next 3-10 sessions controlled retest and reclaim; train/validation/OOS and top-winner exclusions are reported separately.",
+        "results":matrix08}
 
     # Multi-stock portfolio audits for both the original and pre-filtered 05
     # candidate streams. Each capacity is selected chronologically and then
