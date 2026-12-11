@@ -1,0 +1,49 @@
+name: Cleanup selected historical backtest artifacts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cleanup-selected-backtest-artifacts.yml"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete only the three user-approved bulky artifacts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const targets = [
+              { artifact_id: 16497115843, run_id: 48733368235, label: "Run 98" },
+              { artifact_id: 16503828079, run_id: 48751619938, label: "Run 99" },
+              { artifact_id: 16512673450, run_id: 48764491327, label: "Run 100" },
+            ];
+            for (const target of targets) {
+              try {
+                const { data } = await github.rest.actions.getArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: target.artifact_id,
+                });
+                if (data.workflow_run?.id !== target.run_id) {
+                  throw new Error(`Safety check failed for ${target.label}: artifact belongs to run ${data.workflow_run?.id}`);
+                }
+                await github.rest.actions.deleteArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: target.artifact_id,
+                });
+                core.info(`Deleted ${target.label} bulky artifact ${target.artifact_id}`);
+              } catch (error) {
+                if (error.status === 404) {
+                  core.info(`${target.label} artifact already absent; nothing to delete.`);
+                } else {
+                  throw error;
+                }
+              }
+            }
