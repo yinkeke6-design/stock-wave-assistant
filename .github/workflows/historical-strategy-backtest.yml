@@ -96,7 +96,7 @@ jobs:
       - name: Audit strategy variants and concentration
         run: python scripts/research_strategy_variants.py --input backtest-output/backtest-summary.json --output backtest-output/strategy-variant-audit.json
       - name: Run prelaunch 2x event study
-        run: python scripts/prelaunch_event_study.py --input merged-dataset/daily_all.csv.gz --output backtest-output/prelaunch-event-study.json --horizon 60 --sample-step 10
+        run: python scripts/prelaunch_event_study.py --input merged-dataset/daily_all.csv.gz --factors merged-dataset/adjust_factors_all.csv.gz --output backtest-output/prelaunch-event-study.json --horizon 60 --sample-step 10
       - name: Upload backtest report
         uses: actions/upload-artifact@v4
         with:
