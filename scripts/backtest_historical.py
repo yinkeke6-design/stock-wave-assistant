@@ -167,8 +167,12 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
         if entry_locked_up or entry_locked_down: return
         entry_date=entry_bar[0]
         start=calendar_pos.get(entry_date)
-        if start is None or start+10>=len(calendar_dates): return
-        market_days=calendar_dates[start:start+11]
+        # Keep the full predeclared exit horizon available. The research grid
+        # tests holding periods up to 20 exchange sessions; a 10-session path
+        # silently clamps 15/20-session exits to day 10 and invalidates that sweep.
+        max_holding_sessions=20
+        if start is None or start+max_holding_sessions>=len(calendar_dates): return
+        market_days=calendar_dates[start:start+max_holding_sessions+1]
         path=[]
         for d in market_days:
             b=by_date.get(d)
