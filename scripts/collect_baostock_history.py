@@ -26,10 +26,28 @@ def read_result(rs: Any):
         rows.append(list(rs.get_row_data()))
     return fields, rows
 
-def login():
-    result = bs.login()
-    if result.error_code != "0":
-        raise RuntimeError(f"BaoStock login failed: {result.error_code} {result.error_msg}")
+def login(attempts=6):
+    """Retry transient BaoStock socket/login failures before abandoning a shard."""
+    last = None
+    for attempt in range(1, attempts + 1):
+        try:
+            result = bs.login()
+            if result.error_code == "0":
+                print(f"[LOGIN OK] BaoStock session established on attempt {attempt}/{attempts}", flush=True)
+                return
+            last = RuntimeError(f"{result.error_code} {result.error_msg}")
+        except Exception as exc:
+            last = exc
+        print(f"[LOGIN ERROR] attempt {attempt}/{attempts}: {last}", flush=True)
+        try:
+            bs.logout()
+        except Exception:
+            pass
+        if attempt < attempts:
+            delay = min(10 * (2 ** (attempt - 1)), 120)
+            print(f"[LOGIN RETRY] waiting {delay}s before reconnect", flush=True)
+            time.sleep(delay)
+    raise RuntimeError(f"BaoStock login failed after {attempts} attempts: {last}")
 
 def query_retry(fn, label, attempts=3):
     last = None
