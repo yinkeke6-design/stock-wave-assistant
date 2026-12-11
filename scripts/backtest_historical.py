@@ -750,6 +750,63 @@ def run(con,security_meta=None):
           "delisted_proxy_count":strict_delisted
         }
 
+    # Predeclared 07 quality-gate x exit-horizon matrix. This only tightens
+    # the original 120/180/250-day candidate streams; it does not pretend to
+    # discover signals excluded by the base definition. All cells use 0.30%
+    # one-way costs and an 8% stop. Top-winner exclusions are re-simulated
+    # within each cell so later eligible signals can take the freed slot.
+    quality_exit_gates={
+      "base_all":lambda x:True,
+      "undercut_le_3pct":lambda x:x.get("undercut_depth_pct") is not None and x["undercut_depth_pct"]<=3.0,
+      "undercut_le_4pct":lambda x:x.get("undercut_depth_pct") is not None and x["undercut_depth_pct"]<=4.0,
+      "base_width_le_35pct":lambda x:x.get("base_width_pct") is not None and x["base_width_pct"]<=35.0,
+      "trend_aligned":lambda x:x.get("ma20_vs_ma60") is not None and x.get("signal_close_vs_ma20") is not None and x["ma20_vs_ma60"]>=0 and x["signal_close_vs_ma20"]>=0,
+      "market_breadth_ma60_ge_50pct":lambda x:x.get("market_features",{}).get("breadth_ma60") is not None and x["market_features"]["breadth_ma60"]>=0.50,
+      "shallow_trend_breadth":lambda x:x.get("undercut_depth_pct") is not None and x["undercut_depth_pct"]<=3.0 and x.get("ma20_vs_ma60") is not None and x.get("signal_close_vs_ma20") is not None and x["ma20_vs_ma60"]>=0 and x["signal_close_vs_ma20"]>=0 and x.get("market_features",{}).get("breadth_ma60") is not None and x["market_features"]["breadth_ma60"]>=0.50
+    }
+    for strategy_key in ("07_false_break_reclaim_120","07_false_break_reclaim_180",
+                         "07_false_break_reclaim_250"):
+        stream=candidates[strategy_key]
+        matrix={}
+        for gate_name,gate in quality_exit_gates.items():
+            chosen=[x for x in stream if gate(x)]
+            for holding in (5,7,10,15,20):
+                trades,opened,unresolved,delisted=simulate_candidates(
+                    list(chosen),one_way_cost=0.0030,stop_loss_pct=8,
+                    holding_sessions=holding)
+                analysis=analyze_trades(trades)
+                oos=[t for t in trades if t["entry_date"]>="2024-01-01"]
+                ranked=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+                exclusions={}
+                for top_n in (3,5):
+                    excluded={(t["signal_date"],t["code"]) for t in ranked[:top_n]}
+                    remaining=[x for x in chosen
+                      if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+                    rerun,_,_,_=simulate_candidates(
+                        list(remaining),one_way_cost=0.0030,stop_loss_pct=8,
+                        holding_sessions=holding)
+                    exclusions[f"excluding_top{top_n}_resimulated_oos"]=(
+                        analyze_trades(rerun)["metrics"]["out_of_sample_2024_plus"])
+                matrix[f"{gate_name}_hold_{holding}"]={
+                  "candidate_signals":len(chosen),
+                  "completed_trades":len(trades),
+                  "metrics":analysis["metrics"],
+                  "by_entry_year":{y:v for y,v in analysis["by_entry_year"].items() if y>="2021"},
+                  "top_winner_exclusions":exclusions,
+                  "open_positions_at_dataset_end":opened,
+                  "unresolved_position":unresolved,
+                  "delisted_proxy_count":delisted
+                }
+        results[strategy_key]["predeclared_quality_exit_matrix"]={
+          "matrix_cells":len(matrix),
+          "quality_gates":list(quality_exit_gates.keys()),
+          "holding_sessions":[5,7,10,15,20],
+          "one_way_cost_pct":0.30,
+          "stop_loss_pct":8,
+          "selection_note":"Exploratory within-base candidate matrix. Compare train and validation first; inspect untouched OOS only after gate/exit choices are frozen. Each OOS top-3/top-5 exclusion is independently re-simulated. Does not test candidates outside the original base definition.",
+          "results":matrix
+        }
+
     # Multi-stock portfolio audits for both the original and pre-filtered 05
     # candidate streams. Each capacity is selected chronologically and then
     # independently summarized in train, validation and untouched OOS periods.
