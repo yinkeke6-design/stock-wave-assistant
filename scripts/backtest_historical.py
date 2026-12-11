@@ -1069,6 +1069,50 @@ def run(con,security_meta=None):
       "selection_note":"Exploratory grid; compare predeclared periods and top-winner exclusions; do not select by OOS alone.",
       "results":batch_matrix}
 
+    # Independent capacity x breadth x holding-period grid. This isolates
+    # whether a market participation gate remains useful with a realistic
+    # single-slot portfolio, rather than relying on overlapping 3-slot trades.
+    breadth_capacity_matrix={}
+    for capacity in (1,3):
+      for threshold in (0.45,0.50,0.55,0.60,0.65):
+        chosen=[x for x in filtered_candidates
+          if x.get("market_features",{}).get("breadth_ma60") is not None
+          and x["market_features"]["breadth_ma60"]>=threshold]
+        for holding in (5,7,10,15,20):
+          base=simulate_multi_position_portfolio(
+            chosen,capacity,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=holding)
+          oos=[t for t in base["trades"] if t["entry_date"]>="2024-01-01"]
+          ranked=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+          exclusions={}
+          for top_n in (3,5):
+            excluded={(t["signal_date"],t["code"]) for t in ranked[:top_n]}
+            kept=[x for x in chosen
+              if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun=simulate_multi_position_portfolio(
+              kept,capacity,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=holding)
+            exclusions[f"top{top_n}"]= {
+              "period_audit":rerun["period_audit"],
+              "completed_trades":rerun["completed_trades"],
+              "trade_profit_factor":rerun["trade_profit_factor"],
+              "portfolio_cagr_pct":rerun["portfolio_cagr_pct"],
+              "portfolio_max_drawdown_pct":rerun["portfolio_max_drawdown_pct"]}
+          breadth_capacity_matrix[f"capacity{capacity}_breadth{int(threshold*100)}_hold{holding}"]={
+            "candidate_signals":len(chosen),
+            "base":{
+              "completed_trades":base["completed_trades"],
+              "trade_profit_factor":base["trade_profit_factor"],
+              "portfolio_cagr_pct":base["portfolio_cagr_pct"],
+              "portfolio_max_drawdown_pct":base["portfolio_max_drawdown_pct"],
+              "period_audit":base["period_audit"]},
+            "oos_excluding_top_winners":exclusions}
+    results["05_filtered_retest"]["breadth_capacity_holding_matrix"]={
+      "matrix_cells":len(breadth_capacity_matrix),
+      "capacities":[1,3],"breadth_ma60_thresholds_pct":[45,50,55,60,65],
+      "holding_sessions":[5,7,10,15,20],
+      "one_way_cost_pct":0.30,"stop_loss_pct":8,
+      "selection_note":"Predeclared full grid; compare train/validation/OOS and top-winner re-simulations. No OOS-only optimization.",
+      "results":breadth_capacity_matrix}
+
     # Independent portfolio audit for the 05 shallow-retest hypothesis.
     # The single-position sensitivity suggested <=1.5% pullback depth may
     # generalize across splits; now test capacity and exits on full candidate flow.
