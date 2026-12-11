@@ -47,9 +47,29 @@ jobs:
               if key in data:
                   data.pop(key)
                   removed.append(key)
+          # Keep portfolio statistics and period audits, but strip nested raw
+          # trade rows and daily equity curves from the public Pages payload.
+          # The complete research artifact remains available in Actions.
+          nested_removed = {"trade_rows": 0, "equity_curves": 0}
+          def compact_nested(value):
+              if isinstance(value, dict):
+                  for key in list(value):
+                      child = value[key]
+                      if key == "trades" and isinstance(child, list):
+                          value.pop(key)
+                          nested_removed["trade_rows"] += 1
+                      elif key == "portfolio_equity_curve" and isinstance(child, list):
+                          value.pop(key)
+                          nested_removed["equity_curves"] += 1
+                      else:
+                          compact_nested(child)
+              elif isinstance(value, list):
+                  for child in value:
+                      compact_nested(child)
+          compact_nested(data["strategy_results"])
           p.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
           size = p.stat().st_size
-          print(f"Removed bulky detail arrays: {removed}; compact report size: {size:,} bytes")
+          print(f"Removed bulky detail arrays: {removed}; nested arrays: {nested_removed}; compact report size: {size:,} bytes")
           if size >= 20 * 1024 * 1024:
               raise SystemExit("Compacted report is still too large for safe Pages deployment.")
           PY
