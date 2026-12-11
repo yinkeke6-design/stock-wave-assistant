@@ -1426,6 +1426,8 @@ def main():
         "ten_session_cost_matched_multi_position_audit":v.get("ten_session_cost_matched_multi_position_audit"),
         "seven_session_breadth_multi_position_audit":v.get("seven_session_breadth_multi_position_audit"),
         "batch_parameter_matrix":v.get("batch_parameter_matrix"),
+        "breadth_capacity_holding_matrix":v.get("breadth_capacity_holding_matrix"),
+        "quality_gate_multi_position_audit":v.get("quality_gate_multi_position_audit"),
         "multi_position_parameter_matrix":v.get("multi_position_parameter_matrix"),
         "activity_holding_refinement":v.get("activity_holding_refinement"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
