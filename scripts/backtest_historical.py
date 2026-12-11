@@ -1100,7 +1100,7 @@ def run(con,security_meta=None):
               "trade_profit_factor":rerun["trade_profit_factor"],
               "portfolio_cagr_pct":rerun["portfolio_cagr_pct"],
               "portfolio_max_drawdown_pct":rerun["portfolio_max_drawdown_pct"]}
-          breadth_capacity_matrix[f"capacity{capacity}_breadth{int(threshold*100)}_hold{holding}"]={
+          cell={
             "candidate_signals":len(chosen),
             "base":{
               "completed_trades":base["completed_trades"],
@@ -1109,6 +1109,18 @@ def run(con,security_meta=None):
               "portfolio_max_drawdown_pct":base["portfolio_max_drawdown_pct"],
               "period_audit":base["period_audit"]},
             "oos_excluding_top_winners":exclusions}
+          # Preserve the actual OOS trades for the predeclared leading audit cell.
+          # This makes the small-sample result inspectable by stock, date and exit reason.
+          if capacity==1 and threshold==0.60 and holding==10:
+            cell["oos_trade_details"]=[{
+              "signal_date":t["signal_date"],"entry_date":t["entry_date"],
+              "exit_date":t["exit_date"],"code":t["code"],
+              "net_return_pct":round(t["net_return"]*100,2),
+              "exit_reason":t["exit_reason"],
+              "market_features":t.get("market_features",{}),
+              "holding_calendar_days":t.get("holding_calendar_days")
+            } for t in base["trades"] if t["entry_date"]>="2024-01-01"]
+          breadth_capacity_matrix[f"capacity{capacity}_breadth{int(threshold*100)}_hold{holding}"]=cell
     results["05_filtered_retest"]["breadth_capacity_holding_matrix"]={
       "matrix_cells":len(breadth_capacity_matrix),
       "capacities":[1,3],"breadth_ma60_thresholds_pct":[45,50,55,60,65],
