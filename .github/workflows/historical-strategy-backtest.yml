@@ -1,5 +1,6 @@
 name: Historical strategy backtest
 # Re-run on workflow changes while validating the corrected backtest logic.
+# Batch research refresh: rerun the full preserved-universe matrix and publish only validated reports.
 # Research audit: improving market-breadth gates are included in the full historical run.
 on:
   push:
@@ -22,7 +23,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: historical-strategy-backtest-factor-audit-v4
+  group: historical-strategy-backtest-factor-audit-v5
   cancel-in-progress: false
 jobs:
   backtest:
@@ -89,6 +90,9 @@ jobs:
             --daily merged-dataset/daily_all.csv.gz \
             --factors merged-dataset/adjust_factors_all.csv.gz \
             --output backtest-output/adjust-factor-continuity.json
+      - name: Compile research scripts
+        run: |
+          python -m py_compile scripts/backtest_historical.py scripts/research_strategy_variants.py scripts/prelaunch_event_study.py scripts/validate_backtest_report.py
       - name: Run first-pass backtest
         run: python scripts/backtest_historical.py --input merged-dataset/daily_all.csv.gz --output backtest-output/backtest-summary.json
       - name: Validate report before publication
