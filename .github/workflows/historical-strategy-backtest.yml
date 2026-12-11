@@ -118,7 +118,8 @@ jobs:
             mkdir -p data/research
             cp backtest-output/backtest-summary.json data/backtest-summary.json
             cp backtest-output/strategy-variant-audit.json data/research/strategy-variant-audit.json
-            git add data/backtest-summary.json data/research/strategy-variant-audit.json
+            cp backtest-output/prelaunch-event-study.json data/research/prelaunch-event-study.json
+            git add data/backtest-summary.json data/research/strategy-variant-audit.json data/research/prelaunch-event-study.json
             if git diff --cached --quiet; then
               echo "No report changes."
               exit 0
