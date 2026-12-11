@@ -717,7 +717,7 @@ def run(con,security_meta=None):
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
                 "06_oversold_reversal":[],
                 "07_false_break_reclaim_120":[],"07_false_break_reclaim_180":[],
-                "07_false_break_reclaim_250":[]}
+                "07_false_break_reclaim_250":[],"08_long_base_breakout_retest_120":[]}
     current_code=None; security=[]
     def flush():
         if security:
