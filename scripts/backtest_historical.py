@@ -1630,6 +1630,7 @@ def main():
         "breadth_capacity_holding_matrix":v.get("breadth_capacity_holding_matrix"),
         "quality_gate_multi_position_audit":v.get("quality_gate_multi_position_audit"),
         "multi_position_parameter_matrix":v.get("multi_position_parameter_matrix"),
+        "capacity_exit_robustness_audit":v.get("capacity_exit_robustness_audit"),
         "activity_holding_refinement":v.get("activity_holding_refinement"),
         "combined_market_stock_retest_sensitivity":v.get("combined_market_stock_retest_sensitivity"),
         "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
