@@ -70,9 +70,10 @@ jobs:
             "contraction_breakout","volume_climax_strength","55_session_trend_breakout",
             "120_session_base_breakout","volatility_squeeze_breakout",
             "high_tight_flag_breakout","breadth_confirmed_leader",
-            "120_base_contraction_breakout"
+            "120_base_contraction_breakout","volatility_squeeze_breadth_confirmed",
+            "contraction_breakout_breadth_rising"
           }
-          print("PASS: report schema, dataset coverage and all eleven research families present")
+          print("PASS: report schema, dataset coverage and all thirteen research families present")
           PY
       - name: Upload discovery report
         uses: actions/upload-artifact@v4
