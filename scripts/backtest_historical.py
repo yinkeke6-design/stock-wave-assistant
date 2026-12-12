@@ -1367,6 +1367,55 @@ def run(con,security_meta=None):
       "selection_note":"Independent candidate-stream experiment; inspect train/validation/OOS and top-3/top-5 exclusions; do not choose by OOS alone.",
       "results":six_matrix}
 
+    # Capacity/holding audit for both high-priority candidates. This fills the
+    # gap between event statistics and deployable finite-slot portfolio tests.
+    # Every cell replays the complete candidate stream at 0.30% one-way cost;
+    # top-3/top-5 OOS winners are removed at candidate level and the portfolio
+    # is rebuilt so later signals can occupy the released slots.
+    def capacity_exit_robustness(chosen, strategy_label):
+        audit={}
+        for capacity in (1,3,5):
+            for holding in (5,7,10,15):
+                base=simulate_multi_position_portfolio(
+                    chosen,capacity,one_way_cost=0.0030,
+                    stop_loss_pct=8,holding_sessions=holding)
+                oos=[t for t in base["trades"] if t["entry_date"]>="2024-01-01"]
+                ranked=sorted(oos,key=lambda t:t["net_return"],reverse=True)
+                exclusions={}
+                for top_n in (3,5):
+                    excluded={(t["signal_date"],t["code"]) for t in ranked[:top_n]}
+                    kept=[x for x in chosen
+                          if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+                    rerun=simulate_multi_position_portfolio(
+                        kept,capacity,one_way_cost=0.0030,
+                        stop_loss_pct=8,holding_sessions=holding)
+                    exclusions[f"excluding_top{top_n}_oos_winners"]={
+                        "period_audit":rerun["period_audit"],
+                        "completed_trades":rerun["completed_trades"],
+                        "trade_profit_factor":rerun["trade_profit_factor"],
+                        "portfolio_cagr_pct":rerun["portfolio_cagr_pct"],
+                        "portfolio_max_drawdown_pct":rerun["portfolio_max_drawdown_pct"]}
+                audit[f"capacity_{capacity}_holding_{holding}"]={
+                    "candidate_signals":len(chosen),
+                    "completed_trades":base["completed_trades"],
+                    "trade_profit_factor":base["trade_profit_factor"],
+                    "portfolio_total_return_pct":base["portfolio_total_return_pct"],
+                    "portfolio_cagr_pct":base["portfolio_cagr_pct"],
+                    "portfolio_max_drawdown_pct":base["portfolio_max_drawdown_pct"],
+                    "period_audit":base["period_audit"],
+                    "oos_top_winner_resimulations":exclusions}
+        return {
+            "strategy":strategy_label,"max_positions":[1,3,5],
+            "holding_sessions":[5,7,10,15],"one_way_cost_pct":0.30,
+            "stop_loss_pct":8,"matrix_cells":len(audit),
+            "selection_note":"No OOS-only selection. A candidate advances only if train, validation and OOS are coherent, the 1/3/5-slot portfolio is viable, and removing top 3/5 OOS winners does not destroy results.",
+            "results":audit}
+
+    results["06_oversold_reversal"]["capacity_exit_robustness_audit"]=(
+        capacity_exit_robustness(six_candidates,"急跌反包"))
+    results["08_long_base_breakout_retest_120"]["capacity_exit_robustness_audit"]=(
+        capacity_exit_robustness(stream08,"120日蓄势突破回踩"))
+
     # Pre-declared interaction tests: combine shallow stock-level retests with
     # broad-market participation regimes. Each candidate set is independently
     # re-simulated at 0.30% one-way cost and an 8% stop; top-3/top-5 winners are
