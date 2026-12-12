@@ -13,7 +13,8 @@ expected = {"01_box_contraction", "02_trend_breakout", "03_pullback_reclaim",
             "04_breadth_filtered_box", "05_breakout_retest", "05_filtered_retest", "06_oversold_reversal",
             "07_false_break_reclaim_120", "07_false_break_reclaim_180", "07_false_break_reclaim_250",
             "08_long_base_breakout_retest_120",
-            "06_oversold_reversal_breadth_below40"}
+            "06_oversold_reversal_breadth_below40",
+            "06_oversold_reversal_breadth_below40_not_rising"}
 if set(data["strategy_results"]) != expected:
     raise SystemExit("Strategy result set is incomplete or unexpected")
 periods = {"train_1990_2020", "validation_2021_2023",

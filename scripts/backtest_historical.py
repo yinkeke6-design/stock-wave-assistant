@@ -136,7 +136,7 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     n=len(eligible_bars)
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
-                "06_oversold_reversal":[],"06_oversold_reversal_breadth_below40":[],
+                "06_oversold_reversal":[],"06_oversold_reversal_breadth_below40":[],"06_oversold_reversal_breadth_below40_not_rising":[],
                 "07_false_break_reclaim_120":[],
                 "07_false_break_reclaim_180":[],"07_false_break_reclaim_250":[],"08_long_base_breakout_retest_120":[]}
     if n<20: return candidates
@@ -289,6 +289,12 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
                     add_candidate("06_oversold_reversal_breadth_below40",
                                   cur,cur[5]/avg_activity,
                                   (cur[4]/prior[-1][2]-1)*100)
+                    breadth_change=market_features.get(cur[0],{}).get("breadth_ma60_change_5d")
+                    if breadth_change is not None and breadth_change<=0:
+                        add_candidate("06_oversold_reversal_breadth_below40_not_rising",
+                                      cur,cur[5]/avg_activity,
+                                      (cur[4]/prior[-1][2]-1)*100,
+                                      {"breadth_change_5d":breadth_change})
 
         # Strategy 07: long-base false-break recovery, an exploratory pre-ignition
         # hypothesis. The base excludes the most recent 20 sessions. A recent
@@ -714,6 +720,13 @@ def run(con,security_meta=None):
         keys=("breadth_ma20","breadth_ma60","advancers_1d","advancers_5d","advancers_20d")
         market_features[d]={key:sum(x[1][key] for x in window)/len(window) for key in keys}
         market_features[d]["stocks"]=raw_features[i][1]["stocks"]
+        if i>=5:
+            prior_i=i-5
+            prior_window=raw_features[max(0,prior_i-4):prior_i+1]
+            prior_breadth=sum(x[1]["breadth_ma60"] for x in prior_window)/len(prior_window)
+            market_features[d]["breadth_ma60_change_5d"]=market_features[d]["breadth_ma60"]-prior_breadth
+        else:
+            market_features[d]["breadth_ma60_change_5d"]=None
     market_breadth={d:v["breadth_ma60"] for d,v in market_features.items()}
     market_stats={"days":len(market_features),
       "risk_on_days":sum(1 for v in market_breadth.values() if v>=0.55),
@@ -724,7 +737,7 @@ def run(con,security_meta=None):
     cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
-                "06_oversold_reversal":[],"06_oversold_reversal_breadth_below40":[],
+                "06_oversold_reversal":[],"06_oversold_reversal_breadth_below40":[],"06_oversold_reversal_breadth_below40_not_rising":[],
                 "07_false_break_reclaim_120":[],"07_false_break_reclaim_180":[],
                 "07_false_break_reclaim_250":[],"08_long_base_breakout_retest_120":[]}
     current_code=None; security=[]
@@ -753,6 +766,7 @@ def run(con,security_meta=None):
            "05_filtered_retest":"05筛选条件在信号生成阶段应用（独立重模拟）",
            "06_oversold_reversal":"急跌后放量收复前高反转",
            "06_oversold_reversal_breadth_below40":"急跌收复前高＋市场广度低于40%",
+           "06_oversold_reversal_breadth_below40_not_rising":"急跌收复前高＋市场广度低于40%且5日广度不再恶化",
            "07_false_break_reclaim_120":"120日蓄势区假跌破修复（探索组）",
            "07_false_break_reclaim_180":"180日蓄势区假跌破修复（探索组）",
            "07_false_break_reclaim_250":"250日蓄势区假跌破修复（探索组）",
@@ -798,6 +812,53 @@ def run(con,security_meta=None):
         "delisted_proxy_count":delisted06b
     }
 
+    # New predeclared 06 breadth-state candidate: only buy oversold reclaims
+    # when market breadth is below 40% and its 5-session smoothed value is not rising.
+    # Evaluate a fixed stop/holding grid, 0.30% one-way costs, and OOS winner removal.
+    key06c="06_oversold_reversal_breadth_below40_not_rising"
+    stream06c=candidates[key06c]
+    matrix06c={}
+    for stop in (8,10,12):
+        for holding in (10,15,20):
+            trades06c,opened06c,unresolved06c,delisted06c=simulate_candidates(
+                list(stream06c),one_way_cost=0.0030,stop_loss_pct=stop,
+                holding_sessions=holding)
+            analysis06c=analyze_trades(trades06c)
+            oos06c=[t for t in trades06c if t["entry_date"]>="2024-01-01"]
+            ranked06c=sorted(oos06c,key=lambda t:t["net_return"],reverse=True)
+            exclusions06c={}
+            for top_n in (3,5):
+                excluded={(t["signal_date"],t["code"]) for t in ranked06c[:top_n]}
+                remaining=[x for x in stream06c
+                    if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+                rerun06c,_,_,_=simulate_candidates(
+                    list(remaining),one_way_cost=0.0030,stop_loss_pct=stop,
+                    holding_sessions=holding)
+                exclusions06c[f"excluding_top{top_n}_resimulated_oos"]=(
+                    analyze_trades(rerun06c)["metrics"]["out_of_sample_2024_plus"])
+            matrix06c[f"stop_{stop}_hold_{holding}"]={
+                "candidate_signals":len(stream06c),
+                "completed_trades":len(trades06c),
+                "metrics":analysis06c["metrics"],
+                "by_entry_year":{y:x for y,x in analysis06c["by_entry_year"].items() if y>="2021"},
+                "top_winner_exclusions":exclusions06c,
+                "open_positions_at_dataset_end":opened06c,
+                "unresolved_position":unresolved06c,
+                "delisted_proxy_count":delisted06c}
+    capacity06c={}
+    for capacity,label in ((1,"1"),(3,"3")):
+        capacity06c[label]=simulate_multi_position_portfolio(
+            stream06c,capacity,one_way_cost=0.0030,stop_loss_pct=10,
+            holding_sessions=20)
+    results[key06c]["breadth_state_robustness_audit"]={
+        "candidate_rule":"06 oversold reclaim + market breadth <40% + 5-session smoothed breadth change <=0",
+        "one_way_cost_pct":0.30,
+        "stop_loss_pct":[8,10,12],
+        "holding_sessions":[10,15,20],
+        "selection_note":"Predeclared 3x3 stop/holding grid; train and validation first, OOS diagnostic only. OOS top-3/top-5 exclusions are independently re-simulated. Capacity 1/3 uses stop 10% and 20 sessions.",
+        "results":matrix06c,
+        "portfolio_capacities":capacity06c}
+    
     # Strategy 07 robustness audit: higher costs, limited capacity, and
     # OOS top-winner removal for each predeclared base length.
     for strategy_key in ("07_false_break_reclaim_120","07_false_break_reclaim_180",
@@ -1676,6 +1737,7 @@ def main():
         "05_breakout_retest":"此前20日高点放量收盘突破且成交额>=前20日均额1.5倍；3-10个可交易日后，回踩最低价触及突破位的98%-103%，回踩期间最低收盘不低于突破位97%，回踩均额<=当前前20日均额85%；当日收盘重新站上突破位及前一日高点、不高于突破位108%，成交额>=前20日均额1.2倍，次日入场。",
         "05_filtered_retest":"在05原始信号全部条件上，信号确认日突破幅度<=5%，成交额/前20日均额在1.2-2.5之间；在生成候选信号时应用过滤条件，并对过滤后的全部候选独立重跑单仓模拟。",
         "06_oversold_reversal":"过去5个可交易日收盘跌幅<=12%；信号日收盘高于前一交易日最高价且收阳线，成交额不低于前20日均额；次日开盘入场。",
+        "06_oversold_reversal_breadth_below40_not_rising":"在06信号上增加5日平滑全市场MA60上方股票比例低于40%，且该比例较5个交易日前不升高；次日开盘入场。",
         "07_false_break_reclaim_120/180/250":"此前120/180/250个可交易日形成宽度<=45%的蓄势区（不含最近20日）；最近5日内最低价短暂跌破箱底1.5%-6%，信号日首次收盘收复箱底1%；MA20不低于MA60的94%，收盘不低于MA20的98%，且仍低于箱顶3%以上；成交额为前20日均额0.8-2.5倍。仅为可观察价格行为，不推断操盘意图。"
       },
       "metrics":stats,"strategy_results":{k:{"name":v["name"],"metrics":v["metrics"],
