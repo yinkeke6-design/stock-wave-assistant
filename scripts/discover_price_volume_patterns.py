@@ -15,6 +15,10 @@ SIGNALS = {
     "contraction_breakout": "Prior 20-session range <=25%; 10-session range contracts <=65%; close breaks prior high on >=1.5x amount",
     "volume_climax_strength": "Daily gain >=6%; amount >=2x prior 20-session average; close in upper quartile of range",
     "55_session_trend_breakout": "Close breaks prior 55-session high; MA20>MA60; positive 60-session momentum",
+    "120_session_base_breakout": "120-session base width <=45%; close breaks the base high with MA20>MA60 and controlled amount expansion",
+    "volatility_squeeze_breakout": "20-session range <=30%; 10-session range contracts <=55% of it; breakout with trend and amount confirmation",
+    "high_tight_flag_breakout": "60-session gain >=30%; tight 20-session consolidation; breakout with trend and amount confirmation",
+    "breadth_confirmed_leader": "Market breadth >=55%; stock 20-session gain >=10%; new 20-session high with trend and amount confirmation",
 }
 
 def _core_stats(events):
@@ -81,7 +85,7 @@ def non_overlapping(events,horizon):
     return chosen
 
 def build_report(events,dataset):
-    report={"schema_version":3,"study":"A-share point-in-time price/volume event discovery",
+    report={"schema_version":4,"study":"A-share point-in-time price/volume event discovery",
       "dataset":dataset,"cost_model":{"one_way_pct":COST*100,"round_trip_approx_pct":0.30},
       "execution":{"signal":"signal-date close","entry":"next eligible stock-session open",
         "exit":"close after 5/10/20 eligible stock sessions","universe":"tradestatus=1, non-ST rows",
@@ -154,10 +158,12 @@ def run(input_path,factor_path,output_path):
       AVG(c) OVER w20 ma20,AVG(c) OVER w60 ma60,
       MAX(h) OVER prior20 prior_high20,MIN(l) OVER prior20 prior_low20,
       MAX(h) OVER prior10 high10,MIN(l) OVER prior10 low10,
-      MAX(h) OVER prior55 prior_high55,AVG(activity) OVER prior20 avg_activity20,
+      MAX(h) OVER prior55 prior_high55,
+      MAX(h) OVER prior120 prior_high120,MIN(l) OVER prior120 prior_low120,
+      AVG(activity) OVER prior20 avg_activity20,
       LAG(c,1) OVER stock_order prev_close,LAG(h,1) OVER stock_order prev_high1,
       LAG(c,5) OVER stock_order close_5ago,LAG(c,20) OVER stock_order close_20ago,
-      LAG(c,60) OVER stock_order close_60ago,
+      LAG(c,60) OVER stock_order close_60ago,LAG(c,120) OVER stock_order close_120ago,
       LEAD(o,1) OVER stock_order entry_open,LEAD(h,1) OVER stock_order entry_high,
       LEAD(l,1) OVER stock_order entry_low,LEAD(pct,1) OVER stock_order entry_pct,
       LEAD(d,5) OVER stock_order exit_date5,LEAD(c,5) OVER stock_order exit_close5,
@@ -173,6 +179,7 @@ def run(input_path,factor_path,output_path):
         prior10 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING),
         prior20 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING),
         prior55 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 55 PRECEDING AND 1 PRECEDING),
+        prior120 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING),
         future5 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 5 FOLLOWING),
         future10 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 10 FOLLOWING),
         future20 AS (PARTITION BY code ORDER BY d ROWS BETWEEN 1 FOLLOWING AND 20 FOLLOWING)""")
@@ -187,7 +194,9 @@ def run(input_path,factor_path,output_path):
     con.execute("""CREATE TABLE events AS WITH x AS (
       SELECT f.*,b.breadth,b.breadth_change_5d,(c/prev_close-1) ret1,(c/close_5ago-1) ret5,
         (c/close_20ago-1) ret20,(c/close_60ago-1) ret60,
+        (c/close_120ago-1) ret120,
         (high10/low10-1) range10,(prior_high20/prior_low20-1) range20,
+        (prior_high120/prior_low120-1) range120,
         activity/NULLIF(avg_activity20,0) amount_ratio
       FROM feat f LEFT JOIN breadth b USING(d))
       SELECT * FROM x WHERE rn>=61 AND entry_open>0 AND exit_close5>0 AND exit_close10>0 AND exit_close20>0
@@ -212,6 +221,22 @@ def run(input_path,factor_path,output_path):
       UNION ALL
       SELECT '55_session_trend_breakout',code,d,rn FROM events
         WHERE c>prior_high55 AND ma20>ma60 AND ret60>0
+      UNION ALL
+      SELECT '120_session_base_breakout',code,d,rn FROM events
+        WHERE rn>=121 AND range120<=0.45 AND c>prior_high120
+          AND ma20>ma60 AND amount_ratio BETWEEN 1.3 AND 3.5
+      UNION ALL
+      SELECT 'volatility_squeeze_breakout',code,d,rn FROM events
+        WHERE range20<=0.30 AND range10<=range20*0.55 AND c>prior_high20
+          AND ma20>ma60 AND amount_ratio BETWEEN 1.2 AND 3.5
+      UNION ALL
+      SELECT 'high_tight_flag_breakout',code,d,rn FROM events
+        WHERE ret60>=0.30 AND range20<=0.25 AND c>prior_high20
+          AND ma20>ma60 AND amount_ratio BETWEEN 1.2 AND 3.5
+      UNION ALL
+      SELECT 'breadth_confirmed_leader',code,d,rn FROM events
+        WHERE breadth>=0.55 AND ret20>=0.10 AND c>prior_high20
+          AND ma20>ma60 AND amount_ratio BETWEEN 1.2 AND 3.5
     ), horizons AS (SELECT * FROM (VALUES (5),(10),(20)) AS h(horizon))
     SELECT s.signal,e.code,CAST(e.d AS VARCHAR) signal_date,e.rn,
       CAST(CASE h.horizon WHEN 5 THEN e.exit_date5 WHEN 10 THEN e.exit_date10 ELSE e.exit_date20 END AS VARCHAR) exit_date,
