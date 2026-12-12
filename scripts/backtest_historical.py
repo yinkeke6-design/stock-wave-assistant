@@ -136,7 +136,8 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
     n=len(eligible_bars)
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
-                "06_oversold_reversal":[],"07_false_break_reclaim_120":[],
+                "06_oversold_reversal":[],"06_oversold_reversal_breadth_below40":[],
+                "07_false_break_reclaim_120":[],
                 "07_false_break_reclaim_180":[],"07_false_break_reclaim_250":[],"08_long_base_breakout_retest_120":[]}
     if n<20: return candidates
 
@@ -280,6 +281,14 @@ def process_security(code, bars, calendar_dates, calendar_pos, security_meta=Non
             if ret5<=-0.12 and cur[4]>prior[-1][2] and cur[4]>cur[1] and cur[5]>=avg_activity:
                 add_candidate("06_oversold_reversal",cur,cur[5]/avg_activity,
                               (cur[4]/prior[-1][2]-1)*100)
+                # Independent market-regime candidate: same oversold reclaim,
+                # but only when the point-in-time 5-session-smoothed MA60 breadth
+                # is below 40%. This is a predeclared follow-up to the broad
+                # event-study regime split; it is not a post-trade filter.
+                if market_breadth.get(cur[0]) is not None and market_breadth[cur[0]]<0.40:
+                    add_candidate("06_oversold_reversal_breadth_below40",
+                                  cur,cur[5]/avg_activity,
+                                  (cur[4]/prior[-1][2]-1)*100)
 
         # Strategy 07: long-base false-break recovery, an exploratory pre-ignition
         # hypothesis. The base excludes the most recent 20 sessions. A recent
@@ -715,7 +724,7 @@ def run(con,security_meta=None):
     cur=con.execute("SELECT code,d,o,h,l,c,activity,st,ts,pct FROM bars ORDER BY code,d")
     candidates={"01_box_contraction":[],"02_trend_breakout":[],"03_pullback_reclaim":[],
                 "04_breadth_filtered_box":[],"05_breakout_retest":[],"05_filtered_retest":[],
-                "06_oversold_reversal":[],
+                "06_oversold_reversal":[],"06_oversold_reversal_breadth_below40":[],
                 "07_false_break_reclaim_120":[],"07_false_break_reclaim_180":[],
                 "07_false_break_reclaim_250":[],"08_long_base_breakout_retest_120":[]}
     current_code=None; security=[]
@@ -743,6 +752,7 @@ def run(con,security_meta=None):
            "05_breakout_retest":"20日箱顶回踩确认再启动",
            "05_filtered_retest":"05筛选条件在信号生成阶段应用（独立重模拟）",
            "06_oversold_reversal":"急跌后放量收复前高反转",
+           "06_oversold_reversal_breadth_below40":"急跌收复前高＋市场广度低于40%",
            "07_false_break_reclaim_120":"120日蓄势区假跌破修复（探索组）",
            "07_false_break_reclaim_180":"180日蓄势区假跌破修复（探索组）",
            "07_false_break_reclaim_250":"250日蓄势区假跌破修复（探索组）",
@@ -759,6 +769,35 @@ def run(con,security_meta=None):
           "boundary_crossing_trades_excluded_from_train_validation":analysis["boundary_crossing"],
           "by_entry_year":analysis["by_entry_year"],"exit_reason_counts":analysis["exit_reason_counts"],
           "trades":trades}
+    # Strict-cost, capacity and winner-concentration audit for the
+    # independently generated low-breadth oversold-reversal stream.
+    key06b="06_oversold_reversal_breadth_below40"
+    stream06b=candidates[key06b]
+    strict06b,opened06b,unresolved06b,delisted06b=simulate_candidates(
+        list(stream06b),one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+    analysis06b=analyze_trades(strict06b)
+    oos06b=[t for t in strict06b if t["entry_date"]>="2024-01-01"]
+    ranked06b=sorted(oos06b,key=lambda t:t["net_return"],reverse=True)
+    exclusions06b={}
+    for top_n in (3,5):
+        excluded={(t["signal_date"],t["code"]) for t in ranked06b[:top_n]}
+        remaining=[x for x in stream06b
+                   if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+        rerun,_,_,_=simulate_candidates(list(remaining),one_way_cost=0.0030,
+                                        stop_loss_pct=8,holding_sessions=10)
+        exclusions06b[f"excluding_top{top_n}_resimulated_oos"]=analyze_trades(rerun)["metrics"]["out_of_sample_2024_plus"]
+    capacities06b={}
+    for capacity,label in ((1,"1"),(3,"3")):
+        capacities06b[label]=simulate_multi_position_portfolio(
+            stream06b,capacity,one_way_cost=0.0030,stop_loss_pct=8,holding_sessions=10)
+    results[key06b]["strict_cost_audit"]={
+        "one_way_cost_pct":0.30,"stop_loss_pct":8,"holding_sessions":10,
+        "metrics":analysis06b["metrics"],"by_entry_year":analysis06b["by_entry_year"],
+        "top_winner_concentration":exclusions06b,"portfolio_capacities":capacities06b,
+        "open_positions_at_dataset_end":opened06b,"unresolved_position":unresolved06b,
+        "delisted_proxy_count":delisted06b
+    }
+
     # Strategy 07 robustness audit: higher costs, limited capacity, and
     # OOS top-winner removal for each predeclared base length.
     for strategy_key in ("07_false_break_reclaim_120","07_false_break_reclaim_180",
