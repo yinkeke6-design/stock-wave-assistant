@@ -19,6 +19,7 @@ SIGNALS = {
     "volatility_squeeze_breakout": "20-session range <=30%; 10-session range contracts <=55% of it; breakout with trend and amount confirmation",
     "high_tight_flag_breakout": "60-session gain >=30%; tight 20-session consolidation; breakout with trend and amount confirmation",
     "breadth_confirmed_leader": "Market breadth >=55%; stock 20-session gain >=10%; new 20-session high with trend and amount confirmation",
+    "120_base_contraction_breakout": "120-session base width <=35%; last 20-session range <=18%; last 10-session range contracts <=70% of 20-session range; breakout above base high with trend and controlled amount expansion",
 }
 
 def _core_stats(events):
@@ -85,7 +86,7 @@ def non_overlapping(events,horizon):
     return chosen
 
 def build_report(events,dataset):
-    report={"schema_version":4,"study":"A-share point-in-time price/volume event discovery",
+    report={"schema_version":5,"study":"A-share point-in-time price/volume event discovery",
       "dataset":dataset,"cost_model":{"one_way_pct":COST*100,"round_trip_approx_pct":0.30},
       "execution":{"signal":"signal-date close","entry":"next eligible stock-session open",
         "exit":"close after 5/10/20 eligible stock sessions","universe":"tradestatus=1, non-ST rows",
