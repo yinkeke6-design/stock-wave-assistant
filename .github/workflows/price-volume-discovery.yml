@@ -6,6 +6,7 @@ on:
       - "scripts/discover_price_volume_patterns.py"
       - "scripts/test_discover_price_volume_patterns.py"
       - "scripts/validate_price_volume_discovery.py"
+      - "scripts/audit_adjustment_factor_continuity.py"
       - ".github/workflows/price-volume-discovery.yml"
   workflow_dispatch:
     inputs:
@@ -39,10 +40,18 @@ jobs:
         run: python -m pip install --disable-pip-version-check duckdb==1.4.3
       - name: Compile and unit-test discovery logic
         run: |
-          python -m py_compile scripts/discover_price_volume_patterns.py scripts/test_discover_price_volume_patterns.py scripts/validate_price_volume_discovery.py
+          python -m py_compile scripts/discover_price_volume_patterns.py scripts/test_discover_price_volume_patterns.py scripts/validate_price_volume_discovery.py scripts/audit_adjustment_factor_continuity.py
           python -m unittest -v scripts/test_discover_price_volume_patterns.py
+      - name: Audit adjustment-factor continuity
+        run: python scripts/audit_adjustment_factor_continuity.py --daily merged-dataset/daily_all.csv.gz --factors merged-dataset/adjust_factors_all.csv.gz --output discovery-output/adjust-factor-continuity.json
       - name: Run full-universe event discovery
         run: python scripts/discover_price_volume_patterns.py --input merged-dataset/daily_all.csv.gz --factors merged-dataset/adjust_factors_all.csv.gz --output discovery-output/price-volume-discovery.json
+      - name: Upload adjustment-factor audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: adjustment-factor-continuity-audit
+          path: discovery-output/adjust-factor-continuity.json
+          retention-days: 90
       - name: Validate discovery report before publication
         run: python scripts/validate_price_volume_discovery.py discovery-output/price-volume-discovery.json
       - name: Upload discovery report
