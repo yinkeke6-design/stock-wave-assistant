@@ -20,6 +20,7 @@ SIGNALS = {
     "high_tight_flag_breakout": "60-session gain >=30%; tight 20-session consolidation; breakout with trend and amount confirmation",
     "breadth_confirmed_leader": "Market breadth >=55%; stock 20-session gain >=10%; new 20-session high with trend and amount confirmation",
     "120_base_contraction_breakout": "120-session base width <=35%; last 20-session range <=18%; last 10-session range contracts <=70% of 20-session range; breakout above base high with trend and controlled amount expansion",
+    "volatility_squeeze_breadth_confirmed": "20-session volatility squeeze breakout with MA20>MA60, controlled amount expansion, and 5-day market breadth >=55%",
 }
 
 def _core_stats(events):
@@ -235,6 +236,10 @@ def run(input_path,factor_path,output_path):
       SELECT 'volatility_squeeze_breakout',code,d,rn FROM events
         WHERE range20<=0.30 AND range10<=range20*0.55 AND c>prior_high20
           AND ma20>ma60 AND amount_ratio BETWEEN 1.2 AND 3.5
+      UNION ALL
+      SELECT 'volatility_squeeze_breadth_confirmed',code,d,rn FROM events
+        WHERE range20<=0.30 AND range10<=range20*0.55 AND c>prior_high20
+          AND ma20>ma60 AND amount_ratio BETWEEN 1.2 AND 3.5 AND breadth>=0.55
       UNION ALL
       SELECT 'high_tight_flag_breakout',code,d,rn FROM events
         WHERE ret60>=0.30 AND range20<=0.25 AND c>prior_high20
