@@ -27,6 +27,7 @@ class DiscoveryTests(unittest.TestCase):
         r=discovery.build_report([],{})
         self.assertEqual(r["schema_version"],5)
         self.assertEqual(set(r["results"]),set(discovery.SIGNALS))
+        self.assertIn("contraction_breakout_breadth_rising",r["results"])
         for x in r["results"].values():
             self.assertEqual(set(x["horizons"]),{"5","10","20"})
     def test_duckdb_pipeline_synthetic(self):

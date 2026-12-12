@@ -8,7 +8,7 @@ missing=sorted(required-d.keys())
 if missing: raise SystemExit(f"Missing required fields: {missing}")
 if d["schema_version"]!=5: raise SystemExit("Unexpected schema version")
 if d["execution"].get("not_a_portfolio") is not True: raise SystemExit("Event study must be labelled not_a_portfolio")
-expected={"trend_pullback_reclaim","oversold_reversal","momentum_continuation","contraction_breakout","volume_climax_strength","55_session_trend_breakout","120_session_base_breakout","volatility_squeeze_breakout","high_tight_flag_breakout","breadth_confirmed_leader","120_base_contraction_breakout","volatility_squeeze_breadth_confirmed"}
+expected={"trend_pullback_reclaim","oversold_reversal","momentum_continuation","contraction_breakout","volume_climax_strength","55_session_trend_breakout","120_session_base_breakout","volatility_squeeze_breakout","high_tight_flag_breakout","breadth_confirmed_leader","120_base_contraction_breakout","volatility_squeeze_breadth_confirmed","contraction_breakout_breadth_rising"}
 if set(d["results"])!=expected: raise SystemExit("Signal family set incomplete")
 for key,item in d["results"].items():
     if set(item.get("horizons",{}))!={"5","10","20"}: raise SystemExit(f"{key}: horizon set incomplete")
@@ -17,6 +17,7 @@ for key,item in d["results"].items():
             if sample not in groups: raise SystemExit(f"{key}/{h}: missing {sample}")
             for period in ("all","train_1990_2020","validation_2021_2023","out_of_sample_2024_plus"):
                 if period not in groups[sample]: raise SystemExit(f"{key}/{h}/{sample}: missing {period}")
+            if "market_breadth_by_period" not in groups[sample]: raise SystemExit(f"{key}/{h}/{sample}: missing period breadth breakdown")
             if key=="oversold_reversal":
                 for field in ("market_breadth_by_period","market_breadth_state_by_period","market_breadth_state_by_year"):
                     if field not in groups[sample]: raise SystemExit(f"{key}/{h}/{sample}: missing {field}")

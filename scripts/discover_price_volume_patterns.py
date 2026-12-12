@@ -21,6 +21,7 @@ SIGNALS = {
     "breadth_confirmed_leader": "Market breadth >=55%; stock 20-session gain >=10%; new 20-session high with trend and amount confirmation",
     "120_base_contraction_breakout": "120-session base width <=35%; last 20-session range <=18%; last 10-session range contracts <=70% of 20-session range; breakout above base high with trend and controlled amount expansion",
     "volatility_squeeze_breadth_confirmed": "20-session volatility squeeze breakout with MA20>MA60, controlled amount expansion, and 5-day market breadth >=55%",
+    "contraction_breakout_breadth_rising": "20-session contraction breakout with >=55% market breadth and improving 5-day breadth trend",
 }
 
 def _core_stats(events):
@@ -108,6 +109,10 @@ def build_report(events,dataset):
                 groups[label]["market_breadth"]={}
                 for regime in regimes:
                     groups[label]["market_breadth"][regime]=summarize([e for e in sample if e["breadth_regime"]==regime])
+                groups[label]["market_breadth_by_period"]={}
+                for period in PERIODS:
+                    period_events=[e for e in sample if e["period"]==period]
+                    groups[label]["market_breadth_by_period"][period]={regime:summarize([e for e in period_events if e["breadth_regime"]==regime]) for regime in regimes}
                 if signal=="oversold_reversal":
                     groups[label]["market_breadth_by_period"]={}
                     groups[label]["market_breadth_state_by_period"]={}
@@ -217,6 +222,10 @@ def run(input_path,factor_path,output_path):
       UNION ALL
       SELECT 'contraction_breakout',code,d,rn FROM events
         WHERE range20<=0.25 AND range10<=range20*0.65 AND c>prior_high20 AND amount_ratio>=1.5
+      UNION ALL
+      SELECT 'contraction_breakout_breadth_rising',code,d,rn FROM events
+        WHERE range20<=0.25 AND range10<=range20*0.65 AND c>prior_high20 AND amount_ratio>=1.5
+          AND breadth>=0.55 AND breadth_change_5d>0
       UNION ALL
       SELECT 'volume_climax_strength',code,d,rn FROM events
         WHERE ret1>=0.06 AND amount_ratio>=2.0 AND h>l AND c>=l+(h-l)*0.75
