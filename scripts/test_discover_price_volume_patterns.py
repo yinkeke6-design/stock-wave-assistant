@@ -25,7 +25,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(discovery.period_for({"signal_date":"2024-01-02","exit_date":"2024-02-01"}),"out_of_sample_2024_plus")
     def test_report_structure(self):
         r=discovery.build_report([],{})
-        self.assertEqual(r["schema_version"],4)
+        self.assertEqual(r["schema_version"],5)
         self.assertEqual(set(r["results"]),set(discovery.SIGNALS))
         for x in r["results"].values():
             self.assertEqual(set(x["horizons"]),{"5","10","20"})
