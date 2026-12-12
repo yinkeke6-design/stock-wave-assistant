@@ -1,6 +1,11 @@
 name: Continuous strategy discovery
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/continuous-strategy-discovery.yml'
+      - 'scripts/discover_price_volume_patterns.py'
   schedule:
     - cron: "17 1 * * *"
   workflow_dispatch:
