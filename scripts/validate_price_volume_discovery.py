@@ -8,7 +8,7 @@ missing=sorted(required-d.keys())
 if missing: raise SystemExit(f"Missing required fields: {missing}")
 if d["schema_version"]!=5: raise SystemExit("Unexpected schema version")
 if d["execution"].get("not_a_portfolio") is not True: raise SystemExit("Event study must be labelled not_a_portfolio")
-expected={"trend_pullback_reclaim","oversold_reversal","momentum_continuation","contraction_breakout","volume_climax_strength","55_session_trend_breakout","120_session_base_breakout","volatility_squeeze_breakout","high_tight_flag_breakout","breadth_confirmed_leader","120_base_contraction_breakout"}
+expected={"trend_pullback_reclaim","oversold_reversal","momentum_continuation","contraction_breakout","volume_climax_strength","55_session_trend_breakout","120_session_base_breakout","volatility_squeeze_breakout","high_tight_flag_breakout","breadth_confirmed_leader","120_base_contraction_breakout","volatility_squeeze_breadth_confirmed"}
 if set(d["results"])!=expected: raise SystemExit("Signal family set incomplete")
 for key,item in d["results"].items():
     if set(item.get("horizons",{}))!={"5","10","20"}: raise SystemExit(f"{key}: horizon set incomplete")
