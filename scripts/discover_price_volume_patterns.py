@@ -227,6 +227,11 @@ def run(input_path,factor_path,output_path):
         WHERE rn>=121 AND range120<=0.45 AND c>prior_high120
           AND ma20>ma60 AND amount_ratio BETWEEN 1.3 AND 3.5
       UNION ALL
+      SELECT '120_base_contraction_breakout',code,d,rn FROM events
+        WHERE rn>=121 AND range120<=0.35 AND range20<=0.18
+          AND range10<=range20*0.70 AND c>prior_high120
+          AND ma20>ma60 AND amount_ratio BETWEEN 1.3 AND 3.5
+      UNION ALL
       SELECT 'volatility_squeeze_breakout',code,d,rn FROM events
         WHERE range20<=0.30 AND range10<=range20*0.55 AND c>prior_high20
           AND ma20>ma60 AND amount_ratio BETWEEN 1.2 AND 3.5
