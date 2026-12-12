@@ -1,0 +1,75 @@
+name: Continuous strategy discovery
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed full BaoStock data run containing baostock-full-dataset"
+        required: true
+        default: "48123450347"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: continuous-strategy-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download verified historical dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.source_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: merged-dataset
+      - name: Verify inputs
+        run: |
+          set -euo pipefail
+          test -s merged-dataset/daily_all.csv.gz
+          test -s merged-dataset/adjust_factors_all.csv.gz
+          gzip -t merged-dataset/daily_all.csv.gz
+          gzip -t merged-dataset/adjust_factors_all.csv.gz
+          python -m pip install --disable-pip-version-check duckdb==1.4.3
+          python -m py_compile scripts/discover_price_volume_patterns.py
+      - name: Discover price-volume candidates
+        run: |
+          set -euo pipefail
+          python scripts/discover_price_volume_patterns.py \
+            --input merged-dataset/daily_all.csv.gz \
+            --factors merged-dataset/adjust_factors_all.csv.gz \
+            --output discovery-output/price-volume-discovery.json
+      - name: Validate discovery report
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("discovery-output/price-volume-discovery.json")
+          d=json.loads(p.read_text(encoding="utf-8"))
+          assert d.get("schema_version") == 3
+          assert d.get("dataset",{}).get("eligible_daily_rows",0) > 0
+          assert d.get("dataset",{}).get("securities",0) > 0
+          assert set(d.get("results",{})) == {
+            "trend_pullback_reclaim","oversold_reversal","momentum_continuation",
+            "contraction_breakout","volume_climax_strength","55_session_trend_breakout"
+          }
+          print("PASS: report schema, dataset coverage and all six research families present")
+          PY
+      - name: Upload discovery report
+        uses: actions/upload-artifact@v4
+        with:
+          name: continuous-discovery-${{ github.run_id }}
+          path: discovery-output/price-volume-discovery.json
+          retention-days: 90
+          if-no-files-found: error
