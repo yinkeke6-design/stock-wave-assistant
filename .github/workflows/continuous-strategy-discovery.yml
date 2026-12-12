@@ -62,12 +62,14 @@ jobs:
           from pathlib import Path
           p=Path("discovery-output/price-volume-discovery.json")
           d=json.loads(p.read_text(encoding="utf-8"))
-          assert d.get("schema_version") == 3
+          assert d.get("schema_version") == 4
           assert d.get("dataset",{}).get("eligible_daily_rows",0) > 0
           assert d.get("dataset",{}).get("securities",0) > 0
           assert set(d.get("results",{})) == {
             "trend_pullback_reclaim","oversold_reversal","momentum_continuation",
-            "contraction_breakout","volume_climax_strength","55_session_trend_breakout"
+            "contraction_breakout","volume_climax_strength","55_session_trend_breakout",
+            "120_session_base_breakout","volatility_squeeze_breakout",
+            "high_tight_flag_breakout","breadth_confirmed_leader"
           }
           print("PASS: report schema, dataset coverage and all six research families present")
           PY
