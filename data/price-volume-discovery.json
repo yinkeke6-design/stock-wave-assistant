@@ -1,5 +1,5 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "study": "A-share point-in-time price/volume event discovery",
   "dataset": {
     "eligible_daily_rows": 17501356,
@@ -31,7 +31,8 @@
     "120_session_base_breakout": "120-session base width <=45%; close breaks the base high with MA20>MA60 and controlled amount expansion",
     "volatility_squeeze_breakout": "20-session range <=30%; 10-session range contracts <=55% of it; breakout with trend and amount confirmation",
     "high_tight_flag_breakout": "60-session gain >=30%; tight 20-session consolidation; breakout with trend and amount confirmation",
-    "breadth_confirmed_leader": "Market breadth >=55%; stock 20-session gain >=10%; new 20-session high with trend and amount confirmation"
+    "breadth_confirmed_leader": "Market breadth >=55%; stock 20-session gain >=10%; new 20-session high with trend and amount confirmation",
+    "120_base_contraction_breakout": "120-session base width <=35%; last 20-session range <=18%; last 10-session range contracts <=70% of 20-session range; breakout above base high with trend and controlled amount expansion"
   },
   "results": {
     "trend_pullback_reclaim": {
@@ -247274,6 +247275,2495 @@
                   "median_net_return_pct": -0.922,
                   "p10_net_return_pct": -17.732,
                   "p90_net_return_pct": 22.749
+                }
+              },
+              "missing": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "120_base_contraction_breakout": {
+      "description": "120-session base width <=35%; last 20-session range <=18%; last 10-session range contracts <=70% of 20-session range; breakout above base high with trend and controlled amount expansion",
+      "horizons": {
+        "5": {
+          "all_events": {
+            "all": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "train_1990_2020": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "validation_2021_2023": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "out_of_sample_2024_plus": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "by_year": {},
+            "market_breadth": {
+              "below_40pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "40_to_55pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "55pct_and_above": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "missing": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              }
+            }
+          },
+          "non_overlapping_per_stock": {
+            "all": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "train_1990_2020": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "validation_2021_2023": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "out_of_sample_2024_plus": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "by_year": {},
+            "market_breadth": {
+              "below_40pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "40_to_55pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "55pct_and_above": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "missing": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              }
+            }
+          }
+        },
+        "10": {
+          "all_events": {
+            "all": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "train_1990_2020": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "validation_2021_2023": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "out_of_sample_2024_plus": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "by_year": {},
+            "market_breadth": {
+              "below_40pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "40_to_55pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "55pct_and_above": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "missing": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              }
+            }
+          },
+          "non_overlapping_per_stock": {
+            "all": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "train_1990_2020": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "validation_2021_2023": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "out_of_sample_2024_plus": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "by_year": {},
+            "market_breadth": {
+              "below_40pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "40_to_55pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "55pct_and_above": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "missing": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              }
+            }
+          }
+        },
+        "20": {
+          "all_events": {
+            "all": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "train_1990_2020": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "validation_2021_2023": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "out_of_sample_2024_plus": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "by_year": {},
+            "market_breadth": {
+              "below_40pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "40_to_55pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "55pct_and_above": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "missing": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              }
+            }
+          },
+          "non_overlapping_per_stock": {
+            "all": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "train_1990_2020": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "validation_2021_2023": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "out_of_sample_2024_plus": {
+              "events": 0,
+              "win_rate_pct": null,
+              "profit_factor": null,
+              "mean_net_return_pct": null,
+              "median_net_return_pct": null,
+              "p10_net_return_pct": null,
+              "p90_net_return_pct": null,
+              "mean_mae_pct": null,
+              "mean_mfe_pct": null,
+              "unique_signal_dates": 0,
+              "max_one_day_event_share_pct": null,
+              "top_5_days_event_share_pct": null,
+              "top_signal_dates": [],
+              "excluding_top_1_signal_date": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_2_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_top_5_signal_dates": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              },
+              "excluding_2024": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null
+              }
+            },
+            "by_year": {},
+            "market_breadth": {
+              "below_40pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "40_to_55pct": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                }
+              },
+              "55pct_and_above": {
+                "events": 0,
+                "win_rate_pct": null,
+                "profit_factor": null,
+                "mean_net_return_pct": null,
+                "median_net_return_pct": null,
+                "p10_net_return_pct": null,
+                "p90_net_return_pct": null,
+                "mean_mae_pct": null,
+                "mean_mfe_pct": null,
+                "unique_signal_dates": 0,
+                "max_one_day_event_share_pct": null,
+                "top_5_days_event_share_pct": null,
+                "top_signal_dates": [],
+                "excluding_top_1_signal_date": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_2_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_top_5_signal_dates": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
+                },
+                "excluding_2024": {
+                  "events": 0,
+                  "win_rate_pct": null,
+                  "profit_factor": null,
+                  "mean_net_return_pct": null,
+                  "median_net_return_pct": null,
+                  "p10_net_return_pct": null,
+                  "p90_net_return_pct": null
                 }
               },
               "missing": {
