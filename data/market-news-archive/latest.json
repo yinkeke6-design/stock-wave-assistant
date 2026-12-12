@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-11T16-04Z",
-  "captured_at_utc": "2026-12-11T16:04:33.843263+00:00",
+  "snapshot_id": "2026-12-12T15-21Z",
+  "captured_at_utc": "2026-12-12T15:21:43.252587+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -30,8 +30,9 @@
       "error": "HTTP 502: {\"ok\":false,\"type\":\"industry\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
     },
     "boards_concept": {
-      "ok": true,
-      "count": 100
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"type\":\"concept\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
     },
     "flow": {
       "ok": false,
