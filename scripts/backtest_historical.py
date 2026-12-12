@@ -886,6 +886,37 @@ def run(con,security_meta=None):
         "selection_note":"Predeclared 120-session base breakout, next 3-10 sessions controlled retest and reclaim; train/validation/OOS and top-winner exclusions are reported separately.",
         "results":matrix08}
 
+    # Controlled stop/holding matrix for strategy 08. Costs are fixed at
+    # 0.30% one-way; vary only stop and holding horizon. Top-5 OOS winners
+    # are removed from the candidate stream and the portfolio is re-simulated.
+    stop_holding_matrix08={}
+    for stop_pct in (6,8,10,12):
+        for holding in (5,10,15,20):
+            trades08,opened08,unresolved08,delisted08=simulate_candidates(
+                list(stream08),one_way_cost=0.0030,stop_loss_pct=stop_pct,
+                holding_sessions=holding)
+            analysis08=analyze_trades(trades08)
+            oos08=[t for t in trades08 if t["entry_date"]>="2024-01-01"]
+            ranked08=sorted(oos08,key=lambda t:t["net_return"],reverse=True)
+            excluded={(t["signal_date"],t["code"]) for t in ranked08[:5]}
+            remaining=[x for x in stream08
+                if (x["signal_date"].isoformat(),x["code"]) not in excluded]
+            rerun08,_,_,_=simulate_candidates(
+                list(remaining),one_way_cost=0.0030,stop_loss_pct=stop_pct,
+                holding_sessions=holding)
+            stop_holding_matrix08[f"stop_{stop_pct}_hold_{holding}"]={
+                "candidate_signals":len(stream08),"completed_trades":len(trades08),
+                "metrics":analysis08["metrics"],
+                "by_entry_year":{y:v for y,v in analysis08["by_entry_year"].items() if y>="2021"},
+                "excluding_top5_resimulated_oos":analyze_trades(rerun08)["metrics"]["out_of_sample_2024_plus"],
+                "open_positions_at_dataset_end":opened08,
+                "unresolved_position":unresolved08,"delisted_proxy_count":delisted08}
+    results["08_long_base_breakout_retest_120"]["stop_holding_matrix"]={
+        "one_way_cost_pct":0.30,"stop_loss_pct":[6,8,10,12],
+        "holding_sessions":[5,10,15,20],
+        "selection_note":"Predeclared 4x4 stop/holding sensitivity. Select using train and validation only; OOS and top-5 removal are diagnostic.",
+        "results":stop_holding_matrix08}
+
     # Multi-stock portfolio audits for both the original and pre-filtered 05
     # candidate streams. Each capacity is selected chronologically and then
     # independently summarized in train, validation and untouched OOS periods.
@@ -1636,6 +1667,7 @@ def main():
         "multi_position_portfolio_audit":v.get("multi_position_portfolio_audit"),
         "strict_cost_audit":v.get("strict_cost_audit"),
         "strict_cost_exit_matrix":v.get("strict_cost_exit_matrix"),
+        "stop_holding_matrix":v.get("stop_holding_matrix"),
         "boundary_crossing_trades_excluded_from_train_validation":v["boundary_crossing_trades_excluded_from_train_validation"]}
         for k,v in strategy_results.items()},
       "strategy_trade_details":{k:v["trades"] for k,v in strategy_results.items()},
