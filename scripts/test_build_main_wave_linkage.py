@@ -7,6 +7,8 @@ class MainWaveLinkageTests(unittest.TestCase):
         self.assertEqual(day_of("2026年12月12日"), "2026-12-12")
         self.assertEqual(day_of("not-a-date"), "")
         self.assertIn("semiconductor", event_sectors("国家支持集成电路和芯片产业发展"))
+        self.assertEqual(event_sectors("关于支持产业高质量发展的通知"), [])
+        self.assertEqual(event_sectors("计算机行业服务能力持续提升"), [])
 
     def test_archived_event_normalizes_six_digit_issuer_code(self):
         with tempfile.TemporaryDirectory() as td:
