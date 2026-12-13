@@ -21,7 +21,7 @@ permissions:
   contents: read
 concurrency:
   group: pit-sector-regime-vol-risk-v1
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   full-market-research:
     runs-on: ubuntu-latest
