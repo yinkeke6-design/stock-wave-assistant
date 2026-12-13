@@ -138,12 +138,12 @@ def run(archive_dir, industry_glob, daily_path, output):
       CAST(f.d AS VARCHAR) feature_date,f.avg_pct_20,
       f.amount_5/NULLIF(f.amount_20,0) amount_ratio_5_20,f.turn,f.n20
       FROM edge_keys e ASOF LEFT JOIN features f
-      ON e.code=f.code AND CAST(e.event_date AS DATE)>=f.d""").fetchall()
+      ON e.code=f.code AND CAST(e.event_date AS DATE)>f.d""").fetchall()
     price={(r[0],r[1]):{"price_feature_date":r[2],"avg_pct_20":r[3],
         "amount_ratio_5_20":r[4],"turnover":r[5],"price_history_n20":r[6]} for r in rows}
     for e in edges:
         e.update(price.get((e["event_id"],e["linked_code"]),{}))
-        e["price_link_status"]="available" if e.get("price_feature_date")==e["event_date"] and e.get("price_history_n20",0)>=20 else "stale_or_incomplete"
+        e["price_link_status"]="available_prior_session" if e.get("price_feature_date") and e.get("price_feature_date")<e["event_date"] and e.get("price_history_n20",0)>=20 else "stale_or_incomplete"
         e["fundamental_status"]="not_connected_no_historical_pit_financial_dataset"
         e["capital_flow_status"]="not_connected_unreliable_source"
         e["trade_signal"]="NONE_LINKAGE_RESEARCH_ONLY"
@@ -152,7 +152,7 @@ def run(archive_dir, industry_glob, daily_path, output):
       "events":len(events),"issuer_edges":len(edges),
       "exact_issuer_edges":sum(e["link_method"]=="issuer_code_exact" for e in edges),
       "sector_proxy_edges":sum(e["link_method"]=="event_sector_to_pit_industry" for e in edges),
-      "price_same_day_edges":sum(e["price_link_status"]=="available" for e in edges),
+      "price_same_day_edges":sum(e["price_link_status"]=="available_prior_session" for e in edges),
       "fundamental_connected":False,"capital_flow_connected":False,
       "industry_snapshots":len(snapshots),"industry_first_date":min(snapshots),
       "industry_last_date":max(snapshots),
