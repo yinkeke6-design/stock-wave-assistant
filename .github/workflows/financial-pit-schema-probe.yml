@@ -1,0 +1,43 @@
+name: BaoStock financial PIT schema probe
+
+on:
+  push:
+    branches: [research/rigorous-wave-v4]
+    paths:
+      - 'scripts/probe_baostock_financial_pit.py'
+      - 'scripts/test_baostock_financial_pit.py'
+      - '.github/workflows/financial-pit-schema-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/rigorous-wave-v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install BaoStock SDK
+        run: python -m pip install --disable-pip-version-check baostock
+      - name: Compile and run publication-date safety tests
+        run: |
+          python -m py_compile scripts/probe_baostock_financial_pit.py scripts/test_baostock_financial_pit.py
+          python -m unittest -v scripts.test_baostock_financial_pit
+      - name: Probe financial API field schemas
+        run: |
+          python scripts/probe_baostock_financial_pit.py \
+            --code sh.600000 --year 2025 --quarter 3 \
+            --output financial-pit-schema-probe.json
+      - name: Upload schema probe report
+        uses: actions/upload-artifact@v4
+        with:
+          name: financial-pit-schema-probe-${{ github.run_id }}
+          path: financial-pit-schema-probe.json
+          retention-days: 90
+          if-no-files-found: error
