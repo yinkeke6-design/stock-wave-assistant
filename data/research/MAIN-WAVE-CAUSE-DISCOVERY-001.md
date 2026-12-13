@@ -1,4 +1,5 @@
-# MAIN-WAVE-CAUSE-DISCOVERY-001
+# 主升浪模型（MAIN-WAVE-CAUSE-DISCOVERY-001）
+模型名称：主升浪模型
 状态：PRE-REGISTERED / IMPLEMENTATION PLAN / NOT RUN
 分支：research/rigorous-wave-v4
 目标：发现 A 股个股主升浪启动前可提前观察、可跨时期复现的共同特征；联合研究消息面、政策面、基本面与量价结构。本文件不是策略收益报告，不代表已完成样本挖掘或回测。
