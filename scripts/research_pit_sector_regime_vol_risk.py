@@ -177,7 +177,20 @@ def self_tests():
     assert GATES["min_trades"] == {"train": 80, "validation": 25, "oos": 25}
     assert BUY_COST > 0 and SELL_COST > BUY_COST and STOP_PCT > 0
     assert HOLD_SESSIONS == 10 and MAX_POSITIONS == 20
-    return {"passed": 5, "failed": 0}
+    days = ["2024-01-%02d" % n for n in range(1, 12)]
+    path = {d: {"open": 100.0, "high": 102.0, "low": 99.0, "close": 101.0, "tradable": True} for d in days}
+    path[days[1]] = {"open": 98.0, "high": 99.0, "low": 90.0, "close": 91.0, "tradable": True}
+    event = {"key": ("000001", days[0]), "code": "000001", "signal_date": "2023-12-29",
+             "entry_date": days[0], "exit_date": days[-1], "vol10": .02,
+             "sector_excess20": .05, "vol_ratio": .6, "path": path}
+    risk_on = {d: {"breadth20": .60, "breadth60": .60} for d in days}
+    trades, curve, opened = simulate([event], days, risk_on, days[0], "2024-02-01")
+    assert len(trades) == 1 and trades[0]["exit_date"] == days[1] and trades[0]["exit_reason"] == "stop"
+    assert curve[0]["exposure"] <= .081 and opened == 0
+    risk_off = {d: {"breadth20": .35, "breadth60": .30} for d in days}
+    no_trade, no_curve, _ = simulate([event], days, risk_off, days[0], "2024-02-01")
+    assert len(no_trade) == 0 and max(x["exposure"] for x in no_curve) == 0
+    return {"passed": 8, "failed": 0}
 
 def main():
     ap = argparse.ArgumentParser()
@@ -202,7 +215,7 @@ def main():
     db.execute("CREATE VIEW raw AS SELECT CAST(date AS DATE) d, code, TRY_CAST(open AS DOUBLE) ro, TRY_CAST(high AS DOUBLE) rh, TRY_CAST(low AS DOUBLE) rl, TRY_CAST(close AS DOUBLE) rc, TRY_CAST(amount AS DOUBLE) amount, CAST(tradestatus AS VARCHAR) ts, CAST(isST AS VARCHAR) st FROM read_csv('" + daily + "', header=true, all_varchar=true)")
     db.execute("CREATE VIEW fac AS SELECT code, CAST(dividOperateDate AS DATE) fd, TRY_CAST(backAdjustFactor AS DOUBLE) factor FROM read_csv('" + factors + "', header=true, all_varchar=true) WHERE TRY_CAST(backAdjustFactor AS DOUBLE)>0")
     db.execute("CREATE VIEW bars AS SELECT r.d,r.code,r.ro*COALESCE(f.factor,1) o,r.rh*COALESCE(f.factor,1) h,r.rl*COALESCE(f.factor,1) l,r.rc*COALESCE(f.factor,1) c,r.amount,r.ts,r.st FROM raw r ASOF LEFT JOIN fac f ON r.code=f.code AND r.d>=f.fd WHERE r.rc>0 AND r.ro>0 AND r.rh>0 AND r.rl>0")
-    db.execute("CREATE VIEW mem0 AS SELECT CAST(snapshot_date AS DATE) snap,code,industry,CAST(updateDate AS DATE) upd FROM read_csv('" + industry + "', header=true, all_varchar=true, union_by_name=true) WHERE industry IS NOT NULL AND trim(industry)<>'' AND industryClassification='证监会行业分类' AND CAST(updateDate AS DATE)<=CAST(snapshot_date AS DATE)")
+    db.execute("CREATE VIEW mem0 AS SELECT CAST(snapshot_date AS DATE) snap,code,industry,TRY_CAST(updateDate AS DATE) upd FROM read_csv('" + industry + "', header=true, all_varchar=true, union_by_name=true) WHERE industry IS NOT NULL AND trim(industry)<>'' AND industryClassification='证监会行业分类' AND TRY_CAST(updateDate AS DATE)<=TRY_CAST(snapshot_date AS DATE)")
     db.execute("CREATE VIEW mem AS SELECT *,LEAD(snap) OVER(PARTITION BY code ORDER BY snap) next_snap FROM mem0")
     db.execute("""CREATE VIEW stock0 AS SELECT *, c/LAG(c,1) OVER(PARTITION BY code ORDER BY d)-1 ret1,
       c/LAG(c,5) OVER(PARTITION BY code ORDER BY d)-1 ret5,
@@ -258,6 +271,10 @@ def main():
     market = {r[0].isoformat(): {"breadth20": float(r[1]), "breadth60": float(r[2])} for r in market_rows if r[1] is not None and r[2] is not None}
     dataset_end = calendar[-1]
     dataset_end_exclusive = (date.fromisoformat(dataset_end) + timedelta(days=1)).isoformat()
+    daily_rows, security_count, first_daily_date, last_daily_date = db.execute(
+        "SELECT COUNT(*),COUNT(DISTINCT code),MIN(d),MAX(d) FROM bars").fetchone()
+    membership_rows, industry_count = db.execute(
+        "SELECT COUNT(*),COUNT(DISTINCT industry) FROM mem0").fetchone()
     # Conservative parameter neighbour: stricter sector excess and contraction thresholds.
     variants = {}
     for name, e_min, v_ratio, amp_ratio in (("PIT_SECTOR_REGIME_VOL_RISK_V1", .03, .75, .80),
@@ -273,7 +290,9 @@ def main():
       "status": "PASS" if both_pass else "REJECTED_OR_INSUFFICIENT",
       "liveEnabled": False, "liveTradingAllowed": False,
       "data": {"daily_file": args.daily, "factor_file": args.factors, "industry_glob": args.industry_glob,
-        "last_date": dataset_end, "signals": len(events), "variants": len(variants)},
+        "last_date": dataset_end, "first_date": str(first_daily_date), "daily_rows": daily_rows,
+        "securities": security_count, "industry_membership_rows": membership_rows,
+        "industries": industry_count, "signals": len(events), "variants": len(variants)},
       "execution": {"entry": "next exchange session open after signal close", "T_plus_1": True,
         "buy_cost": BUY_COST, "sell_cost": SELL_COST, "stop_loss_pct": STOP_PCT,
         "holding_sessions": HOLD_SESSIONS, "max_positions": MAX_POSITIONS,
