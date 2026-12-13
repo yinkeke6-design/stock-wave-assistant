@@ -53,14 +53,19 @@ def metrics(trades, curve, start, end, label):
     chosen = [t for t in trades if start <= t["entry_date"] < end and t["exit_date"] < end]
     returns = [t["net_return"] for t in chosen]
     wins = sum(x > 0 for x in returns)
+    rows = [p for p in curve if start <= p["date"] < end]
     years = defaultdict(list)
-    for p in curve:
-        if start <= p["date"] < end:
-            years[p["date"][:4]].append(p["equity"])
-    annual = {y: (v[-1] / v[0] - 1.0) if v and v[0] else 0.0 for y, v in years.items()}
+    for p in rows:
+        years[p["date"][:4]].append(p["equity"])
+    annual = {}
+    prior_year_end = 1.0
+    for year in sorted(years):
+        annual[year] = (years[year][-1] / prior_year_end - 1.0) if prior_year_end else -1.0
+        prior_year_end = years[year][-1]
     pos_ratio = sum(v > 0 for v in annual.values()) / len(annual) if annual else 0.0
-    vals = [p["equity"] for p in curve if start <= p["date"] < end]
-    peak, dd = 0.0, 0.0
+    vals = [p["equity"] for p in rows]
+    # The initial portfolio value is 1.0; include first-day losses in peak-to-trough drawdown.
+    peak, dd = 1.0, 0.0
     for value in vals:
         peak = max(peak, value)
         if peak:
@@ -71,7 +76,7 @@ def metrics(trades, curve, start, end, label):
             "positive_year_ratio": round(pos_ratio, 4),
             "positive_years": sum(v > 0 for v in annual.values()),
             "years": len(annual), "annual_returns": {k: round(v * 100, 2) for k, v in sorted(annual.items())},
-            "portfolio_return_pct": round((vals[-1] / vals[0] - 1) * 100, 2) if len(vals) > 1 and vals[0] else None}
+            "portfolio_return_pct": round((vals[-1] - 1.0) * 100, 2) if vals else None}
 
 def load_out_dates(path):
     result = {}
