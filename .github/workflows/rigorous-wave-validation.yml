@@ -35,10 +35,12 @@ jobs:
       - name: Configure runner swap space
         run: |
           set -euo pipefail
-          sudo fallocate -l 10G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=10240
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          free -h
+          if [ -f /mnt/swapfile_extra ]; then sudo swapoff /mnt/swapfile_extra || true; sudo rm -f /mnt/swapfile_extra; fi
+          sudo fallocate -l 8G /mnt/swapfile_extra || sudo dd if=/dev/zero of=/mnt/swapfile_extra bs=1M count=8192
+          sudo chmod 600 /mnt/swapfile_extra
+          sudo mkswap /mnt/swapfile_extra
+          sudo swapon /mnt/swapfile_extra
           free -h
       - name: Set up Python & DuckDB
         uses: actions/setup-python@v5
