@@ -36,6 +36,8 @@ jobs:
           framework = Path("data/research/LINKAGE-MODEL-FRAMEWORK-001.md").read_text(encoding="utf-8")
           checks = {
               "homepage five-link model": "EVENT → FUNDAMENTALS → EXPECTATION GAP → CAPITAL → MAIN TREND" in page,
+              "homepage event clue pool": 'id="linkageEvents"' in page,
+              "event clues not mislabeled as company benefits": "尚未证明公司受益" in page,
               "announcement collection": "latestAnnouncements=items" in app,
               "announcement passed to report": "announcements:latestAnnouncements" in app,
               "report accepts announcements": "announcements:(Array.isArray(d.announcements)" in report,
