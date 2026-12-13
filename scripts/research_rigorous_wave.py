@@ -52,7 +52,7 @@ GATES = {
 class StrategySpec:
     name: str
     description: str
-    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust | money_flow
+    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust | money_flow | industry_risk_momentum
     board_filter: str         # "mainboard" (sh.60/sz.00) | "all"
     max_positions: int
     budget_divisor: int
@@ -443,6 +443,84 @@ STRATEGIES: Dict[str, StrategySpec] = {
         money_flow_delta_min=0.10,
         experiment_id="EXP-MFLOW-001-H20",
     ),
+    "IRSMOM_RANK_V1": StrategySpec(
+        name="IRSMOM_RANK_V1 · 点时强行业内风险调整动量",
+        description=(
+            "预注册实验 EXP-IRSMOM-001：在点时行业领先且行业广度为正的股票中，"
+            "仅选站上上升MA60、20日收益为正的个股，并按20日波动率调整后的动量与行业强度联合排序。"
+            "假设风险调整后的横截面趋势可减少高波动追涨股的负贡献；不是广度突变或成交额收盘位置策略。"
+            "次日开盘入场，单笔风险预算0.4%、总敞口60%、固定8%止损、最高收盘回撤12%、"
+            "市场MA60广度低于20%或30日到期退出。"
+        ),
+        mode="industry_risk_momentum",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=10,
+        max_daily_entries=3,
+        hold_sessions=30,
+        stop_loss_pct=-0.08,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        trailing_stop_pct=0.12,
+        ind_excess20_min=0.02,
+        ind_breadth5_min=0.55,
+        ind_top_n=5,
+        experiment_id="EXP-IRSMOM-001",
+    ),
+    "IRSMOM_RANK_IND3": StrategySpec(
+        name="IRSMOM_RANK_IND3 · 行业排名邻域",
+        description="EXP-IRSMOM-001 预注册邻域：只将允许的领先行业排名从前5收紧到前3。",
+        mode="industry_risk_momentum",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=10,
+        max_daily_entries=3,
+        hold_sessions=30,
+        stop_loss_pct=-0.08,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        trailing_stop_pct=0.12,
+        ind_excess20_min=0.02,
+        ind_breadth5_min=0.55,
+        ind_top_n=3,
+        experiment_id="EXP-IRSMOM-001-IND3",
+    ),
+    "IRSMOM_RANK_H25": StrategySpec(
+        name="IRSMOM_RANK_H25 · 持有期邻域",
+        description="EXP-IRSMOM-001 预注册邻域：只将最长持有期从30日缩短到25日。",
+        mode="industry_risk_momentum",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=10,
+        max_daily_entries=3,
+        hold_sessions=25,
+        stop_loss_pct=-0.08,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        trailing_stop_pct=0.12,
+        ind_excess20_min=0.02,
+        ind_breadth5_min=0.55,
+        ind_top_n=5,
+        experiment_id="EXP-IRSMOM-001-H25",
+    ),
 }
 
 
@@ -516,12 +594,17 @@ def prepare_duckdb_features(
         c.execute(f"SET temp_directory='{spill_dir.as_posix()}'")
         return c
 
-    feat_pq = Path(cache_dir) / "feat_v4.parquet" if cache_dir else None
-    breadth_pq = Path(cache_dir) / "breadth_v4.parquet" if cache_dir else None
-    dq_json = Path(cache_dir) / "dq_v4.json" if cache_dir else None
-    ind_pq = Path(cache_dir) / "industry_rank_v4.parquet" if cache_dir else None
+    feat_pq = Path(cache_dir) / "feat_v5.parquet" if cache_dir else None
+    breadth_pq = Path(cache_dir) / "breadth_v5.parquet" if cache_dir else None
+    dq_json = Path(cache_dir) / "dq_v5.json" if cache_dir else None
+    ind_pq = Path(cache_dir) / "industry_rank_v5.parquet" if cache_dir else None
 
-    if feat_pq and breadth_pq and dq_json and feat_pq.exists() and breadth_pq.exists() and dq_json.exists():
+    industry_cache_required = bool(industry_glob)
+    if (
+        feat_pq and breadth_pq and dq_json
+        and feat_pq.exists() and breadth_pq.exists() and dq_json.exists()
+        and (not industry_cache_required or (ind_pq and ind_pq.exists()))
+    ):
         con = get_configured_con()
         con.execute(f"CREATE VIEW feat AS SELECT * FROM read_parquet('{feat_pq.as_posix()}')")
         con.execute(f"CREATE VIEW breadth AS SELECT * FROM read_parquet('{breadth_pq.as_posix()}')")
@@ -1335,7 +1418,7 @@ def run_simulation(
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "catastrophe_stop_loss"
                     counters["stop_loss_triggers"] += 1
-                elif spec.mode in {"breadth_thrust", "money_flow"} and risk_off_dates and day in risk_off_dates:
+                elif spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum"} and risk_off_dates and day in risk_off_dates:
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "market_breadth_failure"
                     counters["market_breadth_exit_triggers"] += 1
@@ -1638,6 +1721,37 @@ def simulate_portfolio(
             AND f.c > f.ma20 AND f.ma20 > f.ma60
             AND b.b60 >= 0.25
         """
+    elif spec.mode == "industry_risk_momentum":
+        sig_sql = f"""
+          SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
+            (
+              f.ret20 / NULLIF(f.std20 * SQRT(20.0), 0)
+              + ir.ind_ex20 * 2.0
+              + ir.ind_ex5
+            ) AS rank_score,
+            'INDUSTRY_RISK_ADJUSTED_MOMENTUM' AS engine_tag,
+            b.b60,
+            f.avg_amt20,
+            f.std20,
+            0.60 AS regime_gross_cap
+          FROM feat f
+          JOIN breadth b USING(d)
+          JOIN industry_pit_rank ir ON f.d = ir.d AND f.code = ir.code
+          WHERE f.seg_rn >= 65 AND f.ts = '1'
+            AND COALESCE(f.st, '0') NOT IN ('1', 'true', 'True')
+            {board_sql}
+            AND f.avg_amt20 >= {spec.min_avg_amt20} AND f.raw_c >= 2.0
+            AND f.std20 > 1e-6 AND f.std20 < {spec.std20_max}
+            AND f.is_limit_up_lock = 0 AND f.is_discontinuity = 0
+            AND f.c > f.ma60
+            AND f.ma60 > COALESCE(f.ma60_20ago, f.ma60 * 0.98)
+            AND f.ret20 > 0
+            AND ir.ind_rank <= {spec.ind_top_n}
+            AND ir.ind_ex20 >= {spec.ind_excess20_min}
+            AND ir.ind_ex5 > 0
+            AND ir.ind_b5 >= {spec.ind_breadth5_min}
+            AND b.b60 >= 0.25
+        """
     else:
         sig_sql = f"""
           SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
@@ -1695,7 +1809,7 @@ def simulate_portfolio(
 
     signal_screen = (
         compute_signal_screen(cal, signals_by_day, bars, spec.max_entry_gap_pct)
-        if spec.mode in {"breadth_thrust", "money_flow"} else None
+        if spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum"} else None
     )
     risk_off_dates = None
     if spec.mode == "breadth_thrust":
@@ -1704,6 +1818,11 @@ def simulate_portfolio(
             for r in con.execute("SELECT d FROM breadth WHERE b20 < 0.20").fetchall()
         }
     elif spec.mode == "money_flow":
+        risk_off_dates = {
+            r[0].isoformat()
+            for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
+        }
+    elif spec.mode == "industry_risk_momentum":
         risk_off_dates = {
             r[0].isoformat()
             for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
@@ -2216,6 +2335,7 @@ def main():
             "D_LONG_BASE_H25",
             "BTH_PIT_THRUST_V1",
             "MFLOW_ACCUM_V1",
+            "IRSMOM_RANK_V1",
         )
         res = simulate_portfolio(con, sid, spec, sec_meta, with_sensitivity=with_sens)
         run_id = os.environ.get("GITHUB_RUN_ID", "local")

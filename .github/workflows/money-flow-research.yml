@@ -1,11 +1,6 @@
 name: Money Flow Accumulation Research
 
 on:
-  push:
-    branches: ["research/**"]
-    paths:
-      - "scripts/research_rigorous_wave.py"
-      - ".github/workflows/money-flow-research.yml"
   workflow_dispatch:
     inputs:
       source_run_id:
