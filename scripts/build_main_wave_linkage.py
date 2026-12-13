@@ -82,6 +82,9 @@ def asof_industry(snapshots, code, event_date):
         if code in snapshots[snap]: return snap,snapshots[snap][code]
     return "",None
 
+def prior_price_status(feature_date, event_date, history_n):
+    return "available_prior_session" if feature_date and feature_date < event_date and (history_n or 0) >= 20 else "stale_or_incomplete"
+
 def run(archive_dir, industry_glob, daily_path, output):
     import duckdb
     events=load_events(archive_dir)
@@ -143,16 +146,25 @@ def run(archive_dir, industry_glob, daily_path, output):
         "amount_ratio_5_20":r[4],"turnover":r[5],"price_history_n20":r[6]} for r in rows}
     for e in edges:
         e.update(price.get((e["event_id"],e["linked_code"]),{}))
-        e["price_link_status"]="available_prior_session" if e.get("price_feature_date") and e.get("price_feature_date")<e["event_date"] and e.get("price_history_n20",0)>=20 else "stale_or_incomplete"
+        e["price_link_status"]=prior_price_status(e.get("price_feature_date"),e["event_date"],e.get("price_history_n20"))
         e["fundamental_status"]="not_connected_no_historical_pit_financial_dataset"
         e["capital_flow_status"]="not_connected_unreliable_source"
         e["trade_signal"]="NONE_LINKAGE_RESEARCH_ONLY"
     output=Path(output); output.parent.mkdir(parents=True,exist_ok=True)
+    sector_edge_counts=defaultdict(int)
+    event_type_counts=defaultdict(int)
+    for event in events: event_type_counts[event["event_type"]]+=1
+    for edge in edges:
+        for sector in edge.get("matched_sectors",edge.get("sectors",[])):
+            sector_edge_counts[sector]+=1
     summary={"schema_version":1,"status":"LINKAGE_DATASET_BUILT_NOT_A_VALIDATED_MODEL",
-      "events":len(events),"issuer_edges":len(edges),
+      "events":len(events),"event_type_counts":dict(event_type_counts),"issuer_edges":len(edges),
+      "unique_linked_issuers":len({e["linked_code"] for e in edges}),
       "exact_issuer_edges":sum(e["link_method"]=="issuer_code_exact" for e in edges),
       "sector_proxy_edges":sum(e["link_method"]=="event_sector_to_pit_industry" for e in edges),
-      "price_same_day_edges":sum(e["price_link_status"]=="available_prior_session" for e in edges),
+      "sector_proxy_edge_counts":dict(sector_edge_counts),
+      "price_prior_session_edges":sum(e["price_link_status"]=="available_prior_session" for e in edges),
+      "price_missing_or_stale_edges":sum(e["price_link_status"]!="available_prior_session" for e in edges),
       "fundamental_connected":False,"capital_flow_connected":False,
       "industry_snapshots":len(snapshots),"industry_first_date":min(snapshots),
       "industry_last_date":max(snapshots),
