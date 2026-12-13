@@ -22,6 +22,29 @@ def pf(trades):
     l = -sum(min(0.0, t["net_return"]) for t in trades)
     return round(w / l, 4) if l > 0 else ("inf" if w > 0 else None)
 
+def price_limit_rate(code, day, st):
+    symbol = str(code).split(".")[-1]
+    if str(st).strip().lower() in ("1", "true", "yes"):
+        return .05
+    if symbol.startswith("688") and day >= "2019-07-22":
+        return .20
+    if symbol.startswith(("300", "301")) and day >= "2020-08-24":
+        return .20
+    return .10
+
+def locked_limit(bar, code, day, direction):
+    pct = bar.get("pct")
+    if pct is None:
+        return False
+    flat = max(bar["open"], bar["high"], bar["low"], bar["close"]) - min(
+        bar["open"], bar["high"], bar["low"], bar["close"]) <= max(1e-7, abs(bar["open"]) * 1e-6)
+    if not flat:
+        return False
+    rate = price_limit_rate(code, day, bar.get("st"))
+    if direction == "up":
+        return rate * 100 - .35 <= pct <= rate * 100 + 1.0
+    return -rate * 100 - 1.0 <= pct <= -rate * 100 + .35
+
 def metrics(trades, curve, start, end, label):
     chosen = [t for t in trades if start <= t["entry_date"] < end and t["exit_date"] < end]
     returns = [t["net_return"] for t in chosen]
@@ -66,13 +89,18 @@ def simulate(events, calendar, market, start, end, omit_keys=None):
                     p["held"] += 1
                     stop_hit = bar["low"] <= p["stop"]
                     time_exit = p["held"] >= HOLD_SESSIONS
-                    if stop_hit or time_exit:
-                        if stop_hit:
-                            px = min(bar["open"], p["stop"])
-                            reason = "stop"
+                    wants_exit = p.get("exit_pending", False) or stop_hit or time_exit
+                    if wants_exit:
+                        if locked_limit(bar, p["code"], day, "down"):
+                            p["exit_pending"] = True
+                            kept.append(p)
+                            continue
+                        if p.get("exit_pending", False):
+                            px, reason = bar["open"], "limit_unlock"
+                        elif stop_hit:
+                            px, reason = min(bar["open"], p["stop"]), "stop"
                         else:
-                            px = bar["close"]
-                            reason = "time"
+                            px, reason = bar["close"], "time"
                         proceeds = p["shares"] * px * (1 - SELL_COST)
                         cash += proceeds
                         ret = proceeds / p["cost_basis"] - 1
@@ -110,6 +138,8 @@ def simulate(events, calendar, market, start, end, omit_keys=None):
                 continue
             first = e["path"].get(day)
             if not first or not first["tradable"] or first["open"] <= 0:
+                continue
+            if locked_limit(first, e["code"], day, "up"):
                 continue
             cost_basis = allocation
             shares = allocation / (first["open"] * (1 + BUY_COST))
@@ -212,9 +242,9 @@ def main():
     daily = str(args.daily).replace("\\", "/").replace("'", "''")
     factors = str(args.factors).replace("\\", "/").replace("'", "''")
     industry = str(args.industry_glob).replace("\\", "/").replace("'", "''")
-    db.execute("CREATE VIEW raw AS SELECT CAST(date AS DATE) d, code, TRY_CAST(open AS DOUBLE) ro, TRY_CAST(high AS DOUBLE) rh, TRY_CAST(low AS DOUBLE) rl, TRY_CAST(close AS DOUBLE) rc, TRY_CAST(amount AS DOUBLE) amount, CAST(tradestatus AS VARCHAR) ts, CAST(isST AS VARCHAR) st FROM read_csv('" + daily + "', header=true, all_varchar=true)")
+    db.execute("CREATE VIEW raw AS SELECT CAST(date AS DATE) d, code, TRY_CAST(open AS DOUBLE) ro, TRY_CAST(high AS DOUBLE) rh, TRY_CAST(low AS DOUBLE) rl, TRY_CAST(close AS DOUBLE) rc, TRY_CAST(amount AS DOUBLE) amount, CAST(tradestatus AS VARCHAR) ts, CAST(isST AS VARCHAR) st, TRY_CAST(pctChg AS DOUBLE) pctChg FROM read_csv('" + daily + "', header=true, all_varchar=true)")
     db.execute("CREATE VIEW fac AS SELECT code, CAST(dividOperateDate AS DATE) fd, TRY_CAST(backAdjustFactor AS DOUBLE) factor FROM read_csv('" + factors + "', header=true, all_varchar=true) WHERE TRY_CAST(backAdjustFactor AS DOUBLE)>0")
-    db.execute("CREATE VIEW bars AS SELECT r.d,r.code,r.ro*COALESCE(f.factor,1) o,r.rh*COALESCE(f.factor,1) h,r.rl*COALESCE(f.factor,1) l,r.rc*COALESCE(f.factor,1) c,r.amount,r.ts,r.st FROM raw r ASOF LEFT JOIN fac f ON r.code=f.code AND r.d>=f.fd WHERE r.rc>0 AND r.ro>0 AND r.rh>0 AND r.rl>0")
+    db.execute("CREATE VIEW bars AS SELECT r.d,r.code,r.ro*COALESCE(f.factor,1) o,r.rh*COALESCE(f.factor,1) h,r.rl*COALESCE(f.factor,1) l,r.rc*COALESCE(f.factor,1) c,r.amount,r.ts,r.st,TRY_CAST(r.pctChg AS DOUBLE) pct FROM raw r ASOF LEFT JOIN fac f ON r.code=f.code AND r.d>=f.fd WHERE r.rc>0 AND r.ro>0 AND r.rh>0 AND r.rl>0")
     db.execute("CREATE VIEW mem0 AS SELECT CAST(snapshot_date AS DATE) snap,code,industry,TRY_CAST(updateDate AS DATE) upd FROM read_csv('" + industry + "', header=true, all_varchar=true, union_by_name=true) WHERE industry IS NOT NULL AND trim(industry)<>'' AND industryClassification='证监会行业分类' AND TRY_CAST(updateDate AS DATE)<=TRY_CAST(snapshot_date AS DATE)")
     db.execute("CREATE VIEW mem AS SELECT *,LEAD(snap) OVER(PARTITION BY code ORDER BY snap) next_snap FROM mem0")
     db.execute("""CREATE VIEW stock0 AS SELECT *, c/LAG(c,1) OVER(PARTITION BY code ORDER BY d)-1 ret1,
@@ -247,23 +277,24 @@ def main():
         raise RuntimeError("No PIT sector/volatility signals found; do not publish a pass report.")
     # Candidate paths are bounded to the ten-session holding window plus entry day.
     db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,s.amp10/NULLIF(s.amp40,0) amp_ratio,
-      s.vol10/NULLIF(s.vol40,0) vol_ratio,b.d,b.o,b.h,b.l,b.c,b.ts,
+      s.vol10/NULLIF(s.vol40,0) vol_ratio,b.d,b.o,b.h,b.l,b.c,b.ts,b.pct,b.st,
       ROW_NUMBER() OVER(PARTITION BY s.code,s.d ORDER BY b.d) path_n
       FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date AND b.ts='1'""")
-    path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,amp_ratio,vol_ratio,d,o,h,l,c,ts FROM paths WHERE path_n<=11 ORDER BY entry_date,code,d").fetchall()
+    path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,amp_ratio,vol_ratio,d,o,h,l,c,ts,pct,st FROM paths WHERE path_n<=31 ORDER BY entry_date,code,d").fetchall()
     events_map = {}
     for row in path_rows:
-        code, sd, ed, vol, excess, ar, vr, d, o, h, l, c, ts = row
+        code, sd, ed, vol, excess, ar, vr, d, o, h, l, c, ts, pct, st = row
         key = (str(code), sd.isoformat())
         if key not in events_map:
             events_map[key] = {"key": key, "code": str(code), "signal_date": sd.isoformat(),
                 "entry_date": ed.isoformat(), "vol10": float(vol), "sector_excess20": float(excess),
                 "vol_ratio": float(vr), "amp_ratio": float(ar), "path": {}}
         events_map[key]["path"][d.isoformat()] = {"open": float(o), "high": float(h), "low": float(l),
-            "close": float(c), "tradable": str(ts).strip() == "1"}
+            "close": float(c), "tradable": str(ts).strip() == "1", "pct": float(pct) if pct is not None else None, "st": str(st)}
     events = []
     for e in events_map.values():
-        e["exit_date"] = max(e["path"])
+        path_dates = sorted(e["path"])
+        e["exit_date"] = path_dates[min(HOLD_SESSIONS, len(path_dates) - 1)]
         if len(e["path"]) >= HOLD_SESSIONS + 1:
             events.append(e)
     calendar = [r[0].isoformat() for r in db.execute("SELECT DISTINCT d FROM bars ORDER BY d").fetchall()]
