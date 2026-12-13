@@ -1,0 +1,87 @@
+name: Main-wave point-in-time linkage research
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Run containing baostock-full-dataset"
+        required: true
+        default: "48123450347"
+      industry_run_id:
+        description: "Run containing baostock-industry-history"
+        required: true
+        default: "48382524277"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: main-wave-linkage-research
+  cancel-in-progress: false
+
+jobs:
+  build-linkage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/rigorous-wave-v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install DuckDB
+        run: python -m pip install --disable-pip-version-check --no-cache-dir duckdb==1.4.3
+      - name: Compile and run linkage unit tests
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/build_main_wave_linkage.py scripts/test_build_main_wave_linkage.py
+          python -m unittest -v scripts.test_build_main_wave_linkage
+      - name: Download full-market daily history
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock
+      - name: Download point-in-time industry history
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: ${{ inputs.industry_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/industry
+      - name: Verify source datasets
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock/daily_all.csv.gz
+          find /tmp/industry -name '*.csv.gz' -print -quit | grep -q .
+          gzip -t /tmp/baostock/daily_all.csv.gz
+      - name: Build event to sector to issuer to prior-price linkage
+        run: |
+          set -euo pipefail
+          python scripts/build_main_wave_linkage.py \
+            --archive-dir data/market-news-archive \
+            --industry-glob '/tmp/industry/**/*.csv.gz' \
+            --daily /tmp/baostock/daily_all.csv.gz \
+            --output /tmp/MAIN-WAVE-LINKAGE-001.json
+          gzip -c /tmp/MAIN-WAVE-LINKAGE-001.json > MAIN-WAVE-LINKAGE-001.json.gz
+          python - <<'PY'
+          import gzip, json
+          with gzip.open("MAIN-WAVE-LINKAGE-001.json.gz","rt",encoding="utf-8") as f:
+              report=json.load(f)
+          s=report["summary"]
+          assert s["status"]=="LINKAGE_DATASET_BUILT_NOT_A_VALIDATED_MODEL"
+          assert s["events"]>0 and s["issuer_edges"]>0
+          assert s["fundamental_connected"] is False
+          assert s["capital_flow_connected"] is False
+          print(json.dumps(s,ensure_ascii=False,indent=2))
+          PY
+      - name: Upload linkage dataset and summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAIN-WAVE-LINKAGE-001-${{ github.run_id }}
+          path: MAIN-WAVE-LINKAGE-001.json.gz
+          retention-days: 90
+          if-no-files-found: error
