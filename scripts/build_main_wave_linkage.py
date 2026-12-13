@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Build an auditable point-in-time policy/news -> industry -> issuer -> price linkage.
+
+This is a linkage dataset builder, not a trading strategy. It never creates a buy signal.
+"""
+from __future__ import annotations
+import argparse, csv, gzip, json, re
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+
+SECTORS = {
+ "semiconductor": {"event":["半导体","芯片","集成电路","晶圆","封装测试"],"industry":["半导体","集成电路","电子元件","电子器件"]},
+ "ai_compute": {"event":["人工智能","大模型","算力","数据中心","云计算"],"industry":["软件和信息技术服务","互联网和相关服务","通信设备","计算机","数据中心"]},
+ "robot": {"event":["机器人","具身智能","工业机器人","自动化"],"industry":["通用设备制造","专用设备制造","仪器仪表","自动化设备","机器人"]},
+ "new_energy": {"event":["新能源","储能","光伏","风电","氢能","动力电池"],"industry":["电气机械和器材制造","电池制造","光伏设备","电力设备","新能源"]},
+ "low_altitude": {"event":["低空经济","低空飞行","无人机","eVTOL"],"industry":["航空运输","航空航天器","航空装备","无人机"]},
+ "commercial_space": {"event":["商业航天","卫星互联网","卫星","火箭"],"industry":["航空航天器","航天器","卫星通信","航空装备"]},
+ "auto": {"event":["新能源汽车","智能网联汽车","自动驾驶","汽车产业"],"industry":["汽车制造","汽车零部件","汽车整车"]},
+ "medicine": {"event":["创新药","生物医药","医疗器械","医药","医疗"],"industry":["医药制造","医疗仪器","医疗器械","生物药品"]},
+ "consumer": {"event":["促消费","消费品","零售","家电","文旅","服务业"],"industry":["零售业","家用电器","文化艺术","旅游业","食品制造"]},
+ "power_grid": {"event":["电网","核电","电力","水利","基础设施"],"industry":["电力生产","电力供应","电网设备","水利管理","土木工程"]},
+}
+
+def clean(s):
+    return re.sub(r"\\s+", " ", str(s or "")).strip()
+
+def day_of(value):
+    m=re.search(r"(20\\d{2})[-/年](\\d{1,2})[-/月](\\d{1,2})",str(value or ""))
+    if not m: return ""
+    try: return date(int(m.group(1)),int(m.group(2)),int(m.group(3))).isoformat()
+    except ValueError: return ""
+
+def event_sectors(text):
+    t=clean(text)
+    return [key for key,rule in SECTORS.items() if any(w in t for w in rule["event"])]
+
+def load_events(archive_dir):
+    events={}
+    for path in sorted(Path(archive_dir).glob("*.json.gz")):
+        try:
+            with gzip.open(path,"rt",encoding="utf-8") as f: snap=json.load(f)
+        except Exception: continue
+        snap_id=str(snap.get("snapshot_id") or path.stem)
+        sources=snap.get("sources") or {}
+        for source_name in ("policy","news","announcements"):
+            payload=(sources.get(source_name) or {}).get("payload") or {}
+            items=payload.get("items") or []
+            for item in items:
+                title=clean(item.get("title") or "")
+                summary=clean(item.get("summary") or item.get("answer") or "")
+                published=day_of(item.get("publishedAt") or item.get("date") or item.get("pubtime") or "")
+                if not published or len(title)<4: continue
+                code=clean(item.get("code") or "")
+                sectors=event_sectors(title+" "+summary)
+                if not code and not sectors: continue
+                key=(source_name,published,code,title)
+                events[key]={"event_id":f"{source_name}:{published}:{code}:{abs(hash(title))%100000000}",
+                    "event_type":source_name,"event_date":published,"title":title,
+                    "summary":summary[:240],"source":clean(item.get("source") or source_name),
+                    "source_url":clean(item.get("url") or ""),"code":code,
+                    "sectors":sectors,"snapshot_id":snap_id}
+    return list(events.values())
+
+def load_industries(paths):
+    snapshots=defaultdict(dict)
+    for name in paths:
+        with gzip.open(name,"rt",newline="",encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                snap=day_of(row.get("snapshot_date"))
+                code=clean(row.get("code"))
+                if snap and code:
+                    snapshots[snap][code]={"name":clean(row.get("code_name")),
+                        "industry":clean(row.get("industry")),
+                        "classification":clean(row.get("industryClassification"))}
+    return snapshots
+
+def asof_industry(snapshots, code, event_date):
+    for snap in sorted((x for x in snapshots if x<=event_date),reverse=True):
+        if code in snapshots[snap]: return snap,snapshots[snap][code]
+    return "",None
+
+def run(archive_dir, industry_glob, daily_path, output):
+    import duckdb
+    events=load_events(archive_dir)
+    industry_files=sorted(Path().glob(industry_glob))
+    if not industry_files: raise RuntimeError("No point-in-time industry CSV shards found")
+    snapshots=load_industries(industry_files)
+    edges=[]
+    for event in events:
+        code=event["code"]
+        if code:
+            snap,issuer=asof_industry(snapshots,code,event["event_date"])
+            edges.append({**event,"linked_code":code,"linked_name":(issuer or {}).get("name",""),
+                "industry_snapshot_date":snap,"industry":(issuer or {}).get("industry",""),
+                "link_method":"issuer_code_exact","link_confidence":"high" if issuer else "issuer_code_only"})
+            continue
+        for snap_date, members in snapshots.items():
+            if snap_date>event["event_date"]: continue
+        snap_date=max((x for x in snapshots if x<=event["event_date"]),default="")
+        if not snap_date: continue
+        for member_code,issuer in snapshots[snap_date].items():
+            industry=issuer["industry"]
+            matched=[sector for sector in event["sectors"]
+                if any(alias in industry for alias in SECTORS[sector]["industry"])]
+            if matched:
+                edges.append({**event,"linked_code":member_code,"linked_name":issuer["name"],
+                    "industry_snapshot_date":snap_date,"industry":industry,
+                    "link_method":"event_sector_to_pit_industry","link_confidence":"sector_proxy",
+                    "matched_sectors":matched})
+    if not edges: raise RuntimeError("No event-to-issuer edges; inspect archive and industry schemas")
+    con=duckdb.connect()
+    con.execute("SET threads=2")
+    d=str(Path(daily_path).resolve()).replace("'","''")
+    con.execute(f"""
+      CREATE TEMP TABLE bars AS
+      SELECT trim(code) code, CAST(date AS DATE) d,
+        TRY_CAST(pctChg AS DOUBLE) pct,
+        TRY_CAST(amount AS DOUBLE) amount,
+        TRY_CAST(turn AS DOUBLE) turn,
+        trim(CAST(tradestatus AS VARCHAR)) ts
+      FROM read_csv_auto('{d}',header=true,compression='gzip',all_varchar=true)
+      WHERE TRY_CAST(pctChg AS DOUBLE) IS NOT NULL
+        AND TRY_CAST(amount AS DOUBLE)>=0
+        AND trim(CAST(tradestatus AS VARCHAR))='1'
+    """)
+    con.execute("""CREATE TEMP TABLE features AS
+      SELECT code,d,pct,amount,turn,
+        avg(pct) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) avg_pct_20,
+        avg(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) amount_5,
+        avg(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) amount_20,
+        count(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) n20
+      FROM bars""")
+    con.execute("CREATE TEMP TABLE edge_keys(event_id VARCHAR, code VARCHAR, event_date DATE)")
+    con.executemany("INSERT INTO edge_keys VALUES (?,?,?)",
+        [(e["event_id"],e["linked_code"],e["event_date"]) for e in edges])
+    rows=con.execute("""SELECT e.event_id,e.code,
+      CAST(f.d AS VARCHAR) feature_date,f.avg_pct_20,
+      f.amount_5/NULLIF(f.amount_20,0) amount_ratio_5_20,f.turn,f.n20
+      FROM edge_keys e ASOF LEFT JOIN features f
+      ON e.code=f.code AND CAST(e.event_date AS DATE)>=f.d""").fetchall()
+    price={(r[0],r[1]):{"price_feature_date":r[2],"avg_pct_20":r[3],
+        "amount_ratio_5_20":r[4],"turnover":r[5],"price_history_n20":r[6]} for r in rows}
+    for e in edges:
+        e.update(price.get((e["event_id"],e["linked_code"]),{}))
+        e["price_link_status"]="available" if e.get("price_feature_date")==e["event_date"] and e.get("price_history_n20",0)>=20 else "stale_or_incomplete"
+        e["fundamental_status"]="not_connected_no_historical_pit_financial_dataset"
+        e["capital_flow_status"]="not_connected_unreliable_source"
+        e["trade_signal"]="NONE_LINKAGE_RESEARCH_ONLY"
+    output=Path(output); output.parent.mkdir(parents=True,exist_ok=True)
+    summary={"schema_version":1,"status":"LINKAGE_DATASET_BUILT_NOT_A_VALIDATED_MODEL",
+      "events":len(events),"issuer_edges":len(edges),
+      "exact_issuer_edges":sum(e["link_method"]=="issuer_code_exact" for e in edges),
+      "sector_proxy_edges":sum(e["link_method"]=="event_sector_to_pit_industry" for e in edges),
+      "price_same_day_edges":sum(e["price_link_status"]=="available" for e in edges),
+      "fundamental_connected":False,"capital_flow_connected":False,
+      "industry_snapshots":len(snapshots),"industry_first_date":min(snapshots),
+      "industry_last_date":max(snapshots),
+      "limitations":["News archive only covers dates actually captured by the scheduled archive; it is not a complete 2006+ historical news database.",
+        "Sector-proxy links are candidate universes, not proof that a policy benefits each issuer.",
+        "Monthly industry membership is as-of the previous snapshot and may be stale within the month.",
+        "Historical point-in-time financial statements, orders, product prices, sales and profit expectations are not connected.",
+        "Capital-flow endpoint is unavailable/unreliable; no flow feature is imputed.",
+        "Price features use BaoStock pctChg/amount/turn only; adjusted-price continuity audit remains a separate blocker.",
+        "This output is linkage research only; it creates no buy/sell signal and is not a backtest."]}
+    output.write_text(json.dumps({"summary":summary,"edges":edges},ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
+    print(json.dumps(summary,ensure_ascii=False,indent=2))
+    return summary
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--archive-dir",default="data/market-news-archive")
+    p.add_argument("--industry-glob",default="/tmp/industry/**/*.csv.gz")
+    p.add_argument("--daily",default="/tmp/baostock/daily_all.csv.gz")
+    p.add_argument("--output",default="data/research/MAIN-WAVE-LINKAGE-001.json")
+    a=p.parse_args()
+    run(a.archive_dir,a.industry_glob,a.daily,a.output)
+
+if __name__=="__main__": main()
