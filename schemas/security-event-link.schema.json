@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stock-wave-assistant.pages.dev/schemas/security-event-link.schema.json",
+  "title": "LongXing security-event linkage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "link_id",
+    "event_id",
+    "security_id",
+    "relation_type",
+    "link_method",
+    "confidence_band",
+    "review_status",
+    "exposure_direction",
+    "first_known_at",
+    "data_status"
+  ],
+  "properties": {
+    "link_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "security_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relation_type": {
+      "enum": [
+        "DIRECT_ISSUER",
+        "CONTRACT_PARTY",
+        "SUBSIDIARY",
+        "PRODUCT_EXPOSURE",
+        "SUPPLY_CHAIN",
+        "INDUSTRY_EXPOSURE",
+        "THEME_ONLY",
+        "NEGATIVE_EXPOSURE",
+        "UNCLEAR"
+      ]
+    },
+    "relation_evidence": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "business_segment": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "transmission_channel": {
+      "enum": [
+        "ORDER",
+        "REVENUE",
+        "COST",
+        "PRICE",
+        "CAPACITY",
+        "CAPEX",
+        "POLICY_ELIGIBILITY",
+        "FINANCING",
+        "RISK",
+        "UNKNOWN"
+      ]
+    },
+    "exposure_direction": {
+      "enum": [
+        "POSITIVE",
+        "NEGATIVE",
+        "MIXED",
+        "UNKNOWN"
+      ]
+    },
+    "exposure_quantification": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "link_method": {
+      "enum": [
+        "EXPLICIT_CODE",
+        "EXPLICIT_LEGAL_NAME",
+        "SUBSIDIARY_MAPPING",
+        "COUNTERPARTY_CROSSCHECK",
+        "BUSINESS_SEGMENT",
+        "INDUSTRY_CANDIDATE",
+        "MODEL_SUGGESTED",
+        "MANUAL_REVIEW"
+      ]
+    },
+    "confidence_band": {
+      "enum": [
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "UNKNOWN"
+      ]
+    },
+    "review_status": {
+      "enum": [
+        "VERIFIED",
+        "NEEDS_REVIEW",
+        "REJECTED"
+      ]
+    },
+    "first_known_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "valid_from": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "valid_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "evidence_tier": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "data_status": {
+      "enum": [
+        "AVAILABLE",
+        "PARTIAL",
+        "NOT_COVERED",
+        "FETCH_FAILED",
+        "TIME_UNCERTAIN",
+        "VERSION_UNAVAILABLE",
+        "DATA_INSUFFICIENT",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "missing_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "relation_type": {
+            "const": "THEME_ONLY"
+          }
+        },
+        "required": [
+          "relation_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "review_status": {
+            "enum": [
+              "NEEDS_REVIEW",
+              "REJECTED"
+            ]
+          },
+          "confidence_band": {
+            "enum": [
+              "LOW",
+              "UNKNOWN"
+            ]
+          },
+          "exposure_direction": {
+            "const": "UNKNOWN"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "link_method": {
+            "const": "MODEL_SUGGESTED"
+          }
+        },
+        "required": [
+          "link_method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "review_status": {
+            "const": "NEEDS_REVIEW"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "review_status": {
+            "const": "VERIFIED"
+          }
+        },
+        "required": [
+          "review_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "relation_evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}
