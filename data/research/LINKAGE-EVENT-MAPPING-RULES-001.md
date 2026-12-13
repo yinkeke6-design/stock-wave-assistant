@@ -1,7 +1,20 @@
 # LINKAGE-EVENT-MAPPING-RULES-001：政策/消息/产业事件到上市公司的关联规则
 
-版本：v1.0  
+版本：v1.1  
 状态：规则规范；待以真实公告和公司业务样本进行人工标注验证。
+
+## 0. 事件入口补充原则
+
+事件入口包括新闻、政策原文、公司公告、交易所披露、客户/供应商正式披露、招投标、行业价格与供需数据、产品获批/验证、技术突破及其他可核验突发事实。**消息或公告本身可以改变市场对公司基本面的判断，即使财务报表尚未体现；但“市场预期可能改变”与“经营结果已经改变”必须分开记录。**
+
+每条事件同时标注：
+- fact_status：CONFIRMED_FACT / REPORTED_CLAIM / MARKET_INTERPRETATION / RUMOR / UNKNOWN；
+- fundamental_effect_stage：POTENTIAL / BUSINESS_EVIDENCE / OPERATING_CONFIRMED / FINANCIAL_CONFIRMED / REVERSED；
+- expectation_effect：RAISE / LOWER / UNCLEAR，及其依据；
+- priced_in_status：NOT_YET_EVIDENT / PARTLY_PRICED / LIKELY_PRICED / UNKNOWN；
+- counter_evidence：反向事实、兑现条件、取消/延期风险和检索覆盖说明。
+
+不得把媒体观点当成公司经营事实，不得把公告标题当成利润贡献，不得把股价上涨当成基本面验证。后续公告或财报改变判断时，建立新版本并保留此前时点的判断。
 
 ## 1. 目的
 
