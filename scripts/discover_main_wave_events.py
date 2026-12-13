@@ -97,19 +97,20 @@ def run(daily, factors, output, cooldown=120):
         max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 60 FOLLOWING) fmax60,
         max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 120 FOLLOWING) fmax120,
         max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 180 FOLLOWING) fmax180,
-        max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 250 FOLLOWING) fmax250
+        max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 250 FOLLOWING) fmax250,
+        count(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 250 FOLLOWING) future_n250
       FROM indexed
     """)
     # Two broad trigger families; no future information enters these conditions.
     con.execute("""
       CREATE TEMP TABLE candidates AS
       SELECT *,
-        (h-prior_lo120)/NULLIF(c,0)*100 base_width_pct,
+        (prior_hi120-prior_lo120)/NULLIF(c,0)*100 base_width_pct,
         amt5/NULLIF(amt20,0) amount_ratio_5_20,
         vol20/NULLIF(vol60,0) vol_ratio_20_60,
         (prior_hi120-c)/NULLIF(c,0)*100 distance_to_120d_high_pct
       FROM feature
-      WHERE rn>120 AND fmax250 IS NOT NULL AND
+      WHERE rn>120 AND future_n250=250 AND
         ((c>prior_hi120) OR (c>prior_hi60 AND ma20>ma60 AND amt5>=amt20*1.2))
     """)
     rows = con.execute("""
