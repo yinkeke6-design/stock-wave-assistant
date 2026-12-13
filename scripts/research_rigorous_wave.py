@@ -52,7 +52,7 @@ GATES = {
 class StrategySpec:
     name: str
     description: str
-    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust | money_flow | industry_risk_momentum | gap_recovery | gap_continuation
+    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust | money_flow | industry_risk_momentum | gap_recovery | gap_continuation | low_vol_rebalance
     board_filter: str         # "mainboard" (sh.60/sz.00) | "all"
     max_positions: int
     budget_divisor: int
@@ -84,6 +84,8 @@ class StrategySpec:
     gap_open_min: float = 0.02
     gap_recovery_min: float = 0.02
     gap_close_min_ret1: float = -0.005
+    low_vol_top_n: int = 20
+    rebalance_interval: int = 20
     experiment_id: str = ""
 
 
@@ -674,6 +676,71 @@ STRATEGIES: Dict[str, StrategySpec] = {
         gap_open_min=0.02,
         gap_close_min_ret1=0.015,
         experiment_id="EXP-GAP-CONT-001-H7",
+    ),
+    "LOWVOL_REBALANCE_V1": StrategySpec(
+        name="LOWVOL_REBALANCE_V1 · 低波动定期再平衡",
+        description=(
+            "预注册实验 EXP-LOWVOL-001：每20个交易日从流动主板证券中选20日实现波动率最低的20只，"
+            "不要求趋势、行业领先或跳空信号；检验低波动横截面效应是否能在低换手分散组合中存续。"
+            "单仓约4%权益、总敞口80%，市场MA60广度低于25%停止新仓、低于20%退出，固定8%止损，持有20日。"
+        ),
+        mode="low_vol_rebalance",
+        board_filter="mainboard",
+        max_positions=20,
+        budget_divisor=25,
+        max_daily_entries=20,
+        hold_sessions=20,
+        stop_loss_pct=-0.08,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        risk_budget_per_trade=0.0,
+        low_vol_top_n=20,
+        rebalance_interval=20,
+        experiment_id="EXP-LOWVOL-001",
+    ),
+    "LOWVOL_TOP30": StrategySpec(
+        name="LOWVOL_TOP30 · 低波动篮子规模邻域",
+        description="EXP-LOWVOL-001 预注册邻域：组合从20只扩至30只，等比例将单仓目标约调整为2.6%。",
+        mode="low_vol_rebalance",
+        board_filter="mainboard",
+        max_positions=30,
+        budget_divisor=38,
+        max_daily_entries=30,
+        hold_sessions=20,
+        stop_loss_pct=-0.08,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        low_vol_top_n=30,
+        rebalance_interval=20,
+        experiment_id="EXP-LOWVOL-001-TOP30",
+    ),
+    "LOWVOL_H25": StrategySpec(
+        name="LOWVOL_H25 · 低波动持有期邻域",
+        description="EXP-LOWVOL-001 预注册邻域：仅将持有期从20个交易日延至25日。",
+        mode="low_vol_rebalance",
+        board_filter="mainboard",
+        max_positions=20,
+        budget_divisor=25,
+        max_daily_entries=20,
+        hold_sessions=25,
+        stop_loss_pct=-0.08,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        low_vol_top_n=20,
+        rebalance_interval=20,
+        experiment_id="EXP-LOWVOL-001-H25",
     ),
 }
 
@@ -1572,7 +1639,7 @@ def run_simulation(
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "catastrophe_stop_loss"
                     counters["stop_loss_triggers"] += 1
-                elif spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation"} and risk_off_dates and day in risk_off_dates:
+                elif spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance"} and risk_off_dates and day in risk_off_dates:
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "market_breadth_failure"
                     counters["market_breadth_exit_triggers"] += 1
@@ -1957,6 +2024,41 @@ def simulate_portfolio(
             AND (f.c - f.l) / NULLIF(f.h - f.l, 0) >= 0.65
             AND b.b60 >= 0.25
         """
+    elif spec.mode == "low_vol_rebalance":
+        sig_sql = f"""
+          WITH calendar AS (
+            SELECT d, ROW_NUMBER() OVER(ORDER BY d) AS day_n
+            FROM breadth
+          ),
+          ranked AS (
+            SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
+              -f.std20 AS rank_score,
+              'LOW_VOL_REBALANCE' AS engine_tag,
+              b.b60,
+              f.avg_amt20,
+              f.std20,
+              0.80 AS regime_gross_cap,
+              ROW_NUMBER() OVER(
+                PARTITION BY f.d
+                ORDER BY f.std20 ASC, f.code ASC
+              ) AS vol_rank
+            FROM feat f
+            JOIN calendar cal ON f.d = cal.d
+            JOIN breadth b ON f.d = b.d
+            WHERE cal.day_n % {spec.rebalance_interval} = 0
+              AND f.seg_rn >= 65 AND f.ts = '1'
+              AND COALESCE(f.st, '0') NOT IN ('1', 'true', 'True')
+              {board_sql}
+              AND f.avg_amt20 >= {spec.min_avg_amt20} AND f.raw_c >= 2.0
+              AND f.std20 > 1e-6 AND f.std20 < {spec.std20_max}
+              AND f.is_limit_up_lock = 0 AND f.is_discontinuity = 0
+              AND b.b60 >= 0.25
+          )
+          SELECT sd, code, c, rank_score, engine_tag, b60, avg_amt20,
+                 std20, regime_gross_cap
+          FROM ranked
+          WHERE vol_rank <= {spec.low_vol_top_n}
+        """
     else:
         sig_sql = f"""
           SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
@@ -2014,7 +2116,7 @@ def simulate_portfolio(
 
     signal_screen = (
         compute_signal_screen(cal, signals_by_day, bars, spec.max_entry_gap_pct)
-        if spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation"} else None
+        if spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance"} else None
     )
     risk_off_dates = None
     if spec.mode == "breadth_thrust":
@@ -2027,7 +2129,7 @@ def simulate_portfolio(
             r[0].isoformat()
             for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
         }
-    elif spec.mode in {"industry_risk_momentum", "gap_recovery", "gap_continuation"}:
+    elif spec.mode in {"industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance"}:
         risk_off_dates = {
             r[0].isoformat()
             for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
@@ -2543,6 +2645,7 @@ def main():
             "IRSMOM_RANK_V1",
             "GAP_RECLAIM_V1",
             "GAP_ACCEPT_V1",
+            "LOWVOL_REBALANCE_V1",
         )
         res = simulate_portfolio(con, sid, spec, sec_meta, with_sensitivity=with_sens)
         run_id = os.environ.get("GITHUB_RUN_ID", "local")
