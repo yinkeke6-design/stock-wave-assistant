@@ -75,7 +75,6 @@ def run(daily, factors, output, cooldown=120):
       WHERE TRY_CAST(b.close AS DOUBLE)>0 AND TRY_CAST(b.high AS DOUBLE)>0
         AND TRY_CAST(b.low AS DOUBLE)>0 AND TRY_CAST(b.amount AS DOUBLE)>=0
         AND trim(CAST(b.tradestatus AS VARCHAR))='1'
-        AND coalesce(upper(trim(CAST(b.isST AS VARCHAR))),'') NOT IN ('1','TRUE','T','Y','YES')
     """)
     con.execute("""
       CREATE TEMP TABLE indexed AS
@@ -110,8 +109,9 @@ def run(daily, factors, output, cooldown=120):
         vol20/NULLIF(vol60,0) vol_ratio_20_60,
         (prior_hi120-c)/NULLIF(c,0)*100 distance_to_120d_high_pct
       FROM feature
-      WHERE rn>120 AND future_n250=250 AND
-        ((c>prior_hi120) OR (c>prior_hi60 AND ma20>ma60 AND amt5>=amt20*1.2))
+      WHERE rn>120 AND future_n250=250
+        AND coalesce(st,'') NOT IN ('1','TRUE','T','Y','YES')
+        AND ((c>prior_hi120) OR (c>prior_hi60 AND ma20>ma60 AND amt5>=amt20*1.2))
         AND greatest(fmax60/c-1, fmax120/c-1, fmax180/c-1, fmax250/c-1)>=0.50
     """)
     rows = con.execute("""
@@ -139,8 +139,8 @@ def run(daily, factors, output, cooldown=120):
         "labels": "maximum future adjusted close return over 60/120/180/250 eligible stock sessions",
         "predictors": "strictly through candidate-date close; future bars are labels only",
         "deduplication": f"earliest event per security with {cooldown}-eligible-session cooldown",
-        "universe": "tradestatus=1, non-ST rows; BaoStock universe limitations remain",
-        "warning": "A high future maximum is a discovery label, not a tradable return; execution, drawdown path, matching controls and point-in-time news/fundamentals are not yet included."
+        "universe": "all tradestatus=1 rows retained for continuous history and forward labels; non-ST is enforced only on candidate signal dates; BaoStock universe limitations remain",
+        "warning": "ST rows after a candidate remain in its forward path; only candidate-date ST rows are excluded. A high future maximum is a discovery label, not a tradable return; execution, drawdown path, matching controls and point-in-time news/fundamentals are not yet included."
       },
       "summary": summarize(events),
       "events": events
