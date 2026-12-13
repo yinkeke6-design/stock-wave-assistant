@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stock-wave-assistant.pages.dev/schemas/linkage-event.schema.json",
+  "title": "LongXing normalized linkage event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "event_title",
+    "first_public_at",
+    "captured_at",
+    "known_at",
+    "time_precision",
+    "evidence_tier",
+    "data_status",
+    "sources"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "enum": [
+        "POLICY",
+        "REGULATION",
+        "TENDER",
+        "ORDER",
+        "PRODUCT",
+        "PRICE_CHANGE",
+        "EARNINGS",
+        "FINANCIAL_REPORT",
+        "BUYBACK",
+        "INSIDER_SELL",
+        "MNA",
+        "LITIGATION",
+        "PENALTY",
+        "INDUSTRY_SUPPLY_DEMAND",
+        "OTHER"
+      ]
+    },
+    "event_title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_summary": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "occurred_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "first_public_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_published_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "revised_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "known_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "time_precision": {
+      "enum": [
+        "SECOND",
+        "MINUTE",
+        "DATE_ONLY",
+        "UNKNOWN"
+      ]
+    },
+    "source_timezone": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sentiment_label": {
+      "enum": [
+        "POSITIVE",
+        "NEGATIVE",
+        "NEUTRAL",
+        "MIXED",
+        "UNKNOWN"
+      ]
+    },
+    "evidence_tier": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "data_status": {
+      "enum": [
+        "AVAILABLE",
+        "PARTIAL",
+        "NOT_COVERED",
+        "FETCH_FAILED",
+        "TIME_UNCERTAIN",
+        "VERSION_UNAVAILABLE",
+        "DATA_INSUFFICIENT",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "missing_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "version_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "supersedes_event_version_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "content_hash": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "source_url",
+          "is_original_source"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "source_published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "captured_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "is_original_source": {
+            "type": "boolean"
+          },
+          "source_tier": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ]
+          },
+          "verification_status": {
+            "enum": [
+              "VERIFIED",
+              "UNVERIFIED",
+              "FETCH_FAILED",
+              "TIME_UNCERTAIN"
+            ]
+          }
+        }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity_id",
+          "entity_type",
+          "entity_role"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string"
+          },
+          "entity_type": {
+            "enum": [
+              "SECURITY",
+              "COMPANY",
+              "GOVERNMENT",
+              "INDUSTRY",
+              "PRODUCT",
+              "PROJECT"
+            ]
+          },
+          "entity_role": {
+            "type": "string"
+          },
+          "evidence_quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mapping_method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence_band": {
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "UNKNOWN"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "data_status": {
+            "const": "TIME_UNCERTAIN"
+          }
+        },
+        "required": [
+          "data_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "time_precision": {
+            "const": "UNKNOWN"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "time_precision": {
+            "const": "UNKNOWN"
+          }
+        },
+        "required": [
+          "time_precision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data_status": {
+            "enum": [
+              "TIME_UNCERTAIN",
+              "PARTIAL",
+              "DATA_INSUFFICIENT"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
