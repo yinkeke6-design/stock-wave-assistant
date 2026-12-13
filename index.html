@@ -163,7 +163,7 @@ async function load(){
  if(results[0].status==="fulfilled")news=results[0].value.items||[];
  if(results[1].status==="fulfilled")policies=results[1].value.items||[];
  if(results[2].status==="fulfilled")scan=results[2].value;
- const codes=[...new Set((scan?.items||[]).map(x=>String(x.code||"").replace(/\\D/g,"")).filter(x=>/^\\d{6}$/.test(x)))].slice(0,30);
+ const codes=[...new Set((scan?.items||[]).map(x=>String(x.code||"").replace(/\D/g,"")).filter(x=>/^\d{6}$/.test(x)))].slice(0,30);
  if(codes.length){
   try{
    const ar=await fetch("/api/announcements?codes="+encodeURIComponent(codes.join(",")),{cache:"no-store"});
