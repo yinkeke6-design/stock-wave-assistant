@@ -9,6 +9,14 @@ on:
       - "index.html"
       - "functions/api/report.js"
       - ".github/workflows/research-linkage-smoke.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app.js"
+      - "index.html"
+      - "functions/api/report.js"
+      - ".github/workflows/research-linkage-smoke.yml"
   workflow_dispatch:
 
 permissions:
@@ -26,17 +34,28 @@ jobs:
         run: |
           node --input-type=module --check < app.js
           node --input-type=module --check < functions/api/report.js
+          python - <<'PY'
+          from pathlib import Path
+          page = Path("index.html").read_text(encoding="utf-8")
+          script = page.split("<script>", 1)[-1].split("</script>", 1)[0]
+          Path("/tmp/longxing-inline.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/longxing-inline.js
       - name: Check linkage integration markers
         run: |
           python - <<'PY'
           from pathlib import Path
           page = Path("index.html").read_text(encoding="utf-8")
           app = Path("app.js").read_text(encoding="utf-8")
+          page_script = page.split("<script>", 1)[-1].split("</script>", 1)[0]
           report = Path("functions/api/report.js").read_text(encoding="utf-8")
           framework = Path("data/research/LINKAGE-MODEL-FRAMEWORK-001.md").read_text(encoding="utf-8")
           checks = {
               "homepage five-link model": "EVENT → FUNDAMENTALS → EXPECTATION GAP → CAPITAL → MAIN TREND" in page,
               "homepage event clue pool": 'id="linkageEvents"' in page,
+              "homepage requests candidate announcements": '/api/announcements?codes=' in page_script,
+              "homepage announcement code filtering": '.filter(x=>/^\\d{6}$/.test(x))' in page_script,
+              "candidate card shows per-stock announcement evidence": "近期公告接口未检索到该股事件" in page_script,
               "event clues not mislabeled as company benefits": "尚未证明公司受益" in page,
               "announcement collection": "latestAnnouncements=items" in app,
               "announcement passed to report": "announcements:latestAnnouncements" in app,
