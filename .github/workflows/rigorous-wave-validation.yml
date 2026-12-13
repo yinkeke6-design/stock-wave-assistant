@@ -1,4 +1,4 @@
-name: EXP-IRSMOM-001 Full-Market Validation
+name: EXP-GAP-REC-001 Full-Market Validation
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate-irsmom:
+  validate-gap-reclaim:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -78,7 +78,7 @@ jobs:
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
 
-      - name: Run pre-registered EXP-IRSMOM-001 variants
+      - name: Run pre-registered EXP-GAP-REC-001 variants
         env:
           RESEARCH_SOURCE_RUN_ID: ${{ inputs.source_run_id || '48123450347' }}
           RESEARCH_INDUSTRY_RUN_ID: ${{ inputs.industry_run_id || '48382524277' }}
@@ -90,15 +90,15 @@ jobs:
             --securities /tmp/baostock-data/securities.csv \
             --industry-glob '/tmp/baostock-industry/**/*.csv.gz' \
             --cache-dir /tmp/baostock-parquet \
-            --strategy-ids IRSMOM_RANK_V1,IRSMOM_RANK_IND3,IRSMOM_RANK_H25 \
-            --output data/research/EXP-IRSMOM-001.json
+            --strategy-ids GAP_RECLAIM_V1,GAP_RECLAIM_GAP15,GAP_RECLAIM_H7 \
+            --output data/research/EXP-GAP-REC-001.json
 
-      - name: Verify EXP-IRSMOM-001 audit, experiment IDs, and gates
+      - name: Verify EXP-GAP-REC-001 audit, experiment IDs, and gates
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          report_path = Path("data/research/EXP-IRSMOM-001.json")
+          report_path = Path("data/research/EXP-GAP-REC-001.json")
           r = json.loads(report_path.read_text(encoding="utf-8"))
           assert r["schema_version"] == 5
           assert r["synthetic_audit_tests"]["all_passed"] is True
@@ -115,16 +115,16 @@ jobs:
           assert r["run_provenance"]["daily_dataset_run_id"]
           assert r["run_provenance"]["industry_dataset_run_id"]
           expected = {
-              "IRSMOM_RANK_V1": ("EXP-IRSMOM-001", 5, 30),
-              "IRSMOM_RANK_IND3": ("EXP-IRSMOM-001-IND3", 3, 30),
-              "IRSMOM_RANK_H25": ("EXP-IRSMOM-001-H25", 5, 25),
+              "GAP_RECLAIM_V1": ("EXP-GAP-REC-001", -0.02, 10),
+              "GAP_RECLAIM_GAP15": ("EXP-GAP-REC-001-GAP15", -0.015, 10),
+              "GAP_RECLAIM_H7": ("EXP-GAP-REC-001-H7", -0.02, 7),
           }
           assert set(r["strategies"]) == set(expected)
-          for sid, (experiment_id, industry_rank, hold) in expected.items():
+          for sid, (experiment_id, gap_threshold, hold) in expected.items():
               result = r["strategies"][sid]
               assert result["experiment_id"] == experiment_id
               assert result["workflow_run_id"] == "${{ github.run_id }}"
-              assert result["parameters"]["ind_top_n"] == industry_rank
+              assert result["parameters"]["gap_open_max"] == gap_threshold
               assert result["parameters"]["hold_sessions"] == hold
               assert result["status"] in {"PASSED", "REJECTED"}
               assert result["signal_screen"]["classification"] == "event_screen_only_not_portfolio_validation"
@@ -136,26 +136,26 @@ jobs:
           print("VERIFIED:", cov["total_securities"], "securities; any_strategy_passed=", r["any_strategy_passed"])
           PY
 
-      - name: Upload compact EXP-IRSMOM-001 report artifact
+      - name: Upload compact EXP-GAP-REC-001 report artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EXP-IRSMOM-001-${{ github.run_id }}
+          name: EXP-GAP-REC-001-${{ github.run_id }}
           path: |
-            data/research/EXP-IRSMOM-001.json
-            data/research/EXP-IRSMOM-001.md
+            data/research/EXP-GAP-REC-001.json
+            data/research/EXP-GAP-REC-001.md
           retention-days: 90
           if-no-files-found: error
 
-      - name: Publish compact EXP-IRSMOM-001 report (with push retry)
+      - name: Publish compact EXP-GAP-REC-001 report (with push retry)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/research/EXP-IRSMOM-001.json data/research/EXP-IRSMOM-001.md
+          git add data/research/EXP-GAP-REC-001.json data/research/EXP-GAP-REC-001.md
           if git diff --cached --quiet; then
             echo "No changes to publish."
             exit 0
           fi
-          git commit -m "Publish EXP-IRSMOM-001 full-market research report"
+          git commit -m "Publish EXP-GAP-REC-001 full-market research report"
           for attempt in 1 2 3 4 5; do
             if git push origin HEAD:${{ github.ref_name }}; then
               exit 0
