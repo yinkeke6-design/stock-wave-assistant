@@ -19,8 +19,11 @@ GATES = {"pf": 1.15, "stress_pf": 1.05, "max_dd_pct": -25.0,
          "min_trades": {"train": 80, "validation": 25, "oos": 25}}
 
 def pf(trades):
-    w = sum(max(0.0, t["net_return"]) for t in trades)
-    l = -sum(min(0.0, t["net_return"]) for t in trades)
+    # Use realized currency P&L when portfolio sizing varies; fall back to
+    # per-trade return only for synthetic unit tests.
+    values = [float(t.get("net_pnl", t["net_return"])) for t in trades]
+    w = sum(max(0.0, x) for x in values)
+    l = -sum(min(0.0, x) for x in values)
     return round(w / l, 4) if l > 0 else ("inf" if w > 0 else None)
 
 def price_limit_rate(code, day, st):
@@ -110,7 +113,7 @@ def simulate(events, calendar, market, start, end, omit_keys=None):
             if p.get("delist_date") and day >= p["delist_date"]:
                 trades.append({"key": p["key"], "code": p["code"], "signal_date": p["signal_date"],
                                "entry_date": p["entry_date"], "exit_date": day,
-                               "net_return": -1.0, "exit_reason": "delisted",
+                               "net_return": -1.0, "net_pnl": -p["cost_basis"], "exit_reason": "delisted",
                                "sector_excess20": p["sector_excess20"], "vol_ratio": p["vol_ratio"]})
                 continue
             bar = p["path"].get(day)
@@ -137,7 +140,7 @@ def simulate(events, calendar, market, start, end, omit_keys=None):
                         ret = proceeds / p["cost_basis"] - 1
                         trades.append({"key": p["key"], "code": p["code"], "signal_date": p["signal_date"],
                                        "entry_date": p["entry_date"], "exit_date": day,
-                                       "net_return": ret, "exit_reason": reason,
+                                       "net_return": ret, "net_pnl": proceeds - p["cost_basis"], "exit_reason": reason,
                                        "sector_excess20": p["sector_excess20"],
                                        "vol_ratio": p["vol_ratio"]})
                         continue
@@ -204,7 +207,7 @@ def evaluate_variant(events, calendar, market, name, start_oos):
         stressed_trades, stressed_curve, _ = simulate(events, calendar, market, lo, hi, top5_keys)
         best_days = defaultdict(float)
         for t in trades:
-            best_days[t["signal_date"]] += t["net_return"]
+            best_days[t["signal_date"]] += float(t.get("net_pnl", t["net_return"]))
         top_days = set(sorted(best_days, key=best_days.get, reverse=True)[:5])
         day_keys = {e["key"] for e in events if e["signal_date"] in top_days}
         day_trades, day_curve, _ = simulate(events, calendar, market, lo, hi, day_keys)
