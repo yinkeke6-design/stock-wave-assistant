@@ -1,6 +1,6 @@
 import csv, gzip, json, tempfile, unittest
 from pathlib import Path
-from scripts.build_main_wave_linkage import day_of, event_sectors, load_events, load_industries, asof_industry
+from scripts.build_main_wave_linkage import day_of, event_sectors, load_events, load_industries, asof_industry, prior_price_status
 
 class MainWaveLinkageTests(unittest.TestCase):
     def test_date_parser_and_sector_mapping(self):
@@ -18,6 +18,11 @@ class MainWaveLinkageTests(unittest.TestCase):
             events=load_events(root)
             self.assertEqual(len(events),1)
             self.assertEqual(events[0]["code"],"sh.600000")
+
+    def test_price_features_must_be_strictly_before_event(self):
+        self.assertEqual(prior_price_status("2026-12-10","2026-12-11",20),"available_prior_session")
+        self.assertEqual(prior_price_status("2026-12-11","2026-12-11",20),"stale_or_incomplete")
+        self.assertEqual(prior_price_status("2026-12-10","2026-12-11",19),"stale_or_incomplete")
 
     def test_industry_asof_never_uses_future_snapshot(self):
         with tempfile.TemporaryDirectory() as td:
