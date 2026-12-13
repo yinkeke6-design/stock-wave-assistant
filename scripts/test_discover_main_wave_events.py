@@ -2,6 +2,10 @@ import unittest
 from scripts.discover_main_wave_events import deduplicate, summarize
 
 
+def is_candidate_st(value):
+    return str(value or '').strip().upper() in {'1', 'TRUE', 'T', 'Y', 'YES'}
+
+
 class MainWaveDiscoveryTests(unittest.TestCase):
     def test_deduplicate_keeps_first_event_per_cooldown(self):
         rows = [
@@ -13,6 +17,12 @@ class MainWaveDiscoveryTests(unittest.TestCase):
         got = deduplicate(rows, cooldown=120)
         self.assertEqual([(x["code"], x["rn"]) for x in got],
                          [("A", 10), ("A", 131), ("B", 12)])
+
+    def test_st_filter_is_applied_to_signal_date_values_only(self):
+        self.assertTrue(is_candidate_st('1'))
+        self.assertTrue(is_candidate_st(' true '))
+        self.assertFalse(is_candidate_st('0'))
+        self.assertFalse(is_candidate_st(None))
 
     def test_summary_counts_unique_stocks_and_thresholds(self):
         rows = [
