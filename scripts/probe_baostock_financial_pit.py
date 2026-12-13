@@ -15,6 +15,10 @@ def read_result(rs):
     while rs.next(): rows.append(dict(zip(fields,rs.get_row_data())))
     return fields,rows
 
+def latest_published_statement(rows,event_date):
+    eligible=[row for row in rows if row.get("pubDate") and row["pubDate"]<=event_date]
+    return max(eligible,key=lambda row:(row.get("pubDate",""),row.get("statDate",""))) if eligible else None
+
 def probe(code="sh.600000",year=2025,quarter=3):
     socket.setdefaulttimeout(25)
     login=bs.login()
