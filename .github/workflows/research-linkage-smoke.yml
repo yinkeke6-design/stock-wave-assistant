@@ -1,0 +1,49 @@
+name: Research linkage smoke check
+
+on:
+  push:
+    branches:
+      - "research/**"
+    paths:
+      - "app.js"
+      - "index.html"
+      - "functions/api/report.js"
+      - ".github/workflows/research-linkage-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          node --input-type=module --check < app.js
+          node --input-type=module --check < functions/api/report.js
+      - name: Check linkage integration markers
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          page = Path("index.html").read_text(encoding="utf-8")
+          app = Path("app.js").read_text(encoding="utf-8")
+          report = Path("functions/api/report.js").read_text(encoding="utf-8")
+          framework = Path("data/research/LINKAGE-MODEL-FRAMEWORK-001.md").read_text(encoding="utf-8")
+          checks = {
+              "homepage five-link model": "EVENT → FUNDAMENTALS → EXPECTATION GAP → CAPITAL → MAIN TREND" in page,
+              "announcement collection": "latestAnnouncements=items" in app,
+              "announcement passed to report": "announcements:latestAnnouncements" in app,
+              "report accepts announcements": "announcements:(Array.isArray(d.announcements)" in report,
+              "report checks fundamental transmission": "公司基本面传导与预期差" in report,
+              "research framework event-first rule": "事件/消息/公告 → 公司基本面变化 → 盈利预期变化" in framework,
+          }
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + " " + name)
+          if not all(checks.values()):
+              raise SystemExit(1)
+          PY
