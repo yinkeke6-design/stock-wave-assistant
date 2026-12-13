@@ -35,15 +35,15 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: baostock-full-dataset
-          run-id: \${{ inputs.daily_run_id || '48123450347' }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.daily_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: merged-dataset
       - name: Download point-in-time monthly industry snapshots
         uses: actions/download-artifact@v4
         with:
           name: baostock-industry-history
-          run-id: \${{ inputs.industry_run_id || '48382524277' }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.industry_run_id || '48382524277' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: industry-input
       - name: Verify immutable research inputs
         shell: bash
