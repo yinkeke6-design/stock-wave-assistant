@@ -69,6 +69,22 @@ def metrics(trades, curve, start, end, label):
             "years": len(annual), "annual_returns": {k: round(v * 100, 2) for k, v in sorted(annual.items())},
             "portfolio_return_pct": round((vals[-1] / vals[0] - 1) * 100, 2) if len(vals) > 1 and vals[0] else None}
 
+def load_out_dates(path):
+    result = {}
+    p = Path(path)
+    if not p.exists():
+        return result
+    with p.open("r", newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle):
+            code = (row.get("code") or "").strip()
+            value = (row.get("outDate") or "").strip()
+            if code and value and value not in ("0", "None", "nan", "0000-00-00"):
+                try:
+                    result[code] = date.fromisoformat(value[:10]).isoformat()
+                except ValueError:
+                    pass
+    return result
+
 def simulate(events, calendar, market, start, end, omit_keys=None):
     omit_keys = omit_keys or set()
     by_entry = defaultdict(list)
@@ -82,6 +98,12 @@ def simulate(events, calendar, market, start, end, omit_keys=None):
             continue
         kept = []
         for p in positions:
+            if p.get("delist_date") and day >= p["delist_date"]:
+                trades.append({"key": p["key"], "code": p["code"], "signal_date": p["signal_date"],
+                               "entry_date": p["entry_date"], "exit_date": day,
+                               "net_return": -1.0, "exit_reason": "delisted",
+                               "sector_excess20": p["sector_excess20"], "vol_ratio": p["vol_ratio"]})
+                continue
             bar = p["path"].get(day)
             if bar and bar["tradable"]:
                 p["mark"] = bar["close"]
@@ -147,7 +169,7 @@ def simulate(events, calendar, market, start, end, omit_keys=None):
                               "entry_date": day, "shares": shares, "cost_basis": cost_basis,
                               "mark": first["close"], "stop": first["open"] * (1 - STOP_PCT),
                               "held": 0, "path": e["path"], "sector_excess20": e["sector_excess20"],
-                              "vol_ratio": e["vol_ratio"]})
+                              "vol_ratio": e["vol_ratio"], "delist_date": e.get("delist_date")})
             cash -= allocation
             occupied.add(e["code"])
         equity = cash + sum(p["shares"] * p["mark"] for p in positions)
@@ -227,6 +249,7 @@ def main():
     ap.add_argument("--daily", default="merged-dataset/daily_all.csv.gz")
     ap.add_argument("--factors", default="merged-dataset/adjust_factors_all.csv.gz")
     ap.add_argument("--industry-glob", default="industry-input/industry-shards/*.csv.gz")
+    ap.add_argument("--securities", default="merged-dataset/securities.csv")
     ap.add_argument("--output", default="research-output/pit-sector-regime-vol-risk.json")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
@@ -291,11 +314,16 @@ def main():
                 "vol_ratio": float(vr), "amp_ratio": float(ar), "path": {}}
         events_map[key]["path"][d.isoformat()] = {"open": float(o), "high": float(h), "low": float(l),
             "close": float(c), "tradable": str(ts).strip() == "1", "pct": float(pct) if pct is not None else None, "st": str(st)}
+    out_dates = load_out_dates(args.securities)
     events = []
     for e in events_map.values():
         path_dates = sorted(e["path"])
-        e["exit_date"] = path_dates[min(HOLD_SESSIONS, len(path_dates) - 1)]
-        if len(e["path"]) >= HOLD_SESSIONS + 1:
+        planned_exit = path_dates[min(HOLD_SESSIONS, len(path_dates) - 1)]
+        out_date = out_dates.get(e["code"])
+        e["delist_date"] = out_date if out_date and out_date > e["entry_date"] else None
+        e["exit_date"] = min(planned_exit, e["delist_date"]) if e["delist_date"] else planned_exit
+        has_early_delisting = bool(e["delist_date"] and e["delist_date"] < planned_exit)
+        if len(path_dates) >= HOLD_SESSIONS + 1 or (has_early_delisting and path_dates):
             events.append(e)
     calendar = [r[0].isoformat() for r in db.execute("SELECT DISTINCT d FROM bars ORDER BY d").fetchall()]
     market_rows = db.execute("SELECT d,breadth20,breadth60 FROM market_day ORDER BY d").fetchall()
@@ -322,7 +350,8 @@ def main():
       "liveEnabled": False, "liveTradingAllowed": False,
       "data": {"daily_file": args.daily, "factor_file": args.factors, "industry_glob": args.industry_glob,
         "last_date": dataset_end, "first_date": str(first_daily_date), "daily_rows": daily_rows,
-        "securities": security_count, "industry_membership_rows": membership_rows,
+        "securities": security_count, "security_master_file": args.securities,
+        "security_master_out_dates": len(out_dates), "industry_membership_rows": membership_rows,
         "industries": industry_count, "signals": len(events), "variants": len(variants)},
       "execution": {"entry": "next exchange session open after signal close", "T_plus_1": True,
         "buy_cost": BUY_COST, "sell_cost": SELL_COST, "stop_loss_pct": STOP_PCT,
