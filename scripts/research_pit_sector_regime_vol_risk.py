@@ -173,7 +173,7 @@ def simulate(events, calendar, market, start, end, omit_keys=None):
             cash -= allocation
             occupied.add(e["code"])
         equity = cash + sum(p["shares"] * p["mark"] for p in positions)
-        curve.append({"date": day.isoformat(), "equity": equity / 1_000_000.0,
+        curve.append({"date": day, "equity": equity / 1_000_000.0,
                       "exposure": (sum(p["shares"] * p["mark"] for p in positions) / equity) if equity else 0})
         previous_equity = equity
     # Open positions at a split boundary are not counted as completed trades; report them separately.
