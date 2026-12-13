@@ -19,7 +19,7 @@ class MainWaveDiscoveryTests(unittest.TestCase):
         source = Path(__file__).with_name('discover_main_wave_events.py').read_text(encoding='utf-8')
         bars_sql = source.split('CREATE TEMP TABLE bars AS', 1)[1].split('CREATE TEMP TABLE indexed AS', 1)[0]
         candidate_sql = source.split('CREATE TEMP TABLE candidates AS', 1)[1].split('rows = con.execute', 1)[0]
-        self.assertNotIn("CAST(b.isST AS VARCHAR)", bars_sql)
+        self.assertNotIn("NOT IN ('1','TRUE','T','Y','YES')", bars_sql)
         self.assertIn("coalesce(st,'') NOT IN ('1','TRUE','T','Y','YES')", candidate_sql)
 
     def test_summary_counts_unique_stocks_and_thresholds(self):
