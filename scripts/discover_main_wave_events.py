@@ -112,6 +112,7 @@ def run(daily, factors, output, cooldown=120):
       FROM feature
       WHERE rn>120 AND future_n250=250 AND
         ((c>prior_hi120) OR (c>prior_hi60 AND ma20>ma60 AND amt5>=amt20*1.2))
+        AND greatest(fmax60/c-1, fmax120/c-1, fmax180/c-1, fmax250/c-1)>=0.50
     """)
     rows = con.execute("""
       SELECT code, CAST(d AS VARCHAR) signal_date, rn, c signal_close,
