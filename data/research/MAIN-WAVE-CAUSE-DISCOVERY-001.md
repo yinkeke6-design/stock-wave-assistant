@@ -58,4 +58,10 @@ A：可核验原始公告/政策原文，首次公开时间与版本可靠；B�
 沿用项目严格五关：训练/验证/OOS PF >= 1.15；剔除 Top 5 交易后 PF >= 1.05；剔除 Top 5 信号日后 PF >= 1.05；逐日盯市 MDD 不低于 -25%；正收益年份比例 >= 70%；训练/验证/OOS 样本数至少 80/25/25；参数邻域稳定；计入成本、滑点、流动性、资金规模、T+1、涨跌停、停牌和退市限制。任一项失败均 REJECTED。
 
 ## 10. 执行状态
-本方案已登记。已新增 scripts/discover_main_wave_events.py：基于复权日线识别 60/120 日平台突破候选，使用未来 60/120/180/250 个有效交易日最大收盘涨幅作多档标签，并按证券做 120 日冷却去重；新增纯函数单元测试 scripts/test_discover_main_wave_events.py。当前脚本和测试尚未在 GitHub Actions 或全量数据上运行，未生成实际主升浪样本数量。消息/政策/财报历史点时数据仍为 DATA_INSUFFICIENT。下一步需要安全地执行全量扫描、检查结果质量，再实现匹配对照和消息基本面时间对齐。
+本方案已登记。已新增 scripts/discover_main_wave_events.py 与 scripts/test_discover_main_wave_events.py。已按仓库真实数据生成代码核对字段：daily_all.csv.gz 包含 date/code/OHLCV/amount/turn/tradestatus/pctChg/isST；adjust_factors_all.csv.gz 使用 dividOperateDate/backAdjustFactor 等字段，复权因子按 `factor_date <= bar_date` 做 ASOF 匹配，字段名与现有数据底座一致。
+
+代码审计发现并修正两项样本偏差：
+1. 历史 ST 行不能从整条时间序列删除，否则会压缩交易日序号、污染未来 60/120/180/250 日窗口。现改为保留所有 tradestatus=1 的历史行，只在候选信号日排除 ST；信号后转 ST 的交易日仍留在未来路径中。
+2. 不得按未来是否涨幅达到 +50% 预先筛掉候选，否则会形成只保留赢家的选择偏差。现保留所有符合量价触发条件且未来 60 个有效交易日完整的候选；60/120/180/250 日标签分别要求各自窗口完整，未满窗口的较长周期写为 null。
+
+上述修正已提交研究分支；新增回归测试检查 ST 过滤仅发生在信号日。当前仍未在本地/Actions 或全量数据上实际运行脚本和测试，未生成实际主升浪样本数量；不能将代码提交视为研究结果。GitHub 全量数据 Artifact 下载此前失败，594MB 文件未成功取得。消息/政策/财报历史点时数据仍为 DATA_INSUFFICIENT。下一步是取得全量数据并运行扫描，先检查候选数量、年份分布、极端异常与标签完整率，再构建同日匹配对照；在可核验的多年 PIT 公告/财报数据出现前，消息基本面联合分析继续明确标记 DATA_INSUFFICIENT。
