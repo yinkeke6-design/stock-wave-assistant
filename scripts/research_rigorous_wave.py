@@ -52,7 +52,7 @@ GATES = {
 class StrategySpec:
     name: str
     description: str
-    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust | money_flow | industry_risk_momentum | gap_recovery
+    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust | money_flow | industry_risk_momentum | gap_recovery | gap_continuation
     board_filter: str         # "mainboard" (sh.60/sz.00) | "all"
     max_positions: int
     budget_divisor: int
@@ -81,6 +81,7 @@ class StrategySpec:
     money_flow_min: float = 0.20
     money_flow_delta_min: float = 0.10
     gap_open_max: float = -0.02
+    gap_open_min: float = 0.02
     gap_recovery_min: float = 0.02
     gap_close_min_ret1: float = -0.005
     experiment_id: str = ""
@@ -599,6 +600,80 @@ STRATEGIES: Dict[str, StrategySpec] = {
         gap_recovery_min=0.02,
         gap_close_min_ret1=-0.005,
         experiment_id="EXP-GAP-REC-001-H7",
+    ),
+    "GAP_ACCEPT_V1": StrategySpec(
+        name="GAP_ACCEPT_V1 · 向上跳空收盘接受",
+        description=(
+            "预注册实验 EXP-GAP-CONT-001：检验向上跳空后收盘仍显著高于前收且位于日内振幅上部，"
+            "是否表示正向重估而非跳空回落；与向下跳空收复策略是不同的价格发现机制。"
+            "次日开盘入场，单笔风险预算0.3%、固定7%止损、最高收盘回撤10%、"
+            "市场MA60广度低于20%或10日到期退出。"
+        ),
+        mode="gap_continuation",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=12,
+        max_daily_entries=2,
+        hold_sessions=10,
+        stop_loss_pct=-0.07,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.003,
+        trailing_stop_pct=0.10,
+        gap_open_min=0.02,
+        gap_close_min_ret1=0.015,
+        experiment_id="EXP-GAP-CONT-001",
+    ),
+    "GAP_ACCEPT_GAP15": StrategySpec(
+        name="GAP_ACCEPT_GAP15 · 跳空阈值邻域",
+        description="EXP-GAP-CONT-001 预注册邻域：仅将最小向上跳空从2.0%放宽至1.5%。",
+        mode="gap_continuation",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=12,
+        max_daily_entries=2,
+        hold_sessions=10,
+        stop_loss_pct=-0.07,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.003,
+        trailing_stop_pct=0.10,
+        gap_open_min=0.015,
+        gap_close_min_ret1=0.015,
+        experiment_id="EXP-GAP-CONT-001-GAP15",
+    ),
+    "GAP_ACCEPT_H7": StrategySpec(
+        name="GAP_ACCEPT_H7 · 持有期邻域",
+        description="EXP-GAP-CONT-001 预注册邻域：仅将最长持有期从10日缩短到7日。",
+        mode="gap_continuation",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=12,
+        max_daily_entries=2,
+        hold_sessions=7,
+        stop_loss_pct=-0.07,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.003,
+        trailing_stop_pct=0.10,
+        gap_open_min=0.02,
+        gap_close_min_ret1=0.015,
+        experiment_id="EXP-GAP-CONT-001-H7",
     ),
 }
 
@@ -1497,7 +1572,7 @@ def run_simulation(
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "catastrophe_stop_loss"
                     counters["stop_loss_triggers"] += 1
-                elif spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery"} and risk_off_dates and day in risk_off_dates:
+                elif spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation"} and risk_off_dates and day in risk_off_dates:
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "market_breadth_failure"
                     counters["market_breadth_exit_triggers"] += 1
@@ -1854,6 +1929,34 @@ def simulate_portfolio(
             AND f.ret1 >= {spec.gap_close_min_ret1}
             AND b.b60 >= 0.25
         """
+    elif spec.mode == "gap_continuation":
+        sig_sql = f"""
+          SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
+            (
+              f.o / NULLIF(f.c / (1.0 + f.ret1), 0) - 1.0
+              + f.ret1
+              + (f.c - f.l) / NULLIF(f.h - f.l, 0)
+            ) AS rank_score,
+            'GAP_UP_CLOSE_ACCEPTANCE' AS engine_tag,
+            b.b60,
+            f.avg_amt20,
+            f.std20,
+            0.60 AS regime_gross_cap
+          FROM feat f
+          JOIN breadth b USING(d)
+          WHERE f.seg_rn >= 65 AND f.ts = '1'
+            AND COALESCE(f.st, '0') NOT IN ('1', 'true', 'True')
+            {board_sql}
+            AND f.avg_amt20 >= {spec.min_avg_amt20} AND f.raw_c >= 2.0
+            AND f.std20 > 1e-6 AND f.std20 < {spec.std20_max}
+            AND f.is_limit_up_lock = 0 AND f.is_discontinuity = 0
+            AND f.ret1 IS NOT NULL AND f.o > 0 AND f.h > f.l
+            AND (f.o / NULLIF(f.c / (1.0 + f.ret1), 0) - 1.0) >= {spec.gap_open_min}
+            AND f.ret1 >= {spec.gap_close_min_ret1}
+            AND f.c > f.o
+            AND (f.c - f.l) / NULLIF(f.h - f.l, 0) >= 0.65
+            AND b.b60 >= 0.25
+        """
     else:
         sig_sql = f"""
           SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
@@ -1911,7 +2014,7 @@ def simulate_portfolio(
 
     signal_screen = (
         compute_signal_screen(cal, signals_by_day, bars, spec.max_entry_gap_pct)
-        if spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery"} else None
+        if spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation"} else None
     )
     risk_off_dates = None
     if spec.mode == "breadth_thrust":
@@ -1924,7 +2027,7 @@ def simulate_portfolio(
             r[0].isoformat()
             for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
         }
-    elif spec.mode in {"industry_risk_momentum", "gap_recovery"}:
+    elif spec.mode in {"industry_risk_momentum", "gap_recovery", "gap_continuation"}:
         risk_off_dates = {
             r[0].isoformat()
             for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
@@ -2439,6 +2542,7 @@ def main():
             "MFLOW_ACCUM_V1",
             "IRSMOM_RANK_V1",
             "GAP_RECLAIM_V1",
+            "GAP_ACCEPT_V1",
         )
         res = simulate_portfolio(con, sid, spec, sec_meta, with_sensitivity=with_sens)
         run_id = os.environ.get("GITHUB_RUN_ID", "local")
