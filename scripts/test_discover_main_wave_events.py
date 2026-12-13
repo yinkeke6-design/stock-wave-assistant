@@ -1,9 +1,6 @@
 import unittest
+from pathlib import Path
 from scripts.discover_main_wave_events import deduplicate, summarize
-
-
-def is_candidate_st(value):
-    return str(value or '').strip().upper() in {'1', 'TRUE', 'T', 'Y', 'YES'}
 
 
 class MainWaveDiscoveryTests(unittest.TestCase):
@@ -18,11 +15,12 @@ class MainWaveDiscoveryTests(unittest.TestCase):
         self.assertEqual([(x["code"], x["rn"]) for x in got],
                          [("A", 10), ("A", 131), ("B", 12)])
 
-    def test_st_filter_is_applied_to_signal_date_values_only(self):
-        self.assertTrue(is_candidate_st('1'))
-        self.assertTrue(is_candidate_st(' true '))
-        self.assertFalse(is_candidate_st('0'))
-        self.assertFalse(is_candidate_st(None))
+    def test_st_filter_does_not_remove_forward_history_rows(self):
+        source = Path(__file__).with_name('discover_main_wave_events.py').read_text(encoding='utf-8')
+        bars_sql = source.split('CREATE TEMP TABLE bars AS', 1)[1].split('CREATE TEMP TABLE indexed AS', 1)[0]
+        candidate_sql = source.split('CREATE TEMP TABLE candidates AS', 1)[1].split('rows = con.execute', 1)[0]
+        self.assertNotIn("CAST(b.isST AS VARCHAR)", bars_sql)
+        self.assertIn("coalesce(st,'') NOT IN ('1','TRUE','T','Y','YES')", candidate_sql)
 
     def test_summary_counts_unique_stocks_and_thresholds(self):
         rows = [
