@@ -298,7 +298,7 @@ def prepare_duckdb_features(
         c = duckdb.connect(str(db_file))
         c.execute("SET threads=1")
         c.execute("SET preserve_insertion_order=false")
-        c.execute("SET memory_limit='6500MB'")
+        c.execute("SET memory_limit='4GB'")
         c.execute("SET max_temp_directory_size='25GB'")
         spill_dir = Path("/tmp/duckdb-rigorous-spill")
         spill_dir.mkdir(parents=True, exist_ok=True)
@@ -372,34 +372,8 @@ def prepare_duckdb_features(
     """)
     factor_dedup_cnt = con.execute("SELECT COUNT(*) FROM factors").fetchone()[0]
 
-    # 直接基于视图构建 feat 表，省去中间表 bars
     con.execute("""
-      CREATE TABLE bars AS
-      SELECT
-        b.d, b.code,
-        b.ro * COALESCE(f.factor, 1.0) AS o,
-        b.rh * COALESCE(f.factor, 1.0) AS h,
-        b.rl * COALESCE(f.factor, 1.0) AS l,
-        b.rc * COALESCE(f.factor, 1.0) AS c,
-        b.ro, b.rh, b.rl, b.rc AS raw_c,
-        b.preclose,
-        COALESCE(b.amount, 0.0) AS activity,
-        COALESCE(b.volume, 0.0) AS volume,
-        b.pct, b.st, b.ts,
-        (f.factor IS NOT NULL) AS has_factor_record
-      FROM raw_daily_all b
-      LEFT JOIN sec_master s ON b.code = s.code
-      ASOF LEFT JOIN factors f ON b.code = f.code AND b.d >= f.fd
-      WHERE b.d IS NOT NULL AND b.code IS NOT NULL AND b.code <> ''
-        AND b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
-        AND b.rh >= b.rl AND b.rh >= GREATEST(b.ro, b.rc) AND b.rl <= LEAST(b.ro, b.rc)
-        AND COALESCE(b.amount, 0.0) >= 0 AND COALESCE(b.volume, 0.0) >= 0
-        AND (s.outDate IS NULL OR b.d <= s.outDate)
-    """)
-    con.execute("CHECKPOINT")
-
-    con.execute("""
-      CREATE TABLE feat ASCREATE TABLE feat AS
+      CREATE TABLE feat AS
       WITH dedup AS (
         SELECT * FROM raw_daily_all
         WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
