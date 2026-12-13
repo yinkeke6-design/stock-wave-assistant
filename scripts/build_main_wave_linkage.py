@@ -23,10 +23,10 @@ SECTORS = {
 }
 
 def clean(s):
-    return re.sub(r"\\s+", " ", str(s or "")).strip()
+    return re.sub(r"\s+", " ", str(s or "")).strip()
 
 def day_of(value):
-    m=re.search(r"(20\\d{2})[-/年](\\d{1,2})[-/月](\\d{1,2})",str(value or ""))
+    m=re.search(r"(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})",str(value or ""))
     if not m: return ""
     try: return date(int(m.group(1)),int(m.group(2)),int(m.group(3))).isoformat()
     except ValueError: return ""
