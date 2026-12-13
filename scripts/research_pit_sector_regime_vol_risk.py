@@ -138,20 +138,20 @@ def simulate(events, calendar, market, start, end, omit_keys=None):
             kept.append(p)
         positions = kept
 
-        day_market = market.get(day, {})
-        breadth20 = day_market.get("breadth20")
-        breadth60 = day_market.get("breadth60")
-        if breadth20 is not None and breadth60 is not None and breadth20 >= .55 and breadth60 >= .50:
-            cap = .80
-        elif breadth20 is not None and breadth20 >= .50:
-            cap = .40
-        else:
-            cap = 0.0
-
         occupied = {p["code"] for p in positions}
         equity = cash + sum(p["shares"] * p["mark"] for p in positions)
         gross = sum(p["shares"] * p["mark"] for p in positions)
         for e in sorted(by_entry.get(day, []), key=lambda x: (-x["sector_excess20"], x["vol10"], x["code"])):
+            # The market regime is frozen at the signal close. Using entry-day close breadth
+            # here would leak information unavailable at the next-session open.
+            breadth20 = e["signal_breadth20"]
+            breadth60 = e["signal_breadth60"]
+            if breadth20 >= .55 and breadth60 >= .50:
+                cap = .80
+            elif breadth20 >= .50:
+                cap = .40
+            else:
+                cap = 0.0
             if cap <= 0 or len(positions) >= MAX_POSITIONS or e["code"] in occupied:
                 continue
             equity = cash + sum(p["shares"] * p["mark"] for p in positions)
@@ -237,13 +237,15 @@ def self_tests():
     path[days[1]] = {"open": 98.0, "high": 99.0, "low": 90.0, "close": 91.0, "tradable": True}
     event = {"key": ("000001", days[0]), "code": "000001", "signal_date": "2023-12-29",
              "entry_date": days[0], "exit_date": days[-1], "vol10": .02,
-             "sector_excess20": .05, "vol_ratio": .6, "path": path}
+             "sector_excess20": .05, "vol_ratio": .6, "signal_breadth20": .60,
+             "signal_breadth60": .60, "path": path}
     risk_on = {d: {"breadth20": .60, "breadth60": .60} for d in days}
     trades, curve, opened = simulate([event], days, risk_on, days[0], "2024-02-01")
     assert len(trades) == 1 and trades[0]["exit_date"] == days[1] and trades[0]["exit_reason"] == "stop"
     assert curve[0]["exposure"] <= .081 and opened == 0
-    risk_off = {d: {"breadth20": .35, "breadth60": .30} for d in days}
-    no_trade, no_curve, _ = simulate([event], days, risk_off, days[0], "2024-02-01")
+    risk_off_event = dict(event, signal_breadth20=.35, signal_breadth60=.30)
+    risk_off = {d: {"breadth20": .60, "breadth60": .60} for d in days}
+    no_trade, no_curve, _ = simulate([risk_off_event], days, risk_off, days[0], "2024-02-01")
     assert len(no_trade) == 0 and max(x["exposure"] for x in no_curve) == 0
     return {"passed": 8, "failed": 0}
 
@@ -302,18 +304,19 @@ def main():
     if signal_count == 0:
         raise RuntimeError("No PIT sector/volatility signals found; do not publish a pass report.")
     # Candidate paths are bounded to the ten-session holding window plus entry day.
-    db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,COALESCE(s.amp10/NULLIF(s.amp40,0),999.0) amp_ratio,
+    db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,s.breadth20 signal_breadth20,s.breadth60 signal_breadth60,COALESCE(s.amp10/NULLIF(s.amp40,0),999.0) amp_ratio,
       s.vol10/NULLIF(s.vol40,0) vol_ratio,b.d,b.o,b.h,b.l,b.c,b.ts,b.pct,b.st,
       ROW_NUMBER() OVER(PARTITION BY s.code,s.d ORDER BY b.d) path_n
       FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date AND b.ts='1'""")
-    path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,amp_ratio,vol_ratio,d,o,h,l,c,ts,pct,st FROM paths WHERE path_n<=31 ORDER BY entry_date,code,d").fetchall()
+    path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,signal_breadth20,signal_breadth60,amp_ratio,vol_ratio,d,o,h,l,c,ts,pct,st FROM paths WHERE path_n<=31 ORDER BY entry_date,code,d").fetchall()
     events_map = {}
     for row in path_rows:
-        code, sd, ed, vol, excess, ar, vr, d, o, h, l, c, ts, pct, st = row
+        code, sd, ed, vol, excess, sb20, sb60, ar, vr, d, o, h, l, c, ts, pct, st = row
         key = (str(code), sd.isoformat())
         if key not in events_map:
             events_map[key] = {"key": key, "code": str(code), "signal_date": sd.isoformat(),
                 "entry_date": ed.isoformat(), "vol10": float(vol), "sector_excess20": float(excess),
+                "signal_breadth20": float(sb20), "signal_breadth60": float(sb60),
                 "vol_ratio": float(vr), "amp_ratio": float(ar), "path": {}}
         events_map[key]["path"][d.isoformat()] = {"open": float(o), "high": float(h), "low": float(l),
             "close": float(c), "tradable": str(ts).strip() == "1", "pct": float(pct) if pct is not None else None, "st": str(st)}
