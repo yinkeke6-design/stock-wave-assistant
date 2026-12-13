@@ -7,6 +7,7 @@
 - `scripts/backtest_historical.py`：全市场历史策略回测主程序。
 - `scripts/research_strategy_variants.py`：策略变体、成本和收益集中度审计。
 - `scripts/prelaunch_event_study.py`：启动前事件研究。
+- `scripts/discover_main_wave_events.py`：主升浪模型的全市场候选事件扫描（探索性，尚未完成全量运行与策略验证）。
 - `scripts/discover_price_volume_patterns.py`：价量形态事件发现。
 - `scripts/audit_adjustment_factor_continuity.py`：复权因子连续性审计。
 - `.github/workflows/historical-strategy-backtest.yml`：全量历史回测。
@@ -35,6 +36,13 @@
 - 上述 Run ID 是 GitHub Actions 运行标识，不是可复用的策略实验编号；已检索当前受跟踪报告，未找到独立编号“103”的记录。不得用 Actions 序号补造实验编号。旧报告中的 `{workflow_run_id}-{strategy_id}` 仅是遗留运行标签，不是独立实验编号；后续分别保存预注册实验 ID 与 Actions Run ID。
 - 新的历史回测报告 Artifact 保留90天；后续如需缩短保留期，先确认不会影响复核。
 - 删除任何仓库数据前，必须确认它不是唯一研究证据，也不是工作流输入、网页接口或构建依赖。
+
+## 4. 主升浪模型
+
+- 模型名称：**主升浪模型**。
+- 研究方案：`data/research/MAIN-WAVE-CAUSE-DISCOVERY-001.md`。
+- 扫描程序：`scripts/discover_main_wave_events.py`；回归测试：`scripts/test_discover_main_wave_events.py`。
+- 当前状态：已登记方案并完成代码偏差修正，尚未取得全量数据运行结果；不得称为已验证策略或实盘模型。
 
 ## 4. 龙行天下统一研究主线
 1. 政策新闻识别方向，行业强弱与市场宽度过滤。
