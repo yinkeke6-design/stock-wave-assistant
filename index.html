@@ -50,7 +50,7 @@ footer{padding:20px 12px}
 <header class="topbar"><div class="brand"><span class="brand-mark">龙</span><div><b>龙行天下</b><small>政策驱动 · 主升浪发现</small></div></div><div class="top-date" id="reportDate">研究版</div></header>
 <main>
 <section class="cover" id="overview"><div class="cover-kicker">POLICY → INDUSTRY → BASE → IGNITION → TREND</div><h1>先发现蓄势，再捕捉主升浪</h1><p class="cover-sub">核心流程：政策催化 → 长期蓄势 → 预启动观察 → 启动确认 → 趋势退出</p><div class="cover-meta"><span id="updateTime">正在读取公开来源</span></div><div class="cover-actions"><button id="refreshBtn">更新政策与候选</button><button id="scanBtn" class="outline">重新扫描形态</button></div><p class="cover-note">宁可没有候选，也不凑数。提前发现不等于提前下注；新闻不是买点，形态也不能证明庄家意图。</p></section>
-<nav class="page-nav" aria-label="龙行天下统一栏目导航"><a href="#overview">总览</a><a href="#policy-news">政策新闻</a><a href="#sector-map">行业映射</a><a href="#long-base">长期蓄势</a><a href="#prelaunch-radar">预启动雷达</a><a href="#entry-exit">买卖纪律</a><a href="#history-backtest">历史回测</a></nav>
+<nav class="page-nav" aria-label="龙行天下统一栏目导航"><a href="#overview">总览</a><a href="#policy-news">政策新闻</a><a href="#sector-map">行业映射</a><a href="#long-base">长期蓄势</a><a href="#prelaunch-radar">预启动雷达</a><a href="#entry-exit">买卖纪律</a><a href="#history-backtest">主升浪模型</a></nav>
 <section class="market-strip"><div><small>央视新闻</small><b id="cctvCount">—</b></div><div><small>政策文件</small><b id="policyCount">—</b></div><div><small>形态候选</small><b id="scanCount">—</b></div><div><small>行情日期</small><b id="marketDate">—</b></div></section>
 <section class="chapter" id="policy-news"><div class="chapter-title"><i>一</i><div><h2>政策与央视新闻</h2><p>先看政策原文和权威报道，识别真正有产业影响的变化</p></div></div><div id="cctvNews" class="surge-card">读取央视新闻中……</div><div id="policyNews" class="surge-card">读取政策原文中……</div><div id="otherNews" class="surge-card">读取其他财经新闻中……</div></section>
 <section class="chapter" id="sector-map"><div class="chapter-title"><i>二</i><div><h2>政策映射到行业</h2><p>从政策目标、资金投向、实施时间、供需变化，逐层找到真实受益行业</p></div></div><div id="sectorMap" class="surge-card">等待政策映射。</div><div class="signal-warn">概念关键词命中不等于公司受益。必须进一步核对政策原文、实施细则、公司主营收入、订单和业绩兑现；不因新闻热度直接追涨。</div></section>
@@ -59,7 +59,7 @@ footer{padding:20px 12px}
 <section class="chapter" id="entry-exit"><div class="chapter-title"><i>五</i><div><h2>买入机会与一字板处理</h2><p>解决“等启动买不到”和“提前买容易买错”的矛盾</p></div></div><div class="surge-card"><div class="surge-item"><b>启动前</b><div>只在预先定义的条件满足、失效位明确且回测通过时，研究分批试探；不因“可能有庄家挖坑”而提前下注。</div></div><div class="surge-item"><b>启动当日</b><div>区分可成交突破、跳空高开、快速封板和一字涨停。若无法成交，策略记为错失机会，不虚构买入价。</div></div><div class="surge-item"><b>连续一字板</b><div>不追无法成交的龙头；观察同一政策/行业链条中尚未启动的股票，但必须独立满足蓄势、催化、量价和风险条件，不能机械做补涨。</div></div><div class="surge-item"><b>持有与退出</b><div>比较趋势跟踪、结构破坏退出和风险止损；纳入涨跌停、停牌、滑点、手续费、跳空和无法成交约束。</div></div></div></section>
 
 <section class="chapter" id="history-backtest">
- <div class="chapter-title"><i>六</i><div><h2>历史策略回测与规律验证</h2><p>把历史成绩放在主升浪研究主页面统一查看；训练、验证、样本外分开，未通过的策略不包装成实盘方法</p></div></div>
+ <div class="chapter-title"><i>六</i><div><h2>主升浪模型测试与规律验证</h2><p>围绕主升浪启动前的共同特征开展全市场研究；训练、验证、样本外分开，未通过严格检验的模型不包装成实盘方法</p></div></div>
  <div class="surge-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
   <div class="notice"><small>历史证券覆盖</small><br><b id="btSecurities">读取中</b></div>
   <div class="notice"><small>日线记录</small><br><b id="btRows">读取中</b></div>
@@ -69,7 +69,7 @@ footer{padding:20px 12px}
  <h3 style="font-size:13px;margin:14px 0 8px;color:#35494b">策略矩阵：样本外表现优先</h3>
  <div class="table-wrap" style="overflow-x:auto"><table class="report-table" style="width:100%;border-collapse:collapse;min-width:570px"><thead><tr><th>策略</th><th>训练PF</th><th>验证PF</th><th>样本外笔数</th><th>样本外PF</th><th>样本外扣费收益</th></tr></thead><tbody id="btStrategyRows"><tr><td colspan="6">正在读取真实回测报告…</td></tr></tbody></table></div>
  <div id="btConclusion" class="signal-warn">等待回测结果。</div>
- <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:#425658;font-size:12px;padding:8px 0">展开数据口径、策略05专项审计与研究限制</summary>
+ <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:#425658;font-size:12px;padding:8px 0">展开主升浪模型数据口径、历史策略对照与研究限制</summary>
   <div id="btAudit" class="surge-card">读取专项审计…</div>
   <div id="btMethod" class="source-line">读取数据口径…</div>
  </details>
