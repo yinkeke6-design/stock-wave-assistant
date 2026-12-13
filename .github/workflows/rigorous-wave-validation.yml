@@ -1,0 +1,126 @@
+name: Rigorous Wave Strategy Validation
+
+on:
+  push:
+    branches: [main, "research/**"]
+    paths:
+      - "scripts/research_rigorous_wave.py"
+      - ".github/workflows/rigorous-wave-validation.yml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed historical-data-audit run containing baostock-full-dataset"
+        required: false
+        default: "48123450347"
+      industry_run_id:
+        description: "Completed industry snapshots run containing baostock-industry-history"
+        required: false
+        default: "48382524277"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: rigorous-wave-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-strategies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python & DuckDB
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install duckdb
+        run: python -m pip install --disable-pip-version-check --no-cache-dir duckdb==1.4.3
+
+      - name: Compile and run synthetic realism self-tests
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/research_rigorous_wave.py
+          python scripts/research_rigorous_wave.py --run-self-tests
+
+      - name: Download baostock-full-dataset artifact (5,568 A-shares)
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.source_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+
+      - name: Download baostock-industry-history artifact (Point-in-Time 2006-2026)
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: ${{ inputs.industry_run_id || '48382524277' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-industry
+
+      - name: Verify dataset archive and security master integrity
+        run: |
+          set -euo pipefail
+          ls -lh /tmp/baostock-data
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          test -s /tmp/baostock-data/securities.csv
+          find /tmp/baostock-industry -name '*.csv.gz' | grep -q .
+          gzip -t /tmp/baostock-data/daily_all.csv.gz
+          gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
+
+      - name: Run Phase-1 Data Audit & 5-Gate Full-Market Validation
+        run: |
+          set -euo pipefail
+          python scripts/research_rigorous_wave.py \
+            --daily /tmp/baostock-data/daily_all.csv.gz \
+            --factors /tmp/baostock-data/adjust_factors_all.csv.gz \
+            --securities /tmp/baostock-data/securities.csv \
+            --industry-glob '/tmp/baostock-industry/**/*.csv.gz' \
+            --cache-dir /tmp/baostock-parquet \
+            --output data/research/rigorous-wave-validation.json
+
+      - name: Verify validation report schema and non-null coverage
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r = json.loads(Path("data/research/rigorous-wave-validation.json").read_text(encoding="utf-8"))
+          assert r["schema_version"] == 4
+          assert r["synthetic_audit_tests"]["all_passed"] is True
+          cov = r["dataset_coverage"]
+          assert cov["securities_csv_present"] is True
+          assert cov["data_quality_audited"] is True
+          assert cov["total_securities"] >= 5000
+          print("VERIFIED:", cov["total_securities"], "securities; any_strategy_passed=", r["any_strategy_passed"])
+          PY
+
+      - name: Upload validation report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rigorous-wave-validation-${{ github.run_id }}
+          path: data/research/rigorous-wave-validation.json
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Commit compact validation summary (with push retry)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/research/rigorous-wave-validation.json
+          if git diff --cached --quiet; then
+            echo "No changes to publish."
+            exit 0
+          fi
+          git commit -m "Publish rigorous 5-gate full-market wave validation report"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:${{ github.ref_name }}; then
+              exit 0
+            fi
+            git pull --rebase origin ${{ github.ref_name }}
+          done
+          exit 1
