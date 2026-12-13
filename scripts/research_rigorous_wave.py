@@ -372,9 +372,9 @@ def prepare_duckdb_features(
     """)
     factor_dedup_cnt = con.execute("SELECT COUNT(*) FROM factors").fetchone()[0]
 
-    # 一步到位构建 bars_seg: ASOF后复权 + 隔离非法OHLCV与退市后僵尸K线 + 分段标记
+    # 直接基于视图构建 feat 表，省去中间表 bars
     con.execute("""
-      CREATE TABLE bars_seg AS
+      CREATE TABLE feat AS
       WITH dedup AS (
         SELECT * FROM raw_daily_all
         WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
@@ -437,20 +437,14 @@ def prepare_duckdb_features(
             ELSE 0
           END AS is_discontinuity
         FROM cont
-      )
-      SELECT *,
-        SUM(is_discontinuity) OVER(PARTITION BY code ORDER BY d) AS seg_id,
-        SUM(is_scale_mismatch) OVER(PARTITION BY code ORDER BY d) AS scale_seg_id
-      FROM disc
-    """)
-
-    # 彻底关闭并重连, 释放 bars_seg 阶段占用的所有查询缓存与临时算子内存
-    con.close()
-    con = get_configured_con()
-
-    con.execute("""
-      CREATE TABLE feat AS
-      WITH seg_rolling AS (
+      ),
+      seg AS (
+        SELECT *,
+          SUM(is_discontinuity) OVER(PARTITION BY code ORDER BY d) AS seg_id,
+          SUM(is_scale_mismatch) OVER(PARTITION BY code ORDER BY d) AS scale_seg_id
+        FROM disc
+      ),
+      seg_rolling AS (
         SELECT
           d, code, o, h, l, c, raw_c, preclose, activity, volume, pct, st, ts,
           has_factor_record, is_limit_up_lock, is_limit_down_lock,
@@ -470,16 +464,12 @@ def prepare_duckdb_features(
           (c / NULLIF(LAG(c, 10) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret10,
           (c / NULLIF(LAG(c, 20) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret20,
           LAG(l, 1) OVER(PARTITION BY code, seg_id ORDER BY d) AS prev_low1
-        FROM bars_seg
+        FROM seg
       )
       SELECT *,
         LAG(ma60, 20) OVER(PARTITION BY code, seg_id ORDER BY d) AS ma60_20ago
       FROM seg_rolling
     """)
-
-    con.execute("DROP TABLE bars_seg")
-    con.close()
-    con = get_configured_con()
 
     dq_row = con.execute("""
       SELECT
