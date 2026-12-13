@@ -430,11 +430,11 @@ def prepare_duckdb_features(
             (SELECT COUNT(*) FROM raw_b),
             (SELECT COUNT(*) FROM raw_b WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''),
             (SELECT COUNT(*) FROM dedup),
-            COUNT(*) FILTER (WHERE NOT valid_ohlcv),
-            COUNT(*) FILTER (WHERE valid_ohlcv AND
+            COUNT(*) FILTER (WHERE NOT COALESCE(valid_ohlcv, FALSE)),
+            COUNT(*) FILTER (WHERE COALESCE(valid_ohlcv, FALSE) AND
               (matched_code IS NULL OR (ipoDate IS NOT NULL AND d < ipoDate)
                OR (outDate IS NOT NULL AND d > outDate))),
-            COUNT(*) FILTER (WHERE valid_ohlcv AND matched_code IS NOT NULL
+            COUNT(*) FILTER (WHERE COALESCE(valid_ohlcv, FALSE) AND matched_code IS NOT NULL
               AND (ipoDate IS NULL OR d >= ipoDate)
               AND (outDate IS NULL OR d <= outDate))
           FROM classified
@@ -543,6 +543,13 @@ def prepare_duckdb_features(
         con.execute("CHECKPOINT")
 
     feat_shards_glob = (feat_shard_dir / "feat_bucket_*.parquet").as_posix().replace("'", "''")
+    classified_total = (invalid_key_rows_quarantined + duplicate_daily_rows_removed
+                        + invalid_ohlcv_rows_quarantined + out_of_lifecycle_rows_quarantined
+                        + valid_bars_kept)
+    if classified_total != raw_daily_rows:
+        raise RuntimeError(
+            f"Data quarantine accounting mismatch: raw={raw_daily_rows}, classified={classified_total}"
+        )
     con.execute(f"CREATE VIEW feat AS SELECT * FROM read_parquet('{feat_shards_glob}')")
     dq_report_counts = {
         "raw_daily_rows": raw_daily_rows,
