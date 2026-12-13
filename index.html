@@ -96,7 +96,7 @@ footer{padding:20px 12px}
 </main><footer>龙行天下 · 政策与主升浪研究系统 | 不自动交易</footer>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let news=[],policies=[],scan=null;
+let news=[],policies=[],scan=null,announcements=[],announcementSources=[];
 function renderList(items){return items.length?items.slice(0,12).map(x=>'<div class="surge-item"><b>'+esc(x.title)+'</b><small>'+esc(x.source||"公开来源")+' · '+esc((x.publishedAt||x.date||"").slice(0,10)||"日期待核实")+'</small>'+(x.summary?'<div>'+esc(x.summary)+'</div>':'')+'<a href="'+esc(x.url||"#")+'" target="_blank" rel="noopener">阅读原文</a></div>').join(""):'<div class="notice">当前没有取得可核实内容；不以其他来源冒充。</div>'}
 
 async function loadBacktestPanel(){
@@ -133,20 +133,47 @@ if(scan){$("scanCount").textContent=(scan.qualified??0)+"只";$("marketDate").te
 function renderLinkage(){
  const host=$("linkageCards");if(!host)return;
  const eventHost=$("linkageEvents");
- const events=[...(Array.isArray(policies)?policies:[]).map(x=>({...x,eventSource:"政策线索"})),...(Array.isArray(news)?news:[]).map(x=>({...x,eventSource:"新闻线索"}))]
-  .filter(x=>x&&x.title)
+ const events=[
+  ...(Array.isArray(policies)?policies:[]).map(x=>({...x,eventSource:"政策线索"})),
+  ...(Array.isArray(news)?news:[]).map(x=>({...x,eventSource:"新闻线索"})),
+  ...(Array.isArray(announcements)?announcements:[]).map(x=>({...x,eventSource:"公司公告/互动",displayTitle:(x.name||"上市公司")+"（"+(x.code||"代码未提供")+"） · "+x.title}))
+ ].filter(x=>x&&x.title)
   .sort((a,b)=>Date.parse(b.publishedAt||b.date||"")-Date.parse(a.publishedAt||a.date||""));
- const unique=[...new Map(events.map(x=>[(x.url||"")+"|"+x.title,x])).values()].slice(0,10);
- if(eventHost)eventHost.innerHTML=unique.length?unique.map(x=>'<article class="linkage-event"><a href="'+esc(x.url||"#")+'" target="_blank" rel="noopener">'+esc(x.title)+'</a><small>'+esc(x.eventSource||"公开事件")+' · '+esc(x.source||"来源待核实")+' · '+esc((x.publishedAt||x.date||"时间待核实").slice(0,19))+'</small><em>事件线索 · 尚未证明公司受益</em></article>').join(""):'<div class="notice">当前没有取得可核实的政策/新闻事件；不将空数据解释为没有事件。</div>';
+ const unique=[...new Map(events.map(x=>[(x.url||"")+"|"+x.title,x])).values()].slice(0,15);
+ if(eventHost)eventHost.innerHTML=unique.length?unique.map(x=>'<article class="linkage-event"><a href="'+esc(x.url||"#")+'" target="_blank" rel="noopener">'+esc(x.displayTitle||x.title)+'</a><small>'+esc(x.eventSource||"公开事件")+' · '+esc(x.source||"来源待核实")+' · '+esc((x.publishedAt||x.date||"时间待核实").slice(0,19))+'</small><em>'+(x.code?"公告对象："+esc(x.code)+" · ":"")+'事件线索 · 尚未证明公司受益</em></article>').join(""):'<div class="notice">当前没有取得可核实的政策/新闻/公告事件；不将空数据解释为没有事件。</div>';
  const items=(scan&&Array.isArray(scan.items)?scan.items:[]).slice(0,20);
  if(!items.length){host.innerHTML='<div class="notice">当前扫描没有合格候选。事件线索池与公司观察池分开保存，不为了填满页面而编造股票关联。</div>';return}
  host.innerHTML=items.map(x=>{
   const name=esc(x.name||"名称待核实"),code=esc(x.code||"代码待核实");
   const tech='阶段：'+esc(x.stage||"待分类")+'；箱体观察 '+esc(x.boxDays??"—")+' 日；箱体宽度 '+esc(x.boxWidth??"—")+'%；近5/20日量比 '+esc(x.volumeRatio??"—");
-  return '<article class="linkage-card"><h3>'+name+'（'+code+'）<span class="linkage-status">技术候选</span></h3><div class="linkage-meta">'+esc(x.board||"行业待核实")+' · 信号日期 '+esc(x.date||"未提供")+' · 形态分 '+esc(x.score??"—")+'</div><div class="linkage-reason">'+tech+'<br>'+esc(x.reason||"扫描接口未提供进一步理由")+'</div><div class="linkage-evidence"><div><b>事件 / 消息</b>上方仅展示全局事件线索；尚未证明与该公司的业务直接相关。</div><div><b>基本面 / 预期差</b>点时财报、订单和市场预期版本未接入；当前不判断利润增量或是否超预期。</div><div><b>资金 / 行业</b>历史资金流与历史行业共振覆盖不足；当前接口数据不能回填历史。</div><div><b>技术 / 风险</b>'+tech+'；仍需核对完整价格路径和可成交性。</div></div></article>';
+  const linked=(announcements||[]).filter(a=>String(a.code||"")===String(x.code||""));
+  const eventText=linked.length?linked.slice(0,3).map(a=>esc(a.title)+"（"+esc(a.sentiment||"方向未知")+"）").join("；"):"近期公告接口未检索到该股事件；不代表没有公告";
+  return '<article class="linkage-card"><h3>'+name+'（'+code+'）<span class="linkage-status">技术候选</span></h3><div class="linkage-meta">'+esc(x.board||"行业待核实")+' · 信号日期 '+esc(x.date||"未提供")+' · 形态分 '+esc(x.score??"—")+'</div><div class="linkage-reason">'+tech+'<br>'+esc(x.reason||"扫描接口未提供进一步理由")+'</div><div class="linkage-evidence"><div><b>事件 / 公告</b>'+eventText+'</div><div><b>基本面 / 预期差</b>公告或新闻尚未自动证明订单、收入、利润变化；需核对原文、业务敞口和市场原有预期。</div><div><b>资金 / 行业</b>历史资金流与历史行业共振覆盖不足；当前接口数据不能回填历史。</div><div><b>技术 / 风险</b>'+tech+'；仍需核对完整价格路径和可成交性。</div></div></article>';
  }).join("");
 }
 
-async function load(){ $("updateTime").textContent="正在更新……";const results=await Promise.allSettled([fetch("/api/news",{cache:"no-store"}).then(r=>r.json()),fetch("/api/policy",{cache:"no-store"}).then(r=>r.json()),fetch("/api/scan",{cache:"no-store"}).then(r=>r.json())]);if(results[0].status==="fulfilled")news=results[0].value.items||[];if(results[1].status==="fulfilled")policies=results[1].value.items||[];if(results[2].status==="fulfilled")scan=results[2].value;render();renderLinkage();$("updateTime").textContent="最近读取："+new Date().toLocaleString("zh-CN");}
+async function load(){
+ $("updateTime").textContent="正在更新……";
+ announcements=[];announcementSources=[];
+ const results=await Promise.allSettled([
+  fetch("/api/news",{cache:"no-store"}).then(r=>r.json()),
+  fetch("/api/policy",{cache:"no-store"}).then(r=>r.json()),
+  fetch("/api/scan",{cache:"no-store"}).then(r=>r.json())
+ ]);
+ if(results[0].status==="fulfilled")news=results[0].value.items||[];
+ if(results[1].status==="fulfilled")policies=results[1].value.items||[];
+ if(results[2].status==="fulfilled")scan=results[2].value;
+ const codes=[...new Set((scan?.items||[]).map(x=>String(x.code||"").replace(/\\D/g,"")).filter(x=>/^\\d{6}$/.test(x)))].slice(0,30);
+ if(codes.length){
+  try{
+   const ar=await fetch("/api/announcements?codes="+encodeURIComponent(codes.join(",")),{cache:"no-store"});
+   const aj=await ar.json();
+   announcements=Array.isArray(aj.items)?aj.items:[];
+   announcementSources=Array.isArray(aj.sources)?aj.sources:[];
+  }catch(e){announcementSources=[{source:"公司公告",ok:false,error:e.message}]}
+ }
+ render();renderLinkage();
+ $("updateTime").textContent="最近读取："+new Date().toLocaleString("zh-CN")+" · 公告线索 "+announcements.length+" 条（仅限当前技术候选的近期检索）";
+}
 $("refreshBtn").addEventListener("click",load);$("scanBtn").addEventListener("click",load);$("reportDate").textContent=new Date().toLocaleDateString("zh-CN");load();loadBacktestPanel();
 </script></body></html>
