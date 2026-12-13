@@ -218,10 +218,10 @@ def main():
       STDDEV_SAMP(LN(1+ret1)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) vol40
       FROM stock0""")
     db.execute("""CREATE VIEW mapped AS SELECT s.*,m.industry FROM stock s JOIN mem m ON s.code=m.code AND s.d>m.snap AND (m.next_snap IS NULL OR s.d<=m.next_snap)""")
-    db.execute("""CREATE VIEW sector_day AS SELECT d,industry,AVG(ret1) sr,AVG(CASE WHEN ret1>0 THEN 1.0 ELSE 0.0 END) breadth,COUNT(*) n FROM mapped WHERE ret1 IS NOT NULL GROUP BY d,industry HAVING COUNT(*)>=5""")
+    db.execute("""CREATE VIEW sector_day AS SELECT d,industry,AVG(ret1) sr,AVG(CASE WHEN ret1>0 THEN 1.0 ELSE 0.0 END) breadth,COUNT(*) n FROM mapped WHERE ret1 IS NOT NULL AND ret1>-.95 AND ret1<5 GROUP BY d,industry HAVING COUNT(*)>=5""")
     db.execute("""CREATE VIEW market_day AS SELECT d,AVG(CASE WHEN c>ma20 THEN 1.0 ELSE 0.0 END) breadth20,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth60 FROM stock WHERE n60>=60 GROUP BY d""")
     db.execute("""CREATE VIEW sector_roll AS SELECT *,EXP(SUM(LN(GREATEST(.000001,1+sr))) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 s20,AVG(breadth) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) b5,COUNT(*) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) n20 FROM sector_day""")
-    db.execute("""CREATE VIEW market_ret_day AS SELECT d,AVG(ret1) mret FROM stock WHERE ret1 IS NOT NULL GROUP BY d""")
+    db.execute("""CREATE VIEW market_ret_day AS SELECT d,AVG(ret1) mret FROM stock WHERE ret1 IS NOT NULL AND ret1>-.95 AND ret1<5 GROUP BY d""")
     db.execute("""CREATE VIEW market_roll AS SELECT d,EXP(SUM(LN(GREATEST(.000001,1+mret))) OVER(ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 m20 FROM market_ret_day""")
     db.execute("""CREATE VIEW features AS SELECT s.*,r.s20,r.b5,r.n20,(r.s20-m.m20) sector_excess20,m.m20 market20,md.breadth20,md.breadth60 FROM mapped s JOIN sector_roll r ON s.d=r.d AND s.industry=r.industry JOIN market_roll m ON s.d=m.d JOIN market_day md ON s.d=md.d""")
     db.execute("""CREATE VIEW raw_signal AS SELECT *,LEAD(d) OVER(PARTITION BY code ORDER BY d) next_session,
@@ -233,19 +233,19 @@ def main():
     if signal_count == 0:
         raise RuntimeError("No PIT sector/volatility signals found; do not publish a pass report.")
     # Candidate paths are bounded to the ten-session holding window plus entry day.
-    db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,
+    db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,s.amp10/NULLIF(s.amp40,0) amp_ratio,
       s.vol10/NULLIF(s.vol40,0) vol_ratio,b.d,b.o,b.h,b.l,b.c,b.ts,
       ROW_NUMBER() OVER(PARTITION BY s.code,s.d ORDER BY b.d) path_n
       FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date AND b.ts='1'""")
-    path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,vol_ratio,d,o,h,l,c,ts FROM paths WHERE path_n<=11 ORDER BY entry_date,code,d").fetchall()
+    path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,amp_ratio,vol_ratio,d,o,h,l,c,ts FROM paths WHERE path_n<=11 ORDER BY entry_date,code,d").fetchall()
     events_map = {}
     for row in path_rows:
-        code, sd, ed, vol, excess, vr, d, o, h, l, c, ts = row
+        code, sd, ed, vol, excess, ar, vr, d, o, h, l, c, ts = row
         key = (str(code), sd.isoformat())
         if key not in events_map:
             events_map[key] = {"key": key, "code": str(code), "signal_date": sd.isoformat(),
                 "entry_date": ed.isoformat(), "vol10": float(vol), "sector_excess20": float(excess),
-                "vol_ratio": float(vr), "path": {}}
+                "vol_ratio": float(vr), "amp_ratio": float(ar), "path": {}}
         events_map[key]["path"][d.isoformat()] = {"open": float(o), "high": float(h), "low": float(l),
             "close": float(c), "tradable": str(ts).strip() == "1"}
     events = []
@@ -264,7 +264,7 @@ def main():
                                             ("PIT_SECTOR_RISK_CONSERVATIVE", .04, .65, .70)):
         if name.endswith("CONSERVATIVE"):
             # Re-filter candidate events using the thresholds retained on each event.
-            selected = [e for e in events if e["sector_excess20"] >= e_min and e["vol_ratio"] <= v_ratio]
+            selected = [e for e in events if e["sector_excess20"] >= e_min and e["vol_ratio"] <= v_ratio and e["amp_ratio"] <= amp_ratio]
         else:
             selected = [e for e in events if e["sector_excess20"] >= e_min and e["vol_ratio"] <= v_ratio]
         variants[name] = evaluate_variant(selected, calendar, market, name, dataset_end_exclusive)
