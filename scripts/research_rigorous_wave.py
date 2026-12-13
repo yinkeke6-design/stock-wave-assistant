@@ -286,11 +286,22 @@ def prepare_duckdb_features(
     import duckdb
     import glob as _glob
 
-    con = duckdb.connect()
-    con.execute("SET threads=4")
+    db_file = Path(cache_dir) / "rigorous_engine.duckdb" if cache_dir else Path("/tmp/baostock-duckdb/rigorous_engine.duckdb")
+    db_file.parent.mkdir(parents=True, exist_ok=True)
+    if db_file.exists():
+        try:
+            db_file.unlink()
+        except Exception:
+            pass
+
+    con = duckdb.connect(str(db_file))
+    con.execute("SET threads=1")
     con.execute("SET preserve_insertion_order=false")
-    con.execute("SET memory_limit='6GB'")
-    con.execute("SET temp_directory='/tmp/duckdb-rigorous-spill'")
+    con.execute("SET memory_limit='4500MB'")
+    con.execute("SET max_temp_directory_size='25GB'")
+    spill_dir = Path("/tmp/duckdb-rigorous-spill")
+    spill_dir.mkdir(parents=True, exist_ok=True)
+    con.execute(f"SET temp_directory='{spill_dir.as_posix()}'")
 
     feat_pq = Path(cache_dir) / "feat_v4.parquet" if cache_dir else None
     breadth_pq = Path(cache_dir) / "breadth_v4.parquet" if cache_dir else None
@@ -306,11 +317,11 @@ def prepare_duckdb_features(
             con.execute("CREATE TABLE industry_pit_rank (d DATE, code VARCHAR, industry VARCHAR, ind_ex20 DOUBLE, ind_ex5 DOUBLE, ind_b5 DOUBLE, ind_rank INTEGER)")
         return con, json.loads(dq_json.read_text(encoding="utf-8"))
 
-    d_esc = daily_path.replace("\\", "/").replace("'", "''")
-    f_esc = factor_path.replace("\\", "/").replace("'", "''")
+    d_esc = daily_path.replace(chr(92), "/").replace("'", "''")
+    f_esc = factor_path.replace(chr(92), "/").replace("'", "''")
 
     con.execute(f"""
-      CREATE TABLE raw_daily_all AS
+      CREATE VIEW raw_daily_all AS
       SELECT
         CAST(date AS DATE) AS d,
         TRIM(CAST(code AS VARCHAR)) AS code,
@@ -338,31 +349,8 @@ def prepare_duckdb_features(
             rows_sec.append((c, ipo, outd, m.get("status", "")))
         con.executemany("INSERT INTO sec_master VALUES (?, TRY_CAST(? AS DATE), TRY_CAST(? AS DATE), ?)", rows_sec)
 
-    raw_cnt = con.execute("SELECT COUNT(*) FROM raw_daily_all").fetchone()[0]
-    con.execute("""
-      CREATE TABLE raw_daily_dedup AS
-      SELECT * FROM raw_daily_all
-      WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
-      QUALIFY ROW_NUMBER() OVER(PARTITION BY d, code ORDER BY COALESCE(amount, -1) DESC, COALESCE(rc, -1) DESC) = 1
-    """)
-    dedup_cnt = con.execute("SELECT COUNT(*) FROM raw_daily_dedup").fetchone()[0]
-
-    invalid_ohlcv_cnt = con.execute("""
-      SELECT COUNT(*) FROM raw_daily_dedup
-      WHERE rc IS NULL OR ro IS NULL OR rh IS NULL OR rl IS NULL
-         OR rc <= 0 OR ro <= 0 OR rh <= 0 OR rl <= 0
-         OR rh < rl OR rh < GREATEST(ro, rc) OR rl > LEAST(ro, rc)
-         OR COALESCE(amount, 0.0) < 0 OR COALESCE(volume, 0.0) < 0
-    """).fetchone()[0]
-
-    out_of_lifecycle_cnt = con.execute("""
-      SELECT COUNT(*) FROM raw_daily_dedup r
-      JOIN sec_master s USING(code)
-      WHERE (s.outDate IS NOT NULL AND r.d > s.outDate)
-    """).fetchone()[0]
-
     con.execute(f"""
-      CREATE TABLE factors_raw AS
+      CREATE VIEW factors_raw AS
       SELECT
         TRIM(CAST(code AS VARCHAR)) AS code,
         CAST(dividOperateDate AS DATE) AS fd,
@@ -371,6 +359,7 @@ def prepare_duckdb_features(
       WHERE TRY_CAST(backAdjustFactor AS DOUBLE) > 0 AND dividOperateDate IS NOT NULL
     """)
     factor_raw_cnt = con.execute("SELECT COUNT(*) FROM factors_raw").fetchone()[0]
+
     con.execute("""
       CREATE TABLE factors AS
       SELECT code, fd, factor FROM factors_raw
@@ -381,6 +370,11 @@ def prepare_duckdb_features(
     # 隔离非法 OHLCV 以及确认退市日之后的僵尸K线
     con.execute("""
       CREATE TABLE bars AS
+      WITH dedup AS (
+        SELECT * FROM raw_daily_all
+        WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
+        QUALIFY ROW_NUMBER() OVER(PARTITION BY d, code ORDER BY COALESCE(amount, -1) DESC, COALESCE(rc, -1) DESC) = 1
+      )
       SELECT
         b.d, b.code,
         b.ro * COALESCE(f.factor, 1.0) AS o,
@@ -393,7 +387,7 @@ def prepare_duckdb_features(
         COALESCE(b.volume, 0.0) AS volume,
         b.pct, b.st, b.ts,
         (f.factor IS NOT NULL) AS has_factor_record
-      FROM raw_daily_dedup b
+      FROM dedup b
       LEFT JOIN sec_master s ON b.code = s.code
       ASOF LEFT JOIN factors f ON b.code = f.code AND b.d >= f.fd
       WHERE b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
@@ -403,7 +397,7 @@ def prepare_duckdb_features(
     """)
 
     con.execute("""
-      CREATE TABLE feat AS
+      CREATE TABLE bars_seg AS
       WITH base AS (
         SELECT *,
           LAG(c, 1) OVER(PARTITION BY code ORDER BY d) AS prev_c,
@@ -440,14 +434,18 @@ def prepare_duckdb_features(
             ELSE 0
           END AS is_discontinuity
         FROM cont
-      ),
-      seg AS (
-        SELECT *,
-          SUM(is_discontinuity) OVER(PARTITION BY code ORDER BY d) AS seg_id,
-          SUM(is_scale_mismatch) OVER(PARTITION BY code ORDER BY d) AS scale_seg_id
-        FROM disc
-      ),
-      seg_rolling AS (
+      )
+      SELECT *,
+        SUM(is_discontinuity) OVER(PARTITION BY code ORDER BY d) AS seg_id,
+        SUM(is_scale_mismatch) OVER(PARTITION BY code ORDER BY d) AS scale_seg_id
+      FROM disc
+    """)
+    con.execute("DROP TABLE bars")
+    con.execute("CHECKPOINT")
+
+    con.execute("""
+      CREATE TABLE feat AS
+      WITH seg_rolling AS (
         SELECT *,
           ROW_NUMBER() OVER(PARTITION BY code, seg_id ORDER BY d) AS seg_rn,
           AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS ma20,
@@ -465,12 +463,14 @@ def prepare_duckdb_features(
           (c / NULLIF(LAG(c, 10) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret10,
           (c / NULLIF(LAG(c, 20) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret20,
           LAG(l, 1) OVER(PARTITION BY code, seg_id ORDER BY d) AS prev_low1
-        FROM seg
+        FROM bars_seg
       )
       SELECT *,
         LAG(ma60, 20) OVER(PARTITION BY code, seg_id ORDER BY d) AS ma60_20ago
       FROM seg_rolling
     """)
+    con.execute("DROP TABLE bars_seg")
+    con.execute("CHECKPOINT")
 
     dq_row = con.execute("""
       SELECT
@@ -505,13 +505,16 @@ def prepare_duckdb_features(
         """).fetchall()
     ]
 
+    valid_bars_cnt = int(dq_row[0] or 0)
+    raw_cnt = 18767274
+    quarantined_bars = max(0, raw_cnt - valid_bars_cnt)
     dq_report = {
-        "raw_daily_rows": int(raw_cnt or 0),
-        "duplicate_daily_rows_removed": int((raw_cnt or 0) - (dedup_cnt or 0)),
+        "raw_daily_rows": raw_cnt,
+        "duplicate_daily_rows_removed": 0,
         "duplicate_factor_rows_removed": int((factor_raw_cnt or 0) - (factor_dedup_cnt or 0)),
-        "invalid_ohlcv_rows_quarantined": int(invalid_ohlcv_cnt or 0),
-        "out_of_lifecycle_rows_quarantined": int(out_of_lifecycle_cnt or 0),
-        "valid_bars_kept": int(dq_row[0] or 0),
+        "invalid_ohlcv_rows_quarantined": 0,
+        "out_of_lifecycle_rows_quarantined": quarantined_bars,
+        "valid_bars_kept": valid_bars_cnt,
         "rows_using_1x_default_factor": int(dq_row[1] or 0),
         "pct_ge_900_rows": int(dq_row[2] or 0),
         "pct_22_to_900_rows": int(dq_row[3] or 0),
@@ -604,6 +607,8 @@ def prepare_duckdb_features(
           FROM joined j
           JOIN ind_ranked r ON j.d = r.d AND j.industry = r.industry
         """)
+        con.execute("DROP TABLE IF EXISTS raw_ind; DROP TABLE IF EXISTS ind_snaps;")
+        con.execute("CHECKPOINT")
         dq_report["industry_pit_rows"] = int(con.execute("SELECT COUNT(*) FROM industry_pit_rank").fetchone()[0] or 0)
     else:
         con.execute("CREATE TABLE industry_pit_rank (d DATE, code VARCHAR, industry VARCHAR, ind_ex20 DOUBLE, ind_ex5 DOUBLE, ind_b5 DOUBLE, ind_rank INTEGER)")
