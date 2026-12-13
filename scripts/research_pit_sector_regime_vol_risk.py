@@ -286,7 +286,10 @@ def main():
     db.execute("CREATE VIEW bars AS SELECT r.d,r.code,r.ro*COALESCE(f.factor,1) o,r.rh*COALESCE(f.factor,1) h,r.rl*COALESCE(f.factor,1) l,r.rc*COALESCE(f.factor,1) c,r.amount,r.ts,r.st,TRY_CAST(r.pctChg AS DOUBLE) pct FROM raw r ASOF LEFT JOIN fac f ON r.code=f.code AND r.d>=f.fd WHERE r.rc>0 AND r.ro>0 AND r.rh>0 AND r.rl>0")
     db.execute("CREATE VIEW mem0 AS SELECT CAST(snapshot_date AS DATE) snap,code,industry,TRY_CAST(updateDate AS DATE) upd FROM read_csv('" + industry + "', header=true, all_varchar=true, union_by_name=true) WHERE industry IS NOT NULL AND trim(industry)<>'' AND industryClassification='证监会行业分类' AND TRY_CAST(updateDate AS DATE)<=TRY_CAST(snapshot_date AS DATE)")
     db.execute("CREATE VIEW mem AS SELECT *,LEAD(snap) OVER(PARTITION BY code ORDER BY snap) next_snap FROM mem0")
-    db.execute("""CREATE VIEW stock0 AS SELECT *, c/LAG(c,1) OVER(PARTITION BY code ORDER BY d)-1 ret1,
+    db.execute("""CREATE VIEW stock0 AS SELECT *, c/LAG(c,1) OVER(PARTITION BY code ORDER BY d)-1 ret1
+      FROM bars WHERE ts='1' AND LOWER(COALESCE(st,'0')) NOT IN ('1','true')
+      AND (pct IS NULL OR (pct > -95 AND pct < 500))""")
+    db.execute("""CREATE VIEW stock1 AS SELECT *,
       c/LAG(c,5) OVER(PARTITION BY code ORDER BY d)-1 ret5,
       c/LAG(c,20) OVER(PARTITION BY code ORDER BY d)-1 ret20,
       AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) ma20,
@@ -294,11 +297,11 @@ def main():
       AVG((h-l)/NULLIF(c,0)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) amp10,
       AVG((h-l)/NULLIF(c,0)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) amp40,
       COUNT(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n60
-      FROM bars WHERE ts='1' AND LOWER(COALESCE(st,'0')) NOT IN ('1','true')""")
+      FROM stock0 WHERE ret1 IS NULL OR (ret1 > -.95 AND ret1 < 5)""")
     db.execute("""CREATE VIEW stock AS SELECT *,
       STDDEV_SAMP(LN(1+ret1)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) vol10,
       STDDEV_SAMP(LN(1+ret1)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) vol40
-      FROM stock0""")
+      FROM stock1""")
     db.execute("""CREATE VIEW mapped AS SELECT s.*,m.industry FROM stock s JOIN mem m ON s.code=m.code AND s.d>m.snap AND (m.next_snap IS NULL OR s.d<=m.next_snap)""")
     db.execute("""CREATE VIEW sector_day AS SELECT d,industry,AVG(ret1) sr,AVG(CASE WHEN ret1>0 THEN 1.0 ELSE 0.0 END) breadth,COUNT(*) n FROM mapped WHERE ret1 IS NOT NULL AND ret1>-.95 AND ret1<5 GROUP BY d,industry HAVING COUNT(*)>=5""")
     db.execute("""CREATE VIEW market_day AS SELECT d,AVG(CASE WHEN c>ma20 THEN 1.0 ELSE 0.0 END) breadth20,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth60 FROM stock WHERE n60>=60 GROUP BY d""")
@@ -349,6 +352,10 @@ def main():
     dataset_end_exclusive = (date.fromisoformat(dataset_end) + timedelta(days=1)).isoformat()
     daily_rows, security_count, first_daily_date, last_daily_date = db.execute(
         "SELECT COUNT(*),COUNT(DISTINCT code),MIN(d),MAX(d) FROM bars").fetchone()
+    excluded_extreme_pct_rows = db.execute(
+        "SELECT COUNT(*) FROM raw WHERE TRY_CAST(pctChg AS DOUBLE) IS NOT NULL AND (TRY_CAST(pctChg AS DOUBLE)<=-95 OR TRY_CAST(pctChg AS DOUBLE)>=500)").fetchone()[0]
+    excluded_extreme_return_rows = db.execute(
+        "SELECT COUNT(*) FROM stock0 WHERE ret1 IS NOT NULL AND (ret1<=-.95 OR ret1>=5)").fetchone()[0]
     membership_rows, industry_count = db.execute(
         "SELECT COUNT(*),COUNT(DISTINCT industry) FROM mem0").fetchone()
     # Conservative parameter neighbour: stricter sector excess and contraction thresholds.
@@ -369,6 +376,8 @@ def main():
         "last_date": dataset_end, "first_date": str(first_daily_date), "daily_rows": daily_rows,
         "securities": security_count, "security_master_file": args.securities,
         "security_master_out_dates": len(out_dates), "industry_membership_rows": membership_rows,
+        "excluded_extreme_pct_rows": excluded_extreme_pct_rows,
+        "excluded_extreme_price_return_rows": excluded_extreme_return_rows,
         "industries": industry_count, "signals": len(events), "variants": len(variants)},
       "execution": {"entry": "next exchange session open after signal close", "T_plus_1": True,
         "buy_cost": BUY_COST, "sell_cost": SELL_COST, "stop_loss_pct": STOP_PCT,
