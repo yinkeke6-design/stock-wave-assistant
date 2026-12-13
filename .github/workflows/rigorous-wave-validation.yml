@@ -22,7 +22,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: rigorous-wave-validation-${{ github.ref }}
+  group: rigorous-wave-validation
   cancel-in-progress: false
 
 jobs:
@@ -84,6 +84,9 @@ jobs:
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
 
       - name: Run Phase-1 Data Audit & 5-Gate Full-Market Validation
+        env:
+          RESEARCH_SOURCE_RUN_ID: ${{ inputs.source_run_id || '48123450347' }}
+          RESEARCH_INDUSTRY_RUN_ID: ${{ inputs.industry_run_id || '48382524277' }}
         run: |
           set -euo pipefail
           python scripts/research_rigorous_wave.py \
@@ -100,12 +103,24 @@ jobs:
           import json
           from pathlib import Path
           r = json.loads(Path("data/research/rigorous-wave-validation.json").read_text(encoding="utf-8"))
-          assert r["schema_version"] == 4
+          assert r["schema_version"] == 5
           assert r["synthetic_audit_tests"]["all_passed"] is True
           cov = r["dataset_coverage"]
           assert cov["securities_csv_present"] is True
           assert cov["data_quality_audited"] is True
           assert cov["total_securities"] >= 5000
+          audit = r["data_quality_audit"]
+          assert audit["classification_reconciled"] is True
+          assert audit["classification_total"] == audit["raw_daily_rows"]
+          assert audit["feature_rows"] == audit["valid_bars_kept"] == cov["total_daily_rows"]
+          assert r["run_provenance"]["workflow_run_id"] == "${{ github.run_id }}"
+          assert r["run_provenance"]["code_revision"] == "${{ github.sha }}"
+          assert r["run_provenance"]["daily_dataset_run_id"]
+          assert r["run_provenance"]["industry_dataset_run_id"]
+          passing = [s for s in r["strategies"].values() if s["status"] == "PASSED"]
+          assert r["any_strategy_passed"] is bool(passing)
+          assert all(not s["failed_gates"] for s in passing)
+          assert Path("data/research/rigorous-wave-validation.md").is_file()
           print("VERIFIED:", cov["total_securities"], "securities; any_strategy_passed=", r["any_strategy_passed"])
           PY
 
@@ -113,7 +128,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rigorous-wave-validation-${{ github.run_id }}
-          path: data/research/rigorous-wave-validation.json
+          path: |
+            data/research/rigorous-wave-validation.json
+            data/research/rigorous-wave-validation.md
           retention-days: 90
           if-no-files-found: error
 
@@ -121,7 +138,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/research/rigorous-wave-validation.json
+          git add data/research/rigorous-wave-validation.json data/research/rigorous-wave-validation.md
           if git diff --cached --quiet; then
             echo "No changes to publish."
             exit 0

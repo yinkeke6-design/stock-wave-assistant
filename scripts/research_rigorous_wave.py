@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-龙行天下 · 严格五关波段策略全市场终审引擎 (v4 - 已审计版)
+龙行天下 · 严格五关波段策略全市场终审引擎 (v5 - 已审计版)
 针对 yinkeke6-design/stock-wave-assistant 历史数据底座设计，严格匹配 BaoStock 合并产物真实字段:
   - daily_all.csv.gz: date, code, open, high, low, close, preclose, volume, amount, adjustflag, turn, tradestatus, pctChg, isST
   - adjust_factors_all.csv.gz: code, dividOperateDate, foreAdjustFactor, backAdjustFactor, adjustFactor
@@ -27,8 +27,9 @@ import csv
 import datetime as dt
 import json
 import math
+import os
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -70,6 +71,7 @@ class StrategySpec:
     ind_breadth5_min: float = 0.55
     ind_top_n: int = 5
     vol_contraction_max: float = 0.65
+    min_base_breadth: float = 0.40
 
 
 
@@ -155,6 +157,41 @@ STRATEGIES: Dict[str, StrategySpec] = {
         budget_divisor=15,
         max_daily_entries=2,
         hold_sessions=30,
+        stop_loss_pct=-0.08,
+        std20_max=0.025,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=1.00,
+        b20_chg_min=-1.00,
+        min_avg_amt20=5e7,
+    ),
+    "D_LONG_BASE_BREADTH45": StrategySpec(
+        name="D_LONG_BASE_BREADTH45 · 长期底部+更严格市场宽度邻域",
+        description="D_LONG_BASE 固定参数，仅将入场市场宽度门槛从40%提高至45%，检验风险状态过滤的局部稳定性。",
+        mode="long_base",
+        board_filter="mainboard",
+        max_positions=12,
+        budget_divisor=15,
+        max_daily_entries=2,
+        hold_sessions=30,
+        stop_loss_pct=-0.08,
+        std20_max=0.025,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=1.00,
+        b20_chg_min=-1.00,
+        min_avg_amt20=5e7,
+        min_base_breadth=0.45,
+    ),
+    "D_LONG_BASE_H25": StrategySpec(
+        name="D_LONG_BASE_H25 · 长期底部+短五日持有邻域",
+        description="D_LONG_BASE 固定参数，仅将最大持有期从30日缩至25日，检验退出时长的局部稳定性。",
+        mode="long_base",
+        board_filter="mainboard",
+        max_positions=12,
+        budget_divisor=15,
+        max_daily_entries=2,
+        hold_sessions=25,
         stop_loss_pct=-0.08,
         std20_max=0.025,
         z10_thresh=-1.50,
@@ -600,6 +637,9 @@ def prepare_duckdb_features(
         raise RuntimeError(f"Data audit mismatch: feat={valid_bars_cnt}, classified_valid={dq_report_counts['valid_bars_kept']}")
     dq_report = {
         **dq_report_counts,
+        "classification_total": classified_total,
+        "classification_reconciled": classified_total == raw_daily_rows,
+        "feature_rows": valid_bars_cnt,
         "duplicate_factor_rows_removed": int((factor_raw_cnt or 0) - (factor_dedup_cnt or 0)),
         "rows_using_1x_default_factor": int(dq_row[1] or 0),
         "pct_ge_900_rows": int(dq_row[2] or 0),
@@ -785,11 +825,14 @@ def evaluate_gates(
         "out_of_sample_2024_plus": [],
     }
     boundary_crossing = 0
+    boundary_crossing_by_period: Dict[str, int] = defaultdict(int)
     for t in trades:
         p_in = period_of(t["entry_date"])
         p_out = period_of(t["exit_date"])
         if p_in != p_out:
             boundary_crossing += 1
+            boundary_crossing_by_period[p_in] += 1
+            continue
         by_period[p_in].append(t)
 
     period_stats = {}
@@ -797,6 +840,7 @@ def evaluate_gates(
 
     for p, ts in by_period.items():
         st = slice_metrics(ts)
+        st["cross_boundary_trades_excluded"] = boundary_crossing_by_period[p]
         period_stats[p] = st
         min_req = GATES["min_trades_train"] if p == "train_1990_2020" else (
             GATES["min_trades_val"] if p == "validation_2021_2023" else GATES["min_trades_oos"]
@@ -1218,7 +1262,7 @@ def simulate_portfolio(
             AND f.is_limit_up_lock = 0 AND f.is_discontinuity = 0
             AND f.low120 > 0 AND (f.high120 / f.low120 - 1.0) <= 0.38
             AND f.c BETWEEN f.high120 * 0.96 AND f.high120 * 1.04
-            AND f.c > f.ma60 AND b.b60 >= 0.40
+            AND f.c > f.ma60 AND b.b60 >= {spec.min_base_breadth}
         """
     elif spec.mode == "pit_sector_vol_risk":
         sig_sql = f"""
@@ -1501,7 +1545,134 @@ def run_synthetic_audit_tests() -> dict:
     assert r7["total_trades"] == 1, f"Risk budget sim failed: {r7}"
     results.append({"case": "volatility_parity_risk_budget_and_regime_cap", "passed": True, "final_equity": r7["final_equity"]})
 
+    # Case 8: trades spanning split boundaries must not contribute to any period PF.
+    split_trades = [
+        {"entry_date": "2020-12-01", "exit_date": "2020-12-02", "signal_date": "2020-11-30", "net_return": 0.05},
+        {"entry_date": "2020-12-31", "exit_date": "2021-01-04", "signal_date": "2020-12-30", "net_return": 0.30},
+        {"entry_date": "2021-06-01", "exit_date": "2021-06-03", "signal_date": "2021-05-31", "net_return": 0.04},
+        {"entry_date": "2023-12-28", "exit_date": "2024-01-03", "signal_date": "2023-12-27", "net_return": 0.25},
+        {"entry_date": "2024-03-04", "exit_date": "2024-03-05", "signal_date": "2024-03-01", "net_return": 0.03},
+    ]
+    split_result = evaluate_gates(
+        base_spec,
+        split_trades,
+        [("2020-12-02", 1.0), ("2021-06-03", 1.01), ("2024-03-05", 1.02)],
+        [("2020-12-02", 1.0), ("2021-06-03", 1.01), ("2024-03-05", 1.02)],
+        {},
+    )
+    assert split_result["boundary_crossing_trades_count"] == 2, "Split-crossing trades were not detected"
+    assert split_result["periods"]["train_1990_2020"]["trades"] == 1
+    assert split_result["periods"]["validation_2021_2023"]["trades"] == 1
+    assert split_result["periods"]["out_of_sample_2024_plus"]["trades"] == 1
+    assert split_result["periods"]["train_1990_2020"]["cross_boundary_trades_excluded"] == 1
+    results.append({"case": "period_boundary_trades_excluded_from_period_gates", "passed": True})
+
     return {"all_passed": True, "cases": results}
+
+
+def render_summary_markdown(report: dict) -> str:
+    provenance = report["run_provenance"]
+    coverage = report["dataset_coverage"]
+    audit = report["data_quality_audit"]
+    lines = [
+        "# 严格波段策略全市场验证报告",
+        "",
+        f"- 生成时间：{provenance['generated_at_utc']}",
+        f"- 研究分支：{provenance.get('branch') or '本地运行'}",
+        f"- 代码版本：`{provenance.get('code_revision') or '未提供'}`",
+        f"- Actions Run：`{provenance.get('workflow_run_id') or '本地运行'}`",
+        f"- 行情数据 Run：`{provenance.get('daily_dataset_run_id') or '未提供'}`；行业数据 Run：`{provenance.get('industry_dataset_run_id') or '未提供'}`",
+        "",
+        "## 数据与审计",
+        "",
+        f"- {coverage['total_securities']:,} 只证券，{coverage['total_daily_rows']:,} 条有效日线，范围 {coverage['first_date']} 至 {coverage['last_date']}；证券主表含 {coverage['delisted_or_inactive_in_master']:,} 只退市或非活跃证券。",
+        f"- 原始行 {audit['raw_daily_rows']:,}；互斥分类总数 {audit['classification_total']:,}（勾稽：{'通过' if audit['classification_reconciled'] else '失败'}）；特征行 {audit['feature_rows']:,}，有效行情行 {audit['valid_bars_kept']:,}。",
+        f"- 清洗分类：无效键 {audit['invalid_key_rows_quarantined']:,}；重复日线 {audit['duplicate_daily_rows_removed']:,}；非法 OHLCV {audit['invalid_ohlcv_rows_quarantined']:,}；证券主表/生命周期不匹配 {audit['out_of_lifecycle_rows_quarantined']:,}。",
+        f"- 默认 1x 复权因子行 {audit['rows_using_1x_default_factor']:,}；点时行业特征行 {audit.get('industry_pit_rows', 0):,}。",
+        "",
+        "## 五关与样本外结果",
+        "",
+        "每格依次为 PF / 成交数 / 剔除 Top 5 交易 PF / 剔除 Top 5 信号日 PF；跨样本边界交易不计入该阶段 PF，并单独列出。",
+        "",
+        "| 策略 / 实验 | 状态 | 训练集 | 验证集 | 样本外 | 收盘/盘中 MDD | 正收益年份 |",
+        "|---|---|---:|---:|---:|---:|---:|",
+    ]
+
+    def period_cell(stats: dict) -> str:
+        def value(key: str) -> str:
+            item = stats.get(key)
+            return "—" if item is None else str(item)
+
+        return (
+            f"{value('profit_factor')} / {value('trades')} / "
+            f"{value('pf_ex_top5_trades')} / {value('pf_ex_top5_signal_dates')}"
+        )
+
+    period_ids = (
+        "train_1990_2020",
+        "validation_2021_2023",
+        "out_of_sample_2024_plus",
+    )
+    for sid, result in report["strategies"].items():
+        periods = result.get("periods", {})
+        lines.append(
+            f"| `{sid}` (`{result.get('experiment_id', '未编号')}`) | {result['status']} | "
+            f"{period_cell(periods.get(period_ids[0], {}))} | "
+            f"{period_cell(periods.get(period_ids[1], {}))} | "
+            f"{period_cell(periods.get(period_ids[2], {}))} | "
+            f"{result.get('mtm_max_drawdown_pct', '—')}% / "
+            f"{result.get('mtm_intraday_low_max_drawdown_pct', '—')}% | "
+            f"{result.get('positive_years_count', '—')} |"
+        )
+    lines.extend(["", "## 淘汰原因与年度分布", ""])
+    for sid, result in report["strategies"].items():
+        reasons = result.get("failed_gates", [])
+        if reasons:
+            lines.append(f"- **{sid}**：{'；'.join(reasons)}")
+        yearly = result.get("yearly_summary", {})
+        active = [(year, data) for year, data in yearly.items() if data.get("trades", 0) > 0]
+        if active:
+            best = max(active, key=lambda item: item[1]["mtm_return_pct"])
+            worst = min(active, key=lambda item: item[1]["mtm_return_pct"])
+            lines.append(
+                f"  年度收益最佳/最差：{best[0]} {best[1]['mtm_return_pct']}% / "
+                f"{worst[0]} {worst[1]['mtm_return_pct']}%。"
+            )
+    lines.extend(["", "## 成本、容量与参数邻域", ""])
+    for sid, result in report["strategies"].items():
+        costs = result.get("cost_sensitivity")
+        capacity = result.get("aum_capacity_sensitivity")
+        delisting = result.get("delisting_writeoff_sensitivity")
+        if costs or capacity or delisting:
+            lines.append(f"- **{sid}**：")
+            for label, stress in (costs or {}).items():
+                lines.append(
+                    f"  成本 {label}: {stress['status']}，OOS PF {stress.get('oos_pf')}，"
+                    f"MDD {stress.get('mtm_max_drawdown_pct')}%。"
+                )
+            for label, stress in (capacity or {}).items():
+                lines.append(
+                    f"  容量 {label}: {stress['status']}，OOS PF {stress.get('oos_pf')}，"
+                    f"参与率跳过 {stress.get('skipped_participation', 0)} 次。"
+                )
+            for label, stress in (delisting or {}).items():
+                lines.append(
+                    f"  退市压力 {label}: {stress['status']}，最终权益 {stress.get('final_equity')}，"
+                    f"MDD {stress.get('mtm_max_drawdown_pct')}%。"
+                )
+    lines.extend(
+        [
+            "",
+            "## 结论与边界",
+            "",
+            f"- 当前五关全部通过的策略：**{'有' if report['any_strategy_passed'] else '无'}**。未通过者均为 REJECTED，不构成有效策略。",
+            "- 2024 年以来样本外结果已被历史多轮研究反复查看；后续参数邻域实验仅属探索性，不应视作未触碰的独立确认集。策略过关前仍需预注册新假设及独立确认窗口。",
+            "- 当前覆盖是 BaoStock 沪深数据，北交所历史数据未纳入；ST、历史涨跌停规则、实际排队成交和历史费用仍不完整。成交量/涨跌停/复牌/退市均使用报告所述代理，结果不可解释为实盘保证。",
+            "- 任何数据勾稽失败、样本量不足、收益集中、成本/容量压力不通过或参数邻域不稳定，均不得宣称发现有效策略。",
+            "",
+        ]
+    )
+    return "\n".join(lines)
 
 
 def main():
@@ -1553,8 +1724,22 @@ def main():
     """).fetchone()
 
     report = {
-        "schema_version": 4,
-        "engine": "rigorous_mtm_portfolio_v4_audited",
+        "schema_version": 5,
+        "engine": "rigorous_mtm_portfolio_v5_audited",
+        "run_provenance": {
+            "generated_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "code_revision": os.environ.get("GITHUB_SHA"),
+            "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+            "branch": os.environ.get("GITHUB_REF_NAME"),
+            "daily_dataset_run_id": os.environ.get("RESEARCH_SOURCE_RUN_ID"),
+            "industry_dataset_run_id": os.environ.get("RESEARCH_INDUSTRY_RUN_ID"),
+        },
+        "time_splits": {
+            "train": ["1990-01-01", "2020-12-31"],
+            "validation": ["2021-01-01", "2023-12-31"],
+            "out_of_sample": ["2024-01-01", None],
+            "trade_assignment": "PF gates include only trades opened and closed within the same split; crossing trades are excluded and reported",
+        },
         "gates": GATES,
         "synthetic_audit_tests": self_tests,
         "dataset_coverage": {
@@ -1583,9 +1768,19 @@ def main():
     }
 
     for sid, spec in STRATEGIES.items():
-        with_sens = sid in ("MB_CALM_WAVE_V1", "PIT_SECTOR_REGIME_VOL_RISK_V1")
+        with_sens = sid in (
+            "MB_CALM_WAVE_V1",
+            "PIT_SECTOR_REGIME_VOL_RISK_V1",
+            "D_LONG_BASE_MAIN_WAVE",
+            "D_LONG_BASE_BREADTH45",
+            "D_LONG_BASE_H25",
+        )
         res = simulate_portfolio(con, sid, spec, sec_meta, with_sensitivity=with_sens)
+        run_id = os.environ.get("GITHUB_RUN_ID", "local")
         report["strategies"][sid] = {
+            "experiment_id": f"{run_id}-{sid}",
+            "strategy_version": sid,
+            "parameters": asdict(spec),
             "name": spec.name,
             "description": spec.description,
             **res,
@@ -1596,6 +1791,7 @@ def main():
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    out.with_suffix(".md").write_text(render_summary_markdown(report), encoding="utf-8")
     con.close()
 
 

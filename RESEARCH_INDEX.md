@@ -22,6 +22,7 @@
 | `data/research/industry-leadership.json` | 行业强弱研究 | 先读取摘要，不读取全量明细 |
 | `data/research/strategy-variant-audit.json` | 策略变体审计 | 可优先完整读取 |
 | `data/research/stock-selection.json` | 选股研究摘要 | 可按需读取 |
+| `data/research/rigorous-wave-validation.json` / `.md` | 全市场五关验证的机器可读结果与简明报告 | 同时核对实验参数、运行/数据来源、行数勾稽和 `any_strategy_passed`；Actions 成功不代表策略过关 |
 | `data/industry-history-summary.json` | 行业历史数据摘要 | 可按需读取 |
 | `data/market-news-archive/latest.json` | 最新新闻归档索引 | 可优先读取 |
 | `data/market-news-archive/*.json.gz` | 历史政策、新闻和市场快照 | 保留作事件背景证据；按单个日期/批次读取 |
@@ -50,4 +51,9 @@
 4. 只有明确需要复核某笔交易/某个事件时，才从 Artifact 取对应明细。
 
 ## 6. 研究结论纪律
+
 回测统计必须同时检查训练期、验证期、样本外、交易成本、收益集中度和回撤。单独样本外盈利、少量交易或少数大赢家贡献的结果，不得标记为稳定策略或实盘策略。
+
+报告中的跨训练/验证/样本外边界交易不得计入任一阶段的 PF；须单独记录数量。日线原始行的无效键、重复、非法 OHLCV、证券主表/生命周期不匹配及有效行情分类必须互斥，分类合计等于原始行数，特征行数等于有效行情行数。
+
+2024 年以来数据已被历史研究反复用于候选筛选，不再是未触碰的独立确认集。基于这些结果调整参数的实验只能作为探索；要声称发现稳健策略，必须预注册新假设并安排未被反复查看的未来/独立确认窗口。
