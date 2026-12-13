@@ -372,105 +372,186 @@ def prepare_duckdb_features(
     """)
     factor_dedup_cnt = con.execute("SELECT COUNT(*) FROM factors").fetchone()[0]
 
-    con.execute("""
-      CREATE TABLE feat AS
-      WITH dedup AS (
-        SELECT * FROM raw_daily_all
-        WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
-        QUALIFY ROW_NUMBER() OVER(PARTITION BY d, code ORDER BY COALESCE(amount, -1) DESC, COALESCE(rc, -1) DESC) = 1
-      ),
-      bars AS (
-        SELECT
-          b.d, b.code,
-          b.ro * COALESCE(f.factor, 1.0) AS o,
-          b.rh * COALESCE(f.factor, 1.0) AS h,
-          b.rl * COALESCE(f.factor, 1.0) AS l,
-          b.rc * COALESCE(f.factor, 1.0) AS c,
-          b.ro, b.rh, b.rl, b.rc AS raw_c,
-          b.preclose,
-          COALESCE(b.amount, 0.0) AS activity,
-          COALESCE(b.volume, 0.0) AS volume,
-          b.pct, b.st, b.ts,
-          (f.factor IS NOT NULL) AS has_factor_record
-        FROM dedup b
-        LEFT JOIN sec_master s ON b.code = s.code
-        ASOF LEFT JOIN factors f ON b.code = f.code AND b.d >= f.fd
-        WHERE b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
-          AND b.rh >= b.rl AND b.rh >= GREATEST(b.ro, b.rc) AND b.rl <= LEAST(b.ro, b.rc)
-          AND COALESCE(b.amount, 0.0) >= 0 AND COALESCE(b.volume, 0.0) >= 0
-          AND s.code IS NOT NULL
-          AND (s.ipoDate IS NULL OR b.d >= s.ipoDate)
-          AND (s.outDate IS NULL OR b.d <= s.outDate)
-      ),
-      base AS (
+    # Stage normalized daily bars once, partitioned by stable stock-code hash.
+    # Every security remains wholly inside one bucket, preserving its full time series.
+    import shutil
+    bucket_count = 32
+    work_dir = Path(cache_dir) if cache_dir else Path("/tmp/baostock-parquet")
+    work_dir.mkdir(parents=True, exist_ok=True)
+    stage_dir = work_dir / "daily_bucket_stage"
+    feat_shard_dir = work_dir / "feat_shards"
+    for stale in (stage_dir, feat_shard_dir):
+        if stale.exists():
+            shutil.rmtree(stale)
+        stale.mkdir(parents=True, exist_ok=True)
+    stage_sql = stage_dir.as_posix().replace("'", "''")
+    feat_sql = feat_shard_dir.as_posix().replace("'", "''")
+    con.execute(f"""
+      COPY (
         SELECT *,
-          LAG(c, 1) OVER(PARTITION BY code ORDER BY d) AS prev_c,
-          CASE
-            WHEN ts = '1'
-                 AND ABS(rh - rl) <= GREATEST(1e-8, ABS(ro) * 1e-7)
-                 AND COALESCE(pct, 0) >= 4.5 THEN 1 ELSE 0
-          END AS is_limit_up_lock,
-          CASE
-            WHEN ts = '1'
-                 AND ABS(rh - rl) <= GREATEST(1e-8, ABS(ro) * 1e-7)
-                 AND COALESCE(pct, 0) <= -4.5 THEN 1 ELSE 0
-          END AS is_limit_down_lock
-        FROM bars
-      ),
-      cont AS (
-        SELECT *,
-          CASE WHEN prev_c > 0 THEN c / prev_c - 1.0 ELSE 0.0 END AS ret1,
-          CASE
-            WHEN prev_c IS NOT NULL AND prev_c > 0
-                 AND ABS((c / prev_c - 1.0) - COALESCE(pct, 0.0) / 100.0) > 0.035 THEN 1
-            ELSE 0
-          END AS is_scale_mismatch,
-          CASE
-            WHEN ABS(COALESCE(pct, 0.0)) > 22.0 THEN 1
-            ELSE 0
-          END AS is_extreme_pct
-        FROM base
-      ),
-      disc AS (
-        SELECT *,
-          CASE
-            WHEN prev_c IS NULL OR prev_c <= 0 OR is_scale_mismatch = 1 OR is_extreme_pct = 1 THEN 1
-            ELSE 0
-          END AS is_discontinuity
-        FROM cont
-      ),
-      seg AS (
-        SELECT *,
-          SUM(is_discontinuity) OVER(PARTITION BY code ORDER BY d) AS seg_id,
-          SUM(is_scale_mismatch) OVER(PARTITION BY code ORDER BY d) AS scale_seg_id
-        FROM disc
-      ),
-      seg_rolling AS (
-        SELECT
-          d, code, o, h, l, c, raw_c, preclose, activity, volume, pct, st, ts,
-          has_factor_record, is_limit_up_lock, is_limit_down_lock,
-          ret1, is_scale_mismatch, is_extreme_pct, is_discontinuity, seg_id, scale_seg_id,
-          ROW_NUMBER() OVER(PARTITION BY code, seg_id ORDER BY d) AS seg_rn,
-          AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS ma20,
-          AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) AS ma60,
-          STDDEV_POP(ret1) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS std20,
-          AVG(activity) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING) AS avg_amt20,
-          MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS high10,
-          MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS low10,
-          MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS high40,
-          MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS low40,
-          MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING) AS high120,
-          MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING) AS low120,
-          (c / NULLIF(LAG(c, 5) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret5,
-          (c / NULLIF(LAG(c, 10) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret10,
-          (c / NULLIF(LAG(c, 20) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret20,
-          LAG(l, 1) OVER(PARTITION BY code, seg_id ORDER BY d) AS prev_low1
-        FROM seg
-      )
-      SELECT *,
-        LAG(ma60, 20) OVER(PARTITION BY code, seg_id ORDER BY d) AS ma60_20ago
-      FROM seg_rolling
+          CAST(COALESCE(hash(code), 0) % {bucket_count} AS INTEGER) AS bucket
+        FROM raw_daily_all
+      ) TO '{stage_sql}'
+      (FORMAT PARQUET, PARTITION_BY (bucket), COMPRESSION ZSTD)
     """)
+    staged_glob = (stage_dir / "**" / "*.parquet").as_posix().replace("'", "''")
+
+    raw_daily_rows = 0
+    duplicate_daily_rows_removed = 0
+    invalid_ohlcv_rows_quarantined = 0
+    out_of_lifecycle_rows_quarantined = 0
+    invalid_key_rows_quarantined = 0
+    valid_bars_kept = 0
+
+    for bucket_id in range(bucket_count):
+        # Per-bucket audit uses the exact same deterministic de-duplication rule as feature creation.
+        audit = con.execute(f"""
+          WITH raw_b AS (
+            SELECT * FROM read_parquet('{staged_glob}', hive_partitioning=true)
+            WHERE bucket = {bucket_id}
+          ),
+          dedup AS (
+            SELECT * FROM raw_b
+            WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
+            QUALIFY ROW_NUMBER() OVER(
+              PARTITION BY d, code
+              ORDER BY COALESCE(amount, -1) DESC, COALESCE(rc, -1) DESC
+            ) = 1
+          ),
+          classified AS (
+            SELECT d.*,
+              (rc > 0 AND ro > 0 AND rh > 0 AND rl > 0
+               AND rh >= rl AND rh >= GREATEST(ro, rc) AND rl <= LEAST(ro, rc)
+               AND COALESCE(amount, 0.0) >= 0 AND COALESCE(volume, 0.0) >= 0) AS valid_ohlcv,
+              s.code AS matched_code, s.ipoDate, s.outDate
+            FROM dedup d LEFT JOIN sec_master s ON d.code = s.code
+          )
+          SELECT
+            (SELECT COUNT(*) FROM raw_b),
+            (SELECT COUNT(*) FROM raw_b WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''),
+            (SELECT COUNT(*) FROM dedup),
+            COUNT(*) FILTER (WHERE NOT valid_ohlcv),
+            COUNT(*) FILTER (WHERE valid_ohlcv AND
+              (matched_code IS NULL OR (ipoDate IS NOT NULL AND d < ipoDate)
+               OR (outDate IS NOT NULL AND d > outDate))),
+            COUNT(*) FILTER (WHERE valid_ohlcv AND matched_code IS NOT NULL
+              AND (ipoDate IS NULL OR d >= ipoDate)
+              AND (outDate IS NULL OR d <= outDate))
+          FROM classified
+        """).fetchone()
+        raw_daily_rows += int(audit[0] or 0)
+        invalid_key_rows_quarantined += int((audit[0] or 0) - (audit[1] or 0))
+        duplicate_daily_rows_removed += int((audit[1] or 0) - (audit[2] or 0))
+        invalid_ohlcv_rows_quarantined += int(audit[3] or 0)
+        out_of_lifecycle_rows_quarantined += int(audit[4] or 0)
+        valid_bars_kept += int(audit[5] or 0)
+
+        con.execute(f"""
+          CREATE TABLE feat_bucket_tmp AS
+          WITH dedup AS (
+            SELECT d, code, ro, rh, rl, rc, preclose, amount, volume, pct, st, ts
+            FROM read_parquet('{staged_glob}', hive_partitioning=true)
+            WHERE bucket = {bucket_id}
+              AND d IS NOT NULL AND code IS NOT NULL AND code <> ''
+            QUALIFY ROW_NUMBER() OVER(
+              PARTITION BY d, code
+              ORDER BY COALESCE(amount, -1) DESC, COALESCE(rc, -1) DESC
+            ) = 1
+          ),
+          bars AS (
+            SELECT
+              b.d, b.code,
+              b.ro * COALESCE(f.factor, 1.0) AS o,
+              b.rh * COALESCE(f.factor, 1.0) AS h,
+              b.rl * COALESCE(f.factor, 1.0) AS l,
+              b.rc * COALESCE(f.factor, 1.0) AS c,
+              b.ro, b.rh, b.rl, b.rc AS raw_c,
+              b.preclose,
+              COALESCE(b.amount, 0.0) AS activity,
+              COALESCE(b.volume, 0.0) AS volume,
+              b.pct, b.st, b.ts,
+              (f.factor IS NOT NULL) AS has_factor_record
+            FROM dedup b
+            JOIN sec_master s ON b.code = s.code
+            ASOF LEFT JOIN factors f ON b.code = f.code AND b.d >= f.fd
+            WHERE b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
+              AND b.rh >= b.rl AND b.rh >= GREATEST(b.ro, b.rc) AND b.rl <= LEAST(b.ro, b.rc)
+              AND COALESCE(b.amount, 0.0) >= 0 AND COALESCE(b.volume, 0.0) >= 0
+              AND (s.ipoDate IS NULL OR b.d >= s.ipoDate)
+              AND (s.outDate IS NULL OR b.d <= s.outDate)
+          ),
+          base AS (
+            SELECT *,
+              LAG(c, 1) OVER(PARTITION BY code ORDER BY d) AS prev_c,
+              CASE WHEN ts = '1'
+                   AND ABS(rh - rl) <= GREATEST(1e-8, ABS(ro) * 1e-7)
+                   AND COALESCE(pct, 0) >= 4.5 THEN 1 ELSE 0 END AS is_limit_up_lock,
+              CASE WHEN ts = '1'
+                   AND ABS(rh - rl) <= GREATEST(1e-8, ABS(ro) * 1e-7)
+                   AND COALESCE(pct, 0) <= -4.5 THEN 1 ELSE 0 END AS is_limit_down_lock
+            FROM bars
+          ),
+          cont AS (
+            SELECT *,
+              CASE WHEN prev_c > 0 THEN c / prev_c - 1.0 ELSE 0.0 END AS ret1,
+              CASE WHEN prev_c IS NOT NULL AND prev_c > 0
+                   AND ABS((c / prev_c - 1.0) - COALESCE(pct, 0.0) / 100.0) > 0.035
+                   THEN 1 ELSE 0 END AS is_scale_mismatch,
+              CASE WHEN ABS(COALESCE(pct, 0.0)) > 22.0 THEN 1 ELSE 0 END AS is_extreme_pct
+            FROM base
+          ),
+          disc AS (
+            SELECT *,
+              CASE WHEN prev_c IS NULL OR prev_c <= 0 OR is_scale_mismatch = 1 OR is_extreme_pct = 1
+                   THEN 1 ELSE 0 END AS is_discontinuity
+            FROM cont
+          ),
+          seg AS (
+            SELECT *,
+              SUM(is_discontinuity) OVER(PARTITION BY code ORDER BY d) AS seg_id,
+              SUM(is_scale_mismatch) OVER(PARTITION BY code ORDER BY d) AS scale_seg_id
+            FROM disc
+          ),
+          seg_rolling AS (
+            SELECT
+              d, code, o, h, l, c, raw_c, preclose, activity, volume, pct, st, ts,
+              has_factor_record, is_limit_up_lock, is_limit_down_lock,
+              ret1, is_scale_mismatch, is_extreme_pct, is_discontinuity, seg_id, scale_seg_id,
+              ROW_NUMBER() OVER(PARTITION BY code, seg_id ORDER BY d) AS seg_rn,
+              AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS ma20,
+              AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) AS ma60,
+              STDDEV_POP(ret1) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS std20,
+              AVG(activity) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING) AS avg_amt20,
+              MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS high10,
+              MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS low10,
+              MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS high40,
+              MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS low40,
+              MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING) AS high120,
+              MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING) AS low120,
+              (c / NULLIF(LAG(c, 5) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret5,
+              (c / NULLIF(LAG(c, 10) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret10,
+              (c / NULLIF(LAG(c, 20) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret20,
+              LAG(l, 1) OVER(PARTITION BY code, seg_id ORDER BY d) AS prev_low1
+            FROM seg
+          )
+          SELECT *, LAG(ma60, 20) OVER(PARTITION BY code, seg_id ORDER BY d) AS ma60_20ago
+          FROM seg_rolling
+        """)
+        shard_path = (feat_shard_dir / f"feat_bucket_{bucket_id:02d}.parquet").as_posix().replace("'", "''")
+        con.execute(f"COPY feat_bucket_tmp TO '{shard_path}' (FORMAT PARQUET, COMPRESSION ZSTD)")
+        con.execute("DROP TABLE feat_bucket_tmp")
+        con.execute("CHECKPOINT")
+
+    feat_shards_glob = (feat_shard_dir / "feat_bucket_*.parquet").as_posix().replace("'", "''")
+    con.execute(f"CREATE VIEW feat AS SELECT * FROM read_parquet('{feat_shards_glob}')")
+    dq_report_counts = {
+        "raw_daily_rows": raw_daily_rows,
+        "duplicate_daily_rows_removed": duplicate_daily_rows_removed,
+        "invalid_ohlcv_rows_quarantined": invalid_ohlcv_rows_quarantined,
+        "out_of_lifecycle_rows_quarantined": out_of_lifecycle_rows_quarantined,
+        "invalid_key_rows_quarantined": invalid_key_rows_quarantined,
+        "valid_bars_kept": valid_bars_kept,
+    }
 
     con.execute("CHECKPOINT")
 
@@ -508,15 +589,11 @@ def prepare_duckdb_features(
     ]
 
     valid_bars_cnt = int(dq_row[0] or 0)
-    raw_cnt = 18767274
-    quarantined_bars = max(0, raw_cnt - valid_bars_cnt)
+    if valid_bars_cnt != dq_report_counts["valid_bars_kept"]:
+        raise RuntimeError(f"Data audit mismatch: feat={valid_bars_cnt}, classified_valid={dq_report_counts['valid_bars_kept']}")
     dq_report = {
-        "raw_daily_rows": raw_cnt,
-        "duplicate_daily_rows_removed": 0,
+        **dq_report_counts,
         "duplicate_factor_rows_removed": int((factor_raw_cnt or 0) - (factor_dedup_cnt or 0)),
-        "invalid_ohlcv_rows_quarantined": 0,
-        "out_of_lifecycle_rows_quarantined": quarantined_bars,
-        "valid_bars_kept": valid_bars_cnt,
         "rows_using_1x_default_factor": int(dq_row[1] or 0),
         "pct_ge_900_rows": int(dq_row[2] or 0),
         "pct_22_to_900_rows": int(dq_row[3] or 0),
