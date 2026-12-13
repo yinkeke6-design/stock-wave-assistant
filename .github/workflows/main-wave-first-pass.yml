@@ -1,0 +1,136 @@
+name: Main-wave full-market event discovery (research only)
+
+on:
+  push:
+    branches:
+      - research/rigorous-wave-v4
+    paths:
+      - ".github/workflows/main-wave-first-pass.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: main-wave-first-pass-research
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download preserved full-market BaoStock dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: "48123450347"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+
+      - name: Verify preserved inputs
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          gzip -t /tmp/baostock-data/daily_all.csv.gz
+          gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
+          python - <<'PY'
+          import csv, gzip, json
+          from pathlib import Path
+          out = {}
+          for name in ("daily_all.csv.gz", "adjust_factors_all.csv.gz"):
+              path = Path("/tmp/baostock-data") / name
+              with gzip.open(path, "rt", encoding="utf-8", newline="") as f:
+                  reader = csv.reader(f)
+                  header = next(reader)
+                  rows = sum(1 for _ in reader)
+              out[name] = {"columns": header, "rows": rows, "bytes": path.stat().st_size}
+          assert "date" in out["daily_all.csv.gz"]["columns"]
+          assert "code" in out["daily_all.csv.gz"]["columns"]
+          assert "backAdjustFactor" in out["adjust_factors_all.csv.gz"]["columns"]
+          Path("output").mkdir(exist_ok=True)
+          Path("output/input-audit.json").write_text(json.dumps(out, ensure_ascii=False, indent=2))
+          print(json.dumps(out, ensure_ascii=False))
+          PY
+
+      - name: Install DuckDB and run regression tests
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --no-cache-dir duckdb==1.4.3
+          python -m py_compile scripts/discover_main_wave_events.py scripts/test_discover_main_wave_events.py
+          python -m unittest -v scripts.test_discover_main_wave_events
+
+      - name: Run full-market main-wave event discovery
+        run: |
+          set -euo pipefail
+          python scripts/discover_main_wave_events.py \
+            --daily /tmp/baostock-data/daily_all.csv.gz \
+            --factors /tmp/baostock-data/adjust_factors_all.csv.gz \
+            --output output/main-wave-events.json \
+            --cooldown 120
+
+      - name: Validate and write compact provenance summary
+        env:
+          SOURCE_RUN_ID: "48123450347"
+          CODE_REVISION: ${{ github.sha }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path("output/main-wave-events.json")
+          report = json.loads(p.read_text(encoding="utf-8"))
+          assert report["status"] == "exploratory_main_wave_event_discovery_not_strategy"
+          events = report["events"]
+          summary = report["summary"]
+          assert summary["events"] == len(events)
+          assert summary["unique_stocks"] == len({e["code"] for e in events})
+          assert all(e.get("future_return_60d") is not None for e in events)
+          assert all(e.get("future_return_180d") is None or isinstance(e["future_return_180d"], (int,float)) for e in events)
+          report["run_provenance"] = {
+              "workflow_run_id": os.environ["WORKFLOW_RUN_ID"],
+              "source_dataset_run_id": os.environ["SOURCE_RUN_ID"],
+              "code_revision": os.environ["CODE_REVISION"],
+              "forward_label_rule": "future maximum adjusted close; not executable return",
+              "control_group": "NOT_INCLUDED",
+              "drawdown_path": "NOT_INCLUDED",
+              "news_fundamentals_policy_join": "NOT_INCLUDED"
+          }
+          p.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+          compact = {
+              "status": report["status"],
+              "run_provenance": report["run_provenance"],
+              "dataset": report["dataset"],
+              "definition": report["definition"],
+              "summary": summary,
+              "limitations": [
+                  "Exploratory event discovery only; not a strategy or tradable return.",
+                  "Future maximum close return is a label; full path drawdown and execution constraints are not modeled.",
+                  "No matched controls and no historical policy/news/fundamentals/flow linkage.",
+                  "BaoStock universe, historical ST and delisting coverage limitations remain."
+              ]
+          }
+          Path("output/main-wave-summary.json").write_text(json.dumps(compact, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(json.dumps(compact, ensure_ascii=False))
+          PY
+
+      - name: Compress full event output
+        run: gzip -9 output/main-wave-events.json
+
+      - name: Upload research-only artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-wave-first-pass-${{ github.run_id }}
+          path: |
+            output/main-wave-summary.json
+            output/main-wave-events.json.gz
+            output/input-audit.json
+          retention-days: 90
+          if-no-files-found: error
