@@ -67,3 +67,7 @@
 - 只有来源、首次公开时间、公司实体、业务传导和历史版本均可核验，才能进入相应严格PIT分析。
 - 缺失、未覆盖、抓取失败、时间不确定必须分开标记。
 - 失败实验和数据缺口保留，不降低既定严格五关。
+
+机器可读结构约束：
+- `schemas/linkage-event.schema.json`：规范化事件记录JSON Schema。
+- `schemas/security-event-link.schema.json`：事件—证券关联JSON Schema；主题线索不得直接标记为已核验正面关联，模型建议必须人工复核。
