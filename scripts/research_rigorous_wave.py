@@ -375,11 +375,6 @@ def prepare_duckdb_features(
     # 直接基于视图构建 feat 表，省去中间表 bars
     con.execute("""
       CREATE TABLE bars AS
-      WITH dedup AS (
-        SELECT * FROM raw_daily_all
-        WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
-        QUALIFY ROW_NUMBER() OVER(PARTITION BY d, code ORDER BY COALESCE(amount, -1) DESC, COALESCE(rc, -1) DESC) = 1
-      )
       SELECT
         b.d, b.code,
         b.ro * COALESCE(f.factor, 1.0) AS o,
@@ -392,10 +387,11 @@ def prepare_duckdb_features(
         COALESCE(b.volume, 0.0) AS volume,
         b.pct, b.st, b.ts,
         (f.factor IS NOT NULL) AS has_factor_record
-      FROM dedup b
+      FROM raw_daily_all b
       LEFT JOIN sec_master s ON b.code = s.code
       ASOF LEFT JOIN factors f ON b.code = f.code AND b.d >= f.fd
-      WHERE b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
+      WHERE b.d IS NOT NULL AND b.code IS NOT NULL AND b.code <> ''
+        AND b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
         AND b.rh >= b.rl AND b.rh >= GREATEST(b.ro, b.rc) AND b.rl <= LEAST(b.ro, b.rc)
         AND COALESCE(b.amount, 0.0) >= 0 AND COALESCE(b.volume, 0.0) >= 0
         AND (s.outDate IS NULL OR b.d <= s.outDate)
@@ -403,7 +399,7 @@ def prepare_duckdb_features(
     con.execute("CHECKPOINT")
 
     con.execute("""
-      CREATE TABLE feat AS
+      CREATE TABLE feat ASCREATE TABLE feat AS
       WITH dedup AS (
         SELECT * FROM raw_daily_all
         WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
