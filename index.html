@@ -115,7 +115,7 @@ async function loadBacktestPanel(){
   }else $("btAudit").textContent="专项审计文件暂不可读。";
  }catch(e){$("btStatus").textContent="报告暂不可读";$("btConclusion").textContent="历史回测报告加载失败："+e.message;$("btStrategyRows").innerHTML='<tr><td colspan="6">报告暂不可用，不展示估算数字。</td></tr>'}
 }
-\nfunction render(){const c=news.filter(x=>x.sourceId==="cctv_xwlb"),o=news.filter(x=>!c.includes(x));$("cctvCount").textContent=c.length+"条";$("policyCount").textContent=policies.length+"条";$("cctvNews").innerHTML="<h3>央视新闻联播（独立来源）</h3>"+renderList(c);$("policyNews").innerHTML="<h3>国务院政策文件库</h3>"+renderList(policies);$("otherNews").innerHTML="<h3>其他财经新闻（辅助参考）</h3>"+renderList(o);
+function render(){const c=news.filter(x=>x.sourceId==="cctv_xwlb"),o=news.filter(x=>!c.includes(x));$("cctvCount").textContent=c.length+"条";$("policyCount").textContent=policies.length+"条";$("cctvNews").innerHTML="<h3>央视新闻联播（独立来源）</h3>"+renderList(c);$("policyNews").innerHTML="<h3>国务院政策文件库</h3>"+renderList(policies);$("otherNews").innerHTML="<h3>其他财经新闻（辅助参考）</h3>"+renderList(o);
 const policyGroups=new Map();
 for(const item of policies){const tags=Array.isArray(item.tags)?item.tags:[];for(const tag of tags){if(!policyGroups.has(tag))policyGroups.set(tag,[]);policyGroups.get(tag).push(item)}}
 const matches=[...policyGroups.entries()].map(([tag,items])=>({tag,items:items.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")))})).sort((a,b)=>b.items.length-a.items.length||a.tag.localeCompare(b.tag,"zh-CN"));
