@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""PIT sector + market regime + volatility contraction research.
+This is a research-only, next-session-open, T+1 portfolio simulation.
+No signal is eligible for live trading unless every predeclared gate passes.
+"""
+import argparse, csv, gzip, json, math
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+
+BUY_COST = 0.00175
+SELL_COST = 0.00325
+STOP_PCT = 0.08
+HOLD_SESSIONS = 10
+MAX_POSITIONS = 20
+RISK_BUDGET = 0.005
+GATES = {"pf": 1.15, "stress_pf": 1.05, "max_dd_pct": -25.0,
+         "positive_year_ratio": 0.70, "min_trades": {"train": 80, "validation": 25, "oos": 25}}
+
+def pf(trades):
+    w = sum(max(0.0, t["net_return"]) for t in trades)
+    l = -sum(min(0.0, t["net_return"]) for t in trades)
+    return round(w / l, 4) if l > 0 else ("inf" if w > 0 else None)
+
+def metrics(trades, curve, start, end, label):
+    chosen = [t for t in trades if start <= t["entry_date"] < end and t["exit_date"] < end]
+    returns = [t["net_return"] for t in chosen]
+    wins = sum(x > 0 for x in returns)
+    years = defaultdict(list)
+    for p in curve:
+        if start <= p["date"] < end:
+            years[p["date"][:4]].append(p["equity"])
+    annual = {y: (v[-1] / v[0] - 1.0) if v and v[0] else 0.0 for y, v in years.items()}
+    pos_ratio = sum(v > 0 for v in annual.values()) / len(annual) if annual else 0.0
+    vals = [p["equity"] for p in curve if start <= p["date"] < end]
+    peak, dd = 0.0, 0.0
+    for value in vals:
+        peak = max(peak, value)
+        if peak:
+            dd = min(dd, value / peak - 1.0)
+    return {"period": label, "trades": len(chosen), "profit_factor": pf(chosen),
+            "win_rate_pct": round(wins / len(chosen) * 100, 2) if chosen else None,
+            "max_drawdown_pct": round(dd * 100, 2),
+            "positive_year_ratio": round(pos_ratio, 4),
+            "positive_years": sum(v > 0 for v in annual.values()),
+            "years": len(annual), "annual_returns": {k: round(v * 100, 2) for k, v in sorted(annual.items())},
+            "portfolio_return_pct": round((vals[-1] / vals[0] - 1) * 100, 2) if len(vals) > 1 and vals[0] else None}
+
+def simulate(events, calendar, market, start, end, omit_keys=None):
+    omit_keys = omit_keys or set()
+    by_entry = defaultdict(list)
+    for e in events:
+        if e["key"] not in omit_keys and start <= e["entry_date"] < end and e["exit_date"] < end:
+            by_entry[e["entry_date"]].append(e)
+    cash, positions, trades, curve = 1_000_000.0, [], [], []
+    previous_equity = cash
+    for day in calendar:
+        if day < start or day >= end:
+            continue
+        kept = []
+        for p in positions:
+            bar = p["path"].get(day)
+            if bar and bar["tradable"]:
+                p["mark"] = bar["close"]
+                if day > p["entry_date"]:
+                    p["held"] += 1
+                    stop_hit = bar["low"] <= p["stop"]
+                    time_exit = p["held"] >= HOLD_SESSIONS
+                    if stop_hit or time_exit:
+                        if stop_hit:
+                            px = min(bar["open"], p["stop"])
+                            reason = "stop"
+                        else:
+                            px = bar["close"]
+                            reason = "time"
+                        proceeds = p["shares"] * px * (1 - SELL_COST)
+                        cash += proceeds
+                        ret = proceeds / p["cost_basis"] - 1
+                        trades.append({"key": p["key"], "code": p["code"], "signal_date": p["signal_date"],
+                                       "entry_date": p["entry_date"], "exit_date": day,
+                                       "net_return": ret, "exit_reason": reason,
+                                       "sector_excess20": p["sector_excess20"],
+                                       "vol_ratio": p["vol_ratio"]})
+                        continue
+            kept.append(p)
+        positions = kept
+
+        day_market = market.get(day, {})
+        breadth20 = day_market.get("breadth20")
+        breadth60 = day_market.get("breadth60")
+        if breadth20 is not None and breadth60 is not None and breadth20 >= .55 and breadth60 >= .50:
+            cap = .80
+        elif breadth20 is not None and breadth20 >= .50:
+            cap = .40
+        else:
+            cap = 0.0
+
+        occupied = {p["code"] for p in positions}
+        equity = cash + sum(p["shares"] * p["mark"] for p in positions)
+        gross = sum(p["shares"] * p["mark"] for p in positions)
+        for e in sorted(by_entry.get(day, []), key=lambda x: (-x["sector_excess20"], x["vol10"], x["code"])):
+            if cap <= 0 or len(positions) >= MAX_POSITIONS or e["code"] in occupied:
+                continue
+            equity = cash + sum(p["shares"] * p["mark"] for p in positions)
+            gross = sum(p["shares"] * p["mark"] for p in positions)
+            vol = max(e["vol10"], 0.005)
+            target_weight = min(.08, RISK_BUDGET / (vol * math.sqrt(HOLD_SESSIONS)))
+            allocation = min(cash, equity * target_weight, max(0.0, equity * cap - gross))
+            if allocation <= 1:
+                continue
+            first = e["path"].get(day)
+            if not first or not first["tradable"] or first["open"] <= 0:
+                continue
+            cost_basis = allocation
+            shares = allocation / (first["open"] * (1 + BUY_COST))
+            positions.append({"key": e["key"], "code": e["code"], "signal_date": e["signal_date"],
+                              "entry_date": day, "shares": shares, "cost_basis": cost_basis,
+                              "mark": first["close"], "stop": first["open"] * (1 - STOP_PCT),
+                              "held": 0, "path": e["path"], "sector_excess20": e["sector_excess20"],
+                              "vol_ratio": e["vol_ratio"]})
+            cash -= allocation
+            occupied.add(e["code"])
+        equity = cash + sum(p["shares"] * p["mark"] for p in positions)
+        curve.append({"date": day.isoformat(), "equity": equity / 1_000_000.0,
+                      "exposure": (sum(p["shares"] * p["mark"] for p in positions) / equity) if equity else 0})
+        previous_equity = equity
+    # Open positions at a split boundary are not counted as completed trades; report them separately.
+    return trades, curve, len(positions)
+
+def evaluate_variant(events, calendar, market, name, start_oos):
+    periods = [("train", "2007-01-01", "2021-01-01"),
+               ("validation", "2021-01-01", "2024-01-01"),
+               ("oos", "2024-01-01", start_oos)]
+    report = {"variant": name, "periods": {}, "stress": {}, "gate_failures": []}
+    all_trades, all_curve = [], []
+    for label, lo, hi in periods:
+        trades, curve, open_count = simulate(events, calendar, market, lo, hi)
+        all_trades.extend(trades)
+        all_curve.extend(curve)
+        base = metrics(trades, curve, lo, hi, label)
+        ranked = sorted(trades, key=lambda t: t["net_return"], reverse=True)
+        top5_keys = {t["key"] for t in ranked[:5]}
+        stressed_trades, stressed_curve, _ = simulate(events, calendar, market, lo, hi, top5_keys)
+        best_days = defaultdict(float)
+        for t in trades:
+            best_days[t["signal_date"]] += t["net_return"]
+        top_days = set(sorted(best_days, key=best_days.get, reverse=True)[:5])
+        day_keys = {e["key"] for e in events if e["signal_date"] in top_days}
+        day_trades, day_curve, _ = simulate(events, calendar, market, lo, hi, day_keys)
+        stress_trade_pf = pf(stressed_trades)
+        stress_day_pf = pf(day_trades)
+        base["open_positions_at_period_end"] = open_count
+        report["periods"][label] = base
+        report["stress"][label] = {"exclude_top5_trades_pf": stress_trade_pf,
+                                   "exclude_best5_signal_days_pf": stress_day_pf,
+                                   "trades_after_top5_exclusion": len(stressed_trades),
+                                   "trades_after_best_days_exclusion": len(day_trades)}
+        minimum = GATES["min_trades"][label]
+        if base["trades"] < minimum: report["gate_failures"].append(label + ":sample_count")
+        if not isinstance(base["profit_factor"], (int, float)) or base["profit_factor"] < GATES["pf"]:
+            report["gate_failures"].append(label + ":PF")
+        if not isinstance(stress_trade_pf, (int, float)) or stress_trade_pf < GATES["stress_pf"]:
+            report["gate_failures"].append(label + ":exclude_top5_trades")
+        if not isinstance(stress_day_pf, (int, float)) or stress_day_pf < GATES["stress_pf"]:
+            report["gate_failures"].append(label + ":exclude_best5_signal_days")
+        if base["max_drawdown_pct"] < GATES["max_dd_pct"]:
+            report["gate_failures"].append(label + ":MTM_drawdown")
+        if base["positive_year_ratio"] < GATES["positive_year_ratio"]:
+            report["gate_failures"].append(label + ":positive_year_ratio")
+    report["passed_all_gates"] = not report["gate_failures"]
+    return report
+
+def self_tests():
+    sample = [{"net_return": .10}, {"net_return": -.05}, {"net_return": .02}]
+    assert abs(pf(sample) - 2.4) < 1e-9
+    assert pf([]) is None
+    assert GATES["min_trades"] == {"train": 80, "validation": 25, "oos": 25}
+    assert BUY_COST > 0 and SELL_COST > BUY_COST and STOP_PCT > 0
+    assert HOLD_SESSIONS == 10 and MAX_POSITIONS == 20
+    return {"passed": 5, "failed": 0}
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--daily", default="merged-dataset/daily_all.csv.gz")
+    ap.add_argument("--factors", default="merged-dataset/adjust_factors_all.csv.gz")
+    ap.add_argument("--industry-glob", default="industry-input/industry-shards/*.csv.gz")
+    ap.add_argument("--output", default="research-output/pit-sector-regime-vol-risk.json")
+    ap.add_argument("--self-test", action="store_true")
+    args = ap.parse_args()
+    if args.self_test:
+        print(json.dumps(self_tests()))
+        return
+    import duckdb
+    db = duckdb.connect()
+    db.execute("SET threads=2")
+    db.execute("SET memory_limit='6GB'")
+    db.execute("SET max_temp_directory_size='30GB'")
+    db.execute("SET temp_directory='/tmp/duckdb-pit-wave'")
+    daily = str(args.daily).replace("\\", "/").replace("'", "''")
+    factors = str(args.factors).replace("\\", "/").replace("'", "''")
+    industry = str(args.industry_glob).replace("\\", "/").replace("'", "''")
+    db.execute("CREATE VIEW raw AS SELECT CAST(date AS DATE) d, code, TRY_CAST(open AS DOUBLE) ro, TRY_CAST(high AS DOUBLE) rh, TRY_CAST(low AS DOUBLE) rl, TRY_CAST(close AS DOUBLE) rc, TRY_CAST(amount AS DOUBLE) amount, CAST(tradestatus AS VARCHAR) ts, CAST(isST AS VARCHAR) st FROM read_csv('" + daily + "', header=true, all_varchar=true)")
+    db.execute("CREATE VIEW fac AS SELECT code, CAST(dividOperateDate AS DATE) fd, TRY_CAST(backAdjustFactor AS DOUBLE) factor FROM read_csv('" + factors + "', header=true, all_varchar=true) WHERE TRY_CAST(backAdjustFactor AS DOUBLE)>0")
+    db.execute("CREATE VIEW bars AS SELECT r.d,r.code,r.ro*COALESCE(f.factor,1) o,r.rh*COALESCE(f.factor,1) h,r.rl*COALESCE(f.factor,1) l,r.rc*COALESCE(f.factor,1) c,r.amount,r.ts,r.st FROM raw r ASOF LEFT JOIN fac f ON r.code=f.code AND r.d>=f.fd WHERE r.rc>0 AND r.ro>0 AND r.rh>0 AND r.rl>0")
+    db.execute("CREATE VIEW mem0 AS SELECT CAST(snapshot_date AS DATE) snap,code,industry,CAST(updateDate AS DATE) upd FROM read_csv('" + industry + "', header=true, all_varchar=true, union_by_name=true) WHERE industry IS NOT NULL AND trim(industry)<>'' AND industryClassification='证监会行业分类' AND CAST(updateDate AS DATE)<=CAST(snapshot_date AS DATE)")
+    db.execute("CREATE VIEW mem AS SELECT *,LEAD(snap) OVER(PARTITION BY code ORDER BY snap) next_snap FROM mem0")
+    db.execute("""CREATE VIEW stock AS SELECT *, c/LAG(c,1) OVER(PARTITION BY code ORDER BY d)-1 ret1,
+      c/LAG(c,5) OVER(PARTITION BY code ORDER BY d)-1 ret5,
+      c/LAG(c,20) OVER(PARTITION BY code ORDER BY d)-1 ret20,
+      AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) ma20,
+      AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) ma60,
+      STDDEV_SAMP(LN(c/LAG(c,1) OVER(PARTITION BY code ORDER BY d))) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) vol10,
+      STDDEV_SAMP(LN(c/LAG(c,1) OVER(PARTITION BY code ORDER BY d))) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) vol40,
+      AVG((h-l)/NULLIF(c,0)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) amp10,
+      AVG((h-l)/NULLIF(c,0)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) amp40,
+      COUNT(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n60
+      FROM bars WHERE ts='1' AND LOWER(COALESCE(st,'0')) NOT IN ('1','true')""")
+    db.execute("""CREATE VIEW mapped AS SELECT s.*,m.industry FROM stock s JOIN mem m ON s.code=m.code AND s.d>m.snap AND (m.next_snap IS NULL OR s.d<=m.next_snap)""")
+    db.execute("""CREATE VIEW sector_day AS SELECT d,industry,AVG(ret1) sr,AVG(CASE WHEN ret1>0 THEN 1.0 ELSE 0.0 END) breadth,COUNT(*) n FROM mapped WHERE ret1 IS NOT NULL GROUP BY d,industry HAVING COUNT(*)>=5""")
+    db.execute("""CREATE VIEW market_day AS SELECT d,AVG(CASE WHEN c>ma20 THEN 1.0 ELSE 0.0 END) breadth20,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth60 FROM stock WHERE n60>=60 GROUP BY d""")
+    db.execute("""CREATE VIEW sector_roll AS SELECT *,EXP(SUM(LN(GREATEST(.000001,1+sr))) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 s20,AVG(breadth) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) b5,COUNT(*) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) n20 FROM sector_day""")
+    db.execute("""CREATE VIEW market_roll AS SELECT *,EXP(SUM(LN(GREATEST(.000001,1+AVG_RET))) OVER(ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 m20 FROM (SELECT d,AVG(sr) AVG_RET FROM sector_day GROUP BY d)""")
+    db.execute("""CREATE VIEW features AS SELECT s.*,r.s20,r.b5,r.n20,(r.s20-m.m20) sector_excess20,m.m20 market20,md.breadth20,md.breadth60 FROM mapped s JOIN sector_roll r ON s.d=r.d AND s.industry=r.industry JOIN market_roll m ON s.d=m.d JOIN market_day md ON s.d=md.d""")
+    db.execute("""CREATE VIEW raw_signal AS SELECT *, CASE WHEN n60>=60 AND n20>=20 AND sector_excess20>=0.03 AND b5>=0.55 AND vol10 IS NOT NULL AND vol40 IS NOT NULL AND vol10<=0.75*vol40 AND amp10<=0.80*amp40 AND c>ma60 AND c BETWEEN ma20*0.97 AND ma20*1.04 AND ret5 BETWEEN -0.06 AND 0.04 AND ret20<0.25 THEN 1 ELSE 0 END sig FROM features""")
+    db.execute("""CREATE VIEW cooldown AS SELECT *,SUM(sig) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING) prior_signals FROM raw_signal""")
+    db.execute("""CREATE VIEW signals0 AS SELECT *,LEAD(d) OVER(PARTITION BY code ORDER BY d) entry_date FROM cooldown WHERE sig=1 AND COALESCE(prior_signals,0)=0""")
+    db.execute("""CREATE VIEW signals AS SELECT * FROM signals0 WHERE entry_date IS NOT NULL""")
+    signal_count = db.execute("SELECT COUNT(*) FROM signals").fetchone()[0]
+    if signal_count == 0:
+        raise RuntimeError("No PIT sector/volatility signals found; do not publish a pass report.")
+    # Candidate paths are bounded to the ten-session holding window plus entry day.
+    db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,
+      s.vol10/NULLIF(s.vol40,0) vol_ratio,b.d,b.o,b.h,b.l,b.c,b.ts,
+      ROW_NUMBER() OVER(PARTITION BY s.code,s.d ORDER BY b.d) path_n
+      FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date""")
+    path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,vol_ratio,d,o,h,l,c,ts FROM paths WHERE path_n<=11 ORDER BY entry_date,code,d").fetchall()
+    events_map = {}
+    for row in path_rows:
+        code, sd, ed, vol, excess, vr, d, o, h, l, c, ts = row
+        key = (str(code), sd.isoformat())
+        if key not in events_map:
+            events_map[key] = {"key": key, "code": str(code), "signal_date": sd.isoformat(),
+                "entry_date": ed.isoformat(), "vol10": float(vol), "sector_excess20": float(excess),
+                "vol_ratio": float(vr), "path": {}}
+        events_map[key]["path"][d.isoformat()] = {"open": float(o), "high": float(h), "low": float(l),
+            "close": float(c), "tradable": str(ts).strip() == "1"}
+    events = []
+    for e in events_map.values():
+        e["exit_date"] = max(e["path"])
+        if len(e["path"]) >= HOLD_SESSIONS + 1:
+            events.append(e)
+    calendar = [r[0].isoformat() for r in db.execute("SELECT DISTINCT d FROM bars ORDER BY d").fetchall()]
+    market_rows = db.execute("SELECT d,breadth20,breadth60 FROM market_day ORDER BY d").fetchall()
+    market = {r[0].isoformat(): {"breadth20": float(r[1]), "breadth60": float(r[2])} for r in market_rows if r[1] is not None and r[2] is not None}
+    dataset_end = calendar[-1]
+    # Conservative parameter neighbour: stricter sector excess and contraction thresholds.
+    variants = {}
+    for name, e_min, v_ratio, amp_ratio in (("PIT_SECTOR_REGIME_VOL_RISK_V1", .03, .75, .80),
+                                            ("PIT_SECTOR_RISK_CONSERVATIVE", .04, .65, .70)):
+        if name.endswith("CONSERVATIVE"):
+            # Re-filter candidate events using the thresholds retained on each event.
+            selected = [e for e in events if e["sector_excess20"] >= e_min and e["vol_ratio"] <= v_ratio]
+        else:
+            selected = [e for e in events if e["sector_excess20"] >= e_min and e["vol_ratio"] <= v_ratio]
+        variants[name] = evaluate_variant(selected, calendar, market, name, dataset_end)
+    both_pass = all(v["passed_all_gates"] for v in variants.values())
+    report = {"schema_version": 1, "strategy_family": "PIT_SECTOR_REGIME_VOL_RISK",
+      "status": "PASS" if both_pass else "REJECTED_OR_INSUFFICIENT",
+      "liveEnabled": False, "liveTradingAllowed": False,
+      "data": {"daily_file": args.daily, "factor_file": args.factors, "industry_glob": args.industry_glob,
+        "last_date": dataset_end, "signals": len(events), "variants": len(variants)},
+      "execution": {"entry": "next exchange session open after signal close", "T_plus_1": True,
+        "buy_cost": BUY_COST, "sell_cost": SELL_COST, "stop_loss_pct": STOP_PCT,
+        "holding_sessions": HOLD_SESSIONS, "max_positions": MAX_POSITIONS,
+        "risk_budget_per_position": RISK_BUDGET, "market_exposure_caps": {"strong": .80, "repair": .40, "defensive": 0.0}},
+      "gates": GATES, "variants": variants,
+      "parameter_neighborhood_pass": both_pass,
+      "limitations": ["BaoStock point-in-time ST, board-specific price limits, historical delisting proceeds and intraday execution are not fully reconstructed.",
+        "Daily low stop fills use conservative open-or-stop approximation, not tick data.",
+        "Industry snapshots are usable only after snapshot_date; updateDate must not exceed snapshot_date.",
+        "A pass is research evidence only; it does not enable live trading."]}
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"status": report["status"], "signals": len(events), "variants": {
+      k: {"passed": v["passed_all_gates"], "failures": v["gate_failures"]} for k,v in variants.items()}}, ensure_ascii=False))
+
+if __name__ == "__main__":
+    main()
