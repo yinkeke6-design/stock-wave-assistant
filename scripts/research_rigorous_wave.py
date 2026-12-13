@@ -403,7 +403,7 @@ def prepare_duckdb_features(
     con.execute("CHECKPOINT")
 
     con.execute("""
-      CREATE TABLE feat ASCREATE TABLE feat AS
+      CREATE TABLE feat AS
       WITH dedup AS (
         SELECT * FROM raw_daily_all
         WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
