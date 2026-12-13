@@ -15,7 +15,8 @@ HOLD_SESSIONS = 10
 MAX_POSITIONS = 20
 RISK_BUDGET = 0.005
 GATES = {"pf": 1.15, "stress_pf": 1.05, "max_dd_pct": -25.0,
-         "positive_year_ratio": 0.70, "min_trades": {"train": 80, "validation": 25, "oos": 25}}
+         "positive_year_ratio": 0.70, "max_unresolved_positions": 0,
+         "min_trades": {"train": 80, "validation": 25, "oos": 25}}
 
 def pf(trades):
     w = sum(max(0.0, t["net_return"]) for t in trades)
@@ -205,6 +206,8 @@ def evaluate_variant(events, calendar, market, name, start_oos):
         stress_trade_pf = pf(stressed_trades)
         stress_day_pf = pf(day_trades)
         base["open_positions_at_period_end"] = open_count
+        if open_count > GATES["max_unresolved_positions"]:
+            report["gate_failures"].append(label + ":unresolved_positions")
         report["periods"][label] = base
         report["stress"][label] = {"exclude_top5_trades_pf": stress_trade_pf,
                                    "exclude_best5_signal_days_pf": stress_day_pf,
