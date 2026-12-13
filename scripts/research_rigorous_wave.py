@@ -446,26 +446,30 @@ def prepare_duckdb_features(
           SUM(is_discontinuity) OVER(PARTITION BY code ORDER BY d) AS seg_id,
           SUM(is_scale_mismatch) OVER(PARTITION BY code ORDER BY d) AS scale_seg_id
         FROM disc
+      ),
+      seg_rolling AS (
+        SELECT *,
+          ROW_NUMBER() OVER(PARTITION BY code, seg_id ORDER BY d) AS seg_rn,
+          AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS ma20,
+          AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) AS ma60,
+          AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 119 PRECEDING AND CURRENT ROW) AS ma120,
+          STDDEV_POP(ret1) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS std20,
+          AVG(activity) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING) AS avg_amt20,
+          MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS high10,
+          MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS low10,
+          MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS high40,
+          MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS low40,
+          MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING) AS high120,
+          MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING) AS low120,
+          (c / NULLIF(LAG(c, 5) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret5,
+          (c / NULLIF(LAG(c, 10) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret10,
+          (c / NULLIF(LAG(c, 20) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret20,
+          LAG(l, 1) OVER(PARTITION BY code, seg_id ORDER BY d) AS prev_low1
+        FROM seg
       )
       SELECT *,
-        ROW_NUMBER() OVER(PARTITION BY code, seg_id ORDER BY d) AS seg_rn,
-        AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS ma20,
-        AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) AS ma60,
-        AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 119 PRECEDING AND CURRENT ROW) AS ma120,
-        STDDEV_POP(ret1) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS std20,
-        AVG(activity) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING) AS avg_amt20,
-        MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS high10,
-        MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS low10,
-        MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS high40,
-        MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS low40,
-        MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING) AS high120,
-        MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 120 PRECEDING AND 1 PRECEDING) AS low120,
-        (c / NULLIF(LAG(c, 5) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret5,
-        (c / NULLIF(LAG(c, 10) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret10,
-        (c / NULLIF(LAG(c, 20) OVER(PARTITION BY code, seg_id ORDER BY d), 0) - 1.0) AS ret20,
-        LAG(l, 1) OVER(PARTITION BY code, seg_id ORDER BY d) AS prev_low1,
         LAG(ma60, 20) OVER(PARTITION BY code, seg_id ORDER BY d) AS ma60_20ago
-      FROM seg
+      FROM seg_rolling
     """)
 
     dq_row = con.execute("""
