@@ -1,0 +1,1716 @@
+{
+  "schema_version": 5,
+  "engine": "rigorous_mtm_portfolio_v5_audited",
+  "run_provenance": {
+    "generated_at_utc": "2026-12-13T16:11:41.694177+00:00",
+    "code_revision": "6c11ae127c5bcabbdacab9bc7682a0b3ac7eb226",
+    "workflow_run_id": "49131883550",
+    "branch": "research/rigorous-wave-v4",
+    "daily_dataset_run_id": "48123450347",
+    "industry_dataset_run_id": "48382524277"
+  },
+  "time_splits": {
+    "train": [
+      "1990-01-01",
+      "2020-12-31"
+    ],
+    "validation": [
+      "2021-01-01",
+      "2023-12-31"
+    ],
+    "out_of_sample": [
+      "2024-01-01",
+      null
+    ],
+    "trade_assignment": "PF gates include only trades opened and closed within the same split; crossing trades are excluded and reported"
+  },
+  "gates": {
+    "min_pf_per_period": 1.15,
+    "min_pf_ex_top5": 1.05,
+    "max_mtm_drawdown_pct": -25.0,
+    "min_positive_year_ratio": 0.7,
+    "min_trades_train": 80,
+    "min_trades_val": 25,
+    "min_trades_oos": 25,
+    "buy_cost": 0.00175,
+    "sell_cost": 0.00325
+  },
+  "synthetic_audit_tests": {
+    "all_passed": true,
+    "cases": [
+      {
+        "case": "ex_dividend_split_and_strict_T1",
+        "passed": true,
+        "final_equity": 1.0037
+      },
+      {
+        "case": "suspension_expiry_and_resumption_no_deadlock",
+        "passed": true,
+        "final_equity": 1.0858
+      },
+      {
+        "case": "limit_down_lock_deferral_and_stop_gap",
+        "passed": true,
+        "delayed": 2,
+        "mdd": -7.59
+      },
+      {
+        "case": "delisting_outdate_release_and_scale_mismatch_close",
+        "passed": true
+      },
+      {
+        "case": "cash_constraint_and_no_duplicate_buy",
+        "passed": true
+      },
+      {
+        "case": "volatility_parity_risk_budget_and_regime_cap",
+        "passed": true,
+        "final_equity": 0.9998
+      },
+      {
+        "case": "trailing_exit_next_open_and_T1",
+        "passed": true
+      },
+      {
+        "case": "market_breadth_failure_exit_next_open",
+        "passed": true
+      },
+      {
+        "case": "period_boundary_trades_excluded_from_period_gates",
+        "passed": true
+      }
+    ]
+  },
+  "dataset_coverage": {
+    "total_securities": 5568,
+    "mainboard_securities": 3490,
+    "securities_csv_present": true,
+    "securities_csv_path": "/tmp/baostock-data/securities.csv",
+    "securities_master_rows": 5568,
+    "delisted_or_inactive_in_master": 344,
+    "securities_ended_before_last_date": 5306,
+    "includes_delisted": true,
+    "data_quality_audited": true,
+    "total_daily_rows": 18767273,
+    "first_date": "1990-12-19",
+    "last_date": "2026-12-09"
+  },
+  "data_quality_audit": {
+    "raw_daily_rows": 18767277,
+    "duplicate_daily_rows_removed": 0,
+    "invalid_ohlcv_rows_quarantined": 4,
+    "out_of_lifecycle_rows_quarantined": 0,
+    "invalid_key_rows_quarantined": 0,
+    "valid_bars_kept": 18767273,
+    "classification_total": 18767277,
+    "classification_reconciled": true,
+    "feature_rows": 18767273,
+    "duplicate_factor_rows_removed": 0,
+    "rows_using_1x_default_factor": 15848,
+    "pct_ge_900_rows": 159,
+    "pct_22_to_900_rows": 6190,
+    "pct_below_neg_22_rows": 798,
+    "preclose_mismatch_rows": 34,
+    "factor_scale_mismatch_rows": 479,
+    "min_pctChg": -99.0264,
+    "max_pctChg": 10000.0,
+    "quarantine_policy": "非法OHLCV与退市日后数据已前置隔离; |pctChg|>22%与复权尺度跳变均重置seg_id隔离滚窗指标; 仅当复权尺度跳变时强制按跳变前最后有效价平仓, 保留真实停复牌大幅波动。",
+    "extreme_pct_samples": [
+      {
+        "date": "1991-06-03",
+        "code": "sh.600602",
+        "raw_close": 414.1,
+        "preclose": 4.1,
+        "pctChg": 10000.0,
+        "adj_ret1_pct": 1.0,
+        "scale_mismatch": true
+      },
+      {
+        "date": "1991-06-24",
+        "code": "sh.600602",
+        "raw_close": 471.2,
+        "preclose": 4.665,
+        "pctChg": 10000.0,
+        "adj_ret1_pct": 1.01,
+        "scale_mismatch": true
+      },
+      {
+        "date": "1991-08-05",
+        "code": "sh.600602",
+        "raw_close": 493.2,
+        "preclose": 4.883,
+        "pctChg": 10000.0,
+        "adj_ret1_pct": 1.0,
+        "scale_mismatch": true
+      },
+      {
+        "date": "1991-08-19",
+        "code": "sh.600602",
+        "raw_close": 544.7,
+        "preclose": 5.393,
+        "pctChg": 10000.0,
+        "adj_ret1_pct": 1.0,
+        "scale_mismatch": true
+      },
+      {
+        "date": "1991-08-26",
+        "code": "sh.600602",
+        "raw_close": 572.5,
+        "preclose": 5.668,
+        "pctChg": 10000.0,
+        "adj_ret1_pct": 1.01,
+        "scale_mismatch": true
+      },
+      {
+        "date": "1991-09-02",
+        "code": "sh.600602",
+        "raw_close": 601.7,
+        "preclose": 5.957,
+        "pctChg": 10000.0,
+        "adj_ret1_pct": 1.01,
+        "scale_mismatch": true
+      },
+      {
+        "date": "1991-09-09",
+        "code": "sh.600602",
+        "raw_close": 632.4,
+        "preclose": 6.261,
+        "pctChg": 10000.0,
+        "adj_ret1_pct": 1.01,
+        "scale_mismatch": true
+      },
+      {
+        "date": "1991-09-16",
+        "code": "sh.600602",
+        "raw_close": 625.9,
+        "preclose": 6.197,
+        "pctChg": 10000.0,
+        "adj_ret1_pct": 1.0,
+        "scale_mismatch": true
+      }
+    ],
+    "industry_pit_rows": 11549150
+  },
+  "market_breadth_latest": {
+    "date": "2026-12-09",
+    "b60": 0.1678,
+    "b20": 0.356,
+    "b20_chg5": 0.088
+  },
+  "strategies": {
+    "LOWVOL_REBALANCE_V1": {
+      "experiment_id": "EXP-LOWVOL-001",
+      "workflow_run_id": "49131883550",
+      "strategy_version": "LOWVOL_REBALANCE_V1",
+      "parameters": {
+        "name": "LOWVOL_REBALANCE_V1 · 低波动定期再平衡",
+        "description": "预注册实验 EXP-LOWVOL-001：每20个交易日从流动主板证券中选20日实现波动率最低的20只，不要求趋势、行业领先或跳空信号；检验低波动横截面效应是否能在低换手分散组合中存续。单仓约4%权益、总敞口80%，市场MA60广度低于25%停止新仓、低于20%退出，固定8%止损，持有20日。",
+        "mode": "low_vol_rebalance",
+        "board_filter": "mainboard",
+        "max_positions": 20,
+        "budget_divisor": 25,
+        "max_daily_entries": 20,
+        "hold_sessions": 20,
+        "stop_loss_pct": -0.08,
+        "std20_max": 0.08,
+        "z10_thresh": -1.5,
+        "b60_max": 1.0,
+        "b20_max": 0.45,
+        "b20_chg_min": 0.0,
+        "min_avg_amt20": 50000000.0,
+        "max_entry_gap_pct": 0.035,
+        "risk_budget_per_trade": 0.0,
+        "regime_risk_off_b60": -1.0,
+        "ind_excess20_min": 0.02,
+        "ind_breadth5_min": 0.55,
+        "ind_top_n": 5,
+        "vol_contraction_max": 0.65,
+        "min_base_breadth": 0.4,
+        "trailing_stop_pct": 0.0,
+        "thrust_b20_min": 0.45,
+        "thrust_chg_min": 0.18,
+        "thrust_washout_max": 0.25,
+        "thrust_lookback": 10,
+        "money_flow_min": 0.2,
+        "money_flow_delta_min": 0.1,
+        "gap_open_max": -0.02,
+        "gap_open_min": 0.02,
+        "gap_recovery_min": 0.02,
+        "gap_close_min_ret1": -0.005,
+        "low_vol_top_n": 20,
+        "rebalance_interval": 20,
+        "experiment_id": "EXP-LOWVOL-001"
+      },
+      "name": "LOWVOL_REBALANCE_V1 · 低波动定期再平衡",
+      "description": "预注册实验 EXP-LOWVOL-001：每20个交易日从流动主板证券中选20日实现波动率最低的20只，不要求趋势、行业领先或跳空信号；检验低波动横截面效应是否能在低换手分散组合中存续。单仓约4%权益、总敞口80%，市场MA60广度低于25%停止新仓、低于20%退出，固定8%止损，持有20日。",
+      "status": "REJECTED",
+      "failed_gates": [
+        "train_1990_2020 PF 不达标 (1.096 < 1.15)",
+        "train_1990_2020 剔除Top5信号日后失效 (0.954 < 1.05)",
+        "validation_2021_2023 PF 不达标 (0.955 < 1.15)",
+        "validation_2021_2023 剔除Top5交易后失效 (0.764 < 1.05)",
+        "validation_2021_2023 剔除Top5信号日后失效 (0.501 < 1.05)",
+        "out_of_sample_2024_plus PF 不达标 (1.083 < 1.15)",
+        "out_of_sample_2024_plus 剔除Top5交易后失效 (0.95 < 1.05)",
+        "out_of_sample_2024_plus 剔除Top5信号日后失效 (0.573 < 1.05)",
+        "逐日盯市最大回撤超限 (-71.89% < -25.0%)",
+        "正收益年份占比不足 (34.3% < 70%)"
+      ],
+      "total_trades": 5160,
+      "final_equity": 1.2791,
+      "mtm_max_drawdown_pct": -71.89,
+      "mtm_max_drawdown_date": "2006-01-16",
+      "mtm_intraday_low_max_drawdown_pct": -71.32,
+      "mtm_intraday_low_max_drawdown_date": "2006-01-17",
+      "trade_avg_mae_pct": -4.84,
+      "trade_worst_mae_pct": -53.0,
+      "positive_year_ratio": 0.343,
+      "positive_years_count": "12/35",
+      "boundary_crossing_trades_count": 38,
+      "audit_telemetry": {
+        "delayed_exits_dnlock_or_susp": 1082,
+        "skipped_entries_uplock_or_susp": 17,
+        "skipped_entries_gap": 21,
+        "skipped_entries_cash": 0,
+        "skipped_entries_participation": 0,
+        "delisted_forced_exits": 2,
+        "stop_loss_triggers": 941,
+        "trailing_stop_triggers": 0,
+        "market_breadth_exit_triggers": 594,
+        "discontinuity_forced_exits": 1,
+        "open_positions_at_dataset_end": 0,
+        "t1_violations": 0,
+        "negative_cash_events": 0,
+        "duplicate_holding_blocks": 5
+      },
+      "periods": {
+        "train_1990_2020": {
+          "trades": 3961,
+          "win_rate_pct": 44.51,
+          "avg_win_pct": 8.64,
+          "avg_loss_pct": -6.32,
+          "payoff_ratio": 1.367,
+          "profit_factor": 1.096,
+          "mean_net_return_pct": 0.338,
+          "pf_ex_top3_trades": 1.075,
+          "pf_ex_top5_trades": 1.065,
+          "pf_ex_top3_signal_dates": 1.007,
+          "pf_ex_top5_signal_dates": 0.954,
+          "cross_boundary_trades_excluded": 20
+        },
+        "validation_2021_2023": {
+          "trades": 621,
+          "win_rate_pct": 42.19,
+          "avg_win_pct": 3.84,
+          "avg_loss_pct": -2.93,
+          "payoff_ratio": 1.308,
+          "profit_factor": 0.955,
+          "mean_net_return_pct": -0.077,
+          "pf_ex_top3_trades": 0.81,
+          "pf_ex_top5_trades": 0.764,
+          "pf_ex_top3_signal_dates": 0.629,
+          "pf_ex_top5_signal_dates": 0.501,
+          "cross_boundary_trades_excluded": 18
+        },
+        "out_of_sample_2024_plus": {
+          "trades": 540,
+          "win_rate_pct": 46.48,
+          "avg_win_pct": 4.51,
+          "avg_loss_pct": -3.61,
+          "payoff_ratio": 1.247,
+          "profit_factor": 1.083,
+          "mean_net_return_pct": 0.161,
+          "pf_ex_top3_trades": 0.994,
+          "pf_ex_top5_trades": 0.95,
+          "pf_ex_top3_signal_dates": 0.696,
+          "pf_ex_top5_signal_dates": 0.573,
+          "cross_boundary_trades_excluded": 0
+        }
+      },
+      "yearly_summary": {
+        "1990": {
+          "trades": 0,
+          "mtm_return_pct": 0.0,
+          "annual_mtm_max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        "1991": {
+          "trades": 0,
+          "mtm_return_pct": 0.0,
+          "annual_mtm_max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        "1992": {
+          "trades": 1,
+          "mtm_return_pct": -0.34,
+          "annual_mtm_max_drawdown_pct": -0.44,
+          "profit_factor": 0.0
+        },
+        "1993": {
+          "trades": 7,
+          "mtm_return_pct": -2.93,
+          "annual_mtm_max_drawdown_pct": -2.93,
+          "profit_factor": 0.0
+        },
+        "1994": {
+          "trades": 1,
+          "mtm_return_pct": 0.57,
+          "annual_mtm_max_drawdown_pct": -0.02,
+          "profit_factor": 999.0
+        },
+        "1995": {
+          "trades": 14,
+          "mtm_return_pct": -1.29,
+          "annual_mtm_max_drawdown_pct": -2.58,
+          "profit_factor": 0.552
+        },
+        "1996": {
+          "trades": 140,
+          "mtm_return_pct": 40.42,
+          "annual_mtm_max_drawdown_pct": -20.61,
+          "profit_factor": 2.472
+        },
+        "1997": {
+          "trades": 120,
+          "mtm_return_pct": 0.2,
+          "annual_mtm_max_drawdown_pct": -28.7,
+          "profit_factor": 1.06
+        },
+        "1998": {
+          "trades": 136,
+          "mtm_return_pct": -12.61,
+          "annual_mtm_max_drawdown_pct": -13.41,
+          "profit_factor": 0.58
+        },
+        "1999": {
+          "trades": 90,
+          "mtm_return_pct": -7.95,
+          "annual_mtm_max_drawdown_pct": -19.38,
+          "profit_factor": 0.632
+        },
+        "2000": {
+          "trades": 210,
+          "mtm_return_pct": -4.6,
+          "annual_mtm_max_drawdown_pct": -12.49,
+          "profit_factor": 0.889
+        },
+        "2001": {
+          "trades": 139,
+          "mtm_return_pct": -22.0,
+          "annual_mtm_max_drawdown_pct": -23.32,
+          "profit_factor": 0.192
+        },
+        "2002": {
+          "trades": 85,
+          "mtm_return_pct": -16.79,
+          "annual_mtm_max_drawdown_pct": -16.59,
+          "profit_factor": 0.051
+        },
+        "2003": {
+          "trades": 91,
+          "mtm_return_pct": 1.19,
+          "annual_mtm_max_drawdown_pct": -10.73,
+          "profit_factor": 0.897
+        },
+        "2004": {
+          "trades": 160,
+          "mtm_return_pct": -4.67,
+          "annual_mtm_max_drawdown_pct": -14.98,
+          "profit_factor": 0.991
+        },
+        "2005": {
+          "trades": 118,
+          "mtm_return_pct": -17.78,
+          "annual_mtm_max_drawdown_pct": -17.78,
+          "profit_factor": 0.158
+        },
+        "2006": {
+          "trades": 190,
+          "mtm_return_pct": 45.05,
+          "annual_mtm_max_drawdown_pct": -8.74,
+          "profit_factor": 2.614
+        },
+        "2007": {
+          "trades": 187,
+          "mtm_return_pct": 89.14,
+          "annual_mtm_max_drawdown_pct": -12.59,
+          "profit_factor": 4.382
+        },
+        "2008": {
+          "trades": 79,
+          "mtm_return_pct": -12.95,
+          "annual_mtm_max_drawdown_pct": -19.06,
+          "profit_factor": 0.384
+        },
+        "2009": {
+          "trades": 233,
+          "mtm_return_pct": 25.98,
+          "annual_mtm_max_drawdown_pct": -12.55,
+          "profit_factor": 1.955
+        },
+        "2010": {
+          "trades": 178,
+          "mtm_return_pct": -14.29,
+          "annual_mtm_max_drawdown_pct": -17.06,
+          "profit_factor": 0.649
+        },
+        "2011": {
+          "trades": 175,
+          "mtm_return_pct": -12.89,
+          "annual_mtm_max_drawdown_pct": -16.02,
+          "profit_factor": 0.358
+        },
+        "2012": {
+          "trades": 138,
+          "mtm_return_pct": -11.34,
+          "annual_mtm_max_drawdown_pct": -11.62,
+          "profit_factor": 0.216
+        },
+        "2013": {
+          "trades": 209,
+          "mtm_return_pct": -13.19,
+          "annual_mtm_max_drawdown_pct": -17.12,
+          "profit_factor": 0.546
+        },
+        "2014": {
+          "trades": 229,
+          "mtm_return_pct": 27.38,
+          "annual_mtm_max_drawdown_pct": -5.35,
+          "profit_factor": 2.556
+        },
+        "2015": {
+          "trades": 173,
+          "mtm_return_pct": 53.38,
+          "annual_mtm_max_drawdown_pct": -11.29,
+          "profit_factor": 5.037
+        },
+        "2016": {
+          "trades": 200,
+          "mtm_return_pct": -3.83,
+          "annual_mtm_max_drawdown_pct": -6.3,
+          "profit_factor": 0.756
+        },
+        "2017": {
+          "trades": 154,
+          "mtm_return_pct": -1.29,
+          "annual_mtm_max_drawdown_pct": -3.44,
+          "profit_factor": 0.895
+        },
+        "2018": {
+          "trades": 86,
+          "mtm_return_pct": -19.08,
+          "annual_mtm_max_drawdown_pct": -22.44,
+          "profit_factor": 0.178
+        },
+        "2019": {
+          "trades": 199,
+          "mtm_return_pct": 3.25,
+          "annual_mtm_max_drawdown_pct": -11.57,
+          "profit_factor": 1.123
+        },
+        "2020": {
+          "trades": 219,
+          "mtm_return_pct": -8.97,
+          "annual_mtm_max_drawdown_pct": -15.84,
+          "profit_factor": 0.7
+        },
+        "2021": {
+          "trades": 240,
+          "mtm_return_pct": -2.15,
+          "annual_mtm_max_drawdown_pct": -7.71,
+          "profit_factor": 0.903
+        },
+        "2022": {
+          "trades": 160,
+          "mtm_return_pct": -5.96,
+          "annual_mtm_max_drawdown_pct": -9.47,
+          "profit_factor": 0.488
+        },
+        "2023": {
+          "trades": 241,
+          "mtm_return_pct": 3.54,
+          "annual_mtm_max_drawdown_pct": -9.13,
+          "profit_factor": 1.295
+        },
+        "2024": {
+          "trades": 159,
+          "mtm_return_pct": 14.64,
+          "annual_mtm_max_drawdown_pct": -8.57,
+          "profit_factor": 2.416
+        },
+        "2025": {
+          "trades": 199,
+          "mtm_return_pct": -3.15,
+          "annual_mtm_max_drawdown_pct": -5.26,
+          "profit_factor": 0.793
+        },
+        "2026": {
+          "trades": 200,
+          "mtm_return_pct": -7.1,
+          "annual_mtm_max_drawdown_pct": -11.15,
+          "profit_factor": 0.595
+        }
+      },
+      "regime_breakdown": {
+        "bear_b60_lt_25": {
+          "trades": 0,
+          "win_rate_pct": 0.0,
+          "avg_win_pct": 0.0,
+          "avg_loss_pct": 0.0,
+          "payoff_ratio": 0.0,
+          "profit_factor": null,
+          "mean_net_return_pct": 0.0,
+          "pf_ex_top3_trades": null,
+          "pf_ex_top5_trades": null,
+          "pf_ex_top3_signal_dates": null,
+          "pf_ex_top5_signal_dates": null
+        },
+        "mid_b60_25_to_45": {
+          "trades": 1656,
+          "win_rate_pct": 42.93,
+          "avg_win_pct": 5.79,
+          "avg_loss_pct": -4.63,
+          "payoff_ratio": 1.252,
+          "profit_factor": 0.942,
+          "mean_net_return_pct": -0.153,
+          "pf_ex_top3_trades": 0.882,
+          "pf_ex_top5_trades": 0.858,
+          "pf_ex_top3_signal_dates": 0.729,
+          "pf_ex_top5_signal_dates": 0.642
+        },
+        "bull_b60_ge_45": {
+          "trades": 3504,
+          "win_rate_pct": 44.92,
+          "avg_win_pct": 8.45,
+          "avg_loss_pct": -6.07,
+          "payoff_ratio": 1.392,
+          "profit_factor": 1.135,
+          "mean_net_return_pct": 0.452,
+          "pf_ex_top3_trades": 1.115,
+          "pf_ex_top5_trades": 1.104,
+          "pf_ex_top3_signal_dates": 1.035,
+          "pf_ex_top5_signal_dates": 0.977
+        }
+      },
+      "delisting_sensitivity": {
+        "delisted_trade_count": 2,
+        "delisted_proxy_avg_ret_pct": 0.99
+      },
+      "signal_screen": {
+        "classification": "event_screen_only_not_portfolio_validation",
+        "unique_signal_dates": 282,
+        "candidate_signals": 5257,
+        "eligible_next_open_entries": 5214,
+        "skipped_next_open_entries": 43,
+        "split_boundary_outcomes_excluded": {
+          "5": 20,
+          "10": 20,
+          "20": 40
+        },
+        "forward_outcomes": {
+          "train_1990_2020": {
+            "5_session": {
+              "count": 3955,
+              "win_rate_pct": 43.64,
+              "mean_net_return_pct": -0.009,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 0.995
+            },
+            "10_session": {
+              "count": 3959,
+              "win_rate_pct": 46.07,
+              "mean_net_return_pct": 0.218,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 1.091
+            },
+            "20_session": {
+              "count": 3939,
+              "win_rate_pct": 46.36,
+              "mean_net_return_pct": 0.333,
+              "median_net_return_pct": -0.618,
+              "profit_factor": 1.09
+            }
+          },
+          "validation_2021_2023": {
+            "5_session": {
+              "count": 639,
+              "win_rate_pct": 28.95,
+              "mean_net_return_pct": -0.776,
+              "median_net_return_pct": -0.758,
+              "profit_factor": 0.348
+            },
+            "10_session": {
+              "count": 640,
+              "win_rate_pct": 42.19,
+              "mean_net_return_pct": -0.117,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 0.911
+            },
+            "20_session": {
+              "count": 619,
+              "win_rate_pct": 43.46,
+              "mean_net_return_pct": -0.078,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 0.956
+            }
+          },
+          "out_of_sample_2024_plus": {
+            "5_session": {
+              "count": 540,
+              "win_rate_pct": 30.19,
+              "mean_net_return_pct": -0.872,
+              "median_net_return_pct": -0.988,
+              "profit_factor": 0.351
+            },
+            "10_session": {
+              "count": 540,
+              "win_rate_pct": 40.19,
+              "mean_net_return_pct": -0.615,
+              "median_net_return_pct": -0.926,
+              "profit_factor": 0.656
+            },
+            "20_session": {
+              "count": 540,
+              "win_rate_pct": 47.78,
+              "mean_net_return_pct": 0.591,
+              "median_net_return_pct": -0.182,
+              "profit_factor": 1.328
+            }
+          }
+        },
+        "limitations": "Fixed-horizon event screen uses next-session open and horizon close with baseline costs; it does not model portfolio overlap, delayed exits, capacity, or stop execution."
+      },
+      "cost_sensitivity": {
+        "80bps": {
+          "status": "REJECTED",
+          "final_equity": 0.6918,
+          "mtm_max_drawdown_pct": -75.59,
+          "positive_year_ratio": 0.286,
+          "train_pf": 1.011,
+          "val_pf": 0.797,
+          "oos_pf": 0.936,
+          "oos_ex5d_pf": 0.481
+        },
+        "100bps": {
+          "status": "REJECTED",
+          "final_equity": 0.4549,
+          "mtm_max_drawdown_pct": -77.37,
+          "positive_year_ratio": 0.229,
+          "train_pf": 0.955,
+          "val_pf": 0.71,
+          "oos_pf": 0.85,
+          "oos_ex5d_pf": 0.429
+        }
+      },
+      "aum_capacity_sensitivity": {
+        "aum_100m_5pct_part": {
+          "status": "REJECTED",
+          "final_equity": 1.4244,
+          "mtm_max_drawdown_pct": -65.07,
+          "skipped_participation": 0,
+          "oos_pf": 1.083
+        },
+        "aum_500m_5pct_part": {
+          "status": "REJECTED",
+          "final_equity": 1.3325,
+          "mtm_max_drawdown_pct": -23.35,
+          "skipped_participation": 688,
+          "oos_pf": 1.01
+        }
+      },
+      "delisting_writeoff_sensitivity": {
+        "writeoff_50pct": {
+          "status": "REJECTED",
+          "final_equity": 1.2318,
+          "mtm_max_drawdown_pct": -71.89,
+          "train_pf": 1.088,
+          "val_pf": 0.955,
+          "oos_pf": 1.083
+        },
+        "writeoff_100pct": {
+          "status": "REJECTED",
+          "final_equity": 1.1853,
+          "mtm_max_drawdown_pct": -71.89,
+          "train_pf": 1.081,
+          "val_pf": 0.955,
+          "oos_pf": 1.083
+        }
+      },
+      "latest_date": "2026-12-09",
+      "latest_candidates": []
+    },
+    "LOWVOL_TOP30": {
+      "experiment_id": "EXP-LOWVOL-001-TOP30",
+      "workflow_run_id": "49131883550",
+      "strategy_version": "LOWVOL_TOP30",
+      "parameters": {
+        "name": "LOWVOL_TOP30 · 低波动篮子规模邻域",
+        "description": "EXP-LOWVOL-001 预注册邻域：组合从20只扩至30只，等比例将单仓目标约调整为2.6%。",
+        "mode": "low_vol_rebalance",
+        "board_filter": "mainboard",
+        "max_positions": 30,
+        "budget_divisor": 38,
+        "max_daily_entries": 30,
+        "hold_sessions": 20,
+        "stop_loss_pct": -0.08,
+        "std20_max": 0.08,
+        "z10_thresh": -1.5,
+        "b60_max": 1.0,
+        "b20_max": 0.45,
+        "b20_chg_min": 0.0,
+        "min_avg_amt20": 50000000.0,
+        "max_entry_gap_pct": 0.035,
+        "risk_budget_per_trade": 0.0,
+        "regime_risk_off_b60": -1.0,
+        "ind_excess20_min": 0.02,
+        "ind_breadth5_min": 0.55,
+        "ind_top_n": 5,
+        "vol_contraction_max": 0.65,
+        "min_base_breadth": 0.4,
+        "trailing_stop_pct": 0.0,
+        "thrust_b20_min": 0.45,
+        "thrust_chg_min": 0.18,
+        "thrust_washout_max": 0.25,
+        "thrust_lookback": 10,
+        "money_flow_min": 0.2,
+        "money_flow_delta_min": 0.1,
+        "gap_open_max": -0.02,
+        "gap_open_min": 0.02,
+        "gap_recovery_min": 0.02,
+        "gap_close_min_ret1": -0.005,
+        "low_vol_top_n": 30,
+        "rebalance_interval": 20,
+        "experiment_id": "EXP-LOWVOL-001-TOP30"
+      },
+      "name": "LOWVOL_TOP30 · 低波动篮子规模邻域",
+      "description": "EXP-LOWVOL-001 预注册邻域：组合从20只扩至30只，等比例将单仓目标约调整为2.6%。",
+      "status": "REJECTED",
+      "failed_gates": [
+        "train_1990_2020 PF 不达标 (1.063 < 1.15)",
+        "train_1990_2020 剔除Top5交易后失效 (1.041 < 1.05)",
+        "train_1990_2020 剔除Top5信号日后失效 (0.926 < 1.05)",
+        "validation_2021_2023 PF 不达标 (1.042 < 1.15)",
+        "validation_2021_2023 剔除Top5交易后失效 (0.901 < 1.05)",
+        "validation_2021_2023 剔除Top5信号日后失效 (0.586 < 1.05)",
+        "out_of_sample_2024_plus PF 不达标 (1.023 < 1.15)",
+        "out_of_sample_2024_plus 剔除Top5交易后失效 (0.933 < 1.05)",
+        "out_of_sample_2024_plus 剔除Top5信号日后失效 (0.546 < 1.05)",
+        "逐日盯市最大回撤超限 (-71.2% < -25.0%)",
+        "正收益年份占比不足 (31.4% < 70%)"
+      ],
+      "total_trades": 7512,
+      "final_equity": 1.0996,
+      "mtm_max_drawdown_pct": -71.2,
+      "mtm_max_drawdown_date": "2006-01-16",
+      "mtm_intraday_low_max_drawdown_pct": -70.52,
+      "mtm_intraday_low_max_drawdown_date": "2006-01-17",
+      "trade_avg_mae_pct": -5.0,
+      "trade_worst_mae_pct": -53.0,
+      "positive_year_ratio": 0.314,
+      "positive_years_count": "11/35",
+      "boundary_crossing_trades_count": 58,
+      "audit_telemetry": {
+        "delayed_exits_dnlock_or_susp": 2047,
+        "skipped_entries_uplock_or_susp": 26,
+        "skipped_entries_gap": 32,
+        "skipped_entries_cash": 0,
+        "skipped_entries_participation": 0,
+        "delisted_forced_exits": 3,
+        "stop_loss_triggers": 1432,
+        "trailing_stop_triggers": 0,
+        "market_breadth_exit_triggers": 837,
+        "discontinuity_forced_exits": 1,
+        "open_positions_at_dataset_end": 0,
+        "t1_violations": 0,
+        "negative_cash_events": 0,
+        "duplicate_holding_blocks": 5
+      },
+      "periods": {
+        "train_1990_2020": {
+          "trades": 5714,
+          "win_rate_pct": 44.15,
+          "avg_win_pct": 8.72,
+          "avg_loss_pct": -6.49,
+          "payoff_ratio": 1.344,
+          "profit_factor": 1.063,
+          "mean_net_return_pct": 0.227,
+          "pf_ex_top3_trades": 1.049,
+          "pf_ex_top5_trades": 1.041,
+          "pf_ex_top3_signal_dates": 0.976,
+          "pf_ex_top5_signal_dates": 0.926,
+          "cross_boundary_trades_excluded": 30
+        },
+        "validation_2021_2023": {
+          "trades": 930,
+          "win_rate_pct": 42.8,
+          "avg_win_pct": 4.22,
+          "avg_loss_pct": -3.03,
+          "payoff_ratio": 1.392,
+          "profit_factor": 1.042,
+          "mean_net_return_pct": 0.072,
+          "pf_ex_top3_trades": 0.941,
+          "pf_ex_top5_trades": 0.901,
+          "pf_ex_top3_signal_dates": 0.711,
+          "pf_ex_top5_signal_dates": 0.586,
+          "cross_boundary_trades_excluded": 28
+        },
+        "out_of_sample_2024_plus": {
+          "trades": 810,
+          "win_rate_pct": 45.93,
+          "avg_win_pct": 4.59,
+          "avg_loss_pct": -3.81,
+          "payoff_ratio": 1.204,
+          "profit_factor": 1.023,
+          "mean_net_return_pct": 0.047,
+          "pf_ex_top3_trades": 0.964,
+          "pf_ex_top5_trades": 0.933,
+          "pf_ex_top3_signal_dates": 0.67,
+          "pf_ex_top5_signal_dates": 0.546,
+          "cross_boundary_trades_excluded": 0
+        }
+      },
+      "yearly_summary": {
+        "1990": {
+          "trades": 0,
+          "mtm_return_pct": 0.0,
+          "annual_mtm_max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        "1991": {
+          "trades": 0,
+          "mtm_return_pct": 0.0,
+          "annual_mtm_max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        "1992": {
+          "trades": 1,
+          "mtm_return_pct": -0.22,
+          "annual_mtm_max_drawdown_pct": -0.29,
+          "profit_factor": 0.0
+        },
+        "1993": {
+          "trades": 7,
+          "mtm_return_pct": -1.94,
+          "annual_mtm_max_drawdown_pct": -1.94,
+          "profit_factor": 0.0
+        },
+        "1994": {
+          "trades": 1,
+          "mtm_return_pct": 0.38,
+          "annual_mtm_max_drawdown_pct": -0.01,
+          "profit_factor": 999.0
+        },
+        "1995": {
+          "trades": 14,
+          "mtm_return_pct": -0.84,
+          "annual_mtm_max_drawdown_pct": -1.7,
+          "profit_factor": 0.552
+        },
+        "1996": {
+          "trades": 182,
+          "mtm_return_pct": 18.52,
+          "annual_mtm_max_drawdown_pct": -21.2,
+          "profit_factor": 1.737
+        },
+        "1997": {
+          "trades": 162,
+          "mtm_return_pct": -4.73,
+          "annual_mtm_max_drawdown_pct": -27.39,
+          "profit_factor": 0.858
+        },
+        "1998": {
+          "trades": 155,
+          "mtm_return_pct": -8.12,
+          "annual_mtm_max_drawdown_pct": -9.78,
+          "profit_factor": 0.639
+        },
+        "1999": {
+          "trades": 118,
+          "mtm_return_pct": -7.33,
+          "annual_mtm_max_drawdown_pct": -18.59,
+          "profit_factor": 0.609
+        },
+        "2000": {
+          "trades": 297,
+          "mtm_return_pct": -6.22,
+          "annual_mtm_max_drawdown_pct": -11.64,
+          "profit_factor": 0.8
+        },
+        "2001": {
+          "trades": 186,
+          "mtm_return_pct": -18.67,
+          "annual_mtm_max_drawdown_pct": -19.78,
+          "profit_factor": 0.241
+        },
+        "2002": {
+          "trades": 105,
+          "mtm_return_pct": -13.83,
+          "annual_mtm_max_drawdown_pct": -13.8,
+          "profit_factor": 0.071
+        },
+        "2003": {
+          "trades": 131,
+          "mtm_return_pct": -4.54,
+          "annual_mtm_max_drawdown_pct": -11.51,
+          "profit_factor": 0.592
+        },
+        "2004": {
+          "trades": 230,
+          "mtm_return_pct": -6.15,
+          "annual_mtm_max_drawdown_pct": -14.29,
+          "profit_factor": 0.878
+        },
+        "2005": {
+          "trades": 170,
+          "mtm_return_pct": -20.4,
+          "annual_mtm_max_drawdown_pct": -20.4,
+          "profit_factor": 0.142
+        },
+        "2006": {
+          "trades": 281,
+          "mtm_return_pct": 40.7,
+          "annual_mtm_max_drawdown_pct": -8.37,
+          "profit_factor": 2.429
+        },
+        "2007": {
+          "trades": 280,
+          "mtm_return_pct": 83.12,
+          "annual_mtm_max_drawdown_pct": -13.58,
+          "profit_factor": 4.129
+        },
+        "2008": {
+          "trades": 119,
+          "mtm_return_pct": -11.7,
+          "annual_mtm_max_drawdown_pct": -17.68,
+          "profit_factor": 0.45
+        },
+        "2009": {
+          "trades": 352,
+          "mtm_return_pct": 29.44,
+          "annual_mtm_max_drawdown_pct": -11.54,
+          "profit_factor": 2.153
+        },
+        "2010": {
+          "trades": 267,
+          "mtm_return_pct": -13.91,
+          "annual_mtm_max_drawdown_pct": -16.14,
+          "profit_factor": 0.645
+        },
+        "2011": {
+          "trades": 263,
+          "mtm_return_pct": -13.71,
+          "annual_mtm_max_drawdown_pct": -16.6,
+          "profit_factor": 0.347
+        },
+        "2012": {
+          "trades": 207,
+          "mtm_return_pct": -12.59,
+          "annual_mtm_max_drawdown_pct": -13.01,
+          "profit_factor": 0.201
+        },
+        "2013": {
+          "trades": 312,
+          "mtm_return_pct": -11.65,
+          "annual_mtm_max_drawdown_pct": -16.53,
+          "profit_factor": 0.634
+        },
+        "2014": {
+          "trades": 334,
+          "mtm_return_pct": 29.72,
+          "annual_mtm_max_drawdown_pct": -5.63,
+          "profit_factor": 2.749
+        },
+        "2015": {
+          "trades": 257,
+          "mtm_return_pct": 44.66,
+          "annual_mtm_max_drawdown_pct": -13.48,
+          "profit_factor": 3.536
+        },
+        "2016": {
+          "trades": 291,
+          "mtm_return_pct": -3.89,
+          "annual_mtm_max_drawdown_pct": -5.38,
+          "profit_factor": 0.837
+        },
+        "2017": {
+          "trades": 232,
+          "mtm_return_pct": -1.07,
+          "annual_mtm_max_drawdown_pct": -3.3,
+          "profit_factor": 0.898
+        },
+        "2018": {
+          "trades": 132,
+          "mtm_return_pct": -19.04,
+          "annual_mtm_max_drawdown_pct": -22.06,
+          "profit_factor": 0.184
+        },
+        "2019": {
+          "trades": 299,
+          "mtm_return_pct": 9.04,
+          "annual_mtm_max_drawdown_pct": -11.27,
+          "profit_factor": 1.517
+        },
+        "2020": {
+          "trades": 329,
+          "mtm_return_pct": -5.06,
+          "annual_mtm_max_drawdown_pct": -14.16,
+          "profit_factor": 0.844
+        },
+        "2021": {
+          "trades": 359,
+          "mtm_return_pct": 2.54,
+          "annual_mtm_max_drawdown_pct": -6.46,
+          "profit_factor": 1.181
+        },
+        "2022": {
+          "trades": 241,
+          "mtm_return_pct": -7.35,
+          "annual_mtm_max_drawdown_pct": -10.56,
+          "profit_factor": 0.428
+        },
+        "2023": {
+          "trades": 360,
+          "mtm_return_pct": 3.6,
+          "annual_mtm_max_drawdown_pct": -8.8,
+          "profit_factor": 1.295
+        },
+        "2024": {
+          "trades": 240,
+          "mtm_return_pct": 13.71,
+          "annual_mtm_max_drawdown_pct": -8.03,
+          "profit_factor": 2.082
+        },
+        "2025": {
+          "trades": 298,
+          "mtm_return_pct": -3.13,
+          "annual_mtm_max_drawdown_pct": -5.59,
+          "profit_factor": 0.833
+        },
+        "2026": {
+          "trades": 300,
+          "mtm_return_pct": -8.53,
+          "annual_mtm_max_drawdown_pct": -12.59,
+          "profit_factor": 0.534
+        }
+      },
+      "regime_breakdown": {
+        "bear_b60_lt_25": {
+          "trades": 0,
+          "win_rate_pct": 0.0,
+          "avg_win_pct": 0.0,
+          "avg_loss_pct": 0.0,
+          "payoff_ratio": 0.0,
+          "profit_factor": null,
+          "mean_net_return_pct": 0.0,
+          "pf_ex_top3_trades": null,
+          "pf_ex_top5_trades": null,
+          "pf_ex_top3_signal_dates": null,
+          "pf_ex_top5_signal_dates": null
+        },
+        "mid_b60_25_to_45": {
+          "trades": 2385,
+          "win_rate_pct": 43.02,
+          "avg_win_pct": 5.83,
+          "avg_loss_pct": -4.74,
+          "payoff_ratio": 1.23,
+          "profit_factor": 0.928,
+          "mean_net_return_pct": -0.194,
+          "pf_ex_top3_trades": 0.888,
+          "pf_ex_top5_trades": 0.871,
+          "pf_ex_top3_signal_dates": 0.744,
+          "pf_ex_top5_signal_dates": 0.66
+        },
+        "bull_b60_ge_45": {
+          "trades": 5127,
+          "win_rate_pct": 44.55,
+          "avg_win_pct": 8.53,
+          "avg_loss_pct": -6.22,
+          "payoff_ratio": 1.371,
+          "profit_factor": 1.102,
+          "mean_net_return_pct": 0.351,
+          "pf_ex_top3_trades": 1.088,
+          "pf_ex_top5_trades": 1.079,
+          "pf_ex_top3_signal_dates": 1.0,
+          "pf_ex_top5_signal_dates": 0.946
+        }
+      },
+      "delisting_sensitivity": {
+        "delisted_trade_count": 3,
+        "delisted_proxy_avg_ret_pct": 0.17
+      },
+      "signal_screen": {
+        "classification": "event_screen_only_not_portfolio_validation",
+        "unique_signal_dates": 282,
+        "candidate_signals": 7669,
+        "eligible_next_open_entries": 7604,
+        "skipped_next_open_entries": 65,
+        "split_boundary_outcomes_excluded": {
+          "5": 30,
+          "10": 30,
+          "20": 60
+        },
+        "forward_outcomes": {
+          "train_1990_2020": {
+            "5_session": {
+              "count": 5723,
+              "win_rate_pct": 43.89,
+              "mean_net_return_pct": -0.062,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 0.965
+            },
+            "10_session": {
+              "count": 5723,
+              "win_rate_pct": 46.32,
+              "mean_net_return_pct": 0.183,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 1.074
+            },
+            "20_session": {
+              "count": 5687,
+              "win_rate_pct": 46.21,
+              "mean_net_return_pct": 0.291,
+              "median_net_return_pct": -0.648,
+              "profit_factor": 1.077
+            }
+          },
+          "validation_2021_2023": {
+            "5_session": {
+              "count": 958,
+              "win_rate_pct": 30.17,
+              "mean_net_return_pct": -0.784,
+              "median_net_return_pct": -0.82,
+              "profit_factor": 0.388
+            },
+            "10_session": {
+              "count": 959,
+              "win_rate_pct": 43.07,
+              "mean_net_return_pct": -0.068,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 0.951
+            },
+            "20_session": {
+              "count": 928,
+              "win_rate_pct": 44.83,
+              "mean_net_return_pct": 0.149,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 1.083
+            }
+          },
+          "out_of_sample_2024_plus": {
+            "5_session": {
+              "count": 810,
+              "win_rate_pct": 31.98,
+              "mean_net_return_pct": -0.855,
+              "median_net_return_pct": -0.941,
+              "profit_factor": 0.378
+            },
+            "10_session": {
+              "count": 810,
+              "win_rate_pct": 40.74,
+              "mean_net_return_pct": -0.546,
+              "median_net_return_pct": -0.9,
+              "profit_factor": 0.697
+            },
+            "20_session": {
+              "count": 810,
+              "win_rate_pct": 47.65,
+              "mean_net_return_pct": 0.458,
+              "median_net_return_pct": -0.188,
+              "profit_factor": 1.239
+            }
+          }
+        },
+        "limitations": "Fixed-horizon event screen uses next-session open and horizon close with baseline costs; it does not model portfolio overlap, delayed exits, capacity, or stop execution."
+      },
+      "latest_date": "2026-12-09",
+      "latest_candidates": []
+    },
+    "LOWVOL_H25": {
+      "experiment_id": "EXP-LOWVOL-001-H25",
+      "workflow_run_id": "49131883550",
+      "strategy_version": "LOWVOL_H25",
+      "parameters": {
+        "name": "LOWVOL_H25 · 低波动持有期邻域",
+        "description": "EXP-LOWVOL-001 预注册邻域：仅将持有期从20个交易日延至25日。",
+        "mode": "low_vol_rebalance",
+        "board_filter": "mainboard",
+        "max_positions": 20,
+        "budget_divisor": 25,
+        "max_daily_entries": 20,
+        "hold_sessions": 25,
+        "stop_loss_pct": -0.08,
+        "std20_max": 0.08,
+        "z10_thresh": -1.5,
+        "b60_max": 1.0,
+        "b20_max": 0.45,
+        "b20_chg_min": 0.0,
+        "min_avg_amt20": 50000000.0,
+        "max_entry_gap_pct": 0.035,
+        "risk_budget_per_trade": 0.0,
+        "regime_risk_off_b60": -1.0,
+        "ind_excess20_min": 0.02,
+        "ind_breadth5_min": 0.55,
+        "ind_top_n": 5,
+        "vol_contraction_max": 0.65,
+        "min_base_breadth": 0.4,
+        "trailing_stop_pct": 0.0,
+        "thrust_b20_min": 0.45,
+        "thrust_chg_min": 0.18,
+        "thrust_washout_max": 0.25,
+        "thrust_lookback": 10,
+        "money_flow_min": 0.2,
+        "money_flow_delta_min": 0.1,
+        "gap_open_max": -0.02,
+        "gap_open_min": 0.02,
+        "gap_recovery_min": 0.02,
+        "gap_close_min_ret1": -0.005,
+        "low_vol_top_n": 20,
+        "rebalance_interval": 20,
+        "experiment_id": "EXP-LOWVOL-001-H25"
+      },
+      "name": "LOWVOL_H25 · 低波动持有期邻域",
+      "description": "EXP-LOWVOL-001 预注册邻域：仅将持有期从20个交易日延至25日。",
+      "status": "REJECTED",
+      "failed_gates": [
+        "train_1990_2020 PF 不达标 (1.033 < 1.15)",
+        "train_1990_2020 剔除Top5交易后失效 (0.991 < 1.05)",
+        "train_1990_2020 剔除Top5信号日后失效 (0.855 < 1.05)",
+        "validation_2021_2023 PF 不达标 (0.779 < 1.15)",
+        "validation_2021_2023 剔除Top5交易后失效 (0.584 < 1.05)",
+        "validation_2021_2023 剔除Top5信号日后失效 (0.265 < 1.05)",
+        "out_of_sample_2024_plus PF 不达标 (1.11 < 1.15)",
+        "out_of_sample_2024_plus 剔除Top5交易后失效 (0.905 < 1.05)",
+        "out_of_sample_2024_plus 剔除Top5信号日后失效 (0.429 < 1.05)",
+        "逐日盯市最大回撤超限 (-64.58% < -25.0%)",
+        "正收益年份占比不足 (28.6% < 70%)"
+      ],
+      "total_trades": 3203,
+      "final_equity": 0.8716,
+      "mtm_max_drawdown_pct": -64.58,
+      "mtm_max_drawdown_date": "2006-01-16",
+      "mtm_intraday_low_max_drawdown_pct": -63.86,
+      "mtm_intraday_low_max_drawdown_date": "2006-01-17",
+      "trade_avg_mae_pct": -5.36,
+      "trade_worst_mae_pct": -53.0,
+      "positive_year_ratio": 0.286,
+      "positive_years_count": "10/35",
+      "boundary_crossing_trades_count": 20,
+      "audit_telemetry": {
+        "delayed_exits_dnlock_or_susp": 998,
+        "skipped_entries_uplock_or_susp": 14,
+        "skipped_entries_gap": 15,
+        "skipped_entries_cash": 0,
+        "skipped_entries_participation": 0,
+        "delisted_forced_exits": 2,
+        "stop_loss_triggers": 760,
+        "trailing_stop_triggers": 0,
+        "market_breadth_exit_triggers": 504,
+        "discontinuity_forced_exits": 0,
+        "open_positions_at_dataset_end": 0,
+        "t1_violations": 0,
+        "negative_cash_events": 0,
+        "duplicate_holding_blocks": 344
+      },
+      "periods": {
+        "train_1990_2020": {
+          "trades": 2540,
+          "win_rate_pct": 42.91,
+          "avg_win_pct": 9.67,
+          "avg_loss_pct": -7.04,
+          "payoff_ratio": 1.375,
+          "profit_factor": 1.033,
+          "mean_net_return_pct": 0.134,
+          "pf_ex_top3_trades": 1.005,
+          "pf_ex_top5_trades": 0.991,
+          "pf_ex_top3_signal_dates": 0.912,
+          "pf_ex_top5_signal_dates": 0.855,
+          "cross_boundary_trades_excluded": 20
+        },
+        "validation_2021_2023": {
+          "trades": 331,
+          "win_rate_pct": 42.3,
+          "avg_win_pct": 4.18,
+          "avg_loss_pct": -3.93,
+          "payoff_ratio": 1.062,
+          "profit_factor": 0.779,
+          "mean_net_return_pct": -0.502,
+          "pf_ex_top3_trades": 0.634,
+          "pf_ex_top5_trades": 0.584,
+          "pf_ex_top3_signal_dates": 0.415,
+          "pf_ex_top5_signal_dates": 0.265,
+          "cross_boundary_trades_excluded": 0
+        },
+        "out_of_sample_2024_plus": {
+          "trades": 312,
+          "win_rate_pct": 46.47,
+          "avg_win_pct": 4.89,
+          "avg_loss_pct": -3.83,
+          "payoff_ratio": 1.278,
+          "profit_factor": 1.11,
+          "mean_net_return_pct": 0.225,
+          "pf_ex_top3_trades": 0.974,
+          "pf_ex_top5_trades": 0.905,
+          "pf_ex_top3_signal_dates": 0.511,
+          "pf_ex_top5_signal_dates": 0.429,
+          "cross_boundary_trades_excluded": 0
+        }
+      },
+      "yearly_summary": {
+        "1990": {
+          "trades": 0,
+          "mtm_return_pct": 0.0,
+          "annual_mtm_max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        "1991": {
+          "trades": 0,
+          "mtm_return_pct": 0.0,
+          "annual_mtm_max_drawdown_pct": 0.0,
+          "profit_factor": null
+        },
+        "1992": {
+          "trades": 1,
+          "mtm_return_pct": -0.34,
+          "annual_mtm_max_drawdown_pct": -0.44,
+          "profit_factor": 0.0
+        },
+        "1993": {
+          "trades": 7,
+          "mtm_return_pct": -2.93,
+          "annual_mtm_max_drawdown_pct": -2.93,
+          "profit_factor": 0.0
+        },
+        "1994": {
+          "trades": 1,
+          "mtm_return_pct": 0.57,
+          "annual_mtm_max_drawdown_pct": -0.02,
+          "profit_factor": 999.0
+        },
+        "1995": {
+          "trades": 12,
+          "mtm_return_pct": -1.68,
+          "annual_mtm_max_drawdown_pct": -2.96,
+          "profit_factor": 0.414
+        },
+        "1996": {
+          "trades": 95,
+          "mtm_return_pct": 32.86,
+          "annual_mtm_max_drawdown_pct": -14.64,
+          "profit_factor": 2.842
+        },
+        "1997": {
+          "trades": 97,
+          "mtm_return_pct": -4.45,
+          "annual_mtm_max_drawdown_pct": -27.36,
+          "profit_factor": 0.89
+        },
+        "1998": {
+          "trades": 106,
+          "mtm_return_pct": -14.13,
+          "annual_mtm_max_drawdown_pct": -15.47,
+          "profit_factor": 0.464
+        },
+        "1999": {
+          "trades": 62,
+          "mtm_return_pct": -1.83,
+          "annual_mtm_max_drawdown_pct": -13.44,
+          "profit_factor": 0.89
+        },
+        "2000": {
+          "trades": 135,
+          "mtm_return_pct": -1.07,
+          "annual_mtm_max_drawdown_pct": -7.91,
+          "profit_factor": 0.98
+        },
+        "2001": {
+          "trades": 90,
+          "mtm_return_pct": -16.41,
+          "annual_mtm_max_drawdown_pct": -17.45,
+          "profit_factor": 0.142
+        },
+        "2002": {
+          "trades": 67,
+          "mtm_return_pct": -11.5,
+          "annual_mtm_max_drawdown_pct": -12.68,
+          "profit_factor": 0.101
+        },
+        "2003": {
+          "trades": 64,
+          "mtm_return_pct": -3.48,
+          "annual_mtm_max_drawdown_pct": -11.1,
+          "profit_factor": 0.5
+        },
+        "2004": {
+          "trades": 104,
+          "mtm_return_pct": -3.39,
+          "annual_mtm_max_drawdown_pct": -12.03,
+          "profit_factor": 1.048
+        },
+        "2005": {
+          "trades": 100,
+          "mtm_return_pct": -15.23,
+          "annual_mtm_max_drawdown_pct": -15.23,
+          "profit_factor": 0.181
+        },
+        "2006": {
+          "trades": 122,
+          "mtm_return_pct": 28.75,
+          "annual_mtm_max_drawdown_pct": -7.37,
+          "profit_factor": 3.029
+        },
+        "2007": {
+          "trades": 114,
+          "mtm_return_pct": 58.47,
+          "annual_mtm_max_drawdown_pct": -10.91,
+          "profit_factor": 4.303
+        },
+        "2008": {
+          "trades": 66,
+          "mtm_return_pct": -11.45,
+          "annual_mtm_max_drawdown_pct": -18.15,
+          "profit_factor": 0.337
+        },
+        "2009": {
+          "trades": 137,
+          "mtm_return_pct": 11.39,
+          "annual_mtm_max_drawdown_pct": -11.64,
+          "profit_factor": 1.624
+        },
+        "2010": {
+          "trades": 104,
+          "mtm_return_pct": -15.41,
+          "annual_mtm_max_drawdown_pct": -15.87,
+          "profit_factor": 0.33
+        },
+        "2011": {
+          "trades": 118,
+          "mtm_return_pct": -16.13,
+          "annual_mtm_max_drawdown_pct": -17.2,
+          "profit_factor": 0.144
+        },
+        "2012": {
+          "trades": 83,
+          "mtm_return_pct": -6.39,
+          "annual_mtm_max_drawdown_pct": -7.45,
+          "profit_factor": 0.255
+        },
+        "2013": {
+          "trades": 117,
+          "mtm_return_pct": -6.46,
+          "annual_mtm_max_drawdown_pct": -10.71,
+          "profit_factor": 0.65
+        },
+        "2014": {
+          "trades": 108,
+          "mtm_return_pct": 23.87,
+          "annual_mtm_max_drawdown_pct": -4.35,
+          "profit_factor": 4.937
+        },
+        "2015": {
+          "trades": 108,
+          "mtm_return_pct": 36.83,
+          "annual_mtm_max_drawdown_pct": -10.42,
+          "profit_factor": 6.751
+        },
+        "2016": {
+          "trades": 120,
+          "mtm_return_pct": -4.33,
+          "annual_mtm_max_drawdown_pct": -4.48,
+          "profit_factor": 0.644
+        },
+        "2017": {
+          "trades": 97,
+          "mtm_return_pct": -0.7,
+          "annual_mtm_max_drawdown_pct": -2.48,
+          "profit_factor": 0.916
+        },
+        "2018": {
+          "trades": 63,
+          "mtm_return_pct": -18.86,
+          "annual_mtm_max_drawdown_pct": -22.23,
+          "profit_factor": 0.179
+        },
+        "2019": {
+          "trades": 121,
+          "mtm_return_pct": 1.13,
+          "annual_mtm_max_drawdown_pct": -11.74,
+          "profit_factor": 0.997
+        },
+        "2020": {
+          "trades": 121,
+          "mtm_return_pct": -4.08,
+          "annual_mtm_max_drawdown_pct": -12.37,
+          "profit_factor": 0.823
+        },
+        "2021": {
+          "trades": 126,
+          "mtm_return_pct": 0.75,
+          "annual_mtm_max_drawdown_pct": -6.06,
+          "profit_factor": 1.061
+        },
+        "2022": {
+          "trades": 103,
+          "mtm_return_pct": -5.89,
+          "annual_mtm_max_drawdown_pct": -9.15,
+          "profit_factor": 0.327
+        },
+        "2023": {
+          "trades": 122,
+          "mtm_return_pct": -3.97,
+          "annual_mtm_max_drawdown_pct": -8.71,
+          "profit_factor": 0.685
+        },
+        "2024": {
+          "trades": 100,
+          "mtm_return_pct": 11.52,
+          "annual_mtm_max_drawdown_pct": -8.57,
+          "profit_factor": 2.799
+        },
+        "2025": {
+          "trades": 100,
+          "mtm_return_pct": -3.15,
+          "annual_mtm_max_drawdown_pct": -4.94,
+          "profit_factor": 0.597
+        },
+        "2026": {
+          "trades": 112,
+          "mtm_return_pct": -5.54,
+          "annual_mtm_max_drawdown_pct": -10.15,
+          "profit_factor": 0.512
+        }
+      },
+      "regime_breakdown": {
+        "bear_b60_lt_25": {
+          "trades": 0,
+          "win_rate_pct": 0.0,
+          "avg_win_pct": 0.0,
+          "avg_loss_pct": 0.0,
+          "payoff_ratio": 0.0,
+          "profit_factor": null,
+          "mean_net_return_pct": 0.0,
+          "pf_ex_top3_trades": null,
+          "pf_ex_top5_trades": null,
+          "pf_ex_top3_signal_dates": null,
+          "pf_ex_top5_signal_dates": null
+        },
+        "mid_b60_25_to_45": {
+          "trades": 1119,
+          "win_rate_pct": 43.07,
+          "avg_win_pct": 6.13,
+          "avg_loss_pct": -5.48,
+          "payoff_ratio": 1.118,
+          "profit_factor": 0.846,
+          "mean_net_return_pct": -0.481,
+          "pf_ex_top3_trades": 0.789,
+          "pf_ex_top5_trades": 0.766,
+          "pf_ex_top3_signal_dates": 0.649,
+          "pf_ex_top5_signal_dates": 0.551
+        },
+        "bull_b60_ge_45": {
+          "trades": 2084,
+          "win_rate_pct": 42.99,
+          "avg_win_pct": 9.93,
+          "avg_loss_pct": -6.89,
+          "payoff_ratio": 1.442,
+          "profit_factor": 1.087,
+          "mean_net_return_pct": 0.343,
+          "pf_ex_top3_trades": 1.054,
+          "pf_ex_top5_trades": 1.039,
+          "pf_ex_top3_signal_dates": 0.937,
+          "pf_ex_top5_signal_dates": 0.866
+        }
+      },
+      "delisting_sensitivity": {
+        "delisted_trade_count": 2,
+        "delisted_proxy_avg_ret_pct": 0.99
+      },
+      "signal_screen": {
+        "classification": "event_screen_only_not_portfolio_validation",
+        "unique_signal_dates": 282,
+        "candidate_signals": 5257,
+        "eligible_next_open_entries": 5214,
+        "skipped_next_open_entries": 43,
+        "split_boundary_outcomes_excluded": {
+          "5": 20,
+          "10": 20,
+          "20": 40
+        },
+        "forward_outcomes": {
+          "train_1990_2020": {
+            "5_session": {
+              "count": 3955,
+              "win_rate_pct": 43.64,
+              "mean_net_return_pct": -0.009,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 0.995
+            },
+            "10_session": {
+              "count": 3959,
+              "win_rate_pct": 46.07,
+              "mean_net_return_pct": 0.218,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 1.091
+            },
+            "20_session": {
+              "count": 3939,
+              "win_rate_pct": 46.36,
+              "mean_net_return_pct": 0.333,
+              "median_net_return_pct": -0.618,
+              "profit_factor": 1.09
+            }
+          },
+          "validation_2021_2023": {
+            "5_session": {
+              "count": 639,
+              "win_rate_pct": 28.95,
+              "mean_net_return_pct": -0.776,
+              "median_net_return_pct": -0.758,
+              "profit_factor": 0.348
+            },
+            "10_session": {
+              "count": 640,
+              "win_rate_pct": 42.19,
+              "mean_net_return_pct": -0.117,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 0.911
+            },
+            "20_session": {
+              "count": 619,
+              "win_rate_pct": 43.46,
+              "mean_net_return_pct": -0.078,
+              "median_net_return_pct": -0.499,
+              "profit_factor": 0.956
+            }
+          },
+          "out_of_sample_2024_plus": {
+            "5_session": {
+              "count": 540,
+              "win_rate_pct": 30.19,
+              "mean_net_return_pct": -0.872,
+              "median_net_return_pct": -0.988,
+              "profit_factor": 0.351
+            },
+            "10_session": {
+              "count": 540,
+              "win_rate_pct": 40.19,
+              "mean_net_return_pct": -0.615,
+              "median_net_return_pct": -0.926,
+              "profit_factor": 0.656
+            },
+            "20_session": {
+              "count": 540,
+              "win_rate_pct": 47.78,
+              "mean_net_return_pct": 0.591,
+              "median_net_return_pct": -0.182,
+              "profit_factor": 1.328
+            }
+          }
+        },
+        "limitations": "Fixed-horizon event screen uses next-session open and horizon close with baseline costs; it does not model portfolio overlap, delayed exits, capacity, or stop execution."
+      },
+      "latest_date": "2026-12-09",
+      "latest_candidates": []
+    }
+  },
+  "any_strategy_passed": false
+}
