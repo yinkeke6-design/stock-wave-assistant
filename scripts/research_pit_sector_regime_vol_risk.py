@@ -45,6 +45,9 @@ def locked_limit(bar, code, day, direction):
         return rate * 100 - .35 <= pct <= rate * 100 + 1.0
     return -rate * 100 - 1.0 <= pct <= -rate * 100 + .35
 
+def meets_pf(value, threshold):
+    return value == "inf" or (isinstance(value, (int, float)) and value >= threshold)
+
 def metrics(trades, curve, start, end, label):
     chosen = [t for t in trades if start <= t["entry_date"] < end and t["exit_date"] < end]
     returns = [t["net_return"] for t in chosen]
@@ -209,11 +212,11 @@ def evaluate_variant(events, calendar, market, name, start_oos):
                                    "trades_after_best_days_exclusion": len(day_trades)}
         minimum = GATES["min_trades"][label]
         if base["trades"] < minimum: report["gate_failures"].append(label + ":sample_count")
-        if not isinstance(base["profit_factor"], (int, float)) or base["profit_factor"] < GATES["pf"]:
+        if not meets_pf(base["profit_factor"], GATES["pf"]):
             report["gate_failures"].append(label + ":PF")
-        if not isinstance(stress_trade_pf, (int, float)) or stress_trade_pf < GATES["stress_pf"]:
+        if not meets_pf(stress_trade_pf, GATES["stress_pf"]):
             report["gate_failures"].append(label + ":exclude_top5_trades")
-        if not isinstance(stress_day_pf, (int, float)) or stress_day_pf < GATES["stress_pf"]:
+        if not meets_pf(stress_day_pf, GATES["stress_pf"]):
             report["gate_failures"].append(label + ":exclude_best5_signal_days")
         if base["max_drawdown_pct"] < GATES["max_dd_pct"]:
             report["gate_failures"].append(label + ":MTM_drawdown")
@@ -299,7 +302,7 @@ def main():
     if signal_count == 0:
         raise RuntimeError("No PIT sector/volatility signals found; do not publish a pass report.")
     # Candidate paths are bounded to the ten-session holding window plus entry day.
-    db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,s.amp10/NULLIF(s.amp40,0) amp_ratio,
+    db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,COALESCE(s.amp10/NULLIF(s.amp40,0),999.0) amp_ratio,
       s.vol10/NULLIF(s.vol40,0) vol_ratio,b.d,b.o,b.h,b.l,b.c,b.ts,b.pct,b.st,
       ROW_NUMBER() OVER(PARTITION BY s.code,s.d ORDER BY b.d) path_n
       FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date AND b.ts='1'""")
