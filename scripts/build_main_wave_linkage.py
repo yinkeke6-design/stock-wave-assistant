@@ -11,15 +11,15 @@ from pathlib import Path
 
 SECTORS = {
  "semiconductor": {"event":["半导体","芯片","集成电路","晶圆","封装测试"],"industry":["半导体","集成电路","电子元件","电子器件"]},
- "ai_compute": {"event":["人工智能","大模型","算力","数据中心","云计算"],"industry":["软件和信息技术服务","互联网和相关服务","通信设备","计算机","数据中心"]},
- "robot": {"event":["机器人","具身智能","工业机器人","自动化"],"industry":["通用设备制造","专用设备制造","仪器仪表","自动化设备","机器人"]},
- "new_energy": {"event":["新能源","储能","光伏","风电","氢能","动力电池"],"industry":["电气机械和器材制造","电池制造","光伏设备","电力设备","新能源"]},
+ "ai_compute": {"event":["人工智能","大模型","生成式AI","算力","数据中心","云计算"],"industry":["软件和信息技术服务","互联网和相关服务","数据中心"]},
+ "robot": {"event":["机器人","具身智能","工业机器人","人形机器人"],"industry":["工业机器人","机器人","自动化设备"]},
+ "new_energy": {"event":["储能","光伏","风电","氢能","动力电池"],"industry":["电池制造","光伏设备","风电设备","储能设备"]},
  "low_altitude": {"event":["低空经济","低空飞行","无人机","eVTOL"],"industry":["航空运输","航空航天器","航空装备","无人机"]},
  "commercial_space": {"event":["商业航天","卫星互联网","卫星","火箭"],"industry":["航空航天器","航天器","卫星通信","航空装备"]},
- "auto": {"event":["新能源汽车","智能网联汽车","自动驾驶","汽车产业"],"industry":["汽车制造","汽车零部件","汽车整车"]},
- "medicine": {"event":["创新药","生物医药","医疗器械","医药","医疗"],"industry":["医药制造","医疗仪器","医疗器械","生物药品"]},
- "consumer": {"event":["促消费","消费品","零售","家电","文旅","服务业"],"industry":["零售业","家用电器","文化艺术","旅游业","食品制造"]},
- "power_grid": {"event":["电网","核电","电力","水利","基础设施"],"industry":["电力生产","电力供应","电网设备","水利管理","土木工程"]},
+ "auto": {"event":["新能源汽车","智能网联汽车","自动驾驶"],"industry":["汽车零部件","汽车整车"]},
+ "medicine": {"event":["创新药","生物医药","医疗器械","生物制药"],"industry":["医疗仪器","医疗器械","生物药品"]},
+ "consumer": {"event":["促消费","消费品","零售","家电","文旅"],"industry":["零售业","家用电器","文化艺术","旅游业"]},
+ "power_grid": {"event":["电网","核电","电力设备","水利"],"industry":["电力供应","电网设备","水利管理"]},
 }
 
 def clean(s):
@@ -54,7 +54,7 @@ def load_events(archive_dir):
                 code=clean(item.get("code") or "")
                 if code and code.isdigit() and len(code)==6:
                     code=("sh." if code[0]=="6" else "sz.")+code
-                sectors=event_sectors(title+" "+summary)
+                sectors=event_sectors(title)
                 if not code and not sectors: continue
                 key=(source_name,published,code,title)
                 events[key]={"event_id":f"{source_name}:{published}:{code}:{hashlib.sha1(title.encode('utf-8')).hexdigest()[:12]}",
