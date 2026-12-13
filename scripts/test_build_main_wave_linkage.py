@@ -1,0 +1,35 @@
+import csv, gzip, json, tempfile, unittest
+from pathlib import Path
+from scripts.build_main_wave_linkage import day_of, event_sectors, load_events, load_industries, asof_industry
+
+class MainWaveLinkageTests(unittest.TestCase):
+    def test_date_parser_and_sector_mapping(self):
+        self.assertEqual(day_of("2026年12月12日"), "2026-12-12")
+        self.assertEqual(day_of("not-a-date"), "")
+        self.assertIn("semiconductor", event_sectors("国家支持集成电路和芯片产业发展"))
+
+    def test_archived_event_normalizes_six_digit_issuer_code(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            payload={"snapshot_id":"s1","sources":{"announcements":{"payload":{"items":[
+                {"title":"公司签订重大采购合同","publishedAt":"2026-12-11T09:00:00Z","code":"600000","source":"测试","url":"https://example.com"}
+            ]}}}}
+            with gzip.open(root/"snap.json.gz","wt",encoding="utf-8") as f: json.dump(payload,f)
+            events=load_events(root)
+            self.assertEqual(len(events),1)
+            self.assertEqual(events[0]["code"],"sh.600000")
+
+    def test_industry_asof_never_uses_future_snapshot(self):
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/"industry.csv.gz"
+            with gzip.open(p,"wt",newline="",encoding="utf-8") as f:
+                w=csv.writer(f)
+                w.writerow(["snapshot_date","updateDate","code","code_name","industry","industryClassification"])
+                w.writerow(["2026-10-30","2026-10-29","sh.600000","浦发银行","银行业","test"])
+                w.writerow(["2026-11-30","2026-11-27","sh.600000","浦发银行","银行业新分类","test"])
+            snapshots=load_industries([p])
+            d, row=asof_industry(snapshots,"sh.600000","2026-11-15")
+            self.assertEqual(d,"2026-10-30")
+            self.assertEqual(row["industry"],"银行业")
+
+if __name__=="__main__": unittest.main()
