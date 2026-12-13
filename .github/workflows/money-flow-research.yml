@@ -1,0 +1,163 @@
+name: Money Flow Accumulation Research
+
+on:
+  push:
+    branches: ["research/**"]
+    paths:
+      - "scripts/research_rigorous_wave.py"
+      - ".github/workflows/money-flow-research.yml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed run containing baostock-full-dataset"
+        required: false
+        default: "48123450347"
+      industry_run_id:
+        description: "Completed run containing baostock-industry-history"
+        required: false
+        default: "48382524277"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: rigorous-wave-validation
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure runner swap space
+        run: |
+          set -euo pipefail
+          free -h
+          if [ -f /mnt/swapfile_extra ]; then sudo swapoff /mnt/swapfile_extra || true; sudo rm -f /mnt/swapfile_extra; fi
+          sudo fallocate -l 8G /mnt/swapfile_extra || sudo dd if=/dev/zero of=/mnt/swapfile_extra bs=1M count=8192
+          sudo chmod 600 /mnt/swapfile_extra
+          sudo mkswap /mnt/swapfile_extra
+          sudo swapon /mnt/swapfile_extra
+          free -h
+
+      - name: Set up Python and DuckDB
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install DuckDB
+        run: python -m pip install --disable-pip-version-check --no-cache-dir duckdb==1.4.3
+
+      - name: Compile and run synthetic execution tests
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/research_rigorous_wave.py
+          python scripts/research_rigorous_wave.py --run-self-tests
+
+      - name: Download historical market data
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.source_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+
+      - name: Download point-in-time industry data
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: ${{ inputs.industry_run_id || '48382524277' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-industry
+
+      - name: Verify reusable data artifacts
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          test -s /tmp/baostock-data/securities.csv
+          find /tmp/baostock-industry -name '*.csv.gz' | grep -q .
+          gzip -t /tmp/baostock-data/daily_all.csv.gz
+          gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
+
+      - name: Screen and validate pre-registered EXP-MFLOW-001
+        env:
+          RESEARCH_SOURCE_RUN_ID: ${{ inputs.source_run_id || '48123450347' }}
+          RESEARCH_INDUSTRY_RUN_ID: ${{ inputs.industry_run_id || '48382524277' }}
+        run: |
+          set -euo pipefail
+          python scripts/research_rigorous_wave.py \
+            --daily /tmp/baostock-data/daily_all.csv.gz \
+            --factors /tmp/baostock-data/adjust_factors_all.csv.gz \
+            --securities /tmp/baostock-data/securities.csv \
+            --industry-glob '/tmp/baostock-industry/**/*.csv.gz' \
+            --cache-dir /tmp/baostock-parquet \
+            --strategy-ids MFLOW_ACCUM_V1,MFLOW_ACCUM_F15,MFLOW_ACCUM_H20 \
+            --output data/research/EXP-MFLOW-001.json
+
+      - name: Verify audit, experiment IDs, and gate outcomes
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("data/research/EXP-MFLOW-001.json")
+          r = json.loads(p.read_text(encoding="utf-8"))
+          assert r["synthetic_audit_tests"]["all_passed"] is True
+          cov, audit = r["dataset_coverage"], r["data_quality_audit"]
+          assert cov["securities_csv_present"] is True and cov["total_securities"] >= 5000
+          assert audit["classification_reconciled"] is True
+          assert audit["classification_total"] == audit["raw_daily_rows"]
+          assert audit["feature_rows"] == audit["valid_bars_kept"] == cov["total_daily_rows"]
+          expected = {
+              "MFLOW_ACCUM_V1": ("EXP-MFLOW-001", 0.20, 25),
+              "MFLOW_ACCUM_F15": ("EXP-MFLOW-001-F15", 0.15, 25),
+              "MFLOW_ACCUM_H20": ("EXP-MFLOW-001-H20", 0.20, 20),
+          }
+          assert set(r["strategies"]) == set(expected)
+          for sid, (experiment_id, flow_min, hold) in expected.items():
+              result = r["strategies"][sid]
+              assert result["experiment_id"] == experiment_id
+              assert result["workflow_run_id"] != result["experiment_id"]
+              assert result["parameters"]["money_flow_min"] == flow_min
+              assert result["parameters"]["hold_sessions"] == hold
+              assert result["status"] in {"PASSED", "REJECTED"}
+              assert result["signal_screen"]["classification"] == "event_screen_only_not_portfolio_validation"
+              if result["status"] == "PASSED":
+                  assert not result["failed_gates"]
+          passing = any(s["status"] == "PASSED" for s in r["strategies"].values())
+          assert r["any_strategy_passed"] is passing
+          assert p.with_suffix(".md").is_file()
+          print("Verified EXP-MFLOW-001 report; passing strategies:", passing)
+          PY
+
+      - name: Upload compact research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: EXP-MFLOW-001-${{ github.run_id }}
+          path: |
+            data/research/EXP-MFLOW-001.json
+            data/research/EXP-MFLOW-001.md
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publish compact research report
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/research/EXP-MFLOW-001.json data/research/EXP-MFLOW-001.md
+          if git diff --cached --quiet; then
+            echo "No report changes to publish."
+            exit 0
+          fi
+          git commit -m "Publish EXP-MFLOW-001 accumulation research"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:${GITHUB_REF_NAME}; then
+              exit 0
+            fi
+            git pull --rebase origin ${GITHUB_REF_NAME}
+          done
+          exit 1

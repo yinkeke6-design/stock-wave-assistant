@@ -52,7 +52,7 @@ GATES = {
 class StrategySpec:
     name: str
     description: str
-    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust
+    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust | money_flow
     board_filter: str         # "mainboard" (sh.60/sz.00) | "all"
     max_positions: int
     budget_divisor: int
@@ -78,6 +78,8 @@ class StrategySpec:
     thrust_chg_min: float = 0.18
     thrust_washout_max: float = 0.25
     thrust_lookback: int = 10
+    money_flow_min: float = 0.20
+    money_flow_delta_min: float = 0.10
     experiment_id: str = ""
 
 
@@ -365,6 +367,81 @@ STRATEGIES: Dict[str, StrategySpec] = {
         thrust_washout_max=0.25,
         thrust_lookback=10,
         experiment_id="EXP-BTH-001-H25",
+    ),
+    "MFLOW_ACCUM_V1": StrategySpec(
+        name="MFLOW_ACCUM_V1 · 成交额加权收盘位置持续性",
+        description=(
+            "预注册实验 EXP-MFLOW-001：以20日成交额加权的收盘区间位置衡量买方承接代理，"
+            "要求代理值至少0.20且5日改善至少0.10；仅在个股收盘高于MA20、MA20高于MA60，"
+            "市场MA60广度不低于25%时买入。次日开盘入场，单笔风险预算0.4%、总敞口70%、"
+            "固定10%止损、持仓最高收盘回撤12%、市场广度低于20%或25日到期时退出；不对单票摊平。"
+            "成交额加权位置只是日线资金流代理，不能视为真实机构资金数据。"
+        ),
+        mode="money_flow",
+        board_filter="mainboard",
+        max_positions=10,
+        budget_divisor=12,
+        max_daily_entries=3,
+        hold_sessions=25,
+        stop_loss_pct=-0.10,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        trailing_stop_pct=0.12,
+        money_flow_min=0.20,
+        money_flow_delta_min=0.10,
+        experiment_id="EXP-MFLOW-001",
+    ),
+    "MFLOW_ACCUM_F15": StrategySpec(
+        name="MFLOW_ACCUM_F15 · 成交额加权流量阈值邻域",
+        description="EXP-MFLOW-001 预注册邻域：仅将20日加权收盘位置门槛从0.20降至0.15。",
+        mode="money_flow",
+        board_filter="mainboard",
+        max_positions=10,
+        budget_divisor=12,
+        max_daily_entries=3,
+        hold_sessions=25,
+        stop_loss_pct=-0.10,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        trailing_stop_pct=0.12,
+        money_flow_min=0.15,
+        money_flow_delta_min=0.10,
+        experiment_id="EXP-MFLOW-001-F15",
+    ),
+    "MFLOW_ACCUM_H20": StrategySpec(
+        name="MFLOW_ACCUM_H20 · 持有期邻域",
+        description="EXP-MFLOW-001 预注册邻域：仅将最长持有期从25个交易日缩短至20个交易日。",
+        mode="money_flow",
+        board_filter="mainboard",
+        max_positions=10,
+        budget_divisor=12,
+        max_daily_entries=3,
+        hold_sessions=20,
+        stop_loss_pct=-0.10,
+        std20_max=0.08,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.0,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        trailing_stop_pct=0.12,
+        money_flow_min=0.20,
+        money_flow_delta_min=0.10,
+        experiment_id="EXP-MFLOW-001-H20",
     ),
 }
 
@@ -656,6 +733,11 @@ def prepare_duckdb_features(
               AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) AS ma60,
               STDDEV_POP(ret1) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS std20,
               AVG(activity) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING) AS avg_amt20,
+              SUM(activity * CASE WHEN h > l THEN (2.0 * c - h - l) / (h - l) ELSE 0.0 END)
+                OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW)
+                / NULLIF(SUM(activity) OVER(
+                  PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW
+                ), 0.0) AS money_flow20,
               MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS high10,
               MIN(l) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS low10,
               MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) AS high40,
@@ -668,7 +750,9 @@ def prepare_duckdb_features(
               LAG(l, 1) OVER(PARTITION BY code, seg_id ORDER BY d) AS prev_low1
             FROM seg
           )
-          SELECT *, LAG(ma60, 20) OVER(PARTITION BY code, seg_id ORDER BY d) AS ma60_20ago
+          SELECT *,
+            LAG(ma60, 20) OVER(PARTITION BY code, seg_id ORDER BY d) AS ma60_20ago,
+            LAG(money_flow20, 5) OVER(PARTITION BY code, seg_id ORDER BY d) AS money_flow20_5ago
           FROM seg_rolling
         """)
         shard_path = (feat_shard_dir / f"feat_bucket_{bucket_id:02d}.parquet").as_posix().replace("'", "''")
@@ -1251,7 +1335,7 @@ def run_simulation(
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "catastrophe_stop_loss"
                     counters["stop_loss_triggers"] += 1
-                elif spec.mode == "breadth_thrust" and risk_off_dates and day in risk_off_dates:
+                elif spec.mode in {"breadth_thrust", "money_flow"} and risk_off_dates and day in risk_off_dates:
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "market_breadth_failure"
                     counters["market_breadth_exit_triggers"] += 1
@@ -1532,6 +1616,28 @@ def simulate_portfolio(
             AND ir.ind_ex5 > 0
             AND ir.ind_b5 >= {spec.ind_breadth5_min}
         """
+    elif spec.mode == "money_flow":
+        sig_sql = f"""
+          SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
+            (f.money_flow20 * 5.0 + (f.money_flow20 - f.money_flow20_5ago) * 2.0) AS rank_score,
+            'MONEY_FLOW_ACCUMULATION' AS engine_tag,
+            b.b60,
+            f.avg_amt20,
+            f.std20,
+            0.70 AS regime_gross_cap
+          FROM feat f
+          JOIN breadth b USING(d)
+          WHERE f.seg_rn >= 60 AND f.ts = '1'
+            AND COALESCE(f.st, '0') NOT IN ('1', 'true', 'True')
+            {board_sql}
+            AND f.avg_amt20 >= {spec.min_avg_amt20} AND f.raw_c >= 2.0
+            AND f.std20 > 1e-6 AND f.std20 < {spec.std20_max}
+            AND f.is_limit_up_lock = 0 AND f.is_discontinuity = 0
+            AND f.money_flow20 >= {spec.money_flow_min}
+            AND (f.money_flow20 - f.money_flow20_5ago) >= {spec.money_flow_delta_min}
+            AND f.c > f.ma20 AND f.ma20 > f.ma60
+            AND b.b60 >= 0.25
+        """
     else:
         sig_sql = f"""
           SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
@@ -1589,13 +1695,18 @@ def simulate_portfolio(
 
     signal_screen = (
         compute_signal_screen(cal, signals_by_day, bars, spec.max_entry_gap_pct)
-        if spec.mode == "breadth_thrust" else None
+        if spec.mode in {"breadth_thrust", "money_flow"} else None
     )
     risk_off_dates = None
     if spec.mode == "breadth_thrust":
         risk_off_dates = {
             r[0].isoformat()
             for r in con.execute("SELECT d FROM breadth WHERE b20 < 0.20").fetchall()
+        }
+    elif spec.mode == "money_flow":
+        risk_off_dates = {
+            r[0].isoformat()
+            for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
         }
 
     res = run_simulation(
@@ -2104,6 +2215,7 @@ def main():
             "D_LONG_BASE_BREADTH45",
             "D_LONG_BASE_H25",
             "BTH_PIT_THRUST_V1",
+            "MFLOW_ACCUM_V1",
         )
         res = simulate_portfolio(con, sid, spec, sec_meta, with_sensitivity=with_sens)
         run_id = os.environ.get("GITHUB_RUN_ID", "local")
