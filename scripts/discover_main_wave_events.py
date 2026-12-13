@@ -96,7 +96,13 @@ def run(daily, factors, output, cooldown=120):
         max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 60 FOLLOWING) fmax60,
         max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 120 FOLLOWING) fmax120,
         max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 180 FOLLOWING) fmax180,
+        max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 60 FOLLOWING) fmax60,
+        max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 120 FOLLOWING) fmax120,
+        max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 180 FOLLOWING) fmax180,
         max(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 250 FOLLOWING) fmax250,
+        count(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 60 FOLLOWING) future_n60,
+        count(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 120 FOLLOWING) future_n120,
+        count(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 180 FOLLOWING) future_n180,
         count(c) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 1 FOLLOWING AND 250 FOLLOWING) future_n250
       FROM indexed
     """)
@@ -109,19 +115,18 @@ def run(daily, factors, output, cooldown=120):
         vol20/NULLIF(vol60,0) vol_ratio_20_60,
         (prior_hi120-c)/NULLIF(c,0)*100 distance_to_120d_high_pct
       FROM feature
-      WHERE rn>120 AND future_n250=250
+      WHERE rn>120 AND future_n60=60
         AND coalesce(st,'') NOT IN ('1','TRUE','T','Y','YES')
         AND ((c>prior_hi120) OR (c>prior_hi60 AND ma20>ma60 AND amt5>=amt20*1.2))
-        AND greatest(fmax60/c-1, fmax120/c-1, fmax180/c-1, fmax250/c-1)>=0.50
     """)
     rows = con.execute("""
       SELECT code, CAST(d AS VARCHAR) signal_date, rn, c signal_close,
         base_width_pct, amount_ratio_5_20, vol_ratio_20_60,
         distance_to_120d_high_pct, turn,
-        (fmax60/c-1)*100 future_return_60d,
-        (fmax120/c-1)*100 future_return_120d,
-        (fmax180/c-1)*100 future_return_180d,
-        (fmax250/c-1)*100 future_return_250d
+        CASE WHEN future_n60=60 THEN (fmax60/c-1)*100 END future_return_60d,
+        CASE WHEN future_n120=120 THEN (fmax120/c-1)*100 END future_return_120d,
+        CASE WHEN future_n180=180 THEN (fmax180/c-1)*100 END future_return_180d,
+        CASE WHEN future_n250=250 THEN (fmax250/c-1)*100 END future_return_250d
       FROM candidates
       ORDER BY code, rn
     """).fetchall()
@@ -136,11 +141,11 @@ def run(daily, factors, output, cooldown=120):
       "dataset": {"daily_file": Path(daily).name, "factor_file": Path(factors).name},
       "definition": {
         "candidate": "close breaks prior 120-session high OR breaks prior 60-session high with MA20>MA60 and 5-session average amount >=1.2x 20-session average",
-        "labels": "maximum future adjusted close return over 60/120/180/250 eligible stock sessions",
+        "labels": "maximum future adjusted close return over each complete 60/120/180/250 eligible-session horizon; incomplete longer horizons are null",
         "predictors": "strictly through candidate-date close; future bars are labels only",
         "deduplication": f"earliest event per security with {cooldown}-eligible-session cooldown",
         "universe": "all tradestatus=1 rows retained for continuous history and forward labels; non-ST is enforced only on candidate signal dates; BaoStock universe limitations remain",
-        "warning": "ST rows after a candidate remain in its forward path; only candidate-date ST rows are excluded. A high future maximum is a discovery label, not a tradable return; execution, drawdown path, matching controls and point-in-time news/fundamentals are not yet included."
+        "warning": "All technical candidates with a complete 60-session forward window are retained regardless of later performance; longer incomplete horizons are null. ST rows after a candidate remain in its forward path; only candidate-date ST rows are excluded. A high future maximum is a discovery label, not a tradable return; execution, drawdown path, matching controls and point-in-time news/fundamentals are not yet included."
       },
       "summary": summarize(events),
       "events": events
