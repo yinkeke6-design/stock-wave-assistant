@@ -1,11 +1,6 @@
 name: Rigorous Wave Strategy Validation
 
 on:
-  push:
-    branches: [main, "research/**"]
-    paths:
-      - "scripts/research_rigorous_wave.py"
-      - ".github/workflows/rigorous-wave-validation.yml"
   workflow_dispatch:
     inputs:
       source_run_id:

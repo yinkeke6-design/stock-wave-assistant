@@ -28,6 +28,7 @@ import datetime as dt
 import json
 import math
 import os
+import statistics
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -51,7 +52,7 @@ GATES = {
 class StrategySpec:
     name: str
     description: str
-    mode: str                 # "dual" | "z10_only" | "long_base" | "h1_control" | "pit_sector_vol_risk"
+    mode: str                 # dual | z10_only | long_base | h1_control | pit_sector_vol_risk | breadth_thrust
     board_filter: str         # "mainboard" (sh.60/sz.00) | "all"
     max_positions: int
     budget_divisor: int
@@ -72,6 +73,12 @@ class StrategySpec:
     ind_top_n: int = 5
     vol_contraction_max: float = 0.65
     min_base_breadth: float = 0.40
+    trailing_stop_pct: float = 0.0
+    thrust_b20_min: float = 0.45
+    thrust_chg_min: float = 0.18
+    thrust_washout_max: float = 0.25
+    thrust_lookback: int = 10
+    experiment_id: str = ""
 
 
 
@@ -268,6 +275,96 @@ STRATEGIES: Dict[str, StrategySpec] = {
         ind_breadth5_min=0.55,
         ind_top_n=5,
         vol_contraction_max=0.60,
+    ),
+    "BTH_PIT_THRUST_V1": StrategySpec(
+        name="BTH_PIT_THRUST_V1 · 恐慌后广度推升与点时行业领涨",
+        description=(
+            "预注册实验 EXP-BTH-001：市场20日均线广度在此前10日触及25%以下后，"
+            "5日广度变化首次达到18个百分点且当前广度不低于45%；仅买点时行业20日超额排名前5、"
+            "行业5日上涨宽度不低于55%、个股站上20/60日均线且20日收益为正的主板流动股。"
+            "信号次日开盘入场，单笔风险预算0.4%、总敞口上限60%；广度跌破20%、固定8%止损、"
+            "距持仓期最高收盘回撤12%或30日到期时退出；不对单票摊平加仓。"
+        ),
+        mode="breadth_thrust",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=10,
+        max_daily_entries=2,
+        hold_sessions=30,
+        stop_loss_pct=-0.08,
+        std20_max=0.06,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.18,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        ind_excess20_min=0.0,
+        ind_breadth5_min=0.55,
+        ind_top_n=5,
+        trailing_stop_pct=0.12,
+        thrust_b20_min=0.45,
+        thrust_chg_min=0.18,
+        thrust_washout_max=0.25,
+        thrust_lookback=10,
+        experiment_id="EXP-BTH-001",
+    ),
+    "BTH_PIT_THRUST_D15": StrategySpec(
+        name="BTH_PIT_THRUST_D15 · 广度阈值邻域",
+        description="EXP-BTH-001 预注册邻域：仅将5日广度推升阈值从18个百分点降至15个百分点。",
+        mode="breadth_thrust",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=10,
+        max_daily_entries=2,
+        hold_sessions=30,
+        stop_loss_pct=-0.08,
+        std20_max=0.06,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.15,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        ind_excess20_min=0.0,
+        ind_breadth5_min=0.55,
+        ind_top_n=5,
+        trailing_stop_pct=0.12,
+        thrust_b20_min=0.45,
+        thrust_chg_min=0.15,
+        thrust_washout_max=0.25,
+        thrust_lookback=10,
+        experiment_id="EXP-BTH-001-D15",
+    ),
+    "BTH_PIT_THRUST_H25": StrategySpec(
+        name="BTH_PIT_THRUST_H25 · 持有期邻域",
+        description="EXP-BTH-001 预注册邻域：仅将最长持有期从30个交易日缩短至25个交易日。",
+        mode="breadth_thrust",
+        board_filter="mainboard",
+        max_positions=8,
+        budget_divisor=10,
+        max_daily_entries=2,
+        hold_sessions=25,
+        stop_loss_pct=-0.08,
+        std20_max=0.06,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.45,
+        b20_chg_min=0.18,
+        min_avg_amt20=5e7,
+        max_entry_gap_pct=0.03,
+        risk_budget_per_trade=0.004,
+        ind_excess20_min=0.0,
+        ind_breadth5_min=0.55,
+        ind_top_n=5,
+        trailing_stop_pct=0.12,
+        thrust_b20_min=0.45,
+        thrust_chg_min=0.18,
+        thrust_washout_max=0.25,
+        thrust_lookback=10,
+        experiment_id="EXP-BTH-001-H25",
     ),
 }
 
@@ -933,6 +1030,7 @@ def run_simulation(
     assumed_aum_rmb: Optional[float] = None,
     max_participation_rate: float = 0.05,
     delist_recovery: float = 1.0,
+    risk_off_dates: Optional[set] = None,
 ) -> dict:
     dataset_end = cal[-1] if cal else ""
     cash = 1.0
@@ -949,6 +1047,8 @@ def run_simulation(
         "skipped_entries_participation": 0,
         "delisted_forced_exits": 0,
         "stop_loss_triggers": 0,
+        "trailing_stop_triggers": 0,
+        "market_breadth_exit_triggers": 0,
         "discontinuity_forced_exits": 0,
         "open_positions_at_dataset_end": 0,
         "t1_violations": 0,
@@ -1094,6 +1194,7 @@ def run_simulation(
                     "cost_cash": alloc,
                     "shares": alloc / buy_px,
                     "last_price": b["c"],
+                    "peak_close": b["c"],
                     "min_low": b.get("l", b["c"]),
                     "sessions": 0,
                     "seg_id": b["seg_id"],
@@ -1134,6 +1235,7 @@ def run_simulation(
 
             if b:
                 pos["last_price"] = b["c"]
+                pos["peak_close"] = max(pos.get("peak_close", b["c"]), b["c"])
                 low_mark = b.get("l", b["c"])
                 if low_mark < pos["min_low"]:
                     pos["min_low"] = low_mark
@@ -1149,6 +1251,17 @@ def run_simulation(
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "catastrophe_stop_loss"
                     counters["stop_loss_triggers"] += 1
+                elif spec.mode == "breadth_thrust" and risk_off_dates and day in risk_off_dates:
+                    pos["pending_exit"] = True
+                    pos["exit_reason"] = "market_breadth_failure"
+                    counters["market_breadth_exit_triggers"] += 1
+                elif (
+                    spec.trailing_stop_pct > 0
+                    and b["c"] <= pos.get("peak_close", b["c"]) * (1.0 - spec.trailing_stop_pct)
+                ):
+                    pos["pending_exit"] = True
+                    pos["exit_reason"] = "trailing_close_drawdown"
+                    counters["trailing_stop_triggers"] += 1
                 elif pos["sessions"] >= spec.hold_sessions:
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "wave_time_exit"
@@ -1189,6 +1302,89 @@ def run_simulation(
         ) if delist_trades else 0.0,
     }
     return res
+
+
+def compute_signal_screen(
+    cal: List[str],
+    signals_by_day: Dict[str, List[Tuple]],
+    bars: Dict[Tuple[str, str], dict],
+    max_entry_gap_pct: float,
+) -> dict:
+    """Cheap event-level screen before portfolio simulation; not a strategy pass."""
+    cal_index = {day: i for i, day in enumerate(cal)}
+    by_period: Dict[str, dict] = {}
+    eligible = 0
+    skipped_entry = 0
+    boundary_excluded = {h: 0 for h in (5, 10, 20)}
+    returns = {
+        p: {h: [] for h in (5, 10, 20)}
+        for p in ("train_1990_2020", "validation_2021_2023", "out_of_sample_2024_plus")
+    }
+
+    for signal_day, day_signals in signals_by_day.items():
+        signal_idx = cal_index.get(signal_day)
+        if signal_idx is None or signal_idx + 1 >= len(cal):
+            skipped_entry += len(day_signals)
+            continue
+        entry_day = cal[signal_idx + 1]
+        for item in day_signals:
+            code, signal_close = item[1], item[2]
+            entry = bars.get((entry_day, code))
+            if (
+                not entry
+                or entry["ts"] != "1"
+                or entry["up_lock"] == 1
+                or entry["disc"] == 1
+                or (signal_close > 0 and entry["o"] / signal_close - 1.0 > max_entry_gap_pct)
+            ):
+                skipped_entry += 1
+                continue
+            eligible += 1
+            signal_period = period_of(signal_day)
+            for horizon in (5, 10, 20):
+                exit_idx = signal_idx + horizon
+                if exit_idx >= len(cal):
+                    continue
+                exit_day = cal[exit_idx]
+                if period_of(exit_day) != signal_period:
+                    boundary_excluded[horizon] += 1
+                    continue
+                exit_bar = bars.get((exit_day, code))
+                if not exit_bar or exit_bar["ts"] != "1" or exit_bar["dn_lock"] == 1:
+                    continue
+                net_return = (
+                    exit_bar["c"] * (1.0 - GATES["sell_cost"])
+                    / (entry["o"] * (1.0 + GATES["buy_cost"]))
+                    - 1.0
+                )
+                returns[signal_period][horizon].append(net_return)
+
+    for period, horizons in returns.items():
+        by_period[period] = {}
+        for horizon, values in horizons.items():
+            wins = sum(r for r in values if r > 0)
+            losses = abs(sum(r for r in values if r < 0))
+            by_period[period][f"{horizon}_session"] = {
+                "count": len(values),
+                "win_rate_pct": round(sum(r > 0 for r in values) / len(values) * 100, 2) if values else None,
+                "mean_net_return_pct": round(statistics.mean(values) * 100, 3) if values else None,
+                "median_net_return_pct": round(statistics.median(values) * 100, 3) if values else None,
+                "profit_factor": round(wins / losses, 3) if losses else (999.0 if wins else None),
+            }
+
+    return {
+        "classification": "event_screen_only_not_portfolio_validation",
+        "unique_signal_dates": len(signals_by_day),
+        "candidate_signals": sum(map(len, signals_by_day.values())),
+        "eligible_next_open_entries": eligible,
+        "skipped_next_open_entries": skipped_entry,
+        "split_boundary_outcomes_excluded": boundary_excluded,
+        "forward_outcomes": by_period,
+        "limitations": (
+            "Fixed-horizon event screen uses next-session open and horizon close with baseline costs; "
+            "it does not model portfolio overlap, delayed exits, capacity, or stop execution."
+        ),
+    }
 
 
 def simulate_portfolio(
@@ -1300,6 +1496,42 @@ def simulate_portfolio(
               OR (b.b60 >= {spec.regime_risk_off_b60} AND b.b20_chg > {spec.b20_chg_min})
             )
         """
+    elif spec.mode == "breadth_thrust":
+        sig_sql = f"""
+          WITH market AS (
+            SELECT d, b60, b20, b20_chg,
+              LAG(b20_chg) OVER(ORDER BY d) AS prev_b20_chg,
+              MIN(b20) OVER(
+                ORDER BY d ROWS BETWEEN {spec.thrust_lookback} PRECEDING AND 1 PRECEDING
+              ) AS prior_washout_min
+            FROM breadth
+          )
+          SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
+            (ir.ind_ex20 * 10.0 + ir.ind_ex5 * 5.0 + ir.ind_b5 + f.ret20 * 0.25) AS rank_score,
+            'BREADTH_THRUST_PIT_LEADER' AS engine_tag,
+            m.b60,
+            f.avg_amt20,
+            f.std20,
+            0.60 AS regime_gross_cap
+          FROM feat f
+          JOIN market m ON f.d = m.d
+          JOIN industry_pit_rank ir ON f.d = ir.d AND f.code = ir.code
+          WHERE f.seg_rn >= 60 AND f.ts = '1'
+            AND COALESCE(f.st, '0') NOT IN ('1', 'true', 'True')
+            {board_sql}
+            AND f.avg_amt20 >= {spec.min_avg_amt20} AND f.raw_c >= 2.0
+            AND f.std20 > 1e-6 AND f.std20 < {spec.std20_max}
+            AND f.is_limit_up_lock = 0 AND f.is_discontinuity = 0
+            AND f.c > f.ma20 AND f.ma20 > f.ma60 AND f.ret20 > 0
+            AND m.b20 >= {spec.thrust_b20_min}
+            AND m.b20_chg >= {spec.thrust_chg_min}
+            AND m.prior_washout_min <= {spec.thrust_washout_max}
+            AND (m.prev_b20_chg IS NULL OR m.prev_b20_chg < {spec.thrust_chg_min})
+            AND ir.ind_rank <= {spec.ind_top_n}
+            AND ir.ind_ex20 >= {spec.ind_excess20_min}
+            AND ir.ind_ex5 > 0
+            AND ir.ind_b5 >= {spec.ind_breadth5_min}
+        """
     else:
         sig_sql = f"""
           SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
@@ -1329,19 +1561,18 @@ def simulate_portfolio(
         )
         relevant_codes.add(code)
 
-    if not relevant_codes:
-        return evaluate_gates(spec, [], [], [], {})
-
     for sd in signals_by_day:
         signals_by_day[sd].sort(reverse=True)
 
-    code_list = ",".join("'" + c.replace("'", "''") + "'" for c in sorted(relevant_codes))
-    bar_rows = con.execute(f"""
-      SELECT CAST(d AS VARCHAR), code, o, l, c, is_limit_up_lock, is_limit_down_lock,
-             ts, is_discontinuity, seg_id, scale_seg_id
-      FROM feat
-      WHERE code IN ({code_list})
-    """).fetchall()
+    bar_rows = []
+    if relevant_codes:
+        code_list = ",".join("'" + c.replace("'", "''") + "'" for c in sorted(relevant_codes))
+        bar_rows = con.execute(f"""
+          SELECT CAST(d AS VARCHAR), code, o, l, c, is_limit_up_lock, is_limit_down_lock,
+                 ts, is_discontinuity, seg_id, scale_seg_id
+          FROM feat
+          WHERE code IN ({code_list})
+        """).fetchall()
 
     bars: Dict[Tuple[str, str], dict] = {}
     last_bar_by_code: Dict[str, str] = {}
@@ -1356,16 +1587,31 @@ def simulate_portfolio(
         if d_str > last_bar_by_code.get(c_str, ""):
             last_bar_by_code[c_str] = d_str
 
+    signal_screen = (
+        compute_signal_screen(cal, signals_by_day, bars, spec.max_entry_gap_pct)
+        if spec.mode == "breadth_thrust" else None
+    )
+    risk_off_dates = None
+    if spec.mode == "breadth_thrust":
+        risk_off_dates = {
+            r[0].isoformat()
+            for r in con.execute("SELECT d FROM breadth WHERE b20 < 0.20").fetchall()
+        }
+
     res = run_simulation(
         cal, signals_by_day, bars, last_bar_by_code, sec_meta,
         spec, GATES["buy_cost"], GATES["sell_cost"],
+        risk_off_dates=risk_off_dates,
     )
+    if signal_screen is not None:
+        res["signal_screen"] = signal_screen
 
     if with_sensitivity:
         cost_stress = {}
         for label, bc, sc in [("80bps", 0.00325, 0.00475), ("100bps", 0.00425, 0.00575)]:
             sr = run_simulation(
-                cal, signals_by_day, bars, last_bar_by_code, sec_meta, spec, bc, sc
+                cal, signals_by_day, bars, last_bar_by_code, sec_meta, spec, bc, sc,
+                risk_off_dates=risk_off_dates,
             )
             cost_stress[label] = {
                 "status": sr["status"],
@@ -1385,6 +1631,7 @@ def simulate_portfolio(
                 cal, signals_by_day, bars, last_bar_by_code, sec_meta,
                 spec, GATES["buy_cost"], GATES["sell_cost"],
                 assumed_aum_rmb=aum, max_participation_rate=0.05,
+                risk_off_dates=risk_off_dates,
             )
             aum_stress[label] = {
                 "status": ar["status"],
@@ -1400,6 +1647,7 @@ def simulate_portfolio(
             dr = run_simulation(
                 cal, signals_by_day, bars, last_bar_by_code, sec_meta,
                 spec, GATES["buy_cost"], GATES["sell_cost"], delist_recovery=rec,
+                risk_off_dates=risk_off_dates,
             )
             delist_stress[label] = {
                 "status": dr["status"],
@@ -1423,7 +1671,7 @@ def simulate_portfolio(
 
 def run_synthetic_audit_tests() -> dict:
     """
-    纯标准库合成测试: 不依赖外部数据，专门覆盖 8 类高频真实失真风险：
+    纯标准库合成测试: 不依赖外部数据，    专门覆盖 9 类高频真实失真风险：
     1) 除权送股因子 (ASOF后复权持仓无虚增/无断层)
     2) 停牌+复牌+35%涨幅 (无未来信息, 不锁死槽位)
     3) 连续一字跌停(含ST -5%一字跌停)无法卖出顺延
@@ -1432,6 +1680,7 @@ def run_synthetic_audit_tests() -> dict:
     6) 现金不足与 18/24 预算上限约束 (绝不透支现金或超槽位)
     7) 连续停牌跨持仓到期日后于复牌日真实退出
     8) 止损大幅低开跳空按真实开盘价成交 + 复权尺度断层无死锁平仓
+    9) 持仓最高收盘回撤退出于次日开盘执行且遵守 T+1
     """
     base_spec = StrategySpec(
         name="TEST", description="TEST", mode="dual", board_filter="mainboard",
@@ -1545,7 +1794,42 @@ def run_synthetic_audit_tests() -> dict:
     assert r7["total_trades"] == 1, f"Risk budget sim failed: {r7}"
     results.append({"case": "volatility_parity_risk_budget_and_regime_cap", "passed": True, "final_equity": r7["final_equity"]})
 
-    # Case 8: trades spanning split boundaries must not contribute to any period PF.
+    # Case 8: trailing close drawdown exits at the next open, respecting T+1.
+    trail_spec = StrategySpec(**{
+        **base_spec.__dict__,
+        "mode": "breadth_thrust",
+        "max_positions": 1,
+        "budget_divisor": 1,
+        "hold_sessions": 10,
+        "stop_loss_pct": -0.50,
+        "trailing_stop_pct": 0.10,
+    })
+    cal8 = ["2024-06-10", "2024-06-11", "2024-06-12", "2024-06-13"]
+    bars8 = {
+        ("2024-06-11", "sh.600021"): {"o": 10.0, "l": 9.8, "c": 12.0, "up_lock": 0, "dn_lock": 0, "ts": "1", "disc": 0, "seg_id": 0, "scale_seg_id": 0},
+        ("2024-06-12", "sh.600021"): {"o": 11.0, "l": 10.5, "c": 10.7, "up_lock": 0, "dn_lock": 0, "ts": "1", "disc": 0, "seg_id": 0, "scale_seg_id": 0},
+        ("2024-06-13", "sh.600021"): {"o": 10.5, "l": 10.4, "c": 10.6, "up_lock": 0, "dn_lock": 0, "ts": "1", "disc": 0, "seg_id": 0, "scale_seg_id": 0},
+    }
+    sigs8 = {"2024-06-10": [(2.0, "sh.600021", 10.0, "BTH", 0.5, 1e8)]}
+    r8 = run_simulation(cal8, sigs8, bars8, {"sh.600021": "2024-06-13"}, {}, trail_spec, 0.00175, 0.00325)
+    assert r8["total_trades"] == 1
+    assert r8["audit_telemetry"]["t1_violations"] == 0
+    assert r8["audit_telemetry"]["trailing_stop_triggers"] == 1
+    results.append({"case": "trailing_exit_next_open_and_T1", "passed": True})
+
+    risk_off_spec = StrategySpec(**{
+        **trail_spec.__dict__,
+        "trailing_stop_pct": 0.0,
+    })
+    r9 = run_simulation(
+        cal8, sigs8, bars8, {"sh.600021": "2024-06-13"}, {}, risk_off_spec,
+        0.00175, 0.00325, risk_off_dates={"2024-06-12"},
+    )
+    assert r9["audit_telemetry"]["market_breadth_exit_triggers"] == 1
+    assert r9["audit_telemetry"]["t1_violations"] == 0
+    results.append({"case": "market_breadth_failure_exit_next_open", "passed": True})
+
+    # Case 10: trades spanning split boundaries must not contribute to any period PF.
     split_trades = [
         {"entry_date": "2020-12-01", "exit_date": "2020-12-02", "signal_date": "2020-11-30", "net_return": 0.05},
         {"entry_date": "2020-12-31", "exit_date": "2021-01-04", "signal_date": "2020-12-30", "net_return": 0.30},
@@ -1616,7 +1900,7 @@ def render_summary_markdown(report: dict) -> str:
     for sid, result in report["strategies"].items():
         periods = result.get("periods", {})
         lines.append(
-            f"| `{sid}` (`{result.get('experiment_id', '未编号')}`) | {result['status']} | "
+            f"| `{sid}` (`{result.get('experiment_id') or '未编号'}`) | {result['status']} | "
             f"{period_cell(periods.get(period_ids[0], {}))} | "
             f"{period_cell(periods.get(period_ids[1], {}))} | "
             f"{period_cell(periods.get(period_ids[2], {}))} | "
@@ -1624,6 +1908,41 @@ def render_summary_markdown(report: dict) -> str:
             f"{result.get('mtm_intraday_low_max_drawdown_pct', '—')}% | "
             f"{result.get('positive_years_count', '—')} |"
         )
+    screened = [
+        (sid, result)
+        for sid, result in report["strategies"].items()
+        if result.get("signal_screen")
+    ]
+    if screened:
+        lines.extend(["", "## 预注册实验的事件级轻筛", ""])
+        lines.append(
+            "以下固定持有期事件筛选仅用于决定是否值得进行组合回测；正式结论以含仓位、"
+            "止损、滑点、T+1、涨跌停及停牌处理的组合回测为准。"
+        )
+        for sid, result in screened:
+            screen = result["signal_screen"]
+            lines.extend([
+                "",
+                f"### `{sid}` / `{result.get('experiment_id') or '未编号'}`",
+                "",
+                f"- {screen['candidate_signals']:,} 个候选信号、{screen['unique_signal_dates']:,} 个信号日；"
+                f"次日开盘可执行筛选 {screen['eligible_next_open_entries']:,} 个，跳过 {screen['skipped_next_open_entries']:,} 个。",
+                "| 区间 | 持有5日PF / 样本 | 持有10日PF / 样本 | 持有20日PF / 样本 |",
+                "|---|---:|---:|---:|",
+            ])
+            for period, label in (
+                ("train_1990_2020", "训练"),
+                ("validation_2021_2023", "验证"),
+                ("out_of_sample_2024_plus", "样本外（已反复查看）"),
+            ):
+                horizons = screen["forward_outcomes"][period]
+                cells = [
+                    f"{horizons[f'{days}_session']['profit_factor']} / "
+                    f"{horizons[f'{days}_session']['count']}"
+                    for days in (5, 10, 20)
+                ]
+                lines.append(f"| {label} | " + " | ".join(cells) + " |")
+            lines.append(f"- 轻筛限制：{screen['limitations']}")
     lines.extend(["", "## 淘汰原因与年度分布", ""])
     for sid, result in report["strategies"].items():
         reasons = result.get("failed_gates", [])
@@ -1684,6 +2003,7 @@ def main():
     parser.add_argument("--output", default="")
     parser.add_argument("--cache-dir", default="/tmp/baostock-parquet")
     parser.add_argument("--run-self-tests", action="store_true")
+    parser.add_argument("--strategy-ids", default="", help="Comma-separated strategy IDs; defaults to all.")
     args = parser.parse_args()
 
     self_tests = run_synthetic_audit_tests()
@@ -1693,6 +2013,14 @@ def main():
 
     if not (args.daily and args.factors and args.output):
         raise SystemExit("Must provide --daily, --factors, --output (or --run-self-tests)")
+
+    selected_ids = (
+        [sid.strip() for sid in args.strategy_ids.split(",") if sid.strip()]
+        if args.strategy_ids else list(STRATEGIES)
+    )
+    unknown_ids = sorted(set(selected_ids) - set(STRATEGIES))
+    if unknown_ids:
+        raise SystemExit(f"Unknown strategy IDs: {', '.join(unknown_ids)}")
 
     sec_meta, sec_file_used = load_securities_meta(args.daily, args.securities or None)
     con, dq_report = prepare_duckdb_features(args.daily, args.factors, sec_meta, args.cache_dir, args.industry_glob)
@@ -1767,18 +2095,21 @@ def main():
         "any_strategy_passed": False,
     }
 
-    for sid, spec in STRATEGIES.items():
+    for sid in selected_ids:
+        spec = STRATEGIES[sid]
         with_sens = sid in (
             "MB_CALM_WAVE_V1",
             "PIT_SECTOR_REGIME_VOL_RISK_V1",
             "D_LONG_BASE_MAIN_WAVE",
             "D_LONG_BASE_BREADTH45",
             "D_LONG_BASE_H25",
+            "BTH_PIT_THRUST_V1",
         )
         res = simulate_portfolio(con, sid, spec, sec_meta, with_sensitivity=with_sens)
         run_id = os.environ.get("GITHUB_RUN_ID", "local")
         report["strategies"][sid] = {
-            "experiment_id": f"{run_id}-{sid}",
+            "experiment_id": spec.experiment_id or None,
+            "workflow_run_id": run_id,
             "strategy_version": sid,
             "parameters": asdict(spec),
             "name": spec.name,
