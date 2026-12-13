@@ -294,14 +294,16 @@ def prepare_duckdb_features(
         except Exception:
             pass
 
-    con = duckdb.connect(str(db_file))
-    con.execute("SET threads=1")
-    con.execute("SET preserve_insertion_order=false")
-    con.execute("SET memory_limit='4500MB'")
-    con.execute("SET max_temp_directory_size='25GB'")
-    spill_dir = Path("/tmp/duckdb-rigorous-spill")
-    spill_dir.mkdir(parents=True, exist_ok=True)
-    con.execute(f"SET temp_directory='{spill_dir.as_posix()}'")
+    def get_configured_con():
+        c = duckdb.connect(str(db_file))
+        c.execute("SET threads=1")
+        c.execute("SET preserve_insertion_order=false")
+        c.execute("SET memory_limit='6500MB'")
+        c.execute("SET max_temp_directory_size='25GB'")
+        spill_dir = Path("/tmp/duckdb-rigorous-spill")
+        spill_dir.mkdir(parents=True, exist_ok=True)
+        c.execute(f"SET temp_directory='{spill_dir.as_posix()}'")
+        return c
 
     feat_pq = Path(cache_dir) / "feat_v4.parquet" if cache_dir else None
     breadth_pq = Path(cache_dir) / "breadth_v4.parquet" if cache_dir else None
@@ -309,6 +311,7 @@ def prepare_duckdb_features(
     ind_pq = Path(cache_dir) / "industry_rank_v4.parquet" if cache_dir else None
 
     if feat_pq and breadth_pq and dq_json and feat_pq.exists() and breadth_pq.exists() and dq_json.exists():
+        con = get_configured_con()
         con.execute(f"CREATE VIEW feat AS SELECT * FROM read_parquet('{feat_pq.as_posix()}')")
         con.execute(f"CREATE VIEW breadth AS SELECT * FROM read_parquet('{breadth_pq.as_posix()}')")
         if ind_pq and ind_pq.exists():
@@ -319,6 +322,8 @@ def prepare_duckdb_features(
 
     d_esc = daily_path.replace(chr(92), "/").replace("'", "''")
     f_esc = factor_path.replace(chr(92), "/").replace("'", "''")
+
+    con = get_configured_con()
 
     con.execute(f"""
       CREATE VIEW raw_daily_all AS
@@ -367,38 +372,36 @@ def prepare_duckdb_features(
     """)
     factor_dedup_cnt = con.execute("SELECT COUNT(*) FROM factors").fetchone()[0]
 
-    # 隔离非法 OHLCV 以及确认退市日之后的僵尸K线
+    # 一步到位构建 bars_seg: ASOF后复权 + 隔离非法OHLCV与退市后僵尸K线 + 分段标记
     con.execute("""
-      CREATE TABLE bars AS
+      CREATE TABLE bars_seg AS
       WITH dedup AS (
         SELECT * FROM raw_daily_all
         WHERE d IS NOT NULL AND code IS NOT NULL AND code <> ''
         QUALIFY ROW_NUMBER() OVER(PARTITION BY d, code ORDER BY COALESCE(amount, -1) DESC, COALESCE(rc, -1) DESC) = 1
-      )
-      SELECT
-        b.d, b.code,
-        b.ro * COALESCE(f.factor, 1.0) AS o,
-        b.rh * COALESCE(f.factor, 1.0) AS h,
-        b.rl * COALESCE(f.factor, 1.0) AS l,
-        b.rc * COALESCE(f.factor, 1.0) AS c,
-        b.ro, b.rh, b.rl, b.rc AS raw_c,
-        b.preclose,
-        COALESCE(b.amount, 0.0) AS activity,
-        COALESCE(b.volume, 0.0) AS volume,
-        b.pct, b.st, b.ts,
-        (f.factor IS NOT NULL) AS has_factor_record
-      FROM dedup b
-      LEFT JOIN sec_master s ON b.code = s.code
-      ASOF LEFT JOIN factors f ON b.code = f.code AND b.d >= f.fd
-      WHERE b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
-        AND b.rh >= b.rl AND b.rh >= GREATEST(b.ro, b.rc) AND b.rl <= LEAST(b.ro, b.rc)
-        AND COALESCE(b.amount, 0.0) >= 0 AND COALESCE(b.volume, 0.0) >= 0
-        AND (s.outDate IS NULL OR b.d <= s.outDate)
-    """)
-
-    con.execute("""
-      CREATE TABLE bars_seg AS
-      WITH base AS (
+      ),
+      bars AS (
+        SELECT
+          b.d, b.code,
+          b.ro * COALESCE(f.factor, 1.0) AS o,
+          b.rh * COALESCE(f.factor, 1.0) AS h,
+          b.rl * COALESCE(f.factor, 1.0) AS l,
+          b.rc * COALESCE(f.factor, 1.0) AS c,
+          b.ro, b.rh, b.rl, b.rc AS raw_c,
+          b.preclose,
+          COALESCE(b.amount, 0.0) AS activity,
+          COALESCE(b.volume, 0.0) AS volume,
+          b.pct, b.st, b.ts,
+          (f.factor IS NOT NULL) AS has_factor_record
+        FROM dedup b
+        LEFT JOIN sec_master s ON b.code = s.code
+        ASOF LEFT JOIN factors f ON b.code = f.code AND b.d >= f.fd
+        WHERE b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
+          AND b.rh >= b.rl AND b.rh >= GREATEST(b.ro, b.rc) AND b.rl <= LEAST(b.ro, b.rc)
+          AND COALESCE(b.amount, 0.0) >= 0 AND COALESCE(b.volume, 0.0) >= 0
+          AND (s.outDate IS NULL OR b.d <= s.outDate)
+      ),
+      base AS (
         SELECT *,
           LAG(c, 1) OVER(PARTITION BY code ORDER BY d) AS prev_c,
           CASE
@@ -440,17 +443,21 @@ def prepare_duckdb_features(
         SUM(is_scale_mismatch) OVER(PARTITION BY code ORDER BY d) AS scale_seg_id
       FROM disc
     """)
-    con.execute("DROP TABLE bars")
-    con.execute("CHECKPOINT")
+
+    # 彻底关闭并重连, 释放 bars_seg 阶段占用的所有查询缓存与临时算子内存
+    con.close()
+    con = get_configured_con()
 
     con.execute("""
       CREATE TABLE feat AS
       WITH seg_rolling AS (
-        SELECT *,
+        SELECT
+          d, code, o, h, l, c, raw_c, preclose, activity, volume, pct, st, ts,
+          has_factor_record, is_limit_up_lock, is_limit_down_lock,
+          ret1, is_scale_mismatch, is_extreme_pct, is_discontinuity, seg_id, scale_seg_id,
           ROW_NUMBER() OVER(PARTITION BY code, seg_id ORDER BY d) AS seg_rn,
           AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS ma20,
           AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) AS ma60,
-          AVG(c) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 119 PRECEDING AND CURRENT ROW) AS ma120,
           STDDEV_POP(ret1) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) AS std20,
           AVG(activity) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING) AS avg_amt20,
           MAX(h) OVER(PARTITION BY code, seg_id ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS high10,
@@ -469,8 +476,10 @@ def prepare_duckdb_features(
         LAG(ma60, 20) OVER(PARTITION BY code, seg_id ORDER BY d) AS ma60_20ago
       FROM seg_rolling
     """)
+
     con.execute("DROP TABLE bars_seg")
-    con.execute("CHECKPOINT")
+    con.close()
+    con = get_configured_con()
 
     dq_row = con.execute("""
       SELECT
