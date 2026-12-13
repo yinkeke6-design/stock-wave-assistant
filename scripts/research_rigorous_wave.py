@@ -398,6 +398,8 @@ def prepare_duckdb_features(
         WHERE b.rc > 0 AND b.ro > 0 AND b.rh > 0 AND b.rl > 0
           AND b.rh >= b.rl AND b.rh >= GREATEST(b.ro, b.rc) AND b.rl <= LEAST(b.ro, b.rc)
           AND COALESCE(b.amount, 0.0) >= 0 AND COALESCE(b.volume, 0.0) >= 0
+          AND s.code IS NOT NULL
+          AND (s.ipoDate IS NULL OR b.d >= s.ipoDate)
           AND (s.outDate IS NULL OR b.d <= s.outDate)
       ),
       base AS (
@@ -470,7 +472,6 @@ def prepare_duckdb_features(
       FROM seg_rolling
     """)
 
-    con.execute("DROP TABLE bars")
     con.execute("CHECKPOINT")
 
     dq_row = con.execute("""
