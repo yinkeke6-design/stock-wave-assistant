@@ -4,7 +4,7 @@
 This is a linkage dataset builder, not a trading strategy. It never creates a buy signal.
 """
 from __future__ import annotations
-import argparse, csv, gzip, json, re
+import argparse, csv, gzip, json, re, glob, hashlib
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -52,10 +52,12 @@ def load_events(archive_dir):
                 published=day_of(item.get("publishedAt") or item.get("date") or item.get("pubtime") or "")
                 if not published or len(title)<4: continue
                 code=clean(item.get("code") or "")
+                if code and code.isdigit() and len(code)==6:
+                    code=("sh." if code[0]=="6" else "sz.")+code
                 sectors=event_sectors(title+" "+summary)
                 if not code and not sectors: continue
                 key=(source_name,published,code,title)
-                events[key]={"event_id":f"{source_name}:{published}:{code}:{abs(hash(title))%100000000}",
+                events[key]={"event_id":f"{source_name}:{published}:{code}:{hashlib.sha1(title.encode('utf-8')).hexdigest()[:12]}",
                     "event_type":source_name,"event_date":published,"title":title,
                     "summary":summary[:240],"source":clean(item.get("source") or source_name),
                     "source_url":clean(item.get("url") or ""),"code":code,
@@ -83,7 +85,7 @@ def asof_industry(snapshots, code, event_date):
 def run(archive_dir, industry_glob, daily_path, output):
     import duckdb
     events=load_events(archive_dir)
-    industry_files=sorted(Path().glob(industry_glob))
+    industry_files=sorted(glob.glob(industry_glob,recursive=True))
     if not industry_files: raise RuntimeError("No point-in-time industry CSV shards found")
     snapshots=load_industries(industry_files)
     edges=[]
@@ -95,8 +97,6 @@ def run(archive_dir, industry_glob, daily_path, output):
                 "industry_snapshot_date":snap,"industry":(issuer or {}).get("industry",""),
                 "link_method":"issuer_code_exact","link_confidence":"high" if issuer else "issuer_code_only"})
             continue
-        for snap_date, members in snapshots.items():
-            if snap_date>event["event_date"]: continue
         snap_date=max((x for x in snapshots if x<=event["event_date"]),default="")
         if not snap_date: continue
         for member_code,issuer in snapshots[snap_date].items():
