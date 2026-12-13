@@ -5,7 +5,7 @@ No signal is eligible for live trading unless every predeclared gate passes.
 """
 import argparse, csv, gzip, json, math
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 BUY_COST = 0.00175
@@ -204,26 +204,30 @@ def main():
     db.execute("CREATE VIEW bars AS SELECT r.d,r.code,r.ro*COALESCE(f.factor,1) o,r.rh*COALESCE(f.factor,1) h,r.rl*COALESCE(f.factor,1) l,r.rc*COALESCE(f.factor,1) c,r.amount,r.ts,r.st FROM raw r ASOF LEFT JOIN fac f ON r.code=f.code AND r.d>=f.fd WHERE r.rc>0 AND r.ro>0 AND r.rh>0 AND r.rl>0")
     db.execute("CREATE VIEW mem0 AS SELECT CAST(snapshot_date AS DATE) snap,code,industry,CAST(updateDate AS DATE) upd FROM read_csv('" + industry + "', header=true, all_varchar=true, union_by_name=true) WHERE industry IS NOT NULL AND trim(industry)<>'' AND industryClassification='证监会行业分类' AND CAST(updateDate AS DATE)<=CAST(snapshot_date AS DATE)")
     db.execute("CREATE VIEW mem AS SELECT *,LEAD(snap) OVER(PARTITION BY code ORDER BY snap) next_snap FROM mem0")
-    db.execute("""CREATE VIEW stock AS SELECT *, c/LAG(c,1) OVER(PARTITION BY code ORDER BY d)-1 ret1,
+    db.execute("""CREATE VIEW stock0 AS SELECT *, c/LAG(c,1) OVER(PARTITION BY code ORDER BY d)-1 ret1,
       c/LAG(c,5) OVER(PARTITION BY code ORDER BY d)-1 ret5,
       c/LAG(c,20) OVER(PARTITION BY code ORDER BY d)-1 ret20,
       AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) ma20,
       AVG(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) ma60,
-      STDDEV_SAMP(LN(c/LAG(c,1) OVER(PARTITION BY code ORDER BY d))) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) vol10,
-      STDDEV_SAMP(LN(c/LAG(c,1) OVER(PARTITION BY code ORDER BY d))) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) vol40,
       AVG((h-l)/NULLIF(c,0)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) amp10,
       AVG((h-l)/NULLIF(c,0)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) amp40,
       COUNT(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n60
       FROM bars WHERE ts='1' AND LOWER(COALESCE(st,'0')) NOT IN ('1','true')""")
+    db.execute("""CREATE VIEW stock AS SELECT *,
+      STDDEV_SAMP(LN(1+ret1)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) vol10,
+      STDDEV_SAMP(LN(1+ret1)) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 39 PRECEDING AND CURRENT ROW) vol40
+      FROM stock0""")
     db.execute("""CREATE VIEW mapped AS SELECT s.*,m.industry FROM stock s JOIN mem m ON s.code=m.code AND s.d>m.snap AND (m.next_snap IS NULL OR s.d<=m.next_snap)""")
     db.execute("""CREATE VIEW sector_day AS SELECT d,industry,AVG(ret1) sr,AVG(CASE WHEN ret1>0 THEN 1.0 ELSE 0.0 END) breadth,COUNT(*) n FROM mapped WHERE ret1 IS NOT NULL GROUP BY d,industry HAVING COUNT(*)>=5""")
     db.execute("""CREATE VIEW market_day AS SELECT d,AVG(CASE WHEN c>ma20 THEN 1.0 ELSE 0.0 END) breadth20,AVG(CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END) breadth60 FROM stock WHERE n60>=60 GROUP BY d""")
     db.execute("""CREATE VIEW sector_roll AS SELECT *,EXP(SUM(LN(GREATEST(.000001,1+sr))) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 s20,AVG(breadth) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) b5,COUNT(*) OVER(PARTITION BY industry ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) n20 FROM sector_day""")
-    db.execute("""CREATE VIEW market_roll AS SELECT *,EXP(SUM(LN(GREATEST(.000001,1+AVG_RET))) OVER(ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 m20 FROM (SELECT d,AVG(sr) AVG_RET FROM sector_day GROUP BY d)""")
+    db.execute("""CREATE VIEW market_ret_day AS SELECT d,AVG(ret1) mret FROM stock WHERE ret1 IS NOT NULL GROUP BY d""")
+    db.execute("""CREATE VIEW market_roll AS SELECT d,EXP(SUM(LN(GREATEST(.000001,1+mret))) OVER(ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))-1 m20 FROM market_ret_day""")
     db.execute("""CREATE VIEW features AS SELECT s.*,r.s20,r.b5,r.n20,(r.s20-m.m20) sector_excess20,m.m20 market20,md.breadth20,md.breadth60 FROM mapped s JOIN sector_roll r ON s.d=r.d AND s.industry=r.industry JOIN market_roll m ON s.d=m.d JOIN market_day md ON s.d=md.d""")
-    db.execute("""CREATE VIEW raw_signal AS SELECT *, CASE WHEN n60>=60 AND n20>=20 AND sector_excess20>=0.03 AND b5>=0.55 AND vol10 IS NOT NULL AND vol40 IS NOT NULL AND vol10<=0.75*vol40 AND amp10<=0.80*amp40 AND c>ma60 AND c BETWEEN ma20*0.97 AND ma20*1.04 AND ret5 BETWEEN -0.06 AND 0.04 AND ret20<0.25 THEN 1 ELSE 0 END sig FROM features""")
+    db.execute("""CREATE VIEW raw_signal AS SELECT *,LEAD(d) OVER(PARTITION BY code ORDER BY d) next_session,
+      CASE WHEN n60>=60 AND n20>=20 AND sector_excess20>=0.03 AND b5>=0.55 AND vol10 IS NOT NULL AND vol40 IS NOT NULL AND vol10<=0.75*vol40 AND amp10<=0.80*amp40 AND c>ma60 AND c BETWEEN ma20*0.97 AND ma20*1.04 AND ret5 BETWEEN -0.06 AND 0.04 AND ret20<0.25 THEN 1 ELSE 0 END sig FROM features""")
     db.execute("""CREATE VIEW cooldown AS SELECT *,SUM(sig) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING) prior_signals FROM raw_signal""")
-    db.execute("""CREATE VIEW signals0 AS SELECT *,LEAD(d) OVER(PARTITION BY code ORDER BY d) entry_date FROM cooldown WHERE sig=1 AND COALESCE(prior_signals,0)=0""")
+    db.execute("""CREATE VIEW signals0 AS SELECT *,next_session AS entry_date FROM cooldown WHERE sig=1 AND COALESCE(prior_signals,0)=0""")
     db.execute("""CREATE VIEW signals AS SELECT * FROM signals0 WHERE entry_date IS NOT NULL""")
     signal_count = db.execute("SELECT COUNT(*) FROM signals").fetchone()[0]
     if signal_count == 0:
@@ -232,7 +236,7 @@ def main():
     db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,
       s.vol10/NULLIF(s.vol40,0) vol_ratio,b.d,b.o,b.h,b.l,b.c,b.ts,
       ROW_NUMBER() OVER(PARTITION BY s.code,s.d ORDER BY b.d) path_n
-      FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date""")
+      FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date AND b.ts='1'""")
     path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,vol_ratio,d,o,h,l,c,ts FROM paths WHERE path_n<=11 ORDER BY entry_date,code,d").fetchall()
     events_map = {}
     for row in path_rows:
@@ -253,6 +257,7 @@ def main():
     market_rows = db.execute("SELECT d,breadth20,breadth60 FROM market_day ORDER BY d").fetchall()
     market = {r[0].isoformat(): {"breadth20": float(r[1]), "breadth60": float(r[2])} for r in market_rows if r[1] is not None and r[2] is not None}
     dataset_end = calendar[-1]
+    dataset_end_exclusive = (date.fromisoformat(dataset_end) + timedelta(days=1)).isoformat()
     # Conservative parameter neighbour: stricter sector excess and contraction thresholds.
     variants = {}
     for name, e_min, v_ratio, amp_ratio in (("PIT_SECTOR_REGIME_VOL_RISK_V1", .03, .75, .80),
@@ -262,7 +267,7 @@ def main():
             selected = [e for e in events if e["sector_excess20"] >= e_min and e["vol_ratio"] <= v_ratio]
         else:
             selected = [e for e in events if e["sector_excess20"] >= e_min and e["vol_ratio"] <= v_ratio]
-        variants[name] = evaluate_variant(selected, calendar, market, name, dataset_end)
+        variants[name] = evaluate_variant(selected, calendar, market, name, dataset_end_exclusive)
     both_pass = all(v["passed_all_gates"] for v in variants.values())
     report = {"schema_version": 1, "strategy_family": "PIT_SECTOR_REGIME_VOL_RISK",
       "status": "PASS" if both_pass else "REJECTED_OR_INSUFFICIENT",
