@@ -321,7 +321,8 @@ def main():
     db.execute("""CREATE VIEW paths AS SELECT s.code,s.d signal_date,s.entry_date,s.vol10,s.sector_excess20,s.breadth20 signal_breadth20,s.breadth60 signal_breadth60,COALESCE(s.amp10/NULLIF(s.amp40,0),999.0) amp_ratio,
       s.vol10/NULLIF(s.vol40,0) vol_ratio,b.d,b.o,b.h,b.l,b.c,b.ts,b.pct,b.st,
       ROW_NUMBER() OVER(PARTITION BY s.code,s.d ORDER BY b.d) path_n
-      FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date AND b.ts='1'""")
+      FROM signals s JOIN bars b ON b.code=s.code AND b.d>=s.entry_date AND b.ts='1'
+      AND (b.pct IS NULL OR (b.pct > -95 AND b.pct < 500))""")
     path_rows = db.execute("SELECT code,signal_date,entry_date,vol10,sector_excess20,signal_breadth20,signal_breadth60,amp_ratio,vol_ratio,d,o,h,l,c,ts,pct,st FROM paths WHERE path_n<=31 ORDER BY entry_date,code,d").fetchall()
     events_map = {}
     for row in path_rows:
