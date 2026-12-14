@@ -14,7 +14,7 @@ SECTORS = {
  "ai_compute": {"event":["人工智能","大模型","生成式AI","算力","数据中心","云计算"],"industry":["数据中心","互联网数据服务","通信设备制造","计算机设备制造"]},
  "robot": {"event":["机器人","具身智能","工业机器人","人形机器人"],"industry":["工业机器人","机器人","自动化设备"]},
  "new_energy": {"event":["储能","光伏","风电","氢能","动力电池"],"industry":["电池制造","光伏设备","风电设备","储能设备"]},
- "low_altitude": {"event":["低空经济","低空飞行","无人机","eVTOL"],"industry":["航空运输","航空航天器","航空装备","无人机"]},
+ "low_altitude": {"event":["低空经济","低空飞行","无人机","eVTOL"],"industry":["航空航天器","航空装备制造","无人机制造","通用航空","低空经济","空管设备"]},
  "commercial_space": {"event":["商业航天","卫星互联网","卫星","火箭"],"industry":["航空航天器","航天器","卫星通信","航空装备"]},
  "auto": {"event":["新能源汽车","智能网联汽车","自动驾驶"],"industry":["汽车零部件","汽车整车"]},
  "medicine": {"event":["创新药","生物医药","医疗器械","生物制药"],"industry":["医疗仪器","医疗器械","生物药品"]},
@@ -103,7 +103,7 @@ def run(archive_dir, industry_glob, daily_path, output):
             snap,issuer=asof_industry(snapshots,code,event["event_date"])
             edges.append({**event,"linked_code":code,"linked_name":(issuer or {}).get("name",""),
                 "industry_snapshot_date":snap,"industry":(issuer or {}).get("industry",""),
-                "link_method":"issuer_code_exact","link_confidence":"high" if issuer else "issuer_code_only"})
+                "link_method":"issuer_code_exact","link_confidence":"identity_exact" if issuer else "issuer_code_only",\n                "beneficiary_status":"unverified_requires_business_evidence"})
             continue
         snap_date=max((x for x in snapshots if x<=event["event_date"]),default="")
         if not snap_date: continue
