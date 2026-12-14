@@ -31,9 +31,19 @@ DATA_DICTIONARY: Dict[str, Dict[str, str]] = {
 }
 
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_BAOSTOCK_DIR = Path(os.getenv("BAOSTOCK_DATA_DIR", "/tmp/baostock-data"))
-DEFAULT_INDUSTRY_DIR = Path(os.getenv("BAOSTOCK_INDUSTRY_DIR", "/tmp/baostock-industry/industry-shards"))
-DEFAULT_CACHE_DIR = Path(os.getenv("MAINWAVE_CACHE_DIR", "/tmp/mainwave-cache"))
+
+def _resolve_dir(env_name: str, repo_rel: str, tmp_fallback: str) -> Path:
+    val = os.getenv(env_name)
+    if val:
+        return Path(val)
+    cand = DEFAULT_REPO_ROOT / repo_rel
+    if cand.exists():
+        return cand
+    return Path(tmp_fallback)
+
+DEFAULT_BAOSTOCK_DIR = _resolve_dir("BAOSTOCK_DATA_DIR", "merged-dataset", "/tmp/baostock-data")
+DEFAULT_INDUSTRY_DIR = _resolve_dir("BAOSTOCK_INDUSTRY_DIR", "data/industry-shards", "/tmp/baostock-industry/industry-shards")
+DEFAULT_CACHE_DIR = _resolve_dir("MAINWAVE_CACHE_DIR", ".mainwave-cache", "/tmp/mainwave-cache")
 
 
 def norm_code(raw: Any) -> Optional[str]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 import bisect
 import csv
 import gzip
+import json
 import math
 import statistics
 from collections import deque
@@ -101,20 +102,66 @@ def build_market_index_and_extract(
     stocks_dir.mkdir(parents=True, exist_ok=True)
     breadth_path = cache_dir / "market_breadth_daily.csv"
 
+    requested_codes: Set[str] = set()
+    already_cached: Set[str] = set()
     needed_codes: Set[str] = set()
     for raw_c in target_codes:
         nc = norm_code(raw_c)
-        if nc and not (stocks_dir / f"{nc}.csv").exists():
+        if not nc:
+            continue
+        requested_codes.add(nc)
+        if (stocks_dir / f"{nc}.csv").exists():
+            already_cached.add(nc)
+        else:
             needed_codes.add(nc)
 
     need_breadth = force_rebuild_breadth or not breadth_path.exists()
-    if not needed_codes and not need_breadth:
+    meta_path = cache_dir / "index_meta.json"
+
+    def _summarize_index(from_cache: bool, newly_extracted: int, scanned_rows: Optional[int]) -> Dict[str, Any]:
+        b_days = 0
+        b_min = None
+        b_max = None
+        b_max_act = 0
+        b_latest_act = 0
+        if breadth_path.exists():
+            with open(breadth_path, encoding="utf-8", newline="") as bf:
+                br = csv.DictReader(bf)
+                for row in br:
+                    b_days += 1
+                    d = row.get("date")
+                    act = int(row.get("active_count") or 0)
+                    if b_min is None:
+                        b_min = d
+                    b_max = d
+                    if act > b_max_act:
+                        b_max_act = act
+                    b_latest_act = act
+        if scanned_rows is None and meta_path.exists():
+            try:
+                scanned_rows = json.loads(meta_path.read_text(encoding="utf-8")).get("total_rows_scanned")
+            except Exception:
+                pass
+        avail_codes = sum(1 for nc in requested_codes if (stocks_dir / f"{nc}.csv").exists())
         return {
             "status": "AVAILABLE",
-            "from_cache": True,
+            "from_cache": from_cache,
+            "total_rows_scanned": scanned_rows,
+            "stocks_requested": len(requested_codes),
+            "stocks_already_cached": len(already_cached),
+            "stocks_newly_extracted": newly_extracted,
+            "stocks_extracted": avail_codes,
+            "stocks_total_cached_in_dir": len(list(stocks_dir.glob("*.csv"))),
+            "breadth_days_computed": b_days,
+            "breadth_date_min": b_min,
+            "breadth_date_max": b_max,
+            "breadth_max_active_stocks": b_max_act,
+            "breadth_latest_date_active_stocks": b_latest_act,
             "breadth_path": str(breadth_path),
-            "stocks_extracted": 0,
         }
+
+    if not needed_codes and not need_breadth:
+        return _summarize_index(from_cache=True, newly_extracted=0, scanned_rows=None)
 
     factors = load_adjust_factors(baostock_dir)
 
@@ -236,14 +283,9 @@ def build_market_index_and_extract(
                 b60 = round(a60 / act * 100, 2) if act else 0.0
                 w.writerow([d, act, a20, a60, b20, b60, lu, ld])
 
-    return {
-        "status": "AVAILABLE",
-        "from_cache": False,
-        "total_rows_scanned": total_rows_scanned,
-        "stocks_extracted": len(extracted_rows),
-        "breadth_days_computed": len(daily_breadth) if need_breadth else None,
-        "breadth_path": str(breadth_path),
-    }
+    if need_breadth or not meta_path.exists():
+        meta_path.write_text(json.dumps({"total_rows_scanned": total_rows_scanned}, indent=2), encoding="utf-8")
+    return _summarize_index(from_cache=False, newly_extracted=len(extracted_rows), scanned_rows=total_rows_scanned)
 
 
 def load_stock_bars(

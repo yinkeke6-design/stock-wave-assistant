@@ -75,6 +75,7 @@ jobs:
           MAINWAVE_CACHE_DIR: /tmp/mainwave-cache
         run: |
           set -euo pipefail
+          PYTHONPATH=scripts python3 scripts/run_mainwave_pipeline.py --stage 1 --output output/STAGE1-REAL-CHAIN-REPORT.json
           PYTHONPATH=scripts python3 scripts/run_mainwave_pipeline.py --stage 2 --output output/STAGE2-10CASES-REAL-CHAIN.json
           PYTHONPATH=scripts python3 scripts/run_full_chain_pipeline.py
           cp data/research/FULL-CHAIN-ACCEPTANCE-REPORT.json output/FULL-CHAIN-ACCEPTANCE-REPORT.json
@@ -84,6 +85,7 @@ jobs:
         with:
           name: MAINWAVE-REAL-FULL-CHAIN-${{ github.run_id }}
           path: |
+            output/STAGE1-REAL-CHAIN-REPORT.json
             output/STAGE2-10CASES-REAL-CHAIN.json
             output/FULL-CHAIN-ACCEPTANCE-REPORT.json
             output/FULL-CHAIN-ACCEPTANCE-REPORT.md

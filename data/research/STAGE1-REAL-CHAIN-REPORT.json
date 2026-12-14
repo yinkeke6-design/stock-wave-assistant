@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-14T11:56:30.033976+00:00",
+  "generated_at_utc": "2026-12-14T12:15:00.135057+00:00",
   "stage": "1",
   "data_dictionary": {
     "stock_code": {
@@ -58,8 +58,18 @@
     "market_index_prime": {
       "status": "AVAILABLE",
       "from_cache": true,
-      "breadth_path": "/tmp/mainwave-cache/market_breadth_daily.csv",
-      "stocks_extracted": 0
+      "total_rows_scanned": 18767277,
+      "stocks_requested": 58,
+      "stocks_already_cached": 58,
+      "stocks_newly_extracted": 0,
+      "stocks_extracted": 58,
+      "stocks_total_cached_in_dir": 156,
+      "breadth_days_computed": 8781,
+      "breadth_date_min": "1990-12-19",
+      "breadth_date_max": "2026-12-09",
+      "breadth_max_active_stocks": 5221,
+      "breadth_latest_date_active_stocks": 262,
+      "breadth_path": "/tmp/mainwave-cache/market_breadth_daily.csv"
     }
   },
   "cases": [
