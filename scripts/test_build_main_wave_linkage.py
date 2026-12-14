@@ -19,6 +19,11 @@ class MainWaveLinkageTests(unittest.TestCase):
         self.assertNotIn("水利管理", SECTORS["power_grid"]["industry"])
         self.assertIn("水利", SECTORS["water_resources"]["event"])
         self.assertIn("水利管理", SECTORS["water_resources"]["industry"])
+        water_event = event_sectors("水利部发布水库大坝安全建设指导意见")
+        self.assertIn("water_resources", water_event)
+        self.assertNotIn("power_grid", water_event)
+        low_altitude_event = event_sectors("低空经济商业化提速，eVTOL企业算起经济账")
+        self.assertIn("low_altitude", low_altitude_event)
 
     def test_archived_event_normalizes_six_digit_issuer_code(self):
         with tempfile.TemporaryDirectory() as td:
