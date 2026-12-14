@@ -1,0 +1,47 @@
+name: Audit adjustment-factor continuity (PIT-safe)
+on:
+  workflow_dispatch:
+    inputs:
+      dataset_run_id:
+        description: "Successful historical-data audit run ID containing baostock-full-dataset"
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  factor-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/rigorous-wave-v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install DuckDB
+        run: python -m pip install duckdb
+      - name: Compile audit
+        run: python -m py_compile scripts/audit_adjustment_factor_continuity.py
+      - name: Download historical dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.dataset_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dataset
+      - name: Run corrected non-trading-date factor audit
+        run: |
+          set -euo pipefail
+          DAILY="$(find dataset -name 'daily_all.csv.gz' -print -quit)"
+          FACTORS="$(find dataset -name 'adjust_factors_all.csv.gz' -print -quit)"
+          test -s "$DAILY"
+          test -s "$FACTORS"
+          python scripts/audit_adjustment_factor_continuity.py --daily "$DAILY" --factors "$FACTORS" --output output/adjust-factor-continuity.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MAIN-WAVE-ADJUSTMENT-FACTOR-AUDIT-${{ github.run_id }}
+          path: output/adjust-factor-continuity.json
+          retention-days: 90
+          if-no-files-found: error
