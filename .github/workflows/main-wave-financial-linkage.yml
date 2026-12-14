@@ -1,0 +1,71 @@
+name: Join event-company financial point-in-time features
+
+on:
+  push:
+    branches: [research/rigorous-wave-v4]
+    paths:
+      - 'scripts/join_main_wave_financial_pit.py'
+      - 'scripts/test_join_main_wave_financial_pit.py'
+      - '.github/workflows/main-wave-financial-linkage.yml'
+  workflow_dispatch:
+    inputs:
+      linkage_run_id:
+        description: "Successful linkage artifact run ID"
+        required: true
+        default: "49151782676"
+      financial_run_id:
+        description: "Successful financial collection artifact run ID"
+        required: true
+        default: "49152146308"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/rigorous-wave-v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test and compile PIT join
+        run: |
+          python -m py_compile scripts/join_main_wave_financial_pit.py scripts/test_join_main_wave_financial_pit.py
+          python -m unittest -v scripts.test_join_main_wave_financial_pit
+      - name: Download event-company linkage artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MAIN-WAVE-LINKAGE-001-${{ inputs.linkage_run_id || '49151782676' }}
+          run-id: ${{ inputs.linkage_run_id || '49151782676' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/linkage
+      - name: Download financial PIT artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MAIN-WAVE-FINANCIAL-PIT-${{ inputs.financial_run_id || '49152146308' }}
+          run-id: ${{ inputs.financial_run_id || '49152146308' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/financial
+      - name: Join financial rows to event-company edges
+        run: |
+          set -euo pipefail
+          LINKAGE_FILE="$(find /tmp/linkage -name 'MAIN-WAVE-LINKAGE-001.json.gz' -print -quit)"
+          FINANCIAL_FILE="$(find /tmp/financial -name 'financial-pit.csv.gz' -print -quit)"
+          test -s "$LINKAGE_FILE"
+          test -s "$FINANCIAL_FILE"
+          python scripts/join_main_wave_financial_pit.py \
+            --linkage "$LINKAGE_FILE" --financial "$FINANCIAL_FILE" \
+            --output output/MAIN-WAVE-FINANCIAL-LINKAGE.json.gz \
+            --summary output/MAIN-WAVE-FINANCIAL-LINKAGE-summary.json
+      - name: Upload financial linkage dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAIN-WAVE-FINANCIAL-LINKAGE-${{ github.run_id }}
+          path: output/
+          retention-days: 90
+          if-no-files-found: error
