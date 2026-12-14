@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - research/vcp-stage2-mainwave-v1
+    paths:
+      - "scripts/research_rigorous_wave.py"
+      - "scripts/test_research_vcp.py"
   workflow_dispatch:
     inputs:
       source_run_id:
