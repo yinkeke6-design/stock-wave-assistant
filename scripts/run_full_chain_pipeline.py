@@ -42,27 +42,7 @@ def generate_honest_acceptance_report(
         return out
 
     all_test_ids = _flatten(suite)
-    log_buf = io.StringIO()
-    result = unittest.TextTestRunner(verbosity=2, stream=log_buf).run(suite)
-    raw_test_log = log_buf.getvalue()
     log_path = REPO_ROOT / "data" / "research" / "TEST-EXECUTION-LOG.txt"
-    log_path.write_text(raw_test_log, encoding="utf-8")
-
-    failed_ids = {t.id() for t, _ in result.failures}
-    error_ids = {t.id() for t, _ in result.errors}
-    skipped_ids = {t.id(): reason for t, reason in result.skipped}
-    test_records = []
-    for tid in all_test_ids:
-        short = tid.split(".")[-1]
-        if tid in failed_ids:
-            st = "FAILED"
-        elif tid in error_ids:
-            st = "ERROR"
-        elif tid in skipped_ids:
-            st = f"SKIPPED ({skipped_ids[tid]})"
-        else:
-            st = "PASSED"
-        test_records.append({"test_name": short, "status": st})
 
     # 2. Always recompute Stage 2. Existing JSON is an output artifact, never
     # an input shortcut: stale reports must not masquerade as this run.
@@ -104,6 +84,9 @@ def generate_honest_acceptance_report(
 
     # Re-run acceptance tests after rebuilding Stage 2 so schema/lineage checks
     # validate the fresh report, not a stale artifact from a prior run.
+    # unittest.TestSuite is consumed after run(); build a fresh suite and run once
+    # against the newly generated Stage 2 artifact.
+    suite = loader.loadTestsFromModule(test_mainwave_pipeline)
     post_log = io.StringIO()
     result = unittest.TextTestRunner(verbosity=2, stream=post_log).run(suite)
     raw_test_log = post_log.getvalue()
