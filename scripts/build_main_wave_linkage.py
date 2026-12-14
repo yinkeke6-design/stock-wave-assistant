@@ -11,7 +11,7 @@ from pathlib import Path
 
 SECTORS = {
  "semiconductor": {"event":["半导体","芯片","集成电路","晶圆","封装测试"],"industry":["半导体","集成电路","电子元件","电子器件"]},
- "ai_compute": {"event":["人工智能","大模型","生成式AI","算力","数据中心","云计算"],"industry":["软件和信息技术服务","互联网和相关服务","数据中心"]},
+ "ai_compute": {"event":["人工智能","大模型","生成式AI","算力","数据中心","云计算"],"industry":["数据中心","互联网数据服务","通信设备制造","计算机设备制造"]},
  "robot": {"event":["机器人","具身智能","工业机器人","人形机器人"],"industry":["工业机器人","机器人","自动化设备"]},
  "new_energy": {"event":["储能","光伏","风电","氢能","动力电池"],"industry":["电池制造","光伏设备","风电设备","储能设备"]},
  "low_altitude": {"event":["低空经济","低空飞行","无人机","eVTOL"],"industry":["航空运输","航空航天器","航空装备","无人机"]},
@@ -31,9 +31,13 @@ def day_of(value):
     try: return date(int(m.group(1)),int(m.group(2)),int(m.group(3))).isoformat()
     except ValueError: return ""
 
-def event_sectors(text):
+def event_sector_evidence(text):
     t=clean(text)
-    return [key for key,rule in SECTORS.items() if any(w in t for w in rule["event"])]
+    return {key:[w for w in rule["event"] if w in t]
+            for key,rule in SECTORS.items() if any(w in t for w in rule["event"])}
+
+def event_sectors(text):
+    return list(event_sector_evidence(text))
 
 def load_events(archive_dir):
     events={}
@@ -54,14 +58,15 @@ def load_events(archive_dir):
                 code=clean(item.get("code") or "")
                 if code and code.isdigit() and len(code)==6:
                     code=("sh." if code[0]=="6" else "sz.")+code
-                sectors=event_sectors(title)
+                sector_evidence=event_sector_evidence(title)
+                sectors=list(sector_evidence)
                 if not code and not sectors: continue
                 key=(source_name,published,code,title)
                 events[key]={"event_id":f"{source_name}:{published}:{code}:{hashlib.sha1(title.encode('utf-8')).hexdigest()[:12]}",
                     "event_type":source_name,"event_date":published,"title":title,
                     "summary":summary[:240],"source":clean(item.get("source") or source_name),
                     "source_url":clean(item.get("url") or ""),"code":code,
-                    "sectors":sectors,"snapshot_id":snap_id}
+                    "sectors":sectors,"sector_evidence":sector_evidence,"snapshot_id":snap_id}
     return list(events.values())
 
 def load_industries(paths):
@@ -104,13 +109,17 @@ def run(archive_dir, industry_glob, daily_path, output):
         if not snap_date: continue
         for member_code,issuer in snapshots[snap_date].items():
             industry=issuer["industry"]
-            matched=[sector for sector in event["sectors"]
-                if any(alias in industry for alias in SECTORS[sector]["industry"])]
+            matched={sector:[alias for alias in SECTORS[sector]["industry"] if alias in industry]
+                for sector in event["sectors"]}
+            matched={sector:aliases for sector,aliases in matched.items() if aliases}
             if matched:
+                evidence={sector:event.get("sector_evidence",{}).get(sector,[]) for sector in matched}
                 edges.append({**event,"linked_code":member_code,"linked_name":issuer["name"],
                     "industry_snapshot_date":snap_date,"industry":industry,
-                    "link_method":"event_sector_to_pit_industry","link_confidence":"sector_proxy",
-                    "matched_sectors":matched})
+                    "link_method":"event_sector_to_pit_industry","link_confidence":"sector_proxy_unverified",
+                    "matched_sectors":list(matched),"matched_industry_aliases":matched,
+                    "matched_event_terms":evidence,
+                    "link_warning":"Industry proxy only; issuer-level product/order/revenue exposure is not verified."})
     if not edges: raise RuntimeError("No event-to-issuer edges; inspect archive and industry schemas")
     con=duckdb.connect()
     con.execute("SET threads=2")
