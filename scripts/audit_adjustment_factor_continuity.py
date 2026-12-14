@@ -116,6 +116,24 @@ def main():
     """).fetchone()
     rows=con.execute(sql).fetchall()
     con.close()
+    pair_values={"fore_over_back":{},"adjust_over_fore":{},"adjust_over_back":{}}
+    for r in rows:
+        code,_,_,_,_,_,fore,_,back,_,adj,_=r
+        for key,num,den in (("fore_over_back",fore,back),("adjust_over_fore",adj,fore),("adjust_over_back",adj,back)):
+            if num is not None and den is not None and den>0:
+                pair_values[key].setdefault(code,[]).append(num/den)
+    pair_summary={}
+    for key,by_code in pair_values.items():
+        spans=[]; unstable=[]
+        for code,vals in by_code.items():
+            if len(vals)<2: continue
+            lo,hi=min(vals),max(vals)
+            span=(hi/lo) if lo>0 else float("inf")
+            spans.append(span)
+            if span>1.01 and len(unstable)<30:
+                unstable.append({"code":code,"n":len(vals),"min_ratio":lo,"max_ratio":hi,"span_multiple":round(span,6)})
+        pair_summary[key]={"codes_with_2plus_events":len(spans),"stable_within_1pct_codes":sum(x<=1.01 for x in spans),"unstable_codes_over_1pct":sum(x>1.01 for x in spans),"median_max_min_multiple":round(quantile(spans,.5),8) if spans else None,"p95_max_min_multiple":round(quantile(spans,.95),8) if spans else None,"unstable_examples":sorted(unstable,key=lambda x:x["span_multiple"],reverse=True)[:20]}
+
     variants={"fore_factor":[], "back_factor":[], "adjust_factor":[]}
     samples=[]
     outliers={"fore_factor":[], "back_factor":[], "adjust_factor":[]}
@@ -163,6 +181,7 @@ def main():
       "events_mapped_to_later_trading_day":mapped_later,
       "note":"Each factor event is mapped to the first eligible trading session on or after its event date; the count above is measured from matched dates, not hardcoded.",
       "factor_change_vs_raw_gap_error":{k:stats(v) for k,v in variants.items()},
+      "within_issuer_field_ratio_stability":pair_summary,
       "error_by_event_year":{k:{y:{"n":v["n"],"within_1pct_pct":round(v["within_1pct"]/v["n"]*100,2),"within_3pct_pct":round(v["within_3pct"]/v["n"]*100,2),"max_abs_error_pct":round(v["max_abs_error_pct"],4)} for y,v in sorted(years.items())} for k,years in year_diagnostics.items()},
       "nearest_power_of_ten_error_buckets":scale_diagnostics,
       "largest_20_abs_errors":{k:sorted(v,key=lambda x:x["abs_error_pct"],reverse=True)[:20] for k,v in outliers.items()},
