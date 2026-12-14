@@ -61,7 +61,7 @@ def probe(linkage_path,output,delay=0.10,per_industry=2,max_codes=24,
                     for quarter in range(1,5):
                         for table,method in METHODS.items():
                             key=f"{code}|{year}|{quarter}|{table}"
-                            if key in completed: continue
+                            if key in completed and completed[key].get("successful"): continue
                             item={"key":key,"code":code,"industry":industry,
                                   "year":year,"quarter":quarter,"table":table,
                                   "successful":False,"rows":0,"pit_fields_ok":0,
