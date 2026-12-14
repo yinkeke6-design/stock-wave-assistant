@@ -130,29 +130,53 @@ def run(archive_dir, industry_glob, daily_path, output):
         TRY_CAST(pctChg AS DOUBLE) pct,
         TRY_CAST(amount AS DOUBLE) amount,
         TRY_CAST(turn AS DOUBLE) turn,
+        TRY_CAST(high AS DOUBLE) high,
+        TRY_CAST(low AS DOUBLE) low,
+        TRY_CAST(close AS DOUBLE) close,
         trim(CAST(tradestatus AS VARCHAR)) ts
       FROM read_csv_auto('{d}',header=true,compression='gzip',all_varchar=true)
       WHERE TRY_CAST(pctChg AS DOUBLE) IS NOT NULL
         AND TRY_CAST(amount AS DOUBLE)>=0
         AND trim(CAST(tradestatus AS VARCHAR))='1'
     """)
-    con.execute("""CREATE TEMP TABLE features AS
-      SELECT code,d,pct,amount,turn,
+    con.execute("""CREATE TEMP TABLE features_base AS
+      SELECT code,d,pct,amount,turn,high,low,close,
         avg(pct) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) avg_pct_20,
         avg(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) amount_5,
         avg(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) amount_20,
-        count(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) n20
+        count(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) n20,
+        sum(amount * CASE WHEN high>low THEN (close-low)/(high-low) ELSE 0.5 END)
+          OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW)
+          / NULLIF(sum(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW),0)
+          AS money_flow_proxy_20,
+        stddev_samp(pct) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) vol20,
+        stddev_samp(pct) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) vol60,
+        max(high) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 119 PRECEDING AND CURRENT ROW) high120,
+        min(low) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 119 PRECEDING AND CURRENT ROW) low120,
+        min(low) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING) prior_low20
       FROM bars""")
+    con.execute("""CREATE TEMP TABLE features AS
+      SELECT *, money_flow_proxy_20 - lag(money_flow_proxy_20,5)
+        OVER(PARTITION BY code ORDER BY d) AS money_flow_proxy_delta5,
+        vol20/NULLIF(vol60,0) AS volatility_ratio_20_60,
+        (high120/NULLIF(low120,0)-1) AS base_width_120,
+        (close/NULLIF(prior_low20,0)-1) AS distance_from_prior_low20
+      FROM features_base""")
     con.execute("CREATE TEMP TABLE edge_keys(event_id VARCHAR, code VARCHAR, event_date DATE)")
     con.executemany("INSERT INTO edge_keys VALUES (?,?,?)",
         [(e["event_id"],e["linked_code"],e["event_date"]) for e in edges])
     rows=con.execute("""SELECT e.event_id,e.code,
       CAST(f.d AS VARCHAR) feature_date,f.avg_pct_20,
-      f.amount_5/NULLIF(f.amount_20,0) amount_ratio_5_20,f.turn,f.n20
+      f.amount_5/NULLIF(f.amount_20,0) amount_ratio_5_20,f.turn,f.n20,
+      f.money_flow_proxy_20,f.money_flow_proxy_delta5,
+      f.volatility_ratio_20_60,f.base_width_120,f.distance_from_prior_low20
       FROM edge_keys e ASOF LEFT JOIN features f
       ON e.code=f.code AND CAST(e.event_date AS DATE)>f.d""").fetchall()
     price={(r[0],r[1]):{"price_feature_date":r[2],"avg_pct_20":r[3],
-        "amount_ratio_5_20":r[4],"turnover":r[5],"price_history_n20":r[6]} for r in rows}
+        "amount_ratio_5_20":r[4],"turnover":r[5],"price_history_n20":r[6],
+        "money_flow_proxy_20":r[7],"money_flow_proxy_delta5":r[8],
+        "volatility_ratio_20_60":r[9],"base_width_120":r[10],
+        "distance_from_prior_low20":r[11]} for r in rows}
     for e in edges:
         e.update(price.get((e["event_id"],e["linked_code"]),{}))
         e["price_link_status"]=prior_price_status(e.get("price_feature_date"),e["event_date"],e.get("price_history_n20"))
@@ -175,13 +199,18 @@ def run(archive_dir, industry_glob, daily_path, output):
       "price_prior_session_edges":sum(e["price_link_status"]=="available_prior_session" for e in edges),
       "price_missing_or_stale_edges":sum(e["price_link_status"]!="available_prior_session" for e in edges),
       "fundamental_connected":False,"capital_flow_connected":False,
+      "price_volume_features_connected":True,
+      "money_flow_proxy_connected":True,
+      "money_flow_proxy_definition":"20-session amount-weighted close-location value in daily high-low range; price/amount proxy only, NOT actual institutional or account capital flow",
+      "volatility_and_base_features_connected":True,
       "industry_snapshots":len(snapshots),"industry_first_date":min(snapshots),
       "industry_last_date":max(snapshots),
       "limitations":["News archive only covers dates actually captured by the scheduled archive; it is not a complete 2006+ historical news database.",
         "Sector-proxy links are candidate universes, not proof that a policy benefits each issuer.",
         "Monthly industry membership is as-of the previous snapshot and may be stale within the month.",
         "Historical point-in-time financial statements, orders, product prices, sales and profit expectations are not connected.",
-        "Capital-flow endpoint is unavailable/unreliable; no flow feature is imputed.",
+        "No reliable account-level or institutional capital-flow endpoint is connected; money_flow_proxy_20 is a daily OHLCV close-location proxy only, not actual capital flow.",
+        "The 20-session amount-weighted close-location proxy, its 5-session change, 20/60-session volatility ratio and 120-session base width are computed strictly from bars before the event date.",
         "Price features use BaoStock pctChg/amount/turn only; adjusted-price continuity audit remains a separate blocker.",
         "This output is linkage research only; it creates no buy/sell signal and is not a backtest."]}
     output.write_text(json.dumps({"summary":summary,"edges":edges},ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
