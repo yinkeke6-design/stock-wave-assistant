@@ -222,5 +222,5 @@ def query_policy_events(
         "archive_news_items_pit": len(archive_items),
         "archive_news_sample": sorted(archive_items, key=lambda x: x["published_date"], reverse=True)[:10],
         "blocked_future_items_count": blocked_future_count,
-        "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings.",
+        "coverage_note": f"Registry contains {len(registry)} PIT-dated official policy URLs (2012-2026); {len(matched_policies)} visible <= {asof.isoformat()}. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs.",
     }

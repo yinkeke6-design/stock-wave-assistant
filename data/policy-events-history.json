@@ -7,9 +7,45 @@
     "source_org": "国务院(国发〔2012〕22号)",
     "source_url": "https://www.gov.cn/zwgk/2012-07/09/content_2179032.htm",
     "secondary_urls": [],
-    "policy_keywords": ["新能源汽车", "纯电动", "插电式混合动力", "动力电池", "电池", "汽车", "充电"],
-    "target_sectors": ["新能源汽车", "动力电池", "汽车整车与零部件"],
+    "policy_keywords": [
+      "新能源汽车",
+      "纯电动",
+      "插电式混合动力",
+      "动力电池",
+      "电池",
+      "汽车",
+      "充电"
+    ],
+    "target_sectors": [
+      "新能源汽车",
+      "动力电池",
+      "汽车整车与零部件"
+    ],
     "pit_note": "国务院官网2012-07-09当日公开发布原文。"
+  },
+  {
+    "event_id": "EVENT-20131025-SH-FTZ",
+    "title": "深化改革开放 加强制度创新全面推进中国（上海）自由贸易试验区建设",
+    "event_occurred_date": "2013-09-29",
+    "published_date": "2013-10-25",
+    "source_org": "国家发展和改革委员会",
+    "source_url": "https://www.ndrc.gov.cn/fggz/tzgg/byggdt/201310/t20131025_1022047.html",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "自贸区",
+      "上海自贸区",
+      "制度创新",
+      "港口",
+      "物流",
+      "跨境贸易",
+      "金融改革"
+    ],
+    "target_sectors": [
+      "港口航运",
+      "国际贸易与物流",
+      "区域金融开放"
+    ],
+    "pit_note": "中国（上海）自由贸易试验区于2013-09-29正式挂牌；国家发改委官网于2013-10-25发布全文推进解读。"
   },
   {
     "event_id": "EVENT-20140924-IC-FUND",
@@ -26,9 +62,45 @@
         "note": "国务院印发《国家集成电路产业发展推进纲要》，明确提出设立国家产业投资基金"
       }
     ],
-    "policy_keywords": ["集成电路", "芯片", "封装", "测试", "半导体", "晶圆", "电子设备"],
-    "target_sectors": ["集成电路", "半导体封装测试", "半导体设备材料"],
+    "policy_keywords": [
+      "集成电路",
+      "芯片",
+      "封装",
+      "测试",
+      "半导体",
+      "晶圆",
+      "电子设备"
+    ],
+    "target_sectors": [
+      "集成电路",
+      "半导体封装测试",
+      "半导体设备材料"
+    ],
     "pit_note": "2014-06-25/26公布推进纲要明确设立大基金；2014-09-24签署发起人协议。"
+  },
+  {
+    "event_id": "EVENT-20150328-BRI",
+    "title": "推动共建丝绸之路经济带和21世纪海上丝绸之路的愿景与行动",
+    "event_occurred_date": "2015-03-28",
+    "published_date": "2015-03-28",
+    "source_org": "外交部/国家发改委/商务部",
+    "source_url": "https://www.mfa.gov.cn/web/zyxw/201503/t20150328_332173.shtml",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "一带一路",
+      "丝绸之路",
+      "铁路",
+      "港口",
+      "工程建设",
+      "装备出海",
+      "电力"
+    ],
+    "target_sectors": [
+      "铁路基建与工程机械",
+      "港口海运",
+      "国际工程承包"
+    ],
+    "pit_note": "2015-03-28博鳌亚洲论坛期间经国务院授权正式公开发布全文。"
   },
   {
     "event_id": "EVENT-20150519-MIC2025",
@@ -45,9 +117,42 @@
         "note": "《中国制造2025》通知原文转发"
       }
     ],
-    "policy_keywords": ["机器人", "自动化", "智能制造", "数控机床", "工业互联网", "装备"],
-    "target_sectors": ["工业机器人", "智能制造装备"],
+    "policy_keywords": [
+      "机器人",
+      "自动化",
+      "智能制造",
+      "数控机床",
+      "工业互联网",
+      "装备"
+    ],
+    "target_sectors": [
+      "工业机器人",
+      "智能制造装备"
+    ],
     "pit_note": "2015-05-19正式印发并公布解读。"
+  },
+  {
+    "event_id": "EVENT-20150704-INTERNET-PLUS",
+    "title": "国务院关于积极推进“互联网+”行动的指导意见",
+    "event_occurred_date": "2015-07-04",
+    "published_date": "2015-07-04",
+    "source_org": "中央网信办/国务院(国发〔2015〕40号)",
+    "source_url": "https://www.cac.gov.cn/2015-07/04/c_1115816346.htm",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "互联网+",
+      "云计算",
+      "大数据",
+      "工业互联网",
+      "电子商务",
+      "人工智能"
+    ],
+    "target_sectors": [
+      "计算机软件与云计算",
+      "工业互联网",
+      "信息基础设施"
+    ],
+    "pit_note": "2015-07-04正式公开发布国发〔2015〕40号指导意见。"
   },
   {
     "event_id": "EVENT-20150819-PHARMA-REFORM",
@@ -57,8 +162,19 @@
     "source_org": "人民网/国务院(国发〔2015〕44号)",
     "source_url": "http://politics.people.com.cn/n/2015/0819/c1001-27482410.html",
     "secondary_urls": [],
-    "policy_keywords": ["创新药", "药品", "制剂", "医药", "抗肿瘤", "临床试验", "医疗器械"],
-    "target_sectors": ["创新药", "医药制造"],
+    "policy_keywords": [
+      "创新药",
+      "药品",
+      "制剂",
+      "医药",
+      "抗肿瘤",
+      "临床试验",
+      "医疗器械"
+    ],
+    "target_sectors": [
+      "创新药",
+      "医药制造"
+    ],
     "pit_note": "2015-08-18公布意见，人民网2015-08-19刊登全文。"
   },
   {
@@ -69,9 +185,42 @@
     "source_org": "中国雄安官网/新华社受权发布",
     "source_url": "https://www.xiongan.gov.cn/2017-04/01/c_129769132.htm",
     "secondary_urls": [],
-    "policy_keywords": ["水泥", "混凝土", "建材", "京津冀", "河北", "基建", "骨料"],
-    "target_sectors": ["京津冀基建", "建材水泥"],
+    "policy_keywords": [
+      "水泥",
+      "混凝土",
+      "建材",
+      "京津冀",
+      "河北",
+      "基建",
+      "骨料"
+    ],
+    "target_sectors": [
+      "京津冀基建",
+      "建材水泥"
+    ],
     "pit_note": "2017-04-01新华社受权发布原文。"
+  },
+  {
+    "event_id": "EVENT-20170908-AGRI-SUPPLY",
+    "title": "国务院办公厅关于加快推进农业供给侧结构性改革大力发展粮食产业经济的意见",
+    "event_occurred_date": "2017-09-08",
+    "published_date": "2017-09-08",
+    "source_org": "国务院办公厅(国办发〔2017〕78号)",
+    "source_url": "https://www.gov.cn/zhengce/zhengceku/2017-09/08/content_5223640.htm",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "供给侧结构性改革",
+      "粮食产业",
+      "现代农业",
+      "冷链物流",
+      "种业"
+    ],
+    "target_sectors": [
+      "现代农业与种业",
+      "农产品加工",
+      "冷链物流"
+    ],
+    "pit_note": "中国政府网2017-09-08公开发布国办发〔2017〕78号原文。"
   },
   {
     "event_id": "EVENT-20180908-UHV-GRID",
@@ -81,9 +230,43 @@
     "source_org": "行业公开报道/国家能源局国能发电力〔2018〕70号",
     "source_url": "https://cspplaza.com/article-13178-1.html",
     "secondary_urls": [],
-    "policy_keywords": ["特高压", "电网", "输变电", "电力系统", "调度", "继电保护", "电气设备"],
-    "target_sectors": ["特高压", "电网自动化与输变电设备"],
+    "policy_keywords": [
+      "特高压",
+      "电网",
+      "输变电",
+      "电力系统",
+      "调度",
+      "继电保护",
+      "电气设备"
+    ],
+    "target_sectors": [
+      "特高压",
+      "电网自动化与输变电设备"
+    ],
     "pit_note": "2018-09-03印发〔2018〕70号，2018-09-08行业报道公开。"
+  },
+  {
+    "event_id": "EVENT-20190130-STAR-BOARD",
+    "title": "关于在上海证券交易所设立科创板并试点注册制的实施意见（证监会公告〔2019〕2号）",
+    "event_occurred_date": "2019-01-28",
+    "published_date": "2019-01-30",
+    "source_org": "中国证券监督管理委员会",
+    "source_url": "https://www.csrc.gov.cn/csrc/c101950/c1048046/content.shtml",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "科创板",
+      "注册制",
+      "半导体",
+      "生物医药",
+      "高端装备",
+      "创投"
+    ],
+    "target_sectors": [
+      "证券与创投",
+      "半导体与硬科技",
+      "创新医药"
+    ],
+    "pit_note": "证监会公告〔2019〕2号正文落款2019年1月28日、公开对外发布于2019年1月30日。"
   },
   {
     "event_id": "EVENT-20190606-5G-LICENSE",
@@ -93,9 +276,42 @@
     "source_org": "中央网信办/工信部",
     "source_url": "https://www.cac.gov.cn/2019-06/06/c_1124591450.htm",
     "secondary_urls": [],
-    "policy_keywords": ["5G", "通信", "基站", "电信", "无线", "承载网", "光通信"],
-    "target_sectors": ["5G通信设备", "电信基础设施"],
+    "policy_keywords": [
+      "5G",
+      "通信",
+      "基站",
+      "电信",
+      "无线",
+      "承载网",
+      "光通信"
+    ],
+    "target_sectors": [
+      "5G通信设备",
+      "电信基础设施"
+    ],
     "pit_note": "2019-06-06工信部正式向四家企业发放5G商用牌照。"
+  },
+  {
+    "event_id": "EVENT-20200601-HAINAN-FTP",
+    "title": "中共中央 国务院印发《海南自由贸易港建设总体方案》",
+    "event_occurred_date": "2020-06-01",
+    "published_date": "2020-06-01",
+    "source_org": "中国政府网/中共中央国务院",
+    "source_url": "https://www.gov.cn/zhengce/2020-06/01/content_5516608.htm",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "海南自贸港",
+      "离岛免税",
+      "零关税",
+      "航运",
+      "旅游消费"
+    ],
+    "target_sectors": [
+      "免税商业",
+      "海南区域开发",
+      "港口机场"
+    ],
+    "pit_note": "中国政府网2020-06-01公开发布《海南自由贸易港建设总体方案》全文。"
   },
   {
     "event_id": "EVENT-20211024-DUAL-CARBON",
@@ -105,9 +321,67 @@
     "source_org": "生态环境部/新华社受权发布",
     "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202110/t20211024_957580.shtml",
     "secondary_urls": [],
-    "policy_keywords": ["光伏", "单晶硅", "硅片", "组件", "新能源", "太阳能", "清洁能源"],
-    "target_sectors": ["光伏制造", "清洁能源装备"],
+    "policy_keywords": [
+      "光伏",
+      "单晶硅",
+      "硅片",
+      "组件",
+      "新能源",
+      "太阳能",
+      "清洁能源"
+    ],
+    "target_sectors": [
+      "光伏制造",
+      "清洁能源装备"
+    ],
     "pit_note": "2021-10-24双碳顶层纲领性文件公开发布。"
+  },
+  {
+    "event_id": "EVENT-20220321-EAST-DATA-WEST",
+    "title": "“东数西算”全面启动 八枢纽激发数据新活力",
+    "event_occurred_date": "2022-02-17",
+    "published_date": "2022-03-21",
+    "source_org": "国家发展和改革委员会高技术司",
+    "source_url": "https://www.ndrc.gov.cn/fzggw/jgsj/gjss/sjdt/202203/t20220321_1319862.html",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "东数西算",
+      "数据中心",
+      "算力",
+      "光通信",
+      "服务器",
+      "液冷",
+      "绿电"
+    ],
+    "target_sectors": [
+      "数据中心与算力基础设施",
+      "通信设备与光模块",
+      "绿色电力"
+    ],
+    "pit_note": "八大国家算力枢纽节点2022年2月批复启动；发改委官网2022-03-21官方专访详解工程建设。"
+  },
+  {
+    "event_id": "EVENT-20221220-DATA-20",
+    "title": "中共中央 国务院关于构建数据基础制度更好发挥数据要素作用的意见",
+    "event_occurred_date": "2022-12-19",
+    "published_date": "2022-12-20",
+    "source_org": "生态环境部/新华网/中共中央国务院",
+    "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202212/t20221220_1008244.shtml",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "数据要素",
+      "数据二十条",
+      "数据交易",
+      "数据确权",
+      "信创",
+      "人工智能"
+    ],
+    "target_sectors": [
+      "数据要素与政务IT",
+      "网络安全",
+      "人工智能数据服务"
+    ],
+    "pit_note": "新华社受权2022-12-19发布，生态环境部政策库2022-12-20原文收录。"
   },
   {
     "event_id": "EVENT-20230529-WATER-NETWORK",
@@ -117,9 +391,44 @@
     "source_org": "生态环境部/国务院文件转发",
     "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202305/t20230529_1031583.shtml",
     "secondary_urls": [],
-    "policy_keywords": ["水网", "水利", "调水", "防洪", "水资源", "节水", "管道"],
-    "target_sectors": ["水利工程", "智慧水务"],
+    "policy_keywords": [
+      "水网",
+      "水利",
+      "调水",
+      "防洪",
+      "水资源",
+      "节水",
+      "管道"
+    ],
+    "target_sectors": [
+      "水利工程",
+      "智慧水务"
+    ],
     "pit_note": "用于反例/证伪测试：验证非水利公司（如达安基因）不会被硬编码或虚假匹配为受益标的。"
+  },
+  {
+    "event_id": "EVENT-20240318-EQUIP-UPGRADE",
+    "title": "国务院关于印发《推动大规模设备更新和消费品以旧换新行动方案》的通知",
+    "event_occurred_date": "2024-03-13",
+    "published_date": "2024-03-18",
+    "source_org": "国务院(国发〔2024〕7号)",
+    "source_url": "https://www.mee.gov.cn/zcwj/gwywj/202403/t20240318_1068594.shtml",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "设备更新",
+      "以旧换新",
+      "工业母机",
+      "工程机械",
+      "轨交装备",
+      "家电",
+      "节能降碳"
+    ],
+    "target_sectors": [
+      "工业设备与机床",
+      "工程机械与轨交",
+      "家电与消费电子更新"
+    ],
+    "pit_note": "国发〔2024〕7号印发于2024年3月，官方发布页日期2024-03-18。"
   },
   {
     "event_id": "EVENT-20240401-LOW-ALTITUDE",
@@ -129,8 +438,88 @@
     "source_org": "福建省工信厅转发/工信部联重装〔2024〕52号",
     "source_url": "http://gxt.fujian.gov.cn/jdhy/zxzcfg/gjzcfg/202404/t20240401_6422739.htm",
     "secondary_urls": [],
-    "policy_keywords": ["通用航空", "直升机", "低空", "通航", "飞行", "海上石油"],
-    "target_sectors": ["通用航空", "低空经济运营与装备"],
+    "policy_keywords": [
+      "通用航空",
+      "直升机",
+      "低空",
+      "通航",
+      "飞行",
+      "海上石油"
+    ],
+    "target_sectors": [
+      "通用航空",
+      "低空经济运营与装备"
+    ],
     "pit_note": "2024-04-01地方工信厅公开转发文件原文。"
+  },
+  {
+    "event_id": "EVENT-20240412-NINE-RULES-V3",
+    "title": "国务院关于加强监管防范风险推动资本市场高质量发展的若干意见（新“国九条”）",
+    "event_occurred_date": "2024-04-12",
+    "published_date": "2024-04-12",
+    "source_org": "中国证监会/国务院(国发〔2024〕10号)",
+    "source_url": "https://www.csrc.gov.cn/csrc/c100028/c7473562/content.shtml",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "国九条",
+      "资本市场",
+      "分红",
+      "退市监管",
+      "中长期资金",
+      "并购重组"
+    ],
+    "target_sectors": [
+      "非银金融与券商",
+      "高股息红利资产",
+      "央国企价值重估"
+    ],
+    "pit_note": "2024-04-12国务院印发国发〔2024〕10号并由证监会官网公开发布。"
+  },
+  {
+    "event_id": "EVENT-20250826-AI-PLUS",
+    "title": "国务院关于深入实施“人工智能+”行动的意见",
+    "event_occurred_date": "2025-08-21",
+    "published_date": "2025-08-26",
+    "source_org": "国务院(国发〔2025〕11号)",
+    "source_url": "https://www.gov.cn/zhengce/zhengceku/202508/content_7037862.htm",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "人工智能+",
+      "大模型",
+      "智能体",
+      "算力",
+      "具身智能",
+      "AI应用"
+    ],
+    "target_sectors": [
+      "人工智能与大模型",
+      "算力芯片与服务器",
+      "具身智能与工业AI"
+    ],
+    "pit_note": "中国政府网2025-08-26公开发布《国务院关于深入实施“人工智能+”行动的意见》。"
+  },
+  {
+    "event_id": "EVENT-20260709-FIFTEENFIVE-CARBON",
+    "title": "国务院关于印发《“十五五”碳达峰行动方案》的通知",
+    "event_occurred_date": "2026-07-05",
+    "published_date": "2026-07-09",
+    "source_org": "国务院(国发〔2026〕6号)",
+    "source_url": "https://www.gov.cn/zhengce/zhengceku/202607/content_7074827.htm",
+    "secondary_urls": [],
+    "policy_keywords": [
+      "十五五",
+      "碳达峰",
+      "新能源",
+      "储能",
+      "绿电",
+      "特高压",
+      "绿色转型"
+    ],
+    "target_sectors": [
+      "光伏风电新能源",
+      "新型储能与电网",
+      "低碳工业技改"
+    ],
+    "pit_note": "中国政府网2026-07-09公开发布《“十五五”碳达峰行动方案》。"
   }
 ]

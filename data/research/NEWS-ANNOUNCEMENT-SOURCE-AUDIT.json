@@ -1,0 +1,385 @@
+{
+  "generated_at_utc": "2026-12-14T12:23:29Z",
+  "policy_registry_audit": {
+    "total_events": 22,
+    "http_200_verified": 22,
+    "date_range": "2012-07-09..2026-07-09",
+    "events": [
+      {
+        "event_id": "EVENT-20120709-NEV-PLAN",
+        "published_date": "2012-07-09",
+        "event_occurred_date": "2012-07-09",
+        "source_org": "国务院(国发〔2012〕22号)",
+        "source_url": "https://www.gov.cn/zwgk/2012-07/09/content_2179032.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "国务院关于印发节能与新能源汽车产业发展规划（2012―2020年）的通知"
+      },
+      {
+        "event_id": "EVENT-20131025-SH-FTZ",
+        "published_date": "2013-10-25",
+        "event_occurred_date": "2013-09-29",
+        "source_org": "国家发展和改革委员会",
+        "source_url": "https://www.ndrc.gov.cn/fggz/tzgg/byggdt/201310/t20131025_1022047.html",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "【深化改革开放 加强制度创新全面推进中国（上海）自由贸易试验区建设】-国家发展和改革委员会"
+      },
+      {
+        "event_id": "EVENT-20140924-IC-FUND",
+        "published_date": "2014-06-26",
+        "event_occurred_date": "2014-09-24",
+        "source_org": "中央网信办/工信部/国务院",
+        "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "工信部正式公布《国家集成电路产业发展推进纲要》_中央网络安全和信息化委员会办公室"
+      },
+      {
+        "event_id": "EVENT-20150328-BRI",
+        "published_date": "2015-03-28",
+        "event_occurred_date": "2015-03-28",
+        "source_org": "外交部/国家发改委/商务部",
+        "source_url": "https://www.mfa.gov.cn/web/zyxw/201503/t20150328_332173.shtml",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "重要新闻_中华人民共和国外交部"
+      },
+      {
+        "event_id": "EVENT-20150519-MIC2025",
+        "published_date": "2015-05-19",
+        "event_occurred_date": "2015-05-19",
+        "source_org": "中央网信办/国务院(国发〔2015〕28号)",
+        "source_url": "https://www.cac.gov.cn/2015-05/19/c_1115335271.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "《中国制造2025》解读 -中央网络安全和信息化委员会办公室"
+      },
+      {
+        "event_id": "EVENT-20150704-INTERNET-PLUS",
+        "published_date": "2015-07-04",
+        "event_occurred_date": "2015-07-04",
+        "source_org": "中央网信办/国务院(国发〔2015〕40号)",
+        "source_url": "https://www.cac.gov.cn/2015-07/04/c_1115816346.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "国务院印发《关于积极推进“互联网＋”行动的指导意见》-中央网络安全和信息化委员会办公室"
+      },
+      {
+        "event_id": "EVENT-20150819-PHARMA-REFORM",
+        "published_date": "2015-08-19",
+        "event_occurred_date": "2015-08-19",
+        "source_org": "人民网/国务院(国发〔2015〕44号)",
+        "source_url": "http://politics.people.com.cn/n/2015/0819/c1001-27482410.html",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "改革药品医疗器械审评审批制度--时政--人民网"
+      },
+      {
+        "event_id": "EVENT-20170401-XIONGAN",
+        "published_date": "2017-04-01",
+        "event_occurred_date": "2017-04-01",
+        "source_org": "中国雄安官网/新华社受权发布",
+        "source_url": "https://www.xiongan.gov.cn/2017-04/01/c_129769132.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "受权发布：中共中央、国务院决定设立河北雄安新区-中国雄安官网"
+      },
+      {
+        "event_id": "EVENT-20170908-AGRI-SUPPLY",
+        "published_date": "2017-09-08",
+        "event_occurred_date": "2017-09-08",
+        "source_org": "国务院办公厅(国办发〔2017〕78号)",
+        "source_url": "https://www.gov.cn/zhengce/zhengceku/2017-09/08/content_5223640.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "国务院办公厅关于加快推进农业供给侧结构性改革大力发展粮食产业经济的意见_国务院文件_中国政府网"
+      },
+      {
+        "event_id": "EVENT-20180908-UHV-GRID",
+        "published_date": "2018-09-08",
+        "event_occurred_date": "2018-09-08",
+        "source_org": "行业公开报道/国家能源局国能发电力〔2018〕70号",
+        "source_url": "https://cspplaza.com/article-13178-1.html",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "新一批特高压工程来袭，将改变什么 - CSPPLAZA光热发电网-太阳能热发电行业权威媒体商务平台！"
+      },
+      {
+        "event_id": "EVENT-20190130-STAR-BOARD",
+        "published_date": "2019-01-30",
+        "event_occurred_date": "2019-01-28",
+        "source_org": "中国证券监督管理委员会",
+        "source_url": "https://www.csrc.gov.cn/csrc/c101950/c1048046/content.shtml",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "【第2号公告】《关于在上海证券交易所设立科创板并试点注册制的实施意见》_中国证券监督管理委员会"
+      },
+      {
+        "event_id": "EVENT-20190606-5G-LICENSE",
+        "published_date": "2019-06-06",
+        "event_occurred_date": "2019-06-06",
+        "source_org": "中央网信办/工信部",
+        "source_url": "https://www.cac.gov.cn/2019-06/06/c_1124591450.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "我国正式发放5G商用牌照_中央网络安全和信息化委员会办公室"
+      },
+      {
+        "event_id": "EVENT-20200601-HAINAN-FTP",
+        "published_date": "2020-06-01",
+        "event_occurred_date": "2020-06-01",
+        "source_org": "中国政府网/中共中央国务院",
+        "source_url": "https://www.gov.cn/zhengce/2020-06/01/content_5516608.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "中共中央 国务院印发海南自由贸易港建设总体方案_中央文件_中国政府网"
+      },
+      {
+        "event_id": "EVENT-20211024-DUAL-CARBON",
+        "published_date": "2021-10-24",
+        "event_occurred_date": "2021-10-24",
+        "source_org": "生态环境部/新华社受权发布",
+        "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202110/t20211024_957580.shtml",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "中共中央 国务院关于完整准确全面贯彻新发展理念做好碳达峰碳中和工作的意见"
+      },
+      {
+        "event_id": "EVENT-20220321-EAST-DATA-WEST",
+        "published_date": "2022-03-21",
+        "event_occurred_date": "2022-02-17",
+        "source_org": "国家发展和改革委员会高技术司",
+        "source_url": "https://www.ndrc.gov.cn/fzggw/jgsj/gjss/sjdt/202203/t20220321_1319862.html",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "【国家发展改革委高技术司负责同志接受中国战略新兴产业杂志专访：“东数西算”全面启动 八枢纽激发数据新活力】-国家发展和改革委员会"
+      },
+      {
+        "event_id": "EVENT-20221220-DATA-20",
+        "published_date": "2022-12-20",
+        "event_occurred_date": "2022-12-19",
+        "source_org": "生态环境部/新华网/中共中央国务院",
+        "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202212/t20221220_1008244.shtml",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "中共中央 国务院关于构建数据基础制度更好发挥数据要素作用的意见"
+      },
+      {
+        "event_id": "EVENT-20230529-WATER-NETWORK",
+        "published_date": "2023-05-29",
+        "event_occurred_date": "2023-05-29",
+        "source_org": "生态环境部/国务院文件转发",
+        "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202305/t20230529_1031583.shtml",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "中共中央 国务院印发《国家水网建设规划纲要》"
+      },
+      {
+        "event_id": "EVENT-20240318-EQUIP-UPGRADE",
+        "published_date": "2024-03-18",
+        "event_occurred_date": "2024-03-13",
+        "source_org": "国务院(国发〔2024〕7号)",
+        "source_url": "https://www.mee.gov.cn/zcwj/gwywj/202403/t20240318_1068594.shtml",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "国务院关于印发《推动大规模设备更新和消费品以旧换新行动方案》的通知"
+      },
+      {
+        "event_id": "EVENT-20240401-LOW-ALTITUDE",
+        "published_date": "2024-04-01",
+        "event_occurred_date": "2024-04-01",
+        "source_org": "福建省工信厅转发/工信部联重装〔2024〕52号",
+        "source_url": "http://gxt.fujian.gov.cn/jdhy/zxzcfg/gjzcfg/202404/t20240401_6422739.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "工信部等四部门联合印发《通用航空装备创新应用实施方案（2024—2030年）》 _ 国家政策法规 _ 省工信厅"
+      },
+      {
+        "event_id": "EVENT-20240412-NINE-RULES-V3",
+        "published_date": "2024-04-12",
+        "event_occurred_date": "2024-04-12",
+        "source_org": "中国证监会/国务院(国发〔2024〕10号)",
+        "source_url": "https://www.csrc.gov.cn/csrc/c100028/c7473562/content.shtml",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "国务院关于加强监管防范风险推动资本市场高质量发展的若干意见_中国证券监督管理委员会"
+      },
+      {
+        "event_id": "EVENT-20250826-AI-PLUS",
+        "published_date": "2025-08-26",
+        "event_occurred_date": "2025-08-21",
+        "source_org": "国务院(国发〔2025〕11号)",
+        "source_url": "https://www.gov.cn/zhengce/zhengceku/202508/content_7037862.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "国务院关于深入实施“人工智能+”行动的意见_国务院文件_中国政府网"
+      },
+      {
+        "event_id": "EVENT-20260709-FIFTEENFIVE-CARBON",
+        "published_date": "2026-07-09",
+        "event_occurred_date": "2026-07-05",
+        "source_org": "国务院(国发〔2026〕6号)",
+        "source_url": "https://www.gov.cn/zhengce/zhengceku/202607/content_7074827.htm",
+        "status": "AVAILABLE",
+        "http_status": 200,
+        "html_title": "国务院关于印发《“十五五”碳达峰行动方案》的通知_国务院文件_中国政府网"
+      }
+    ]
+  },
+  "historical_news_and_announcement_apis": [
+    {
+      "source_id": "cninfo_hisAnnouncement",
+      "url": "https://www.cninfo.com.cn/new/hisAnnouncement/query",
+      "http_status": 200,
+      "historical_depth_verified": "2012-01-01 to present (tested 2014-09-22..2014-09-24 market-wide SZSE)",
+      "total_hits_sample_window": 1698,
+      "supports_date_range_query": true,
+      "supports_fulltext_pdf_extraction": true,
+      "sample_records": [
+        {
+          "secCode": "300208",
+          "secName": "恒顺电气",
+          "title": "关于签订重大合同的补充公告",
+          "announcementTime_ms": 1411557842000,
+          "pdf_url": "https://static.cninfo.com.cn/finalpage/2014-09-24/1200259375.PDF"
+        },
+        {
+          "secCode": "300076",
+          "secName": "GQY视讯",
+          "title": "澄清公告",
+          "announcementTime_ms": 1411555892000,
+          "pdf_url": "https://static.cninfo.com.cn/finalpage/2014-09-24/1200259163.PDF"
+        },
+        {
+          "secCode": "300356",
+          "secName": "光一科技",
+          "title": "关于重大经营合同中标的公告",
+          "announcementTime_ms": 1411553287000,
+          "pdf_url": "https://static.cninfo.com.cn/finalpage/2014-09-24/1200259050.PDF"
+        }
+      ],
+      "limitations": "Per-stock query requires Cninfo orgId resolved via topSearch/query; adjunctUrl points to PDF."
+    },
+    {
+      "source_id": "eastmoney_np_anotice",
+      "url": "https://np-anotice-stock.eastmoney.com/api/security/ann",
+      "http_status": 200,
+      "historical_depth_verified": "2012-07-01 to present (tested 2012-07-01..2012-07-09)",
+      "total_hits_sample_window": 2751,
+      "supports_date_range_query": true,
+      "supports_fulltext_pdf_extraction": false,
+      "sample_records": [
+        {
+          "art_code": "AN201506300010058731",
+          "notice_date": "2012-07-09 00:00:00",
+          "title": "智云股份:2012年7月5日投资者关系活动记录表"
+        },
+        {
+          "art_code": "AN201207090005346061",
+          "notice_date": "2012-07-09 00:00:00",
+          "title": "瑞丰光电：华龙证券有限责任公司关于公司部分限售股份在创业板上市流通的核查意见"
+        },
+        {
+          "art_code": "AN201207090005345387",
+          "notice_date": "2012-07-09 00:00:00",
+          "title": "雅化集团自2012年7月9日开市起临时停牌"
+        }
+      ],
+      "limitations": "Metadata & titles reliable back to 2012+, but api/content/ann returns empty body without client token and notice_date can include later backfilled art_codes; pair with Cninfo PDF for full text."
+    },
+    {
+      "source_id": "gov_cn_zhengce_gw_search",
+      "url": "https://sousuo.www.gov.cn/search-gov/data?t=zhengce_gw",
+      "http_status": 200,
+      "historical_depth_verified": "State Council policy documents across multiple years; date query params ignored by endpoint",
+      "total_hits_sample_window": 743,
+      "supports_date_range_query": false,
+      "sample_records": [
+        {
+          "pubtimeStr": "2026.10.23",
+          "title": "国务院办公厅关于适应<em>人工智能</em>技术发展助力构建就业友好型发展方式的意见",
+          "url": "https://www.gov.cn/zhengce/zhengceku/202610/content_7084108.htm"
+        },
+        {
+          "pubtimeStr": null,
+          "title": "国务院办公厅关于促进即时配送行业高质量发展的指导意见",
+          "url": "https://www.gov.cn/zhengce/zhengceku/202409/content_6974607.htm"
+        },
+        {
+          "pubtimeStr": "2026.09.18",
+          "title": "国务院办公厅转发文化和旅游部等部门《关于促进房车消费的若干措施》的通知",
+          "url": "https://www.gov.cn/zhengce/zhengceku/202609/content_7081442.htm"
+        }
+      ],
+      "limitations": "mintime/maxtime params do not server-side restrict dates; requires client-side pubtimeStr filtering + canonical URL verification."
+    },
+    {
+      "source_id": "sina_roll_news",
+      "url": "https://feed.mix.sina.com.cn/api/roll/get",
+      "http_status": 200,
+      "historical_depth_verified": "Recent rolling feed only (page=1..50 stays within recent days; historical stime/etime returns data=[])",
+      "total_hits_sample_window": 5,
+      "supports_date_range_query": false,
+      "sample_records": [
+        {
+          "ctime": "1797250841",
+          "title": "明后两天 甘肃河东大部最低气温累计下降4至6℃ 甘南高原及陇东部分地方可达8℃以上",
+          "url": "https://finance.sina.com.cn/jjxw/2026-12-14/doc-inkecckn7888148.shtml"
+        },
+        {
+          "ctime": "1797250751",
+          "title": "【长三角日报】低温雨雪冰冻天，合肥中小学和幼儿园弹性设置上下学时间",
+          "url": "https://finance.sina.com.cn/jjxw/2026-12-14/doc-inkecckf3017687.shtml"
+        }
+      ],
+      "limitations": "GAP CONFIRMED: Not usable as a 2012-2025 historical news archive API."
+    },
+    {
+      "source_id": "cctv_ifsearch",
+      "url": "https://search.cctv.com/ifsearch.php",
+      "http_status": 200,
+      "historical_depth_verified": "Recent top 50 pages only (totalpage capped at 50 even when total=14341)",
+      "total_hits_sample_window": 14341,
+      "supports_date_range_query": false,
+      "sample_records": [
+        {
+          "title": "《大国重器 实业答卷》 20261212 从IGBT到氢能重卡 <font color=\"red\">新能源汽车</font>自主突围路",
+          "urllink": "https://tv.cctv.com/2026/12/12/VIDElAMCKtmVqqVy7kGeYmXR261212.shtml",
+          "uploadtime": "2026-12-12 23:10:44"
+        },
+        {
+          "title": "《经济信息联播》 20261211",
+          "urllink": "https://tv.cctv.com/2026/12/11/VIDExFMFyv3infXnD8LV48kE261211.shtml",
+          "uploadtime": "2026-12-11 21:48:44"
+        }
+      ],
+      "limitations": "GAP CONFIRMED: Pagination capped at 50 pages of recent items; cannot retrieve arbitrary 2012-2023 CCTV news archives."
+    }
+  ],
+  "local_market_news_archive": {
+    "files_count": 19,
+    "files": [
+      "market-news-48380054701.json.gz",
+      "market-news-48380380581.json.gz",
+      "market-news-48380977340.json.gz",
+      "market-news-48381036451.json.gz",
+      "market-news-48383072514.json.gz",
+      "market-news-48490620017.json.gz",
+      "market-news-48490681750.json.gz",
+      "market-news-48491460218.json.gz",
+      "market-news-48491478557.json.gz",
+      "market-news-48491764105.json.gz",
+      "market-news-48491854564.json.gz",
+      "market-news-48492155075.json.gz",
+      "market-news-48492365816.json.gz",
+      "market-news-48492499879.json.gz",
+      "market-news-48492538219.json.gz",
+      "market-news-48492751534.json.gz",
+      "market-news-48575205734.json.gz",
+      "market-news-48820782516.json.gz",
+      "market-news-48990921436.json.gz"
+    ],
+    "coverage_gap": "Covers 2026-12 onward only; historical company catalysts pre-2026 must query Cninfo / Eastmoney announcement APIs and verified policy registry."
+  }
+}
