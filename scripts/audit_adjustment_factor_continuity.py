@@ -119,6 +119,8 @@ def main():
     variants={"fore_factor":[], "back_factor":[], "adjust_factor":[]}
     samples=[]
     outliers={"fore_factor":[], "back_factor":[], "adjust_factor":[]}
+    year_diagnostics={k:{} for k in variants}
+    scale_diagnostics={k:{} for k in variants}
     mapped_later=0
     for r in rows:
         code,event_date,trade_date,prev_date,prev_close,preclose,fore,prev_fore,back,prev_back,adj,prev_adj=r
@@ -131,11 +133,20 @@ def main():
             # log relative error is symmetric for over/under-adjustment.
             err=math.log(observed/expected)
             variants[key].append(err)
+            year=str(event_date)[:4]
+            yd=year_diagnostics[key].setdefault(year,{"n":0,"within_1pct":0,"within_3pct":0,"max_abs_error_pct":0.0})
+            abs_pct=abs(math.expm1(err))*100
+            yd["n"]+=1; yd["within_1pct"]+=int(abs_pct<=1); yd["within_3pct"]+=int(abs_pct<=3)
+            yd["max_abs_error_pct"]=max(yd["max_abs_error_pct"],abs_pct)
+            scale=int(round(math.log10(observed/expected))) if observed>0 and expected>0 else 0
+            sd=scale_diagnostics[key].setdefault(str(scale),{"n":0,"examples":[]})
+            sd["n"]+=1
+            if len(sd["examples"])<5: sd["examples"].append({"code":code,"date":str(event_date),"expected_ratio":round(expected,8),"observed_ratio":round(observed,8),"error_pct":round(abs_pct,4)})
             outliers[key].append({"code":code,"factor_event_date":event_date,
               "matched_trading_date":trade_date,"previous_trading_date":prev_date,
               "previous_close":prev_close,"ex_date_preclose":preclose,
-              "expected_factor_ratio":round(expected,10),"observed_factor_ratio":round(observed,10),
-              "abs_error_pct":round(abs(math.expm1(err))*100,5)})
+              "factor_current":cur,"factor_previous":prev,"expected_factor_ratio":round(expected,10),"observed_factor_ratio":round(observed,10),
+              "abs_error_pct":round(abs_pct,5)})
         if len(samples)<a.sample_size:
             samples.append({"code":code,"factor_event_date":event_date,"matched_trading_date":trade_date,
               "previous_trading_date":prev_date,"previous_close":prev_close,"ex_date_preclose":preclose,
@@ -152,6 +163,8 @@ def main():
       "events_mapped_to_later_trading_day":mapped_later,
       "note":"Each factor event is mapped to the first eligible trading session on or after its event date; the count above is measured from matched dates, not hardcoded.",
       "factor_change_vs_raw_gap_error":{k:stats(v) for k,v in variants.items()},
+      "error_by_event_year":{k:{y:{"n":v["n"],"within_1pct_pct":round(v["within_1pct"]/v["n"]*100,2),"within_3pct_pct":round(v["within_3pct"]/v["n"]*100,2),"max_abs_error_pct":round(v["max_abs_error_pct"],4)} for y,v in sorted(years.items())} for k,years in year_diagnostics.items()},
+      "nearest_power_of_ten_error_buckets":scale_diagnostics,
       "largest_20_abs_errors":{k:sorted(v,key=lambda x:x["abs_error_pct"],reverse=True)[:20] for k,v in outliers.items()},
       "interpretation":"A low median and p95 error, with high within-1% coverage, supports the factor ratio and event timing for bridging ex-date gaps. This alone does not authorize look-ahead use or prove all corporate-action semantics; inspect samples and outliers.",
       "samples":samples
