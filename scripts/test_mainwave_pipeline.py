@@ -28,6 +28,7 @@ from mainwave.market_engine import (
     _limit_threshold_pct,
     causal_back_factor,
     compute_technical_features,
+    load_market_breadth_on_date,
     simulate_forward_execution,
 )
 from mainwave.pit_financials import filter_pit_financial_rows
@@ -325,6 +326,19 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         if summary.get("extractor_backend"):
             self.assertGreaterEqual(summary.get("fulltext_extracted_count", 0), 1)
             self.assertTrue(summary.get("body_keyword_hits"))
+
+    # 21. Unverified market-universe coverage must never be AVAILABLE
+    def test_21_market_breadth_without_universe_audit_is_partial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with open(cache / "market_breadth_daily.csv", "w", encoding="utf-8", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(["date", "active_count", "above_ma20", "above_ma60", "b20_pct", "b60_pct", "limit_up_count", "limit_down_count"])
+                w.writerow(["2024-01-02", 262, 100, 80, 38.17, 30.53, 5, 2])
+            result = load_market_breadth_on_date("2024-01-02", cache_dir=cache)
+            self.assertEqual(result["status"], "PARTIAL")
+            self.assertEqual(result["coverage_status"], "UNVERIFIED")
+            self.assertIn("universe_and_trading_calendar", result["coverage_reason"])
 
     # 20. Stage 1 & Stage 2 Honest Traceability (stocks_extracted > 0 & PARTIAL never counted complete)
     def test_20_reports_traceable_and_partial_never_counted_complete(self):
