@@ -62,6 +62,11 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/baostock-industry
 
+      - name: Run Phase 1 dataset integrity audit (TASK-19 to TASK-25 baseline)
+        run: |
+          set -euo pipefail
+          python3 scripts/mainwave/dataset_audit.py --data-dir /tmp/baostock-data --output output/DATASET-INTEGRITY-AUDIT.json
+
       - name: Verify real dataset artifacts
         run: |
           set -euo pipefail
