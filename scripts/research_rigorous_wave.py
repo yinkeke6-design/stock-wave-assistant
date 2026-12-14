@@ -86,6 +86,10 @@ class StrategySpec:
     gap_close_min_ret1: float = -0.005
     low_vol_top_n: int = 20
     rebalance_interval: int = 20
+    vcp_t1_base_max: float = 0.38
+    vcp_t2_range_max: float = 0.20
+    vcp_t3_range_max: float = 0.08
+    vcp_vol_ratio_min: float = 1.30
     experiment_id: str = ""
 
 
@@ -741,6 +745,101 @@ STRATEGIES: Dict[str, StrategySpec] = {
         low_vol_top_n=20,
         rebalance_interval=20,
         experiment_id="EXP-LOWVOL-001-H25",
+    ),
+    "VCP_STAGE2_BASE_V1": StrategySpec(
+        name="VCP_STAGE2_BASE_V1 · 经典米勒维尼VCP波动率收缩主升浪基准",
+        description=(
+            "120日底部整理<=38%, 40日次级收缩<=20%, 10日终极极窄收缩<=8%, "
+            "突破前日均量1.3倍放量, 阶段二均线多头排列, 市场宽度B60>=40%, "
+            "-6%紧枢轴止损+7%收盘回撤追踪退出+B60<25%系统性风控离场。"
+        ),
+        mode="vcp_stage2_breakout",
+        board_filter="mainboard",
+        max_positions=12,
+        budget_divisor=15,
+        max_daily_entries=2,
+        hold_sessions=20,
+        stop_loss_pct=-0.06,
+        trailing_stop_pct=0.07,
+        std20_max=0.035,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.35,
+        b20_chg_min=0.01,
+        min_avg_amt20=5e7,
+        risk_budget_per_trade=0.008,
+        regime_risk_off_b60=0.25,
+        min_base_breadth=0.40,
+        vol_contraction_max=0.60,
+        vcp_t1_base_max=0.38,
+        vcp_t2_range_max=0.20,
+        vcp_t3_range_max=0.08,
+        vcp_vol_ratio_min=1.30,
+        ind_top_n=999,
+        experiment_id="EXP-VCP-001",
+    ),
+    "VCP_STAGE2_LEADER_TOP10": StrategySpec(
+        name="VCP_STAGE2_LEADER_TOP10 · VCP波动率收缩+点时行业领先共振",
+        description=(
+            "在VCP基准之上叠加Point-in-Time行业领先排名前10与20日行业超额>1.5%, "
+            "验证行业动量与个股筹码结构共振效应。"
+        ),
+        mode="vcp_stage2_breakout",
+        board_filter="mainboard",
+        max_positions=12,
+        budget_divisor=15,
+        max_daily_entries=2,
+        hold_sessions=20,
+        stop_loss_pct=-0.06,
+        trailing_stop_pct=0.07,
+        std20_max=0.035,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.35,
+        b20_chg_min=0.01,
+        min_avg_amt20=5e7,
+        risk_budget_per_trade=0.008,
+        regime_risk_off_b60=0.25,
+        min_base_breadth=0.40,
+        vol_contraction_max=0.60,
+        vcp_t1_base_max=0.38,
+        vcp_t2_range_max=0.20,
+        vcp_t3_range_max=0.08,
+        vcp_vol_ratio_min=1.30,
+        ind_top_n=10,
+        ind_excess20_min=0.015,
+        experiment_id="EXP-VCP-001-LEADER",
+    ),
+    "VCP_STAGE2_TIGHT_H25": StrategySpec(
+        name="VCP_STAGE2_TIGHT_H25 · 极致收缩与25日波段波长参数高原对照",
+        description=(
+            "极致收缩形态(基底<=32%, 40日<=16%, 10日<=6%), 25交易日持有期, "
+            "-5.5%止损与7.5%追踪止盈, 检验形态极致度与持有周期的稳健性。"
+        ),
+        mode="vcp_stage2_breakout",
+        board_filter="mainboard",
+        max_positions=12,
+        budget_divisor=15,
+        max_daily_entries=2,
+        hold_sessions=25,
+        stop_loss_pct=-0.055,
+        trailing_stop_pct=0.075,
+        std20_max=0.032,
+        z10_thresh=-1.50,
+        b60_max=1.00,
+        b20_max=0.35,
+        b20_chg_min=0.01,
+        min_avg_amt20=5e7,
+        risk_budget_per_trade=0.008,
+        regime_risk_off_b60=0.25,
+        min_base_breadth=0.40,
+        vol_contraction_max=0.55,
+        vcp_t1_base_max=0.32,
+        vcp_t2_range_max=0.16,
+        vcp_t3_range_max=0.06,
+        vcp_vol_ratio_min=1.30,
+        ind_top_n=999,
+        experiment_id="EXP-VCP-001-H25",
     ),
 }
 
@@ -1639,7 +1738,7 @@ def run_simulation(
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "catastrophe_stop_loss"
                     counters["stop_loss_triggers"] += 1
-                elif spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance"} and risk_off_dates and day in risk_off_dates:
+                elif spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance", "vcp_stage2_breakout"} and risk_off_dates and day in risk_off_dates:
                     pos["pending_exit"] = True
                     pos["exit_reason"] = "market_breadth_failure"
                     counters["market_breadth_exit_triggers"] += 1
@@ -2024,6 +2123,47 @@ def simulate_portfolio(
             AND (f.c - f.l) / NULLIF(f.h - f.l, 0) >= 0.65
             AND b.b60 >= 0.25
         """
+    elif spec.mode == "vcp_stage2_breakout":
+        ind_filter_clause = ""
+        if spec.ind_top_n < 900:
+            ind_filter_clause = f"AND ir.ind_rank <= {spec.ind_top_n} AND ir.ind_ex20 >= {spec.ind_excess20_min}"
+        sig_sql = f"""
+          SELECT CAST(f.d AS VARCHAR) sd, f.code, f.c,
+            (
+              (f.activity / NULLIF(f.avg_amt20, 0)) * 2.0
+              - ((f.high10 - f.low10) / NULLIF(f.c, 0)) * 15.0
+              + COALESCE(ir.ind_ex20, 0.0) * 5.0
+            ) AS rank_score,
+            VCP_STAGE2 AS engine_tag,
+            b.b60,
+            f.avg_amt20,
+            f.std20,
+            0.75 AS regime_gross_cap
+          FROM feat f
+          JOIN breadth b USING(d)
+          LEFT JOIN (
+            SELECT d, code, MAX(ind_ex20) AS ind_ex20, MIN(ind_rank) AS ind_rank
+            FROM industry_pit_rank GROUP BY d, code
+          ) ir ON f.d = ir.d AND f.code = ir.code
+          WHERE f.seg_rn >= 125 AND f.ts = 1
+            AND COALESCE(f.st, 0) NOT IN (1, true, True)
+            {board_sql}
+            AND f.avg_amt20 >= {spec.min_avg_amt20} AND f.raw_c >= 2.0
+            AND f.std20 > 1e-6 AND f.std20 < {spec.std20_max}
+            AND f.is_limit_up_lock = 0 AND f.is_discontinuity = 0
+            AND f.c > f.ma20 AND f.ma20 > f.ma60 AND f.ma60 > COALESCE(f.ma60_20ago, f.ma60 * 0.98)
+            AND f.c >= f.high120 * 0.82
+            AND f.low120 > 0 AND (f.high120 / f.low120 - 1.0) <= {spec.vcp_t1_base_max}
+            AND f.low40 > 0 AND (f.high40 / f.low40 - 1.0) <= {spec.vcp_t2_range_max}
+            AND f.low10 > 0 AND (f.high10 / f.low10 - 1.0) <= {spec.vcp_t3_range_max}
+            AND (f.high10 - f.low10) <= (f.high40 - f.low40) * {spec.vol_contraction_max}
+            AND f.c >= f.high10 * 0.985 AND f.c >= f.high40 * 0.96
+            AND f.activity >= f.avg_amt20 * {spec.vcp_vol_ratio_min}
+            AND f.ret1 >= 0.005 AND f.pct < 9.5
+            AND b.b60 >= {spec.min_base_breadth}
+            AND (b.b20 >= {spec.b20_max} OR b.b20_chg >= {spec.b20_chg_min})
+            {ind_filter_clause}
+        """
     elif spec.mode == "low_vol_rebalance":
         sig_sql = f"""
           WITH calendar AS (
@@ -2116,7 +2256,7 @@ def simulate_portfolio(
 
     signal_screen = (
         compute_signal_screen(cal, signals_by_day, bars, spec.max_entry_gap_pct)
-        if spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance"} else None
+        if spec.mode in {"breadth_thrust", "money_flow", "industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance", "vcp_stage2_breakout"} else None
     )
     risk_off_dates = None
     if spec.mode == "breadth_thrust":
@@ -2129,10 +2269,11 @@ def simulate_portfolio(
             r[0].isoformat()
             for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
         }
-    elif spec.mode in {"industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance"}:
+    elif spec.mode in {"industry_risk_momentum", "gap_recovery", "gap_continuation", "low_vol_rebalance", "vcp_stage2_breakout"}:
+        risk_cutoff = spec.regime_risk_off_b60 if spec.regime_risk_off_b60 > 0 else 0.20
         risk_off_dates = {
             r[0].isoformat()
-            for r in con.execute("SELECT d FROM breadth WHERE b60 < 0.20").fetchall()
+            for r in con.execute(f"SELECT d FROM breadth WHERE b60 < {risk_cutoff}").fetchall()
         }
 
     res = run_simulation(
@@ -2387,6 +2528,27 @@ def run_synthetic_audit_tests() -> dict:
     assert split_result["periods"]["out_of_sample_2024_plus"]["trades"] == 1
     assert split_result["periods"]["train_1990_2020"]["cross_boundary_trades_excluded"] == 1
     results.append({"case": "period_boundary_trades_excluded_from_period_gates", "passed": True})
+
+    # Case 11: VCP tight stop (-6%) and mark-to-market execution
+    vcp_test_spec = StrategySpec(**{
+        **base_spec.__dict__,
+        "mode": "vcp_stage2_breakout",
+        "hold_sessions": 20,
+        "stop_loss_pct": -0.06,
+        "trailing_stop_pct": 0.07,
+    })
+    cal_v = ["2024-07-01", "2024-07-02", "2024-07-03", "2024-07-04"]
+    bars_v = {
+        ("2024-07-02", "sh.600030"): {"o": 10.0, "l": 9.9, "c": 10.0, "up_lock": 0, "dn_lock": 0, "ts": "1", "disc": 0, "seg_id": 0, "scale_seg_id": 0},
+        ("2024-07-03", "sh.600030"): {"o": 10.0, "l": 9.3, "c": 9.35, "up_lock": 0, "dn_lock": 0, "ts": "1", "disc": 0, "seg_id": 0, "scale_seg_id": 0},
+        ("2024-07-04", "sh.600030"): {"o": 9.3, "l": 9.2, "c": 9.3, "up_lock": 0, "dn_lock": 0, "ts": "1", "disc": 0, "seg_id": 0, "scale_seg_id": 0},
+    }
+    sigs_v = {"2024-07-01": [(2.0, "sh.600030", 10.0, "VCP", 0.5, 1e8)]}
+    rv = run_simulation(cal_v, sigs_v, bars_v, {"sh.600030": "2024-07-04"}, {}, vcp_test_spec, 0.00175, 0.00325)
+    assert rv["total_trades"] == 1
+    assert rv["audit_telemetry"]["stop_loss_triggers"] == 1
+    assert rv["audit_telemetry"]["t1_violations"] == 0
+    results.append({"case": "vcp_tight_stop_and_T1_execution", "passed": True})
 
     return {"all_passed": True, "cases": results}
 
@@ -2646,6 +2808,9 @@ def main():
             "GAP_RECLAIM_V1",
             "GAP_ACCEPT_V1",
             "LOWVOL_REBALANCE_V1",
+            "VCP_STAGE2_BASE_V1",
+            "VCP_STAGE2_LEADER_TOP10",
+            "VCP_STAGE2_TIGHT_H25",
         )
         res = simulate_portfolio(con, sid, spec, sec_meta, with_sensitivity=with_sens)
         run_id = os.environ.get("GITHUB_RUN_ID", "local")

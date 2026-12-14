@@ -1,6 +1,9 @@
-name: EXP-LOWVOL-001 Full-Market Validation
+name: EXP-VCP-001 Full-Market Validation
 
 on:
+  push:
+    branches:
+      - research/vcp-stage2-mainwave-v1
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -21,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate-lowvol:
+  validate-vcp:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -37,6 +40,7 @@ jobs:
           sudo mkswap /mnt/swapfile_extra
           sudo swapon /mnt/swapfile_extra
           free -h
+
       - name: Set up Python & DuckDB
         uses: actions/setup-python@v5
         with:
@@ -50,6 +54,7 @@ jobs:
           set -euo pipefail
           python -m py_compile scripts/research_rigorous_wave.py
           python scripts/research_rigorous_wave.py --run-self-tests
+          python scripts/test_research_vcp.py
 
       - name: Download baostock-full-dataset artifact (5,568 A-shares)
         uses: actions/download-artifact@v4
@@ -78,7 +83,7 @@ jobs:
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
 
-      - name: Run pre-registered EXP-LOWVOL-001 variants
+      - name: Run pre-registered EXP-VCP-001 variants
         env:
           RESEARCH_SOURCE_RUN_ID: ${{ inputs.source_run_id || '48123450347' }}
           RESEARCH_INDUSTRY_RUN_ID: ${{ inputs.industry_run_id || '48382524277' }}
@@ -90,72 +95,78 @@ jobs:
             --securities /tmp/baostock-data/securities.csv \
             --industry-glob '/tmp/baostock-industry/**/*.csv.gz' \
             --cache-dir /tmp/baostock-parquet \
-            --strategy-ids LOWVOL_REBALANCE_V1,LOWVOL_TOP30,LOWVOL_H25 \
-            --output data/research/EXP-LOWVOL-001.json
+            --strategy-ids VCP_STAGE2_BASE_V1,VCP_STAGE2_LEADER_TOP10,VCP_STAGE2_TIGHT_H25 \
+            --output data/research/EXP-VCP-001.json
 
-      - name: Verify EXP-LOWVOL-001 audit, experiment IDs, and gates
+      - name: Verify EXP-VCP-001 audit, experiment IDs, and gates
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          report_path = Path("data/research/EXP-LOWVOL-001.json")
+
+          report_path = Path("data/research/EXP-VCP-001.json")
           r = json.loads(report_path.read_text(encoding="utf-8"))
           assert r["schema_version"] == 5
           assert r["synthetic_audit_tests"]["all_passed"] is True
+
           cov = r["dataset_coverage"]
           assert cov["securities_csv_present"] is True
           assert cov["data_quality_audited"] is True
           assert cov["total_securities"] >= 5000
+
           audit = r["data_quality_audit"]
           assert audit["classification_reconciled"] is True
           assert audit["classification_total"] == audit["raw_daily_rows"]
           assert audit["feature_rows"] == audit["valid_bars_kept"] == cov["total_daily_rows"]
+
           assert r["run_provenance"]["workflow_run_id"] == "${{ github.run_id }}"
           assert r["run_provenance"]["code_revision"] == "${{ github.sha }}"
           assert r["run_provenance"]["daily_dataset_run_id"]
           assert r["run_provenance"]["industry_dataset_run_id"]
+
           expected = {
-              "LOWVOL_REBALANCE_V1": ("EXP-LOWVOL-001", 20, 20),
-              "LOWVOL_TOP30": ("EXP-LOWVOL-001-TOP30", 30, 20),
-              "LOWVOL_H25": ("EXP-LOWVOL-001-H25", 20, 25),
+              "VCP_STAGE2_BASE_V1": ("EXP-VCP-001", 0.08, 20),
+              "VCP_STAGE2_LEADER_TOP10": ("EXP-VCP-001-LEADER", 0.08, 20),
+              "VCP_STAGE2_TIGHT_H25": ("EXP-VCP-001-H25", 0.06, 25),
           }
           assert set(r["strategies"]) == set(expected)
-          for sid, (experiment_id, basket_size, hold) in expected.items():
+          for sid, (experiment_id, t3_max, hold) in expected.items():
               result = r["strategies"][sid]
               assert result["experiment_id"] == experiment_id
               assert result["workflow_run_id"] == "${{ github.run_id }}"
-              assert result["parameters"]["low_vol_top_n"] == basket_size
+              assert result["parameters"]["vcp_t3_range_max"] == t3_max
               assert result["parameters"]["hold_sessions"] == hold
               assert result["status"] in {"PASSED", "REJECTED"}
               assert result["signal_screen"]["classification"] == "event_screen_only_not_portfolio_validation"
               if result["status"] == "PASSED":
                   assert not result["failed_gates"]
+
           passing = any(s["status"] == "PASSED" for s in r["strategies"].values())
           assert r["any_strategy_passed"] is passing
           assert report_path.with_suffix(".md").is_file()
-          print("VERIFIED:", cov["total_securities"], "securities; any_strategy_passed=", r["any_strategy_passed"])
+          print("VERIFIED EXP-VCP-001:", cov["total_securities"], "securities; any_strategy_passed=", r["any_strategy_passed"])
           PY
 
-      - name: Upload compact EXP-LOWVOL-001 report artifact
+      - name: Upload compact EXP-VCP-001 report artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EXP-LOWVOL-001-${{ github.run_id }}
+          name: EXP-VCP-001-${{ github.run_id }}
           path: |
-            data/research/EXP-LOWVOL-001.json
-            data/research/EXP-LOWVOL-001.md
+            data/research/EXP-VCP-001.json
+            data/research/EXP-VCP-001.md
           retention-days: 90
           if-no-files-found: error
 
-      - name: Publish compact EXP-LOWVOL-001 report (with push retry)
+      - name: Publish compact EXP-VCP-001 report (with push retry)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/research/EXP-LOWVOL-001.json data/research/EXP-LOWVOL-001.md
+          git add data/research/EXP-VCP-001.json data/research/EXP-VCP-001.md
           if git diff --cached --quiet; then
             echo "No changes to publish."
             exit 0
           fi
-          git commit -m "Publish EXP-LOWVOL-001 full-market research report"
+          git commit -m "Publish EXP-VCP-001 full-market research report"
           for attempt in 1 2 3 4 5; do
             if git push origin HEAD:${{ github.ref_name }}; then
               exit 0
