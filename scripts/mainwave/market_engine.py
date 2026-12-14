@@ -147,8 +147,16 @@ def build_market_index_and_extract(
             except Exception:
                 pass
         avail_codes = sum(1 for nc in requested_codes if (stocks_dir / f"{nc}.csv").exists())
+        target_status = "AVAILABLE" if len(requested_codes) == avail_codes and requested_codes else "PARTIAL"
+        # Breadth is not certified as full-market until it is reconciled against
+        # a dated securities universe and exchange trading calendar. This engine
+        # currently has neither audit artifact, so never label it AVAILABLE.
+        breadth_status = "PARTIAL" if b_days > 0 else "NOT_AVAILABLE"
         return {
-            "status": "AVAILABLE",
+            "status": "PARTIAL",
+            "target_extraction_status": target_status,
+            "market_breadth_status": breadth_status,
+            "market_breadth_reason": "historical_universe_and_trading_calendar_coverage_not_yet_verified",
             "from_cache": from_cache,
             "total_rows_scanned": scanned_rows,
             "stocks_requested": len(requested_codes),
@@ -364,7 +372,11 @@ def load_market_breadth_on_date(asof_date: str, cache_dir: Path = DEFAULT_CACHE_
     b60 = float(latest["b60_pct"])
     regime = "RISK_ON" if b60 >= 55.0 else ("RISK_OFF" if b60 < 30.0 else "NEUTRAL")
     return {
-        "status": "AVAILABLE",
+        # A row can be useful as a provisional market-regime hint, but without
+        # verified historical universe/calendar coverage it is not full-market data.
+        "status": "PARTIAL",
+        "coverage_status": "UNVERIFIED",
+        "coverage_reason": "historical_universe_and_trading_calendar_coverage_not_yet_verified",
         "trade_date": latest["date"],
         "active_stocks": int(latest["active_count"]),
         "b20_pct": b20,
