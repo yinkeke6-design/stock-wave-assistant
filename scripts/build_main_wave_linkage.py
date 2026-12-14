@@ -104,7 +104,8 @@ def run(archive_dir, industry_glob, daily_path, output):
             snap,issuer=asof_industry(snapshots,code,event["event_date"])
             edges.append({**event,"linked_code":code,"linked_name":(issuer or {}).get("name",""),
                 "industry_snapshot_date":snap,"industry":(issuer or {}).get("industry",""),
-                "link_method":"issuer_code_exact","link_confidence":"identity_exact" if issuer else "issuer_code_only",\n                "beneficiary_status":"unverified_requires_business_evidence"})
+                "link_method":"issuer_code_exact","link_confidence":"identity_exact" if issuer else "issuer_code_only",
+                "beneficiary_status":"unverified_requires_business_evidence"})
             continue
         snap_date=max((x for x in snapshots if x<=event["event_date"]),default="")
         if not snap_date: continue
