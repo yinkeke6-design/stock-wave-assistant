@@ -54,29 +54,29 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: baostock-full-dataset
-          run-id: \${{ inputs.market_run_id || '48123450347' }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.market_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/market
       - name: Download historical industry snapshots
         uses: actions/download-artifact@v4
         with:
           name: baostock-industry-history
-          run-id: \${{ inputs.industry_run_id || '48382524277' }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.industry_run_id || '48382524277' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/industry
       - name: Download event-to-issuer linkage artifact
         uses: actions/download-artifact@v4
         with:
-          name: MAIN-WAVE-LINKAGE-001-\${{ inputs.linkage_run_id || '49151782676' }}
-          run-id: \${{ inputs.linkage_run_id || '49151782676' }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          name: MAIN-WAVE-LINKAGE-001-${{ inputs.linkage_run_id || '49151782676' }}
+          run-id: ${{ inputs.linkage_run_id || '49151782676' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/linkage
       - name: Download financial PIT artifact
         uses: actions/download-artifact@v4
         with:
-          name: MAIN-WAVE-FINANCIAL-PIT-\${{ inputs.financial_run_id || '49152146308' }}
-          run-id: \${{ inputs.financial_run_id || '49152146308' }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          name: MAIN-WAVE-FINANCIAL-PIT-${{ inputs.financial_run_id || '49152146308' }}
+          run-id: ${{ inputs.financial_run_id || '49152146308' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/financial
       - name: Verify downloaded source files
         run: |
@@ -102,7 +102,7 @@ jobs:
       - name: Upload auditable real-data report
         uses: actions/upload-artifact@v4
         with:
-          name: UNIFIED-GATEWAY-REAL-DATA-\${{ github.run_id }}
+          name: UNIFIED-GATEWAY-REAL-DATA-${{ github.run_id }}
           path: output/unified-gateway-real-cases.json
           retention-days: 90
           if-no-files-found: error
