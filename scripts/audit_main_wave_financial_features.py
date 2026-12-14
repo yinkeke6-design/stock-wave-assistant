@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Audit coverage, distributions and linkage concentration in the PIT-enriched event dataset."""
+from __future__ import annotations
+import argparse,gzip,json,math
+from collections import Counter,defaultdict
+from datetime import date
+from pathlib import Path
+
+METRICS={
+ 'roeAvg':'profit','npMargin':'profit','gpMargin':'profit','netProfit':'profit','epsTTM':'profit',
+ 'YOYNI':'growth','YOYPNI':'growth','YOYEPSBasic':'growth','YOYEquity':'growth','YOYAsset':'growth',
+ 'NRTurnRatio':'operation','NRTurnDays':'operation','INVTurnRatio':'operation','AssetTurnRatio':'operation',
+ 'currentRatio':'balance','quickRatio':'balance','cashRatio':'balance','YOYLiability':'balance','liabilityToAsset':'balance',
+ 'CFOToOR':'cash_flow','CFOToNP':'cash_flow','CFOToGr':'cash_flow','CAToAsset':'cash_flow','ebitToInterest':'cash_flow'}
+
+def num(x):
+    try:
+        v=float(x)
+        return v if math.isfinite(v) else None
+    except (TypeError,ValueError):
+        return None
+
+def qtile(xs,q):
+    if not xs:return None
+    ys=sorted(xs); p=(len(ys)-1)*q; lo=int(p); hi=min(lo+1,len(ys)-1)
+    return round(ys[lo]*(hi-p)+ys[hi]*(p-lo),6)
+
+def audit(data):
+    edges=data.get('edges',[]); values=defaultdict(list); missing=Counter(); future=[]; ages=[]
+    for e in edges:
+        event_date=e.get('event_date'); pit=e.get('financial_pit',{})
+        for metric,table in METRICS.items():
+            rec=pit.get('tables',{}).get(table,{})
+            v=num(rec.get('values',{}).get(metric))
+            if v is None: missing[metric]+=1
+            else: values[metric].append(v)
+        for table,rec in pit.get('tables',{}).items():
+            pd=rec.get('pubDate')
+            if event_date and pd and pd>event_date:
+                future.append({'code':e.get('linked_code'),'event_date':event_date,'table':table,'pubDate':pd})
+            if event_date and pd:
+                ages.append((date.fromisoformat(event_date)-date.fromisoformat(pd)).days)
+    industries=Counter(e.get('industry') or 'UNKNOWN' for e in edges)
+    top=industries.most_common(1)[0] if industries else ('NONE',0)
+    metrics={m:{'n':len(values[m]),'missing':len(edges)-len(values[m]),
+                'median':qtile(values[m],.5),'p05':qtile(values[m],.05),'p95':qtile(values[m],.95)}
+             for m in METRICS}
+    prices={}
+    for key in ('avg_pct_20','amount_ratio_5_20','turnover'):
+        xs=[v for e in edges if (v:=num(e.get(key))) is not None]
+        prices[key]={'n':len(xs),'median':qtile(xs,.5),'p05':qtile(xs,.05),'p95':qtile(xs,.95)}
+    n=len(edges)
+    return {'schema_version':1,'status':'FINANCIAL_FEATURE_QUALITY_AUDITED','edges':n,
+      'events_in_source_summary':data.get('summary',{}).get('events'),
+      'events_represented_in_edges':len({e.get('event_id') for e in edges}),
+      'unique_companies':len({e.get('linked_code') for e in edges}),
+      'link_confidence':dict(Counter(e.get('link_confidence') or 'UNKNOWN' for e in edges)),
+      'link_method':dict(Counter(e.get('link_method') or 'UNKNOWN' for e in edges)),
+      'event_types':dict(Counter(e.get('event_type') or 'UNKNOWN' for e in edges)),
+      'industry_count':len(industries),
+      'top_industry':{'name':top[0],'edges':top[1],'share_pct':round(top[1]/n*100,2) if n else None},
+      'financial_metric_coverage':metrics,'price_feature_distributions':prices,
+      'publication_age_days':{'n':len(ages),'median':qtile(ages,.5),'p95':qtile(ages,.95)},
+      'no_lookahead_check':'PASS' if not future else 'FAIL','future_rows':future[:20],
+      'interpretation':['Five-table presence is not equivalent to every metric being populated.',
+        'Sector-proxy edges are candidates, not verified beneficiaries.',
+        'A concentrated industry mapping can dominate apparent relationships.',
+        'This audit is not a strategy backtest; collected event and financial history is limited.']}
+
+def main():
+    p=argparse.ArgumentParser(); p.add_argument('--input',required=True); p.add_argument('--output',required=True); a=p.parse_args()
+    with gzip.open(a.input,'rt',encoding='utf-8') as f:data=json.load(f)
+    result=audit(data); Path(a.output).parent.mkdir(parents=True,exist_ok=True)
+    Path(a.output).write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
+    print(json.dumps(result,ensure_ascii=False,indent=2))
+if __name__=='__main__':main()
