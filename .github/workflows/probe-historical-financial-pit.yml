@@ -1,0 +1,57 @@
+name: Probe historical financial PIT availability
+on:
+  push:
+    branches: [research/rigorous-wave-v4]
+    paths:
+      - 'scripts/probe_historical_financial_pit.py'
+      - 'scripts/test_probe_historical_financial_pit.py'
+      - '.github/workflows/probe-historical-financial-pit.yml'
+  workflow_dispatch:
+    inputs:
+      linkage_run_id:
+        description: "Run containing MAIN-WAVE-FINANCIAL-LINKAGE artifact"
+        required: true
+        default: "49194011098"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: historical-financial-pit-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/rigorous-wave-v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install BaoStock
+        run: python -m pip install --disable-pip-version-check baostock
+      - name: Test and compile probe
+        run: |
+          python -m py_compile scripts/probe_historical_financial_pit.py scripts/test_probe_historical_financial_pit.py
+          python -m unittest -v scripts.test_probe_historical_financial_pit
+      - name: Download PIT-enriched linkage
+        uses: actions/download-artifact@v4
+        with:
+          name: MAIN-WAVE-FINANCIAL-LINKAGE-${{ inputs.linkage_run_id || '49194011098' }}
+          run-id: ${{ inputs.linkage_run_id || '49194011098' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/linkage
+      - name: Probe historical API coverage
+        run: |
+          set -euo pipefail
+          INPUT="$(find /tmp/linkage -name 'MAIN-WAVE-FINANCIAL-LINKAGE.json.gz' -print -quit)"
+          test -s "$INPUT"
+          python scripts/probe_historical_financial_pit.py --linkage "$INPUT" --output probe-output/historical-financial-pit-probe.json --delay 0.10 --per-industry 2 --max-codes 24
+      - name: Upload feasibility report
+        uses: actions/upload-artifact@v4
+        with:
+          name: HISTORICAL-FINANCIAL-PIT-PROBE-${{ github.run_id }}
+          path: probe-output/historical-financial-pit-probe.json
+          retention-days: 90
+          if-no-files-found: error
