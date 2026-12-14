@@ -87,7 +87,9 @@ def filter_pit_financial_rows(
         restatement_risk_note = "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
 
     return {
-        "status": "AVAILABLE",
+        # Post-asof vendor updates may overwrite historical comparative values.
+        # Quarantine such rows from strict point-in-time consumers.
+        "status": "PIT_UNVERIFIED" if restated_after_asof else "AVAILABLE",
         "report_date": latest_rd.isoformat(),
         "notice_date": latest_nd.isoformat(),
         "update_date": upd.isoformat() if upd else None,
