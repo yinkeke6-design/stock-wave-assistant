@@ -55,3 +55,15 @@ Cloudflare Pages 项目根目录为本目录，Framework preset None，Build com
 
 ## 形态筛选
 技术筛选保留箱体整理、接近箱顶、放量突破和突破回踩识别。它只用于观察候选，不自动交易，也不替代真实连板梯队与基本面核验。
+
+
+## 开源协作入口
+
+欢迎开发者参与。第一次参与请依次阅读：
+1. [贡献指南](CONTRIBUTING.md)：Fork、分支、PR、数据质量和版权边界。
+2. [项目状态](docs/PROJECT_STATUS.md)：已接通、部分接通和未打通模块。
+3. [开发入门](docs/DEVELOPMENT_GUIDE.md)：环境准备、运行检查和提交方式。
+4. [任务清单](docs/TASK_BOARD.md)：按小任务认领，先开 Issue。
+5. [第二轮整改计划](docs/SECOND_ROUND_REPAIR_PLAN.md)：工程整改目标与验收标准。
+
+**重要：** 请向 research/vcp-stage2-mainwave-v1 提交 PR，不要直接修改 main 或生产部署。当前仓库尚无 LICENSE/CLA，代码贡献前请先阅读贡献指南中的版权说明。
