@@ -110,8 +110,8 @@ def main():
       "purpose":"Determine whether factor changes reproduce the raw previous-close/ex-date-preclose ratio. Diagnostic only; no adjusted prices applied.",
       "input":{"daily":a.daily,"factors":a.factors},
       "matched_factor_events_with_prior_trading_bar":len(rows),
-      "events_mapped_to_later_trading_day":0,
-      "note":"Only exact factor-event-date to trading-bar matches are evaluated. Non-trading factor dates are excluded rather than guessed onto a later session.",
+      "events_mapped_to_later_trading_day":mapped_later,
+      "note":"Each factor event is mapped to the first eligible trading session on or after its event date; the count above is measured from matched dates, not hardcoded.",
       "factor_change_vs_raw_gap_error":{k:stats(v) for k,v in variants.items()},
       "interpretation":"A low median and p95 error, with high within-1% coverage, supports the factor ratio and event timing for bridging ex-date gaps. This alone does not authorize look-ahead use or prove all corporate-action semantics; inspect samples and outliers.",
       "samples":samples
