@@ -32,7 +32,7 @@ permissions:
 
 concurrency:
   group: unified-gateway-real-data-check
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   real-data-check:
