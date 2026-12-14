@@ -1,10 +1,16 @@
 name: Audit adjustment-factor continuity (PIT-safe)
 on:
+  push:
+    branches: [research/rigorous-wave-v4]
+    paths:
+      - 'scripts/audit_adjustment_factor_continuity.py'
+      - '.github/workflows/main-wave-adjustment-factor-audit.yml'
   workflow_dispatch:
     inputs:
       dataset_run_id:
         description: "Successful historical-data audit run ID containing baostock-full-dataset"
-        required: true
+        required: false
+        default: "48123450347"
         type: string
 permissions:
   actions: read
@@ -28,7 +34,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: baostock-full-dataset
-          run-id: ${{ inputs.dataset_run_id }}
+          run-id: ${{ inputs.dataset_run_id || '48123450347' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dataset
       - name: Run corrected non-trading-date factor audit
