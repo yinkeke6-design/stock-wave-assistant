@@ -64,20 +64,20 @@ def generate_honest_acceptance_report(
             st = "PASSED"
         test_records.append({"test_name": short, "status": st})
 
-    # 2. Load or run Stage 2 10 real historical cases
+    # 2. Always recompute Stage 2. Existing JSON is an output artifact, never
+    # an input shortcut: stale reports must not masquerade as this run.
     s2_path = stage2_json_path or (REPO_ROOT / "data" / "research" / "STAGE2-10CASES-REAL-CHAIN.json")
-    if s2_path.exists():
-        stage2_report = json.loads(s2_path.read_text(encoding="utf-8"))
-    else:
-        codes = set()
-        for cfg in STAGE2_CASES:
-            codes.add(cfg["code"])
-            ind = query_pit_industry(cfg["code"], cfg["event_date"], industry_dir=industry_dir)
-            for pc in (ind.get("pit_peer_codes") or [])[:15]:
-                codes.add(pc)
-        build_market_index_and_extract(sorted(codes), baostock_dir=baostock_dir, cache_dir=cache_dir)
-        cases = [run_single_case(cfg, baostock_dir=baostock_dir, industry_dir=industry_dir, cache_dir=cache_dir, repo_root=REPO_ROOT, peer_sample_limit=15) for cfg in STAGE2_CASES]
-        stage2_report = {"cases": cases}
+    codes = set()
+    for cfg in STAGE2_CASES:
+        codes.add(cfg["code"])
+        ind = query_pit_industry(cfg["code"], cfg["event_date"], industry_dir=industry_dir)
+        for pc in (ind.get("pit_peer_codes") or [])[:15]:
+            codes.add(pc)
+    build_market_index_and_extract(sorted(codes), baostock_dir=baostock_dir, cache_dir=cache_dir)
+    cases = [run_single_case(cfg, baostock_dir=baostock_dir, industry_dir=industry_dir, cache_dir=cache_dir, repo_root=REPO_ROOT, peer_sample_limit=15) for cfg in STAGE2_CASES]
+    stage2_report = {"cases": cases}
+    s2_path.parent.mkdir(parents=True, exist_ok=True)
+    s2_path.write_text(json.dumps(stage2_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     cases_summary = []
     for c in stage2_report.get("cases", []):
