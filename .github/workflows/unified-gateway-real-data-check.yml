@@ -1,0 +1,108 @@
+name: Unified gateway real-data PIT case check
+
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/unified_research_engine.py"
+      - "scripts/run_unified_gateway_cases.py"
+      - ".github/workflows/unified-gateway-real-data-check.yml"
+  workflow_dispatch:
+    inputs:
+      market_run_id:
+        description: "Run containing baostock-full-dataset"
+        required: true
+        default: "48123450347"
+      industry_run_id:
+        description: "Run containing baostock-industry-history"
+        required: true
+        default: "48382524277"
+      linkage_run_id:
+        description: "Run containing MAIN-WAVE-LINKAGE-001 artifact"
+        required: true
+        default: "49151782676"
+      financial_run_id:
+        description: "Run containing MAIN-WAVE-FINANCIAL-PIT artifact"
+        required: true
+        default: "49152146308"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: unified-gateway-real-data-check
+  cancel-in-progress: false
+
+jobs:
+  real-data-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and run PIT regression tests
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/unified_research_engine.py scripts/run_unified_gateway_cases.py
+          python -m unittest -v scripts.test_unified_research_engine
+      - name: Download full-market daily history artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: \${{ inputs.market_run_id || '48123450347' }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/market
+      - name: Download historical industry snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: \${{ inputs.industry_run_id || '48382524277' }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/industry
+      - name: Download event-to-issuer linkage artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MAIN-WAVE-LINKAGE-001-\${{ inputs.linkage_run_id || '49151782676' }}
+          run-id: \${{ inputs.linkage_run_id || '49151782676' }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/linkage
+      - name: Download financial PIT artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MAIN-WAVE-FINANCIAL-PIT-\${{ inputs.financial_run_id || '49152146308' }}
+          run-id: \${{ inputs.financial_run_id || '49152146308' }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/financial
+      - name: Verify downloaded source files
+        run: |
+          set -euo pipefail
+          test -s /tmp/market/daily_all.csv.gz
+          test -n "$(find /tmp/industry -name '*.csv.gz' -print -quit)"
+          test -s "$(find /tmp/linkage -name 'MAIN-WAVE-LINKAGE-001.json.gz' -print -quit)"
+          test -s "$(find /tmp/financial -name 'financial-pit.csv.gz' -print -quit)"
+          gzip -t /tmp/market/daily_all.csv.gz
+      - name: Run real PIT case studies (no synthetic pass labels)
+        run: |
+          set -euo pipefail
+          LINKAGE_FILE="$(find /tmp/linkage -name 'MAIN-WAVE-LINKAGE-001.json.gz' -print -quit)"
+          FINANCIAL_FILE="$(find /tmp/financial -name 'financial-pit.csv.gz' -print -quit)"
+          python scripts/run_unified_gateway_cases.py \
+            --linkage "$LINKAGE_FILE" \
+            --financial "$FINANCIAL_FILE" \
+            --daily /tmp/market/daily_all.csv.gz \
+            --industry-glob '/tmp/industry/**/*.csv.gz' \
+            --news-dir data/market-news-archive \
+            --limit 10 \
+            --output output/unified-gateway-real-cases.json
+      - name: Upload auditable real-data report
+        uses: actions/upload-artifact@v4
+        with:
+          name: UNIFIED-GATEWAY-REAL-DATA-\${{ github.run_id }}
+          path: output/unified-gateway-real-cases.json
+          retention-days: 90
+          if-no-files-found: error
