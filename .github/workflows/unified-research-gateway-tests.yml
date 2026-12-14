@@ -1,0 +1,35 @@
+name: Unified research gateway regression tests
+
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/unified_research_engine.py"
+      - "scripts/test_unified_research_engine.py"
+      - ".github/workflows/unified-research-gateway-tests.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "30 12 * * 1-5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unified-research-gateway-tests
+  cancel-in-progress: false
+
+jobs:
+  gateway-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile gateway
+        run: python -m py_compile scripts/unified_research_engine.py scripts/test_unified_research_engine.py
+      - name: Run PIT regression tests
+        run: python -m unittest -v scripts.test_unified_research_engine
