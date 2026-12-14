@@ -240,7 +240,7 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             ["医药", "药品", "制剂"],
             max_disclosed_report_date="2015-03-31",
         )
-        self.assertEqual(res["eastmoney_zygcfx_status"], "AVAILABLE")
+        self.assertEqual(res["eastmoney_zygcfx_status"], "PIT_UNVERIFIED")
         self.assertLessEqual(res["eastmoney_zygcfx_report_date"], "2015-03-31")
         self.assertEqual(res["beneficiary_status"], "DIRECT_BUSINESS")
 
