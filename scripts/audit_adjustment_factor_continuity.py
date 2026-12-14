@@ -90,7 +90,7 @@ def main():
     con.close()
     variants={"fore_factor":[], "back_factor":[], "adjust_factor":[]}
     samples=[]
-    skipped_first=0
+    outliers={"fore_factor":[], "back_factor":[], "adjust_factor":[]}
     mapped_later=0
     for r in rows:
         code,event_date,trade_date,prev_date,prev_close,preclose,fore,prev_fore,back,prev_back,adj,prev_adj=r
@@ -101,7 +101,13 @@ def main():
             expected=prev_close/preclose
             observed=cur/prev
             # log relative error is symmetric for over/under-adjustment.
-            variants[key].append(math.log(observed/expected))
+            err=math.log(observed/expected)
+            variants[key].append(err)
+            outliers[key].append({"code":code,"factor_event_date":event_date,
+              "matched_trading_date":trade_date,"previous_trading_date":prev_date,
+              "previous_close":prev_close,"ex_date_preclose":preclose,
+              "expected_factor_ratio":round(expected,10),"observed_factor_ratio":round(observed,10),
+              "abs_error_pct":round(abs(math.expm1(err))*100,5)})
         if len(samples)<a.sample_size:
             samples.append({"code":code,"factor_event_date":event_date,"matched_trading_date":trade_date,
               "previous_trading_date":prev_date,"previous_close":prev_close,"ex_date_preclose":preclose,
@@ -117,6 +123,7 @@ def main():
       "events_mapped_to_later_trading_day":mapped_later,
       "note":"Each factor event is mapped to the first eligible trading session on or after its event date; the count above is measured from matched dates, not hardcoded.",
       "factor_change_vs_raw_gap_error":{k:stats(v) for k,v in variants.items()},
+      "largest_20_abs_errors":{k:sorted(v,key=lambda x:x["abs_error_pct"],reverse=True)[:20] for k,v in outliers.items()},
       "interpretation":"A low median and p95 error, with high within-1% coverage, supports the factor ratio and event timing for bridging ex-date gaps. This alone does not authorize look-ahead use or prove all corporate-action semantics; inspect samples and outliers.",
       "samples":samples
     }
