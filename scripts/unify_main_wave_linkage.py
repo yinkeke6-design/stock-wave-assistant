@@ -9,7 +9,12 @@ from __future__ import annotations
 import argparse, gzip, json
 from collections import Counter
 from pathlib import Path
-from scripts.join_main_wave_financial_pit import read_financial, enrich
+try:
+    # Direct execution: Python puts scripts/ on sys.path.
+    from join_main_wave_financial_pit import read_financial, enrich
+except ModuleNotFoundError:
+    # Package execution in unit tests.
+    from scripts.join_main_wave_financial_pit import read_financial, enrich
 
 def read_json_gz(path):
     with gzip.open(path, "rt", encoding="utf-8") as f:
@@ -23,7 +28,7 @@ def build(linkage, financial_path):
         method = edge.get("link_method", "")
         edge["beneficiary_verification"] = (
             "exact_issuer_reference_unverified_business_exposure"
-            if method == "exact_issuer_code"
+            if method in {"exact_issuer_code", "issuer_code_exact"}
             else "sector_proxy_unverified"
         )
         edge["feature_chain"] = {
@@ -35,7 +40,7 @@ def build(linkage, financial_path):
         }
         edge["trade_signal"] = "NONE_LINKAGE_ONLY"
     methods = Counter(e.get("link_method", "unknown") for e in edges)
-    exact = sum(1 for e in edges if e.get("link_method") == "exact_issuer_code")
+    exact = sum(1 for e in edges if e.get("link_method") in {"exact_issuer_code", "issuer_code_exact"})
     proxy = len(edges) - exact
     complete = sum(1 for e in edges if all(e["feature_chain"].values()))
     summary = {
