@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/research_rigorous_wave.py"
       - "scripts/test_research_vcp.py"
+      - ".github/workflows/rigorous-wave-validation.yml"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -24,10 +25,11 @@ permissions:
 
 concurrency:
   group: rigorous-wave-validation
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   validate-vcp:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
