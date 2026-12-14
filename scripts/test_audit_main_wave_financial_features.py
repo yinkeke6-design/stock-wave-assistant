@@ -13,6 +13,16 @@ class FeatureAuditTests(unittest.TestCase):
         self.assertEqual(r['financial_metric_coverage']['YOYNI']['missing'],2)
         self.assertEqual(r['top_industry']['share_pct'],100.0)
         self.assertEqual(r['no_lookahead_check'],'PASS')
+    def test_cash_flow_metric_redundancy_counts_unique_issuers(self):
+        data={'edges':[
+          {'event_id':'a','event_date':'2026-01-01','linked_code':'sh.600000','financial_pit':{'tables':{'cash_flow':{'values':{'CFOToOR':'0.1','CFOToGr':'0.1'}}}}},
+          {'event_id':'b','event_date':'2026-01-02','linked_code':'sh.600000','financial_pit':{'tables':{'cash_flow':{'values':{'CFOToOR':'0.1','CFOToGr':'0.1'}}}}},
+          {'event_id':'c','event_date':'2026-01-03','linked_code':'sh.600001','financial_pit':{'tables':{'cash_flow':{'values':{'CFOToOR':'0.2','CFOToGr':'0.1'}}}}}]}
+        r=audit(data)['metric_redundancy']['CFOToOR_vs_CFOToGr']
+        self.assertEqual(r['comparable_rows'],3)
+        self.assertEqual(r['unique_issuers_compared'],2)
+        self.assertEqual(r['unique_issuers_exact_equal'],1)
+        self.assertEqual(r['unique_issuers_exact_equal_pct'],50.0)
     def test_detects_future_publication(self):
         data={'edges':[{'event_id':'x','event_date':'2026-01-01','linked_code':'sh.600000',
           'financial_pit':{'tables':{'profit':{'pubDate':'2026-01-02','values':{}}}}}]}
