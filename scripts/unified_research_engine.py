@@ -65,6 +65,21 @@ class UnifiedResearchGateway:
         self.daily_file = Path(daily_file).expanduser() if daily_file else None
         self.news_dir = Path(news_dir).expanduser() if news_dir else self.data_root / "data" / "market-news-archive"
         self.linkage_file = Path(linkage_file).expanduser() if linkage_file else None
+        self._market_cache: dict[str, list[dict[str, Any]]] | None = None
+
+    def prime_market_cache(self, codes):
+        """Read a large daily file once for a bounded set of case-study issuers."""
+        if not self.daily_file or not self.daily_file.exists():
+            self._market_cache = {}
+            return
+        wanted = {norm_code(x) for x in codes if norm_code(x)}
+        cache = {code: [] for code in wanted}
+        with open_text(self.daily_file) as f:
+            for row in csv.DictReader(f):
+                code = norm_code(row.get("code"))
+                if code in wanted:
+                    cache[code].append(row)
+        self._market_cache = cache
 
     def _industry(self, code: str, asof: date):
         files = sorted(glob.glob(self.industry_glob))
@@ -122,25 +137,31 @@ class UnifiedResearchGateway:
         if not self.daily_file or not self.daily_file.exists():
             return {"status": "NOT_AVAILABLE", "reason": "daily_history_file_not_supplied"}
         rows = []
-        with open_text(self.daily_file) as f:
-            for row in csv.DictReader(f):
-                row_code = norm_code(row.get("code"))
-                d = as_date(row.get("date") or row.get("d"))
-                if row_code != code or not d or d > asof:
-                    continue
-                if str(row.get("tradestatus", "1")).strip() not in ("1", "1.0", ""):
-                    continue
-                close = number(row.get("close"))
-                high = number(row.get("high"))
-                low = number(row.get("low"))
-                amount = number(row.get("amount"))
-                pct = number(row.get("pctChg"))
-                if close is None or close <= 0:
-                    continue
-                rows.append({"date": d, "open": number(row.get("open")),
-                             "high": high, "low": low, "close": close,
-                             "amount": amount, "turn": number(row.get("turn")),
-                             "pctChg": pct})
+        if self._market_cache is not None:
+            source_rows = self._market_cache.get(code, [])
+        else:
+            source_rows = []
+            with open_text(self.daily_file) as f:
+                for item in csv.DictReader(f):
+                    if norm_code(item.get("code")) == code:
+                        source_rows.append(item)
+        for row in source_rows:
+            d = as_date(row.get("date") or row.get("d"))
+            if not d or d > asof:
+                continue
+            if str(row.get("tradestatus", "1")).strip() not in ("1", "1.0", ""):
+                continue
+            close = number(row.get("close"))
+            high = number(row.get("high"))
+            low = number(row.get("low"))
+            amount = number(row.get("amount"))
+            pct = number(row.get("pctChg"))
+            if close is None or close <= 0:
+                continue
+            rows.append({"date": d, "open": number(row.get("open")),
+                         "high": high, "low": low, "close": close,
+                         "amount": amount, "turn": number(row.get("turn")),
+                         "pctChg": pct})
         rows.sort(key=lambda x: x["date"])
         if not rows:
             return {"status": "NOT_AVAILABLE", "reason": "no_trading_rows_on_or_before_asof"}
