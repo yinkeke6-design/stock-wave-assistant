@@ -71,10 +71,14 @@ def main():
         LAG(adj) OVER(PARTITION BY code ORDER BY event_date) AS prev_adj
       FROM f0
     ), matched AS (
-      -- Exact ex-date match avoids an explosive many-to-many forward date join.
+      -- Map each corporate-action date to the first eligible trading session
+      -- on or after the event date (weekends and exchange holidays included).
       SELECT f.*, d.d AS matched_trade_date, d.prev_date, d.prev_close, d.pc AS ex_preclose
-      FROM f JOIN d ON d.code=f.code AND d.d=f.event_date
+      FROM f JOIN d ON d.code=f.code AND d.d>=f.event_date
       WHERE d.prev_close>0 AND d.pc>0
+      QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY f.code,f.event_date ORDER BY d.d
+      )=1
     )
     SELECT code, CAST(event_date AS VARCHAR), CAST(matched_trade_date AS VARCHAR),
       CAST(prev_date AS VARCHAR), prev_close, ex_preclose,
