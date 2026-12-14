@@ -1,5 +1,11 @@
 name: Audit main-wave financial feature quality
 on:
+  push:
+    branches: [research/rigorous-wave-v4]
+    paths:
+      - 'scripts/audit_main_wave_financial_features.py'
+      - 'scripts/test_audit_main_wave_financial_features.py'
+      - '.github/workflows/main-wave-feature-quality-audit.yml'
   workflow_dispatch:
     inputs:
       linkage_run_id:
