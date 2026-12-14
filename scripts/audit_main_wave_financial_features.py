@@ -26,7 +26,7 @@ def qtile(xs,q):
     return round(ys[lo]*(hi-p)+ys[hi]*(p-lo),6)
 
 def audit(data):
-    edges=data.get('edges',[]); values=defaultdict(list); missing=Counter(); future=[]; future_period=[]; ages=[]; event_dates=[]; exact_cfo_pair=0; cfo_pair_n=0
+    edges=data.get('edges',[]); values=defaultdict(list); missing=Counter(); future=[]; future_period=[]; ages=[]; event_dates=[]; exact_cfo_pair=0; cfo_pair_n=0; issuer_cfo_pairs={}
     for e in edges:
         event_date=e.get('event_date'); pit=e.get('financial_pit',{})
         if event_date: event_dates.append(event_date)
@@ -48,6 +48,7 @@ def audit(data):
         x=num(cf.get('CFOToOR')); y=num(cf.get('CFOToGr'))
         if x is not None and y is not None:
             cfo_pair_n+=1; exact_cfo_pair+=int(x==y)
+            issuer_cfo_pairs[e.get('linked_code')]=(x,y)
     industries=Counter(e.get('industry') or 'UNKNOWN' for e in edges)
     top=industries.most_common(1)[0] if industries else ('NONE',0)
     metrics={m:{'n':len(values[m]),'missing':len(edges)-len(values[m]),
@@ -70,7 +71,10 @@ def audit(data):
       'top_industry':{'name':top[0],'edges':top[1],'share_pct':round(top[1]/n*100,2) if n else None},
       'financial_metric_coverage':metrics,'price_feature_distributions':prices,
       'publication_age_days':{'n':len(ages),'median':qtile(ages,.5),'p95':qtile(ages,.95)},
-      'metric_redundancy':{'CFOToOR_vs_CFOToGr':{'comparable_rows':cfo_pair_n,'exact_equal_rows':exact_cfo_pair,'exact_equal_pct':round(exact_cfo_pair/cfo_pair_n*100,2) if cfo_pair_n else None}},
+      'metric_redundancy':{'CFOToOR_vs_CFOToGr':{'comparable_rows':cfo_pair_n,'exact_equal_rows':exact_cfo_pair,'exact_equal_pct':round(exact_cfo_pair/cfo_pair_n*100,2) if cfo_pair_n else None,
+        'unique_issuers_compared':len(issuer_cfo_pairs),
+        'unique_issuers_exact_equal':sum(1 for x,y in issuer_cfo_pairs.values() if x==y),
+        'unique_issuers_exact_equal_pct':round(sum(1 for x,y in issuer_cfo_pairs.values() if x==y)/len(issuer_cfo_pairs)*100,2) if issuer_cfo_pairs else None}},
       'no_lookahead_check':'PASS' if not future and not future_period else 'FAIL','future_publication_rows':future[:20],'future_period_rows':future_period[:20],
       'interpretation':['Five-table presence is not equivalent to every metric being populated.',
         'Sector-proxy edges are candidates, not verified beneficiaries.',
