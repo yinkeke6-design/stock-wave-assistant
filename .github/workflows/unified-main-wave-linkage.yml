@@ -7,6 +7,10 @@ on:
       - 'scripts/unify_main_wave_linkage.py'
       - 'scripts/test_unify_main_wave_linkage.py'
       - '.github/workflows/unified-main-wave-linkage.yml'
+  workflow_run:
+    workflows: ["Main-wave point-in-time linkage research"]
+    types: [completed]
+    branches: [research/rigorous-wave-v4]
   workflow_dispatch:
     inputs:
       linkage_run_id:
@@ -28,6 +32,7 @@ concurrency:
 
 jobs:
   unify:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -45,8 +50,8 @@ jobs:
       - name: Download policy-industry-issuer-price linkage
         uses: actions/download-artifact@v4
         with:
-          name: MAIN-WAVE-LINKAGE-001-${{ inputs.linkage_run_id || '49198371374' }}
-          run-id: ${{ inputs.linkage_run_id || '49198371374' }}
+          name: MAIN-WAVE-LINKAGE-001-${{ github.event.workflow_run.id || inputs.linkage_run_id || '49198371374' }}
+          run-id: ${{ github.event.workflow_run.id || inputs.linkage_run_id || '49198371374' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/linkage
       - name: Download financial PIT source
