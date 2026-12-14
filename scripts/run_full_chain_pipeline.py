@@ -73,11 +73,56 @@ def generate_honest_acceptance_report(
         ind = query_pit_industry(cfg["code"], cfg["event_date"], industry_dir=industry_dir)
         for pc in (ind.get("pit_peer_codes") or [])[:15]:
             codes.add(pc)
-    build_market_index_and_extract(sorted(codes), baostock_dir=baostock_dir, cache_dir=cache_dir)
+    prime_info = build_market_index_and_extract(sorted(codes), baostock_dir=baostock_dir, cache_dir=cache_dir)
     cases = [run_single_case(cfg, baostock_dir=baostock_dir, industry_dir=industry_dir, cache_dir=cache_dir, repo_root=REPO_ROOT, peer_sample_limit=15) for cfg in STAGE2_CASES]
-    stage2_report = {"cases": cases}
+    status_breakdown = {}
+    for c in cases:
+        st = c["overall_chain_status"]
+        status_breakdown[st] = status_breakdown.get(st, 0) + 1
+    full_cnt = sum(1 for c in cases if c.get("full_8layer_complete"))
+    sec_master = load_securities_master(baostock_dir)
+    stage2_report = {
+        "schema_version": DATA_VERSION,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "stage": "2",
+        "data_dictionary": "scripts/mainwave/data_standard.py",
+        "dataset_audit": {
+            "securities_master": {k: v for k, v in sec_master.items() if k != "records"},
+            "market_index_prime": prime_info,
+        },
+        "linkage_honesty_summary": {
+            "total_cases": len(cases),
+            "full_8layer_complete_cases": full_cnt,
+            "partial_or_gap_cases": len(cases) - full_cnt,
+            "case_status_breakdown": status_breakdown,
+            "partial_never_counted_complete": True,
+        },
+        "cases": cases,
+    }
     s2_path.parent.mkdir(parents=True, exist_ok=True)
     s2_path.write_text(json.dumps(stage2_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    # Re-run acceptance tests after rebuilding Stage 2 so schema/lineage checks
+    # validate the fresh report, not a stale artifact from a prior run.
+    post_log = io.StringIO()
+    result = unittest.TextTestRunner(verbosity=2, stream=post_log).run(suite)
+    raw_test_log = post_log.getvalue()
+    log_path.write_text(raw_test_log, encoding="utf-8")
+    failed_ids = {t.id() for t, _ in result.failures}
+    error_ids = {t.id() for t, _ in result.errors}
+    skipped_ids = {t.id(): reason for t, reason in result.skipped}
+    test_records = []
+    for tid in all_test_ids:
+        short = tid.split(".")[-1]
+        if tid in failed_ids:
+            st = "FAILED"
+        elif tid in error_ids:
+            st = "ERROR"
+        elif tid in skipped_ids:
+            st = f"SKIPPED ({skipped_ids[tid]})"
+        else:
+            st = "PASSED"
+        test_records.append({"test_name": short, "status": st})
 
     cases_summary = []
     for c in stage2_report.get("cases", []):
