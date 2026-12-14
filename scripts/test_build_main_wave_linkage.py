@@ -14,6 +14,11 @@ class MainWaveLinkageTests(unittest.TestCase):
         self.assertNotIn("航空运输", low_altitude_industries)
         self.assertIn("航空装备制造", low_altitude_industries)
         self.assertIn("无人机制造", low_altitude_industries)
+        # Water-policy terms must not be routed into the electric-grid sector.
+        self.assertNotIn("水利", SECTORS["power_grid"]["event"])
+        self.assertNotIn("水利管理", SECTORS["power_grid"]["industry"])
+        self.assertIn("水利", SECTORS["water_resources"]["event"])
+        self.assertIn("水利管理", SECTORS["water_resources"]["industry"])
 
     def test_archived_event_normalizes_six_digit_issuer_code(self):
         with tempfile.TemporaryDirectory() as td:
