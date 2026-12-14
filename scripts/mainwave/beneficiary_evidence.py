@@ -305,10 +305,12 @@ def _fetch_eastmoney_business_pit(
             "gross_margin_pct": round(gr * 100, 2) if gr is not None and abs(gr) <= 1.5 else gr,
         })
     return {
-        "status": "AVAILABLE",
+        # REPORT_DATE is not publication time, and this endpoint exposes no
+        # NOTICE_DATE or immutable historical versions. Keep for audit only.
+        "status": "PIT_UNVERIFIED",
         "report_date": latest_rd.isoformat(),
         "lag_days": (asof - latest_rd).days,
-        "pit_notice_caveat": "Eastmoney zygcfx provides REPORT_DATE without NOTICE_DATE; recent periods are bounded by max_disclosed_report_date from PIT financials.",
+        "pit_notice_caveat": "Eastmoney zygcfx provides REPORT_DATE without NOTICE_DATE or immutable historical versions; retained for audit only, excluded from strict PIT beneficiary scoring.",
         "future_blocked": future_blocked,
         "segments": product_segments,
         "source_url": url,
