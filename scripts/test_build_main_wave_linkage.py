@@ -1,6 +1,6 @@
 import csv, gzip, json, tempfile, unittest
 from pathlib import Path
-from scripts.build_main_wave_linkage import day_of, event_sectors, load_events, load_industries, asof_industry, prior_price_status
+from scripts.build_main_wave_linkage import day_of, event_sectors, load_events, load_industries, asof_industry, prior_price_status, SECTORS
 
 class MainWaveLinkageTests(unittest.TestCase):
     def test_date_parser_and_sector_mapping(self):
@@ -9,6 +9,11 @@ class MainWaveLinkageTests(unittest.TestCase):
         self.assertIn("semiconductor", event_sectors("国家支持集成电路和芯片产业发展"))
         self.assertEqual(event_sectors("关于支持产业高质量发展的通知"), [])
         self.assertEqual(event_sectors("计算机行业服务能力持续提升"), [])
+        # Airline/airport operators are not automatically treated as eVTOL beneficiaries.
+        low_altitude_industries = SECTORS["low_altitude"]["industry"]
+        self.assertNotIn("航空运输", low_altitude_industries)
+        self.assertIn("航空装备制造", low_altitude_industries)
+        self.assertIn("无人机制造", low_altitude_industries)
 
     def test_archived_event_normalizes_six_digit_issuer_code(self):
         with tempfile.TemporaryDirectory() as td:
