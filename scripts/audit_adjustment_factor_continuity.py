@@ -56,7 +56,7 @@ def main():
         LAG(d) OVER(PARTITION BY code ORDER BY d) AS prev_date
       FROM d0
       WHERE ts='1' AND c>0
-    ), f0 AS (
+    ), f_raw AS (
       SELECT code, CAST(dividOperateDate AS DATE) AS event_date,
         TRY_CAST(foreAdjustFactor AS DOUBLE) AS fore,
         TRY_CAST(backAdjustFactor AS DOUBLE) AS back,
@@ -65,12 +65,21 @@ def main():
       WHERE TRY_CAST(foreAdjustFactor AS DOUBLE)>0
         AND TRY_CAST(backAdjustFactor AS DOUBLE)>0
         AND TRY_CAST(adjustFactor AS DOUBLE)>0
+    ), f_groups AS (
+      SELECT code,event_date,COUNT(*) AS source_rows,
+        MIN(fore) AS fore_min,MAX(fore) AS fore_max,
+        MIN(back) AS back_min,MAX(back) AS back_max,
+        MIN(adj) AS adj_min,MAX(adj) AS adj_max
+      FROM f_raw GROUP BY code,event_date
+    ), f0 AS (
+      SELECT code,event_date,fore_min AS fore,back_min AS back,adj_min AS adj,source_rows
+      FROM f_groups
+      WHERE fore_min=fore_max AND back_min=back_max AND adj_min=adj_max
     ), f AS (
       SELECT *, LAG(fore) OVER(PARTITION BY code ORDER BY event_date) AS prev_fore,
         LAG(back) OVER(PARTITION BY code ORDER BY event_date) AS prev_back,
         LAG(adj) OVER(PARTITION BY code ORDER BY event_date) AS prev_adj
-      FROM f0
-    ), matched AS (
+      FROM f0    ), matched AS (
       -- Map each corporate-action date to the first eligible trading session
       -- on or after the event date (weekends and exchange holidays included).
       SELECT f.*, d.d AS matched_trade_date, d.prev_date, d.prev_close, d.pc AS ex_preclose
@@ -86,6 +95,25 @@ def main():
     FROM matched
     ORDER BY code,event_date
     """
+    duplicate_audit=con.execute(f"""
+      WITH x AS (
+        SELECT code,CAST(dividOperateDate AS DATE) AS event_date,
+          TRY_CAST(foreAdjustFactor AS DOUBLE) AS fore,
+          TRY_CAST(backAdjustFactor AS DOUBLE) AS back,
+          TRY_CAST(adjustFactor AS DOUBLE) AS adj
+        FROM read_csv('{factors}',header=true,all_varchar=true,ignore_errors=false)
+        WHERE TRY_CAST(foreAdjustFactor AS DOUBLE)>0
+          AND TRY_CAST(backAdjustFactor AS DOUBLE)>0
+          AND TRY_CAST(adjustFactor AS DOUBLE)>0
+      ), g AS (
+        SELECT code,event_date,COUNT(*) n,
+          (MIN(fore)<>MAX(fore) OR MIN(back)<>MAX(back) OR MIN(adj)<>MAX(adj)) conflict
+        FROM x GROUP BY code,event_date
+      )
+      SELECT COUNT(*) FILTER(WHERE n>1),
+        COUNT(*) FILTER(WHERE n>1 AND conflict),
+        COALESCE(SUM(n-1) FILTER(WHERE n>1),0) FROM g
+    """).fetchone()
     rows=con.execute(sql).fetchall()
     con.close()
     variants={"fore_factor":[], "back_factor":[], "adjust_factor":[]}
@@ -120,6 +148,7 @@ def main():
       "purpose":"Determine whether factor changes reproduce the raw previous-close/ex-date-preclose ratio. Diagnostic only; no adjusted prices applied.",
       "input":{"daily":a.daily,"factors":a.factors},
       "matched_factor_events_with_prior_trading_bar":len(rows),
+      "factor_source_duplicate_audit":{"duplicate_code_dates":duplicate_audit[0],"conflicting_duplicate_code_dates":duplicate_audit[1],"extra_duplicate_rows":duplicate_audit[2],"policy":"identical duplicate dates collapsed; conflicting duplicate dates excluded from continuity statistics"},
       "events_mapped_to_later_trading_day":mapped_later,
       "note":"Each factor event is mapped to the first eligible trading session on or after its event date; the count above is measured from matched dates, not hardcoded.",
       "factor_change_vs_raw_gap_error":{k:stats(v) for k,v in variants.items()},
