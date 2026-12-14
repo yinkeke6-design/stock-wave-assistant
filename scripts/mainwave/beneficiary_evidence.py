@@ -1,8 +1,14 @@
 """Verified issuer beneficiary evidence extractor (zero hardcoded stock maps, strict PIT)."""
+
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import shutil
+import ssl
+import subprocess
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -36,6 +42,133 @@ def _lookup_cninfo_org(digits: str, cache_dir: Optional[Path] = None) -> Optiona
     return None
 
 
+def _extract_cninfo_pdf_excerpt(
+    pdf_url: str,
+    keywords: List[str],
+    *,
+    cache_dir: Optional[Path] = None,
+    max_pdf_bytes: int = 4_500_000,
+    timeout: int = 20,
+) -> Dict[str, Any]:
+    """Download Cninfo PDF and extract genuine text via Ghostscript (cached, zero fabricated text)."""
+    cdir = cache_dir or (DEFAULT_CACHE_DIR / "http")
+    cdir.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(f"pdf_txt:{pdf_url}".encode("utf-8")).hexdigest()[:24]
+    txt_cache = cdir / f"pdf_{key}.txt"
+    meta_cache = cdir / f"pdf_{key}.meta.json"
+
+    raw_text: Optional[str] = None
+    pdf_bytes_len: Optional[int] = None
+    backend = "ghostscript_txtwrite"
+
+    if txt_cache.exists() and meta_cache.exists():
+        try:
+            meta = json.loads(meta_cache.read_text(encoding="utf-8"))
+            raw_text = txt_cache.read_text(encoding="utf-8")
+            pdf_bytes_len = meta.get("pdf_bytes")
+            backend = meta.get("backend", backend)
+        except Exception:
+            raw_text = None
+
+    if raw_text is None:
+        gs_bin = shutil.which("gs")
+        if not gs_bin:
+            return {
+                "text_extraction_status": "NO_GS_BINARY",
+                "backend": None,
+                "body_keyword_hits": [],
+                "body_excerpt": None,
+            }
+        try:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            req = urllib.request.Request(
+                pdf_url,
+                headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"},
+            )
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                raw_pdf = resp.read(max_pdf_bytes + 1)
+            if len(raw_pdf) > max_pdf_bytes:
+                return {
+                    "text_extraction_status": "SKIPPED_LARGE_PDF",
+                    "backend": backend,
+                    "pdf_bytes": len(raw_pdf),
+                    "body_keyword_hits": [],
+                    "body_excerpt": None,
+                }
+            pdf_bytes_len = len(raw_pdf)
+            proc = subprocess.run(
+                [gs_bin, "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=txtwrite", "-sOutputFile=-", "-"],
+                input=raw_pdf,
+                capture_output=True,
+                timeout=timeout,
+            )
+            raw_text = proc.stdout.decode("utf-8", errors="ignore")
+            txt_cache.write_text(raw_text, encoding="utf-8")
+            meta_cache.write_text(
+                json.dumps({"pdf_url": pdf_url, "pdf_bytes": pdf_bytes_len, "backend": backend}),
+                encoding="utf-8",
+            )
+        except Exception as exc:
+            return {
+                "text_extraction_status": "DOWNLOAD_OR_PARSE_ERROR",
+                "backend": backend,
+                "error": str(exc)[:160],
+                "body_keyword_hits": [],
+                "body_excerpt": None,
+            }
+
+    # Filter out multi-line Ghostscript diagnostic warnings cleanly
+    gs_noise = (
+        "attempting to load the font using its name.",
+        "Output may be incorrect.",
+        "The page may be incomplete.",
+        "can't process embedded font stream",
+    )
+    lines = []
+    for ln in raw_text.splitlines():
+        s = ln.strip()
+        if not s or s.startswith("****") or re.match(r"^Page\s+\d+$", s):
+            continue
+        if any(ns in s for ns in gs_noise):
+            continue
+        lines.append(s)
+    cleaned = re.sub(r"\s+", " ", " ".join(lines)).strip()
+    cjk_count = len(re.findall(r"[\u4e00-\u9fff]", cleaned))
+    if cjk_count < 80:
+        return {
+            "text_extraction_status": "FONT_OR_SCAN_UNREADABLE",
+            "backend": backend,
+            "pdf_bytes": pdf_bytes_len,
+            "cjk_chars_extracted": cjk_count,
+            "body_keyword_hits": [],
+            "body_excerpt": None,
+        }
+
+    body_kw_hits = [kw for kw in keywords if kw in cleaned]
+    biz_anchors = ["主营业务", "主要产品", "营业收入", "项目", "合同", "研发", "产能"]
+    search_terms = body_kw_hits + [t for t in biz_anchors if t in cleaned]
+    excerpt = cleaned[:450]
+    for term in search_terms:
+        idx = cleaned.find(term)
+        if idx >= 0:
+            start = max(0, idx - 80)
+            excerpt = cleaned[start : start + 420]
+            break
+
+    period_m = re.search(r"(20\d{2}\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)", cleaned[:800])
+    return {
+        "text_extraction_status": "EXTRACTED_TEXT",
+        "backend": backend,
+        "pdf_bytes": pdf_bytes_len,
+        "cjk_chars_extracted": cjk_count,
+        "extracted_report_period": period_m.group(1) if period_m else None,
+        "body_keyword_hits": body_kw_hits,
+        "body_excerpt": excerpt,
+    }
+
+
 def _fetch_cninfo_announcements_pit(
     code: str,
     asof: date,
@@ -56,6 +189,7 @@ def _fetch_cninfo_announcements_pit(
     seen_ids = set()
     collected: List[Dict[str, Any]] = []
     future_blocked = 0
+
     for page in range(1, max_pages + 1):
         body, meta = http_request_cached(
             "https://www.cninfo.com.cn/new/hisAnnouncement/query",
@@ -92,7 +226,6 @@ def _fetch_cninfo_announcements_pit(
             if ts_ms:
                 pub_d = datetime.fromtimestamp(float(ts_ms) / 1000.0, timezone.utc).date()
             adj_url = str(a.get("adjunctUrl") or "").strip()
-            # Also check PDF path date e.g. finalpage/2014-08-28/...
             m_url_d = re.search(r"(\d{4}-\d{2}-\d{2})", adj_url)
             url_d = parse_date(m_url_d.group(1)) if m_url_d else None
             effective_pub = max(d for d in (pub_d, url_d) if d is not None) if (pub_d or url_d) else None
@@ -158,27 +291,23 @@ def _fetch_eastmoney_business_pit(
         }
 
     latest_rd = max(rd for rd, _ in pit_rows)
-    # Conservatively verify latest report lag (typically 60-120d after period end)
-    # Note: zygcfx lacks NOTICE_DATE; flag explicitly when latest_rd is within 45d of asof.
     latest_rows = [r for rd, r in pit_rows if rd == latest_rd]
     product_segments = []
     for r in latest_rows:
         mbi_ratio = safe_float(r.get("MBI_RATIO"))
+        gr = safe_float(r.get("GROSS_RATES"))
         product_segments.append({
             "mainop_type": r.get("MAINOP_TYPE"),
             "item_name": r.get("ITEM_NAME"),
             "revenue": safe_float(r.get("MAIN_BUSINESS_INCOME")),
             "revenue_ratio_pct": round(mbi_ratio * 100, 2) if mbi_ratio is not None and mbi_ratio <= 1.5 else mbi_ratio,
-            "gross_margin_pct": round(safe_float(r.get("GROSS_RATES")) * 100, 2)
-            if safe_float(r.get("GROSS_RATES")) is not None and abs(safe_float(r.get("GROSS_RATES"))) <= 1.5
-            else safe_float(r.get("GROSS_RATES")),
+            "gross_margin_pct": round(gr * 100, 2) if gr is not None and abs(gr) <= 1.5 else gr,
         })
-
     return {
         "status": "AVAILABLE",
         "report_date": latest_rd.isoformat(),
         "lag_days": (asof - latest_rd).days,
-        "pit_notice_caveat": "Eastmoney zygcfx provides REPORT_DATE without NOTICE_DATE; recent <60d periods should be cross-checked against Cninfo filing date.",
+        "pit_notice_caveat": "Eastmoney zygcfx provides REPORT_DATE without NOTICE_DATE; recent periods are bounded by max_disclosed_report_date from PIT financials.",
         "future_blocked": future_blocked,
         "segments": product_segments,
         "source_url": url,
@@ -215,9 +344,10 @@ def trace_beneficiary_evidence(
     policy_keywords: Optional[List[str]] = None,
     *,
     max_disclosed_report_date: Optional[str] = None,
+    inspect_fulltext: bool = True,
     cache_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Trace genuine PIT beneficiary evidence from Cninfo filings + Eastmoney zygcfx without hardcoded ticker maps."""
+    """Trace genuine PIT beneficiary evidence from Cninfo filings (with real PDF text extraction) + Eastmoney zygcfx."""
     normed = norm_code(code)
     asof = parse_date(asof_date)
     if not normed or not asof:
@@ -242,6 +372,7 @@ def trace_beneficiary_evidence(
     has_order_or_project_match = False
     has_periodic_report_pit = False
     has_filing_kw_match = False
+    has_fulltext_body_match = False
     has_profile_kw_match = False
 
     # 1. Check structured PIT revenue breakdown (zygcfx)
@@ -263,9 +394,11 @@ def trace_beneficiary_evidence(
                     "url": em_biz.get("source_url"),
                 })
 
-    # 2. Check Cninfo historical announcements/reports strictly <= asof
+    # 2. Check Cninfo historical announcements/reports strictly <= asof AND inspect PDF body text
     periodic_kws = ("年度报告", "半年度报告", "季度报告", "募集说明书", "招股说明书")
     order_kws = ("合同", "订单", "中标", "投资", "扩产", "项目")
+    candidate_anns: List[Dict[str, Any]] = []
+
     for ann in cninfo.get("announcements", []):
         title = ann.get("title", "")
         is_periodic = any(pk in title for pk in periodic_kws)
@@ -273,28 +406,70 @@ def trace_beneficiary_evidence(
         is_order = any(ok in title for ok in order_kws) and bool(kw_hits)
         if is_periodic:
             has_periodic_report_pit = True
-            evidence_records.append({
+            candidate_anns.append({
                 "source": "cninfo_hisAnnouncement",
                 "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
                 "published_date": ann["published_date"],
                 "title": title,
+                "is_periodic": True,
                 "url": ann["url"],
             })
         elif kw_hits:
             has_filing_kw_match = True
             if is_order:
                 has_order_or_project_match = True
-            evidence_records.append({
+            candidate_anns.append({
                 "source": "cninfo_hisAnnouncement",
                 "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
                 "published_date": ann["published_date"],
                 "title": title,
+                "is_periodic": False,
                 "matched_keywords": kw_hits,
                 "url": ann["url"],
             })
 
+    # Extract actual PDF text on up to 2 key filings (prioritize keyword/order filings + latest summary/periodic report)
+    inspected_fulltext = 0
+    extracted_ok = 0
+    all_body_hits: List[str] = []
+    if inspect_fulltext and candidate_anns:
+        kw_filings = [c for c in candidate_anns if not c.get("is_periodic") and c.get("url")]
+        periodic_filings = [c for c in candidate_anns if c.get("is_periodic") and c.get("url")]
+        # Prefer summaries or quarterly/half-year reports when inspecting periodic filings (faster & clean text)
+        periodic_filings.sort(
+            key=lambda x: (
+                0 if ("摘要" in x["title"] or "季度" in x["title"] or "半年度" in x["title"]) else 1,
+            )
+        )
+        to_inspect = (kw_filings[:1] + periodic_filings[:1]) or candidate_anns[:1]
+        to_inspect_urls = {x["url"] for x in to_inspect if x.get("url")}
+        for rec in candidate_anns:
+            url = rec.get("url")
+            if url and url in to_inspect_urls and inspected_fulltext < 2:
+                inspected_fulltext += 1
+                pdf_info = _extract_cninfo_pdf_excerpt(url, keywords, cache_dir=cache_dir)
+                rec["text_extraction_status"] = pdf_info.get("text_extraction_status")
+                if pdf_info.get("extracted_report_period"):
+                    rec["extracted_report_period"] = pdf_info["extracted_report_period"]
+                if pdf_info.get("text_extraction_status") == "EXTRACTED_TEXT":
+                    extracted_ok += 1
+                    rec["body_excerpt"] = pdf_info.get("body_excerpt")
+                    bhits = pdf_info.get("body_keyword_hits") or []
+                    rec["body_keyword_hits"] = bhits
+                    if bhits:
+                        has_fulltext_body_match = True
+                        rec["evidence_grade"] = "B_FILING_FULLTEXT_PIT"
+                        for k in bhits:
+                            if k not in all_body_hits:
+                                all_body_hits.append(k)
+            rec.pop("is_periodic", None)
+            evidence_records.append(rec)
+    else:
+        for rec in candidate_anns:
+            rec.pop("is_periodic", None)
+            evidence_records.append(rec)
+
     # 3. Secondary check against Sina profile when structured zygcfx lacks coverage on asof
-    sina_hits = []
     if sina_biz.get("status") == "AVAILABLE":
         mb = sina_biz.get("main_business_summary", "")
         sina_hits = [kw for kw in keywords if kw in mb]
@@ -316,10 +491,10 @@ def trace_beneficiary_evidence(
     elif has_order_or_project_match:
         b_status = "DISCLOSED_ORDER"
         conf = "B_AUTHORITATIVE"
-    elif has_structured_match or (has_filing_kw_match and has_periodic_report_pit):
+    elif has_structured_match or (has_filing_kw_match and has_periodic_report_pit) or (has_periodic_report_pit and has_fulltext_body_match):
         b_status = "DIRECT_BUSINESS"
         conf = "B_AUTHORITATIVE"
-    elif has_filing_kw_match or (has_periodic_report_pit and has_profile_kw_match):
+    elif has_filing_kw_match or has_fulltext_body_match or (has_periodic_report_pit and has_profile_kw_match):
         b_status = "PRODUCT_TECH_RELATED"
         conf = "C_PARTIAL"
     elif has_profile_kw_match:
@@ -337,6 +512,12 @@ def trace_beneficiary_evidence(
         "confidence_level": conf,
         "matched_revenue_ratio_pct": round(matched_revenue_pct, 2) if has_structured_match else None,
         "cninfo_announcements_pit_count": cninfo.get("count", 0),
+        "content_extraction_summary": {
+            "announcements_inspected_fulltext": inspected_fulltext,
+            "fulltext_extracted_count": extracted_ok,
+            "body_keyword_hits": all_body_hits,
+            "extractor_backend": "ghostscript_txtwrite" if shutil.which("gs") else None,
+        },
         "eastmoney_zygcfx_status": em_biz.get("status"),
         "eastmoney_zygcfx_report_date": em_biz.get("report_date"),
         "eastmoney_zygcfx_gap_reason": None if em_biz.get("status") == "AVAILABLE" else em_biz.get("reason"),

@@ -1,4 +1,5 @@
 """Point-in-Time 5-statement financial connector (strict NOTICE_DATE <= asof_date)."""
+
 from __future__ import annotations
 
 import json
@@ -29,7 +30,6 @@ def _fetch_em_table_pit(
         payload = json.loads(body)
     except Exception:
         return {"status": "FAILED", "error": "invalid_json", "url": url}
-
     rows = (payload.get("result") or {}).get("data") or []
     return filter_pit_financial_rows(rows, asof, source_url=url)
 
@@ -43,15 +43,20 @@ def filter_pit_financial_rows(
     """Pure PIT filter usable directly in tests (supports fault injection)."""
     pit_rows = []
     future_notice_blocked = 0
+    future_report_blocked = 0
     missing_notice_blocked = 0
+
     for r in rows:
         rd = parse_date(r.get("REPORT_DATE") or r.get("statDate"))
         nd = parse_date(r.get("NOTICE_DATE") or r.get("pubDate"))
         if not nd:
             missing_notice_blocked += 1
             continue
-        if nd > asof or (rd and rd > asof):
+        if nd > asof:
             future_notice_blocked += 1
+            continue
+        if rd and rd > asof:
+            future_report_blocked += 1
             continue
         pit_rows.append((rd or nd, nd, r))
 
@@ -59,7 +64,9 @@ def filter_pit_financial_rows(
         return {
             "status": "NOT_AVAILABLE",
             "reason": "no_disclosed_financial_row_on_or_before_asof",
+            "rows_scanned": len(rows),
             "future_notice_blocked": future_notice_blocked,
+            "future_report_blocked": future_report_blocked,
             "missing_notice_blocked": missing_notice_blocked,
             "source_url": source_url,
         }
@@ -68,14 +75,30 @@ def filter_pit_financial_rows(
     latest_rd, latest_nd, latest = pit_rows[0]
     upd = parse_date(latest.get("UPDATE_DATE"))
     restated_after_asof = bool(upd and upd > asof)
+    lag_notice_to_update_days = (upd - latest_nd).days if (upd and latest_nd) else None
+
+    if restated_after_asof:
+        restatement_risk_note = (
+            f"NOTICE_DATE ({latest_nd.isoformat()}) <= asof ({asof.isoformat()}), "
+            f"but Eastmoney UPDATE_DATE is {upd.isoformat()} (+{lag_notice_to_update_days}d). "
+            "Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
+        )
+    else:
+        restatement_risk_note = "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
+
     return {
         "status": "AVAILABLE",
         "report_date": latest_rd.isoformat(),
         "notice_date": latest_nd.isoformat(),
         "update_date": upd.isoformat() if upd else None,
+        "datatype": latest.get("DATATYPE") or latest.get("REPORT_TYPE"),
         "restatement_after_asof_warning": restated_after_asof,
+        "lag_notice_to_update_days": lag_notice_to_update_days,
+        "restatement_risk_note": restatement_risk_note,
+        "rows_scanned": len(rows),
         "rows_pit_available": len(pit_rows),
         "future_notice_blocked": future_notice_blocked,
+        "future_report_blocked": future_report_blocked,
         "missing_notice_blocked": missing_notice_blocked,
         "row": latest,
         "source_url": source_url,
@@ -163,6 +186,12 @@ def query_pit_financials(
     }
 
     restatement_warnings = [k for k, v in tables.items() if v.get("restatement_after_asof_warning")]
+    all_nd_le_asof = all(
+        (parse_date(v.get("notice_date")) <= asof)
+        for v in tables.values()
+        if v.get("status") == "AVAILABLE" and v.get("notice_date")
+    )
+
     return {
         "status": "AVAILABLE" if len(available_tables) == 4 else "PARTIAL",
         "code": normed,
@@ -174,10 +203,22 @@ def query_pit_financials(
                 "report_date": v.get("report_date"),
                 "notice_date": v.get("notice_date"),
                 "update_date": v.get("update_date"),
+                "datatype": v.get("datatype"),
+                "rows_scanned": v.get("rows_scanned", 0),
                 "future_notice_blocked": v.get("future_notice_blocked", 0),
+                "missing_notice_blocked": v.get("missing_notice_blocked", 0),
                 "restatement_after_asof_warning": v.get("restatement_after_asof_warning", False),
+                "lag_notice_to_update_days": v.get("lag_notice_to_update_days"),
+                "restatement_risk_note": v.get("restatement_risk_note"),
             }
             for k, v in tables.items()
+        },
+        "pit_audit": {
+            "all_notice_dates_le_asof": all_nd_le_asof,
+            "total_rows_scanned": sum(int(v.get("rows_scanned", 0) or 0) for v in tables.values()),
+            "total_future_notice_blocked": sum(int(v.get("future_notice_blocked", 0) or 0) for v in tables.values()),
+            "total_missing_notice_blocked": sum(int(v.get("missing_notice_blocked", 0) or 0) for v in tables.values()),
+            "restatement_warnings_count": len(restatement_warnings),
         },
         "restatement_warnings": restatement_warnings,
         "metrics": metrics,
