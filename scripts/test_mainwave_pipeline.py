@@ -261,14 +261,14 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         self.assertIn("NOT_AVAILABLE", unavail["northbound_daily_flow"])
 
     # 16. Financials Restatement Risk Audit & Missing Notice Block
-    def test_16_financial_restatement_warning_and_missing_notice_block(self):
+    def test_16_financial_restatement_is_quarantined_and_missing_notice_block(self):
         rows = [
             {"REPORT_DATE": "2014-06-30", "NOTICE_DATE": "2014-08-28", "UPDATE_DATE": "2015-08-27", "OPERATE_INCOME": 100},
             {"REPORT_DATE": "2014-09-30", "NOTICE_DATE": "2014-10-28", "UPDATE_DATE": "2014-10-28", "OPERATE_INCOME": 150},
             {"REPORT_DATE": "2014-03-31", "NOTICE_DATE": None, "UPDATE_DATE": "2014-04-20", "OPERATE_INCOME": 50},
         ]
         res = filter_pit_financial_rows(rows, date(2014, 9, 24))
-        self.assertEqual(res["status"], "AVAILABLE")
+        self.assertEqual(res["status"], "PIT_UNVERIFIED")
         self.assertEqual(res["report_date"], "2014-06-30")
         self.assertTrue(res["restatement_after_asof_warning"])
         self.assertEqual(res["future_notice_blocked"], 1)
