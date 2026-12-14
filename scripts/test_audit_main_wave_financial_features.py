@@ -17,4 +17,10 @@ class FeatureAuditTests(unittest.TestCase):
         data={'edges':[{'event_id':'x','event_date':'2026-01-01','linked_code':'sh.600000',
           'financial_pit':{'tables':{'profit':{'pubDate':'2026-01-02','values':{}}}}}]}
         self.assertEqual(audit(data)['no_lookahead_check'],'FAIL')
+    def test_detects_future_statement_period(self):
+        data={'edges':[{'event_id':'x','event_date':'2026-01-01','linked_code':'sh.600000',
+          'financial_pit':{'tables':{'profit':{'pubDate':'2025-10-30','statDate':'2026-03-31','values':{}}}}}]}
+        r=audit(data)
+        self.assertEqual(r['no_lookahead_check'],'FAIL')
+        self.assertEqual(len(r['future_period_rows']),1)
 if __name__=='__main__':unittest.main()
