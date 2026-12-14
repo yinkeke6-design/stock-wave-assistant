@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end real-data Main-Wave Linkage Pipeline (Stage 1 / Stage 2 / Custom Case)."""
+
 from __future__ import annotations
 
 import argparse
@@ -51,8 +52,6 @@ STAGE1_CASES: List[Dict[str, str]] = [
     },
 ]
 
-
-
 STAGE2_CASES: List[Dict[str, str]] = [
     {"case_id": "CASE-01", "code": "sz.002594", "event_date": "2012-07-09", "event_id": "EVENT-20120709-NEV-PLAN", "notes": "新能源汽车规划-比亚迪"},
     {"case_id": "CASE-02", "code": "sh.600584", "event_date": "2014-09-24", "event_id": "EVENT-20140924-IC-FUND", "notes": "国家集成电路大基金-长电科技"},
@@ -65,6 +64,155 @@ STAGE2_CASES: List[Dict[str, str]] = [
     {"case_id": "CASE-09", "code": "sz.002030", "event_date": "2023-05-29", "event_id": "EVENT-20230529-WATER-NETWORK", "notes": "反例证伪检查:国家水网规划 vs 达安基因(体外诊断非水利)"},
     {"case_id": "CASE-10", "code": "sz.000099", "event_date": "2024-04-01", "event_id": "EVENT-20240401-LOW-ALTITUDE", "notes": "通用航空与低空经济方案-中信海直"},
 ]
+
+
+def _classify_case_honesty(
+    *,
+    policy_res: Dict[str, Any],
+    pit_ind: Dict[str, Any],
+    beneficiary: Dict[str, Any],
+    financials: Dict[str, Any],
+    inst_flow: Dict[str, Any],
+    tech: Dict[str, Any],
+    forward_sim: Dict[str, Any],
+) -> Dict[str, Any]:
+    partial_layers: List[str] = []
+    unverified_layers: List[str] = []
+
+    if policy_res.get("status") != "AVAILABLE":
+        unverified_layers.append("layer1_policy_news")
+    if pit_ind.get("status") != "AVAILABLE":
+        unverified_layers.append("layer2_pit_industry")
+
+    b_stat = beneficiary.get("beneficiary_status")
+    b_conf = beneficiary.get("confidence_level")
+    if b_stat == "UNVERIFIED" or b_conf == "NOT_AVAILABLE":
+        unverified_layers.append("layer3_beneficiary_evidence")
+    elif b_conf == "C_PARTIAL" or b_stat == "CONCEPT_ONLY":
+        partial_layers.append("layer3_beneficiary_evidence")
+
+    fin_stat = financials.get("status")
+    if fin_stat == "PARTIAL":
+        partial_layers.append("layer4_pit_financials")
+    elif fin_stat != "AVAILABLE":
+        unverified_layers.append("layer4_pit_financials")
+
+    inst_stat = inst_flow.get("status")
+    if inst_stat == "PARTIAL":
+        partial_layers.append("layer5_institutional_flow")
+    elif inst_stat != "AVAILABLE":
+        unverified_layers.append("layer5_institutional_flow")
+
+    if tech.get("status") != "COMPUTED_REAL_OHLCV":
+        unverified_layers.append("layer6_technical_ohlcv")
+    if forward_sim.get("status") != "SIMULATED":
+        unverified_layers.append("layer8_forward_simulation")
+
+    core_layers_ok = (
+        policy_res.get("status") == "AVAILABLE"
+        and pit_ind.get("status") == "AVAILABLE"
+        and fin_stat == "AVAILABLE"
+        and tech.get("status") == "COMPUTED_REAL_OHLCV"
+        and forward_sim.get("status") == "SIMULATED"
+    )
+    full_8layer_complete = (not partial_layers) and (not unverified_layers) and core_layers_ok
+
+    if not core_layers_ok:
+        overall_status = "INCOMPLETE_CORE_GAP"
+    elif "layer3_beneficiary_evidence" in unverified_layers:
+        overall_status = "PARTIAL_UNVERIFIED_BENEFICIARY"
+    elif "layer3_beneficiary_evidence" in partial_layers:
+        overall_status = "PARTIAL_WEAK_BENEFICIARY_AND_INSTITUTIONAL_GAP"
+    elif partial_layers == ["layer5_institutional_flow"] and not unverified_layers:
+        overall_status = "PARTIAL_INSTITUTIONAL_GAP"
+    elif partial_layers or unverified_layers:
+        overall_status = "PARTIAL_WITH_EXPLICIT_GAPS"
+    else:
+        overall_status = "COMPLETE"
+
+    return {
+        "overall_chain_status": overall_status,
+        "full_8layer_complete": full_8layer_complete,
+        "core_layers_pit_verified": core_layers_ok,
+        "partial_layers": partial_layers,
+        "unverified_or_unavailable_layers": unverified_layers,
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete.",
+    }
+
+
+def _build_raw_lineage(
+    *,
+    code: str,
+    baostock_dir: Path,
+    cache_dir: Path,
+    policy_res: Dict[str, Any],
+    pit_ind: Dict[str, Any],
+    beneficiary: Dict[str, Any],
+    financials: Dict[str, Any],
+    inst_flow: Dict[str, Any],
+    tech: Dict[str, Any],
+    forward_sim: Dict[str, Any],
+) -> Dict[str, Any]:
+    primary_policy = (policy_res.get("verified_policies") or [None])[0]
+    tables_meta = financials.get("tables_meta") or {}
+    return {
+        "policy_source": {
+            "event_id": primary_policy.get("event_id") if primary_policy else None,
+            "published_date": primary_policy.get("published_date") if primary_policy else None,
+            "source_url": primary_policy.get("source_url") if primary_policy else None,
+            "http_status": primary_policy.get("http_status") if primary_policy else None,
+        },
+        "industry_source": {
+            "snapshot_date": pit_ind.get("snapshot_date"),
+            "industry_code": pit_ind.get("industry_code"),
+            "snapshot_file": pit_ind.get("source_file"),
+        },
+        "beneficiary_sources": {
+            "cninfo_announcements_pit_count": beneficiary.get("cninfo_announcements_pit_count"),
+            "content_extraction_summary": beneficiary.get("content_extraction_summary"),
+            "eastmoney_zygcfx_report_date": beneficiary.get("eastmoney_zygcfx_report_date"),
+            "top_evidence_urls": [
+                {
+                    "source": r.get("source"),
+                    "published_date": r.get("published_date"),
+                    "url": r.get("url"),
+                    "text_extraction_status": r.get("text_extraction_status"),
+                }
+                for r in (beneficiary.get("evidence_records") or [])[:4]
+            ],
+        },
+        "financial_sources": {
+            tbl: {
+                "report_date": meta.get("report_date"),
+                "notice_date": meta.get("notice_date"),
+                "update_date": meta.get("update_date"),
+                "restatement_after_asof_warning": meta.get("restatement_after_asof_warning"),
+            }
+            for tbl, meta in tables_meta.items()
+        },
+        "institutional_sources": {
+            "status": inst_flow.get("status"),
+            "top10_report_date": (inst_flow.get("top10_freeholders_pit") or {}).get("report_date"),
+            "top10_notice_date": (inst_flow.get("top10_freeholders_pit") or {}).get("notice_date"),
+            "holdernum_notice_date": (inst_flow.get("shareholder_concentration_pit") or {}).get("notice_date"),
+            "lhb_events_le_asof": (inst_flow.get("dragon_tiger_list_pit") or {}).get("total_events_le_asof"),
+        },
+        "market_ohlcv_source": {
+            "daily_gz": str(baostock_dir / "daily_all.csv.gz"),
+            "cached_stock_csv": str(cache_dir / "stocks" / f"{code}.csv"),
+            "latest_trade_date": tech.get("latest_trade_date"),
+            "tradable_bars_le_asof": tech.get("tradable_bars_le_asof"),
+            "breadth_trade_date": (tech.get("market_breadth") or {}).get("trade_date"),
+        },
+        "forward_simulation_source": {
+            "actual_entry_date": forward_sim.get("actual_entry_date"),
+            "horizon_exits": {
+                hk: hv.get("actual_exit_date")
+                for hk, hv in (forward_sim.get("horizons") or {}).items()
+            },
+        },
+    }
+
 
 def run_single_case(
     case_cfg: Dict[str, str],
@@ -147,6 +295,29 @@ def run_single_case(
         "layer8_forward_simulation": forward_sim.get("status"),
     }
 
+    honesty = _classify_case_honesty(
+        policy_res=policy_res,
+        pit_ind=pit_ind,
+        beneficiary=beneficiary,
+        financials=financials,
+        inst_flow=inst_flow,
+        tech=tech,
+        forward_sim=forward_sim,
+    )
+
+    raw_lineage = _build_raw_lineage(
+        code=code,
+        baostock_dir=baostock_dir,
+        cache_dir=cache_dir,
+        policy_res=policy_res,
+        pit_ind=pit_ind,
+        beneficiary=beneficiary,
+        financials=financials,
+        inst_flow=inst_flow,
+        tech=tech,
+        forward_sim=forward_sim,
+    )
+
     return {
         "case_id": case_cfg.get("case_id", f"CUSTOM-{code}-{asof}"),
         "code": code,
@@ -154,7 +325,11 @@ def run_single_case(
         "event_date": asof,
         "event_id": event_id,
         "notes": case_cfg.get("notes"),
+        "overall_chain_status": honesty["overall_chain_status"],
+        "full_8layer_complete": honesty["full_8layer_complete"],
+        "honesty_audit": honesty,
         "layer_statuses": layer_statuses,
+        "raw_data_lineage": raw_lineage,
         "modules": {
             "policy_events": policy_res,
             "pit_industry": pit_ind,
@@ -175,6 +350,7 @@ def main():
     parser.add_argument("--code")
     parser.add_argument("--date")
     parser.add_argument("--event-id")
+    parser.add_argument("--rebuild-breadth", action="store_true")
     parser.add_argument("--baostock-dir", default=str(DEFAULT_BAOSTOCK_DIR))
     parser.add_argument("--industry-dir", default=str(DEFAULT_INDUSTRY_DIR))
     parser.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR))
@@ -195,7 +371,6 @@ def main():
         cases_cfg = list(STAGE1_CASES)
 
     sec_master = load_securities_master(baostock_dir)
-    # Pre-collect target codes + up to 40 PIT industry peers per case so daily_all.csv.gz is scanned ONCE
     from mainwave.pit_industry import query_pit_industry as _qind
     codes_to_prime = set()
     for c in cases_cfg:
@@ -206,10 +381,12 @@ def main():
             peer_limit = 15 if args.stage == "2" else 40
             for pc in (ind_pre.get("pit_peer_codes") or [])[:peer_limit]:
                 codes_to_prime.add(pc)
+
     prime_info = build_market_index_and_extract(
         sorted(codes_to_prime),
         baostock_dir=baostock_dir,
         cache_dir=cache_dir,
+        force_rebuild_breadth=args.rebuild_breadth,
     )
 
     results = []
@@ -225,6 +402,12 @@ def main():
             )
         )
 
+    status_breakdown: Dict[str, int] = {}
+    for c in results:
+        st = c["overall_chain_status"]
+        status_breakdown[st] = status_breakdown.get(st, 0) + 1
+    full_cnt = sum(1 for c in results if c["full_8layer_complete"])
+
     report = {
         "schema_version": DATA_VERSION,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -234,14 +417,21 @@ def main():
             "securities_master": {k: v for k, v in sec_master.items() if k != "records"},
             "market_index_prime": prime_info,
         },
+        "linkage_honesty_summary": {
+            "total_cases": len(results),
+            "full_8layer_complete_cases": full_cnt,
+            "partial_or_gap_cases": len(results) - full_cnt,
+            "case_status_breakdown": status_breakdown,
+            "partial_never_counted_complete": True,
+        },
         "cases": results,
     }
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote {out_path} ({len(results)} cases)")
+    print(f"Wrote {out_path} ({len(results)} cases) | full_complete={full_cnt}/{len(results)} | breakdown={status_breakdown}")
     for c in results:
-        print("===", c["case_id"], c["code"], c["company_name"], c["event_date"], "===")
+        print("===", c["case_id"], c["code"], c["company_name"], c["event_date"], "->", c["overall_chain_status"], "===")
         print("  Layer statuses:", json.dumps(c["layer_statuses"], ensure_ascii=False))
         sim = c["modules"]["forward_execution_simulation"]
         for hk, hv in sim.get("horizons", {}).items():

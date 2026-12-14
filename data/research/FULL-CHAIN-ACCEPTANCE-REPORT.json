@@ -1,14 +1,15 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-14T11:58:35.211364+00:00",
+  "generated_at_utc": "2026-12-14T12:33:49.302300+00:00",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
-    "total_run": 15,
+    "total_run": 20,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
     "all_passed": true,
+    "test_execution_log_path": "data/research/TEST-EXECUTION-LOG.txt",
     "details": [
       {
         "test_name": "test_01_pit_future_isolation_blocks_future_policy_and_financial",
@@ -69,6 +70,26 @@
       {
         "test_name": "test_15_stage2_real_report_counterexample_and_limit_up_invariants",
         "status": "PASSED"
+      },
+      {
+        "test_name": "test_16_financial_restatement_warning_and_missing_notice_block",
+        "status": "PASSED"
+      },
+      {
+        "test_name": "test_17_institutional_flow_pit_guards_and_zero_forward_columns",
+        "status": "PASSED"
+      },
+      {
+        "test_name": "test_18_board_specific_limit_thresholds_by_effective_date",
+        "status": "PASSED"
+      },
+      {
+        "test_name": "test_19_expanded_policy_archive_and_pdf_body_extraction",
+        "status": "PASSED"
+      },
+      {
+        "test_name": "test_20_reports_traceable_and_partial_never_counted_complete",
+        "status": "PASSED"
       }
     ]
   },
@@ -83,16 +104,42 @@
       "manifest_quality_status": "partial_bse_coverage",
       "bse_coverage_note": "BSE historical delisted coverage incomplete in upstream BaoStock"
     },
+    "market_index_prime": {
+      "status": "AVAILABLE",
+      "from_cache": true,
+      "total_rows_scanned": 18767277,
+      "stocks_requested": 130,
+      "stocks_already_cached": 130,
+      "stocks_newly_extracted": 0,
+      "stocks_extracted": 130,
+      "stocks_total_cached_in_dir": 156,
+      "breadth_days_computed": 8781,
+      "breadth_date_min": "1990-12-19",
+      "breadth_date_max": "2026-12-09",
+      "breadth_max_active_stocks": 5221,
+      "breadth_latest_date_active_stocks": 262,
+      "breadth_path": "/tmp/mainwave-cache/market_breadth_daily.csv"
+    },
     "daily_ohlcv_range": "1990-12-19 to 2026-12-08 complete (2026-12-09 partial shard 18: 262 stocks)",
     "industry_snapshots": "241 monthly CSRC snapshots (2006-12-29 to 2026-12-10, 820,309 rows)",
     "bse_coverage": "PARTIAL (current BSE probe only; historical delisted BSE NOT_AVAILABLE)"
   },
+  "linkage_honesty_summary": {
+    "total_cases": 10,
+    "full_8layer_complete_cases": 0,
+    "partial_or_gap_cases": 10,
+    "case_status_breakdown": {
+      "PARTIAL_INSTITUTIONAL_GAP": 9,
+      "PARTIAL_UNVERIFIED_BENEFICIARY": 1
+    },
+    "partial_never_counted_complete": true
+  },
   "honest_layer_limitations": {
-    "layer1_policy_news": "Market-news-archive snapshots cover Dec 2026+; pre-2026 policies rely on verified URL registry + Cninfo historical announcements.",
+    "layer1_policy_news": "22 PIT-dated verified policy URLs (2012-2026); daily market-news-archive covers Dec 2026+ only (Sina roll & CCTV ifsearch lack multi-year archive APIs); pre-2026 historical filings rely on Cninfo & Eastmoney announcement APIs.",
     "layer2_pit_industry": "Monthly CSRC snapshots (not daily); CSRC 2001->2012 taxonomy transition makes pre-2013 legacy buckets (e.g. 其他制造业) coarse.",
-    "layer3_beneficiary_evidence": "Cninfo filings + Eastmoney zygcfx available for most A-shares from ~2012+; some issuers (e.g. 002594 in 2012, 300024 in 2015, 600406 in 2018) lack pre-2016/pre-2019 Eastmoney zygcfx structured tables and fall back honestly to Cninfo filings + static IPO summary (C_PARTIAL or DISCLOSED_ORDER).",
-    "layer4_pit_financials": "Eastmoney 5-dim tables have exact REPORT_DATE & NOTICE_DATE; restatements after asof_date are flagged via UPDATE_DATE > asof_date.",
-    "layer5_institutional_flow": "PARTIAL: PIT Top-10 circulating holders, shareholder count concentration, and LHB are connected; complete all-fund holdings, daily Northbound flow, and tick-level institutional flow are NOT_AVAILABLE in free APIs."
+    "layer3_beneficiary_evidence": "Cninfo filings (with Ghostscript PDF body extraction where readable) + Eastmoney zygcfx available for most A-shares from ~2012+; legacy pre-2015 scanned/custom-font PDFs cleanly report FONT_OR_SCAN_UNREADABLE.",
+    "layer4_pit_financials": "Eastmoney 5-dim tables strictly enforce NOTICE_DATE <= asof_date; post-asof comparative sync/restatement risk is explicitly surfaced via UPDATE_DATE > asof_date audit.",
+    "layer5_institutional_flow": "PARTIAL: PIT Top-10 circulating holders, shareholder count concentration, and LHB (zero forward D1..D30 columns) are connected; complete all-fund holdings, daily Northbound flow, and tick-level institutional flow are NOT_AVAILABLE in free APIs."
   },
   "stage2_10_cases_summary": [
     {
@@ -100,10 +147,12 @@
       "code": "sz.002594",
       "company_name": "比亚迪",
       "event_date": "2012-07-09",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "制造业-其他制造业-其他制造业",
       "pit_industry_snapshot": "2012-06-29",
-      "beneficiary_status": "PRODUCT_TECH_RELATED",
-      "beneficiary_confidence": "C_PARTIAL",
+      "beneficiary_status": "DIRECT_BUSINESS",
+      "beneficiary_confidence": "B_AUTHORITATIVE",
       "matched_revenue_ratio_pct": null,
       "financial_notice_date": "2012-04-26",
       "institutional_flow_status": "PARTIAL",
@@ -120,6 +169,8 @@
       "code": "sh.600584",
       "company_name": "长电科技",
       "event_date": "2014-09-24",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "C39计算机、通信和其他电子设备制造业",
       "pit_industry_snapshot": "2014-08-29",
       "beneficiary_status": "DIRECT_BUSINESS",
@@ -140,6 +191,8 @@
       "code": "sz.300024",
       "company_name": "机器人",
       "event_date": "2015-05-19",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "C34通用设备制造业",
       "pit_industry_snapshot": "2015-04-30",
       "beneficiary_status": "DISCLOSED_ORDER",
@@ -160,6 +213,8 @@
       "code": "sh.600276",
       "company_name": "恒瑞医药",
       "event_date": "2015-08-19",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "C27医药制造业",
       "pit_industry_snapshot": "2015-07-31",
       "beneficiary_status": "DIRECT_BUSINESS",
@@ -180,6 +235,8 @@
       "code": "sz.000401",
       "company_name": "金隅冀东",
       "event_date": "2017-04-01",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "C30非金属矿物制品业",
       "pit_industry_snapshot": "2017-03-31",
       "beneficiary_status": "DISCLOSED_ORDER",
@@ -200,10 +257,12 @@
       "code": "sh.600406",
       "company_name": "国电南瑞",
       "event_date": "2018-09-08",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "I65软件和信息技术服务业",
       "pit_industry_snapshot": "2018-08-31",
-      "beneficiary_status": "PRODUCT_TECH_RELATED",
-      "beneficiary_confidence": "C_PARTIAL",
+      "beneficiary_status": "DIRECT_BUSINESS",
+      "beneficiary_confidence": "B_AUTHORITATIVE",
       "matched_revenue_ratio_pct": null,
       "financial_notice_date": "2018-08-28",
       "institutional_flow_status": "PARTIAL",
@@ -220,10 +279,12 @@
       "code": "sz.000063",
       "company_name": "中兴通讯",
       "event_date": "2019-06-06",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "C39计算机、通信和其他电子设备制造业",
       "pit_industry_snapshot": "2019-05-31",
-      "beneficiary_status": "PRODUCT_TECH_RELATED",
-      "beneficiary_confidence": "C_PARTIAL",
+      "beneficiary_status": "DIRECT_BUSINESS",
+      "beneficiary_confidence": "B_AUTHORITATIVE",
       "matched_revenue_ratio_pct": null,
       "financial_notice_date": "2019-04-30",
       "institutional_flow_status": "PARTIAL",
@@ -240,6 +301,8 @@
       "code": "sh.601012",
       "company_name": "隆基绿能",
       "event_date": "2021-10-24",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "C38电气机械和器材制造业",
       "pit_industry_snapshot": "2021-09-30",
       "beneficiary_status": "DIRECT_BUSINESS",
@@ -260,6 +323,8 @@
       "code": "sz.002030",
       "company_name": "达安基因",
       "event_date": "2023-05-29",
+      "overall_chain_status": "PARTIAL_UNVERIFIED_BENEFICIARY",
+      "full_8layer_complete": false,
       "pit_industry": "C27医药制造业",
       "pit_industry_snapshot": "2023-04-28",
       "beneficiary_status": "UNVERIFIED",
@@ -280,6 +345,8 @@
       "code": "sz.000099",
       "company_name": "中信海直",
       "event_date": "2024-04-01",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
       "pit_industry": "G56航空运输业",
       "pit_industry_snapshot": "2024-03-29",
       "beneficiary_status": "DIRECT_BUSINESS",

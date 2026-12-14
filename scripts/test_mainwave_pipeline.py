@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""13 real acceptance tests including negative fault injections (NO hardcoded PASSED assertions)."""
+"""20 real acceptance tests including negative fault injections (NO hardcoded PASSED assertions)."""
 from __future__ import annotations
 
 import csv
@@ -23,7 +23,9 @@ from mainwave.data_standard import (
     load_securities_master,
     norm_code,
 )
+from mainwave.institutional_flow import filter_freeholders_pit, filter_holdernum_pit, filter_lhb_pit
 from mainwave.market_engine import (
+    _limit_threshold_pct,
     causal_back_factor,
     compute_technical_features,
     simulate_forward_execution,
@@ -257,6 +259,91 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         unavail = by_id["CASE-02"]["modules"]["institutional_flow"]["unavailable_subsources"]
         self.assertIn("NOT_AVAILABLE", unavail["all_fund_holdings_complete"])
         self.assertIn("NOT_AVAILABLE", unavail["northbound_daily_flow"])
+
+    # 16. Financials Restatement Risk Audit & Missing Notice Block
+    def test_16_financial_restatement_warning_and_missing_notice_block(self):
+        rows = [
+            {"REPORT_DATE": "2014-06-30", "NOTICE_DATE": "2014-08-28", "UPDATE_DATE": "2015-08-27", "OPERATE_INCOME": 100},
+            {"REPORT_DATE": "2014-09-30", "NOTICE_DATE": "2014-10-28", "UPDATE_DATE": "2014-10-28", "OPERATE_INCOME": 150},
+            {"REPORT_DATE": "2014-03-31", "NOTICE_DATE": None, "UPDATE_DATE": "2014-04-20", "OPERATE_INCOME": 50},
+        ]
+        res = filter_pit_financial_rows(rows, date(2014, 9, 24))
+        self.assertEqual(res["status"], "AVAILABLE")
+        self.assertEqual(res["report_date"], "2014-06-30")
+        self.assertTrue(res["restatement_after_asof_warning"])
+        self.assertEqual(res["future_notice_blocked"], 1)
+        self.assertEqual(res["missing_notice_blocked"], 1)
+        self.assertIn("2015-08-27", res["restatement_risk_note"])
+
+    # 17. Institutional & LHB PIT Guards (Zero future NOTICE_DATE / TRADE_DATE / D1..D30 forward leakage)
+    def test_17_institutional_flow_pit_guards_and_zero_forward_columns(self):
+        asof = date(2014, 9, 24)
+        fh = filter_freeholders_pit([
+            {"END_DATE": "2014-09-30", "NOTICE_DATE": "2014-10-29", "HOLDER_TYPE": "基金", "HOLDER_NAME": "未来基金", "HOLD_RATIO": 5.0},
+            {"END_DATE": "2014-06-30", "NOTICE_DATE": None, "HOLDER_TYPE": "基金", "HOLDER_NAME": "缺失披露日", "HOLD_RATIO": 3.0},
+            {"END_DATE": "2014-06-30", "NOTICE_DATE": "2014-08-28", "HOLDER_TYPE": "基金", "HOLDER_NAME": "合规基金A", "HOLD_RATIO": 2.5},
+        ], asof)
+        self.assertEqual(fh["status"], "AVAILABLE")
+        self.assertEqual(fh["future_notice_blocked"], 1)
+        self.assertEqual(fh["missing_notice_blocked"], 1)
+        self.assertEqual(fh["institutional_count"], 1)
+
+        lhb = filter_lhb_pit([
+            {"TRADE_DATE": "2014-09-25", "D1_CLOSE_ADJCHGRATE": 10.0, "BILLBOARD_NET_AMT": 999},
+            {"TRADE_DATE": "2014-09-10", "D1_CLOSE_ADJCHGRATE": 5.0, "D30_CLOSE_ADJCHGRATE": 40.0, "BILLBOARD_NET_AMT": 100},
+        ], asof)
+        self.assertEqual(lhb["future_trade_date_blocked"], 1)
+        self.assertEqual(lhb["total_events_le_asof"], 1)
+        self.assertTrue(lhb["zero_forward_columns_verified"])
+        self.assertFalse(any(k.startswith("D1_") or k.startswith("D30_") for k in lhb["latest_events"][0]))
+
+    # 18. ChiNext 2020-08-24 Reform & STAR 20% Board-Specific Limit Rules
+    def test_18_board_specific_limit_thresholds_by_effective_date(self):
+        self.assertEqual(_limit_threshold_pct("sz.300750", "0", "2020-08-21"), 9.5)
+        self.assertEqual(_limit_threshold_pct("sz.300750", "0", "2020-08-24"), 19.5)
+        self.assertEqual(_limit_threshold_pct("sh.688981", "0", "2020-07-16"), 19.5)
+        # ChiNext +12% one-word gap post-2020-08-24 is NOT limit-up locked (20% regime), while +20% IS skipped
+        bars = [
+            {"date": "2021-01-04", "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0, "adj_open": 10.0, "adj_high": 10.0, "adj_low": 10.0, "adj_close": 10.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+            {"date": "2021-01-05", "open": 12.0, "high": 12.0, "low": 12.0, "close": 12.0, "adj_open": 12.0, "adj_high": 12.0, "adj_low": 12.0, "adj_close": 12.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 12000, "turn": 1.0, "tradestatus": "1", "pctChg": 20.0, "isST": "0"},
+            {"date": "2021-01-06", "open": 13.44, "high": 13.44, "low": 13.44, "close": 13.44, "adj_open": 13.44, "adj_high": 13.44, "adj_low": 13.44, "adj_close": 13.44, "backAdjustFactor": 1.0, "volume": 1000, "amount": 13440, "turn": 1.0, "tradestatus": "1", "pctChg": 12.0, "isST": "0"},
+            {"date": "2021-01-07", "open": 14.0, "high": 14.2, "low": 13.8, "close": 14.1, "adj_open": 14.0, "adj_high": 14.2, "adj_low": 13.8, "adj_close": 14.1, "backAdjustFactor": 1.0, "volume": 2000, "amount": 28000, "turn": 2.0, "tradestatus": "1", "pctChg": 4.91, "isST": "0"},
+        ]
+        sim = simulate_forward_execution("sz.300750", "2021-01-04", horizons=(1,), bars_override=bars)
+        self.assertEqual(sim["entry_skipped_bars"], 1)
+        self.assertEqual(sim["actual_entry_date"], "2021-01-06")
+        self.assertEqual(sim["entry_board_limit_rule_pct"], 20.0)
+
+    # 19. Expanded Policy Archive (>=20 events) & Real Cninfo PDF Body Text Extraction
+    def test_19_expanded_policy_archive_and_pdf_body_extraction(self):
+        pol_path = REPO_ROOT / "data" / "policy-events-history.json"
+        events = json.loads(pol_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(events), 20)
+        ben = trace_beneficiary_evidence("sz.002594", "2012-07-09", ["新能源汽车", "电池", "汽车"], max_disclosed_report_date="2012-03-31")
+        summary = ben.get("content_extraction_summary") or {}
+        self.assertGreaterEqual(summary.get("announcements_inspected_fulltext", 0), 1)
+        if summary.get("extractor_backend"):
+            self.assertGreaterEqual(summary.get("fulltext_extracted_count", 0), 1)
+            self.assertTrue(summary.get("body_keyword_hits"))
+
+    # 20. Stage 1 & Stage 2 Honest Traceability (stocks_extracted > 0 & PARTIAL never counted complete)
+    def test_20_reports_traceable_and_partial_never_counted_complete(self):
+        for fname in ("STAGE1-REAL-CHAIN-REPORT.json", "STAGE2-10CASES-REAL-CHAIN.json"):
+            rp = REPO_ROOT / "data" / "research" / fname
+            if not rp.exists():
+                self.skipTest(f"{fname} not generated yet")
+            d = json.loads(rp.read_text(encoding="utf-8"))
+            prime = d["dataset_audit"]["market_index_prime"]
+            self.assertGreater(prime.get("stocks_extracted", 0), 0)
+            self.assertGreater(prime.get("breadth_days_computed", 0), 8000)
+            honesty = d.get("linkage_honesty_summary") or {}
+            self.assertTrue(honesty.get("partial_never_counted_complete"))
+            self.assertEqual(honesty.get("full_8layer_complete_cases"), 0)
+            for c in d["cases"]:
+                self.assertIn("raw_data_lineage", c)
+                self.assertFalse(c["full_8layer_complete"])
+                self.assertNotEqual(c["overall_chain_status"], "COMPLETE")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -135,8 +135,9 @@ def _extract_cninfo_pdf_excerpt(
             continue
         lines.append(s)
     cleaned = re.sub(r"\s+", " ", " ".join(lines)).strip()
-    cjk_count = len(re.findall(r"[\u4e00-\u9fff]", cleaned))
-    if cjk_count < 80:
+    cjk_chars = re.findall(r"[\u4e00-\u9fff]", cleaned)
+    cjk_count = len(cjk_chars)
+    if cjk_count < 80 or len(set(cjk_chars)) < 25:
         return {
             "text_extraction_status": "FONT_OR_SCAN_UNREADABLE",
             "backend": backend,

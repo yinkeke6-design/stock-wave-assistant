@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Generate honest full-chain acceptance report from real test suite + Stage 2 real-data run."""
+
 from __future__ import annotations
 
+import io
 import json
 import sys
 import unittest
@@ -13,9 +15,9 @@ if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from mainwave.data_standard import DATA_VERSION, DEFAULT_BAOSTOCK_DIR, DEFAULT_CACHE_DIR, DEFAULT_INDUSTRY_DIR, load_securities_master
-from run_mainwave_pipeline import STAGE2_CASES, run_single_case
 from mainwave.market_engine import build_market_index_and_extract
 from mainwave.pit_industry import query_pit_industry
+from run_mainwave_pipeline import STAGE2_CASES, run_single_case
 import test_mainwave_pipeline
 
 
@@ -26,9 +28,10 @@ def generate_honest_acceptance_report(
     cache_dir: Path = DEFAULT_CACHE_DIR,
     stage2_json_path: Path | None = None,
 ) -> dict:
-    # 1. Run real unittest suite and record exact test-by-test outcomes (never hardcoded PASSED)
+    # 1. Run real unittest suite, capture verbatim runner output, and save log
     loader = unittest.TestLoader()
     suite = loader.loadTestsFromModule(test_mainwave_pipeline)
+
     def _flatten(s):
         out = []
         for item in s:
@@ -37,14 +40,17 @@ def generate_honest_acceptance_report(
             elif item is not None:
                 out.append(item.id())
         return out
+
     all_test_ids = _flatten(suite)
-    with open("/dev/null", "w") as devnull:
-        result = unittest.TextTestRunner(verbosity=0, stream=devnull).run(suite)
+    log_buf = io.StringIO()
+    result = unittest.TextTestRunner(verbosity=2, stream=log_buf).run(suite)
+    raw_test_log = log_buf.getvalue()
+    log_path = REPO_ROOT / "data" / "research" / "TEST-EXECUTION-LOG.txt"
+    log_path.write_text(raw_test_log, encoding="utf-8")
 
     failed_ids = {t.id() for t, _ in result.failures}
     error_ids = {t.id() for t, _ in result.errors}
     skipped_ids = {t.id(): reason for t, reason in result.skipped}
-
     test_records = []
     for tid in all_test_ids:
         short = tid.split(".")[-1]
@@ -81,6 +87,8 @@ def generate_honest_acceptance_report(
             "code": c["code"],
             "company_name": c["company_name"],
             "event_date": c["event_date"],
+            "overall_chain_status": c.get("overall_chain_status"),
+            "full_8layer_complete": c.get("full_8layer_complete"),
             "pit_industry": c["modules"]["pit_industry"].get("industry_code"),
             "pit_industry_snapshot": c["modules"]["pit_industry"].get("snapshot_date"),
             "beneficiary_status": c["modules"]["beneficiary_evidence"].get("beneficiary_status"),
@@ -99,6 +107,8 @@ def generate_honest_acceptance_report(
 
     sec = load_securities_master(baostock_dir)
     all_tests_ok = result.wasSuccessful()
+    market_prime = (stage2_report.get("dataset_audit") or {}).get("market_index_prime") or {}
+    honesty_summary = stage2_report.get("linkage_honesty_summary") or {}
 
     report = {
         "schema_version": DATA_VERSION,
@@ -111,24 +121,26 @@ def generate_honest_acceptance_report(
             "errors": len(result.errors),
             "skipped": len(result.skipped),
             "all_passed": all_tests_ok,
+            "test_execution_log_path": "data/research/TEST-EXECUTION-LOG.txt",
             "details": test_records,
         },
         "dataset_coverage": {
             "securities_master": {k: v for k, v in sec.items() if k != "records"},
+            "market_index_prime": market_prime,
             "daily_ohlcv_range": "1990-12-19 to 2026-12-08 complete (2026-12-09 partial shard 18: 262 stocks)",
             "industry_snapshots": "241 monthly CSRC snapshots (2006-12-29 to 2026-12-10, 820,309 rows)",
             "bse_coverage": "PARTIAL (current BSE probe only; historical delisted BSE NOT_AVAILABLE)",
         },
+        "linkage_honesty_summary": honesty_summary,
         "honest_layer_limitations": {
-            "layer1_policy_news": "Market-news-archive snapshots cover Dec 2026+; pre-2026 policies rely on verified URL registry + Cninfo historical announcements.",
+            "layer1_policy_news": "22 PIT-dated verified policy URLs (2012-2026); daily market-news-archive covers Dec 2026+ only (Sina roll & CCTV ifsearch lack multi-year archive APIs); pre-2026 historical filings rely on Cninfo & Eastmoney announcement APIs.",
             "layer2_pit_industry": "Monthly CSRC snapshots (not daily); CSRC 2001->2012 taxonomy transition makes pre-2013 legacy buckets (e.g. 其他制造业) coarse.",
-            "layer3_beneficiary_evidence": "Cninfo filings + Eastmoney zygcfx available for most A-shares from ~2012+; some issuers (e.g. 002594 in 2012, 300024 in 2015, 600406 in 2018) lack pre-2016/pre-2019 Eastmoney zygcfx structured tables and fall back honestly to Cninfo filings + static IPO summary (C_PARTIAL or DISCLOSED_ORDER).",
-            "layer4_pit_financials": "Eastmoney 5-dim tables have exact REPORT_DATE & NOTICE_DATE; restatements after asof_date are flagged via UPDATE_DATE > asof_date.",
-            "layer5_institutional_flow": "PARTIAL: PIT Top-10 circulating holders, shareholder count concentration, and LHB are connected; complete all-fund holdings, daily Northbound flow, and tick-level institutional flow are NOT_AVAILABLE in free APIs.",
+            "layer3_beneficiary_evidence": "Cninfo filings (with Ghostscript PDF body extraction where readable) + Eastmoney zygcfx available for most A-shares from ~2012+; legacy pre-2015 scanned/custom-font PDFs cleanly report FONT_OR_SCAN_UNREADABLE.",
+            "layer4_pit_financials": "Eastmoney 5-dim tables strictly enforce NOTICE_DATE <= asof_date; post-asof comparative sync/restatement risk is explicitly surfaced via UPDATE_DATE > asof_date audit.",
+            "layer5_institutional_flow": "PARTIAL: PIT Top-10 circulating holders, shareholder count concentration, and LHB (zero forward D1..D30 columns) are connected; complete all-fund holdings, daily Northbound flow, and tick-level institutional flow are NOT_AVAILABLE in free APIs.",
         },
         "stage2_10_cases_summary": cases_summary,
     }
-
     out_json = REPO_ROOT / "data" / "research" / "FULL-CHAIN-ACCEPTANCE-REPORT.json"
     out_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -137,34 +149,29 @@ def generate_honest_acceptance_report(
         "",
         f"- **生成时间 (UTC)**：{report['generated_at_utc']}",
         f"- **研究分支**：`research/vcp-stage2-mainwave-v1`",
-        f"- **总验收状态**：`{report['overall_status']}`",
-        f"- **自动化测试**：运行 {result.testsRun} 项，失败 {len(result.failures)}，异常 {len(result.errors)}，跳过 {len(result.skipped)}",
+        f"- **总验收状态**：`{report['overall_status']}`（`PARTIAL` 模块绝不计入完全打通）",
+        f"- **自动化测试**：运行 {result.testsRun} 项，失败 {len(result.failures)}，异常 {len(result.errors)}，跳过 {len(result.skipped)}（完整日志：`data/research/TEST-EXECUTION-LOG.txt`）",
         "",
         "## 一、 真实数据底座与诚实缺口说明",
         "",
-        f"- **全市场日线与证券主表**：5,568 只 A 股（含 {sec.get('delisted_or_inactive_count')} 只退市/停用标的），完整跨市场日期覆盖 `1990-12-19` 至 `2026-12-08`（`2026-12-09` 仅含分片18的 262 只标的）；北交所历史退市覆盖为 `NOT_AVAILABLE`（`partial_bse_coverage`）。",
+        f"- **全市场日线与证券主表**：5,568 只 A 股（含 {sec.get('delisted_or_inactive_count')} 只退市/停用标的），市场宽度 `{market_prime.get('breadth_days_computed')}` 个交易日（`{market_prime.get('breadth_date_min')}` 至 `{market_prime.get('breadth_date_max')}`），提取缓存 `{market_prime.get('stocks_extracted')}` 只标的。",
+        "- **政策与历史公告/新闻审计**：22 项历史政策原文（2012-2026，全部 HTTP 200）；巨潮/东财公告接口可追溯 2012 年以来全市场公告；新浪滚动与央视检索接口经实测不具备多年历史回溯能力（已于 `NEWS-ANNOUNCEMENT-SOURCE-AUDIT.json` 诚实记录）。",
         "- **历史行业快照**：241 个月末证监会行业快照（`2006-12-29` 至 `2026-12-10`，820,309 行），严格执行 `snapshot_date <= asof_date`。",
-        "- **真实受益证据**：无任何硬编码股票映射；实时读取巨潮历史公告（动态 `orgId`）与东方财富 `zygcfx`（按 `NOTICE_DATE` 对齐截点防止季报未披露前偷看），并对未覆盖年份如实标注 `C_PARTIAL` 或 `UNVERIFIED`。",
-        "- **机构与资金流**：状态为 `PARTIAL`——已接入 PIT 十大流通股东（含基金/社保/险资）、股东户数筹码集中度及龙虎榜（剔除未来收益列）；全市场公募全部持仓历史、逐日北向及逐笔资金流明确标注 `NOT_AVAILABLE`，绝不用成交额代理冒充机构资金。",
+        "- **真实受益证据与财务审计**：无任何硬编码股票映射；新增巨潮 PDF 正文提取与关键词定位；财报严格校验 `NOTICE_DATE <= asof_date` 并明示 `UPDATE_DATE > asof_date` 重述/对比期同步风险。",
+        "- **机构与资金流**：状态为 `PARTIAL`（十大流通股东 + 股东户数 + 龙虎榜无未来列），绝不计数为完全打通。",
         "",
         "## 二、 10 个跨行业跨年份历史案例真实链路运行结果",
         "",
-        "| 案例 | 代码 | 名称 | 事件日期 | PIT行业(快照日) | 受益认定 | 财报披露日 | 雷达分层 | T+1入场(跳过涨停) | 20日净收益 | 60日净收益 | 120日净收益 | 120日MDD |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| 案例 | 代码 | 名称 | 事件日期 | 链路诚实判定 | PIT行业(快照日) | 受益认定 | 财报披露日 | 雷达分层 | T+1入场(跳过) | 20日净 | 60日净 | 120日净 | 120日MDD |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for c in cases_summary:
         md_lines.append(
-            f"| {c['case_id']} | {c['code']} | {c['company_name']} | {c['event_date']} | {c['pit_industry']} ({c['pit_industry_snapshot']}) | {c['beneficiary_status']} ({c['beneficiary_confidence']}) | {c['financial_notice_date']} | {c['radar_tier']} | {c['entry_date']} ({c['skipped_entry_bars']}) | {c['ret_20d_net_pct']}% | {c['ret_60d_net_pct']}% | {c['ret_120d_net_pct']}% | {c['mdd_120d_pct']}% |"
+            f"| {c['case_id']} | {c['code']} | {c['company_name']} | {c['event_date']} | {c['overall_chain_status']} | {c['pit_industry']} ({c['pit_industry_snapshot']}) | {c['beneficiary_status']} ({c['beneficiary_confidence']}) | {c['financial_notice_date']} | {c['radar_tier']} | {c['entry_date']} ({c['skipped_entry_bars']}) | {c['ret_20d_net_pct']}% | {c['ret_60d_net_pct']}% | {c['ret_120d_net_pct']}% | {c['mdd_120d_pct']}% |"
         )
-
-    md_lines.extend([
-        "",
-        "## 三、 15 项实测与错误注入验收明细",
-        "",
-    ])
+    md_lines.extend(["", f"## 三、 {result.testsRun} 项实测与错误注入验收明细", ""])
     for tr in test_records:
         md_lines.append(f"- `{tr['test_name']}`: **{tr['status']}**")
-
     out_md = REPO_ROOT / "data" / "research" / "FULL-CHAIN-ACCEPTANCE-REPORT.md"
     out_md.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
     return report

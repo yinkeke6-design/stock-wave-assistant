@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-14T12:15:25.658178+00:00",
+  "generated_at_utc": "2026-12-14T12:33:38.116926+00:00",
   "stage": "2",
   "data_dictionary": {
     "stock_code": {
@@ -72,6 +72,16 @@
       "breadth_path": "/tmp/mainwave-cache/market_breadth_daily.csv"
     }
   },
+  "linkage_honesty_summary": {
+    "total_cases": 10,
+    "full_8layer_complete_cases": 0,
+    "partial_or_gap_cases": 10,
+    "case_status_breakdown": {
+      "PARTIAL_INSTITUTIONAL_GAP": 9,
+      "PARTIAL_UNVERIFIED_BENEFICIARY": 1
+    },
+    "partial_never_counted_complete": true
+  },
   "cases": [
     {
       "case_id": "CASE-01",
@@ -80,15 +90,131 @@
       "event_date": "2012-07-09",
       "event_id": "EVENT-20120709-NEV-PLAN",
       "notes": "新能源汽车规划-比亚迪",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
-        "layer3_beneficiary_evidence": "PRODUCT_TECH_RELATED (C_PARTIAL)",
+        "layer3_beneficiary_evidence": "DIRECT_BUSINESS (B_AUTHORITATIVE)",
         "layer4_pit_financials": "AVAILABLE",
         "layer5_institutional_flow": "PARTIAL",
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "RISK_WARNING",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20120709-NEV-PLAN",
+          "published_date": "2012-07-09",
+          "source_url": "https://www.gov.cn/zwgk/2012-07/09/content_2179032.htm",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2012-06-29",
+          "industry_code": "制造业-其他制造业-其他制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [
+              "新能源汽车",
+              "纯电动",
+              "插电式混合动力",
+              "电池",
+              "汽车",
+              "充电"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": null,
+          "top_evidence_urls": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2012-06-15",
+              "url": "https://static.cninfo.com.cn/finalpage/2012-06-15/61140202.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2012-06-15",
+              "url": "https://static.cninfo.com.cn/finalpage/2012-06-15/61140201.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2012-04-26",
+              "url": "https://static.cninfo.com.cn/finalpage/2012-04-26/60911816.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2012-04-26",
+              "url": "https://static.cninfo.com.cn/finalpage/2012-04-26/60911815.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2012-03-31",
+            "notice_date": "2012-04-26",
+            "update_date": "2013-04-26",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2012-03-31",
+            "notice_date": "2012-04-26",
+            "update_date": "2013-04-26",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2012-03-31",
+            "notice_date": "2012-04-26",
+            "update_date": "2012-04-26",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2012-03-31",
+            "notice_date": "2012-04-26",
+            "update_date": "2013-04-26",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2012-03-31",
+          "top10_notice_date": "2012-04-26",
+          "holdernum_notice_date": "2012-04-26",
+          "lhb_events_le_asof": 19
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sz.002594.csv",
+          "latest_trade_date": "2012-07-09",
+          "tradable_bars_le_asof": 247,
+          "breadth_trade_date": "2012-07-09"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2012-07-10",
+          "horizon_exits": {
+            "20d": "2012-08-07",
+            "60d": "2012-10-09",
+            "120d": "2013-01-04"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -132,7 +258,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2012-07-09. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -183,20 +309,44 @@
           "code": "sz.002594",
           "company_name": "比亚迪",
           "asof_date": "2012-07-09",
-          "beneficiary_status": "PRODUCT_TECH_RELATED",
-          "confidence_level": "C_PARTIAL",
+          "beneficiary_status": "DIRECT_BUSINESS",
+          "confidence_level": "B_AUTHORITATIVE",
           "matched_revenue_ratio_pct": null,
           "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [
+              "新能源汽车",
+              "纯电动",
+              "插电式混合动力",
+              "电池",
+              "汽车",
+              "充电"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "NOT_AVAILABLE",
           "eastmoney_zygcfx_report_date": null,
           "eastmoney_zygcfx_gap_reason": "No Eastmoney zygcfx rows with REPORT_DATE <= 2012-07-09",
           "evidence_records": [
             {
               "source": "cninfo_hisAnnouncement",
-              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "evidence_grade": "B_FILING_FULLTEXT_PIT",
               "published_date": "2012-06-15",
               "title": "公开发行2011年公司债券（第一期）募集说明书摘要",
-              "url": "https://static.cninfo.com.cn/finalpage/2012-06-15/61140202.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2012-06-15/61140202.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2011年",
+              "body_excerpt": "团各项业务的长期发展及盈利能力，整体 业绩存在进一步下滑风险。 三、本集团于2009年2月、2010年3月及2011年8月分别开始销售F3DM、 E6及K9三款新能源汽车。现阶段，节能与新能源汽车可在国家试点的北京、上 海等20个城市的公交、出租、公务、环卫和邮政等公共服务领域率先推广使用， 3 比亚迪股份有限公司 公开发行2011年公司债券（第一期）募集说明书摘要 财政部、科技部也明确了节能与新能源汽车财政补贴方案。而《关于开展私人购 买新能源汽车补贴试点的通知》（财建[2010]230号）亦选定5个试点城市（上海、 长春、深圳、杭州、合肥）开展私人购买新能源汽车补贴试点工作。 由于新能源汽车的公用事业运行及私人购买补贴仅限于国家目前试点的城 市，本集团新能源汽车面临销售范围有限、在其余城市推广暂时存在一定难度的 问题。新能源汽车业务受国家产业政策的影响较大，未来对相关产品的销售补贴 政策及政府支持性的充电设施建设均会对新能源",
+              "body_keyword_hits": [
+                "新能源汽车",
+                "纯电动",
+                "插电式混合动力",
+                "电池",
+                "汽车",
+                "充电"
+              ]
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -294,33 +444,60 @@
               "report_date": "2012-03-31",
               "notice_date": "2012-04-26",
               "update_date": "2013-04-26",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 365,
+              "restatement_risk_note": "NOTICE_DATE (2012-04-26) <= asof (2012-07-09), but Eastmoney UPDATE_DATE is 2013-04-26 (+365d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2012-03-31",
               "notice_date": "2012-04-26",
               "update_date": "2013-04-26",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 365,
+              "restatement_risk_note": "NOTICE_DATE (2012-04-26) <= asof (2012-07-09), but Eastmoney UPDATE_DATE is 2013-04-26 (+365d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2012-03-31",
               "notice_date": "2012-04-26",
               "update_date": "2012-04-26",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2012-03-31",
               "notice_date": "2012-04-26",
               "update_date": "2013-04-26",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 365,
+              "restatement_risk_note": "NOTICE_DATE (2012-04-26) <= asof (2012-07-09), but Eastmoney UPDATE_DATE is 2013-04-26 (+365d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 4,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -382,6 +559,10 @@
             "status": "AVAILABLE",
             "report_date": "2012-03-31",
             "notice_date": "2012-04-26",
+            "rows_scanned": 40,
+            "future_notice_blocked": 10,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 8,
             "institutional_hold_ratio_pct": 0.6503,
@@ -459,6 +640,10 @@
             "status": "AVAILABLE",
             "report_date": "2012-03-31",
             "notice_date": "2012-04-26",
+            "rows_scanned": 7,
+            "future_notice_blocked": 1,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 25335,
             "holder_qoq_chg_pct": -27.0599,
             "hold_focus": "较集中",
@@ -466,6 +651,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 58,
+            "future_trade_date_blocked": 39,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 19,
             "events_last_180d": 1,
             "latest_events": [
@@ -514,10 +702,18 @@
                 "billboard_net_amt": -2128223.25,
                 "deal_net_ratio_pct": -1.055038295657
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 11,
+            "total_future_lhb_blocked": 39,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -587,7 +783,7 @@
           "tier": "RISK_WARNING",
           "pit_only_verified": true,
           "reasons": [
-            "真实受益证据=PRODUCT_TECH_RELATED (C_PARTIAL)",
+            "真实受益证据=DIRECT_BUSINESS (B_AUTHORITATIVE)",
             "十大流通股东含8家机构",
             "股东户数环比筹码集中 (-27.06%)"
           ],
@@ -607,8 +803,10 @@
           "signal_date": "2012-07-09",
           "actual_entry_date": "2012-07-10",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -675,6 +873,18 @@
       "event_date": "2014-09-24",
       "event_id": "EVENT-20140924-IC-FUND",
       "notes": "国家集成电路大基金-长电科技",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
@@ -684,6 +894,103 @@
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "MAIN_WAVE_CONFIRMATION",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20140924-IC-FUND",
+          "published_date": "2014-06-26",
+          "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2014-08-29",
+          "industry_code": "C39计算机、通信和其他电子设备制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 112,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 0,
+            "body_keyword_hits": [],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": "2014-06-30",
+          "top_evidence_urls": [
+            {
+              "source": "eastmoney_zygcfx_pit",
+              "published_date": "2014-06-30",
+              "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=SH600584",
+              "text_extraction_status": null
+            },
+            {
+              "source": "eastmoney_zygcfx_pit",
+              "published_date": "2014-06-30",
+              "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=SH600584",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-08-28",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-08-28/1200176728.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-08-28",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-08-28/1200176727.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2014-06-30",
+            "notice_date": "2014-08-28",
+            "update_date": "2015-08-27",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2014-06-30",
+            "notice_date": "2014-08-28",
+            "update_date": "2015-08-27",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2014-06-30",
+            "notice_date": "2014-08-28",
+            "update_date": "2014-08-28",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2014-06-30",
+            "notice_date": "2014-08-28",
+            "update_date": "2015-08-27",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2014-06-30",
+          "top10_notice_date": "2014-08-28",
+          "holdernum_notice_date": "2014-08-28",
+          "lhb_events_le_asof": 11
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sh.600584.csv",
+          "latest_trade_date": "2014-09-24",
+          "tradable_bars_le_asof": 2652,
+          "breadth_trade_date": "2014-09-24"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2014-09-25",
+          "horizon_exits": {
+            "20d": "2014-10-30",
+            "60d": "2015-01-14",
+            "120d": "2015-03-30"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -735,7 +1042,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2014-09-24. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -987,6 +1294,12 @@
           "confidence_level": "A_VERIFIED",
           "matched_revenue_ratio_pct": 95.24,
           "cninfo_announcements_pit_count": 112,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 0,
+            "body_keyword_hits": [],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "AVAILABLE",
           "eastmoney_zygcfx_report_date": "2014-06-30",
           "eastmoney_zygcfx_gap_reason": null,
@@ -1014,7 +1327,8 @@
               "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
               "published_date": "2014-08-28",
               "title": "2014年半年度报告",
-              "url": "https://static.cninfo.com.cn/finalpage/2014-08-28/1200176728.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2014-08-28/1200176728.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -1052,7 +1366,8 @@
               "matched_keywords": [
                 "封装"
               ],
-              "url": "https://static.cninfo.com.cn/finalpage/2013-10-30/63213169.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2013-10-30/63213169.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -1102,33 +1417,60 @@
               "report_date": "2014-06-30",
               "notice_date": "2014-08-28",
               "update_date": "2015-08-27",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 364,
+              "restatement_risk_note": "NOTICE_DATE (2014-08-28) <= asof (2014-09-24), but Eastmoney UPDATE_DATE is 2015-08-27 (+364d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2014-06-30",
               "notice_date": "2014-08-28",
               "update_date": "2015-08-27",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 364,
+              "restatement_risk_note": "NOTICE_DATE (2014-08-28) <= asof (2014-09-24), but Eastmoney UPDATE_DATE is 2015-08-27 (+364d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2014-06-30",
               "notice_date": "2014-08-28",
               "update_date": "2014-08-28",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2014-06-30",
               "notice_date": "2014-08-28",
               "update_date": "2015-08-27",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 364,
+              "restatement_risk_note": "NOTICE_DATE (2014-08-28) <= asof (2014-09-24), but Eastmoney UPDATE_DATE is 2015-08-27 (+364d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 0,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -1190,6 +1532,10 @@
             "status": "AVAILABLE",
             "report_date": "2014-06-30",
             "notice_date": "2014-08-28",
+            "rows_scanned": 40,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 9,
             "institutional_hold_ratio_pct": 10.1265,
@@ -1275,6 +1621,10 @@
             "status": "AVAILABLE",
             "report_date": "2014-06-30",
             "notice_date": "2014-08-28",
+            "rows_scanned": 12,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 110690,
             "holder_qoq_chg_pct": -2.7346,
             "hold_focus": "非常分散",
@@ -1282,6 +1632,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 31,
+            "future_trade_date_blocked": 20,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 11,
             "events_last_180d": 0,
             "latest_events": [
@@ -1330,10 +1683,18 @@
                 "billboard_net_amt": 117266905.24,
                 "deal_net_ratio_pct": 3.281775474234
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 0,
+            "total_future_lhb_blocked": 20,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -1420,8 +1781,10 @@
           "signal_date": "2014-09-24",
           "actual_entry_date": "2014-09-25",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -1488,6 +1851,18 @@
       "event_date": "2015-05-19",
       "event_id": "EVENT-20150519-MIC2025",
       "notes": "中国制造2025-机器人",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
@@ -1497,6 +1872,103 @@
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "MAIN_WAVE_CONFIRMATION",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20150519-MIC2025",
+          "published_date": "2015-05-19",
+          "source_url": "https://www.cac.gov.cn/2015-05/19/c_1115335271.htm",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2015-04-30",
+          "industry_code": "C34通用设备制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": null,
+          "top_evidence_urls": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2015-04-27",
+              "url": "https://static.cninfo.com.cn/finalpage/2015-04-27/1200904481.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2015-04-27",
+              "url": "https://static.cninfo.com.cn/finalpage/2015-04-27/1200904480.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2015-04-10",
+              "url": "https://static.cninfo.com.cn/finalpage/2015-04-10/1200804926.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2015-04-10",
+              "url": "https://static.cninfo.com.cn/finalpage/2015-04-10/1200804924.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2015-03-31",
+            "notice_date": "2015-04-27",
+            "update_date": "2016-04-23",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2015-03-31",
+            "notice_date": "2015-04-27",
+            "update_date": "2016-04-23",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2015-03-31",
+            "notice_date": "2015-04-27",
+            "update_date": "2015-04-27",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2015-03-31",
+            "notice_date": "2015-04-27",
+            "update_date": "2016-04-23",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2015-03-31",
+          "top10_notice_date": "2015-04-27",
+          "holdernum_notice_date": "2015-04-10",
+          "lhb_events_le_asof": 24
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sz.300024.csv",
+          "latest_trade_date": "2015-05-19",
+          "tradable_bars_le_asof": 1337,
+          "breadth_trade_date": "2015-05-19"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2015-05-20",
+          "horizon_exits": {
+            "20d": "2015-06-17",
+            "60d": "2015-08-13",
+            "120d": "2015-11-16"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -1538,7 +2010,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2015-05-19. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -1679,6 +2151,12 @@
           "confidence_level": "B_AUTHORITATIVE",
           "matched_revenue_ratio_pct": null,
           "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "NOT_AVAILABLE",
           "eastmoney_zygcfx_report_date": null,
           "eastmoney_zygcfx_gap_reason": "No Eastmoney zygcfx rows with REPORT_DATE <= 2015-05-19",
@@ -1688,7 +2166,8 @@
               "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
               "published_date": "2015-04-27",
               "title": "2015年第一季度报告披露提示性公告",
-              "url": "https://static.cninfo.com.cn/finalpage/2015-04-27/1200904481.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2015-04-27/1200904481.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -1734,7 +2213,10 @@
                 "智能制造",
                 "装备"
               ],
-              "url": "https://static.cninfo.com.cn/finalpage/2014-12-18/1200475864.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2014-12-18/1200475864.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "body_excerpt": "证券代码： 万元（壹亿零叁佰玖拾玖万陆仟肆佰柒拾捌元），该项目旨在开发数字化车间及 智能系统基础平台，应用套件及核心关键智能部件，构建集生产物流管理、物料 管理、智能仓储管理、智能控制系统、监控调度系统为一体的智能系统。目前， 公司已完成《真空阀门执行器数字化生产车间》项目的设计规划。",
+              "body_keyword_hits": []
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -1793,33 +2275,60 @@
               "report_date": "2015-03-31",
               "notice_date": "2015-04-27",
               "update_date": "2016-04-23",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 362,
+              "restatement_risk_note": "NOTICE_DATE (2015-04-27) <= asof (2015-05-19), but Eastmoney UPDATE_DATE is 2016-04-23 (+362d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2015-03-31",
               "notice_date": "2015-04-27",
               "update_date": "2016-04-23",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 362,
+              "restatement_risk_note": "NOTICE_DATE (2015-04-27) <= asof (2015-05-19), but Eastmoney UPDATE_DATE is 2016-04-23 (+362d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2015-03-31",
               "notice_date": "2015-04-27",
               "update_date": "2015-04-27",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2015-03-31",
               "notice_date": "2015-04-27",
               "update_date": "2016-04-23",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 362,
+              "restatement_risk_note": "NOTICE_DATE (2015-04-27) <= asof (2015-05-19), but Eastmoney UPDATE_DATE is 2016-04-23 (+362d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 0,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -1881,6 +2390,10 @@
             "status": "AVAILABLE",
             "report_date": "2015-03-31",
             "notice_date": "2015-04-27",
+            "rows_scanned": 40,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 2,
             "institutional_hold_ratio_pct": 2.823,
@@ -1910,6 +2423,10 @@
             "status": "AVAILABLE",
             "report_date": "2015-04-02",
             "notice_date": "2015-04-10",
+            "rows_scanned": 12,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 56212,
             "holder_qoq_chg_pct": -0.2891,
             "hold_focus": "非常分散",
@@ -1917,6 +2434,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 35,
+            "future_trade_date_blocked": 11,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 24,
             "events_last_180d": 3,
             "latest_events": [
@@ -1965,10 +2485,18 @@
                 "billboard_net_amt": 12954206.81,
                 "deal_net_ratio_pct": 2.034585646301
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 0,
+            "total_future_lhb_blocked": 11,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -2054,8 +2582,10 @@
           "signal_date": "2015-05-19",
           "actual_entry_date": "2015-05-20",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -2122,6 +2652,18 @@
       "event_date": "2015-08-19",
       "event_id": "EVENT-20150819-PHARMA-REFORM",
       "notes": "药品审评审批改革-恒瑞医药",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
@@ -2131,6 +2673,105 @@
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "OBSERVATION_POOL",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20150819-PHARMA-REFORM",
+          "published_date": "2015-08-19",
+          "source_url": "http://politics.people.com.cn/n/2015/0819/c1001-27482410.html",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2015-07-31",
+          "industry_code": "C27医药制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 62,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 2,
+            "body_keyword_hits": [
+              "医药"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": "2014-12-31",
+          "top_evidence_urls": [
+            {
+              "source": "eastmoney_zygcfx_pit",
+              "published_date": "2014-12-31",
+              "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=SH600276",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2015-04-18",
+              "url": "https://static.cninfo.com.cn/finalpage/2015-04-18/1200862969.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2015-03-31",
+              "url": "https://static.cninfo.com.cn/finalpage/2015-03-31/1200767411.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2015-03-31",
+              "url": "https://static.cninfo.com.cn/finalpage/2015-03-31/1200767406.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2015-03-31",
+            "notice_date": "2015-04-18",
+            "update_date": "2016-04-26",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2015-03-31",
+            "notice_date": "2015-04-18",
+            "update_date": "2016-04-26",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2015-03-31",
+            "notice_date": "2015-04-18",
+            "update_date": "2015-04-18",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2015-03-31",
+            "notice_date": "2015-04-18",
+            "update_date": "2016-04-26",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2015-03-31",
+          "top10_notice_date": "2015-04-18",
+          "holdernum_notice_date": "2015-04-18",
+          "lhb_events_le_asof": 7
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sh.600276.csv",
+          "latest_trade_date": "2015-08-19",
+          "tradable_bars_le_asof": 3551,
+          "breadth_trade_date": "2015-08-19"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2015-08-20",
+          "horizon_exits": {
+            "20d": "2015-09-21",
+            "60d": "2015-11-23",
+            "120d": "2016-02-23"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -2173,7 +2814,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2015-08-19. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -2377,6 +3018,14 @@
           "confidence_level": "A_VERIFIED",
           "matched_revenue_ratio_pct": 99.9,
           "cninfo_announcements_pit_count": 62,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 2,
+            "body_keyword_hits": [
+              "医药"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "AVAILABLE",
           "eastmoney_zygcfx_report_date": "2014-12-31",
           "eastmoney_zygcfx_gap_reason": null,
@@ -2392,10 +3041,16 @@
             },
             {
               "source": "cninfo_hisAnnouncement",
-              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "evidence_grade": "B_FILING_FULLTEXT_PIT",
               "published_date": "2015-04-18",
               "title": "2015年第一季度报告",
-              "url": "https://static.cninfo.com.cn/finalpage/2015-04-18/1200862969.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2015-04-18/1200862969.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2015 年第一季度",
+              "body_excerpt": "2015 年第一季度报告 公司代码：600276 公司简称：恒瑞医药 江苏恒瑞医药股份有限公司 2015年第一季度报告 1 / 17 2015 年第一季度报告 目录 一、 重要提示 .............................................................. 3 二、 公司主要财务数据和股东变化 ............................................ 3 三、 重要事项 .............................................................. 6 四、 附录 .................................................................. 7 2 / 17 2015 年第一季度报告 一、 重要提示 1.1 公司董事会、监事会及董事、监事、高级管理",
+              "body_keyword_hits": [
+                "医药"
+              ]
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -2434,13 +3089,19 @@
             },
             {
               "source": "cninfo_hisAnnouncement",
-              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "evidence_grade": "B_FILING_FULLTEXT_PIT",
               "published_date": "2014-08-16",
               "title": "关于为成都盛迪医药有限公司提供担保的公告",
               "matched_keywords": [
                 "医药"
               ],
-              "url": "https://static.cninfo.com.cn/finalpage/2014-08-16/1200131490.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2014-08-16/1200131490.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2013 年",
+              "body_excerpt": "见 本次担保事项已通过公司第六届董事会第十次会议审议，同意为成都盛迪医 药有限公司提供担保。 五、备查文件 公司第六届董事会第十次会议决议 特此公告。 江苏恒瑞医药股份有限公司董事会 2014年8月15日",
+              "body_keyword_hits": [
+                "医药"
+              ]
             },
             {
               "source": "sina_vCI_CorpInfo",
@@ -2469,33 +3130,60 @@
               "report_date": "2015-03-31",
               "notice_date": "2015-04-18",
               "update_date": "2016-04-26",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 374,
+              "restatement_risk_note": "NOTICE_DATE (2015-04-18) <= asof (2015-08-19), but Eastmoney UPDATE_DATE is 2016-04-26 (+374d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2015-03-31",
               "notice_date": "2015-04-18",
               "update_date": "2016-04-26",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 374,
+              "restatement_risk_note": "NOTICE_DATE (2015-04-18) <= asof (2015-08-19), but Eastmoney UPDATE_DATE is 2016-04-26 (+374d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2015-03-31",
               "notice_date": "2015-04-18",
               "update_date": "2015-04-18",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2015-03-31",
               "notice_date": "2015-04-18",
               "update_date": "2016-04-26",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 374,
+              "restatement_risk_note": "NOTICE_DATE (2015-04-18) <= asof (2015-08-19), but Eastmoney UPDATE_DATE is 2016-04-26 (+374d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 4,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -2557,6 +3245,10 @@
             "status": "AVAILABLE",
             "report_date": "2015-03-31",
             "notice_date": "2015-04-18",
+            "rows_scanned": 40,
+            "future_notice_blocked": 10,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 4,
             "institutional_hold_ratio_pct": 2.8735,
@@ -2602,6 +3294,10 @@
             "status": "AVAILABLE",
             "report_date": "2015-03-31",
             "notice_date": "2015-04-18",
+            "rows_scanned": 12,
+            "future_notice_blocked": 1,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 18751,
             "holder_qoq_chg_pct": -9.7512,
             "hold_focus": "较集中",
@@ -2609,6 +3305,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 8,
+            "future_trade_date_blocked": 1,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 7,
             "events_last_180d": 0,
             "latest_events": [
@@ -2657,10 +3356,18 @@
                 "billboard_net_amt": 37790329.75,
                 "deal_net_ratio_pct": 27.049452144218
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 11,
+            "total_future_lhb_blocked": 1,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -2749,8 +3456,10 @@
           "signal_date": "2015-08-19",
           "actual_entry_date": "2015-08-20",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -2817,6 +3526,18 @@
       "event_date": "2017-04-01",
       "event_id": "EVENT-20170401-XIONGAN",
       "notes": "雄安新区设立-冀东水泥",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
@@ -2826,6 +3547,107 @@
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "OBSERVATION_POOL",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20170401-XIONGAN",
+          "published_date": "2017-04-01",
+          "source_url": "https://www.xiongan.gov.cn/2017-04/01/c_129769132.htm",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2017-03-31",
+          "industry_code": "C30非金属矿物制品业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [
+              "水泥",
+              "混凝土",
+              "建材"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": null,
+          "top_evidence_urls": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2017-03-23",
+              "url": "https://static.cninfo.com.cn/finalpage/2017-03-23/1203186351.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2017-03-23",
+              "url": "https://static.cninfo.com.cn/finalpage/2017-03-23/1203186348.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2017-03-23",
+              "url": "https://static.cninfo.com.cn/finalpage/2017-03-23/1203186347.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2016-12-31",
+              "url": "https://static.cninfo.com.cn/finalpage/2016-12-31/1202979334.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2016-12-31",
+            "notice_date": "2017-03-23",
+            "update_date": "2018-03-23",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2016-12-31",
+            "notice_date": "2017-03-23",
+            "update_date": "2018-03-23",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2016-09-30",
+            "notice_date": "2016-10-25",
+            "update_date": "2016-10-25",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2016-12-31",
+            "notice_date": "2017-03-23",
+            "update_date": "2018-03-23",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2016-12-31",
+          "top10_notice_date": "2017-03-23",
+          "holdernum_notice_date": "2017-03-23",
+          "lhb_events_le_asof": 28
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sz.000401.csv",
+          "latest_trade_date": "2017-03-31",
+          "tradable_bars_le_asof": 4856,
+          "breadth_trade_date": "2017-03-31"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2017-04-17",
+          "horizon_exits": {
+            "20d": "2017-05-16",
+            "60d": "2017-07-13",
+            "120d": "2017-10-12"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -2868,7 +3690,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2017-04-01. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -2987,6 +3809,16 @@
           "confidence_level": "B_AUTHORITATIVE",
           "matched_revenue_ratio_pct": null,
           "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [
+              "水泥",
+              "混凝土",
+              "建材"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "NOT_AVAILABLE",
           "eastmoney_zygcfx_report_date": null,
           "eastmoney_zygcfx_gap_reason": "No Eastmoney zygcfx rows with REPORT_DATE <= 2017-04-01",
@@ -2996,17 +3828,26 @@
               "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
               "published_date": "2017-03-23",
               "title": "2016年年度报告摘要",
-              "url": "https://static.cninfo.com.cn/finalpage/2017-03-23/1203186351.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2017-03-23/1203186351.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
             },
             {
               "source": "cninfo_hisAnnouncement",
-              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "evidence_grade": "B_FILING_FULLTEXT_PIT",
               "published_date": "2017-03-23",
               "title": "关于为包钢冀东水泥有限公司提供财务资助的公告",
               "matched_keywords": [
                 "水泥"
               ],
-              "url": "https://static.cninfo.com.cn/finalpage/2017-03-23/1203186348.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2017-03-23/1203186348.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2005年",
+              "body_excerpt": "证券代码：000401 证券简称：冀东水泥 公告编号：2017-021 唐山冀东水泥股份有限公司 成立日期：2005年7月8日 经营期限：2005年7月8日至2035年7月7日 经营范围：许可经营项目：无一般经营项目：普通货物运输，专用运 输；冶金渣微粉生产与销售；水泥生产与销售；水泥制品、钢材、建材、 钢渣、煤矸石、商品混凝土、转炉渣、粉煤灰、水泥、水泥原材料的销售； 矿石和铁粉的销售；煤炭的销售；进出口贸易。（依法须经批准的项目， 经相关部门批准后方可开展经营活动。） (依法须经批准的项目，经相关 部门批准后方可开展经营活动)。 包钢西创持有包钢冀东51%的股份，是其控股股东，包钢西创是由包 头钢铁（集团）有限责任公司和内蒙古产权交易中心有限责任公司共同投 资的公司，包钢冀东控股股东及实际控制人与本公司不存在关联关系。 经具有证券从业资格的致同会计师事务所（特殊普通合伙）审计，至 审计基准日（2016年12月31日），包钢冀",
+              "body_keyword_hits": [
+                "水泥",
+                "混凝土",
+                "建材"
+              ]
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -3124,33 +3965,60 @@
               "report_date": "2016-12-31",
               "notice_date": "2017-03-23",
               "update_date": "2018-03-23",
+              "datatype": "年报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 365,
+              "restatement_risk_note": "NOTICE_DATE (2017-03-23) <= asof (2017-04-01), but Eastmoney UPDATE_DATE is 2018-03-23 (+365d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2016-12-31",
               "notice_date": "2017-03-23",
               "update_date": "2018-03-23",
+              "datatype": "年报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 365,
+              "restatement_risk_note": "NOTICE_DATE (2017-03-23) <= asof (2017-04-01), but Eastmoney UPDATE_DATE is 2018-03-23 (+365d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2016-09-30",
               "notice_date": "2016-10-25",
               "update_date": "2016-10-25",
+              "datatype": "三季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 2,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2016-12-31",
               "notice_date": "2017-03-23",
               "update_date": "2018-03-23",
+              "datatype": "年报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 365,
+              "restatement_risk_note": "NOTICE_DATE (2017-03-23) <= asof (2017-04-01), but Eastmoney UPDATE_DATE is 2018-03-23 (+365d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 5,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -3212,6 +4080,10 @@
             "status": "AVAILABLE",
             "report_date": "2016-12-31",
             "notice_date": "2017-03-23",
+            "rows_scanned": 40,
+            "future_notice_blocked": 10,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 4,
             "institutional_hold_ratio_pct": 4.6085,
@@ -3257,6 +4129,10 @@
             "status": "AVAILABLE",
             "report_date": "2017-02-28",
             "notice_date": "2017-03-23",
+            "rows_scanned": 12,
+            "future_notice_blocked": 1,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 50718,
             "holder_qoq_chg_pct": 13.5596,
             "hold_focus": "较分散",
@@ -3264,6 +4140,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 42,
+            "future_trade_date_blocked": 14,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 28,
             "events_last_180d": 0,
             "latest_events": [
@@ -3312,10 +4191,18 @@
                 "billboard_net_amt": 17085063.2,
                 "deal_net_ratio_pct": 1.341442111658
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 11,
+            "total_future_lhb_blocked": 14,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -3402,8 +4289,10 @@
           "signal_date": "2017-04-01",
           "actual_entry_date": "2017-04-17",
           "entry_skipped_bars": 8,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -3470,15 +4359,128 @@
       "event_date": "2018-09-08",
       "event_id": "EVENT-20180908-UHV-GRID",
       "notes": "特高压输变电规划-国电南瑞",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
-        "layer3_beneficiary_evidence": "PRODUCT_TECH_RELATED (C_PARTIAL)",
+        "layer3_beneficiary_evidence": "DIRECT_BUSINESS (B_AUTHORITATIVE)",
         "layer4_pit_financials": "AVAILABLE",
         "layer5_institutional_flow": "PARTIAL",
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "RISK_WARNING",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20180908-UHV-GRID",
+          "published_date": "2018-09-08",
+          "source_url": "https://cspplaza.com/article-13178-1.html",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2018-08-31",
+          "industry_code": "I65软件和信息技术服务业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [
+              "特高压",
+              "电网",
+              "继电保护"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": null,
+          "top_evidence_urls": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2018-08-28",
+              "url": "https://static.cninfo.com.cn/finalpage/2018-08-28/1205339285.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2018-08-28",
+              "url": "https://static.cninfo.com.cn/finalpage/2018-08-28/1205339284.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2018-04-28",
+              "url": "https://static.cninfo.com.cn/finalpage/2018-04-28/1204824180.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2018-04-19",
+              "url": "https://static.cninfo.com.cn/finalpage/2018-04-19/1204661379.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2018-06-30",
+            "notice_date": "2018-08-28",
+            "update_date": "2019-08-31",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2018-06-30",
+            "notice_date": "2018-08-28",
+            "update_date": "2019-08-31",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2018-06-30",
+            "notice_date": "2018-08-28",
+            "update_date": "2018-08-28",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2018-06-30",
+            "notice_date": "2018-08-28",
+            "update_date": "2019-08-31",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2018-06-30",
+          "top10_notice_date": "2018-08-28",
+          "holdernum_notice_date": "2018-08-28",
+          "lhb_events_le_asof": 12
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sh.600406.csv",
+          "latest_trade_date": "2018-09-07",
+          "tradable_bars_le_asof": 3417,
+          "breadth_trade_date": "2018-09-07"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2018-09-10",
+          "horizon_exits": {
+            "20d": "2018-10-16",
+            "60d": "2018-12-11",
+            "120d": "2019-03-14"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -3521,7 +4523,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2018-09-08. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -3746,20 +4748,38 @@
           "code": "sh.600406",
           "company_name": "国电南瑞",
           "asof_date": "2018-09-08",
-          "beneficiary_status": "PRODUCT_TECH_RELATED",
-          "confidence_level": "C_PARTIAL",
+          "beneficiary_status": "DIRECT_BUSINESS",
+          "confidence_level": "B_AUTHORITATIVE",
           "matched_revenue_ratio_pct": null,
           "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [
+              "特高压",
+              "电网",
+              "继电保护"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "NOT_AVAILABLE",
           "eastmoney_zygcfx_report_date": null,
           "eastmoney_zygcfx_gap_reason": "invalid_json",
           "evidence_records": [
             {
               "source": "cninfo_hisAnnouncement",
-              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "evidence_grade": "B_FILING_FULLTEXT_PIT",
               "published_date": "2018-08-28",
               "title": "2018年半年度报告摘要",
-              "url": "https://static.cninfo.com.cn/finalpage/2018-08-28/1205339285.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2018-08-28/1205339285.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2018 年半年度",
+              "body_excerpt": "得突破。中标南网总调电力监控、山东交直流混合配电网、重庆租赁、徐州地铁2号线、北京 地铁3号线等一批重大项目。继电保护及柔性输电方面，积极参与张北柔直工程、山东特高压交 流环网等多项示范工程，直流断路器、高速测量等核心装备实现突破，机组保护首次应用于光热 示范项目。在信息通信业务方面，大力拓展信息通信运维、监管及咨询服务、信息安全业务，中 标数据网网络管理、数据仓库一体机、电力调控分中心自动化、海量准实时数据服务平台运行维 护等重大项目。发电及水利环保方面，签约16台全球单机容量最大的1000MW水电机组励磁系统， 中标大坝安全监测自动化及强震系统维护、海上风电二次总包等项目。国际市场方面，变电站产 品首次进入欧洲高端市场，积极承建巴西440kV变电站扩建总包、新加坡电动汽车及充电桩。 （三）加快新技术、新产品开发，创新成果丰硕 坚持技术领先战略，充分发挥统一研发平台效用，在新产品前瞻性研究和新技术开发加大投 入，深化研发项目管",
+              "body_keyword_hits": [
+                "特高压",
+                "电网",
+                "继电保护"
+              ]
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -3823,33 +4843,60 @@
               "report_date": "2018-06-30",
               "notice_date": "2018-08-28",
               "update_date": "2019-08-31",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 368,
+              "restatement_risk_note": "NOTICE_DATE (2018-08-28) <= asof (2018-09-08), but Eastmoney UPDATE_DATE is 2019-08-31 (+368d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2018-06-30",
               "notice_date": "2018-08-28",
               "update_date": "2019-08-31",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 368,
+              "restatement_risk_note": "NOTICE_DATE (2018-08-28) <= asof (2018-09-08), but Eastmoney UPDATE_DATE is 2019-08-31 (+368d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2018-06-30",
               "notice_date": "2018-08-28",
               "update_date": "2018-08-28",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2018-06-30",
               "notice_date": "2018-08-28",
               "update_date": "2019-08-31",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 368,
+              "restatement_risk_note": "NOTICE_DATE (2018-08-28) <= asof (2018-09-08), but Eastmoney UPDATE_DATE is 2019-08-31 (+368d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 0,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -3911,6 +4958,10 @@
             "status": "AVAILABLE",
             "report_date": "2018-06-30",
             "notice_date": "2018-08-28",
+            "rows_scanned": 40,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 4,
             "institutional_hold_ratio_pct": 1.7092,
@@ -3956,6 +5007,10 @@
             "status": "AVAILABLE",
             "report_date": "2018-06-30",
             "notice_date": "2018-08-28",
+            "rows_scanned": 12,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 60150,
             "holder_qoq_chg_pct": -17.7672,
             "hold_focus": "非常分散",
@@ -3963,6 +5018,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 14,
+            "future_trade_date_blocked": 2,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 12,
             "events_last_180d": 0,
             "latest_events": [
@@ -4011,10 +5069,18 @@
                 "billboard_net_amt": -537503.680000007,
                 "deal_net_ratio_pct": -0.060953111899
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 0,
+            "total_future_lhb_blocked": 2,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -4084,7 +5150,7 @@
           "tier": "RISK_WARNING",
           "pit_only_verified": true,
           "reasons": [
-            "真实受益证据=PRODUCT_TECH_RELATED (C_PARTIAL)",
+            "真实受益证据=DIRECT_BUSINESS (B_AUTHORITATIVE)",
             "PIT业绩增长(营收YoY=20.087401044985%, 净利YoY=50.765223726735%)",
             "十大流通股东含4家机构",
             "股东户数环比筹码集中 (-17.77%)"
@@ -4104,8 +5170,10 @@
           "signal_date": "2018-09-08",
           "actual_entry_date": "2018-09-10",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -4172,15 +5240,127 @@
       "event_date": "2019-06-06",
       "event_id": "EVENT-20190606-5G-LICENSE",
       "notes": "5G商用牌照发放-中兴通讯",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
-        "layer3_beneficiary_evidence": "PRODUCT_TECH_RELATED (C_PARTIAL)",
+        "layer3_beneficiary_evidence": "DIRECT_BUSINESS (B_AUTHORITATIVE)",
         "layer4_pit_financials": "AVAILABLE",
         "layer5_institutional_flow": "PARTIAL",
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "RISK_WARNING",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20190606-5G-LICENSE",
+          "published_date": "2019-06-06",
+          "source_url": "https://www.cac.gov.cn/2019-06/06/c_1124591450.htm",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2019-05-31",
+          "industry_code": "C39计算机、通信和其他电子设备制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [
+              "5G",
+              "无线"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": "2018-12-31",
+          "top_evidence_urls": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2019-04-30",
+              "url": "https://static.cninfo.com.cn/finalpage/2019-04-30/1206161253.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2019-04-30",
+              "url": "https://static.cninfo.com.cn/finalpage/2019-04-30/1206161251.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2019-03-28",
+              "url": "https://static.cninfo.com.cn/finalpage/2019-03-28/1205957831.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2019-03-28",
+              "url": "https://static.cninfo.com.cn/finalpage/2019-03-28/1205949555.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2019-03-31",
+            "notice_date": "2019-04-30",
+            "update_date": "2020-04-25",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2019-03-31",
+            "notice_date": "2019-04-30",
+            "update_date": "2020-04-25",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2019-03-31",
+            "notice_date": "2019-04-30",
+            "update_date": "2019-04-30",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2019-03-31",
+            "notice_date": "2019-04-30",
+            "update_date": "2020-04-25",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2019-03-31",
+          "top10_notice_date": "2019-04-30",
+          "holdernum_notice_date": "2019-04-30",
+          "lhb_events_le_asof": 42
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sz.000063.csv",
+          "latest_trade_date": "2019-06-06",
+          "tradable_bars_le_asof": 5067,
+          "breadth_trade_date": "2019-06-06"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2019-06-10",
+          "horizon_exits": {
+            "20d": "2019-07-08",
+            "60d": "2019-09-02",
+            "120d": "2019-12-03"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -4223,7 +5403,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2019-06-06. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -4610,20 +5790,36 @@
           "code": "sz.000063",
           "company_name": "中兴通讯",
           "asof_date": "2019-06-06",
-          "beneficiary_status": "PRODUCT_TECH_RELATED",
-          "confidence_level": "C_PARTIAL",
+          "beneficiary_status": "DIRECT_BUSINESS",
+          "confidence_level": "B_AUTHORITATIVE",
           "matched_revenue_ratio_pct": null,
           "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [
+              "5G",
+              "无线"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "AVAILABLE",
           "eastmoney_zygcfx_report_date": "2018-12-31",
           "eastmoney_zygcfx_gap_reason": null,
           "evidence_records": [
             {
               "source": "cninfo_hisAnnouncement",
-              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "evidence_grade": "B_FILING_FULLTEXT_PIT",
               "published_date": "2019-04-30",
               "title": "2019年第一季度报告全文",
-              "url": "https://static.cninfo.com.cn/finalpage/2019-04-30/1206161253.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2019-04-30/1206161253.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2019年第一季度",
+              "body_excerpt": "不超过 686,836,019股A股。本次非公开发行A股股票募集资金总额不超过130亿元人民币（含 130亿元人民币），扣除发行费用后的募集资金净额将用于“面向5G网络演进的技术 研究和产品开发项目”和“补充流动资金”。上述事项已经本公司第七届董事会第二 十六次会议及2018年第一次临时股东大会审议通过，具体情况请见本公司于2018年1 月31日发布的《第七届董事会第二十六次会议决议公告》、《2018年度非公开发行A 股股票预案》及于2018年3月28日发布的《2018年第一次临时股东大会决议公告》。 2018年2月1日，本公司发布《关于2018年度非公开发行A股股票发行价格的说明》， 本次非公开发行A股股票的发行价格将不低于30元人民币/股。 本公司于2018年4月10日收到中国证监会出具的《中国证监会行政许可申请受理 单》，中国证监会决定对本公司提交的上市公司非公开发行新股核准行政许可申请予 以受理，具体情况请见本公司于20",
+              "body_keyword_hits": [
+                "5G",
+                "无线"
+              ]
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -4722,33 +5918,60 @@
               "report_date": "2019-03-31",
               "notice_date": "2019-04-30",
               "update_date": "2020-04-25",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 361,
+              "restatement_risk_note": "NOTICE_DATE (2019-04-30) <= asof (2019-06-06), but Eastmoney UPDATE_DATE is 2020-04-25 (+361d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2019-03-31",
               "notice_date": "2019-04-30",
               "update_date": "2020-04-25",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 361,
+              "restatement_risk_note": "NOTICE_DATE (2019-04-30) <= asof (2019-06-06), but Eastmoney UPDATE_DATE is 2020-04-25 (+361d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2019-03-31",
               "notice_date": "2019-04-30",
               "update_date": "2019-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2019-03-31",
               "notice_date": "2019-04-30",
               "update_date": "2020-04-25",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 361,
+              "restatement_risk_note": "NOTICE_DATE (2019-04-30) <= asof (2019-06-06), but Eastmoney UPDATE_DATE is 2020-04-25 (+361d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 0,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -4810,6 +6033,10 @@
             "status": "AVAILABLE",
             "report_date": "2019-03-31",
             "notice_date": "2019-04-30",
+            "rows_scanned": 40,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 4,
             "institutional_hold_ratio_pct": 2.3696,
@@ -4855,6 +6082,10 @@
             "status": "AVAILABLE",
             "report_date": "2019-03-31",
             "notice_date": "2019-04-30",
+            "rows_scanned": 12,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 361194,
             "holder_qoq_chg_pct": -5.9941,
             "hold_focus": "非常分散",
@@ -4862,6 +6093,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 62,
+            "future_trade_date_blocked": 20,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 42,
             "events_last_180d": 3,
             "latest_events": [
@@ -4910,10 +6144,18 @@
                 "billboard_net_amt": -200716887.83,
                 "deal_net_ratio_pct": -2.830867401706
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 0,
+            "total_future_lhb_blocked": 20,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -4983,7 +6225,7 @@
           "tier": "RISK_WARNING",
           "pit_only_verified": true,
           "reasons": [
-            "真实受益证据=PRODUCT_TECH_RELATED (C_PARTIAL)",
+            "真实受益证据=DIRECT_BUSINESS (B_AUTHORITATIVE)",
             "PIT业绩增长(营收YoY=-19.343391141475%, 净利YoY=115.952768484163%)",
             "VCP波动收缩 ([40.13, 28.81, 17.96])",
             "十大流通股东含4家机构",
@@ -5005,8 +6247,10 @@
           "signal_date": "2019-06-06",
           "actual_entry_date": "2019-06-10",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -5073,6 +6317,18 @@
       "event_date": "2021-10-24",
       "event_id": "EVENT-20211024-DUAL-CARBON",
       "notes": "双碳顶层意见-隆基绿能",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
@@ -5082,6 +6338,103 @@
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "OBSERVATION_POOL",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20211024-DUAL-CARBON",
+          "published_date": "2021-10-24",
+          "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202110/t20211024_957580.shtml",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2021-09-30",
+          "industry_code": "C38电气机械和器材制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 0,
+            "body_keyword_hits": [],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": "2021-06-30",
+          "top_evidence_urls": [
+            {
+              "source": "eastmoney_zygcfx_pit",
+              "published_date": "2021-06-30",
+              "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=SH601012",
+              "text_extraction_status": null
+            },
+            {
+              "source": "eastmoney_zygcfx_pit",
+              "published_date": "2021-06-30",
+              "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=SH601012",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2021-08-31",
+              "url": "https://static.cninfo.com.cn/finalpage/2021-08-31/1210927149.PDF",
+              "text_extraction_status": "DOWNLOAD_OR_PARSE_ERROR"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2021-08-31",
+              "url": "https://static.cninfo.com.cn/finalpage/2021-08-31/1210927148.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2021-06-30",
+            "notice_date": "2021-08-31",
+            "update_date": "2022-08-25",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2021-06-30",
+            "notice_date": "2021-08-31",
+            "update_date": "2022-08-25",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2021-06-30",
+            "notice_date": "2021-08-31",
+            "update_date": "2021-08-31",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2021-06-30",
+            "notice_date": "2021-08-31",
+            "update_date": "2022-08-25",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2021-06-30",
+          "top10_notice_date": "2021-08-31",
+          "holdernum_notice_date": "2021-08-31",
+          "lhb_events_le_asof": 23
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sh.601012.csv",
+          "latest_trade_date": "2021-10-22",
+          "tradable_bars_le_asof": 2278,
+          "breadth_trade_date": "2021-10-22"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2021-10-25",
+          "horizon_exits": {
+            "20d": "2021-11-22",
+            "60d": "2022-01-18",
+            "120d": "2022-04-21"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -5124,7 +6477,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2021-10-24. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -5449,6 +6802,12 @@
           "confidence_level": "A_VERIFIED",
           "matched_revenue_ratio_pct": 97.43,
           "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 0,
+            "body_keyword_hits": [],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "AVAILABLE",
           "eastmoney_zygcfx_report_date": "2021-06-30",
           "eastmoney_zygcfx_gap_reason": null,
@@ -5476,7 +6835,8 @@
               "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
               "published_date": "2021-08-31",
               "title": "隆基股份2021年半年度报告",
-              "url": "https://static.cninfo.com.cn/finalpage/2021-08-31/1210927149.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2021-08-31/1210927149.PDF",
+              "text_extraction_status": "DOWNLOAD_OR_PARSE_ERROR"
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -5547,33 +6907,60 @@
               "report_date": "2021-06-30",
               "notice_date": "2021-08-31",
               "update_date": "2022-08-25",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 359,
+              "restatement_risk_note": "NOTICE_DATE (2021-08-31) <= asof (2021-10-24), but Eastmoney UPDATE_DATE is 2022-08-25 (+359d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2021-06-30",
               "notice_date": "2021-08-31",
               "update_date": "2022-08-25",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 359,
+              "restatement_risk_note": "NOTICE_DATE (2021-08-31) <= asof (2021-10-24), but Eastmoney UPDATE_DATE is 2022-08-25 (+359d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2021-06-30",
               "notice_date": "2021-08-31",
               "update_date": "2021-08-31",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2021-06-30",
               "notice_date": "2021-08-31",
               "update_date": "2022-08-25",
+              "datatype": "中报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 359,
+              "restatement_risk_note": "NOTICE_DATE (2021-08-31) <= asof (2021-10-24), but Eastmoney UPDATE_DATE is 2022-08-25 (+359d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 4,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -5635,6 +7022,10 @@
             "status": "AVAILABLE",
             "report_date": "2021-06-30",
             "notice_date": "2021-08-31",
+            "rows_scanned": 40,
+            "future_notice_blocked": 10,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 1,
             "institutional_hold_ratio_pct": 0.5335,
@@ -5656,6 +7047,10 @@
             "status": "AVAILABLE",
             "report_date": "2021-06-30",
             "notice_date": "2021-08-31",
+            "rows_scanned": 12,
+            "future_notice_blocked": 1,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 530017,
             "holder_qoq_chg_pct": 6.5513,
             "hold_focus": "非常分散",
@@ -5663,6 +7058,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 24,
+            "future_trade_date_blocked": 1,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 23,
             "events_last_180d": 0,
             "latest_events": [
@@ -5711,10 +7109,18 @@
                 "billboard_net_amt": 31085663.44,
                 "deal_net_ratio_pct": 1.488549567379
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 11,
+            "total_future_lhb_blocked": 1,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -5801,8 +7207,10 @@
           "signal_date": "2021-10-24",
           "actual_entry_date": "2021-10-25",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -5869,6 +7277,20 @@
       "event_date": "2023-05-29",
       "event_id": "EVENT-20230529-WATER-NETWORK",
       "notes": "反例证伪检查:国家水网规划 vs 达安基因(体外诊断非水利)",
+      "overall_chain_status": "PARTIAL_UNVERIFIED_BENEFICIARY",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_UNVERIFIED_BENEFICIARY",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [
+          "layer3_beneficiary_evidence"
+        ],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
@@ -5878,6 +7300,103 @@
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "RISK_WARNING",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20230529-WATER-NETWORK",
+          "published_date": "2023-05-29",
+          "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202305/t20230529_1031583.shtml",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2023-04-28",
+          "industry_code": "C27医药制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": "2022-12-31",
+          "top_evidence_urls": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2023-04-29",
+              "url": "https://static.cninfo.com.cn/finalpage/2023-04-29/1216684839.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2023-03-31",
+              "url": "https://static.cninfo.com.cn/finalpage/2023-03-31/1216271948.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2023-03-31",
+              "url": "https://static.cninfo.com.cn/finalpage/2023-03-31/1216271932.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2023-03-31",
+              "url": "https://static.cninfo.com.cn/finalpage/2023-03-31/1216271929.PDF",
+              "text_extraction_status": null
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2023-03-31",
+            "notice_date": "2023-04-29",
+            "update_date": "2024-04-30",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2023-03-31",
+            "notice_date": "2023-04-29",
+            "update_date": "2024-04-30",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2023-03-31",
+            "notice_date": "2023-04-29",
+            "update_date": "2023-04-29",
+            "restatement_after_asof_warning": false
+          },
+          "cash_flow": {
+            "report_date": "2023-03-31",
+            "notice_date": "2023-04-29",
+            "update_date": "2024-04-30",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2023-03-31",
+          "top10_notice_date": "2023-04-29",
+          "holdernum_notice_date": "2023-05-05",
+          "lhb_events_le_asof": 111
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sz.002030.csv",
+          "latest_trade_date": "2023-05-29",
+          "tradable_bars_le_asof": 4462,
+          "breadth_trade_date": "2023-05-29"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2023-05-30",
+          "horizon_exits": {
+            "20d": "2023-06-29",
+            "60d": "2023-08-24",
+            "120d": "2023-11-24"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -5920,7 +7439,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2023-05-29. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -6272,6 +7791,12 @@
           "confidence_level": "NOT_AVAILABLE",
           "matched_revenue_ratio_pct": null,
           "cninfo_announcements_pit_count": 120,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 1,
+            "fulltext_extracted_count": 1,
+            "body_keyword_hits": [],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "AVAILABLE",
           "eastmoney_zygcfx_report_date": "2022-12-31",
           "eastmoney_zygcfx_gap_reason": null,
@@ -6281,7 +7806,11 @@
               "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
               "published_date": "2023-04-29",
               "title": "2023年一季度报告",
-              "url": "https://static.cninfo.com.cn/finalpage/2023-04-29/1216684839.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2023-04-29/1216684839.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2023年第一季度",
+              "body_excerpt": "否 一、主要财务数据 （一） 主要会计数据和财务指标 公司是否需追溯调整或重述以前年度会计数据 □是 否 本报告期 上年同期 本报告期比上年同期增减（%） 营业收入（元） 341,038,087.62 3,362,176,107.47 -89.86 归属于上市公司股东的净利润（元） 36,561,352.66 1,679,951,294.17 -97.82 归属于上市公司股东的扣除非经常性 18,291,516.52 1,667,947,149.90 -98.90 损益的净利润（元） 经营活动产生的现金流量净额（元） -360,633,771.25 839,383,630.81 -142.96 基本每股收益（元/股） 0.0261 1.1970 -97.82 稀释每股收益（元/股） 0.0261 1.1970 -97.82 加权平均净资产收益率 0.32% 20.51% -20.19 本报告期末 上年度末 本报告期末比上年度",
+              "body_keyword_hits": []
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -6344,33 +7873,60 @@
               "report_date": "2023-03-31",
               "notice_date": "2023-04-29",
               "update_date": "2024-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 367,
+              "restatement_risk_note": "NOTICE_DATE (2023-04-29) <= asof (2023-05-29), but Eastmoney UPDATE_DATE is 2024-04-30 (+367d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2023-03-31",
               "notice_date": "2023-04-29",
               "update_date": "2024-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 367,
+              "restatement_risk_note": "NOTICE_DATE (2023-04-29) <= asof (2023-05-29), but Eastmoney UPDATE_DATE is 2024-04-30 (+367d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2023-03-31",
               "notice_date": "2023-04-29",
               "update_date": "2023-04-29",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": false
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": false,
+              "lag_notice_to_update_days": 0,
+              "restatement_risk_note": "UPDATE_DATE <= asof or absent; no post-asof table overwrite timestamp detected."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2023-03-31",
               "notice_date": "2023-04-29",
               "update_date": "2024-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
               "future_notice_blocked": 0,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 367,
+              "restatement_risk_note": "NOTICE_DATE (2023-04-29) <= asof (2023-05-29), but Eastmoney UPDATE_DATE is 2024-04-30 (+367d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 0,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 3
           },
           "restatement_warnings": [
             "main_indicators",
@@ -6432,6 +7988,10 @@
             "status": "AVAILABLE",
             "report_date": "2023-03-31",
             "notice_date": "2023-04-29",
+            "rows_scanned": 40,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 3,
             "institutional_hold_ratio_pct": 1.9499,
@@ -6469,6 +8029,10 @@
             "status": "AVAILABLE",
             "report_date": "2023-04-28",
             "notice_date": "2023-05-05",
+            "rows_scanned": 12,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 186000,
             "holder_qoq_chg_pct": -1.3922,
             "hold_focus": "非常分散",
@@ -6476,6 +8040,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 115,
+            "future_trade_date_blocked": 4,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 111,
             "events_last_180d": 1,
             "latest_events": [
@@ -6524,10 +8091,18 @@
                 "billboard_net_amt": 310816372.44,
                 "deal_net_ratio_pct": 10.012225073358
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 0,
+            "total_future_lhb_blocked": 4,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -6616,8 +8191,10 @@
           "signal_date": "2023-05-29",
           "actual_entry_date": "2023-05-30",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",
@@ -6684,6 +8261,18 @@
       "event_date": "2024-04-01",
       "event_id": "EVENT-20240401-LOW-ALTITUDE",
       "notes": "通用航空与低空经济方案-中信海直",
+      "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": true,
+        "partial_layers": [
+          "layer5_institutional_flow"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
@@ -6693,6 +8282,110 @@
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "MAIN_WAVE_CONFIRMATION",
         "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20240401-LOW-ALTITUDE",
+          "published_date": "2024-04-01",
+          "source_url": "http://gxt.fujian.gov.cn/jdhy/zxzcfg/gjzcfg/202404/t20240401_6422739.htm",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2024-03-29",
+          "industry_code": "G56航空运输业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 119,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 2,
+            "body_keyword_hits": [
+              "通用航空",
+              "直升机",
+              "低空",
+              "通航",
+              "飞行",
+              "海上石油"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
+          "eastmoney_zygcfx_report_date": "2023-12-31",
+          "top_evidence_urls": [
+            {
+              "source": "eastmoney_zygcfx_pit",
+              "published_date": "2023-12-31",
+              "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=SZ000099",
+              "text_extraction_status": null
+            },
+            {
+              "source": "eastmoney_zygcfx_pit",
+              "published_date": "2023-12-31",
+              "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=SZ000099",
+              "text_extraction_status": null
+            },
+            {
+              "source": "eastmoney_zygcfx_pit",
+              "published_date": "2023-12-31",
+              "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=SZ000099",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2024-03-19",
+              "url": "https://static.cninfo.com.cn/finalpage/2024-03-19/1219328423.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            }
+          ]
+        },
+        "financial_sources": {
+          "main_indicators": {
+            "report_date": "2023-12-31",
+            "notice_date": "2024-03-19",
+            "update_date": "2025-03-18",
+            "restatement_after_asof_warning": true
+          },
+          "income": {
+            "report_date": "2023-12-31",
+            "notice_date": "2024-03-19",
+            "update_date": "2025-03-18",
+            "restatement_after_asof_warning": true
+          },
+          "balance": {
+            "report_date": "2023-12-31",
+            "notice_date": "2024-03-19",
+            "update_date": "2025-03-18",
+            "restatement_after_asof_warning": true
+          },
+          "cash_flow": {
+            "report_date": "2023-12-31",
+            "notice_date": "2024-03-19",
+            "update_date": "2025-03-18",
+            "restatement_after_asof_warning": true
+          }
+        },
+        "institutional_sources": {
+          "status": "PARTIAL",
+          "top10_report_date": "2023-12-31",
+          "top10_notice_date": "2024-03-19",
+          "holdernum_notice_date": "2024-03-19",
+          "lhb_events_le_asof": 43
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/mainwave-cache/stocks/sz.000099.csv",
+          "latest_trade_date": "2024-04-01",
+          "tradable_bars_le_asof": 5569,
+          "breadth_trade_date": "2024-04-01"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2024-04-02",
+          "horizon_exits": {
+            "20d": "2024-05-07",
+            "60d": "2024-07-03",
+            "120d": "2024-09-27"
+          }
+        }
       },
       "modules": {
         "policy_events": {
@@ -6734,7 +8427,7 @@
           "archive_news_items_pit": 0,
           "archive_news_sample": [],
           "blocked_future_items_count": 0,
-          "coverage_note": "Archive news snapshots cover Dec 2026 onward; pre-2026 events rely on verified historical policy registry + Cninfo filings."
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2024-04-01. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
         },
         "pit_industry": {
           "status": "AVAILABLE",
@@ -6784,6 +8477,19 @@
           "confidence_level": "A_VERIFIED",
           "matched_revenue_ratio_pct": 98.0,
           "cninfo_announcements_pit_count": 119,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 2,
+            "fulltext_extracted_count": 2,
+            "body_keyword_hits": [
+              "通用航空",
+              "直升机",
+              "低空",
+              "通航",
+              "飞行",
+              "海上石油"
+            ],
+            "extractor_backend": "ghostscript_txtwrite"
+          },
           "eastmoney_zygcfx_status": "AVAILABLE",
           "eastmoney_zygcfx_report_date": "2023-12-31",
           "eastmoney_zygcfx_gap_reason": null,
@@ -6823,14 +8529,29 @@
               "matched_keywords": [
                 "直升机"
               ],
-              "url": "https://static.cninfo.com.cn/finalpage/2024-03-19/1219328423.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2024-03-19/1219328423.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2021 年",
+              "body_excerpt": "本报告期内，公司增加利息收入（含银行手续费支出）755,920.33元，使用2021 年非公开发行股票的募集资金104,021,716.51元。截至2023年12月31日止，公 司累计增加利息收入（含银行手续费支出）5,309,608.90 元，累计使用募集资金 810,395,176.36 元，剩余募集资金可使用为余额276,161,069.10元。明细见下表： 中信银行",
+              "body_keyword_hits": []
             },
             {
               "source": "cninfo_hisAnnouncement",
-              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "evidence_grade": "B_FILING_FULLTEXT_PIT",
               "published_date": "2024-03-19",
               "title": "2023年年度报告摘要",
-              "url": "https://static.cninfo.com.cn/finalpage/2024-03-19/1219328421.PDF"
+              "url": "https://static.cninfo.com.cn/finalpage/2024-03-19/1219328421.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "extracted_report_period": "2023年",
+              "body_excerpt": "6726431 电子信箱 ouyangmingzhi@cohc.citic liuweiran@cohc.citic 2、报告期主要业务或产品简介 公司作为中国通用航空行业的标杆企业，一直保持和扩大直升机海上石油服务的发展优势，积极拓展应急救援、通航 维修和陆上通航业务，推进通用航空新业务新模式形成，依托系统的标准管理能力和强大的品牌资源深入构建企业高质量 发展。 海上石油：海上石油直升机飞行服务为公司主要收入来源和核心业务。报告期公司坚持提供优质的海上石油飞行服务， 1 中信海洋直升机股份有限公司2023年年度报告摘要 与中海油总部完成三年战略合作协议续签，进一步巩固双方战略合作关系，继续在博鳌机场保障文昌及宝岛区块勘探飞行， 坚守市场占有率，协调优质机源完成各项飞行任务，持续为韩国POSCO公司和泰国PTTEP项目提供直升机飞行保障服务。 应急救援：公司响应国家安全发展战略，服务国家应急大局。深入贯彻集团新型城镇化板块部署，",
+              "body_keyword_hits": [
+                "通用航空",
+                "直升机",
+                "低空",
+                "通航",
+                "飞行",
+                "海上石油"
+              ]
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -6918,33 +8639,60 @@
               "report_date": "2023-12-31",
               "notice_date": "2024-03-19",
               "update_date": "2025-03-18",
+              "datatype": "年报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 364,
+              "restatement_risk_note": "NOTICE_DATE (2024-03-19) <= asof (2024-04-01), but Eastmoney UPDATE_DATE is 2025-03-18 (+364d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "income": {
               "status": "AVAILABLE",
               "report_date": "2023-12-31",
               "notice_date": "2024-03-19",
               "update_date": "2025-03-18",
+              "datatype": "年报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 364,
+              "restatement_risk_note": "NOTICE_DATE (2024-03-19) <= asof (2024-04-01), but Eastmoney UPDATE_DATE is 2025-03-18 (+364d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "balance": {
               "status": "AVAILABLE",
               "report_date": "2023-12-31",
               "notice_date": "2024-03-19",
               "update_date": "2025-03-18",
+              "datatype": "年报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 364,
+              "restatement_risk_note": "NOTICE_DATE (2024-03-19) <= asof (2024-04-01), but Eastmoney UPDATE_DATE is 2025-03-18 (+364d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             },
             "cash_flow": {
               "status": "AVAILABLE",
               "report_date": "2023-12-31",
               "notice_date": "2024-03-19",
               "update_date": "2025-03-18",
+              "datatype": "年报",
+              "rows_scanned": 12,
               "future_notice_blocked": 1,
-              "restatement_after_asof_warning": true
+              "missing_notice_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 364,
+              "restatement_risk_note": "NOTICE_DATE (2024-03-19) <= asof (2024-04-01), but Eastmoney UPDATE_DATE is 2025-03-18 (+364d). Eastmoney RPT_F10_FINANCE_* keeps a single row per REPORT_DATE and overwrites UPDATE_DATE on comparative-period sync or restatement; verify raw periodic PDF when exact pre-restatement figures are required."
             }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 4,
+            "total_missing_notice_blocked": 0,
+            "restatement_warnings_count": 4
           },
           "restatement_warnings": [
             "main_indicators",
@@ -7007,6 +8755,10 @@
             "status": "AVAILABLE",
             "report_date": "2023-12-31",
             "notice_date": "2024-03-19",
+            "rows_scanned": 40,
+            "future_notice_blocked": 10,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "top10_total_count": 10,
             "institutional_count": 3,
             "institutional_hold_ratio_pct": 5.2129,
@@ -7044,6 +8796,10 @@
             "status": "AVAILABLE",
             "report_date": "2024-02-29",
             "notice_date": "2024-03-19",
+            "rows_scanned": 12,
+            "future_notice_blocked": 1,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
             "holder_total_num": 63973,
             "holder_qoq_chg_pct": 2.2423,
             "hold_focus": "非常分散",
@@ -7051,6 +8807,9 @@
           },
           "dragon_tiger_list_pit": {
             "status": "AVAILABLE",
+            "rows_scanned": 66,
+            "future_trade_date_blocked": 23,
+            "missing_date_blocked": 0,
             "total_events_le_asof": 43,
             "events_last_180d": 8,
             "latest_events": [
@@ -7099,10 +8858,18 @@
                 "billboard_net_amt": 72403181.64,
                 "deal_net_ratio_pct": 5.860257180557
               }
-            ]
+            ],
+            "zero_forward_columns_verified": true
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 11,
+            "total_future_lhb_blocked": 23,
+            "zero_forward_columns_verified": true
           },
           "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables)",
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
             "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
             "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
           }
@@ -7189,8 +8956,10 @@
           "signal_date": "2024-04-01",
           "actual_entry_date": "2024-04-02",
           "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
           "t_plus_1_enforced": true,
           "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
           "horizons": {
             "20d": {
               "status": "SIMULATED",

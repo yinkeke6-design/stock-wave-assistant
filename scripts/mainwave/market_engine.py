@@ -22,14 +22,18 @@ from .data_standard import (
 )
 
 
-def _limit_threshold_pct(code: str, is_st: str) -> float:
-    if str(is_st).strip() == "1":
-        return 4.7
+def _limit_threshold_pct(code: str, is_st: str, trade_date: str = "") -> float:
+    td = str(trade_date or "")[:10]
     if code.startswith("bj."):
         return 29.0
-    if code.startswith("sz.300") or code.startswith("sz.301") or code.startswith("sh.688"):
-        # Note: ChiNext 20% reform took effect 2020-08-24; using conservative one-word check open==high==low with >=9.5% handles both 10% and 20% regimes when paired with open==high==low.
-        return 9.5
+    if code.startswith(("sh.688", "sh.689")):
+        return 19.5
+    if code.startswith(("sz.300", "sz.301")):
+        if td and td >= "2020-08-24":
+            return 19.5
+        return 4.7 if str(is_st).strip() == "1" else 9.5
+    if str(is_st).strip() == "1":
+        return 4.7
     return 9.5
 
 
@@ -39,7 +43,7 @@ def _is_limit_up_locked(row: Dict[str, Any], code: str) -> bool:
     o, h, l, pct = row.get("open"), row.get("high"), row.get("low"), row.get("pctChg")
     if o is None or h is None or l is None or pct is None:
         return False
-    thresh = _limit_threshold_pct(code, row.get("isST", "0"))
+    thresh = _limit_threshold_pct(code, row.get("isST", "0"), str(row.get("date") or ""))
     return abs(h - l) <= 1e-6 and abs(o - h) <= 1e-6 and pct >= thresh
 
 
@@ -49,7 +53,7 @@ def _is_limit_down_locked(row: Dict[str, Any], code: str) -> bool:
     o, h, l, pct = row.get("open"), row.get("high"), row.get("low"), row.get("pctChg")
     if o is None or h is None or l is None or pct is None:
         return False
-    thresh = _limit_threshold_pct(code, row.get("isST", "0"))
+    thresh = _limit_threshold_pct(code, row.get("isST", "0"), str(row.get("date") or ""))
     return abs(h - l) <= 1e-6 and abs(o - h) <= 1e-6 and pct <= -thresh
 
 
@@ -251,7 +255,7 @@ def build_market_index_and_extract(
                     raw_l = safe_float(row[i_low])
                     pct = safe_float(row[i_pct])
                     if pct is not None:
-                        thresh = _limit_threshold_pct(c, row[i_st])
+                        thresh = _limit_threshold_pct(c, row[i_st], d)
                         if pct >= thresh and raw_o and raw_h and raw_l and abs(raw_h - raw_l) <= 1e-6 and abs(raw_o - raw_h) <= 1e-6:
                             rec[3] += 1
                         elif pct <= -thresh and raw_o and raw_h and raw_l and abs(raw_h - raw_l) <= 1e-6 and abs(raw_o - raw_h) <= 1e-6:
@@ -682,13 +686,16 @@ def simulate_forward_execution(
             "exit_note": exit_note,
         }
 
+    entry_thresh = _limit_threshold_pct(normed, entry_bar.get("isST", "0"), entry_bar["date"])
     return {
         "status": "SIMULATED",
         "code": normed,
         "signal_date": sig_d.isoformat(),
         "actual_entry_date": entry_bar["date"],
         "entry_skipped_bars": skipped_entry_bars,
+        "entry_board_limit_rule_pct": 20.0 if entry_thresh >= 19.0 else (30.0 if entry_thresh >= 28.0 else (5.0 if entry_thresh <= 5.0 else 10.0)),
         "t_plus_1_enforced": True,
         "causal_back_adjust_enforced": True,
+        "back_adjust_factors_positive": all((b.get("backAdjustFactor") or 0) > 0 for b in post_entry_bars),
         "horizons": horizon_results,
     }
