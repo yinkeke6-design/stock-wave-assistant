@@ -16,7 +16,7 @@ on:
       linkage_run_id:
         description: "Run containing MAIN-WAVE-LINKAGE-001 artifact"
         required: true
-        default: "49198371374"
+        default: "49215250449"
       financial_run_id:
         description: "Run containing MAIN-WAVE-FINANCIAL-PIT artifact"
         required: true
@@ -50,8 +50,8 @@ jobs:
       - name: Download policy-industry-issuer-price linkage
         uses: actions/download-artifact@v4
         with:
-          name: MAIN-WAVE-LINKAGE-001-${{ github.event.workflow_run.id || inputs.linkage_run_id || '49198371374' }}
-          run-id: ${{ github.event.workflow_run.id || inputs.linkage_run_id || '49198371374' }}
+          name: MAIN-WAVE-LINKAGE-001-${{ github.event.workflow_run.id || inputs.linkage_run_id || '49215250449' }}
+          run-id: ${{ github.event.workflow_run.id || inputs.linkage_run_id || '49215250449' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/linkage
       - name: Download financial PIT source
