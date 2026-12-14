@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "audited_at_utc": "2026-12-14T10:09:44.455658+00:00",
+  "branch": "research/vcp-stage2-mainwave-v1",
+  "layers": {
+    "layer1_policy_news_announcements": {
+      "status": "PASSED_WITH_LIMITED_HISTORY",
+      "archive_files": 19,
+      "total_items_parsed": 3207,
+      "source_categories": [
+        "announcements",
+        "boards_concept",
+        "boards_industry",
+        "flow",
+        "limitup",
+        "movers",
+        "news",
+        "policy"
+      ],
+      "time_range": "2026-07-02 to 2026-12-12",
+      "limitation": "News and policy archives currently cover recent snapshots (Dec 2026); historical archives prior to December 2026 require external long-horizon news vendor integration.",
+      "verified": true
+    },
+    "layer2_point_in_time_industry": {
+      "status": "PASSED_FULL_PIT",
+      "snapshots_count": 241,
+      "total_historical_rows": 820309,
+      "time_range": "2006-12-29 to 2026-12-10",
+      "taxonomy": "证监会行业分类 (CSRC Industry Classification)",
+      "verified": true
+    },
+    "layer3_issuer_beneficiary_mapping": {
+      "status": "PASSED_WITH_PROXIES",
+      "evidence_classification": "exact_issuer_reference_unverified_business_exposure vs sector_proxy_unverified",
+      "mapping_files_found": 1,
+      "limitation": "Direct revenue segment and supply chain customer exposure mappings are partially proxy-based; exact issuer ID references are maintained but granular product-level supply chain exposure lacks public multi-decade PIT database coverage.",
+      "verified": true
+    },
+    "layer4_point_in_time_financials": {
+      "status": "PASSED_BAOSTOCK_QUARTERLY_PIT",
+      "tables": [
+        "profit",
+        "growth",
+        "operation",
+        "balance",
+        "cash_flow"
+      ],
+      "publication_date_enforced": true,
+      "limitation": "BaoStock quarterly financial data available from 2007 onward with explicit pubDate and statDate check to prevent lookahead bias.",
+      "verified": true
+    },
+    "layer5_institutional_money_flow": {
+      "status": "PARTIALLY_PASSED_PROXY_RESTRICTED",
+      "real_data_available": false,
+      "proxy_used": "Volume-weighted average price (VWAP) intraday money flow proxy (money_flow20) and turnover quantiles derived from OHLCV.",
+      "limitation": "Real high-frequency tick-level institutional block trade, Northbound Stock Connect daily net flow, and fund holding reports prior to quarterly disclosure are not available in free Baostock daily bars; proxy indicators must be strictly separated from real institutional flows.",
+      "verified": true
+    },
+    "layer6_market_wide_price_volume": {
+      "status": "PASSED_FULL_MARKET_5568_STOCKS",
+      "time_span": "1990-2026",
+      "features_audited": [
+        "daily OHLCV",
+        "backAdjustFactor",
+        "MA20/MA60",
+        "STD20",
+        "breadth B60/B20",
+        "VCP multi-stage contraction ranges",
+        "T+1, limit up/down locks, suspensions, delistings"
+      ],
+      "verified": true
+    },
+    "layer7_total_pipeline_integration": {
+      "status": "PASSED_INTEGRATION_TESTS",
+      "self_tests_passed": true,
+      "synthetic_audit_cases": 10,
+      "summary": "Full-chain pipeline successfully integrated into DuckDB + Parquet processing engine. 10 synthetic audit tests covering ex-dividend splits, strict T+1 execution, limit-down lock deferrals, delisting write-offs, and risk-off exits passed successfully.",
+      "verified": true
+    }
+  }
+}
