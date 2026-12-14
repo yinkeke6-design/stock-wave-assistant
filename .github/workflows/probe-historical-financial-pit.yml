@@ -42,16 +42,19 @@ jobs:
           run-id: ${{ inputs.linkage_run_id || '49194011098' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/linkage
-      - name: Probe historical API coverage
+      - name: Probe historical API coverage with resume checkpoints
         run: |
           set -euo pipefail
           INPUT="$(find /tmp/linkage -name 'MAIN-WAVE-FINANCIAL-LINKAGE.json.gz' -print -quit)"
           test -s "$INPUT"
-          python scripts/probe_historical_financial_pit.py --linkage "$INPUT" --output probe-output/historical-financial-pit-probe.json --delay 0.10 --per-industry 2 --max-codes 24
-      - name: Upload feasibility report
+          python scripts/probe_historical_financial_pit.py --linkage "$INPUT" --output probe-output/historical-financial-pit-probe.json --checkpoint-dir probe-checkpoint --delay 0.10 --per-industry 2 --max-codes 24
+      - name: Upload resumable checkpoint and report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: HISTORICAL-FINANCIAL-PIT-PROBE-${{ github.run_id }}
-          path: probe-output/historical-financial-pit-probe.json
+          path: |
+            probe-output/
+            probe-checkpoint/
           retention-days: 90
-          if-no-files-found: error
+          if-no-files-found: warn
