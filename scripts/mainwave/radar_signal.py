@@ -1,0 +1,93 @@
+"""4-tier Main-Wave Radar classifier strictly consuming PIT data (zero forward leakage)."""
+from __future__ import annotations
+
+from typing import Any, Dict, List
+
+
+def generate_main_wave_signal(
+    *,
+    policy: Dict[str, Any],
+    pit_industry: Dict[str, Any],
+    beneficiary: Dict[str, Any],
+    financials: Dict[str, Any],
+    institutional_flow: Dict[str, Any],
+    technical: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Generate 4-tier Main-Wave Radar strictly from PIT-verified inputs."""
+    reasons: List[str] = []
+    unmet: List[str] = []
+    risk_flags: List[str] = []
+
+    b_status = beneficiary.get("beneficiary_status", "UNVERIFIED")
+    beneficiary_ok = b_status in ("DIRECT_BUSINESS", "DISCLOSED_ORDER", "PRODUCT_TECH_RELATED")
+    if beneficiary_ok:
+        reasons.append(f"真实受益证据={b_status} ({beneficiary.get('confidence_level')})")
+    else:
+        unmet.append(f"真实受益未充分核验 ({b_status})")
+
+    fin_ok = financials.get("status") in ("AVAILABLE", "PARTIAL")
+    m_prof = (financials.get("metrics") or {}).get("profitability") or {}
+    m_grow = (financials.get("metrics") or {}).get("growth") or {}
+    rev_yoy = m_grow.get("revenue_yoy_pct")
+    np_yoy = m_grow.get("parent_net_profit_yoy_pct")
+    if not fin_ok:
+        unmet.append("PIT财务数据缺失")
+    else:
+        if rev_yoy is not None and rev_yoy < -15:
+            risk_flags.append(f"营收同比下滑 ({rev_yoy:.2f}%)")
+        if np_yoy is not None and np_yoy < -30:
+            risk_flags.append(f"归母净利润同比大幅下滑 ({np_yoy:.2f}%)")
+        if (rev_yoy or 0) > 10 or (np_yoy or 0) > 15:
+            reasons.append(f"PIT业绩增长(营收YoY={rev_yoy}%, 净利YoY={np_yoy}%)")
+
+    tech_ok = technical.get("status") == "COMPUTED_REAL_OHLCV"
+    if not tech_ok:
+        unmet.append("历史量价行情缺失")
+    else:
+        breadth = technical.get("market_breadth") or {}
+        if breadth.get("market_regime") == "RISK_OFF":
+            risk_flags.append(f"市场广度处于RISK_OFF (B60={breadth.get('b60_pct')}%)")
+        if technical.get("ma_bullish_aligned"):
+            reasons.append("均线多头排列 (Close > MA20 > MA60 > MA120)")
+        else:
+            unmet.append("均线未形成多头排列")
+        if (technical.get("vcp") or {}).get("vcp_contracting"):
+            reasons.append(f"VCP波动收缩 ({technical['vcp'].get('contraction_ranges_pct')})")
+        if technical.get("false_breakdown_reclaim"):
+            reasons.append("存在假跌破后收复结构")
+        if technical.get("pre_breakout_unusual_activity"):
+            reasons.append(f"放量异动(日量比={technical.get('day_volume_ratio_vs_20d')})")
+
+    inst_top10 = (institutional_flow.get("top10_freeholders_pit") or {}).get("institutional_count", 0)
+    holder_chg = (institutional_flow.get("shareholder_concentration_pit") or {}).get("holder_qoq_chg_pct")
+    if inst_top10 and inst_top10 >= 2:
+        reasons.append(f"十大流通股东含{inst_top10}家机构")
+    if holder_chg is not None and holder_chg < -5.0:
+        reasons.append(f"股东户数环比筹码集中 ({holder_chg:.2f}%)")
+
+    # Classify strictly
+    if not tech_ok or len(risk_flags) >= 2 or (risk_flags and not technical.get("ma_bullish_aligned")):
+        tier = "RISK_WARNING"
+    elif beneficiary_ok and tech_ok and technical.get("ma_bullish_aligned") and (
+        (technical.get("day_volume_ratio_vs_20d") or 0) >= 1.2 or (technical.get("vcp") or {}).get("vcp_contracting")
+    ) and not risk_flags:
+        tier = "MAIN_WAVE_CONFIRMATION"
+    elif beneficiary_ok and tech_ok and (
+        (technical.get("vcp") or {}).get("vcp_contracting")
+        or technical.get("false_breakdown_reclaim")
+        or (technical.get("pos_in_250d_pct") or 100) <= 45
+        or inst_top10 >= 2
+    ):
+        tier = "OBSERVATION_POOL"
+    else:
+        tier = "PRE_LAUNCH_RADAR"
+
+    return {
+        "tier": tier,
+        "pit_only_verified": True,
+        "reasons": reasons,
+        "unmet_criteria": unmet,
+        "risk_flags": risk_flags,
+        "industry_snapshot_date": pit_industry.get("snapshot_date"),
+        "financial_notice_date": m_prof.get("notice_date"),
+    }

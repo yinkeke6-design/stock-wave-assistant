@@ -1,0 +1,91 @@
+name: LongXing Main-Wave Real Full-Chain CI
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/mainwave/**"
+      - "scripts/run_mainwave_pipeline.py"
+      - "scripts/test_mainwave_pipeline.py"
+      - "scripts/run_full_chain_pipeline.py"
+      - "data/policy-events-history.json"
+      - ".github/workflows/mainwave-full-chain-ci.yml"
+  workflow_dispatch:
+    inputs:
+      market_run_id:
+        description: "Run containing baostock-full-dataset"
+        required: true
+        default: "48123450347"
+      industry_run_id:
+        description: "Run containing baostock-industry-history"
+        required: true
+        default: "48382524277"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mainwave-full-chain-ci
+  cancel-in-progress: true
+
+jobs:
+  full-chain-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download baostock-full-dataset artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.market_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+      - name: Download baostock-industry-history artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: ${{ inputs.industry_run_id || '48382524277' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-industry
+      - name: Verify real dataset artifacts
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          test -s /tmp/baostock-data/securities.csv
+          test -n "$(find /tmp/baostock-industry -name '*.csv.gz' -print -quit)"
+      - name: Run 15 real acceptance and fault-injection tests
+        env:
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards
+          MAINWAVE_CACHE_DIR: /tmp/mainwave-cache
+        run: |
+          set -euo pipefail
+          PYTHONPATH=. python3 scripts/test_mainwave_pipeline.py -v
+      - name: Run Stage 2 real-data 10-case full-chain pipeline and acceptance report
+        env:
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards
+          MAINWAVE_CACHE_DIR: /tmp/mainwave-cache
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python3 scripts/run_mainwave_pipeline.py --stage 2 --output output/STAGE2-10CASES-REAL-CHAIN.json
+          PYTHONPATH=scripts python3 scripts/run_full_chain_pipeline.py
+          cp data/research/FULL-CHAIN-ACCEPTANCE-REPORT.json output/FULL-CHAIN-ACCEPTANCE-REPORT.json
+          cp data/research/FULL-CHAIN-ACCEPTANCE-REPORT.md output/FULL-CHAIN-ACCEPTANCE-REPORT.md
+      - name: Upload verified real-data linkage artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAINWAVE-REAL-FULL-CHAIN-${{ github.run_id }}
+          path: |
+            output/STAGE2-10CASES-REAL-CHAIN.json
+            output/FULL-CHAIN-ACCEPTANCE-REPORT.json
+            output/FULL-CHAIN-ACCEPTANCE-REPORT.md
+          retention-days: 90
+          if-no-files-found: error

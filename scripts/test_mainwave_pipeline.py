@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""13 real acceptance tests including negative fault injections (NO hardcoded PASSED assertions)."""
+from __future__ import annotations
+
+import csv
+import gzip
+import json
+import sys
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+from mainwave.beneficiary_evidence import trace_beneficiary_evidence
+from mainwave.data_standard import (
+    DEFAULT_BAOSTOCK_DIR,
+    DEFAULT_CACHE_DIR,
+    DEFAULT_INDUSTRY_DIR,
+    load_securities_master,
+    norm_code,
+)
+from mainwave.market_engine import (
+    causal_back_factor,
+    compute_technical_features,
+    simulate_forward_execution,
+)
+from mainwave.pit_financials import filter_pit_financial_rows
+from mainwave.pit_industry import query_pit_industry
+from mainwave.policy_events import verify_policy_source
+from mainwave.radar_signal import generate_main_wave_signal
+
+
+class MainWaveRealAcceptanceTests(unittest.TestCase):
+    # 1. PIT Future Isolation (Fault Injection: future policy & future financial NOTICE_DATE)
+    def test_01_pit_future_isolation_blocks_future_policy_and_financial(self):
+        future_policy = {
+            "event_id": "FAULT-FUTURE-POLICY",
+            "published_date": "2025-06-01",
+            "source_url": "https://www.gov.cn/",
+        }
+        res_p = verify_policy_source(future_policy, "2025-05-01")
+        self.assertEqual(res_p["status"], "BLOCKED_PIT_FUTURE")
+
+        rows = [
+            {"REPORT_DATE": "2024-03-31", "NOTICE_DATE": "2024-04-28", "NETPROFIT": 100},
+            {"REPORT_DATE": "2024-06-30", "NOTICE_DATE": "2024-08-29", "NETPROFIT": 9999},
+            {"REPORT_DATE": "2024-09-30", "NOTICE_DATE": None, "NETPROFIT": 8888},
+        ]
+        res_f = filter_pit_financial_rows(rows, date(2024, 5, 15))
+        self.assertEqual(res_f["status"], "AVAILABLE")
+        self.assertEqual(res_f["report_date"], "2024-03-31")
+        self.assertEqual(res_f["row"]["NETPROFIT"], 100)
+        self.assertEqual(res_f["future_notice_blocked"], 1)
+        self.assertEqual(res_f["missing_notice_blocked"], 1)
+
+    # 2. Historical Industry PIT Accuracy (Fault Injection: future snapshot blocked)
+    def test_02_historical_industry_blocks_future_snapshots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ind_dir = Path(tmp)
+            with gzip.open(ind_dir / "ind-0.csv.gz", "wt", encoding="utf-8-sig", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=["snapshot_date", "updateDate", "code", "code_name", "industry", "industryClassification"])
+                w.writeheader()
+                w.writerow({"snapshot_date": "2012-06-29", "updateDate": "2012-06-25", "code": "sz.002594", "code_name": "比亚迪", "industry": "制造业-其他制造业-其他制造业", "industryClassification": "证监会行业分类"})
+                w.writerow({"snapshot_date": "2015-06-30", "updateDate": "2015-06-25", "code": "sz.002594", "code_name": "比亚迪", "industry": "C36汽车制造业", "industryClassification": "证监会行业分类"})
+            got = query_pit_industry("sz.002594", "2012-07-09", industry_dir=ind_dir)
+            self.assertEqual(got["status"], "AVAILABLE")
+            self.assertEqual(got["snapshot_date"], "2012-06-29")
+            self.assertEqual(got["industry_code"], "制造业-其他制造业-其他制造业")
+            self.assertEqual(got["future_rows_blocked"], 1)
+
+    # 3. Real Industry Shards Verification (if mounted locally)
+    def test_03_real_industry_shards_pit_byd_and_changdian(self):
+        if not DEFAULT_INDUSTRY_DIR.exists():
+            self.skipTest("baostock-industry shards not present")
+        r1 = query_pit_industry("sh.600584", "2014-09-24", industry_dir=DEFAULT_INDUSTRY_DIR)
+        r2 = query_pit_industry("sz.002594", "2012-07-09", industry_dir=DEFAULT_INDUSTRY_DIR)
+        self.assertEqual(r1["status"], "AVAILABLE")
+        self.assertLessEqual(r1["snapshot_date"], "2014-09-24")
+        self.assertEqual(r2["status"], "AVAILABLE")
+        self.assertLessEqual(r2["snapshot_date"], "2012-07-09")
+
+    # 4. UTF-8 BOM & Survivorship Bias Check on securities.csv
+    def test_04_securities_master_utf8_bom_and_delisted_present(self):
+        if not (DEFAULT_BAOSTOCK_DIR / "securities.csv").exists():
+            self.skipTest("baostock securities.csv not present")
+        sec = load_securities_master(DEFAULT_BAOSTOCK_DIR)
+        self.assertEqual(sec["status"], "AVAILABLE")
+        self.assertGreater(sec["total_securities"], 5000)
+        self.assertGreater(sec["delisted_or_inactive_count"], 100)
+        self.assertIn("sh.600584", sec["records"])
+        self.assertIn("sz.002594", sec["records"])
+
+    # 5. Fault Injection: Duplicate Date Bars Must Raise Error
+    def test_05_duplicate_bar_dates_raise_error(self):
+        dup_bars = [
+            {"date": "2024-01-02", "open": 10.0, "high": 10.5, "low": 9.8, "close": 10.2, "adj_open": 10.0, "adj_high": 10.5, "adj_low": 9.8, "adj_close": 10.2, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 1.0, "isST": "0"},
+            {"date": "2024-01-02", "open": 10.0, "high": 10.5, "low": 9.8, "close": 10.2, "adj_open": 10.0, "adj_high": 10.5, "adj_low": 9.8, "adj_close": 10.2, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 1.0, "isST": "0"},
+        ]
+        with self.assertRaises(ValueError):
+            compute_technical_features("sh.600584", "2024-01-02", bars_override=dup_bars)
+
+    # 6. Fault Injection: Missing Price Series Returns NOT_AVAILABLE / BLOCKED (Never Fake 0.0)
+    def test_06_missing_price_series_returns_blocked_and_not_available(self):
+        tech = compute_technical_features("sh.600584", "2024-01-02", bars_override=[])
+        self.assertEqual(tech["status"], "NOT_AVAILABLE")
+        sim = simulate_forward_execution("sh.600584", "2024-01-02", bars_override=[])
+        self.assertEqual(sim["status"], "BLOCKED")
+
+    # 7. Fault Injection: Bogus Ticker Must Be UNVERIFIED
+    def test_07_bogus_ticker_beneficiary_is_unverified(self):
+        res = trace_beneficiary_evidence("invalid.999999", "2024-01-01", ["集成电路"])
+        self.assertEqual(res["beneficiary_status"], "UNVERIFIED")
+        self.assertEqual(res["confidence_level"], "NOT_AVAILABLE")
+
+    # 8. Causal Backward Adjustment Continuity Verification
+    def test_08_causal_back_adjust_factor_continuity(self):
+        factors = (["2020-01-01", "2024-06-15"], [1.0, 2.0])
+        self.assertEqual(causal_back_factor(factors, "2024-06-14"), 1.0)
+        self.assertEqual(causal_back_factor(factors, "2024-06-15"), 2.0)
+        # Verify 2-for-1 split continuity in simulator: entry pre-split raw=20 (adj=20), exit post-split raw=11 (adj=22) => ~+10% gross, NOT -45%!
+        bars = [
+            {"date": "2024-06-13", "open": 20.0, "high": 20.0, "low": 20.0, "close": 20.0, "adj_open": 20.0, "adj_high": 20.0, "adj_low": 20.0, "adj_close": 20.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 20000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+            {"date": "2024-06-14", "open": 20.0, "high": 20.5, "low": 19.5, "close": 20.0, "adj_open": 20.0, "adj_high": 20.5, "adj_low": 19.5, "adj_close": 20.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 20000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+            {"date": "2024-06-15", "open": 10.5, "high": 11.2, "low": 10.4, "close": 11.0, "adj_open": 21.0, "adj_high": 22.4, "adj_low": 20.8, "adj_close": 22.0, "backAdjustFactor": 2.0, "volume": 2000, "amount": 22000, "turn": 1.0, "tradestatus": "1", "pctChg": 10.0, "isST": "0"},
+        ]
+        sim = simulate_forward_execution("sh.600584", "2024-06-13", horizons=(1,), bars_override=bars)
+        h1 = sim["horizons"]["1d"]
+        self.assertEqual(h1["actual_entry_date"], "2024-06-14")
+        self.assertEqual(h1["actual_exit_date"], "2024-06-15")
+        self.assertAlmostEqual(h1["gross_return_pct"], 10.0, places=2)
+        self.assertLess(h1["net_return_pct"], h1["gross_return_pct"])
+
+    # 9. Execution Rules: T+1, Limit-Up Entry Skip, Limit-Down Exit Deferral
+    def test_09_t_plus_1_limit_up_skip_and_limit_down_deferral(self):
+        bars = [
+            {"date": "2024-01-01", "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0, "adj_open": 10.0, "adj_high": 10.0, "adj_low": 10.0, "adj_close": 10.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+            # T+1 is one-word limit-up -> must skip entry!
+            {"date": "2024-01-02", "open": 11.0, "high": 11.0, "low": 11.0, "close": 11.0, "adj_open": 11.0, "adj_high": 11.0, "adj_low": 11.0, "adj_close": 11.0, "backAdjustFactor": 1.0, "volume": 100, "amount": 1100, "turn": 0.1, "tradestatus": "1", "pctChg": 10.0, "isST": "0"},
+            # Entry succeeds on 2024-01-03 at 11.2
+            {"date": "2024-01-03", "open": 11.2, "high": 11.5, "low": 11.0, "close": 11.4, "adj_open": 11.2, "adj_high": 11.5, "adj_low": 11.0, "adj_close": 11.4, "backAdjustFactor": 1.0, "volume": 2000, "amount": 22400, "turn": 2.0, "tradestatus": "1", "pctChg": 3.6, "isST": "0"},
+            # Horizon=1 exit day 2024-01-04 is locked limit-down -> must defer exit!
+            {"date": "2024-01-04", "open": 10.26, "high": 10.26, "low": 10.26, "close": 10.26, "adj_open": 10.26, "adj_high": 10.26, "adj_low": 10.26, "adj_close": 10.26, "backAdjustFactor": 1.0, "volume": 100, "amount": 1026, "turn": 0.1, "tradestatus": "1", "pctChg": -10.0, "isST": "0"},
+            # Exits on 2024-01-05 at 9.80
+            {"date": "2024-01-05", "open": 9.9, "high": 10.0, "low": 9.7, "close": 9.8, "adj_open": 9.9, "adj_high": 10.0, "adj_low": 9.7, "adj_close": 9.8, "backAdjustFactor": 1.0, "volume": 3000, "amount": 29400, "turn": 3.0, "tradestatus": "1", "pctChg": -4.48, "isST": "0"},
+        ]
+        sim = simulate_forward_execution("sh.600584", "2024-01-01", horizons=(1,), bars_override=bars)
+        self.assertEqual(sim["actual_entry_date"], "2024-01-03")
+        self.assertEqual(sim["entry_skipped_bars"], 1)
+        h1 = sim["horizons"]["1d"]
+        self.assertEqual(h1["actual_exit_date"], "2024-01-05")
+        self.assertEqual(h1["deferred_exit_days"], 1)
+
+    # 10. Dynamic Technical Calculation Sensitivity (Not Static Constants)
+    def test_10_technical_features_respond_to_real_bars(self):
+        bull_bars = [
+            {
+                "date": f"2024-01-{i+1:02d}" if i < 28 else f"2024-02-{i-27:02d}",
+                "open": 10 + i * 0.1, "high": 10.2 + i * 0.1, "low": 9.9 + i * 0.1, "close": 10.1 + i * 0.1,
+                "adj_open": 10 + i * 0.1, "adj_high": 10.2 + i * 0.1, "adj_low": 9.9 + i * 0.1, "adj_close": 10.1 + i * 0.1,
+                "backAdjustFactor": 1.0, "volume": 1000 + i * 10, "amount": 10000 + i * 200, "turn": 1.0,
+                "tradestatus": "1", "pctChg": 1.0, "isST": "0",
+            }
+            for i in range(45)
+        ]
+        # Proper monotonic ISO dates for 130 bars
+        from datetime import timedelta
+        d0 = date(2024, 1, 1)
+        long_bars = []
+        for i in range(130):
+            ds = (d0 + timedelta(days=i)).isoformat()
+            p = 10.0 + i * 0.05
+            long_bars.append({
+                "date": ds, "open": p, "high": p * 1.01, "low": p * 0.99, "close": p,
+                "adj_open": p, "adj_high": p * 1.01, "adj_low": p * 0.99, "adj_close": p,
+                "backAdjustFactor": 1.0, "volume": 1000.0, "amount": 10000.0, "turn": 1.0,
+                "tradestatus": "1", "pctChg": 0.5, "isST": "0",
+            })
+        t1 = compute_technical_features("sh.600584", long_bars[-1]["date"], bars_override=long_bars)
+        self.assertEqual(t1["status"], "COMPUTED_REAL_OHLCV")
+        self.assertTrue(t1["ma_bullish_aligned"])
+        self.assertGreater(t1["base_120d_width_pct"], 0)
+        # Double prices => different ma20, NOT hardcoded 24.5
+        doubled = [dict(b, adj_close=b["adj_close"] * 2, adj_high=b["adj_high"] * 2, adj_low=b["adj_low"] * 2) for b in long_bars]
+        t2 = compute_technical_features("sh.600584", doubled[-1]["date"], bars_override=doubled)
+        self.assertAlmostEqual(t2["ma20"], t1["ma20"] * 2, places=2)
+
+    # 11. 4-Tier Radar Signal Sensitivity (Risk Warning vs Confirmation)
+    def test_11_radar_signal_distinguishes_risk_and_confirmation(self):
+        bull = generate_main_wave_signal(
+            policy={"status": "AVAILABLE"},
+            pit_industry={"snapshot_date": "2014-08-29"},
+            beneficiary={"beneficiary_status": "DIRECT_BUSINESS", "confidence_level": "A_VERIFIED"},
+            financials={"status": "AVAILABLE", "metrics": {"profitability": {"notice_date": "2014-08-28"}, "growth": {"revenue_yoy_pct": 18.4, "parent_net_profit_yoy_pct": 141.3}}},
+            institutional_flow={"top10_freeholders_pit": {"institutional_count": 8}, "shareholder_concentration_pit": {"holder_qoq_chg_pct": -6.0}},
+            technical={"status": "COMPUTED_REAL_OHLCV", "ma_bullish_aligned": True, "day_volume_ratio_vs_20d": 1.5, "vcp": {"vcp_contracting": True, "contraction_ranges_pct": [20, 12, 6]}, "market_breadth": {"market_regime": "RISK_ON", "b60_pct": 62}},
+        )
+        self.assertEqual(bull["tier"], "MAIN_WAVE_CONFIRMATION")
+
+        bear = generate_main_wave_signal(
+            policy={"status": "AVAILABLE"},
+            pit_industry={"snapshot_date": "2012-06-29"},
+            beneficiary={"beneficiary_status": "UNVERIFIED", "confidence_level": "NOT_AVAILABLE"},
+            financials={"status": "AVAILABLE", "metrics": {"profitability": {"notice_date": "2012-04-26"}, "growth": {"revenue_yoy_pct": -22.0, "parent_net_profit_yoy_pct": -65.0}}},
+            institutional_flow={},
+            technical={"status": "COMPUTED_REAL_OHLCV", "ma_bullish_aligned": False, "vcp": {"vcp_contracting": False}, "market_breadth": {"market_regime": "RISK_OFF", "b60_pct": 21}},
+        )
+        self.assertEqual(bear["tier"], "RISK_WARNING")
+
+    # 12. Historical Stamp Tax Rule Check (10bps pre-2023-08-28 vs 5bps post-2023-08-28)
+    def test_12_historical_stamp_tax_regime(self):
+        old_bars = [
+            {"date": "2023-08-24", "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0, "adj_open": 10.0, "adj_high": 10.0, "adj_low": 10.0, "adj_close": 10.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+            {"date": "2023-08-25", "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0, "adj_open": 10.0, "adj_high": 10.0, "adj_low": 10.0, "adj_close": 10.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+            {"date": "2023-08-27", "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0, "adj_open": 10.0, "adj_high": 10.0, "adj_low": 10.0, "adj_close": 10.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+            {"date": "2023-08-29", "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0, "adj_open": 10.0, "adj_high": 10.0, "adj_low": 10.0, "adj_close": 10.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+        ]
+        s_pre = simulate_forward_execution("sh.600584", "2023-08-24", horizons=(1,), bars_override=old_bars)
+        s_post = simulate_forward_execution("sh.600584", "2023-08-24", horizons=(2,), bars_override=old_bars)
+        self.assertEqual(s_pre["horizons"]["1d"]["stamp_tax_bps"], 10.0)
+        self.assertEqual(s_post["horizons"]["2d"]["stamp_tax_bps"], 5.0)
+
+    # 13. Normalization & Idempotency
+    def test_13_code_normalization_and_error_assertions(self):
+        self.assertEqual(norm_code("600584"), "sh.600584")
+        self.assertEqual(norm_code("002594.SZ"), "sz.002594")
+        self.assertIsNone(norm_code("invalid.999999"))
+
+
+    # 14. Beneficiary Evidence PIT max_disclosed_report_date Guard (600276 2015-08-19 must NOT read undisclosed 2015-06-30 zygcfx)
+    def test_14_beneficiary_zygcfx_respects_disclosed_report_date_guard(self):
+        res = trace_beneficiary_evidence(
+            "sh.600276",
+            "2015-08-19",
+            ["医药", "药品", "制剂"],
+            max_disclosed_report_date="2015-03-31",
+        )
+        self.assertEqual(res["eastmoney_zygcfx_status"], "AVAILABLE")
+        self.assertLessEqual(res["eastmoney_zygcfx_report_date"], "2015-03-31")
+        self.assertEqual(res["beneficiary_status"], "DIRECT_BUSINESS")
+
+    # 15. Stage 2 Real Report Integrity (Counter-Example UNVERIFIED & Limit-Up T+1 Skip & Honest Gaps)
+    def test_15_stage2_real_report_counterexample_and_limit_up_invariants(self):
+        s2_path = REPO_ROOT / "data" / "research" / "STAGE2-10CASES-REAL-CHAIN.json"
+        if not s2_path.exists():
+            self.skipTest("STAGE2-10CASES-REAL-CHAIN.json not generated yet")
+        d = json.loads(s2_path.read_text(encoding="utf-8"))
+        by_id = {c["case_id"]: c for c in d["cases"]}
+        # CASE-09 (002030 DaAn Gene vs Water Network) MUST be UNVERIFIED
+        self.assertEqual(by_id["CASE-09"]["modules"]["beneficiary_evidence"]["beneficiary_status"], "UNVERIFIED")
+        # CASE-05 (000401 XiongAn 2017-04-01) MUST have skipped multiple limit-up entry bars
+        self.assertGreaterEqual(by_id["CASE-05"]["modules"]["forward_execution_simulation"]["entry_skipped_bars"], 5)
+        # Institutional flow MUST honestly expose unavailable subsources
+        unavail = by_id["CASE-02"]["modules"]["institutional_flow"]["unavailable_subsources"]
+        self.assertIn("NOT_AVAILABLE", unavail["all_fund_holdings_complete"])
+        self.assertIn("NOT_AVAILABLE", unavail["northbound_daily_flow"])
+
+if __name__ == "__main__":
+    unittest.main()

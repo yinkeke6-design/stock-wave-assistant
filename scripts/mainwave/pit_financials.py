@@ -1,0 +1,185 @@
+"""Point-in-Time 5-statement financial connector (strict NOTICE_DATE <= asof_date)."""
+from __future__ import annotations
+
+import json
+import urllib.parse
+from datetime import date
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .data_standard import code_to_em_secucode, http_request_cached, norm_code, parse_date, safe_float
+
+
+def _fetch_em_table_pit(
+    report_name: str,
+    secucode: str,
+    asof: date,
+    cache_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    flt = urllib.parse.quote(f'(SECUCODE="{secucode}")(REPORT_DATE<=\'{asof.isoformat()}\')')
+    url = (
+        f"https://datacenter-web.eastmoney.com/api/data/v1/get"
+        f"?reportName={report_name}&columns=ALL&filter={flt}"
+        f"&sortColumns=REPORT_DATE&sortTypes=-1&pageSize=12"
+    )
+    body, meta = http_request_cached(url, cache_dir=cache_dir)
+    if not body or meta.get("status") != 200:
+        return {"status": "FAILED", "error": meta.get("error"), "url": url}
+    try:
+        payload = json.loads(body)
+    except Exception:
+        return {"status": "FAILED", "error": "invalid_json", "url": url}
+
+    rows = (payload.get("result") or {}).get("data") or []
+    return filter_pit_financial_rows(rows, asof, source_url=url)
+
+
+def filter_pit_financial_rows(
+    rows: List[Dict[str, Any]],
+    asof: date,
+    *,
+    source_url: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Pure PIT filter usable directly in tests (supports fault injection)."""
+    pit_rows = []
+    future_notice_blocked = 0
+    missing_notice_blocked = 0
+    for r in rows:
+        rd = parse_date(r.get("REPORT_DATE") or r.get("statDate"))
+        nd = parse_date(r.get("NOTICE_DATE") or r.get("pubDate"))
+        if not nd:
+            missing_notice_blocked += 1
+            continue
+        if nd > asof or (rd and rd > asof):
+            future_notice_blocked += 1
+            continue
+        pit_rows.append((rd or nd, nd, r))
+
+    if not pit_rows:
+        return {
+            "status": "NOT_AVAILABLE",
+            "reason": "no_disclosed_financial_row_on_or_before_asof",
+            "future_notice_blocked": future_notice_blocked,
+            "missing_notice_blocked": missing_notice_blocked,
+            "source_url": source_url,
+        }
+
+    pit_rows.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    latest_rd, latest_nd, latest = pit_rows[0]
+    upd = parse_date(latest.get("UPDATE_DATE"))
+    restated_after_asof = bool(upd and upd > asof)
+    return {
+        "status": "AVAILABLE",
+        "report_date": latest_rd.isoformat(),
+        "notice_date": latest_nd.isoformat(),
+        "update_date": upd.isoformat() if upd else None,
+        "restatement_after_asof_warning": restated_after_asof,
+        "rows_pit_available": len(pit_rows),
+        "future_notice_blocked": future_notice_blocked,
+        "missing_notice_blocked": missing_notice_blocked,
+        "row": latest,
+        "source_url": source_url,
+    }
+
+
+def query_pit_financials(
+    code: str,
+    asof_date: str,
+    *,
+    cache_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Query 5 financial dimensions (main ratios/profit/growth/operation/balance/cashflow) strictly <= asof_date."""
+    normed = norm_code(code)
+    asof = parse_date(asof_date)
+    if not normed or not asof:
+        raise ValueError(f"Invalid code={code} or asof_date={asof_date}")
+
+    secucode = code_to_em_secucode(normed)
+    main_res = _fetch_em_table_pit("RPT_F10_FINANCE_MAINFINADATA", secucode, asof, cache_dir=cache_dir)
+    inc_res = _fetch_em_table_pit("RPT_F10_FINANCE_GINCOME", secucode, asof, cache_dir=cache_dir)
+    bal_res = _fetch_em_table_pit("RPT_F10_FINANCE_GBALANCE", secucode, asof, cache_dir=cache_dir)
+    cf_res = _fetch_em_table_pit("RPT_F10_FINANCE_GCASHFLOW", secucode, asof, cache_dir=cache_dir)
+
+    tables = {"main_indicators": main_res, "income": inc_res, "balance": bal_res, "cash_flow": cf_res}
+    available_tables = [k for k, v in tables.items() if v.get("status") == "AVAILABLE"]
+    if not available_tables:
+        return {
+            "status": "NOT_AVAILABLE",
+            "code": normed,
+            "asof_date": asof.isoformat(),
+            "reason": "No financial statements disclosed on or before asof_date",
+            "tables_checked": {k: v.get("status") for k, v in tables.items()},
+        }
+
+    m = main_res.get("row", {})
+    inc = inc_res.get("row", {})
+    bal = bal_res.get("row", {})
+    cf = cf_res.get("row", {})
+
+    metrics = {
+        "profitability": {
+            "report_date": inc_res.get("report_date") or main_res.get("report_date"),
+            "notice_date": inc_res.get("notice_date") or main_res.get("notice_date"),
+            "operate_income": safe_float(inc.get("OPERATE_INCOME")),
+            "parent_net_profit": safe_float(inc.get("PARENT_NETPROFIT")),
+            "deduct_parent_net_profit": safe_float(inc.get("DEDUCT_PARENT_NETPROFIT")),
+            "roe_weighted_pct": safe_float(m.get("ROEJQ")),
+            "gross_margin_pct": safe_float(m.get("XSMLL")),
+            "basic_eps": safe_float(m.get("EPSJB")),
+        },
+        "growth": {
+            "revenue_yoy_pct": safe_float(m.get("TOTALOPERATEREVETZ")),
+            "parent_net_profit_yoy_pct": safe_float(m.get("PARENTNETPROFITTZ")),
+            "deduct_net_profit_yoy_pct": safe_float(m.get("KCFJCXSYJLRTZ")),
+            "single_quarter_rev_yoy_pct": safe_float(m.get("DJD_TOI_YOY")),
+            "single_quarter_deduct_profit_yoy_pct": safe_float(m.get("DJD_DPNP_YOY")),
+        },
+        "operation": {
+            "inventory_turnover": safe_float(m.get("CHZZL")),
+            "ar_turnover": safe_float(m.get("YSZKZZL")),
+            "total_asset_turnover": safe_float(m.get("TOAZZL")),
+        },
+        "balance_sheet": {
+            "report_date": bal_res.get("report_date"),
+            "notice_date": bal_res.get("notice_date"),
+            "total_assets": safe_float(bal.get("TOTAL_ASSETS")),
+            "total_liabilities": safe_float(bal.get("TOTAL_LIABILITIES")),
+            "total_parent_equity": safe_float(bal.get("TOTAL_PARENT_EQUITY")),
+            "monetary_funds": safe_float(bal.get("MONETARYFUNDS")),
+            "inventory": safe_float(bal.get("INVENTORY")),
+            "cip": safe_float(bal.get("CIP")),
+            "debt_to_asset_pct": safe_float(m.get("ZCFZL")),
+            "current_ratio": safe_float(m.get("LD")),
+        },
+        "cash_flow": {
+            "report_date": cf_res.get("report_date"),
+            "notice_date": cf_res.get("notice_date"),
+            "net_cash_operate": safe_float(cf.get("NETCASH_OPERATE")),
+            "capex_construct_long_asset": safe_float(cf.get("CONSTRUCT_LONG_ASSET")),
+            "ocf_to_revenue": safe_float(m.get("JYXJLYYSR")),
+            "fcff_back": safe_float(m.get("FCFF_BACK")),
+            "end_cce": safe_float(cf.get("END_CCE")),
+        },
+    }
+
+    restatement_warnings = [k for k, v in tables.items() if v.get("restatement_after_asof_warning")]
+    return {
+        "status": "AVAILABLE" if len(available_tables) == 4 else "PARTIAL",
+        "code": normed,
+        "asof_date": asof.isoformat(),
+        "available_dimensions": ["profitability", "growth", "operation", "balance_sheet", "cash_flow"],
+        "tables_meta": {
+            k: {
+                "status": v.get("status"),
+                "report_date": v.get("report_date"),
+                "notice_date": v.get("notice_date"),
+                "update_date": v.get("update_date"),
+                "future_notice_blocked": v.get("future_notice_blocked", 0),
+                "restatement_after_asof_warning": v.get("restatement_after_asof_warning", False),
+            }
+            for k, v in tables.items()
+        },
+        "restatement_warnings": restatement_warnings,
+        "metrics": metrics,
+        "source": "eastmoney_datacenter_5dim_pit",
+    }

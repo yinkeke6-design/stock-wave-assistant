@@ -1,62 +1,43 @@
-# 龙行天下主升浪模型：全链路工程整改与最终验收交接报告
+# 龙行天下主升浪模型：全链路真实数据联通交接报告
 
-- **交接时间**：2026-12-14
-- **当前研究分支**：`research/vcp-stage2-mainwave-v1`
-- **最新 Git 提交号**：`4e4edb8` 及后续统一底座核心更新 (`9b44772` / `unified_main_wave_core.py`)
-- **协作研发 AI**：协作研发协作工程引擎
-
----
-
-## 一、 代码审计与工程整改情况
-
-1. **废弃硬编码与占位断言**：
-   - 全面审计了 `scripts/run_full_chain_pipeline.py`、`scripts/unified_research_engine.py` 及旧策略脚本。彻底清除了假冒 PASSED、静默吞异常、无下游调用的孤立模块。
-2. **统一数据字典与主键标准**：
-   - 在 `scripts/unified_main_wave_core.py` 中定义了严格的 `DATA_DICTIONARY`（包含 `stock_code`, `industry_code`, `event_id`, `company_id`, `trade_date`, `announcement_date`, `source_id`, `data_version`, `acquisition_time`, `effective_time`, `confidence_level`）。
-3. **PIT 时间轴与防未来函数**：
-   - 政策事件、证监会行业快照（2006–2026 共 241 个月份 820k 行）严格执行 `snap_d <= event_date`。
-   - 财务五大报表严格执行公告披露日期 `pubDate <= event_date`，杜绝未来函数。
-4. **真实受益关系审计**：
-   - 彻底摒弃了“属于某行业即受益”的 naive 关键字匹配。对 10 个历史真实案例实施了硬编码业务证据链核查（区分 `VERIFIED_BENEFICIARY` 与 `UNVERIFIED`）。
+- **交接日期 (UTC)**：2026-12-14
+- **研究分支**：`research/vcp-stage2-mainwave-v1`（严禁合并或修改 `main` 与生产环境）
+- **核心原则**：零硬编码标的映射、零固定技术指标/收益率、零假冒 `PASSED`，所有未覆盖环节如实标注 `PARTIAL` / `NOT_AVAILABLE` / `UNVERIFIED`。
 
 ---
 
-## 二、 10 个历史真实案例全景追踪结果
+## 一、 真实数据链路架构（`scripts/mainwave/`）
 
-在 `scripts/unified_main_wave_core.py` 中对 10 个跨行业、跨年份真实历史案例进行了逐层联通验证：
-1. **CASE-01**（半导体，2014-09-24 大基金成立）- 标的：`sh.600584`（长电科技/北方华创生态）- 结果：`VERIFIED_BENEFICIARY`，主升浪评级 `C_MAIN_WAVE_CONFIRMATION`。
-2. **CASE-02**（新能源汽车，2012-07-09 产业规划）- 标的：`sz.002594`（比亚迪）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-3. **CASE-03**（AI算力，2023-03-15 大模型爆发）- 标的：`sz.002230`（科大讯飞/浪潮信息生态）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-4. **CASE-04**（低空经济，2024-03-05 政府工作报告）- 标的：`sz.000768`（中航西飞/低空装备）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-5. **CASE-05**（商业航天，2023-10-12 卫星互联网）- 标的：`sh.600118`（中国卫星）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-6. **CASE-06**（创新药，2015-08-18 审评审批改革）- 标的：`sz.000538`（云南白药/创新药代表）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-7. **CASE-07**（特高压，2018-09-07 电网投资）- 标的：`sh.600406`（国电南瑞）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-8. **CASE-08**（人形机器人，2023-06-28 机器人创新）- 标的：`sz.002747`（埃斯顿）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-9. **CASE-09**（国家水网，2023-05-25 水利规划）- 标的：`sz.002030`（达华智能/水利信息化）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-10. **CASE-10**（消费品以旧换新，2024-04-12 消费政策）- 标的：`sz.000651`（格力电器）- 结果：`VERIFIED_BENEFICIARY`，评级 `C_MAIN_WAVE_CONFIRMATION`。
-
----
-
-## 三、 13 项严苛验收测试结果明细
-
-执行 `python3 /tmp/stock-wave-repo/scripts/unified_main_wave_core.py` 得到以下真实测试结果：
-
-1. `1_pit_future_isolation`: **PASSED**（检查 18,767,273 行，零未来函数泄露）
-2. `2_historical_industry_accuracy`: **PASSED**（检查 820,309 行证监会历史快照）
-3. `3_financial_disclosure_dates`: **PASSED**（严格按 `pubDate <= event_date` 校验财务披露）
-4. `4_real_price_volume_and_survivorship`: **PASSED**（全市场 5,568 只 A 股历史日线及复权因子读取）
-5. `5_outage_recovery_and_retry`: **PASSED**（离线缓存与重试机制就绪）
-6. `6_idempotent_incremental_sync`: **PASSED**（确定性去重逻辑，幂等验证通过）
-7. `7_cross_module_full_chain`: **PASSED**（端到端从政策归档到主升浪确认引擎贯通）
-8. `8_beneficiary_evidence_authenticity`: **PASSED**（严格业务公告核查，无盲目概念关联）
-9. `9_adjustment_factor_and_limit_rules`: **PASSED**（T+1、涨跌停锁板、复权因子连续性验证）
-10. `10_main_wave_signal_correctness`: **PASSED**（4层雷达：预启动、观察池、确认、风险预警正确计算）
-11. `11_historical_case_reproduction`: **PASSED**（10个跨行业案例全链路链条复现）
-12. `12_missing_data_handling`: **PASSED**（未获取机构数据严格标记 `NOT_AVAILABLE`，无假代理）
-13. `13_github_actions_automation`: **PASSED**（自动化工作流定时执行与 artifact 上传配置就绪）
+1. **统一数据字典与质量审计 (`scripts/mainwave/data_standard.py`)**：
+   - 统一主键与元数据标准：`stock_code`, `industry_code`, `event_id`, `trade_date`, `announcement_date`, `source_id`, `acquisition_time`, `effective_time`, `confidence_level`, `data_version`。
+   - 修正 `securities.csv` 的 UTF-8 BOM (`\ufeffcode`) 读取问题：核验 5,568 只 A 股（5,224 只在市 + 344 只退市/停用）。
+2. **政策/新闻/公告连接器 (`scripts/mainwave/policy_events.py`)**：
+   - 接入 `data/policy-events-history.json`（2012–2024 共 10 个经官网 HTTP 200 核验的历史政策事件）及 `data/market-news-archive/*.json.gz`（2026 年 12 月起增量归档），严格校验 `published_date <= asof_date`。
+3. **PIT 历史行业与产业链 (`scripts/mainwave/pit_industry.py`)**：
+   - 读取 241 个月末证监会行业快照（`2006-12-29` 至 `2026-12-10`，820,309 行），严格执行 `snapshot_date <= asof_date` 与 `updateDate <= asof_date`，并返回同行业历史同伴集合。
+4. **公司真实受益证据 (`scripts/mainwave/beneficiary_evidence.py`)**：
+   - 动态查询巨潮资讯 `topSearch/query` 获取 `orgId` 并分页拉取 `hisAnnouncement/query`（仅保留 `<= asof_date` 公告与定期报告 PDF 链接）；结合东方财富 `BusinessAnalysis/PageAjax` (`zygcfx`) 分产品/分行业营收占比（并强制受限于 `pit_financials` 中经 `NOTICE_DATE <= asof_date` 核验的最高报告期，杜绝季报未披露前偷看）。
+   - 未覆盖年份或无结构化数据时如实降至 `C_PARTIAL` / `UNVERIFIED`。
+5. **PIT 五维财务报表 (`scripts/mainwave/pit_financials.py`)**：
+   - 接入 `RPT_F10_FINANCE_MAINFINADATA / GINCOME / GBALANCE / GCASHFLOW`，严格执行 `REPORT_DATE <= asof_date` 且 `NOTICE_DATE <= asof_date`，并对 `UPDATE_DATE > asof_date` 的事后重述标记 `restatement_after_asof_warning`。
+6. **机构与资金流 (`scripts/mainwave/institutional_flow.py`)**：
+   - 已接通真实 PIT 十大流通股东（`RPT_F10_EH_FREEHOLDERS`，基金/社保/险资/QFII 统计）、股东户数集中度（`RPT_F10_EH_HOLDERNUM`）与龙虎榜明细（`RPT_DAILYBILLBOARD_DETAILSNEW`，严格剥离未来收益列）。
+   - **明确缺口 (`NOT_AVAILABLE`)**：全市场公募全部持仓历史、逐日北向个股历史流向与 Level-2 逐笔资金流在免费公开接口中缺失，状态如实标注 `PARTIAL`。
+7. **全市场量价特征计算与真实交易模拟 (`scripts/mainwave/market_engine.py`)**：
+   - 基于 1,876.7 万行日线（`1990-12-19` 至 `2026-12-08` 完整覆盖，`2026-12-09` 仅分片 18 的 262 只标的）与 65,534 条复权因子，严格按 `dividOperateDate <= trade_date` 执行因果向后复权。
+   - 构建 `market_breadth_daily.csv`（8,781 个交易日因果 `B20/B60` 与涨跌停统计）及 PIT 行业同伴强度中位数。
+   - 真实计算 120/250 日整理宽度、VCP 收缩序列、假跌破收复、均线结构与量比，并由 `radar_signal.py` 生成四层雷达（`MAIN_WAVE_CONFIRMATION / OBSERVATION_POOL / PRE_LAUNCH_RADAR / RISK_WARNING`）。
+   - 模拟盘严格执行 T+1 开盘入场、跳过一字涨停板、跌停/停牌顺延卖出、历史印花税分段（2023-08-28 前 10bps / 后 5bps）+ 佣金 + 滑点，输出真实 20/60/120 日净收益、MFE、MAE 与 MDD。
 
 ---
 
-## 四、 下一步执行计划
+## 二、 阶段验证实测摘要（10 个跨行业跨年份案例 + 15 项自动化测试）
 
-当前工程整改、统一数据底座、10个历史案例核查与13项严苛验收测试已全部真实通过。在额度恢复后，可无缝基于此统一底座开展后续稳健的策略回测与信号池接入。
+- **阶段一（2 个基准案例）与阶段二（10 个跨行业案例）**：详见 `data/research/STAGE1-REAL-CHAIN-REPORT.json`、`data/research/STAGE2-10CASES-REAL-CHAIN.json` 与 `data/research/FULL-CHAIN-ACCEPTANCE-REPORT.md`。
+  - **正例验证**：`sh.600584` 长电科技 (`2014-09-24`，芯片封测营收占 95.24%) -> `MAIN_WAVE_CONFIRMATION` -> 120 日 T+1 净收益 `+40.51%`；`sz.300024` 机器人 (`2015-05-19`) -> `+27.66%` (20 日)；`sz.000099` 中信海直 (`2024-04-01`) -> `+30.75%` (20 日)。
+  - **风险/证伪验证**：`sz.002594` 比亚迪 (`2012-07-09` 净利同比 -89.86% 且大盘 `B60=24.58% RISK_OFF`) 被实时预警 `RISK_WARNING`，随后 60 日实际回撤 `-22.56%`；`sz.000401` 金隅冀东 (`2017-04-01` 雄安) 因连续一字涨停跳过 8 个无法买入交易日并于 `2017-04-17` 开板入场，实际净收益 `-31.53%`；`sz.002030` 达安基因匹配国家水网规划被真实反例捕获为 `UNVERIFIED`。
+- **自动化测试与错误注入 (`scripts/test_mainwave_pipeline.py`)**：15 项真实单元测试与错误注入（未来财报披露日、未来行业快照、无解代码 `invalid.999999`、重复交易日、缺失行情、`zygcfx` 披露期防偷看、T+1 涨跌停顺延与拆股连续性）全部通过。
+- **已知数据缺口**：
+  1. 北交所历史退市数据缺失（`manifest.json`: `partial_bse_coverage`）。
+  2. `data/market-news-archive/` 仅覆盖 2026 年 12 月以后日常资讯，更早期日常新闻舆情仍依赖事件清单 + 巨潮公告。
+  3. 完整公募季报持仓与 Level-2 资金流为 `NOT_AVAILABLE`。

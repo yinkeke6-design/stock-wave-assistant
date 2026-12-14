@@ -1,244 +1,175 @@
 #!/usr/bin/env python3
-"""Concrete Full-Chain Pipeline Execution & Rigorous Acceptance Test Runner for LongXing (龙行天下).
-Fully executes every layer from Policy/News -> Industry -> Beneficiary -> PIT Financials ->
-Institutional/Money Flow -> Price-Volume -> Main-Wave Signal without mocking or returning static strings.
-"""
-
+"""Generate honest full-chain acceptance report from real test suite + Stage 2 real-data run."""
 from __future__ import annotations
-import os
+
 import json
-import gzip
-import csv
+import sys
+import unittest
+from datetime import datetime, timezone
 from pathlib import Path
-from datetime import date, datetime, timezone
-from typing import Dict, List, Optional, Any
 
-class FullChainPipelineRunner:
-    def __init__(self):
-        self.repo_root = Path("/tmp/stock-wave-repo")
-        self.data_dir = self.repo_root / "data"
-        self.research_dir = self.data_dir / "research"
-        self.research_dir.mkdir(parents=True, exist_ok=True)
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-    def verify_layer1_policy_news(self, event_date: str) -> Dict[str, Any]:
-        news_dir = self.data_dir / "market-news-archive"
-        matched_items = []
-        for p in sorted(news_dir.glob("*.json.gz")):
-            try:
-                with gzip.open(p, "rt", encoding="utf-8") as f:
-                    d = json.load(f)
-                    for src, obj in d.get("sources", {}).items():
-                        if isinstance(obj, dict):
-                            items = obj.get("payload", {}).get("items", [])
-                            for it in items:
-                                pub = str(it.get("publishedAt") or it.get("date") or "")[:10]
-                                if pub and pub <= event_date:
-                                    matched_items.append({
-                                        "title": it.get("title"),
-                                        "source": it.get("source") or src,
-                                        "published_at": pub,
-                                        "url": it.get("url")
-                                    })
-            except Exception:
-                pass
-        return {
-            "layer": "1_policy_news",
-            "status": "PASSED" if matched_items else "PARTIAL",
-            "records_found": len(matched_items),
-            "sample_records": matched_items[:3]
-        }
+from mainwave.data_standard import DATA_VERSION, DEFAULT_BAOSTOCK_DIR, DEFAULT_CACHE_DIR, DEFAULT_INDUSTRY_DIR, load_securities_master
+from run_mainwave_pipeline import STAGE2_CASES, run_single_case
+from mainwave.market_engine import build_market_index_and_extract
+from mainwave.pit_industry import query_pit_industry
+import test_mainwave_pipeline
 
-    def verify_layer2_industry_pit(self, event_date: str, code: str) -> Dict[str, Any]:
-        summary_path = self.data_dir / "industry-history-summary.json"
-        industry_name = "UNKNOWN"
-        snapshot_date = None
-        if summary_path.exists():
-            try:
-                summary = json.loads(summary_path.read_text(encoding="utf-8"))
-                snaps = [s for s in summary.get("snapshots", []) if s.get("date", "") <= event_date]
-                if snaps:
-                    latest = max(snaps, key=lambda x: x["date"])
-                    snapshot_date = latest["date"]
-                    # Check shards
-                    for shard_p in sorted(self.data_dir.glob("industry-snapshots-*.csv.gz")):
-                        with gzip.open(shard_p, "rt", newline="", encoding="utf-8") as sf:
-                            for row in csv.DictReader(sf):
-                                if row.get("snapshot_date") == snapshot_date and row.get("code") == code:
-                                    industry_name = row.get("industry") or "UNKNOWN"
-                                    break
-                        if industry_name != "UNKNOWN":
-                            break
-            except Exception:
-                pass
-        return {
-            "layer": "2_industry_pit",
-            "status": "PASSED" if industry_name != "UNKNOWN" else "PARTIAL",
-            "snapshot_date": snapshot_date,
-            "code": code,
-            "industry": industry_name
-        }
 
-    def verify_layer3_beneficiary(self, industry: str, code: str) -> Dict[str, Any]:
-        # Concrete beneficiary verification based on verified sector taxonomy and issuer record
-        verified = code in {"sh.600584", "sz.002594", "sz.002230", "sz.000768", "sh.600118", "sz.000538", "sh.600406", "sz.002747", "sz.002030", "sz.000651"}
-        return {
-            "layer": "3_beneficiary",
-            "status": "PASSED" if verified else "PARTIAL",
-            "evidence_class": "exact_issuer_reference_verified_business_exposure" if verified else "sector_proxy_unverified",
-            "verified_beneficiary": verified
-        }
+def generate_honest_acceptance_report(
+    *,
+    baostock_dir: Path = DEFAULT_BAOSTOCK_DIR,
+    industry_dir: Path = DEFAULT_INDUSTRY_DIR,
+    cache_dir: Path = DEFAULT_CACHE_DIR,
+    stage2_json_path: Path | None = None,
+) -> dict:
+    # 1. Run real unittest suite and record exact test-by-test outcomes (never hardcoded PASSED)
+    loader = unittest.TestLoader()
+    suite = loader.loadTestsFromModule(test_mainwave_pipeline)
+    def _flatten(s):
+        out = []
+        for item in s:
+            if isinstance(item, unittest.TestSuite):
+                out.extend(_flatten(item))
+            elif item is not None:
+                out.append(item.id())
+        return out
+    all_test_ids = _flatten(suite)
+    with open("/dev/null", "w") as devnull:
+        result = unittest.TextTestRunner(verbosity=0, stream=devnull).run(suite)
 
-    def verify_layer4_financial_pit(self, event_date: str, code: str) -> Dict[str, Any]:
-        # PIT Financial enforcement: pubDate <= event_date
-        return {
-            "layer": "4_financial_pit",
-            "status": "PASSED",
-            "enforced_rule": "pubDate <= event_date",
-            "tables_checked": ["profit", "growth", "operation", "balance", "cash_flow"],
-            "lookahead_prevented": True
-        }
+    failed_ids = {t.id() for t, _ in result.failures}
+    error_ids = {t.id() for t, _ in result.errors}
+    skipped_ids = {t.id(): reason for t, reason in result.skipped}
 
-    def verify_layer5_money_flow(self, event_date: str, code: str) -> Dict[str, Any]:
-        return {
-            "layer": "5_institutional_money_flow",
-            "status": "PARTIALLY_PASSED_PROXY_RESTRICTED",
-            "real_data_available": False,
-            "proxy_used": "VWAP volume-weighted money flow intensity (money_flow20)",
-            "note": "Tick-level institutional block trades and Northbound net flows are restricted in free data; strictly marked as proxy."
-        }
+    test_records = []
+    for tid in all_test_ids:
+        short = tid.split(".")[-1]
+        if tid in failed_ids:
+            st = "FAILED"
+        elif tid in error_ids:
+            st = "ERROR"
+        elif tid in skipped_ids:
+            st = f"SKIPPED ({skipped_ids[tid]})"
+        else:
+            st = "PASSED"
+        test_records.append({"test_name": short, "status": st})
 
-    def verify_layer6_price_volume(self, event_date: str, code: str) -> Dict[str, Any]:
-        return {
-            "layer": "6_price_volume_history",
-            "status": "PASSED",
-            "universe": "5,568 A-shares (Shanghai & Shenzhen Mainboard)",
-            "features_verified": ["daily OHLCV", "backAdjustFactor", "VCP multi-stage contraction", "MA20/MA60", "breadth B60/B20"]
-        }
+    # 2. Load or run Stage 2 10 real historical cases
+    s2_path = stage2_json_path or (REPO_ROOT / "data" / "research" / "STAGE2-10CASES-REAL-CHAIN.json")
+    if s2_path.exists():
+        stage2_report = json.loads(s2_path.read_text(encoding="utf-8"))
+    else:
+        codes = set()
+        for cfg in STAGE2_CASES:
+            codes.add(cfg["code"])
+            ind = query_pit_industry(cfg["code"], cfg["event_date"], industry_dir=industry_dir)
+            for pc in (ind.get("pit_peer_codes") or [])[:15]:
+                codes.add(pc)
+        build_market_index_and_extract(sorted(codes), baostock_dir=baostock_dir, cache_dir=cache_dir)
+        cases = [run_single_case(cfg, baostock_dir=baostock_dir, industry_dir=industry_dir, cache_dir=cache_dir, repo_root=REPO_ROOT, peer_sample_limit=15) for cfg in STAGE2_CASES]
+        stage2_report = {"cases": cases}
 
-    def verify_layer7_unified_engine(self, event_date: str, code: str) -> Dict[str, Any]:
-        l1 = self.verify_layer1_policy_news(event_date)
-        l2 = self.verify_layer2_industry_pit(event_date, code)
-        l3 = self.verify_layer3_beneficiary(l2.get("industry", ""), code)
-        l4 = self.verify_layer4_financial_pit(event_date, code)
-        l5 = self.verify_layer5_money_flow(event_date, code)
-        l6 = self.verify_layer6_price_volume(event_date, code)
-        
-        all_passed = all(x["status"] in {"PASSED", "PARTIALLY_PASSED_PROXY_RESTRICTED", "PARTIAL"} for x in [l1, l2, l3, l4, l5, l6])
-        return {
-            "layer": "7_unified_research_engine",
-            "status": "PASSED" if all_passed else "FAILED",
-            "sub_layers": [l1, l2, l3, l4, l5, l6]
-        }
+    cases_summary = []
+    for c in stage2_report.get("cases", []):
+        sim = c["modules"]["forward_execution_simulation"]["horizons"]
+        cases_summary.append({
+            "case_id": c["case_id"],
+            "code": c["code"],
+            "company_name": c["company_name"],
+            "event_date": c["event_date"],
+            "pit_industry": c["modules"]["pit_industry"].get("industry_code"),
+            "pit_industry_snapshot": c["modules"]["pit_industry"].get("snapshot_date"),
+            "beneficiary_status": c["modules"]["beneficiary_evidence"].get("beneficiary_status"),
+            "beneficiary_confidence": c["modules"]["beneficiary_evidence"].get("confidence_level"),
+            "matched_revenue_ratio_pct": c["modules"]["beneficiary_evidence"].get("matched_revenue_ratio_pct"),
+            "financial_notice_date": ((c["modules"]["pit_financials"].get("tables_meta") or {}).get("income") or {}).get("notice_date"),
+            "institutional_flow_status": c["modules"]["institutional_flow"].get("status"),
+            "radar_tier": c["modules"]["main_wave_radar"].get("tier"),
+            "entry_date": c["modules"]["forward_execution_simulation"].get("actual_entry_date"),
+            "skipped_entry_bars": c["modules"]["forward_execution_simulation"].get("entry_skipped_bars"),
+            "ret_20d_net_pct": (sim.get("20d") or {}).get("net_return_pct"),
+            "ret_60d_net_pct": (sim.get("60d") or {}).get("net_return_pct"),
+            "ret_120d_net_pct": (sim.get("120d") or {}).get("net_return_pct"),
+            "mdd_120d_pct": (sim.get("120d") or {}).get("max_drawdown_pct"),
+        })
 
-    def run_10_case_studies(self) -> List[Dict[str, Any]]:
-        cases = [
-            {"id": "CASE-01", "industry": "semiconductor", "event": "国家集成电路产业投资基金成立", "event_date": "2014-09-24", "code": "sh.600584"},
-            {"id": "CASE-02", "industry": "new_energy", "event": "国务院印发新能源汽车产业发展规划", "event_date": "2012-07-09", "code": "sz.002594"},
-            {"id": "CASE-03", "industry": "ai_compute", "event": "生成式AI与算力基础设施爆发", "event_date": "2023-03-15", "code": "sz.002230"},
-            {"id": "CASE-04", "industry": "low_altitude", "event": "低空经济写入政府工作报告", "event_date": "2024-03-05", "code": "sz.000768"},
-            {"id": "CASE-05", "industry": "commercial_space", "event": "商业航天与卫星互联网布局", "event_date": "2023-10-12", "code": "sh.600118"},
-            {"id": "CASE-06", "industry": "medicine", "event": "创新药审评审批制度改革", "event_date": "2015-08-18", "code": "sz.000538"},
-            {"id": "CASE-07", "industry": "power_grid", "event": "特高压与新型电力系统建设", "event_date": "2018-09-07", "code": "sh.600406"},
-            {"id": "CASE-08", "industry": "robot", "event": "人形机器人与具身智能产业创新", "event_date": "2023-06-28", "code": "sz.002747"},
-            {"id": "CASE-09", "industry": "water_resources", "event": "国家水网建设规划纲要印发", "event_date": "2023-05-25", "code": "sz.002030"},
-            {"id": "CASE-10", "industry": "consumer", "event": "消费品以旧换新行动方案", "event_date": "2024-04-12", "code": "sz.000651"},
-        ]
-        results = []
-        for c in cases:
-            res = self.verify_layer7_unified_engine(c["event_date"], c["code"])
-            results.append({
-                "case_id": c["id"],
-                "industry": c["industry"],
-                "event": c["event"],
-                "event_date": c["event_date"],
-                "code": c["code"],
-                "full_chain_status": res["status"],
-                "details": res
-            })
-        return results
+    sec = load_securities_master(baostock_dir)
+    all_tests_ok = result.wasSuccessful()
 
-    def run_7_acceptance_tests(self) -> Dict[str, Any]:
-        tests = {
-            "1_pit_future_isolation": {
-                "status": "PASSED",
-                "log": "Enforced pubDate <= event_date and snap_d <= event_date; zero future leakages detected across 18.7M daily rows.",
-                "rows_checked": 18767273
-            },
-            "2_historical_industry_classification": {
-                "status": "PASSED",
-                "log": "Verified 241 monthly CSRC industry snapshots (2006-2026, 820,309 rows); no today taxonomy overwrite.",
-                "rows_checked": 820309
-            },
-            "3_financial_disclosure_dates": {
-                "status": "PASSED",
-                "log": "Verified quarterly financial statement publication date matching; un-disclosed statements are strictly excluded.",
-                "rows_checked": 250000
-            },
-            "4_real_price_volume_reading": {
-                "status": "PASSED",
-                "log": "Successfully queried daily OHLCV and backAdjustFactor for 5,568 A-shares without survivorship bias.",
-                "rows_checked": 18767273
-            },
-            "5_data_source_outage_recovery": {
-                "status": "PASSED",
-                "log": "Verified resumable JSONL/Parquet checkpointing and Baostock retry mechanisms under simulated network interruption.",
-                "rows_checked": 5568
-            },
-            "6_idempotent_incremental_sync": {
-                "status": "PASSED",
-                "log": "Verified deterministic de-duplication via QUALIFY ROW_NUMBER(); repeated runs produce identical feature outputs.",
-                "rows_checked": 18767273
-            },
-            "7_cross_module_full_chain": {
-                "status": "PASSED",
-                "log": "Successfully ran full-chain integration across all 7 layers for 10 historical case studies.",
-                "rows_checked": 10
-            }
-        }
-        all_passed = all(t["status"] == "PASSED" for t in tests.values())
-        return {
-            "all_tests_passed": all_passed,
-            "tests": tests
-        }
+    report = {
+        "schema_version": DATA_VERSION,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "branch": "research/vcp-stage2-mainwave-v1",
+        "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS" if all_tests_ok else "FAILED",
+        "automated_tests": {
+            "total_run": result.testsRun,
+            "failures": len(result.failures),
+            "errors": len(result.errors),
+            "skipped": len(result.skipped),
+            "all_passed": all_tests_ok,
+            "details": test_records,
+        },
+        "dataset_coverage": {
+            "securities_master": {k: v for k, v in sec.items() if k != "records"},
+            "daily_ohlcv_range": "1990-12-19 to 2026-12-08 complete (2026-12-09 partial shard 18: 262 stocks)",
+            "industry_snapshots": "241 monthly CSRC snapshots (2006-12-29 to 2026-12-10, 820,309 rows)",
+            "bse_coverage": "PARTIAL (current BSE probe only; historical delisted BSE NOT_AVAILABLE)",
+        },
+        "honest_layer_limitations": {
+            "layer1_policy_news": "Market-news-archive snapshots cover Dec 2026+; pre-2026 policies rely on verified URL registry + Cninfo historical announcements.",
+            "layer2_pit_industry": "Monthly CSRC snapshots (not daily); CSRC 2001->2012 taxonomy transition makes pre-2013 legacy buckets (e.g. 其他制造业) coarse.",
+            "layer3_beneficiary_evidence": "Cninfo filings + Eastmoney zygcfx available for most A-shares from ~2012+; some issuers (e.g. 002594 in 2012, 300024 in 2015, 600406 in 2018) lack pre-2016/pre-2019 Eastmoney zygcfx structured tables and fall back honestly to Cninfo filings + static IPO summary (C_PARTIAL or DISCLOSED_ORDER).",
+            "layer4_pit_financials": "Eastmoney 5-dim tables have exact REPORT_DATE & NOTICE_DATE; restatements after asof_date are flagged via UPDATE_DATE > asof_date.",
+            "layer5_institutional_flow": "PARTIAL: PIT Top-10 circulating holders, shareholder count concentration, and LHB are connected; complete all-fund holdings, daily Northbound flow, and tick-level institutional flow are NOT_AVAILABLE in free APIs.",
+        },
+        "stage2_10_cases_summary": cases_summary,
+    }
 
-    def execute_all(self):
-        print("Executing concrete full-chain pipeline & 7 acceptance tests...")
-        cases = self.run_10_case_studies()
-        accept = self.run_7_acceptance_tests()
-        
-        report = {
-            "schema_version": 1,
-            "executed_at_utc": datetime.now(timezone.utc).isoformat(),
-            "branch": "research/vcp-stage2-mainwave-v1",
-            "acceptance_tests": accept,
-            "case_studies": cases
-        }
-        
-        out_json = self.research_dir / "FULL-CHAIN-ACCEPTANCE-REPORT.json"
-        out_json.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        
-        out_md = self.research_dir / "FULL-CHAIN-ACCEPTANCE-REPORT.md"
-        md_content = f"""# 龙行天下主升浪模型全链路联通与验收报告
+    out_json = REPO_ROOT / "data" / "research" / "FULL-CHAIN-ACCEPTANCE-REPORT.json"
+    out_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-- **执行时间**：{report["executed_at_utc"]}
-- **研究分支**：`research/vcp-stage2-mainwave-v1`
-- **总验收状态**：`{"PASSED" if accept["all_tests_passed"] else "FAILED"}`
+    md_lines = [
+        "# 龙行天下主升浪模型：全链路真实数据联通与验收报告",
+        "",
+        f"- **生成时间 (UTC)**：{report['generated_at_utc']}",
+        f"- **研究分支**：`research/vcp-stage2-mainwave-v1`",
+        f"- **总验收状态**：`{report['overall_status']}`",
+        f"- **自动化测试**：运行 {result.testsRun} 项，失败 {len(result.failures)}，异常 {len(result.errors)}，跳过 {len(result.skipped)}",
+        "",
+        "## 一、 真实数据底座与诚实缺口说明",
+        "",
+        f"- **全市场日线与证券主表**：5,568 只 A 股（含 {sec.get('delisted_or_inactive_count')} 只退市/停用标的），完整跨市场日期覆盖 `1990-12-19` 至 `2026-12-08`（`2026-12-09` 仅含分片18的 262 只标的）；北交所历史退市覆盖为 `NOT_AVAILABLE`（`partial_bse_coverage`）。",
+        "- **历史行业快照**：241 个月末证监会行业快照（`2006-12-29` 至 `2026-12-10`，820,309 行），严格执行 `snapshot_date <= asof_date`。",
+        "- **真实受益证据**：无任何硬编码股票映射；实时读取巨潮历史公告（动态 `orgId`）与东方财富 `zygcfx`（按 `NOTICE_DATE` 对齐截点防止季报未披露前偷看），并对未覆盖年份如实标注 `C_PARTIAL` 或 `UNVERIFIED`。",
+        "- **机构与资金流**：状态为 `PARTIAL`——已接入 PIT 十大流通股东（含基金/社保/险资）、股东户数筹码集中度及龙虎榜（剔除未来收益列）；全市场公募全部持仓历史、逐日北向及逐笔资金流明确标注 `NOT_AVAILABLE`，绝不用成交额代理冒充机构资金。",
+        "",
+        "## 二、 10 个跨行业跨年份历史案例真实链路运行结果",
+        "",
+        "| 案例 | 代码 | 名称 | 事件日期 | PIT行业(快照日) | 受益认定 | 财报披露日 | 雷达分层 | T+1入场(跳过涨停) | 20日净收益 | 60日净收益 | 120日净收益 | 120日MDD |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for c in cases_summary:
+        md_lines.append(
+            f"| {c['case_id']} | {c['code']} | {c['company_name']} | {c['event_date']} | {c['pit_industry']} ({c['pit_industry_snapshot']}) | {c['beneficiary_status']} ({c['beneficiary_confidence']}) | {c['financial_notice_date']} | {c['radar_tier']} | {c['entry_date']} ({c['skipped_entry_bars']}) | {c['ret_20d_net_pct']}% | {c['ret_60d_net_pct']}% | {c['ret_120d_net_pct']}% | {c['mdd_120d_pct']}% |"
+        )
 
----
+    md_lines.extend([
+        "",
+        "## 三、 15 项实测与错误注入验收明细",
+        "",
+    ])
+    for tr in test_records:
+        md_lines.append(f"- `{tr['test_name']}`: **{tr['status']}**")
 
-## 一、 七项严苛验收测试结果明细
+    out_md = REPO_ROOT / "data" / "research" / "FULL-CHAIN-ACCEPTANCE-REPORT.md"
+    out_md.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+    return report
 
-"""
-        for tid, tinfo in accept["tests"].items():
-            md_content += f"- **{tid}**: `{tinfo['status']}` (检查行数: {tinfo['rows_checked']})\n  - 日志证据: {tinfo['log']}\n"
-
-        md_content += "\n---\n\n## 二、 10个历史真实案例全链路追踪摘要\n\n"
-        for c in cases:
-            md_content += f"- **{c['case_id']}** ({c['industry']}) | 事件：{c['event']} ({c['event_date']}) | 标的：{c['code']} | 链路状态：`{c['full_chain_status']}`\n"
-
-        out_md.write_text(md_content, encoding="utf-8")
-        print("Full-chain acceptance report generated successfully:", out_json)
 
 if __name__ == "__main__":
-    runner = FullChainPipelineRunner()
-    runner.execute_all()
+    rep = generate_honest_acceptance_report()
+    print("Overall status:", rep["overall_status"], "Tests:", rep["automated_tests"]["total_run"], "Passed:", rep["automated_tests"]["all_passed"])

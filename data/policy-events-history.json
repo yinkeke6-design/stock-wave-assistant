@@ -1,0 +1,136 @@
+[
+  {
+    "event_id": "EVENT-20120709-NEV-PLAN",
+    "title": "国务院关于印发节能与新能源汽车产业发展规划（2012―2020年）的通知",
+    "event_occurred_date": "2012-07-09",
+    "published_date": "2012-07-09",
+    "source_org": "国务院(国发〔2012〕22号)",
+    "source_url": "https://www.gov.cn/zwgk/2012-07/09/content_2179032.htm",
+    "secondary_urls": [],
+    "policy_keywords": ["新能源汽车", "纯电动", "插电式混合动力", "动力电池", "电池", "汽车", "充电"],
+    "target_sectors": ["新能源汽车", "动力电池", "汽车整车与零部件"],
+    "pit_note": "国务院官网2012-07-09当日公开发布原文。"
+  },
+  {
+    "event_id": "EVENT-20140924-IC-FUND",
+    "title": "国家集成电路产业投资基金设立及《国家集成电路产业发展推进纲要》政策落地",
+    "event_occurred_date": "2014-09-24",
+    "published_date": "2014-06-26",
+    "source_org": "中央网信办/工信部/国务院",
+    "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+    "secondary_urls": [
+      {
+        "url": "https://news.12371.cn/2014/06/25/ARTI1403639890744133.shtml",
+        "published_date": "2014-06-25",
+        "source_org": "共产党员网/国务院文件发布",
+        "note": "国务院印发《国家集成电路产业发展推进纲要》，明确提出设立国家产业投资基金"
+      }
+    ],
+    "policy_keywords": ["集成电路", "芯片", "封装", "测试", "半导体", "晶圆", "电子设备"],
+    "target_sectors": ["集成电路", "半导体封装测试", "半导体设备材料"],
+    "pit_note": "2014-06-25/26公布推进纲要明确设立大基金；2014-09-24签署发起人协议。"
+  },
+  {
+    "event_id": "EVENT-20150519-MIC2025",
+    "title": "国务院关于印发《中国制造2025》的通知",
+    "event_occurred_date": "2015-05-19",
+    "published_date": "2015-05-19",
+    "source_org": "中央网信办/国务院(国发〔2015〕28号)",
+    "source_url": "https://www.cac.gov.cn/2015-05/19/c_1115335271.htm",
+    "secondary_urls": [
+      {
+        "url": "https://www.ndrc.gov.cn/xxgk/zcfb/qt/201505/t20150520_967388.html",
+        "published_date": "2015-05-20",
+        "source_org": "国家发改委",
+        "note": "《中国制造2025》通知原文转发"
+      }
+    ],
+    "policy_keywords": ["机器人", "自动化", "智能制造", "数控机床", "工业互联网", "装备"],
+    "target_sectors": ["工业机器人", "智能制造装备"],
+    "pit_note": "2015-05-19正式印发并公布解读。"
+  },
+  {
+    "event_id": "EVENT-20150819-PHARMA-REFORM",
+    "title": "国务院关于改革药品医疗器械审评审批制度的意见",
+    "event_occurred_date": "2015-08-19",
+    "published_date": "2015-08-19",
+    "source_org": "人民网/国务院(国发〔2015〕44号)",
+    "source_url": "http://politics.people.com.cn/n/2015/0819/c1001-27482410.html",
+    "secondary_urls": [],
+    "policy_keywords": ["创新药", "药品", "制剂", "医药", "抗肿瘤", "临床试验", "医疗器械"],
+    "target_sectors": ["创新药", "医药制造"],
+    "pit_note": "2015-08-18公布意见，人民网2015-08-19刊登全文。"
+  },
+  {
+    "event_id": "EVENT-20170401-XIONGAN",
+    "title": "中共中央、国务院决定设立河北雄安新区",
+    "event_occurred_date": "2017-04-01",
+    "published_date": "2017-04-01",
+    "source_org": "中国雄安官网/新华社受权发布",
+    "source_url": "https://www.xiongan.gov.cn/2017-04/01/c_129769132.htm",
+    "secondary_urls": [],
+    "policy_keywords": ["水泥", "混凝土", "建材", "京津冀", "河北", "基建", "骨料"],
+    "target_sectors": ["京津冀基建", "建材水泥"],
+    "pit_note": "2017-04-01新华社受权发布原文。"
+  },
+  {
+    "event_id": "EVENT-20180908-UHV-GRID",
+    "title": "国家能源局印发《关于加快推进一批输变电重点工程规划建设工作的通知》",
+    "event_occurred_date": "2018-09-08",
+    "published_date": "2018-09-08",
+    "source_org": "行业公开报道/国家能源局国能发电力〔2018〕70号",
+    "source_url": "https://cspplaza.com/article-13178-1.html",
+    "secondary_urls": [],
+    "policy_keywords": ["特高压", "电网", "输变电", "电力系统", "调度", "继电保护", "电气设备"],
+    "target_sectors": ["特高压", "电网自动化与输变电设备"],
+    "pit_note": "2018-09-03印发〔2018〕70号，2018-09-08行业报道公开。"
+  },
+  {
+    "event_id": "EVENT-20190606-5G-LICENSE",
+    "title": "工业和信息化部正式发放5G商用牌照",
+    "event_occurred_date": "2019-06-06",
+    "published_date": "2019-06-06",
+    "source_org": "中央网信办/工信部",
+    "source_url": "https://www.cac.gov.cn/2019-06/06/c_1124591450.htm",
+    "secondary_urls": [],
+    "policy_keywords": ["5G", "通信", "基站", "电信", "无线", "承载网", "光通信"],
+    "target_sectors": ["5G通信设备", "电信基础设施"],
+    "pit_note": "2019-06-06工信部正式向四家企业发放5G商用牌照。"
+  },
+  {
+    "event_id": "EVENT-20211024-DUAL-CARBON",
+    "title": "中共中央 国务院关于完整准确全面贯彻新发展理念做好碳达峰碳中和工作的意见",
+    "event_occurred_date": "2021-10-24",
+    "published_date": "2021-10-24",
+    "source_org": "生态环境部/新华社受权发布",
+    "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202110/t20211024_957580.shtml",
+    "secondary_urls": [],
+    "policy_keywords": ["光伏", "单晶硅", "硅片", "组件", "新能源", "太阳能", "清洁能源"],
+    "target_sectors": ["光伏制造", "清洁能源装备"],
+    "pit_note": "2021-10-24双碳顶层纲领性文件公开发布。"
+  },
+  {
+    "event_id": "EVENT-20230529-WATER-NETWORK",
+    "title": "中共中央 国务院印发《国家水网建设规划纲要》（2021—2035年）",
+    "event_occurred_date": "2023-05-29",
+    "published_date": "2023-05-29",
+    "source_org": "生态环境部/国务院文件转发",
+    "source_url": "https://www.mee.gov.cn/zcwj/zyygwj/202305/t20230529_1031583.shtml",
+    "secondary_urls": [],
+    "policy_keywords": ["水网", "水利", "调水", "防洪", "水资源", "节水", "管道"],
+    "target_sectors": ["水利工程", "智慧水务"],
+    "pit_note": "用于反例/证伪测试：验证非水利公司（如达安基因）不会被硬编码或虚假匹配为受益标的。"
+  },
+  {
+    "event_id": "EVENT-20240401-LOW-ALTITUDE",
+    "title": "工信部等四部门联合印发《通用航空装备创新应用实施方案（2024—2030年）》",
+    "event_occurred_date": "2024-04-01",
+    "published_date": "2024-04-01",
+    "source_org": "福建省工信厅转发/工信部联重装〔2024〕52号",
+    "source_url": "http://gxt.fujian.gov.cn/jdhy/zxzcfg/gjzcfg/202404/t20240401_6422739.htm",
+    "secondary_urls": [],
+    "policy_keywords": ["通用航空", "直升机", "低空", "通航", "飞行", "海上石油"],
+    "target_sectors": ["通用航空", "低空经济运营与装备"],
+    "pit_note": "2024-04-01地方工信厅公开转发文件原文。"
+  }
+]
