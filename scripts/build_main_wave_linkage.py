@@ -132,7 +132,7 @@ def run(archive_dir, industry_glob, daily_path, output):
         TRY_CAST(turn AS DOUBLE) turn,
         TRY_CAST(high AS DOUBLE) high,
         TRY_CAST(low AS DOUBLE) low,
-        TRY_CAST(close AS DOUBLE) close,
+        TRY_CAST(close AS DOUBLE) close_px,
         trim(CAST(tradestatus AS VARCHAR)) ts
       FROM read_csv_auto('{d}',header=true,compression='gzip',all_varchar=true)
       WHERE TRY_CAST(pctChg AS DOUBLE) IS NOT NULL
@@ -140,12 +140,12 @@ def run(archive_dir, industry_glob, daily_path, output):
         AND trim(CAST(tradestatus AS VARCHAR))='1'
     """)
     con.execute("""CREATE TEMP TABLE features_base AS
-      SELECT code,d,pct,amount,turn,high,low,close,
+      SELECT code,d,pct,amount,turn,high,low,close_px,
         avg(pct) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) avg_pct_20,
         avg(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) amount_5,
         avg(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) amount_20,
         count(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) n20,
-        sum(amount * CASE WHEN high>low THEN (close-low)/(high-low) ELSE 0.5 END)
+        sum(amount * CASE WHEN high>low THEN (close_px-low)/(high-low) ELSE 0.5 END)
           OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW)
           / NULLIF(sum(amount) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 19 PRECEDING AND CURRENT ROW),0)
           AS money_flow_proxy_20,
@@ -160,7 +160,7 @@ def run(archive_dir, industry_glob, daily_path, output):
         OVER(PARTITION BY code ORDER BY d) AS money_flow_proxy_delta5,
         vol20/NULLIF(vol60,0) AS volatility_ratio_20_60,
         (high120/NULLIF(low120,0)-1) AS base_width_120,
-        (close/NULLIF(prior_low20,0)-1) AS distance_from_prior_low20
+        (close_px/NULLIF(prior_low20,0)-1) AS distance_from_prior_low20
       FROM features_base""")
     con.execute("CREATE TEMP TABLE edge_keys(event_id VARCHAR, code VARCHAR, event_date DATE)")
     con.executemany("INSERT INTO edge_keys VALUES (?,?,?)",
