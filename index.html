@@ -74,7 +74,8 @@ footer{padding:20px 12px}
   <div id="btMethod" class="source-line">读取数据口径…</div>
  </details>
  <div class="source-line" style="margin-top:8px">回测不是收益承诺。当前没有策略通过完整、稳定的样本外验收；不把单年或少数牛股贡献的成绩当成可重复优势。</div>
-</section>\n
+</section>
+
 <section class="chapter" id="model-linkage"><div class="chapter-title"><i>七</i><div><h2>Python主升浪模型联动状态</h2><p>这里展示后台真实数据链路的验收结果，不把抽样案例包装成全市场选股结果</p></div></div><div id="mlStatus" class="notice">正在读取后台模型验收快照…</div><div class="surge-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px"><div class="notice"><small>自动化测试</small><br><b id="mlTests">—</b></div><div class="notice"><small>历史案例完整链路</small><br><b id="mlComplete">—</b></div><div class="notice"><small>已提取日线标的</small><br><b id="mlStocks">—</b></div><div class="notice"><small>行业历史快照</small><br><b id="mlIndustry">—</b></div></div><h3 style="font-size:13px;margin:14px 0 8px;color:#35494b">十个历史案例的六阶段判定</h3><div class="table-wrap" style="overflow-x:auto"><table class="report-table" style="width:100%;border-collapse:collapse;min-width:560px"><thead><tr><th>股票</th><th>事件日期</th><th>证据链</th><th>六阶段结果</th><th>原因</th></tr></thead><tbody id="mlCases"><tr><td colspan="5">正在读取…</td></tr></tbody></table></div><div id="mlLimitations" class="signal-warn">等待模型数据。</div><div class="source-line" id="mlUpdated" style="margin-top:8px"></div></section>
 <div class="method"><b>研究纪律</b><p>05原策略和历史回测基础设施保留，不覆盖、不删除。新主升浪研究独立建组；必须用当时已公开的政策与行情数据，纳入失败突破、退市股和交易成本，做训练/验证/样本外检验。当前形态接口仍只扫描有限强势板块成分股；120日规则目前先作为研究准入标准，尚未接入全市场自动观察池。未通过验证前不发布实盘买入信号。</p></div>
 </main><footer>龙行天下 · 政策与主升浪研究系统 | 不自动交易</footer>
@@ -85,7 +86,8 @@ function renderList(items){return items.length?items.slice(0,12).map(x=>'<div cl
 
 
 async function loadModelLinkage(){const fmt=v=>v==null?"—":Number(v).toLocaleString("zh-CN");try{const r=await fetch("/data/research/mainwave-linkage-latest.json",{cache:"no-store"});if(!r.ok)throw Error("后台验收快照尚未发布");const j=await r.json();const tests=j.automated_tests||{},cov=j.dataset_coverage||{},prime=cov.market_index_prime||{},sum=j.six_stage_state_machine_summary||{};$("mlStatus").textContent="后台数据链路验收："+j.overall_status+"；当前为研究分支快照，未启用自动交易。";$("mlTests").textContent=fmt(tests.total_run)+"项通过 / "+fmt(tests.failures)+"失败";$("mlComplete").textContent=fmt(j.linkage_honesty_summary?.full_8layer_complete_cases)+"/"+fmt(j.linkage_honesty_summary?.total_cases)+"个";$("mlStocks").textContent=fmt(prime.stocks_extracted)+"只（抽样提取）";$("mlIndustry").textContent=fmt(j.industry_rows)+"行 / "+fmt(j.industry_snapshots)+"期";$("mlCases").innerHTML=(j.cases||[]).map(x=>"<tr><td>"+esc(x.company_name)+"<small>"+esc(x.code)+"</small></td><td>"+esc(x.event_date)+"</td><td>"+esc(x.chain_status)+"</td><td>"+esc(x.stage||x.stage_status)+"</td><td>"+esc(x.reason||"—")+"</td></tr>").join("")||'<tr><td colspan="5">暂无案例结果</td></tr>';$("mlLimitations").textContent="重要限制："+(j.coverage_note||"当前不是全市场扫描")+"；证券主表 "+fmt(cov.securities_master?.total_securities)+" 只，但K线只提取 "+fmt(prime.stocks_extracted)+" 只；市场宽度状态 "+(prime.market_breadth_status||"未知")+"；北交所历史退市覆盖不完整；8层完整案例为0。六阶段阈值仍属暂定，不能据此买卖。";$("mlUpdated").textContent="CI运行："+j.ci_run_id+" · 代码："+j.commit+" · 生成时间："+j.generated_at_utc+" · 自动买卖：关闭。"}catch(e){$("mlStatus").textContent="后台模型快照暂不可用："+e.message;$("mlCases").innerHTML='<tr><td colspan="5">未取得后台结果；不使用前端抽样扫描冒充Python模型。</td></tr>'}}
-\nasync function loadBacktestPanel(){
+
+async function loadBacktestPanel(){
  const fmt=v=>v===null||v===undefined?"—":(typeof v==="number"?v.toLocaleString("zh-CN"):String(v));
  try{
   const [r,a]=await Promise.all([fetch("/data/backtest-summary.json",{cache:"no-store"}),fetch("/data/research/strategy-variant-audit.json",{cache:"no-store"})]);
@@ -109,7 +111,8 @@ async function loadModelLinkage(){const fmt=v=>v==null?"—":Number(v).toLocaleS
   }else $("btAudit").textContent="专项审计文件暂不可读。";
  }catch(e){$("btStatus").textContent="报告暂不可读";$("btConclusion").textContent="历史回测报告加载失败："+e.message;$("btStrategyRows").innerHTML='<tr><td colspan="6">报告暂不可用，不展示估算数字。</td></tr>'}
 }
-\nfunction render(){const c=news.filter(x=>x.sourceId==="cctv_xwlb"),o=news.filter(x=>!c.includes(x));$("cctvCount").textContent=c.length+"条";$("policyCount").textContent=policies.length+"条";$("cctvNews").innerHTML="<h3>央视新闻联播（独立来源）</h3>"+renderList(c);$("policyNews").innerHTML="<h3>国务院政策文件库</h3>"+renderList(policies);$("otherNews").innerHTML="<h3>其他财经新闻（辅助参考）</h3>"+renderList(o);
+
+function render(){const c=news.filter(x=>x.sourceId==="cctv_xwlb"),o=news.filter(x=>!c.includes(x));$("cctvCount").textContent=c.length+"条";$("policyCount").textContent=policies.length+"条";$("cctvNews").innerHTML="<h3>央视新闻联播（独立来源）</h3>"+renderList(c);$("policyNews").innerHTML="<h3>国务院政策文件库</h3>"+renderList(policies);$("otherNews").innerHTML="<h3>其他财经新闻（辅助参考）</h3>"+renderList(o);
 const policyGroups=new Map();
 for(const item of policies){const tags=Array.isArray(item.tags)?item.tags:[];for(const tag of tags){if(!policyGroups.has(tag))policyGroups.set(tag,[]);policyGroups.get(tag).push(item)}}
 const matches=[...policyGroups.entries()].map(([tag,items])=>({tag,items:items.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")))})).sort((a,b)=>b.items.length-a.items.length||a.tag.localeCompare(b.tag,"zh-CN"));
