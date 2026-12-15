@@ -1,12 +1,12 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-15T15:21:32.190665+00:00",
-  "ci_run_id": 49571273459,
-  "commit": "1d8bc34237c1e00cb37cf07b91116bfcc126a87d",
+  "generated_at_utc": "2026-12-15T16:19:46.017413+00:00",
+  "ci_run_id": "49583746235",
+  "commit": "e06f58824bae65de29b85e85a8050e71f4cbfd77",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
-    "total_run": 21,
+    "total_run": 24,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -31,23 +31,29 @@
       "breadth_date_max": "2026-12-09",
       "breadth_latest_date_active_stocks": 262
     },
-    "daily_ohlcv_range": "1990-12-19 to 2026-12-08 complete; 2026-12-09 partial shard"
+    "daily_ohlcv_range": "1990-12-19 to 2026-12-08 complete (2026-12-09 partial shard 18: 262 stocks)"
   },
   "industry_rows": 820309,
   "industry_snapshots": 241,
   "linkage_honesty_summary": {
     "total_cases": 10,
     "full_8layer_complete_cases": 0,
-    "partial_or_gap_cases": 10
+    "partial_or_gap_cases": 10,
+    "case_status_breakdown": {
+      "INCOMPLETE_CORE_GAP": 10
+    },
+    "partial_never_counted_complete": true
   },
   "six_stage_state_machine_summary": {
     "stage_counts": {
       "BLOCKED_OR_UNCLASSIFIED": 9,
       "BASE": 1
     },
-    "auto_buy_or_sell_enabled": false
+    "cases_with_explicit_trade_signal": 10,
+    "auto_buy_or_sell_enabled": false,
+    "coverage_note": "Only the 10 fixed Stage 2 historical cases are classified here; this is not a full-market scan or a validated trading strategy."
   },
-  "coverage_note": "Only 10 fixed historical cases were classified. This is not a full-market scan or a validated trading strategy.",
+  "coverage_note": "Only the 10 fixed Stage 2 historical cases are classified here; this is not a full-market scan or a validated trading strategy.",
   "cases": [
     {
       "company_name": "比亚迪",
@@ -139,5 +145,7 @@
       "stage_status": "BASE_NOT_QUALIFIED",
       "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
     }
-  ]
+  ],
+  "live_enabled": false,
+  "auto_buy_or_sell_enabled": false
 }
