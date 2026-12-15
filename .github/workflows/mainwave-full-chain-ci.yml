@@ -13,7 +13,6 @@ on:
         default: "48382524277"
   push:
     branches:
-      - research/vcp-stage2-mainwave-v1
       - research/gemini-budgeted-evidence-v1
     paths:
       - "scripts/mainwave/**"
@@ -36,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: research/vcp-stage2-mainwave-v1
+          ref: research/gemini-budgeted-evidence-v1
 
       - uses: actions/setup-python@v5
         with:
