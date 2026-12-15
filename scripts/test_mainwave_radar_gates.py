@@ -19,7 +19,11 @@ def base_inputs():
                 "growth": {"revenue_yoy_pct": 18.0, "parent_net_profit_yoy_pct": 22.0},
             },
         },
-        "institutional_flow": {"status": "NOT_AVAILABLE"},
+        "institutional_flow": {
+            "status": "PARTIAL",
+            "top10_freeholders_pit": {"status": "AVAILABLE", "institutional_count": 3},
+            "shareholder_concentration_pit": {"status": "AVAILABLE", "holder_qoq_chg_pct": -7.0},
+        },
         "technical": {
             "status": "COMPUTED_REAL_OHLCV",
             "ma_bullish_aligned": True,
@@ -37,6 +41,17 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         got = generate_main_wave_signal(**base_inputs())
         self.assertEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertTrue(all(got["confirmation_gates"].values()))
+
+    def test_missing_institutional_pit_evidence_blocks_confirmation(self):
+        args = base_inputs()
+        args["institutional_flow"] = {
+            "status": "NOT_AVAILABLE",
+            "top10_freeholders_pit": {"status": "NOT_AVAILABLE"},
+            "shareholder_concentration_pit": {"status": "NOT_AVAILABLE"},
+        }
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["institutional_pit_evidence_available"])
 
     def test_missing_policy_blocks_confirmation(self):
         args = base_inputs()
