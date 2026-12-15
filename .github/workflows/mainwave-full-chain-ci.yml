@@ -20,6 +20,7 @@ on:
       - "scripts/run_full_chain_pipeline.py"
       - "scripts/test_mainwave_pipeline.py"
       - "scripts/test_mainwave_radar_gates.py"
+      - "scripts/test_mainwave_baostock_supplement.py"
       - "data/policy-events-history.json"
       - ".github/workflows/mainwave-full-chain-ci.yml"
 
