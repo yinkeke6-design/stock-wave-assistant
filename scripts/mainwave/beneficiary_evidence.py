@@ -406,7 +406,8 @@ def trace_beneficiary_evidence(
         title = ann.get("title", "")
         is_periodic = any(pk in title for pk in periodic_kws)
         kw_hits = [kw for kw in keywords if kw in title]
-        is_order = any(ok in title for ok in order_kws) and bool(kw_hits)
+        # A title is a retrieval hint, never proof of an awarded order.
+        is_order = False
         if is_periodic:
             has_periodic_report_pit = True
             candidate_anns.append({
@@ -465,6 +466,12 @@ def trace_beneficiary_evidence(
                         for k in bhits:
                             if k not in all_body_hits:
                                 all_body_hits.append(k)
+                    # Require actual PIT document-body evidence before labeling an order.
+                    body = str(pdf_info.get("body_excerpt") or "")
+                    order_body_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
+                    if bhits and any(term in body for term in order_body_terms):
+                        has_order_or_project_match = True
+                        rec["order_body_verified"] = True
             rec.pop("is_periodic", None)
             evidence_records.append(rec)
     else:
