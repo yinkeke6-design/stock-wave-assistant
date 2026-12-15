@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Regression tests: a technical pattern alone cannot confirm a main-wave signal."""
+from __future__ import annotations
+
+import unittest
+
+from mainwave.radar_signal import generate_main_wave_signal
+
+
+def base_inputs():
+    return {
+        "policy": {"status": "AVAILABLE"},
+        "pit_industry": {"status": "AVAILABLE", "snapshot_date": "2024-06-28"},
+        "beneficiary": {"beneficiary_status": "DIRECT_BUSINESS", "confidence_level": "A_VERIFIED"},
+        "financials": {
+            "status": "AVAILABLE",
+            "metrics": {
+                "profitability": {"notice_date": "2024-04-28"},
+                "growth": {"revenue_yoy_pct": 18.0, "parent_net_profit_yoy_pct": 22.0},
+            },
+        },
+        "institutional_flow": {"status": "NOT_AVAILABLE"},
+        "technical": {
+            "status": "COMPUTED_REAL_OHLCV",
+            "ma_bullish_aligned": True,
+            "day_volume_ratio_vs_20d": 1.35,
+            "vcp": {"vcp_contracting": False},
+            "false_breakdown_reclaim": False,
+            "pos_in_250d_pct": 62,
+            "market_breadth": {"market_regime": "RISK_ON", "b60_pct": 58},
+        },
+    }
+
+
+class MainWaveRadarEvidenceGateTests(unittest.TestCase):
+    def test_complete_pit_evidence_can_confirm(self):
+        got = generate_main_wave_signal(**base_inputs())
+        self.assertEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertTrue(all(got["confirmation_gates"].values()))
+
+    def test_missing_policy_blocks_confirmation(self):
+        args = base_inputs()
+        args["policy"] = {"status": "NOT_AVAILABLE"}
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["policy_pit_available"])
+
+    def test_missing_historical_industry_blocks_confirmation(self):
+        args = base_inputs()
+        args["pit_industry"] = {"status": "NOT_AVAILABLE"}
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["industry_pit_available"])
+
+    def test_partial_financial_statements_block_confirmation(self):
+        args = base_inputs()
+        args["financials"]["status"] = "PARTIAL"
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["financial_five_dimensions_available"])
+
+    def test_c_partial_beneficiary_evidence_cannot_confirm(self):
+        args = base_inputs()
+        args["beneficiary"]["confidence_level"] = "C_PARTIAL"
+        args["beneficiary"]["beneficiary_status"] = "PRODUCT_TECH_RELATED"
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["beneficiary_authoritative"])
+
+    def test_missing_multiple_core_layers_still_only_observation(self):
+        args = base_inputs()
+        args["policy"] = {"status": "NOT_AVAILABLE"}
+        args["pit_industry"] = {"status": "NOT_AVAILABLE"}
+        args["financials"]["status"] = "PARTIAL"
+        args["technical"]["vcp"]["vcp_contracting"] = True
+        got = generate_main_wave_signal(**args)
+        self.assertEqual(got["tier"], "OBSERVATION_POOL")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
