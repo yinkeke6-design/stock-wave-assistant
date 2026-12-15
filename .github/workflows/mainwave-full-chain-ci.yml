@@ -15,7 +15,9 @@ on:
     branches:
       - research/vcp-stage2-mainwave-v1
     paths:
-      - "index.html"\n      - "scripts/publish_mainwave_snapshot.py"\n      - "scripts/mainwave/**"
+      - "index.html"
+      - "scripts/publish_mainwave_snapshot.py"
+      - "scripts/mainwave/**"
       - "scripts/test_mainwave_stage_machine.py"
       - "scripts/run_mainwave_pipeline.py"
       - "scripts/run_full_chain_pipeline.py"
@@ -27,7 +29,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 jobs:
   real-chain-verification:
