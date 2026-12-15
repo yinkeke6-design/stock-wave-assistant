@@ -119,7 +119,7 @@ jobs:
           set -euo pipefail
           rm -rf /tmp/mainwave-cache-fresh
           PYTHONPATH=scripts python3 scripts/run_mainwave_pipeline.py --stage 1 --output data/research/STAGE1-REAL-CHAIN-REPORT.json
-          PYTHONPATH=scripts python3 scripts/run_mainwave_pipeline.py --stage 2 --output data/research/STAGE2-10CASES-REAL-CHAIN.json
+          # Stage 2 is generated once by run_full_chain_pipeline.py below; do not run the same 10 cases twice.
           PYTHONPATH=scripts python3 scripts/run_full_chain_pipeline.py
           PYTHONPATH=. python3 scripts/test_mainwave_pipeline.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
