@@ -1,0 +1,30 @@
+name: Targeted historical case financial PIT validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targeted-pit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/pit-financial-targeted-validation-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install BaoStock
+        run: python -m pip install --disable-pip-version-check baostock
+      - name: Compile probe
+        run: python -m py_compile scripts/probe_targeted_case_financial_pit.py
+      - name: Query original PIT statements for two historical cases
+        run: python scripts/probe_targeted_case_financial_pit.py --output pit-financial-targeted/targeted-pit-financials.json
+      - name: Upload targeted PIT report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TARGETED-CASE-FINANCIAL-PIT-${{ github.run_id }}
+          path: pit-financial-targeted/
+          retention-days: 90
+          if-no-files-found: warn
