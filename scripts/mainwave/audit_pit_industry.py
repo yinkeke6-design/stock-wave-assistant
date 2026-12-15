@@ -2,12 +2,11 @@
 """Streaming point-in-time industry shard audit; reports evidence, never repairs data."""
 from __future__ import annotations
 import argparse, csv, gzip, hashlib, json, re, sqlite3, tempfile
-from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 REQUIRED = {"snapshot_date", "updateDate", "code", "code_name", "industry", "industryClassification"}
-CODE_RE = re.compile(r"^(?:(?:sh|sz|bj)\.)?\d{6}$", re.I)
+CODE_RE = re.compile(r"^(?:(?:sh|sz|bj)\\.)?\\d{6}$", re.I)
 
 def parse_day(value: str):
     value = (value or "").strip()[:10]
@@ -34,7 +33,7 @@ def audit(root: Path, output: Path):
     if not shards:
         report["reason"] = "No *.csv.gz shards found"
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\\n", encoding="utf-8")
+        output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return 2
 
     # Disk-backed uniqueness check avoids retaining millions of keys in RAM.
@@ -106,12 +105,14 @@ def audit(root: Path, output: Path):
     hard_errors = sum(report["totals"][k] for k in
                       ("invalid_snapshot_dates","invalid_codes","empty_industry","duplicate_snapshot_code"))
     report["status"] = "STRUCTURE_AND_KEYS_CLEAN_WITH_PIT_FLAGS" if schema_failures == 0 and hard_errors == 0 else "QUALITY_GAPS_FOUND"
-    report["interpretation"] = "updateDate after snapshot_date is reported, not automatically treated as invalid; confirm provider semantics before using it as an effective-time guard."
+    report["interpretation"] = "updateDate before/after snapshot_date is reported, not automatically treated as invalid; confirm provider semantics before using it as an effective-time guard."
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\\n", encoding="utf-8")
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"status": report["status"], "shards": len(shards), "rows": report["totals"]["rows"],
                       "snapshot_dates": report["snapshot_dates"], "totals": report["totals"]}, ensure_ascii=False))
-    # Data-quality findings are reportable evidence, not an execution failure.\n    # Fail only when a shard is unreadable or required schema is absent.\n    return 1 if schema_failures else 0
+    # Data-quality findings are reportable evidence, not an execution failure.
+    # Fail only when a shard is unreadable or required schema is absent.
+    return 1 if schema_failures else 0
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
