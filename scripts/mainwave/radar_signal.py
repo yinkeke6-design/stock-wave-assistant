@@ -65,12 +65,41 @@ def generate_main_wave_signal(
     if holder_chg is not None and holder_chg < -5.0:
         reasons.append(f"股东户数环比筹码集中 ({holder_chg:.2f}%)")
 
-    # Classify strictly
+    # Confirmation is an evidence-gated state, not a technical-pattern shortcut.
+    policy_ok = policy.get("status") == "AVAILABLE"
+    industry_ok = pit_industry.get("status") == "AVAILABLE"
+    financial_complete = financials.get("status") == "AVAILABLE"
+    beneficiary_confirmation_grade = (
+        beneficiary_ok
+        and beneficiary.get("confidence_level") in ("A_VERIFIED", "B_AUTHORITATIVE")
+    )
+    if not policy_ok:
+        unmet.append("政策/事件原文未达到点时可用状态")
+    if not industry_ok:
+        unmet.append("历史行业快照未达到点时可用状态")
+    if not financial_complete:
+        unmet.append("五维点时财务未全部可用")
+    if beneficiary_ok and not beneficiary_confirmation_grade:
+        unmet.append("公司受益证据等级不足以确认启动")
+
+    confirmation_gates = {
+        "policy_pit_available": policy_ok,
+        "industry_pit_available": industry_ok,
+        "beneficiary_authoritative": beneficiary_confirmation_grade,
+        "financial_five_dimensions_available": financial_complete,
+        "technical_real_ohlcv": tech_ok,
+        "ma_bullish_aligned": bool(technical.get("ma_bullish_aligned")),
+        "volume_or_vcp_trigger": bool(
+            (technical.get("day_volume_ratio_vs_20d") or 0) >= 1.2
+            or (technical.get("vcp") or {}).get("vcp_contracting")
+        ),
+        "no_risk_flags": not risk_flags,
+    }
+
+    # Missing evidence must never be silently promoted to a confirmed main wave.
     if not tech_ok or len(risk_flags) >= 2 or (risk_flags and not technical.get("ma_bullish_aligned")):
         tier = "RISK_WARNING"
-    elif beneficiary_ok and tech_ok and technical.get("ma_bullish_aligned") and (
-        (technical.get("day_volume_ratio_vs_20d") or 0) >= 1.2 or (technical.get("vcp") or {}).get("vcp_contracting")
-    ) and not risk_flags:
+    elif all(confirmation_gates.values()):
         tier = "MAIN_WAVE_CONFIRMATION"
     elif beneficiary_ok and tech_ok and (
         (technical.get("vcp") or {}).get("vcp_contracting")
@@ -85,6 +114,7 @@ def generate_main_wave_signal(
     return {
         "tier": tier,
         "pit_only_verified": True,
+        "confirmation_gates": confirmation_gates,
         "reasons": reasons,
         "unmet_criteria": unmet,
         "risk_flags": risk_flags,
