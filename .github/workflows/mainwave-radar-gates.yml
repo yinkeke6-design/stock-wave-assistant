@@ -1,0 +1,30 @@
+name: Main-Wave Radar Evidence Gates
+
+on:
+  push:
+    branches:
+      - research/vcp-stage2-mainwave-v1
+    paths:
+      - "scripts/mainwave/radar_signal.py"
+      - "scripts/test_mainwave_radar_gates.py"
+      - ".github/workflows/mainwave-radar-gates.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  radar-gate-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run isolated radar evidence-gate regression tests
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
