@@ -340,6 +340,8 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             self.assertEqual(result["status"], "PARTIAL")
             self.assertEqual(result["coverage_status"], "UNVERIFIED")
             self.assertIn("universe_and_trading_calendar", result["coverage_reason"])
+            self.assertEqual(result["market_regime"], "UNVERIFIED")
+            self.assertIn(result["provisional_market_regime"], {"RISK_ON", "RISK_OFF", "NEUTRAL"})
 
     # 20. Stage 1 & Stage 2 Honest Traceability (stocks_extracted > 0 & PARTIAL never counted complete)
     def test_20_reports_traceable_and_partial_never_counted_complete(self):

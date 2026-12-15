@@ -370,10 +370,10 @@ def load_market_breadth_on_date(asof_date: str, cache_dir: Path = DEFAULT_CACHE_
         return {"status": "NOT_AVAILABLE", "reason": f"No breadth row <= {asof_date}"}
     b20 = float(latest["b20_pct"])
     b60 = float(latest["b60_pct"])
-    regime = "RISK_ON" if b60 >= 55.0 else ("RISK_OFF" if b60 < 30.0 else "NEUTRAL")
+    provisional_regime = "RISK_ON" if b60 >= 55.0 else ("RISK_OFF" if b60 < 30.0 else "NEUTRAL")
     return {
-        # A row can be useful as a provisional market-regime hint, but without
-        # verified historical universe/calendar coverage it is not full-market data.
+        # The historical universe and trading calendar have not been reconciled.
+        # Keep raw breadth as diagnostic data, but never expose a usable regime.
         "status": "PARTIAL",
         "coverage_status": "UNVERIFIED",
         "coverage_reason": "historical_universe_and_trading_calendar_coverage_not_yet_verified",
@@ -383,7 +383,8 @@ def load_market_breadth_on_date(asof_date: str, cache_dir: Path = DEFAULT_CACHE_
         "b60_pct": b60,
         "limit_up_count": int(latest["limit_up_count"]),
         "limit_down_count": int(latest["limit_down_count"]),
-        "market_regime": regime,
+        "provisional_market_regime": provisional_regime,
+        "market_regime": "UNVERIFIED",
     }
 
 
