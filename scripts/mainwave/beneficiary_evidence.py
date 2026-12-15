@@ -30,7 +30,7 @@ def _find_order_context_hits(text: str, keywords: List[str]) -> List[Dict[str, A
     order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
     # Keep commas inside a sentence (e.g. product + contract details), but do not
     # bridge separate sentences or paragraphs.
-    sentences = [part.strip() for part in re.split(r"[。！？!?；;\\n]+", str(text)) if part.strip()]
+    sentences = [part.strip() for part in re.split(r"[。！？!?；;\n]+", str(text)) if part.strip()]
     hits: List[Dict[str, Any]] = []
     for sentence in sentences:
         keyword_hits = [kw for kw in keywords if kw and kw in sentence]
