@@ -195,10 +195,10 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
     def test_11_radar_signal_distinguishes_risk_and_confirmation(self):
         bull = generate_main_wave_signal(
             policy={"status": "AVAILABLE"},
-            pit_industry={"snapshot_date": "2014-08-29"},
+            pit_industry={"status": "AVAILABLE", "snapshot_date": "2014-08-29"},
             beneficiary={"beneficiary_status": "DIRECT_BUSINESS", "confidence_level": "A_VERIFIED"},
             financials={"status": "AVAILABLE", "metrics": {"profitability": {"notice_date": "2014-08-28"}, "growth": {"revenue_yoy_pct": 18.4, "parent_net_profit_yoy_pct": 141.3}}},
-            institutional_flow={"top10_freeholders_pit": {"institutional_count": 8}, "shareholder_concentration_pit": {"holder_qoq_chg_pct": -6.0}},
+            institutional_flow={"top10_freeholders_pit": {"status": "AVAILABLE", "institutional_count": 8}, "shareholder_concentration_pit": {"status": "AVAILABLE", "holder_qoq_chg_pct": -6.0}},
             technical={"status": "COMPUTED_REAL_OHLCV", "ma_bullish_aligned": True, "day_volume_ratio_vs_20d": 1.5, "vcp": {"vcp_contracting": True, "contraction_ranges_pct": [20, 12, 6]}, "market_breadth": {"market_regime": "RISK_ON", "b60_pct": 62}},
         )
         self.assertEqual(bull["tier"], "MAIN_WAVE_CONFIRMATION")
