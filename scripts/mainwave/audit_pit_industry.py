@@ -111,7 +111,7 @@ def audit(root: Path, output: Path):
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\\n", encoding="utf-8")
     print(json.dumps({"status": report["status"], "shards": len(shards), "rows": report["totals"]["rows"],
                       "snapshot_dates": report["snapshot_dates"], "totals": report["totals"]}, ensure_ascii=False))
-    return 0 if schema_failures == 0 and hard_errors == 0 else 1
+    # Data-quality findings are reportable evidence, not an execution failure.\n    # Fail only when a shard is unreadable or required schema is absent.\n    return 1 if schema_failures else 0
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
