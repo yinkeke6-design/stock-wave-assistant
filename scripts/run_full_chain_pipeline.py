@@ -125,6 +125,11 @@ def generate_honest_acceptance_report(
             "financial_notice_date": ((c["modules"]["pit_financials"].get("tables_meta") or {}).get("income") or {}).get("notice_date"),
             "institutional_flow_status": c["modules"]["institutional_flow"].get("status"),
             "radar_tier": c["modules"]["main_wave_radar"].get("tier"),
+            "six_stage_stage": c["modules"].get("six_stage_state_machine", {}).get("stage"),
+            "six_stage_status": c["modules"].get("six_stage_state_machine", {}).get("status"),
+            "six_stage_reason": c["modules"].get("six_stage_state_machine", {}).get("reason"),
+            "six_stage_trade_signal": c["modules"].get("six_stage_state_machine", {}).get("trade_signal", "NONE"),
+            "six_stage_data_quality": c["modules"].get("six_stage_state_machine", {}).get("data_quality_status"),
             "entry_date": c["modules"]["forward_execution_simulation"].get("actual_entry_date"),
             "skipped_entry_bars": c["modules"]["forward_execution_simulation"].get("entry_skipped_bars"),
             "ret_20d_net_pct": (sim.get("20d") or {}).get("net_return_pct"),
@@ -137,6 +142,10 @@ def generate_honest_acceptance_report(
     all_tests_ok = result.wasSuccessful()
     market_prime = (stage2_report.get("dataset_audit") or {}).get("market_index_prime") or {}
     honesty_summary = stage2_report.get("linkage_honesty_summary") or {}
+    stage_counts = {}
+    for c in stage2_report.get("cases", []):
+        stage = (c.get("modules", {}).get("six_stage_state_machine") or {}).get("stage") or "BLOCKED_OR_UNCLASSIFIED"
+        stage_counts[stage] = stage_counts.get(stage, 0) + 1
 
     report = {
         "schema_version": DATA_VERSION,
@@ -160,6 +169,15 @@ def generate_honest_acceptance_report(
             "bse_coverage": "PARTIAL (current BSE probe only; historical delisted BSE NOT_AVAILABLE)",
         },
         "linkage_honesty_summary": honesty_summary,
+        "six_stage_state_machine_summary": {
+            "stage_counts": stage_counts,
+            "cases_with_explicit_trade_signal": sum(
+                1 for c in stage2_report.get("cases", [])
+                if "trade_signal" in (c.get("modules", {}).get("six_stage_state_machine") or {})
+            ),
+            "auto_buy_or_sell_enabled": False,
+            "coverage_note": "Only the 10 fixed Stage 2 historical cases are classified here; this is not a full-market scan or a validated trading strategy.",
+        },
         "honest_layer_limitations": {
             "layer1_policy_news": "22 PIT-dated verified policy URLs (2012-2026); daily market-news-archive covers Dec 2026+ only (Sina roll & CCTV ifsearch lack multi-year archive APIs); pre-2026 historical filings rely on Cninfo & Eastmoney announcement APIs.",
             "layer2_pit_industry": "Monthly CSRC snapshots (not daily); CSRC 2001->2012 taxonomy transition makes pre-2013 legacy buckets (e.g. 其他制造业) coarse.",
@@ -190,12 +208,12 @@ def generate_honest_acceptance_report(
         "",
         "## 二、 10 个跨行业跨年份历史案例真实链路运行结果",
         "",
-        "| 案例 | 代码 | 名称 | 事件日期 | 链路诚实判定 | PIT行业(快照日) | 受益认定 | 财报披露日 | 雷达分层 | T+1入场(跳过) | 20日净 | 60日净 | 120日净 | 120日MDD |",
+        "| 案例 | 代码 | 名称 | 事件日期 | 链路诚实判定 | 六阶段状态 | 状态说明 | PIT行业(快照日) | 受益认定 | 财报披露日 | 雷达分层 | T+1入场(跳过) | 20日净 | 60日净 | 120日净 | 120日MDD |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for c in cases_summary:
         md_lines.append(
-            f"| {c['case_id']} | {c['code']} | {c['company_name']} | {c['event_date']} | {c['overall_chain_status']} | {c['pit_industry']} ({c['pit_industry_snapshot']}) | {c['beneficiary_status']} ({c['beneficiary_confidence']}) | {c['financial_notice_date']} | {c['radar_tier']} | {c['entry_date']} ({c['skipped_entry_bars']}) | {c['ret_20d_net_pct']}% | {c['ret_60d_net_pct']}% | {c['ret_120d_net_pct']}% | {c['mdd_120d_pct']}% |"
+            f"| {c['case_id']} | {c['code']} | {c['company_name']} | {c['event_date']} | {c['overall_chain_status']} | {c['six_stage_stage'] or c['six_stage_status']} | {str(c['six_stage_reason'] or '')[:80]} | {c['pit_industry']} ({c['pit_industry_snapshot']}) | {c['beneficiary_status']} ({c['beneficiary_confidence']}) | {c['financial_notice_date']} | {c['radar_tier']} | {c['entry_date']} ({c['skipped_entry_bars']}) | {c['ret_20d_net_pct']}% | {c['ret_60d_net_pct']}% | {c['ret_120d_net_pct']}% | {c['mdd_120d_pct']}% |"
         )
     md_lines.extend(["", f"## 三、 {result.testsRun} 项实测与错误注入验收明细", ""])
     for tr in test_records:
