@@ -432,6 +432,11 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
                  "text_extraction_status": "EXTRACTED_TEXT",
                  "body_keyword_hits": ["芯片"],
                  "body_order_term_hits": ["签订合同"],
+                 "body_order_context_hits": [{
+                     "context": "公司已签订芯片采购合同，合同金额一亿元。",
+                     "keyword_hits": ["芯片"],
+                     "order_term_hits": "签订合同、采购合同、合同金额",
+                 }],
                  "body_excerpt": "主营业务包括芯片封装测试，摘录中没有合同词。",
              }):
             result = trace_beneficiary_evidence(
