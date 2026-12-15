@@ -27,6 +27,10 @@ on:
       - "data/policy-events-history.json"
       - ".github/workflows/mainwave-full-chain-ci.yml"
 
+concurrency:
+  group: mainwave-full-chain-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   actions: read
   contents: write
@@ -114,7 +118,7 @@ jobs:
           test -s /tmp/baostock-data/securities.csv
           test -n "$(find /tmp/baostock-industry -name '*.csv.gz' -print -quit)"
 
-      - name: Cold-cache build of Stage 1 & Stage 2 reports + 20 acceptance tests
+      - name: Cold-cache build of Stage 1 & Stage 2 reports + 23 acceptance tests
         env:
           BAOSTOCK_DATA_DIR: /tmp/baostock-data
           BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards
