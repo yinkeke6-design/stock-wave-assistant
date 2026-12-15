@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .data_standard import code_to_em_secucode, http_request_cached, norm_code, parse_date, safe_float
+from .baostock_financial_pit import query_baostock_pit_supplement
 
 
 def _fetch_em_table_pit(
@@ -127,19 +128,26 @@ def query_pit_financials(
 
     tables = {"main_indicators": main_res, "income": inc_res, "balance": bal_res, "cash_flow": cf_res}
     available_tables = [k for k, v in tables.items() if v.get("status") == "AVAILABLE"]
-    if not available_tables:
+    # BaoStock pubDate/statDate provides an independent immutable-PIT supplement.
+    # It is ratio/selected-profit data only and never upgrades full-statement status.
+    baostock_supplement = query_baostock_pit_supplement(normed, asof.isoformat())
+    supplement_tables = baostock_supplement.get("table_count", 0)
+    if not available_tables and not supplement_tables:
         return {
             "status": "NOT_AVAILABLE",
             "code": normed,
             "asof_date": asof.isoformat(),
-            "reason": "No financial statements disclosed on or before asof_date",
+            "reason": "No verified Eastmoney statements or BaoStock PIT ratio rows on or before asof_date",
             "tables_checked": {k: v.get("status") for k, v in tables.items()},
+            "baostock_pit_supplement": baostock_supplement,
         }
 
-    m = main_res.get("row", {})
-    inc = inc_res.get("row", {})
-    bal = bal_res.get("row", {})
-    cf = cf_res.get("row", {})
+    # Never read Eastmoney rows quarantined because UPDATE_DATE is after the
+    # simulated decision date. Their values may have been overwritten later.
+    m = main_res.get("row", {}) if main_res.get("status") == "AVAILABLE" else {}
+    inc = inc_res.get("row", {}) if inc_res.get("status") == "AVAILABLE" else {}
+    bal = bal_res.get("row", {}) if bal_res.get("status") == "AVAILABLE" else {}
+    cf = cf_res.get("row", {}) if cf_res.get("status") == "AVAILABLE" else {}
 
     metrics = {
         "profitability": {
@@ -187,6 +195,33 @@ def query_pit_financials(
         },
     }
 
+    # Apply only fields backed by BaoStock rows whose pubDate/statDate are <= asof.
+    bs_metrics = baostock_supplement.get("mapped_metrics") or {}
+    metric_targets = [
+        (("profitability", "roe_weighted_pct"), "roe_weighted_pct"),
+        (("profitability", "gross_margin_pct"), "gross_margin_pct"),
+        (("growth", "parent_net_profit_yoy_pct"), "parent_net_profit_yoy_pct"),
+        (("operation", "inventory_turnover"), "inventory_turnover"),
+        (("operation", "ar_turnover"), "ar_turnover"),
+        (("operation", "total_asset_turnover"), "total_asset_turnover"),
+        (("balance_sheet", "debt_to_asset_pct"), "debt_to_asset_pct"),
+        (("balance_sheet", "current_ratio"), "current_ratio"),
+        (("cash_flow", "ocf_to_revenue"), "ocf_to_revenue"),
+    ]
+    for (dimension, field), source_field in metric_targets:
+        value = bs_metrics.get(source_field)
+        if value is not None:
+            metrics[dimension][field] = value
+    for dimension, table_name in (
+        ("profitability", "profit"), ("growth", "growth"),
+        ("operation", "operation"), ("balance_sheet", "balance"),
+        ("cash_flow", "cash_flow"),
+    ):
+        bs_table = (baostock_supplement.get("tables") or {}).get(table_name) or {}
+        if bs_table.get("status") == "AVAILABLE":
+            metrics[dimension]["report_date"] = metrics[dimension].get("report_date") or bs_table.get("report_date")
+            metrics[dimension]["notice_date"] = metrics[dimension].get("notice_date") or bs_table.get("notice_date")
+
     restatement_warnings = [k for k, v in tables.items() if v.get("restatement_after_asof_warning")]
     all_nd_le_asof = all(
         (parse_date(v.get("notice_date")) <= asof)
@@ -195,7 +230,7 @@ def query_pit_financials(
     )
 
     return {
-        "status": "AVAILABLE" if len(available_tables) == 4 else "PARTIAL",
+        "status": "AVAILABLE" if len(available_tables) == 4 else ("PARTIAL" if (available_tables or supplement_tables) else "NOT_AVAILABLE"),
         "code": normed,
         "asof_date": asof.isoformat(),
         "available_dimensions": ["profitability", "growth", "operation", "balance_sheet", "cash_flow"],
@@ -223,6 +258,7 @@ def query_pit_financials(
             "restatement_warnings_count": len(restatement_warnings),
         },
         "restatement_warnings": restatement_warnings,
+        "baostock_pit_supplement": baostock_supplement,
         "metrics": metrics,
         "source": "eastmoney_datacenter_5dim_pit",
     }
