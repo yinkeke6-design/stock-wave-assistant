@@ -104,5 +104,6 @@ jobs:
             output/FULL-CHAIN-ACCEPTANCE-REPORT.json
             output/FULL-CHAIN-ACCEPTANCE-REPORT.md
             output/TEST-EXECUTION-LOG.txt
+            output/DATASET-INTEGRITY-AUDIT.json
           retention-days: 90
           if-no-files-found: error
