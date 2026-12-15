@@ -16,6 +16,7 @@ on:
       - research/vcp-stage2-mainwave-v1
     paths:
       - "scripts/mainwave/**"
+      - "scripts/test_mainwave_stage_machine.py"
       - "scripts/run_mainwave_pipeline.py"
       - "scripts/run_full_chain_pipeline.py"
       - "scripts/test_mainwave_pipeline.py"
@@ -55,6 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
+          PYTHONPATH=. python3 scripts/test_mainwave_stage_machine.py -v
           PYTHONPATH=. python3 scripts/test_mainwave_baostock_supplement.py -v
 
       - name: Download baostock-full-dataset artifact

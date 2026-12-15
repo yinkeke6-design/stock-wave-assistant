@@ -1,0 +1,124 @@
+"""Six-stage Main-Wave state machine with explicit data and base-structure gates.
+
+Thresholds are provisional screening rules, not a validated trading strategy.
+This module emits observation states only and never emits buy/sell instructions.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, Optional
+
+STAGES = ("BASE", "WATCH", "TRIGGER", "TREND", "HOLD", "EXIT")
+
+# Conservative initial filters. They must be calibrated only through later
+# walk-forward research; until then the output remains an observation label.
+DEFAULT_BASE_WIDTH_LIMITS = {
+    "base_120d_width_pct": 35.0,
+    "base_250d_width_pct": 60.0,
+    "base_6_to_24m_width_pct": 80.0,
+}
+
+
+def _number(value: Any) -> Optional[float]:
+    try:
+        if value is None:
+            return None
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def evaluate_stage(
+    *,
+    technical: Dict[str, Any],
+    previous_stage: Optional[str] = None,
+    position_held: bool = False,
+    base_width_limits: Optional[Dict[str, float]] = None,
+) -> Dict[str, Any]:
+    """Classify one as-of snapshot; HOLD/EXIT require explicit position context."""
+    limits = dict(DEFAULT_BASE_WIDTH_LIMITS)
+    if base_width_limits:
+        limits.update(base_width_limits)
+
+    bars = int(technical.get("tradable_bars_le_asof") or 0)
+    required = {
+        "adj_close": _number(technical.get("adj_close")),
+        "ma20": _number(technical.get("ma20")),
+        "ma60": _number(technical.get("ma60")),
+        "base_120d_width_pct": _number(technical.get("base_120d_width_pct")),
+        "base_250d_width_pct": _number(technical.get("base_250d_width_pct")),
+        "base_6_to_24m_width_pct": _number(technical.get("base_6_to_24m_width_pct")),
+    }
+    missing = [key for key, value in required.items() if value is None]
+    if technical.get("status") != "COMPUTED_REAL_OHLCV" or bars < 250 or missing:
+        return {
+            "stage": None,
+            "status": "BLOCKED_DATA_GAP",
+            "eligible": False,
+            "asof_date": technical.get("asof_date"),
+            "tradable_bars": bars,
+            "missing_fields": missing,
+            "reason": "Insufficient real point-in-time OHLCV history; no stage is assigned.",
+            "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
+            "trade_signal": "NONE",
+        }
+
+    widths = {key: required[key] for key in limits}
+    width_gates = {key: widths[key] <= float(limit) for key, limit in limits.items()}
+    base_valid = bars >= 500 and all(width_gates.values())
+
+    ret20 = _number(technical.get("stock_ret20_pct"))
+    ret60 = _number(technical.get("stock_ret60_pct"))
+    pos250 = _number(technical.get("pos_in_250d_pct"))
+    day_vol = _number(technical.get("day_volume_ratio_vs_20d")) or 0.0
+    vcp = bool((technical.get("vcp") or {}).get("vcp_contracting"))
+    false_reclaim = bool(technical.get("false_breakdown_reclaim"))
+    ma_bull = bool(technical.get("ma_bullish_aligned"))
+    ma20 = required["ma20"]
+    ma60 = required["ma60"]
+    close = required["adj_close"]
+
+    exit_signal = bool(position_held and close < ma60 and ma20 < ma60 and (ret20 is None or ret20 < 0))
+    if exit_signal:
+        stage = "EXIT"
+        reason = "Held position has a confirmed short/mid-term structure break."
+    elif position_held:
+        stage = "HOLD"
+        reason = "Position context supplied; structural exit gate has not fired."
+    elif not base_valid:
+        stage = None
+        reason = "Long-base structure failed provisional 120/250/6-24 month width gates."
+    elif ma_bull and pos250 is not None and pos250 >= 80 and (ret20 or 0) > 0 and (ret60 or 0) > 0:
+        stage = "TREND"
+        reason = "Bullish moving-average alignment and positive 20/60-session returns near the 250-session range high."
+    elif (vcp or false_reclaim) and day_vol >= 1.2 and ma20 > ma60:
+        stage = "TRIGGER"
+        reason = "Qualified long base plus contraction/reclaim, volume expansion and improving moving-average structure."
+    elif vcp or false_reclaim or day_vol >= 1.2:
+        stage = "WATCH"
+        reason = "Qualified long base with an early structural or volume precursor; no trigger confirmation."
+    else:
+        stage = "BASE"
+        reason = "Qualified long base; waiting for a verified precursor."
+
+    return {
+        "stage": stage,
+        "status": "CLASSIFIED" if stage else "BASE_NOT_QUALIFIED",
+        "eligible": stage in STAGES,
+        "asof_date": technical.get("asof_date"),
+        "tradable_bars": bars,
+        "base_widths_pct": widths,
+        "base_width_limits_pct": limits,
+        "base_width_gates": width_gates,
+        "base_valid": base_valid,
+        "signals": {
+            "vcp_contracting": vcp,
+            "false_breakdown_reclaim": false_reclaim,
+            "day_volume_ratio_vs_20d": day_vol,
+            "ma_bullish_aligned": ma_bull,
+            "position_held": bool(position_held),
+            "previous_stage": previous_stage,
+        },
+        "reason": reason,
+        "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
+        "trade_signal": "NONE",
+    }

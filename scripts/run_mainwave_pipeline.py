@@ -34,6 +34,7 @@ from mainwave.pit_financials import query_pit_financials
 from mainwave.pit_industry import evaluate_policy_industry_chain, query_pit_industry
 from mainwave.policy_events import query_policy_events
 from mainwave.radar_signal import generate_main_wave_signal
+from mainwave.stage_machine import evaluate_stage
 
 STAGE1_CASES: List[Dict[str, str]] = [
     {
@@ -289,6 +290,10 @@ def run_single_case(
         technical=tech,
     )
 
+    # Six-stage state machine is an explicit, separate layer from the legacy
+    # evidence radar. No stage is assigned when real history is insufficient.
+    stage_machine = evaluate_stage(technical=tech)
+
     # 8. Historical Trade Simulation (strictly after asof: T+1, limit locks, suspensions, causal adjust)
     forward_sim = simulate_forward_execution(
         code,
@@ -306,6 +311,7 @@ def run_single_case(
         "layer5_institutional_flow": inst_flow.get("status"),
         "layer6_technical_ohlcv": tech.get("status"),
         "layer7_radar_signal": radar.get("tier"),
+        "layer7_six_stage_machine": stage_machine.get("stage") or stage_machine.get("status"),
         "layer8_forward_simulation": forward_sim.get("status"),
     }
 
@@ -353,6 +359,7 @@ def run_single_case(
             "institutional_flow": inst_flow,
             "technical_features": tech,
             "main_wave_radar": radar,
+            "six_stage_state_machine": stage_machine,
             "forward_execution_simulation": forward_sim,
         },
     }

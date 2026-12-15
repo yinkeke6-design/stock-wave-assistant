@@ -1,0 +1,70 @@
+import unittest
+
+from scripts.mainwave.stage_machine import evaluate_stage
+
+
+def sample(**overrides):
+    row = {
+        "status": "COMPUTED_REAL_OHLCV",
+        "asof_date": "2026-12-15",
+        "tradable_bars_le_asof": 600,
+        "adj_close": 110.0,
+        "ma20": 108.0,
+        "ma60": 104.0,
+        "ma120": 100.0,
+        "base_120d_width_pct": 20.0,
+        "base_250d_width_pct": 35.0,
+        "base_6_to_24m_width_pct": 55.0,
+        "stock_ret20_pct": 5.0,
+        "stock_ret60_pct": 12.0,
+        "pos_in_250d_pct": 85.0,
+        "day_volume_ratio_vs_20d": 1.0,
+        "ma_bullish_aligned": True,
+        "vcp": {"vcp_contracting": False},
+        "false_breakdown_reclaim": False,
+    }
+    row.update(overrides)
+    return row
+
+
+class MainWaveStageMachineTests(unittest.TestCase):
+    def test_missing_history_is_blocked_not_prelaunch(self):
+        result = evaluate_stage(technical={"status": "NOT_AVAILABLE"})
+        self.assertIsNone(result["stage"])
+        self.assertEqual(result["status"], "BLOCKED_DATA_GAP")
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_base_stage(self):
+        result = evaluate_stage(technical=sample())
+        self.assertEqual(result["stage"], "TREND")
+
+    def test_watch_stage(self):
+        row = sample(ma_bullish_aligned=False, vcp={"vcp_contracting": True},
+                     day_volume_ratio_vs_20d=1.0, pos_in_250d_pct=50)
+        self.assertEqual(evaluate_stage(technical=row)["stage"], "WATCH")
+
+    def test_trigger_stage(self):
+        row = sample(ma_bullish_aligned=False, ma20=105, ma60=104,
+                     vcp={"vcp_contracting": True}, day_volume_ratio_vs_20d=1.5,
+                     pos_in_250d_pct=55, stock_ret20_pct=0, stock_ret60_pct=0)
+        self.assertEqual(evaluate_stage(technical=row)["stage"], "TRIGGER")
+
+    def test_hold_requires_explicit_position(self):
+        result = evaluate_stage(technical=sample(), position_held=True)
+        self.assertEqual(result["stage"], "HOLD")
+
+    def test_exit_requires_held_position_and_structure_break(self):
+        row = sample(adj_close=90, ma20=92, ma60=100, stock_ret20_pct=-8)
+        self.assertIsNone(evaluate_stage(technical=row)["stage"])
+        result = evaluate_stage(technical=row, position_held=True, previous_stage="HOLD")
+        self.assertEqual(result["stage"], "EXIT")
+
+    def test_wide_base_is_not_promoted(self):
+        row = sample(base_120d_width_pct=80)
+        result = evaluate_stage(technical=row)
+        self.assertIsNone(result["stage"])
+        self.assertEqual(result["status"], "BASE_NOT_QUALIFIED")
+
+
+if __name__ == "__main__":
+    unittest.main()
