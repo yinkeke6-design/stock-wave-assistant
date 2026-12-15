@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Publish a compact, honest Python main-wave linkage snapshot for the Pages UI."""
+# CI integration smoke marker: this file is executed before publishing the Pages snapshot.
 from __future__ import annotations
 import argparse
 import json
