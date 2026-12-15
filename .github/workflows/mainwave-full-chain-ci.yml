@@ -50,16 +50,16 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: baostock-full-dataset
-          run-id: ${{ inputs.market_run_id || '48123450347' }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: \${{ inputs.market_run_id || '48123450347' }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
           path: /tmp/baostock-data
 
       - name: Download baostock-industry-history artifact
         uses: actions/download-artifact@v4
         with:
           name: baostock-industry-history
-          run-id: ${{ inputs.industry_run_id || '48382524277' }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: \${{ inputs.industry_run_id || '48382524277' }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
           path: /tmp/baostock-industry
 
       - name: Run Phase 1 dataset integrity audit (TASK-19 to TASK-25 baseline)
@@ -72,6 +72,24 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/mainwave/audit_pit_industry.py --industry-dir /tmp/baostock-industry/industry-shards --output output/PIT-INDUSTRY-AUDIT.json
+
+      - name: Validate TASK-19 audit JSON, newline and stock-code results
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("output/PIT-INDUSTRY-AUDIT.json")
+          raw = p.read_bytes()
+          assert raw.endswith(b"\n"), "PIT audit JSON must end with a real newline"
+          assert not raw.endswith(b"\\n"), "PIT audit JSON must not end with literal backslash+n"
+          report = json.loads(raw.decode("utf-8"))
+          assert report["shard_count"] == 4, report.get("shard_count")
+          assert report["totals"]["rows"] == 820309, report["totals"]
+          assert report["totals"]["invalid_codes"] == 0, report["totals"]
+          assert report["totals"]["duplicate_snapshot_code"] == 0, report["totals"]
+          print("TASK-19 JSON/newline/code validation passed:", report["totals"])
+          PY
 
       - name: Verify real dataset artifacts
         run: |
@@ -103,7 +121,7 @@ jobs:
       - name: Upload verified real-data linkage artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MAINWAVE-REAL-FULL-CHAIN-${{ github.run_id }}
+          name: MAINWAVE-REAL-FULL-CHAIN-\${{ github.run_id }}
           path: |
             output/STAGE1-REAL-CHAIN-REPORT.json
             output/STAGE2-10CASES-REAL-CHAIN.json
