@@ -14,6 +14,7 @@ on:
   push:
     branches:
       - research/vcp-stage2-mainwave-v1
+      - research/gemini-budgeted-evidence-v1
     paths:
       - "scripts/mainwave/**"
       - "scripts/run_mainwave_pipeline.py"
@@ -130,6 +131,23 @@ jobs:
           cp data/research/FULL-CHAIN-ACCEPTANCE-REPORT.md output/FULL-CHAIN-ACCEPTANCE-REPORT.md
           cp data/research/TEST-EXECUTION-LOG.txt output/TEST-EXECUTION-LOG.txt
 
+      - name: Restore Gemini evidence-review cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/gemini-mainwave
+          key: gemini-mainwave-${{ hashFiles('data/research/STAGE2-10CASES-REAL-CHAIN.json') }}
+
+      - name: Gemini priority audit — policy-to-issuer evidence (one request per unique dataset)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python3 scripts/mainwave/gemini_evidence_review.py \
+            --input data/research/STAGE2-10CASES-REAL-CHAIN.json \
+            --output output/GEMINI-EVIDENCE-REVIEW.json \
+            --cache-dir .cache/gemini-mainwave
+
       - name: Upload verified real-data linkage artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -142,5 +160,6 @@ jobs:
             output/TEST-EXECUTION-LOG.txt
             output/DATASET-INTEGRITY-AUDIT.json
             output/PIT-INDUSTRY-AUDIT.json
+            output/GEMINI-EVIDENCE-REVIEW.json
           retention-days: 90
           if-no-files-found: error
