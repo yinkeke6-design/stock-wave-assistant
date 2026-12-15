@@ -182,13 +182,27 @@ def _build_raw_lineage(
             ],
         },
         "financial_sources": {
-            tbl: {
-                "report_date": meta.get("report_date"),
-                "notice_date": meta.get("notice_date"),
-                "update_date": meta.get("update_date"),
-                "restatement_after_asof_warning": meta.get("restatement_after_asof_warning"),
-            }
-            for tbl, meta in tables_meta.items()
+            "eastmoney_tables": {
+                tbl: {
+                    "report_date": meta.get("report_date"),
+                    "notice_date": meta.get("notice_date"),
+                    "update_date": meta.get("update_date"),
+                    "restatement_after_asof_warning": meta.get("restatement_after_asof_warning"),
+                }
+                for tbl, meta in tables_meta.items()
+            },
+            "baostock_pit_supplement": {
+                "status": (financials.get("baostock_pit_supplement") or {}).get("status"),
+                "tables": {
+                    tbl: {
+                        "status": meta.get("status"),
+                        "report_date": meta.get("report_date"),
+                        "notice_date": meta.get("notice_date"),
+                        "rows_pit_available": meta.get("rows_pit_available"),
+                    }
+                    for tbl, meta in ((financials.get("baostock_pit_supplement") or {}).get("tables") or {}).items()
+                },
+            },
         },
         "institutional_sources": {
             "status": inst_flow.get("status"),
