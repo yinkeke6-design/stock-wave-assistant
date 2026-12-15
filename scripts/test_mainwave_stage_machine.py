@@ -34,7 +34,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED_DATA_GAP")
         self.assertEqual(result["trade_signal"], "NONE")
 
-    def test_base_stage(self):
+    def test_trend_stage(self):
         result = evaluate_stage(technical=sample())
         self.assertEqual(result["stage"], "TREND")
 
@@ -55,7 +55,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
 
     def test_exit_requires_held_position_and_structure_break(self):
         row = sample(adj_close=90, ma20=92, ma60=100, stock_ret20_pct=-8)
-        self.assertIsNone(evaluate_stage(technical=row)["stage"])
+        self.assertEqual(evaluate_stage(technical=row)["stage"], "BASE")
         result = evaluate_stage(technical=row, position_held=True, previous_stage="HOLD")
         self.assertEqual(result["stage"], "EXIT")
 
