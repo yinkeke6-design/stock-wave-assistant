@@ -70,10 +70,15 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
                 w.writeheader()
                 w.writerow({"snapshot_date": "2012-06-29", "updateDate": "2012-06-25", "code": "sz.002594", "code_name": "比亚迪", "industry": "制造业-其他制造业-其他制造业", "industryClassification": "证监会行业分类"})
                 w.writerow({"snapshot_date": "2015-06-30", "updateDate": "2015-06-25", "code": "sz.002594", "code_name": "比亚迪", "industry": "C36汽车制造业", "industryClassification": "证监会行业分类"})
+                # A future-updated peer in an old snapshot must be excluded.
+                w.writerow({"snapshot_date": "2012-06-29", "updateDate": "2012-06-25", "code": "sz.000001", "code_name": "平安银行", "industry": "制造业-其他制造业-其他制造业", "industryClassification": "证监会行业分类"})
+                w.writerow({"snapshot_date": "2012-06-29", "updateDate": "2012-07-10", "code": "sz.000002", "code_name": "万科A", "industry": "制造业-其他制造业-其他制造业", "industryClassification": "证监会行业分类"})
             got = query_pit_industry("sz.002594", "2012-07-09", industry_dir=ind_dir)
             self.assertEqual(got["status"], "AVAILABLE")
             self.assertEqual(got["snapshot_date"], "2012-06-29")
             self.assertEqual(got["industry_code"], "制造业-其他制造业-其他制造业")
+            self.assertIn("sz.000001", got["pit_peer_codes"])
+            self.assertNotIn("sz.000002", got["pit_peer_codes"])
             self.assertEqual(got["future_rows_blocked"], 1)
 
     # 3. Real Industry Shards Verification (if mounted locally)

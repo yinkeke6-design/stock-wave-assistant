@@ -45,7 +45,7 @@ def _load_industry_index(industry_dir: Path) -> Optional[Dict[str, Any]]:
                 cls = r[i_cls].strip()
                 snap_dates.add(sd)
                 by_code[rc].append((sd, ud, nm, ind, cls))
-                by_snap_ind[(sd, ind)].append(rc)
+                by_snap_ind[(sd, ind)].append((rc, ud))
     for rc in by_code:
         by_code[rc].sort(key=lambda x: x[0])
     index = {
@@ -105,7 +105,12 @@ def query_pit_industry(
         }
 
     latest_snap, ud, nm, target_industry, cls = best
-    peers = sorted(set(index["by_snap_ind"].get((latest_snap, target_industry), [])))
+    # Peer membership is also point-in-time: a row can carry a future updateDate
+    # even when its snapshot_date is old. Never leak that later revision into
+    # the historical peer set.
+    peer_rows = index["by_snap_ind"].get((latest_snap, target_industry), [])
+    peers = sorted({peer_code for peer_code, peer_update in peer_rows
+                    if not peer_update or peer_update <= asof_s})
     snap_dt = parse_date(latest_snap)
     lag_days = (asof - snap_dt).days if snap_dt else None
     return {
