@@ -29,7 +29,7 @@ class BaoStockPITSupplementTests(unittest.TestCase):
         }
         fake = types.SimpleNamespace(login=lambda: types.SimpleNamespace(error_code="0"), logout=lambda: None)
         for method, rows in rows_by_method.items():
-            setattr(fake, method, lambda **kwargs: FakeResult(rows))
+            setattr(fake, method, lambda _rows=rows, **kwargs: FakeResult(_rows))
         with patch.dict(sys.modules, {"baostock": fake}):
             got = query_baostock_pit_supplement("sz.002594", "2012-07-09")
         self.assertEqual(got["status"], "PARTIAL")
