@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 REQUIRED = {"snapshot_date", "updateDate", "code", "code_name", "industry", "industryClassification"}
-CODE_RE = re.compile(r"^(?:(?:sh|sz|bj)\\.)?\\d{6}$", re.I)
+CODE_RE = re.compile(r"^(?:(?:sh|sz|bj)\.)?\d{6}$", re.I)
 
 def parse_day(value: str):
     value = (value or "").strip()[:10]
