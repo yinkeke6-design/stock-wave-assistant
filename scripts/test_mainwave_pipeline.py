@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""20 real acceptance tests including negative fault injections (NO hardcoded PASSED assertions)."""
+"""23 real acceptance tests including negative fault injections (NO hardcoded PASSED assertions)."""
 from __future__ import annotations
 
 import csv
@@ -8,6 +8,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import date
 from pathlib import Path
 
@@ -357,6 +358,55 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
                 self.assertIn("raw_data_lineage", c)
                 self.assertFalse(c["full_8layer_complete"])
                 self.assertNotEqual(c["overall_chain_status"], "COMPLETE")
+
+
+    # 22. A keyword in an announcement title alone must not prove a disclosed order.
+    def test_22_order_title_without_body_contract_proof_is_not_disclosed_order(self):
+        from mainwave import beneficiary_evidence as be
+        with patch.object(be, "_fetch_cninfo_announcements_pit", return_value={
+            "status": "AVAILABLE", "count": 1, "zwjc": "测试公司",
+            "announcements": [{
+                "title": "关于芯片订单项目进展的公告",
+                "published_date": "2020-06-01",
+                "url": "https://example.invalid/filing.pdf",
+            }],
+        }), patch.object(be, "_fetch_eastmoney_business_pit", return_value={"status": "NOT_AVAILABLE"}), \
+             patch.object(be, "_fetch_sina_ipo_business_scope", return_value={"status": "NOT_AVAILABLE"}), \
+             patch.object(be, "_extract_cninfo_pdf_excerpt", return_value={
+                 "text_extraction_status": "EXTRACTED_TEXT",
+                 "body_keyword_hits": ["芯片"],
+                 "body_excerpt": "公司主营业务包括芯片封装与测试，相关业务正在持续推进。",
+             }):
+            result = trace_beneficiary_evidence(
+                "sz.000001", "2020-06-30", policy_keywords=["芯片"],
+                inspect_fulltext=True, cache_dir=Path(tempfile.gettempdir()),
+            )
+        self.assertNotEqual(result["beneficiary_status"], "DISCLOSED_ORDER")
+        self.assertFalse(any(x.get("order_body_verified") for x in result["evidence_records"]))
+
+    # 23. A matching announcement body with explicit contract language may be classified as an order.
+    def test_23_order_requires_keyword_and_explicit_contract_terms_in_body(self):
+        from mainwave import beneficiary_evidence as be
+        with patch.object(be, "_fetch_cninfo_announcements_pit", return_value={
+            "status": "AVAILABLE", "count": 1, "zwjc": "测试公司",
+            "announcements": [{
+                "title": "关于芯片业务进展的公告",
+                "published_date": "2020-06-01",
+                "url": "https://example.invalid/filing.pdf",
+            }],
+        }), patch.object(be, "_fetch_eastmoney_business_pit", return_value={"status": "NOT_AVAILABLE"}), \
+             patch.object(be, "_fetch_sina_ipo_business_scope", return_value={"status": "NOT_AVAILABLE"}), \
+             patch.object(be, "_extract_cninfo_pdf_excerpt", return_value={
+                 "text_extraction_status": "EXTRACTED_TEXT",
+                 "body_keyword_hits": ["芯片"],
+                 "body_excerpt": "公司已签订芯片采购合同，合同金额为人民币一亿元。",
+             }):
+            result = trace_beneficiary_evidence(
+                "sz.000001", "2020-06-30", policy_keywords=["芯片"],
+                inspect_fulltext=True, cache_dir=Path(tempfile.gettempdir()),
+            )
+        self.assertEqual(result["beneficiary_status"], "DISCLOSED_ORDER")
+        self.assertTrue(any(x.get("order_body_verified") for x in result["evidence_records"]))
 
 
 if __name__ == "__main__":
