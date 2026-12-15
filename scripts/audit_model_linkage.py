@@ -175,7 +175,7 @@ def main() -> None:
     RESEARCH.mkdir(parents=True, exist_ok=True)
     json_path = RESEARCH / "MODEL-LINKAGE-AUDIT-REPORT.json"
     md_path = RESEARCH / "MODEL-LINKAGE-AUDIT-REPORT.md"
-    json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     lines = [
         "# 龙行天下模型全链路证据审计",
         "",
@@ -190,7 +190,7 @@ def main() -> None:
     ]
     for name, layer in report["layers"].items():
         lines.append(f"| {name} | {layer['status']} | {layer.get('limitation', '')} |")
-    md_path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Evidence audit written: {json_path}")
     print(f"Overall status: {report['overall_status']}")
 
