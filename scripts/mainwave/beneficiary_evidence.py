@@ -148,6 +148,8 @@ def _extract_cninfo_pdf_excerpt(
         }
 
     body_kw_hits = [kw for kw in keywords if kw in cleaned]
+    order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
+    body_order_term_hits = [term for term in order_terms if term in cleaned]
     biz_anchors = ["主营业务", "主要产品", "营业收入", "项目", "合同", "研发", "产能"]
     search_terms = body_kw_hits + [t for t in biz_anchors if t in cleaned]
     excerpt = cleaned[:450]
@@ -166,6 +168,7 @@ def _extract_cninfo_pdf_excerpt(
         "cjk_chars_extracted": cjk_count,
         "extracted_report_period": period_m.group(1) if period_m else None,
         "body_keyword_hits": body_kw_hits,
+        "body_order_term_hits": body_order_term_hits,
         "body_excerpt": excerpt,
     }
 
@@ -468,10 +471,14 @@ def trace_beneficiary_evidence(
                                 all_body_hits.append(k)
                     # Require actual PIT document-body evidence before labeling an order.
                     body = str(pdf_info.get("body_excerpt") or "")
-                    order_body_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
-                    if bhits and any(term in body for term in order_body_terms):
+                    order_body_hits = pdf_info.get("body_order_term_hits") or [
+                        term for term in ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
+                        if term in body
+                    ]
+                    if bhits and order_body_hits:
                         has_order_or_project_match = True
                         rec["order_body_verified"] = True
+                        rec["order_body_term_hits"] = order_body_hits
             rec.pop("is_periodic", None)
             evidence_records.append(rec)
     else:
