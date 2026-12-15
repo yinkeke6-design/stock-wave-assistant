@@ -47,6 +47,11 @@ jobs:
           fi
           gs --version
 
+      - name: Run isolated radar evidence-gate regression tests
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
+
       - name: Download baostock-full-dataset artifact
         uses: actions/download-artifact@v4
         with:
