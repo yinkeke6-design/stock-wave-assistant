@@ -82,11 +82,21 @@ def generate_main_wave_signal(
     if beneficiary_ok and not beneficiary_confirmation_grade:
         unmet.append("公司受益证据等级不足以确认启动")
 
+    top10_pit = institutional_flow.get("top10_freeholders_pit") or {}
+    holdernum_pit = institutional_flow.get("shareholder_concentration_pit") or {}
+    institutional_pit_available = (
+        top10_pit.get("status") == "AVAILABLE"
+        or holdernum_pit.get("status") == "AVAILABLE"
+    )
+    if not institutional_pit_available:
+        unmet.append("缺少可核验的点时机构持仓/股东结构证据")
+
     confirmation_gates = {
         "policy_pit_available": policy_ok,
         "industry_pit_available": industry_ok,
         "beneficiary_authoritative": beneficiary_confirmation_grade,
         "financial_five_dimensions_available": financial_complete,
+        "institutional_pit_evidence_available": institutional_pit_available,
         "technical_real_ohlcv": tech_ok,
         "ma_bullish_aligned": bool(technical.get("ma_bullish_aligned")),
         "volume_or_vcp_trigger": bool(
