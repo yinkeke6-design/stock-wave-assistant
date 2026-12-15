@@ -29,7 +29,10 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
         "rows": 0, "header": [], "missing_columns": [], "invalid_dates": 0,
         "invalid_codes": 0, "numeric_parse_errors": 0, "nonpositive_ohlc": 0,
         "ohlc_order_errors": 0, "negative_volume_or_amount": 0,
-        "duplicate_adjacent_key": 0, "year_rows": {}, "sample_errors": [],
+        "duplicate_adjacent_key": 0, "out_of_order_keys": 0,
+        "key_order_monotonic": True, "duplicate_detection_complete": True,
+        "date_min": None, "date_max": None,
+        "year_rows": {}, "sample_errors": [],
     }
     if not path.is_file():
         result["status"] = "MISSING"
@@ -55,6 +58,8 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                 try:
                     date.fromisoformat(d)
                     result["year_rows"][d[:4]] = result["year_rows"].get(d[:4], 0) + 1
+                    result["date_min"] = d if result["date_min"] is None else min(result["date_min"], d)
+                    result["date_max"] = d if result["date_max"] is None else max(result["date_max"], d)
                 except ValueError:
                     result["invalid_dates"] += 1
                 if not (len(code) == 9 and code[2] == "." and code[:2] in {"sh", "sz", "bj"} and code[3:].isdigit()):
@@ -75,8 +80,13 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                 if nums.get("volume", 0) < 0 or nums.get("amount", 0) < 0:
                     result["negative_volume_or_amount"] += 1
                 key = (code, d)
-                if key == previous_key:
-                    result["duplicate_adjacent_key"] += 1
+                if previous_key is not None:
+                    if key == previous_key:
+                        result["duplicate_adjacent_key"] += 1
+                    elif key < previous_key:
+                        result["out_of_order_keys"] += 1
+                        result["key_order_monotonic"] = False
+                        result["duplicate_detection_complete"] = False
                 previous_key = key
             elif kind == "adjust":
                 try:
@@ -89,6 +99,15 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                         raise ValueError("invalid factor")
                 except ValueError:
                     result["numeric_parse_errors"] += 1
+                key = (code, d)
+                if previous_key is not None:
+                    if key == previous_key:
+                        result["duplicate_adjacent_key"] += 1
+                    elif key < previous_key:
+                        result["out_of_order_keys"] += 1
+                        result["key_order_monotonic"] = False
+                        result["duplicate_detection_complete"] = False
+                previous_key = key
             if len(result["sample_errors"]) < 20 and (
                 (kind == "daily" and (not d or not code))
                 or (kind == "adjust" and (not d or not code))
@@ -100,16 +119,21 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
 
 
 def audit_securities(path: Path) -> dict:
-    out = {"file": path.name, "exists": path.is_file(), "rows": 0, "active": 0, "inactive_or_delisted": 0, "missing_ipo_date": 0}
+    out = {"file": path.name, "exists": path.is_file(), "rows": 0, "active": 0, "inactive_or_delisted": 0, "missing_ipo_date": 0, "duplicate_codes": 0}
     if not path.is_file():
         out["status"] = "MISSING"
         return out
+    seen_codes = set()
     with path.open(encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         out["header"] = reader.fieldnames or []
         out["missing_columns"] = sorted(REQUIRED_SECURITIES - set(out["header"]))
         for row in reader:
             out["rows"] += 1
+            code = (row.get("code") or "").strip().lower()
+            if code in seen_codes:
+                out["duplicate_codes"] += 1
+            seen_codes.add(code)
             if (row.get("status") or "").strip() == "1":
                 out["active"] += 1
             else:
@@ -129,7 +153,7 @@ def main() -> int:
     report = {
         "schema_version": "dataset-audit-v1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "scope": "streaming structural and basic quality audit; no repairs; duplicate detection is adjacent-row only",
+        "scope": "streaming structural and basic quality audit; no repairs; daily/adjust duplicate detection is complete only when keys are monotonic by (code,date); otherwise non-adjacent duplicates remain unverified",
         "files": {
             "daily": audit_csv_gz(base / "daily_all.csv.gz", REQUIRED_DAILY, "daily"),
             "adjust_factors": audit_csv_gz(base / "adjust_factors_all.csv.gz", REQUIRED_ADJUST, "adjust"),
