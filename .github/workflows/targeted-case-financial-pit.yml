@@ -1,5 +1,10 @@
 name: Targeted historical case financial PIT validation
 on:
+  push:
+    branches: [research/pit-financial-targeted-validation-v1]
+    paths:
+      - 'scripts/probe_targeted_case_financial_pit.py'
+      - '.github/workflows/targeted-case-financial-pit.yml'
   workflow_dispatch:
 permissions:
   contents: read
