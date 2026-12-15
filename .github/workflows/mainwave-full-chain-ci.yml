@@ -15,7 +15,7 @@ on:
     branches:
       - research/vcp-stage2-mainwave-v1
     paths:
-      - "scripts/mainwave/**"
+      - "index.html"\n      - "scripts/publish_mainwave_snapshot.py"\n      - "scripts/mainwave/**"
       - "scripts/test_mainwave_stage_machine.py"
       - "scripts/run_mainwave_pipeline.py"
       - "scripts/run_full_chain_pipeline.py"
@@ -131,6 +131,21 @@ jobs:
           cp data/research/FULL-CHAIN-ACCEPTANCE-REPORT.json output/FULL-CHAIN-ACCEPTANCE-REPORT.json
           cp data/research/FULL-CHAIN-ACCEPTANCE-REPORT.md output/FULL-CHAIN-ACCEPTANCE-REPORT.md
           cp data/research/TEST-EXECUTION-LOG.txt output/TEST-EXECUTION-LOG.txt
+
+      - name: Publish compact model snapshot to research Pages branch
+        env:
+          CI_RUN_ID: ${{ github.run_id }}
+          CI_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_mainwave_snapshot.py --run-id "$CI_RUN_ID" --commit "$CI_COMMIT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/research/mainwave-linkage-latest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish latest main-wave linkage snapshot [skip ci]"
+            git push origin HEAD:research/vcp-stage2-mainwave-v1
+          fi
 
       - name: Upload verified real-data linkage artifacts
         uses: actions/upload-artifact@v4
