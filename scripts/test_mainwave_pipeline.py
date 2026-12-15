@@ -442,5 +442,27 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         self.assertIn("签订合同", result["evidence_records"][0].get("order_body_term_hits", []))
 
 
+    # 25. Product keyword and contract wording in different sentences must not be combined.
+    def test_25_order_keyword_and_contract_in_separate_sentences_is_not_order(self):
+        from mainwave import beneficiary_evidence as be
+        with patch.object(be, "_fetch_cninfo_announcements_pit", return_value={
+            "status": "AVAILABLE", "count": 1, "zwjc": "测试公司",
+            "announcements": [{"title": "关于芯片业务进展的公告", "published_date": "2020-06-01", "url": "https://example.invalid/filing.pdf"}],
+        }), patch.object(be, "_fetch_eastmoney_business_pit", return_value={"status": "NOT_AVAILABLE"}), \
+             patch.object(be, "_fetch_sina_ipo_business_scope", return_value={"status": "NOT_AVAILABLE"}), \
+             patch.object(be, "_extract_cninfo_pdf_excerpt", return_value={
+                 "text_extraction_status": "EXTRACTED_TEXT",
+                 "body_keyword_hits": ["芯片"],
+                 "body_order_term_hits": ["签订合同"],
+                 "body_excerpt": "公司主营芯片封装测试业务。另一项工程已签订合同，金额尚未披露。",
+             }):
+            result = trace_beneficiary_evidence(
+                "sz.000001", "2020-06-30", policy_keywords=["芯片"],
+                inspect_fulltext=True, cache_dir=Path(tempfile.gettempdir()),
+            )
+        self.assertNotEqual(result["beneficiary_status"], "DISCLOSED_ORDER")
+        self.assertFalse(any(x.get("order_body_verified") for x in result["evidence_records"]))
+
+
 if __name__ == "__main__":
     unittest.main()

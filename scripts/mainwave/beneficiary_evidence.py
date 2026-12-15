@@ -471,14 +471,18 @@ def trace_beneficiary_evidence(
                                 all_body_hits.append(k)
                     # Require actual PIT document-body evidence before labeling an order.
                     body = str(pdf_info.get("body_excerpt") or "")
-                    order_body_hits = pdf_info.get("body_order_term_hits") or [
-                        term for term in ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
-                        if term in body
-                    ]
-                    if bhits and order_body_hits:
+                    # Do not combine unrelated keyword and contract hits from different sentences.
+                    order_context_hits = pdf_info.get("body_order_context_hits")
+                    if order_context_hits is None:
+                        order_context_hits = _find_order_context_hits(body, keywords)
+                    if order_context_hits:
                         has_order_or_project_match = True
                         rec["order_body_verified"] = True
-                        rec["order_body_term_hits"] = order_body_hits
+                        rec["order_body_context_hits"] = order_context_hits
+                        rec["order_body_term_hits"] = sorted({
+                            term for hit in order_context_hits
+                            for term in str(hit.get("order_term_hits") or "").split("、") if term
+                        })
             rec.pop("is_periodic", None)
             evidence_records.append(rec)
     else:
