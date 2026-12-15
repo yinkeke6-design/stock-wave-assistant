@@ -1,0 +1,143 @@
+{
+  "schema_version": "mainwave-linkage-snapshot-v1",
+  "generated_at_utc": "2026-12-15T15:21:32.190665+00:00",
+  "ci_run_id": 49571273459,
+  "commit": "1d8bc34237c1e00cb37cf07b91116bfcc126a87d",
+  "branch": "research/vcp-stage2-mainwave-v1",
+  "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
+  "automated_tests": {
+    "total_run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "all_passed": true
+  },
+  "dataset_coverage": {
+    "securities_master": {
+      "total_securities": 5568,
+      "active_count": 5224,
+      "delisted_or_inactive_count": 344,
+      "manifest_quality_status": "partial_bse_coverage"
+    },
+    "market_index_prime": {
+      "status": "PARTIAL",
+      "market_breadth_status": "PARTIAL",
+      "stocks_requested": 130,
+      "stocks_extracted": 130,
+      "stocks_total_cached_in_dir": 156,
+      "total_rows_scanned": 18767277,
+      "breadth_days_computed": 8781,
+      "breadth_date_min": "1990-12-19",
+      "breadth_date_max": "2026-12-09",
+      "breadth_latest_date_active_stocks": 262
+    },
+    "daily_ohlcv_range": "1990-12-19 to 2026-12-08 complete; 2026-12-09 partial shard"
+  },
+  "industry_rows": 820309,
+  "industry_snapshots": 241,
+  "linkage_honesty_summary": {
+    "total_cases": 10,
+    "full_8layer_complete_cases": 0,
+    "partial_or_gap_cases": 10
+  },
+  "six_stage_state_machine_summary": {
+    "stage_counts": {
+      "BLOCKED_OR_UNCLASSIFIED": 9,
+      "BASE": 1
+    },
+    "auto_buy_or_sell_enabled": false
+  },
+  "coverage_note": "Only 10 fixed historical cases were classified. This is not a full-market scan or a validated trading strategy.",
+  "cases": [
+    {
+      "company_name": "比亚迪",
+      "code": "sz.002594",
+      "event_date": "2012-07-09",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BLOCKED_DATA_GAP",
+      "reason": "Insufficient real point-in-time OHLCV history; no stage is assigned."
+    },
+    {
+      "company_name": "长电科技",
+      "code": "sh.600584",
+      "event_date": "2014-09-24",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+    },
+    {
+      "company_name": "机器人",
+      "code": "sz.300024",
+      "event_date": "2015-05-19",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+    },
+    {
+      "company_name": "恒瑞医药",
+      "code": "sh.600276",
+      "event_date": "2015-08-19",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+    },
+    {
+      "company_name": "金隅冀东",
+      "code": "sz.000401",
+      "event_date": "2017-04-01",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+    },
+    {
+      "company_name": "国电南瑞",
+      "code": "sh.600406",
+      "event_date": "2018-09-08",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": "BASE",
+      "stage_status": "CLASSIFIED",
+      "reason": "Qualified long base; waiting for a verified precursor."
+    },
+    {
+      "company_name": "中兴通讯",
+      "code": "sz.000063",
+      "event_date": "2019-06-06",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+    },
+    {
+      "company_name": "隆基绿能",
+      "code": "sh.601012",
+      "event_date": "2021-10-24",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+    },
+    {
+      "company_name": "达安基因",
+      "code": "sz.002030",
+      "event_date": "2023-05-29",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+    },
+    {
+      "company_name": "中信海直",
+      "code": "sz.000099",
+      "event_date": "2024-04-01",
+      "chain_status": "INCOMPLETE_CORE_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+    }
+  ]
+}
