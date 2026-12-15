@@ -292,7 +292,7 @@ def run_single_case(
 
     # Six-stage state machine is an explicit, separate layer from the legacy
     # evidence radar. No stage is assigned when real history is insufficient.
-    stage_machine = evaluate_stage(technical=tech)
+    stage_machine = evaluate_stage(technical=tech, radar=radar)
 
     # 8. Historical Trade Simulation (strictly after asof: T+1, limit locks, suspensions, causal adjust)
     forward_sim = simulate_forward_execution(

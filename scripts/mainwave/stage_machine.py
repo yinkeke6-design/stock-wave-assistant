@@ -33,6 +33,7 @@ def evaluate_stage(
     previous_stage: Optional[str] = None,
     position_held: bool = False,
     base_width_limits: Optional[Dict[str, float]] = None,
+    radar: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Classify one as-of snapshot; HOLD/EXIT require explicit position context."""
     limits = dict(DEFAULT_BASE_WIDTH_LIMITS)
@@ -100,9 +101,32 @@ def evaluate_stage(
         stage = "BASE"
         reason = "Qualified long base; waiting for a verified precursor."
 
+    technical_stage = stage
+    evidence_gated = False
+    radar_tier = (radar or {}).get("tier")
+    if radar is not None and not position_held:
+        if radar_tier == "RISK_WARNING":
+            stage = None
+            reason = "Radar evidence layer reports RISK_WARNING; technical pattern is not promoted to a main-wave stage."
+            evidence_gated = True
+        elif stage in ("TRIGGER", "TREND") and radar_tier != "MAIN_WAVE_CONFIRMATION":
+            stage = "WATCH"
+            reason = (
+                "Technical trigger/trend is downgraded to WATCH because policy, industry, "
+                "beneficiary, financial, institutional or market evidence gates are not all confirmed."
+            )
+            evidence_gated = True
+
     return {
         "stage": stage,
-        "status": "CLASSIFIED" if stage else "BASE_NOT_QUALIFIED",
+        "technical_stage_before_evidence_gate": technical_stage,
+        "radar_tier": radar_tier,
+        "radar_confirmation_gates": (radar or {}).get("confirmation_gates"),
+        "evidence_gated": evidence_gated,
+        "status": (
+            "BLOCKED_EVIDENCE_RISK" if radar is not None and radar_tier == "RISK_WARNING" and not position_held
+            else ("EVIDENCE_GATED_DOWNGRADE" if evidence_gated else ("CLASSIFIED" if stage else "BASE_NOT_QUALIFIED"))
+        ),
         "eligible": stage in STAGES,
         "asof_date": technical.get("asof_date"),
         "tradable_bars": bars,

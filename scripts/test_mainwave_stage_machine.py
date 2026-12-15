@@ -59,6 +59,38 @@ class MainWaveStageMachineTests(unittest.TestCase):
         result = evaluate_stage(technical=row, position_held=True, previous_stage="HOLD")
         self.assertEqual(result["stage"], "EXIT")
 
+    def test_technical_trend_is_downgraded_without_full_evidence_confirmation(self):
+        radar = {
+            "tier": "OBSERVATION_POOL",
+            "confirmation_gates": {
+                "policy_pit_available": True,
+                "institutional_pit_evidence_available": False,
+            },
+        }
+        result = evaluate_stage(technical=sample(), radar=radar)
+        self.assertEqual(result["technical_stage_before_evidence_gate"], "TREND")
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertEqual(result["status"], "EVIDENCE_GATED_DOWNGRADE")
+        self.assertTrue(result["evidence_gated"])
+        self.assertEqual(result["radar_tier"], "OBSERVATION_POOL")
+
+    def test_risk_warning_blocks_unheld_technical_stage(self):
+        result = evaluate_stage(
+            technical=sample(),
+            radar={"tier": "RISK_WARNING", "confirmation_gates": {}},
+        )
+        self.assertIsNone(result["stage"])
+        self.assertEqual(result["status"], "BLOCKED_EVIDENCE_RISK")
+        self.assertEqual(result["technical_stage_before_evidence_gate"], "TREND")
+
+    def test_held_position_management_is_not_overridden_by_radar_gate(self):
+        result = evaluate_stage(
+            technical=sample(),
+            radar={"tier": "RISK_WARNING"},
+            position_held=True,
+        )
+        self.assertEqual(result["stage"], "HOLD")
+
     def test_wide_base_is_not_promoted(self):
         row = sample(base_120d_width_pct=80)
         result = evaluate_stage(technical=row)
