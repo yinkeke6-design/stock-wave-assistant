@@ -50,6 +50,27 @@ export async function onRequestGet({ request, env }) {
     });
   }
 
+  const provenance = report.run_provenance || {};
+  const strategyAudit = Object.entries(report.strategies || {}).map(([id, item]) => {
+    const periods = item?.periods || {};
+    const train = periods.train_1990_2020 || {};
+    const validation = periods.validation_2021_2023 || {};
+    const oos = periods.out_of_sample_2024_plus || {};
+    return {
+      id,
+      name: item?.name || id,
+      status: item?.status || "UNVERIFIED",
+      totalTrades: item?.total_trades ?? null,
+      trainPF: train.profit_factor ?? null,
+      validationPF: validation.profit_factor ?? null,
+      oosPF: oos.profit_factor ?? null,
+      oosExTop5PF: oos.pf_ex_top5_trades ?? null,
+      oosExTop5DatePF: oos.pf_ex_top5_signal_dates ?? null,
+      mtmMaxDrawdownPct: item?.mtm_max_drawdown_pct ?? null,
+      positiveYearRatio: item?.positive_year_ratio ?? null,
+      failedGates: Array.isArray(item?.failed_gates) ? item.failed_gates : [],
+    };
+  });
   const coverage = report.dataset_coverage || null;
   if (
     !coverage ||
@@ -62,7 +83,25 @@ export async function onRequestGet({ request, env }) {
       ok: true,
       liveEnabled: false,
       reason: "现有报告未确认包含全市场证券主表、退市证券与数据质量隔离审计，继续禁止实盘。",
+      reportProvenance: provenance,
+      reportGeneratedAt: provenance.generated_at_utc || null,
       datasetCoverage: coverage,
+      strategyAudit,
+      passedStrategies: [],
+      candidates: [],
+      executionRules: null,
+    });
+  }
+
+  if (provenance.branch !== "research/vcp-stage2-mainwave-v1" || !provenance.workflow_run_id || !provenance.code_revision) {
+    return json({
+      ok: true,
+      liveEnabled: false,
+      reason: "严格终审报告来源分支或运行溯源不匹配当前主升浪研究分支；该报告只能作为历史参考，不能作为当前模型验收。",
+      reportProvenance: provenance,
+      reportGeneratedAt: provenance.generated_at_utc || null,
+      datasetCoverage: coverage,
+      strategyAudit,
       passedStrategies: [],
       candidates: [],
       executionRules: null,
@@ -77,9 +116,12 @@ export async function onRequestGet({ request, env }) {
       ok: true,
       liveEnabled: false,
       reason: "全市场五关终审中尚无策略全部通过，继续保持空仓研究纪律。",
+      reportProvenance: provenance,
+      reportGeneratedAt: provenance.generated_at_utc || null,
       datasetCoverage: coverage,
       dataQualityAudit: report.data_quality_audit || null,
       marketBreadth: report.market_breadth_latest || null,
+      strategyAudit,
       passedStrategies: [],
       candidates: [],
       executionRules: null,
@@ -112,7 +154,10 @@ export async function onRequestGet({ request, env }) {
     liveEnabled: true,
     primaryStrategyId: primaryId,
     primaryStrategyName: primary.name || primaryId,
+    reportProvenance: provenance,
+    reportGeneratedAt: provenance.generated_at_utc || null,
     datasetCoverage: coverage,
+    strategyAudit,
     dataQualityAudit: report.data_quality_audit || null,
     marketBreadth: report.market_breadth_latest || null,
     passedStrategies,
