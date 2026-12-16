@@ -79,7 +79,8 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
     cleaned = re.sub(r"\s+", " ", str(text)).strip()
     labels = (
         "营业收入", "营业总收入", "营业成本", "归属于上市公司股东的净利润",
-        "扣除非经常性损益后的净利润", "经营活动产生的现金流量净额",
+        "扣除非经常性损益后的净利润", "扣除非经常性损益后的净利",
+        "归属于上市公司股东的净利", "经营活动产生的现金流量净额",
         "资产总额", "总资产", "负债合计", "总负债",
         "流动资产合计", "流动负债合计", "加权平均净资产收益率",
         "基本每股收益", "存货", "应收账款",
@@ -104,7 +105,11 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
             numbers = number_re.findall(tail)
             section_hits = [(prefix.rfind(h), h) for h in headings if h in prefix]
             latest_section_pos = max((pos for pos, _ in section_hits), default=-1)
-            unit_matches = [m for m in unit_re.finditer(prefix) if m.start() >= latest_section_pos]
+            # PDF text extraction may place the unit line immediately before a
+            # section heading (e.g. "单位：元" then "主要会计数据").
+            # Keep the nearest preceding unit instead of discarding it merely
+            # because a heading follows it.
+            unit_matches = list(unit_re.finditer(prefix))
             unit_hint = unit_matches[-1].group(1) if unit_matches else None
             section_hint = max(section_hits, default=(-1, None))[1]
             score = 0
