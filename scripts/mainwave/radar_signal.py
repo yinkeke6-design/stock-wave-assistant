@@ -138,7 +138,7 @@ def generate_main_wave_signal(
 
     return {
         "tier": tier,
-        "pit_only_verified": True,
+        "pit_only_verified": all(confirmation_gates.values()),
         "confirmation_gates": confirmation_gates,
         "reasons": reasons,
         "unmet_criteria": unmet,
