@@ -1,12 +1,12 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-16T04:59:54.063331+00:00",
-  "ci_run_id": "49721052897",
-  "commit": "d353a7ca388149a10d8d7f6e7eb97e26bd9a2b22",
+  "generated_at_utc": "2026-12-16T05:47:33.799369+00:00",
+  "ci_run_id": "49727363961",
+  "commit": "509495e4e7546737df15a268a9698a373fe20d20",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
-    "total_run": 30,
+    "total_run": 32,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -46,8 +46,8 @@
   },
   "six_stage_state_machine_summary": {
     "stage_counts": {
-      "BLOCKED_OR_UNCLASSIFIED": 9,
-      "BASE": 1
+      "BLOCKED_OR_UNCLASSIFIED": 1,
+      "WATCH": 9
     },
     "cases_with_explicit_trade_signal": 10,
     "auto_buy_or_sell_enabled": false,
@@ -69,81 +69,81 @@
       "code": "sh.600584",
       "event_date": "2014-09-24",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CLASSIFIED",
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     },
     {
       "company_name": "机器人",
       "code": "sz.300024",
       "event_date": "2015-05-19",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CLASSIFIED",
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     },
     {
       "company_name": "恒瑞医药",
       "code": "sh.600276",
       "event_date": "2015-08-19",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CLASSIFIED",
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     },
     {
       "company_name": "金隅冀东",
       "code": "sz.000401",
       "event_date": "2017-04-01",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CLASSIFIED",
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     },
     {
       "company_name": "国电南瑞",
       "code": "sh.600406",
       "event_date": "2018-09-08",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": "BASE",
+      "stage": "WATCH",
       "stage_status": "CLASSIFIED",
-      "reason": "Qualified long base; waiting for a verified precursor."
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     },
     {
       "company_name": "中兴通讯",
       "code": "sz.000063",
       "event_date": "2019-06-06",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CLASSIFIED",
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     },
     {
       "company_name": "隆基绿能",
       "code": "sh.601012",
       "event_date": "2021-10-24",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CLASSIFIED",
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     },
     {
       "company_name": "达安基因",
       "code": "sz.002030",
       "event_date": "2023-05-29",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CLASSIFIED",
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     },
     {
       "company_name": "中信海直",
       "code": "sz.000099",
       "event_date": "2024-04-01",
       "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CLASSIFIED",
+      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
     }
   ],
   "live_enabled": false,
