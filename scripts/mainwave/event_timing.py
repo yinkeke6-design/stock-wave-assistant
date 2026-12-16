@@ -187,11 +187,17 @@ def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         next_gaps = [r["next_launch_gap_trading_days"] for r in rows if r.get("next_launch_gap_trading_days") is not None]
         prior_gaps = [r["prior_launch_gap_trading_days"] for r in rows if r.get("prior_launch_gap_trading_days") is not None]
         shares = [r["pre_event_move_share_of_60d_future_peak"] for r in rows if r.get("pre_event_move_share_of_60d_future_peak") is not None]
+        median_next = median(next_gaps) if next_gaps else None
+        pct_before_next = round(sum(x > 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None
         out[kind] = {
+            "n": len(rows),
             "n_events_with_any_nearby_launch": len(rows),
             "n_with_subsequent_launch": len(next_gaps),
-            "median_days_from_disclosure_to_next_launch": median(next_gaps) if next_gaps else None,
-            "pct_disclosure_before_next_launch": round(sum(x > 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None,
+            "median_days_from_disclosure_to_next_launch": median_next,
+            "pct_disclosure_before_next_launch": pct_before_next,
+            # Backward-compatible aliases now explicitly use the subsequent launch.
+            "median_launch_gap_trading_days": median_next,
+            "pct_disclosure_before_launch": pct_before_next,
             "n_with_prior_launch": len(prior_gaps),
             "median_days_since_prior_launch": median(prior_gaps) if prior_gaps else None,
             "median_pre_event_move_share": median(shares) if shares else None,
