@@ -16,7 +16,9 @@ class EventTimingTests(unittest.TestCase):
         self.assertGreaterEqual(launches[0]["momentum_20d_pct"], 15.0)
         # A single sustained rise must not emit a daily sequence of launch labels.
         self.assertEqual(len(launches), 1)
-        truncated = bars_from_closes(closes[:len(closes) - 10])
+        launch_idx = next(i for i, bar in enumerate(bars_from_closes(closes)) if bar["date"] == launches[0]["date"])
+        # Only data available through the candidate session may determine its label.
+        truncated = bars_from_closes(closes[:launch_idx + 1])
         self.assertEqual(detect_price_launch_dates(truncated)[0]["date"], launches[0]["date"])
 
     def test_public_date_not_occurrence_date_controls_alignment(self):
