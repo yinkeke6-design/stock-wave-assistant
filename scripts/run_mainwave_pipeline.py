@@ -75,7 +75,6 @@ def _classify_case_honesty(
     beneficiary: Dict[str, Any],
     financials: Dict[str, Any],
     inst_flow: Dict[str, Any],
-    inst_research: Dict[str, Any],
     tech: Dict[str, Any],
     forward_sim: Dict[str, Any],
 ) -> Dict[str, Any]:
@@ -153,6 +152,7 @@ def _build_raw_lineage(
     beneficiary: Dict[str, Any],
     financials: Dict[str, Any],
     inst_flow: Dict[str, Any],
+    inst_research: Dict[str, Any],
     tech: Dict[str, Any],
     forward_sim: Dict[str, Any],
 ) -> Dict[str, Any]:
@@ -357,6 +357,7 @@ def run_single_case(
         beneficiary=beneficiary,
         financials=financials,
         inst_flow=inst_flow,
+        inst_research=inst_research,
         tech=tech,
         forward_sim=forward_sim,
     )
