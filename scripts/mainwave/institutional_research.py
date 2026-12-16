@@ -29,6 +29,7 @@ def normalize_institutional_research_rows(rows: List[Dict[str, Any]], asof: date
     future_notice_blocked = 0
     missing_notice_blocked = 0
     missing_activity_date = 0
+    future_activity_date_blocked = 0
     for row in rows:
         notice = parse_date(row.get("NOTICE_DATE") or row.get("NOTICE_DATE_STR") or row.get("ANNOUNCE_DATE"))
         if not notice:
@@ -42,6 +43,9 @@ def normalize_institutional_research_rows(rows: List[Dict[str, Any]], asof: date
         )
         if not activity:
             missing_activity_date += 1
+        elif activity > asof:
+            future_activity_date_blocked += 1
+            continue
         institution = str(
             row.get("ORG_NAME") or row.get("ORG_NAME_ABBR") or row.get("INSTITUTION_NAME") or ""
         ).strip()
@@ -82,6 +86,7 @@ def normalize_institutional_research_rows(rows: List[Dict[str, Any]], asof: date
         "future_notice_blocked": future_notice_blocked,
         "missing_notice_blocked": missing_notice_blocked,
         "missing_activity_date": missing_activity_date,
+        "future_activity_date_blocked": future_activity_date_blocked,
         "distinct_institution_count": len(institutions),
         "distinct_activity_date_count": len(activity_dates),
         "distinct_publish_date_count": len(publish_dates),
@@ -155,6 +160,9 @@ def query_institutional_research(
             result = (json.loads(body).get("result") or {})
         except Exception:
             fetch_error = "invalid_json"
+            break
+        if not isinstance(result, dict) or "data" not in result:
+            fetch_error = "unexpected_provider_response_schema"
             break
         page_rows = result.get("data") or []
         reported_pages = int(result.get("pages") or 0) or reported_pages
