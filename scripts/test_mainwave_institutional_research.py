@@ -7,7 +7,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from mainwave.institutional_research import normalize_institutional_research_rows, query_institutional_research
+from mainwave.institutional_research import normalize_institutional_research_rows, query_institutional_research, summarize_institutional_research_sessions
 
 
 class InstitutionalResearchPITTests(unittest.TestCase):
@@ -38,16 +38,37 @@ class InstitutionalResearchPITTests(unittest.TestCase):
 
     def test_empty_but_complete_provider_response_is_zero_not_unavailable(self):
         body = json.dumps({"result": {"data": [], "pages": 0}})
-        with patch("mainwave.institutional_research.http_request_cached", return_value=(body, {"status": 200})):
+        calendar = {"calendar_window_status": "AVAILABLE", "sessions_before_asof": [f"2024-04-{d:02d}" for d in range(1, 31)]}
+        with patch("mainwave.institutional_research.http_request_cached", return_value=(body, {"status": 200})), patch(
+            "mainwave.institutional_research.load_trade_calendar_window", return_value=calendar
+        ):
             got = query_institutional_research("sh.600000", "2024-05-14")
         self.assertEqual(got["status"], "AVAILABLE")
         self.assertEqual(got["pit_rows_accepted"], 0)
         self.assertTrue(got["pagination_complete"])
 
+
+    def test_trading_session_density_uses_unique_activity_dates_and_institutions(self):
+        sessions = [f"2024-01-{d:02d}" for d in range(1, 22)]
+        records = [
+            {"activity_date": "2024-01-20", "institution_name": "基金甲"},
+            {"activity_date": "2024-01-20", "institution_name": "保险乙"},
+            {"activity_date": "2024-01-19", "institution_name": "基金甲"},
+        ]
+        got = summarize_institutional_research_sessions(records, sessions)
+        self.assertEqual(got["status"], "AVAILABLE")
+        self.assertEqual(got["last_20_sessions"]["distinct_activity_dates"], 2)
+        self.assertEqual(got["last_20_sessions"]["distinct_institutions"], 2)
+        self.assertEqual(got["last_20_sessions"]["provider_rows"], 3)
+        self.assertIsNone(got["last_60_sessions"])
+
     def test_incomplete_page_cap_never_reports_complete_counts(self):
         rows = [{"NOTICE_DATE": "2024-05-13", "RECEIVE_DATE": "2024-05-10", "ORG_NAME": f"机构{i}"} for i in range(100)]
         body = json.dumps({"result": {"data": rows, "pages": 50}})
-        with patch("mainwave.institutional_research.http_request_cached", return_value=(body, {"status": 200})):
+        calendar = {"calendar_window_status": "AVAILABLE", "sessions_before_asof": [f"2024-04-{d:02d}" for d in range(1, 31)]}
+        with patch("mainwave.institutional_research.http_request_cached", return_value=(body, {"status": 200})), patch(
+            "mainwave.institutional_research.load_trade_calendar_window", return_value=calendar
+        ):
             got = query_institutional_research("600000", "2024-05-14", max_pages=2)
         self.assertEqual(got["status"], "PARTIAL")
         self.assertFalse(got["pagination_complete"])
