@@ -200,7 +200,14 @@ def _filing_context_item(contexts: List[Dict[str, Any]], labels: tuple[str, ...]
     candidates = [x for x in contexts if x.get("label") in labels]
     if not candidates:
         return None
-    best = max(candidates, key=lambda x: int(x.get("context_score", 0) or 0))
+    label_priority = {label: index for index, label in enumerate(labels)}
+    best = max(
+        candidates,
+        key=lambda x: (
+            int(x.get("context_score", 0) or 0),
+            -label_priority.get(x.get("label"), len(labels)),
+        ),
+    )
     return best if int(best.get("context_score", 0) or 0) >= 3 else None
 
 

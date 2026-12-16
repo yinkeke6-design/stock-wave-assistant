@@ -95,7 +95,7 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
         best = None
         # Allow OCR/PDF text extraction to insert whitespace inside Chinese labels,
         # while preventing suffix matches (e.g. "负债合计" inside "流动负债合计").
-        label_pattern = r"(?<![\\u4e00-\\u9fff])" + r"\\s*".join(re.escape(ch) for ch in label) + r"(?![\\u4e00-\\u9fff])"
+        label_pattern = r"(?<![\u4e00-\u9fff])" + r"\s*".join(re.escape(ch) for ch in label) + r"(?![\u4e00-\u9fff])"
         for match in re.finditer(label_pattern, cleaned):
             idx = match.start()
             prefix = cleaned[max(0, idx - 2200):idx]
@@ -143,7 +143,7 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
                 "context_score": score,
                 "numeric_tokens_after_label": numbers[:12],
                 "has_parent_company_columns": bool(re.search(
-                    r"合并\\s*母公司\\s*合并\\s*母公司",
+                    r"合并\s*母公司\s*合并\s*母公司",
                     cleaned[max(0, idx - 1800):idx],
                 )),
             }
