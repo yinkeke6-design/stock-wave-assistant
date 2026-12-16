@@ -188,9 +188,9 @@ class EventTimingTests(unittest.TestCase):
 
 
     def test_placebo_primary_statistic_weights_issuers_equally(self):
-        prices = bars_from_closes([100.0] * 180)
+        prices = bars_from_closes([100.0] * 240)
         launch = {"date": prices[100]["date"]}
-        report_a = {"code":"sh.600000","launches":[launch],"event_rows":[{"event_type":"ORDER","public_date":prices[i]["date"]} for i in (65,70,75,80,85,90,95,100,105,110)]}
+        report_a = {"code":"sh.600000","launches":[launch],"event_rows":[{"event_type":"ORDER","public_date":prices[i]["date"]} for i in (65,70,140)]}
         report_b = {"code":"sz.000001","launches":[],"event_rows":[{"event_type":"ORDER","public_date":prices[70]["date"]}]}
         result = summarize_placebo_controls([report_a,report_b],{"sh.600000":prices,"sz.000001":prices},permutations=30,seed=9)
         row=result["results"]["ORDER"]

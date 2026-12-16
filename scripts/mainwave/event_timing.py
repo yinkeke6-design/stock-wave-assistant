@@ -226,6 +226,33 @@ def holm_adjust_p_values(p_values: Dict[str, float]) -> Dict[str, float]:
     return adjusted
 
 
+def _cluster_event_indices(
+    entries: Sequence[Tuple[str, int]],
+    *,
+    window_sessions: int,
+    group_by_event_type: bool,
+) -> List[Dict[str, Any]]:
+    """Collapse overlapping disclosure windows to the earliest event per issuer episode."""
+    ordered = sorted(entries, key=lambda item: ((item[0] if group_by_event_type else ""), item[1]))
+    clusters: List[Dict[str, Any]] = []
+    for kind, idx in ordered:
+        key = kind if group_by_event_type else "ALL_EVENT_TYPES"
+        if (
+            clusters
+            and clusters[-1]["cluster_key"] == key
+            and idx - clusters[-1]["first_index"] <= window_sessions
+        ):
+            clusters[-1]["raw_event_count"] += 1
+        else:
+            clusters.append({
+                "cluster_key": key,
+                "event_type": key,
+                "first_index": idx,
+                "raw_event_count": 1,
+            })
+    return clusters
+
+
 def summarize_placebo_controls(
     reports: Sequence[Dict[str, Any]],
     bars_by_code: Dict[str, Sequence[Dict[str, Any]]],
@@ -266,9 +293,10 @@ def summarize_placebo_controls(
                 if idx < len(dates):
                     event_indices.append((str(row.get("event_type") or "UNCLASSIFIED"), idx))
         real_disclosure_indices = [idx for _, idx in event_indices]
-        for kind, idx in event_indices:
+
+        def add_episode_sample(kind: str, idx: int, raw_event_count: int) -> None:
             if idx < 60 or idx + horizon >= len(dates):
-                continue
+                return
             lo = max(60, idx - local_window)
             hi = min(len(dates) - horizon - 1, idx + local_window)
             candidates = [
@@ -276,7 +304,7 @@ def summarize_placebo_controls(
                 if all(abs(j - real_idx) > event_exclusion for real_idx in real_disclosure_indices)
             ]
             if not candidates:
-                continue
+                return
             p = bisect_right(launch_indices, idx)
             has_next = p < len(launch_indices) and launch_indices[p] <= idx + horizon
             grouped[kind].append({
@@ -284,13 +312,29 @@ def summarize_placebo_controls(
                 "candidates": candidates,
                 "launch_indices": launch_indices,
                 "real_has_next": has_next,
+                "raw_event_count": raw_event_count,
             })
+
+        for kind in sorted({kind for kind, _ in event_indices}):
+            episodes = _cluster_event_indices(
+                [(k, idx) for k, idx in event_indices if k == kind],
+                window_sessions=60,
+                group_by_event_type=True,
+            )
+            for episode in episodes:
+                add_episode_sample(kind, episode["first_index"], episode["raw_event_count"])
+
+        all_episodes = _cluster_event_indices(
+            event_indices, window_sessions=60, group_by_event_type=False
+        )
+        for episode in all_episodes:
+            add_episode_sample("ALL_EVENT_TYPES", episode["first_index"], episode["raw_event_count"])
 
     result: Dict[str, Any] = {}
     raw_p_values: Dict[str, float] = {}
-    kinds = sorted(grouped)
+    kinds = sorted(k for k in grouped if k != "ALL_EVENT_TYPES")
     for kind in kinds + ["ALL_EVENT_TYPES"]:
-        samples = [x for k in kinds for x in grouped[k]] if kind == "ALL_EVENT_TYPES" else grouped[kind]
+        samples = grouped.get(kind, [])
         by_code: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
         for sample in samples:
             by_code[sample["code"]].append(sample)
@@ -298,7 +342,8 @@ def summarize_placebo_controls(
             result[kind] = {"n_real_events_with_complete_horizon": 0, "n_issuers": 0,
                 "event_weighted_real_next_launch_rate_pct": None, "real_next_launch_rate_pct": None,
                 "placebo_mean_rate_pct": None, "placebo_p95_rate_pct": None,
-                "empirical_p_value_real_ge_placebo": None, "permutations": permutations}
+                "empirical_p_value_real_ge_placebo": None, "permutations": permutations,
+                "n_raw_events_in_complete_episodes": 0, "n_event_episodes_with_complete_horizon": 0}
             continue
         issuer_real_rates = [sum(x["real_has_next"] for x in rows) / len(rows) * 100.0 for rows in by_code.values()]
         real_rate = sum(issuer_real_rates) / len(issuer_real_rates)
@@ -320,7 +365,9 @@ def summarize_placebo_controls(
         p_value = (1 + sum(x >= real_rate for x in placebo_rates)) / (len(placebo_rates) + 1)
         raw_p_values[kind] = p_value
         result[kind] = {
-            "n_real_events_with_complete_horizon": len(samples), "n_issuers": len(by_code),
+            "n_real_events_with_complete_horizon": len(samples), "n_event_episodes_with_complete_horizon": len(samples),
+            "n_raw_events_in_complete_episodes": sum(x.get("raw_event_count", 1) for x in samples),
+            "episode_cluster_window_trading_days": 60, "n_issuers": len(by_code),
             "event_weighted_real_next_launch_rate_pct": round(event_weighted_rate, 2),
             "real_next_launch_rate_pct": round(real_rate, 2),
             "placebo_mean_rate_pct": round(sum(placebo_rates) / len(placebo_rates), 2),
@@ -332,7 +379,7 @@ def summarize_placebo_controls(
     for kind, adjusted in holm_adjusted.items():
         result[kind]["empirical_p_value_holm_adjusted"] = adjusted
     return {
-        "method": "issuer-balanced ticker-matched random dates within +/-252 sessions; exclude +/-5 sessions around real disclosures; require complete 60-session forward horizon; each issuer receives equal weight",
+        "method": "collapse same-issuer disclosures with overlapping 60-session forward windows to the earliest disclosure episode; issuer-balanced ticker-matched random dates within +/-252 sessions; exclude +/-5 sessions around all raw disclosures; require complete 60-session forward horizon; each issuer receives equal weight",
         "multiple_testing_method": "Holm-Bonferroni across all event-type tests plus ALL_EVENT_TYPES; interpret adjusted p-values as exploratory because the pilot cases are selected and events within issuers may be dependent.",
         "number_of_hypotheses": len(raw_p_values),
         "seed": seed,
