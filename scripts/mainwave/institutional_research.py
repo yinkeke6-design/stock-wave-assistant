@@ -39,7 +39,7 @@ def normalize_institutional_research_rows(rows: List[Dict[str, Any]], asof: date
             future_notice_blocked += 1
             continue
         activity = parse_date(
-            row.get("RECEIVE_DATE") or row.get("SURVEY_DATE") or row.get("ACTIVITY_DATE")
+            row.get("RECE_DATE") or row.get("RECEIVE_DATE") or row.get("SURVEY_DATE") or row.get("ACTIVITY_DATE")
         )
         if not activity:
             missing_activity_date += 1
@@ -68,13 +68,8 @@ def normalize_institutional_research_rows(rows: List[Dict[str, Any]], asof: date
             "content": content or None,
             "source_id": REPORT_NAME,
             "info_code": row.get("INFO_CODE"),
-            "source_url": (
-                row.get("URL") or row.get("INFO_URL") or row.get("ANNOUNCEMENT_URL")
-                or (
-                    f"https://static.cninfo.com.cn/finalpage/{notice.isoformat()}/{row.get('INFO_CODE')}.PDF"
-                    if row.get("INFO_CODE") else None
-                )
-            ),
+            "source_url": row.get("URL") or row.get("INFO_URL") or row.get("ANNOUNCEMENT_URL"),
+            "cninfo_lookup_key": row.get("INFO_CODE"),
         })
 
     accepted.sort(key=lambda x: (x["publish_date"], x["activity_date"] or ""), reverse=True)
