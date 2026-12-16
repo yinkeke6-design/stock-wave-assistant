@@ -7,7 +7,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from mainwave.institutional_flow import filter_freeholders_pit, query_institutional_and_capital_flow
+from mainwave.institutional_flow import filter_freeholders_pit, filter_lhb_pit, query_institutional_and_capital_flow
 
 
 class InstitutionalFlowPITTests(unittest.TestCase):
@@ -29,6 +29,20 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertEqual(got["increased_institutional_holders"][0]["name"], "基金A")
         self.assertEqual(got["increased_institutional_holders"][0]["hold_ratio_change_pct_points"], 1.5)
 
+
+    def test_lhb_does_not_invent_daily_net_flow_from_multiple_rows_same_day(self):
+        rows = [
+            {"TRADE_DATE": "2026-06-01", "BILLBOARD_NET_AMT": 12.0},
+            {"TRADE_DATE": "2026-06-01", "BILLBOARD_NET_AMT": -4.0},
+            {"TRADE_DATE": "2026-06-02", "BILLBOARD_NET_AMT": 8.0},
+        ]
+        got = filter_lhb_pit(rows, date(2026, 6, 10))
+        self.assertEqual(got["events_last_180_calendar_days"], 3)
+        self.assertIsNone(got["positive_net_buy_days_last_180_calendar_days"])
+        self.assertIsNone(got["daily_net_buy_amount_last_180_calendar_days"])
+        self.assertEqual(got["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
+        self.assertEqual(got["lookback_window_type"], "CALENDAR_DAYS")
+
     def test_lhb_fetches_multiple_pages_and_stops_after_180d_window(self):
         old_page = [{"TRADE_DATE": "2025-12-31", "BILLBOARD_NET_AMT": 5}]
         current_page = [
@@ -46,11 +60,16 @@ class InstitutionalFlowPITTests(unittest.TestCase):
             result = query_institutional_and_capital_flow("sh.600000", "2026-06-30")
         lhb = result["dragon_tiger_list_pit"]
         self.assertEqual(lhb["pages_fetched"], 2)
-        self.assertTrue(lhb["pagination_complete_for_180d_window"])
+        self.assertTrue(lhb["pagination_complete_for_180_calendar_day_window"])
         self.assertEqual(mocked.call_count, 4)
         self.assertIn("pageNumber=1", mocked.call_args_list[2].args[0])
         self.assertIn("pageNumber=2", mocked.call_args_list[3].args[0])
-        self.assertEqual(lhb["positive_net_buy_days_last_180d"], 1)
+        self.assertEqual(lhb["lookback_window_type"], "CALENDAR_DAYS")
+        self.assertEqual(lhb["lookback_days"], 180)
+        self.assertEqual(lhb["events_last_180_calendar_days"], 200)
+        self.assertIsNone(lhb["positive_net_buy_days_last_180_calendar_days"])
+        self.assertIsNone(lhb["daily_net_buy_amount_last_180_calendar_days"])
+        self.assertEqual(lhb["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
         self.assertEqual(result["status"], "PARTIAL")
 
 
