@@ -14,6 +14,10 @@ class EventTimingTests(unittest.TestCase):
         launches = detect_price_launch_dates(bars_from_closes(closes))
         self.assertTrue(launches)
         self.assertGreaterEqual(launches[0]["momentum_20d_pct"], 15.0)
+        # A single sustained rise must not emit a daily sequence of launch labels.
+        self.assertEqual(len(launches), 1)
+        truncated = bars_from_closes(closes[:len(closes) - 10])
+        self.assertEqual(detect_price_launch_dates(truncated)[0]["date"], launches[0]["date"])
 
     def test_public_date_not_occurrence_date_controls_alignment(self):
         closes = [100.0] * 61 + [100.0 + i * 1.2 for i in range(1, 22)] + [126.0] * 70
@@ -68,6 +72,29 @@ class EventTimingTests(unittest.TestCase):
         }], prices)
         if result["event_rows"]:
             self.assertEqual(result["event_rows"][0]["event_before_launch"], result["event_rows"][0]["launch_gap_trading_days"] > 0)
+
+    def test_no_launch_events_remain_in_denominator(self):
+        prices = bars_from_closes([100.0] * 150)
+        result = analyze_event_timing([
+            {"event_type": "POLICY", "public_date": "2024-01-10", "source_url": "https://x.test/a"},
+            {"event_type": "POLICY", "public_date": "2024-02-10", "source_url": "https://x.test/b"},
+        ], prices)
+        self.assertEqual(result["matched_event_count"], 2)
+        self.assertEqual(result["blocked_counts"]["no_nearby_launch"], 2)
+        summary = summarize_event_timing([result])
+        self.assertEqual(summary["POLICY"]["n"], 2)
+        self.assertEqual(summary["POLICY"]["n_events_without_nearby_launch"], 2)
+        self.assertEqual(summary["POLICY"]["pct_disclosure_before_next_launch_among_all_valid_events"], 0.0)
+
+    def test_mixed_adjusted_and_raw_highs_fall_back_to_consistent_raw_basis(self):
+        prices = bars_from_closes([100.0] * 150)
+        prices[80]["adj_high"] = None
+        # A partial adjusted series must not mix adjusted closes with raw highs.
+        from mainwave.event_timing import _consistent_price_series
+        _ordered, closes, highs, basis = _consistent_price_series(prices)
+        self.assertEqual(basis, "RAW")
+        self.assertEqual(closes[0], 100.0)
+        self.assertAlmostEqual(highs[0], 100.1)
 
     def test_summary_uses_subsequent_launch_not_nearest_launch(self):
         summary = summarize_event_timing([{"event_rows": [{

@@ -20,6 +20,27 @@ def _pct(a: Optional[float], b: Optional[float]) -> Optional[float]:
     return round((b / a - 1.0) * 100.0, 4)
 
 
+def _consistent_price_series(bars: Sequence[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[float], List[float], str]:
+    """Use one OHLC basis for the whole series; never mix adjusted and raw prices."""
+    valid = [b for b in bars if _d(b.get("date"))]
+    adjusted = all(
+        b.get("adj_close") not in (None, "") and b.get("adj_high") not in (None, "")
+        and float(b.get("adj_close") or 0) > 0 and float(b.get("adj_high") or 0) > 0
+        for b in valid
+    ) if valid else False
+    raw = all(
+        b.get("close") not in (None, "") and b.get("high") not in (None, "")
+        and float(b.get("close") or 0) > 0 and float(b.get("high") or 0) > 0
+        for b in valid
+    ) if valid else False
+    basis = "ADJUSTED" if adjusted else ("RAW" if raw else "INCOMPLETE_OHLC")
+    if not (adjusted or raw):
+        return [], [], [], basis
+    ordered = sorted(valid, key=lambda x: str(x["date"])[:10])
+    close_key, high_key = ("adj_close", "adj_high") if adjusted else ("close", "high")
+    return ordered, [float(b[close_key]) for b in ordered], [float(b[high_key]) for b in ordered], basis
+
+
 def detect_price_launch_dates(
     bars: Sequence[Dict[str, Any]],
     *,
@@ -27,26 +48,20 @@ def detect_price_launch_dates(
     momentum_window: int = 20,
     min_momentum_pct: float = 15.0,
 ) -> List[Dict[str, Any]]:
-    """Causal launch label: 20-session momentum plus close above prior 60-session high."""
-    ordered = sorted(
-        (b for b in bars if _d(b.get("date")) and float(b.get("adj_close") or b.get("close") or 0) > 0),
-        key=lambda x: str(x["date"])[:10],
-    )
-    closes = [float(b.get("adj_close") or b.get("close")) for b in ordered]
-    highs = [float(b.get("adj_high") or b.get("high") or b.get("adj_close") or b.get("close")) for b in ordered]
+    """Causal launch label: momentum plus breakout, using a consistent OHLC basis."""
+    ordered, closes, highs, _basis = _consistent_price_series(bars)
     launches: List[Dict[str, Any]] = []
     min_i = max(lookback, momentum_window)
+    last_launch_idx: Optional[int] = None
     for i in range(min_i, len(ordered)):
         prior_close = closes[i - momentum_window]
         momentum = (closes[i] / prior_close - 1.0) * 100.0 if prior_close > 0 else 0.0
         prior_high = max(highs[i - lookback:i])
         if momentum >= min_momentum_pct and closes[i] > prior_high:
-            # Collapse consecutive qualifying sessions into one launch episode.
-            # Re-arm only after a full momentum window without a new episode.
-            if launches:
-                last_idx = next((j for j, b in enumerate(ordered) if str(b["date"])[:10] == launches[-1]["date"]), -10**9)
-                if i - last_idx < momentum_window:
-                    continue
+            # One episode is emitted; a new episode can arm only after a full
+            # momentum window without another qualifying launch session.
+            if last_launch_idx is not None and i - last_launch_idx < momentum_window:
+                continue
             launches.append({
                 "date": str(ordered[i]["date"])[:10],
                 "close": closes[i],
@@ -54,6 +69,7 @@ def detect_price_launch_dates(
                 "breakout_over_prior_60d_high": True,
                 "rule": f"ret{momentum_window}>={min_momentum_pct}% and close>prior{lookback}d_high",
             })
+            last_launch_idx = i
     return launches
 
 
@@ -103,13 +119,8 @@ def analyze_event_timing(
     max_launch_distance: int = 60,
 ) -> Dict[str, Any]:
     """Align public disclosures to causal price-launch labels; event date is NOT substituted for public date."""
-    ordered = sorted(
-        (b for b in bars if _d(b.get("date")) and float(b.get("adj_close") or b.get("close") or 0) > 0),
-        key=lambda x: str(x["date"])[:10],
-    )
+    ordered, closes, highs, price_basis = _consistent_price_series(bars)
     dates = [_d(b["date"]) for b in ordered]
-    closes = [float(b.get("adj_close") or b.get("close")) for b in ordered]
-    highs = [float(b.get("adj_high") or b.get("high") or b.get("adj_close") or b.get("close")) for b in ordered]
     launches = detect_price_launch_dates(ordered)
     rows: List[Dict[str, Any]] = []
     blocked = {"missing_public_date": 0, "missing_source_url": 0, "public_date_after_price_data": 0, "no_nearby_launch": 0}
@@ -127,7 +138,12 @@ def analyze_event_timing(
         gap_info = _nearest_launch_gap(public_d, dates, launches, max_launch_distance)
         if not gap_info:
             blocked["no_nearby_launch"] += 1
-            continue
+            gap_info = {
+                "launch_date": None, "launch_gap_trading_days": None,
+                "prior_launch_date": None, "prior_launch_gap_trading_days": None,
+                "next_launch_date": None, "next_launch_gap_trading_days": None,
+                "launch_rule": None,
+            }
         event_idx = next((i for i, d in enumerate(dates) if d >= public_d), -1)
         if event_idx < 0:
             blocked["public_date_after_price_data"] += 1
@@ -157,6 +173,7 @@ def analyze_event_timing(
             "evidence_grade": ev.get("evidence_grade") or ev.get("confidence_level"),
             **gap_info,
             "event_before_launch": gap_info.get("next_launch_gap_trading_days") is not None and gap_info.get("next_launch_gap_trading_days") > 0,
+            "event_match_status": "MATCHED_NEARBY_LAUNCH" if gap_info.get("launch_date") else "NO_NEARBY_LAUNCH",
             **pre_returns,
             "pre_event_move_share_of_60d_future_peak": share,
         })
@@ -170,6 +187,7 @@ def analyze_event_timing(
         "events_input": len(rows) + sum(blocked.values()),
         "matched_event_count": len(rows),
         "blocked_counts": blocked,
+        "price_basis": price_basis,
         "launch_count": len(launches),
         "launches": launches,
         "event_rows": rows,
@@ -198,8 +216,10 @@ def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         pct_before_next = round(sum(x > 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None
         out[kind] = {
             "n": len(rows),
-            "n_events_with_any_nearby_launch": len(rows),
+            "n_events_with_any_nearby_launch": sum(1 for r in rows if r.get("event_match_status") != "NO_NEARBY_LAUNCH"),
+            "n_events_without_nearby_launch": sum(1 for r in rows if r.get("event_match_status") == "NO_NEARBY_LAUNCH"),
             "n_with_subsequent_launch": len(next_gaps),
+            "pct_disclosure_before_next_launch_among_all_valid_events": round(sum(x > 0 for x in next_gaps) / len(rows) * 100, 2) if rows else None,
             "median_days_from_disclosure_to_next_launch": median_next,
             "pct_disclosure_before_next_launch": pct_before_next,
             # Backward-compatible aliases now explicitly use the subsequent launch.
