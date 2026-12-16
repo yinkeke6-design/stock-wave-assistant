@@ -67,7 +67,14 @@ def normalize_institutional_research_rows(rows: List[Dict[str, Any]], asof: date
             "provisional_activity_key": "|".join(activity_key_fields[1:]),
             "content": content or None,
             "source_id": REPORT_NAME,
-            "source_url": row.get("URL") or row.get("INFO_URL") or row.get("ANNOUNCEMENT_URL"),
+            "info_code": row.get("INFO_CODE"),
+            "source_url": (
+                row.get("URL") or row.get("INFO_URL") or row.get("ANNOUNCEMENT_URL")
+                or (
+                    f"https://static.cninfo.com.cn/finalpage/{notice.isoformat()}/{row.get('INFO_CODE')}.PDF"
+                    if row.get("INFO_CODE") else None
+                )
+            ),
         })
 
     accepted.sort(key=lambda x: (x["publish_date"], x["activity_date"] or ""), reverse=True)
@@ -110,8 +117,15 @@ def summarize_institutional_research_sessions(records: List[Dict[str, Any]], ses
         if len(sessions) < n:
             out[f"last_{n}_sessions"] = None
             continue
-        window = set(sessions[-n:])
-        selected = [r for r in records if r.get("activity_date") in window]
+        window_start = sessions[-n]
+        window_end = sessions[-1]
+        # Research visits can occur on weekends/holidays; the N-session window is
+        # the calendar interval bounded by its first and last actual exchange sessions.
+        selected = [
+            r for r in records
+            if r.get("activity_date")
+            and window_start <= r["activity_date"] <= window_end
+        ]
         out[f"last_{n}_sessions"] = {
             "distinct_activity_dates": len({r["activity_date"] for r in selected if r.get("activity_date")}),
             "distinct_institutions": len({r["institution_name"] for r in selected if r.get("institution_name")}),
@@ -204,6 +218,18 @@ def query_institutional_research(
         summary["status"] = "AVAILABLE"
     elif not pagination_complete:
         summary["status"] = "PARTIAL" if rows else "NOT_AVAILABLE"
+    # Do not expose apparently valid activity counts when the provider page set
+    # is truncated or the exchange calendar is incomplete.
+    if not pagination_complete:
+        summary["trading_session_windows"] = {
+            "status": "NOT_AVAILABLE",
+            "reason": "PROVIDER_PAGINATION_INCOMPLETE",
+        }
+    elif calendar.get("calendar_window_status") != "AVAILABLE":
+        summary["trading_session_windows"] = {
+            "status": "NOT_AVAILABLE",
+            "reason": "TRADING_CALENDAR_INCOMPLETE",
+        }
     summary.update({
         "provider": "Eastmoney Data Center RPT_ORG_SURVEY",
         "provider_role": "STRUCTURED_DISCOVERY_FEED_OFFICIAL_ANNOUNCEMENT_CROSSCHECK_REQUIRED",
