@@ -69,6 +69,19 @@ jobs:
           PYTHONPATH=. python3 scripts/test_mainwave_stage_machine.py -v
           PYTHONPATH=. python3 scripts/test_mainwave_baostock_supplement.py -v
 
+      - name: Verify pinned source artifacts against shared dataset manifest
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MARKET_RUN_ID: ${{ inputs.market_run_id || '48123450347' }}
+          INDUSTRY_RUN_ID: ${{ inputs.industry_run_id || '48382524277' }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/verify_shared_dataset_manifest.py
+          python3 scripts/verify_shared_dataset_manifest.py \
+            --manifest data/research/shared-dataset-manifest.json \
+            --market-run-id "$MARKET_RUN_ID" \
+            --industry-run-id "$INDUSTRY_RUN_ID"
+
       - name: Download baostock-full-dataset artifact
         uses: actions/download-artifact@v4
         with:
