@@ -150,6 +150,10 @@ jobs:
           git add data/research/mainwave-linkage-latest.json
           if ! git diff --cached --quiet; then
             git commit -m "Publish latest main-wave linkage snapshot [skip ci]"
+            # Keep generated output/ reports out of the snapshot commit while
+            # allowing git rebase to run with a clean worktree. Restore them
+            # afterward so the artifact-upload step can publish the reports.
+            git stash push --include-untracked -m "mainwave-ci-generated-reports"
             # The branch may advance while the full-chain job is running.
             # Rebase the generated snapshot commit onto the latest remote head;
             # never force-push or overwrite another research commit.
@@ -165,6 +169,7 @@ jobs:
               fi
               sleep "$attempt"
             done
+            git stash pop
           fi
 
       - name: Upload verified real-data linkage artifacts
