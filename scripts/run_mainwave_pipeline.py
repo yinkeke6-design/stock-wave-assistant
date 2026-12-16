@@ -288,6 +288,7 @@ def run_single_case(
         financials=financials,
         institutional_flow=inst_flow,
         technical=tech,
+        industry_chain=chain,
     )
 
     # Six-stage state machine is an explicit, separate layer from the legacy
