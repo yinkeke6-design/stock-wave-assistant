@@ -48,6 +48,7 @@ def filter_pit_financial_rows(
     missing_notice_blocked = 0
     missing_report_blocked = 0
     post_asof_update_blocked = 0
+    quarantined_rows = []
 
     for r in rows:
         rd = parse_date(r.get("REPORT_DATE") or r.get("statDate"))
@@ -67,8 +68,32 @@ def filter_pit_financial_rows(
         upd = parse_date(r.get("UPDATE_DATE"))
         if upd and upd > asof:
             post_asof_update_blocked += 1
+            quarantined_rows.append((rd, nd, r, upd))
             continue
         pit_rows.append((rd or nd, nd, r))
+
+    if quarantined_rows:
+        quarantined_rows.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        q_rd, q_nd, q_row, q_update = quarantined_rows[0]
+        lag = (q_update - q_nd).days if q_update and q_nd else None
+        note = (
+            f"NOTICE_DATE ({q_nd.isoformat()}) <= asof ({asof.isoformat()}), "
+            f"but Eastmoney UPDATE_DATE is {q_update.isoformat()} (+{lag}d). "
+            "The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+        )
+        return {
+            "status": "PIT_UNVERIFIED", "reason": "post_asof_vendor_update_quarantined",
+            "report_date": q_rd.isoformat(), "notice_date": q_nd.isoformat(),
+            "update_date": q_update.isoformat(),
+            "datatype": q_row.get("DATATYPE") or q_row.get("REPORT_TYPE"),
+            "restatement_after_asof_warning": True, "lag_notice_to_update_days": lag,
+            "restatement_risk_note": note, "rows_scanned": len(rows),
+            "rows_pit_available": len(pit_rows), "future_notice_blocked": future_notice_blocked,
+            "future_report_blocked": future_report_blocked, "missing_notice_blocked": missing_notice_blocked,
+            "missing_report_blocked": missing_report_blocked,
+            "post_asof_update_blocked": post_asof_update_blocked, "row": {}, "_pit_rows": [],
+            "source_url": source_url,
+        }
 
     if not pit_rows:
         return {
@@ -172,7 +197,7 @@ def strict_pit_baostock_metrics(supplement: Dict[str, Any]) -> Dict[str, Any]:
 
 def summarize_pit_audit(tables: Dict[str, Dict[str, Any]], asof: date) -> Dict[str, Any]:
     """Aggregate row-level PIT rejections, including unavailable/quarantined tables."""
-    fields = ("future_notice_blocked", "future_report_blocked", "missing_notice_blocked", "missing_report_blocked")
+    fields = ("future_notice_blocked", "future_report_blocked", "missing_notice_blocked", "missing_report_blocked", "post_asof_update_blocked")
     totals = {f"total_{field}": sum(int(v.get(field, 0) or 0) for v in tables.values()) for field in fields}
     return {
         "all_notice_dates_le_asof": all(
