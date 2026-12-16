@@ -42,6 +42,7 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         got = generate_main_wave_signal(**base_inputs())
         self.assertEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertTrue(all(got["confirmation_gates"].values()))
+        self.assertIs(got["pit_only_verified"], True)
 
     def test_missing_institutional_pit_evidence_blocks_confirmation(self):
         args = base_inputs()
@@ -53,6 +54,7 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         got = generate_main_wave_signal(**args)
         self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertFalse(got["confirmation_gates"]["institutional_pit_evidence_available"])
+        self.assertIs(got["pit_only_verified"], False)
 
     def test_missing_policy_blocks_confirmation(self):
         args = base_inputs()
@@ -60,6 +62,7 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         got = generate_main_wave_signal(**args)
         self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertFalse(got["confirmation_gates"]["policy_pit_available"])
+        self.assertIs(got["pit_only_verified"], False)
 
     def test_missing_historical_industry_blocks_confirmation(self):
         args = base_inputs()
