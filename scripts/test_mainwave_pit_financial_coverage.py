@@ -119,8 +119,8 @@ class FinancialDimensionCoverageTests(unittest.TestCase):
 
     def test_balance_sheet_pair_uses_consolidated_columns_when_parent_columns_are_present(self):
         values = ["100", "80", "70", "60"]
-        combined = [{"label": "存货", "unit_hint": "元", "numeric_tokens_after_label": values, "has_parent_company_columns": True}]
-        standalone = [{"label": "存货", "unit_hint": "元", "numeric_tokens_after_label": values, "has_parent_company_columns": False}]
+        combined = [{"label": "存货", "unit_hint": "元", "context_score": 5, "numeric_tokens_after_label": values, "has_parent_company_columns": True}]
+        standalone = [{"label": "存货", "unit_hint": "元", "context_score": 5, "numeric_tokens_after_label": values, "has_parent_company_columns": False}]
         self.assertEqual(_filing_balance_pair(combined, ("存货",)), [100.0, 70.0])
         self.assertEqual(_filing_balance_pair(standalone, ("存货",)), [100.0, 80.0])
 
