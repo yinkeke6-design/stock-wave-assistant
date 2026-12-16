@@ -93,18 +93,19 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
     contexts: List[Dict[str, Any]] = []
     for label in labels:
         best = None
-        for match in re.finditer(re.escape(label), cleaned):
+        # Allow OCR/PDF text extraction to insert whitespace inside Chinese labels,
+        # while preventing suffix matches (e.g. "负债合计" inside "流动负债合计").
+        label_pattern = r"(?<![\\u4e00-\\u9fff])" + r"\\s*".join(re.escape(ch) for ch in label) + r"(?![\\u4e00-\\u9fff])"
+        for match in re.finditer(label_pattern, cleaned):
             idx = match.start()
             prefix = cleaned[max(0, idx - 2200):idx]
-            snippet = cleaned[max(0, idx - 180):min(len(cleaned), idx + 380)]
-            tail = cleaned[idx + len(label):min(len(cleaned), idx + len(label) + 260)]
+            snippet = cleaned[max(0, idx - 180):min(len(cleaned), match.end() + 380)]
+            tail = cleaned[match.end():min(len(cleaned), match.end() + 260)]
             numbers = number_re.findall(tail)
-            unit_matches = list(unit_re.finditer(prefix))
-            unit_hint = unit_matches[-1].group(1) if unit_matches else None
-            if not unit_hint:
-                local_units = list(unit_re.finditer(snippet))
-                unit_hint = local_units[-1].group(1) if local_units else None
             section_hits = [(prefix.rfind(h), h) for h in headings if h in prefix]
+            latest_section_pos = max((pos for pos, _ in section_hits), default=-1)
+            unit_matches = [m for m in unit_re.finditer(prefix) if m.start() >= latest_section_pos]
+            unit_hint = unit_matches[-1].group(1) if unit_matches else None
             section_hint = max(section_hits, default=(-1, None))[1]
             score = 0
             if any(x in snippet for x in ("本报告期", "本期数", "本期金额", "本报告期末")):
@@ -141,10 +142,10 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
                 "section_hint": section_hint,
                 "context_score": score,
                 "numeric_tokens_after_label": numbers[:12],
-                "has_parent_company_columns": (
-                    "合并资产负债表" in cleaned[max(0, idx - 900):min(len(cleaned), idx + 300)]
-                    and "母公司资产负债表" in cleaned[max(0, idx - 900):min(len(cleaned), idx + 300)]
-                ),
+                "has_parent_company_columns": bool(re.search(
+                    r"合并\\s*母公司\\s*合并\\s*母公司",
+                    cleaned[max(0, idx - 1800):idx],
+                )),
             }
             if best is None or score > best["context_score"]:
                 best = candidate

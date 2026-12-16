@@ -33,6 +33,26 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertIn("1,234万元", contexts["归属于上市公司股东的净利润"])
         self.assertIn("456万元", contexts["经营活动产生的现金流量净额"])
 
+    def test_financial_contexts_respect_exact_labels_units_and_consolidated_columns(self):
+        text = (
+            "营业收入约11,734百万元人民币。"
+            "合并资产负债表 单位：千元 项目 期末余额 年初余额 合并 母公司 合并 母公司 "
+            "存货 7,212,189 436,054 6,595,797 424,586 "
+            "流动负债合计 34,265,400 11,631,451 "
+            "负债合计 50,000,000 48,000,000 "
+            "归属于上市公司股东的净利 润 27,040 266,741 -89.86%"
+        )
+        contexts = _find_financial_metric_contexts(text)
+        by_label = {x["label"]: x for x in contexts}
+        self.assertIsNone(by_label["营业收入"]["unit_hint"])
+        self.assertEqual(by_label["归属于上市公司股东的净利润"]["numeric_tokens_after_label"][:2],
+                         ["27,040", "266,741"])
+        self.assertTrue(by_label["存货"]["has_parent_company_columns"])
+        self.assertEqual(by_label["存货"]["numeric_tokens_after_label"][:4],
+                         ["7,212,189", "436,054", "6,595,797", "424,586"])
+        self.assertEqual(by_label["负债合计"]["numeric_tokens_after_label"][:2],
+                         ["50,000,000", "48,000,000"])
+
     def test_keyword_announcement_title_and_periodic_report_do_not_prove_direct_business(self):
         status, grade = _classify_beneficiary_evidence(
             has_structured_match=False,
