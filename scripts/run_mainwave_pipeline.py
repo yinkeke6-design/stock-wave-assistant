@@ -75,6 +75,7 @@ def _classify_case_honesty(
     beneficiary: Dict[str, Any],
     financials: Dict[str, Any],
     inst_flow: Dict[str, Any],
+    inst_research: Dict[str, Any],
     tech: Dict[str, Any],
     forward_sim: Dict[str, Any],
 ) -> Dict[str, Any]:
@@ -213,6 +214,18 @@ def _build_raw_lineage(
             "holdernum_notice_date": (inst_flow.get("shareholder_concentration_pit") or {}).get("notice_date"),
             "lhb_events_le_asof": (inst_flow.get("dragon_tiger_list_pit") or {}).get("total_events_le_asof"),
         },
+        "institutional_research_sources": {
+            "provider": inst_research.get("provider"),
+            "provider_role": inst_research.get("provider_role"),
+            "status": inst_research.get("status"),
+            "raw_rows_scanned": inst_research.get("raw_rows_scanned"),
+            "pit_rows_accepted": inst_research.get("pit_rows_accepted"),
+            "latest_publish_date": inst_research.get("latest_publish_date"),
+            "pagination_complete": inst_research.get("pagination_complete"),
+            "activity_grouping_confidence": inst_research.get("activity_grouping_confidence"),
+            "official_cninfo_crosscheck": "NOT_YET_PERFORMED",
+            "source_url": inst_research.get("source_url"),
+        },
         "market_ohlcv_source": {
             "daily_gz": str(baostock_dir / "daily_all.csv.gz"),
             "cached_stock_csv": str(cache_dir / "stocks" / f"{code}.csv"),
@@ -330,6 +343,7 @@ def run_single_case(
         beneficiary=beneficiary,
         financials=financials,
         inst_flow=inst_flow,
+        inst_research=inst_research,
         tech=tech,
         forward_sim=forward_sim,
     )
