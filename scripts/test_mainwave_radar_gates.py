@@ -123,6 +123,31 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertNotEqual(got_without_top10["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertFalse(got_without_top10["confirmation_gates"]["institutional_pit_evidence_available"])
 
+    def test_verified_trading_session_lhb_windows_are_reported_only_with_complete_pagination(self):
+        args = base_inputs()
+        args["institutional_flow"]["dragon_tiger_list_pit"] = {
+            "status": "AVAILABLE",
+            "pagination_complete_for_180_calendar_day_window": True,
+            "pagination_complete_for_180_trading_session_window": True,
+            "lookback_window_type": "CALENDAR_DAYS",
+            "events_last_180_calendar_days": 4,
+            "trading_calendar_audit": {"status": "AVAILABLE", "coverage_complete": True},
+            "trading_session_windows": {
+                "status": "AVAILABLE",
+                "events_last_120_trading_sessions": 3,
+                "events_last_180_trading_sessions": 5,
+            },
+        }
+        got = generate_main_wave_signal(**args)
+        reasons = " ".join(got["reasons"])
+        self.assertIn("最近120个交易日内龙虎榜原始事件记录=3条", reasons)
+        self.assertIn("最近180个交易日内龙虎榜原始事件记录=5条", reasons)
+        args["institutional_flow"]["dragon_tiger_list_pit"]["pagination_complete_for_180_trading_session_window"] = False
+        got_partial = generate_main_wave_signal(**args)
+        reasons_partial = " ".join(got_partial["reasons"])
+        self.assertNotIn("最近120个交易日内龙虎榜原始事件记录", reasons_partial)
+        self.assertNotIn("最近180个交易日内龙虎榜原始事件记录", reasons_partial)
+
     def test_incomplete_or_wrong_window_lhb_is_not_used_as_radar_evidence(self):
         for lhb in (
             {
