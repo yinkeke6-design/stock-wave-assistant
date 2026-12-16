@@ -1,0 +1,49 @@
+{
+  "schema_version": "shared-a-share-dataset-manifest-v1",
+  "status": "PINNED_SOURCE_ARTIFACTS",
+  "description": "Canonical source references for the existing BaoStock historical market and PIT industry datasets. These are already-produced GitHub Actions artifacts; consumers download the same immutable artifacts into fresh runners and must not re-fetch BaoStock history unless this manifest is intentionally superseded.",
+  "market": {
+    "source_workflow_run_id": "48123450347",
+    "artifact_id": "16282360967",
+    "artifact_name": "baostock-full-dataset",
+    "created_at_utc": "2026-12-09T12:10:45Z",
+    "size_bytes": 594124777,
+    "archive_sha256": "617862abfdaf26107e091d17c4c1175ac19b80101d59aa3ce4a16723cf6496d2",
+    "expected_files": [
+      "daily_all.csv.gz",
+      "adjust_factors_all.csv.gz",
+      "securities.csv",
+      "manifest.json"
+    ],
+    "known_scope": {
+      "securities_master_count": 5568,
+      "daily_complete_through": "2026-12-08",
+      "daily_partial_date": "2026-12-09",
+      "daily_partial_security_count": 262,
+      "historical_start": "1990-12-19",
+      "bse_delisted_coverage": "partial"
+    }
+  },
+  "industry": {
+    "source_workflow_run_id": "48382524277",
+    "artifact_id": "16330266967",
+    "artifact_name": "baostock-industry-history",
+    "created_at_utc": "2026-12-09T20:08:35Z",
+    "size_bytes": 10039251,
+    "archive_sha256": "cb9877af28aae456843e56fd10e76b144ed316e949c5e4ff8007a27cd4c363f1",
+    "known_scope": {
+      "snapshots": 241,
+      "rows": 820309,
+      "date_range": [
+        "2006-12-29",
+        "2026-12-10"
+      ],
+      "shards": 4
+    }
+  },
+  "policy": {
+    "do_not_replace_without_new_source_audit": true,
+    "do_not_claim_full_market_coverage_from_130_stock_market_index_prime": true,
+    "note": "The 130-stock market-index prime is a selected cache sample for breadth calculation, not a full-market historical scan."
+  }
+}
