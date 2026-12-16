@@ -27,6 +27,17 @@ def _number(value: Any) -> Optional[float]:
         return None
 
 
+def count_explicit_trade_signals(cases: list[dict]) -> int:
+    """Count only non-empty, non-NONE trade signals in case modules."""
+    count = 0
+    for case in cases:
+        state = (case.get("modules") or {}).get("six_stage_state_machine") or {}
+        signal = state.get("trade_signal")
+        if isinstance(signal, str) and signal.strip() and signal.strip().upper() != "NONE":
+            count += 1
+    return count
+
+
 def evaluate_stage(
     *,
     technical: Dict[str, Any],
