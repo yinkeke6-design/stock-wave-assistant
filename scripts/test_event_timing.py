@@ -1,7 +1,7 @@
 from __future__ import annotations
 import unittest
 from datetime import date, timedelta
-from mainwave.event_timing import analyze_event_timing, detect_price_launch_dates, summarize_event_timing
+from mainwave.event_timing import analyze_event_timing, detect_price_launch_dates, summarize_event_timing, summarize_placebo_controls
 
 
 def bars_from_closes(closes):

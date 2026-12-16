@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from mainwave.data_standard import DEFAULT_BAOSTOCK_DIR
-from mainwave.event_timing import analyze_event_timing, summarize_event_timing
+from mainwave.event_timing import analyze_event_timing, summarize_event_timing, summarize_placebo_controls
 from mainwave.market_engine import load_stock_bars
 
 
@@ -55,12 +55,13 @@ def main():
     ap.add_argument("--output", default=str(ROOT / "data/research/EVENT-TIMING-PHASE2-PILOT.json"))
     args = ap.parse_args()
     report = json.loads(Path(args.stage2_report).read_text(encoding="utf-8"))
-    case_reports, all_events = [], []
+    case_reports, all_events, bars_by_code = [], [], {}
     for case in report.get("cases", []):
         code = case.get("code")
         events = extract_events(case)
         all_events.extend(events)
         bars = load_stock_bars(code, baostock_dir=Path(args.baostock_dir))
+        bars_by_code[code] = bars
         result = analyze_event_timing(events, bars)
         result.update({"code": code, "company_name": case.get("company_name"), "case_event_date": case.get("event_date")})
         case_reports.append(result)
@@ -71,6 +72,7 @@ def main():
         "case_count": len(case_reports),
         "event_input_count": len(all_events),
         "summary_by_event_type": summarize_event_timing(case_reports),
+        "placebo_control": summarize_placebo_controls(case_reports, bars_by_code),
         "cases": case_reports,
         "limitations": [
             "Only the fixed Stage 2 historical cases are analyzed; not a full-market event database.",

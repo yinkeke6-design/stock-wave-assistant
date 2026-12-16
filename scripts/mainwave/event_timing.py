@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from bisect import bisect_left, bisect_right
+import random
 from datetime import date
 from statistics import median
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
@@ -76,41 +78,43 @@ def detect_price_launch_dates(
 def _nearest_launch_gap(
     event_date: date, dates: Sequence[date], launches: Sequence[Dict[str, Any]], max_distance: int = 60
 ) -> Optional[Dict[str, Any]]:
-    """Return prior and subsequent launch episodes separately; never hide a prior launch."""
+    """Return prior and subsequent launch episodes separately using indexed sessions."""
     if not dates or not launches:
         return None
-    event_idx = next((i for i, d in enumerate(dates) if d >= event_date), -1)
-    if event_idx < 0:
+    event_idx = bisect_left(dates, event_date)
+    if event_idx >= len(dates):
         return None
-    prior, following = [], []
-    for launch in launches:
-        ld = _d(launch.get("date"))
-        if not ld:
-            continue
-        li = next((i for i, d in enumerate(dates) if d == ld), None)
-        if li is None:
-            continue
-        gap = li - event_idx
-        if gap < 0 and abs(gap) <= max_distance:
-            prior.append((abs(gap), gap, launch))
-        elif gap >= 0 and gap <= max_distance:
-            following.append((gap, gap, launch))
-    p = min(prior, key=lambda x: x[0]) if prior else None
-    f = min(following, key=lambda x: x[0]) if following else None
-    if not p and not f:
+    date_to_idx = {d: i for i, d in enumerate(dates)}
+    indexed = sorted(
+        (date_to_idx[ld], launch) for launch in launches
+        if (ld := _d(launch.get("date"))) in date_to_idx
+    )
+    launch_indices = [x[0] for x in indexed]
+    pos = bisect_left(launch_indices, event_idx)
+    prior = indexed[pos - 1] if pos > 0 else None
+    following = indexed[pos] if pos < len(indexed) else None
+    if prior and event_idx - prior[0] > max_distance:
+        prior = None
+    if following and following[0] - event_idx > max_distance:
+        following = None
+    if not prior and not following:
         return None
-    # Keep legacy nearest fields for compatibility, but expose both directions explicitly.
-    candidates = [x for x in (p, f) if x]
-    _, gap, launch = min(candidates, key=lambda x: x[0])
+    candidates = []
+    if prior:
+        candidates.append((event_idx - prior[0], prior[0] - event_idx, prior[1]))
+    if following:
+        candidates.append((following[0] - event_idx, following[0] - event_idx, following[1]))
+    _, gap, nearest = min(candidates, key=lambda x: x[0])
     return {
-        "launch_date": launch["date"],
+        "launch_date": nearest["date"],
         "launch_gap_trading_days": gap,
-        "prior_launch_date": p[2]["date"] if p else None,
-        "prior_launch_gap_trading_days": p[1] if p else None,
-        "next_launch_date": f[2]["date"] if f else None,
-        "next_launch_gap_trading_days": f[1] if f else None,
-        "launch_rule": launch.get("rule"),
+        "prior_launch_date": prior[1]["date"] if prior else None,
+        "prior_launch_gap_trading_days": prior[0] - event_idx if prior else None,
+        "next_launch_date": following[1]["date"] if following else None,
+        "next_launch_gap_trading_days": following[0] - event_idx if following else None,
+        "launch_rule": nearest.get("rule"),
     }
+
 
 def analyze_event_timing(
     events: Iterable[Dict[str, Any]],
@@ -192,6 +196,115 @@ def analyze_event_timing(
         "launch_count": len(launches),
         "launches": launches,
         "event_rows": rows,
+    }
+
+
+def summarize_placebo_controls(
+    reports: Sequence[Dict[str, Any]],
+    bars_by_code: Dict[str, Sequence[Dict[str, Any]]],
+    *,
+    permutations: int = 1000,
+    seed: int = 20261216,
+    horizon: int = 60,
+    local_window: int = 252,
+    event_exclusion: int = 5,
+) -> Dict[str, Any]:
+    """Compare real disclosures with seeded random dates near each ticker's event period.
+
+    Placebo dates are sampled per ticker within +/- local_window sessions of each
+    disclosure, excluding +/- event_exclusion sessions around any real disclosure.
+    Only dates with a complete forward horizon are eligible. This is a pilot
+    diagnostic, not a causal identification strategy.
+    """
+    rng = random.Random(seed)
+    grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for report in reports:
+        code = str(report.get("code") or "")
+        bars = bars_by_code.get(code) or []
+        ordered, _, _, basis = _consistent_price_series(bars)
+        dates = [_d(b["date"]) for b in ordered]
+        if not dates:
+            continue
+        launch_indices = [
+            i for i, b in enumerate(ordered)
+            if any(_d(x.get("date")) == dates[i] for x in report.get("launches", []))
+        ]
+        event_indices = []
+        for row in report.get("event_rows", []):
+            public_d = _d(row.get("public_date"))
+            if public_d:
+                idx = bisect_left(dates, public_d)
+                if idx < len(dates):
+                    event_indices.append((str(row.get("event_type") or "UNCLASSIFIED"), idx))
+        real_disclosure_indices = [idx for _, idx in event_indices]
+        for kind, idx in event_indices:
+            if idx < 60 or idx + horizon >= len(dates):
+                continue
+            lo = max(60, idx - local_window)
+            hi = min(len(dates) - horizon - 1, idx + local_window)
+            candidates = [
+                j for j in range(lo, hi + 1)
+                if all(abs(j - real_idx) > event_exclusion for real_idx in real_disclosure_indices)
+            ]
+            if not candidates:
+                continue
+            next_pos = bisect_right(launch_indices, idx)
+            has_next = next_pos < len(launch_indices) and launch_indices[next_pos] <= idx + horizon
+            grouped[kind].append({
+                "code": code, "event_idx": idx, "candidates": candidates,
+                "real_has_next": has_next,
+            })
+    result: Dict[str, Any] = {}
+    all_kinds = sorted(grouped)
+    for kind in all_kinds + ["ALL_EVENT_TYPES"]:
+        samples = [x for k in all_kinds for x in grouped[k]] if kind == "ALL_EVENT_TYPES" else grouped[kind]
+        if not samples:
+            result[kind] = {"n_real_events_with_complete_horizon": 0, "real_next_launch_rate_pct": None,
+                            "placebo_mean_rate_pct": None, "placebo_p95_rate_pct": None,
+                            "empirical_p_value_real_ge_placebo": None, "permutations": permutations}
+            continue
+        real_rate = sum(x["real_has_next"] for x in samples) / len(samples) * 100.0
+        placebo_rates = []
+        for _ in range(permutations):
+            hits = 0
+            for sample in samples:
+                candidate = rng.choice(sample["candidates"])
+                pos = bisect_right(
+                    [i for x in bars_by_code[sample["code"]]
+                     for i, d in enumerate([_d(x.get("date"))]) if d is not None],
+                    candidate
+                ) if False else None
+                # Candidate indices are on the sorted, valid OHLC session series.
+                report = next(r for r in reports if str(r.get("code") or "") == sample["code"])
+                bars, _, _, _ = _consistent_price_series(bars_by_code[sample["code"]])
+                dates = [_d(b["date"]) for b in bars]
+                launches = sorted(
+                    dates.index(_d(x["date"])) for x in report.get("launches", [])
+                    if _d(x.get("date")) in dates
+                )
+                p = bisect_right(launches, candidate)
+                if p < len(launches) and launches[p] <= candidate + horizon:
+                    hits += 1
+            placebo_rates.append(hits / len(samples) * 100.0)
+        placebo_rates.sort()
+        p95 = placebo_rates[min(len(placebo_rates) - 1, int(0.95 * len(placebo_rates)))]
+        p_value = (1 + sum(x >= real_rate for x in placebo_rates)) / (len(placebo_rates) + 1)
+        result[kind] = {
+            "n_real_events_with_complete_horizon": len(samples),
+            "real_next_launch_rate_pct": round(real_rate, 2),
+            "placebo_mean_rate_pct": round(sum(placebo_rates) / len(placebo_rates), 2),
+            "placebo_p95_rate_pct": round(p95, 2),
+            "empirical_p_value_real_ge_placebo": round(p_value, 4),
+            "permutations": permutations,
+        }
+    return {
+        "method": "ticker-matched random trading dates within +/-252 sessions; exclude +/-5 sessions around real disclosures; require complete 60-session forward horizon",
+        "seed": seed,
+        "horizon_trading_days": horizon,
+        "local_window_trading_days": local_window,
+        "event_exclusion_trading_days": event_exclusion,
+        "results": result,
+        "caveat": "Exploratory placebo benchmark only; event dates are not randomized and this does not establish causality or trading profitability.",
     }
 
 
