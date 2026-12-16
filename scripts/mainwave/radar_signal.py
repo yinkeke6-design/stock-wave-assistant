@@ -11,6 +11,7 @@ def generate_main_wave_signal(
     beneficiary: Dict[str, Any],
     financials: Dict[str, Any],
     institutional_flow: Dict[str, Any],
+    institutional_research: Dict[str, Any] | None = None,
     technical: Dict[str, Any],
     industry_chain: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
@@ -97,6 +98,45 @@ def generate_main_wave_signal(
                     f"最近{session_count}个交易日内龙虎榜原始事件记录={int(event_count)}条"
                     "（按BaoStock交易日历计数；仅为事件数量，不代表净买入或机构资金流）"
                 )
+
+    # Institutional research is a non-gating supporting evidence layer.
+    # Only expose density when both provider pagination and the exchange calendar are complete.
+    research = institutional_research or {}
+    research_windows = research.get("trading_session_windows") or {}
+    research_calendar = research.get("trading_calendar_audit") or {}
+    research_available = (
+        research.get("status") == "AVAILABLE"
+        and research.get("pagination_complete") is True
+        and research_windows.get("status") == "AVAILABLE"
+        and research_calendar.get("coverage_complete") is True
+    )
+    research_evidence: Dict[str, Any] = {
+        "status": research.get("status", "NOT_AVAILABLE"),
+        "pagination_complete": research.get("pagination_complete"),
+        "trading_calendar_complete": research_calendar.get("coverage_complete") is True,
+        "used_as_confirmation_gate": False,
+        "windows": {},
+    }
+    if research_available:
+        for session_count in (20, 60, 120):
+            metrics = research_windows.get(f"last_{session_count}_sessions")
+            if metrics is None:
+                research_evidence["windows"][str(session_count)] = "INSUFFICIENT_HISTORY"
+                continue
+            research_evidence["windows"][str(session_count)] = metrics
+            activity_dates = int(metrics.get("distinct_activity_dates") or 0)
+            institutions = int(metrics.get("distinct_institutions") or 0)
+            reasons.append(
+                f"最近{session_count}个交易日机构调研："
+                f"{activity_dates}个调研日期、{institutions}家不同机构"
+                "（按调研活动日期统计；仅作辅助证据，不构成确认门槛）"
+            )
+    elif research.get("status") in ("PARTIAL", "NOT_AVAILABLE"):
+        research_evidence["diagnostic_reason"] = (
+            research_windows.get("reason")
+            or research.get("fetch_error")
+            or "PROVIDER_OR_CALENDAR_DATA_UNAVAILABLE"
+        )
 
     # Confirmation is an evidence-gated state, not a technical-pattern shortcut.
     policy_ok = policy.get("status") == "AVAILABLE"
@@ -188,6 +228,7 @@ def generate_main_wave_signal(
         "signal_reason": ("PIT受益证据达到A/B级且存在真实量价前兆" if tier in ("OBSERVATION_POOL", "PRE_LAUNCH_RADAR", "MAIN_WAVE_CONFIRMATION") else ("风险条件阻断" if tier == "RISK_WARNING" else "缺少A/B级受益证据或有效技术前兆")),
         "pit_only_verified": all(confirmation_gates.values()),
         "confirmation_gates": confirmation_gates,
+        "institutional_research_evidence": research_evidence,
         "reasons": reasons,
         "unmet_criteria": unmet,
         "risk_flags": risk_flags,
