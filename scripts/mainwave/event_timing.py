@@ -1,0 +1,179 @@
+"""Point-in-time event/price timing research. Descriptive research only; never a trade signal."""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date
+from statistics import median
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+
+def _d(value: Any) -> Optional[date]:
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _pct(a: Optional[float], b: Optional[float]) -> Optional[float]:
+    if a is None or b is None or a <= 0:
+        return None
+    return round((b / a - 1.0) * 100.0, 4)
+
+
+def detect_price_launch_dates(
+    bars: Sequence[Dict[str, Any]],
+    *,
+    lookback: int = 60,
+    momentum_window: int = 20,
+    min_momentum_pct: float = 15.0,
+) -> List[Dict[str, Any]]:
+    """Causal launch label: 20-session momentum plus close above prior 60-session high."""
+    ordered = sorted(
+        (b for b in bars if _d(b.get("date")) and float(b.get("adj_close") or b.get("close") or 0) > 0),
+        key=lambda x: str(x["date"])[:10],
+    )
+    closes = [float(b.get("adj_close") or b.get("close")) for b in ordered]
+    highs = [float(b.get("adj_high") or b.get("high") or b.get("adj_close") or b.get("close")) for b in ordered]
+    launches: List[Dict[str, Any]] = []
+    min_i = max(lookback, momentum_window)
+    for i in range(min_i, len(ordered)):
+        prior_close = closes[i - momentum_window]
+        momentum = (closes[i] / prior_close - 1.0) * 100.0 if prior_close > 0 else 0.0
+        prior_high = max(highs[i - lookback:i])
+        if momentum >= min_momentum_pct and closes[i] > prior_high:
+            launches.append({
+                "date": str(ordered[i]["date"])[:10],
+                "close": closes[i],
+                "momentum_20d_pct": round(momentum, 4),
+                "breakout_over_prior_60d_high": True,
+                "rule": f"ret{momentum_window}>={min_momentum_pct}% and close>prior{lookback}d_high",
+            })
+    return launches
+
+
+def _nearest_launch_gap(
+    event_date: date, dates: Sequence[date], launches: Sequence[Dict[str, Any]], max_distance: int = 60
+) -> Optional[Dict[str, Any]]:
+    if not dates or not launches:
+        return None
+    try:
+        event_idx = dates.index(event_date)
+    except ValueError:
+        # Event dates on non-trading days align to the first following session.
+        event_idx = next((i for i, d in enumerate(dates) if d >= event_date), -1)
+    if event_idx < 0:
+        return None
+    candidates = []
+    for launch in launches:
+        ld = _d(launch.get("date"))
+        if not ld:
+            continue
+        li = next((i for i, d in enumerate(dates) if d == ld), None)
+        if li is None:
+            continue
+        gap = li - event_idx
+        if abs(gap) <= max_distance:
+            candidates.append((abs(gap), gap, launch))
+    if not candidates:
+        return None
+    _, gap, launch = min(candidates, key=lambda x: (x[0], x[1]))
+    return {"launch_date": launch["date"], "launch_gap_trading_days": gap, "launch_rule": launch.get("rule")}
+
+
+def analyze_event_timing(
+    events: Iterable[Dict[str, Any]],
+    bars: Sequence[Dict[str, Any]],
+    *,
+    max_launch_distance: int = 60,
+) -> Dict[str, Any]:
+    """Align public disclosures to causal price-launch labels; event date is NOT substituted for public date."""
+    ordered = sorted(
+        (b for b in bars if _d(b.get("date")) and float(b.get("adj_close") or b.get("close") or 0) > 0),
+        key=lambda x: str(x["date"])[:10],
+    )
+    dates = [_d(b["date"]) for b in ordered]
+    closes = [float(b.get("adj_close") or b.get("close")) for b in ordered]
+    highs = [float(b.get("adj_high") or b.get("high") or b.get("adj_close") or b.get("close")) for b in ordered]
+    launches = detect_price_launch_dates(ordered)
+    rows: List[Dict[str, Any]] = []
+    blocked = {"missing_public_date": 0, "missing_source_url": 0, "public_date_after_price_data": 0, "no_nearby_launch": 0}
+    for ev in events:
+        public_d = _d(ev.get("public_date") or ev.get("published_date"))
+        if not public_d:
+            blocked["missing_public_date"] += 1
+            continue
+        if not ev.get("source_url") and not ev.get("url"):
+            blocked["missing_source_url"] += 1
+            continue
+        if not dates or public_d > dates[-1]:
+            blocked["public_date_after_price_data"] += 1
+            continue
+        gap_info = _nearest_launch_gap(public_d, dates, launches, max_launch_distance)
+        if not gap_info:
+            blocked["no_nearby_launch"] += 1
+            continue
+        event_idx = next((i for i, d in enumerate(dates) if d >= public_d), -1)
+        if event_idx < 0:
+            blocked["public_date_after_price_data"] += 1
+            continue
+        pre_returns = {}
+        for n in (5, 10, 20, 60):
+            pre_returns[f"pre_{n}d_return_pct"] = _pct(closes[event_idx - n], closes[event_idx]) if event_idx >= n else None
+        # Share of the 60-session baseline-to-future-peak move already realized by public disclosure.
+        share = None
+        if event_idx >= 60 and event_idx + 60 < len(ordered):
+            baseline = closes[event_idx - 60]
+            realized = closes[event_idx]
+            future_peak = max(highs[event_idx:event_idx + 61])
+            total_gain = _pct(baseline, future_peak)
+            pre_gain = _pct(baseline, realized)
+            if total_gain is not None and total_gain > 0 and pre_gain is not None:
+                share = round(pre_gain / total_gain, 4)
+        occurrence_d = _d(ev.get("occurred_date") or ev.get("event_occurred_date"))
+        rows.append({
+            "code": ev.get("code"),
+            "event_type": ev.get("event_type") or ev.get("source_type") or "UNCLASSIFIED",
+            "public_date": public_d.isoformat(),
+            "occurred_date": occurrence_d.isoformat() if occurrence_d else None,
+            "occurrence_to_public_calendar_days": (public_d - occurrence_d).days if occurrence_d else None,
+            "title": str(ev.get("title") or "")[:180],
+            "source_url": ev.get("source_url") or ev.get("url"),
+            "evidence_grade": ev.get("evidence_grade") or ev.get("confidence_level"),
+            **gap_info,
+            "event_before_launch": gap_info["launch_gap_trading_days"] > 0,
+            **pre_returns,
+            "pre_event_move_share_of_60d_future_peak": share,
+        })
+    return {
+        "schema_version": "event-timing-1.0",
+        "research_only": True,
+        "trade_signal": "NONE",
+        "launch_definition": "first causal session with 20-session return >=15% and close above prior 60-session high",
+        "alignment_rule": "public disclosure date; non-trading dates align to next session; positive gap means disclosure preceded launch",
+        "max_launch_distance_trading_days": max_launch_distance,
+        "events_input": sum(1 for _ in events) if not isinstance(events, Sequence) else len(events),
+        "matched_event_count": len(rows),
+        "blocked_counts": blocked,
+        "launch_count": len(launches),
+        "launches": launches,
+        "event_rows": rows,
+    }
+
+
+def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for report in reports:
+        for row in report.get("event_rows", []):
+            grouped[str(row.get("event_type") or "UNCLASSIFIED")].append(row)
+    out = {}
+    for kind, rows in sorted(grouped.items()):
+        gaps = [r["launch_gap_trading_days"] for r in rows if r.get("launch_gap_trading_days") is not None]
+        shares = [r["pre_event_move_share_of_60d_future_peak"] for r in rows if r.get("pre_event_move_share_of_60d_future_peak") is not None]
+        out[kind] = {
+            "n": len(rows),
+            "median_launch_gap_trading_days": median(gaps) if gaps else None,
+            "pct_disclosure_before_launch": round(sum(x > 0 for x in gaps) / len(gaps) * 100, 2) if gaps else None,
+            "median_pre_event_move_share": median(shares) if shares else None,
+            "pre_event_share_observations": len(shares),
+        }
+    return out
