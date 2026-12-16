@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .data_standard import code_to_digits, norm_code, parse_date, http_request_cached
+from .trading_calendar import load_trade_calendar_window
 
 
 REPORT_NAME = "RPT_ORG_SURVEY"
@@ -94,6 +95,25 @@ def normalize_institutional_research_rows(rows: List[Dict[str, Any]], asof: date
     }
 
 
+def summarize_institutional_research_sessions(records: List[Dict[str, Any]], sessions_before_asof: List[str]) -> Dict[str, Any]:
+    """Count unique research dates and institutions over verified exchange sessions."""
+    sessions = sorted({str(x)[:10] for x in sessions_before_asof})
+    if not sessions:
+        return {"status": "NOT_AVAILABLE", "reason": "NO_VERIFIED_TRADING_SESSIONS"}
+    out: Dict[str, Any] = {"status": "AVAILABLE", "window_type": "EXCHANGE_TRADING_SESSIONS"}
+    for n in (20, 60, 120):
+        if len(sessions) < n:
+            out[f"last_{n}_sessions"] = None
+            continue
+        window = set(sessions[-n:])
+        selected = [r for r in records if r.get("activity_date") in window]
+        out[f"last_{n}_sessions"] = {
+            "distinct_activity_dates": len({r["activity_date"] for r in selected if r.get("activity_date")}),
+            "distinct_institutions": len({r["institution_name"] for r in selected if r.get("institution_name")}),
+            "provider_rows": len(selected),
+        }
+    return out
+
 def query_institutional_research(
     code: str,
     asof_date: str,
@@ -156,6 +176,22 @@ def query_institutional_research(
             break
 
     summary = normalize_institutional_research_rows(rows, asof)
+    calendar = load_trade_calendar_window(asof.isoformat(), cache_dir=cache_dir)
+    if calendar.get("calendar_window_status") == "AVAILABLE":
+        summary["trading_session_windows"] = summarize_institutional_research_sessions(
+            summary.get("records") or [], calendar.get("sessions_before_asof") or []
+        )
+    else:
+        summary["trading_session_windows"] = {
+            "status": "NOT_AVAILABLE",
+            "reason": calendar.get("error") or calendar.get("calendar_window_status"),
+        }
+    summary["trading_calendar_audit"] = {
+        key: calendar.get(key) for key in (
+            "source", "status", "start_date", "end_date", "calendar_days_expected",
+            "calendar_days_received", "trading_session_count", "coverage_complete", "error"
+        )
+    }
     if not rows and pagination_complete:
         summary["status"] = "AVAILABLE"
     elif not pagination_complete:
