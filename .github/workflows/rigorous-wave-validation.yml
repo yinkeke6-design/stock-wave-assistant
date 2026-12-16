@@ -113,7 +113,7 @@ jobs:
             --securities /tmp/baostock-data/securities.csv \
             --industry-glob '/tmp/baostock-industry/**/*.csv.gz' \
             --cache-dir /tmp/baostock-parquet \
-            --strategy-ids VCP_STAGE2_BASE_V1,VCP_STAGE2_LEADER_TOP10,VCP_STAGE2_TIGHT_H25 \
+            --strategy-ids VCP_STAGE2_BASE_V1,VCP_STAGE2_LEADER_TOP10,VCP_STAGE2_TIGHT_H25,PIT_SECTOR_REGIME_VOL_RISK_V1,BTH_PIT_THRUST_V1,MFLOW_ACCUM_V1,IRSMOM_RANK_V1,GAP_RECLAIM_V1,GAP_ACCEPT_V1,LOWVOL_REBALANCE_V1 \
             --output data/research/EXP-VCP-001.json
 
       - name: Verify EXP-VCP-001 audit, experiment IDs, and gates
@@ -146,6 +146,13 @@ jobs:
               "VCP_STAGE2_BASE_V1": ("EXP-VCP-001", 0.08, 20),
               "VCP_STAGE2_LEADER_TOP10": ("EXP-VCP-001-LEADER", 0.08, 20),
               "VCP_STAGE2_TIGHT_H25": ("EXP-VCP-001-H25", 0.06, 25),
+              "PIT_SECTOR_REGIME_VOL_RISK_V1": ("EXP-PIT-SECTOR-RISK-001", 0.08, 20),
+              "BTH_PIT_THRUST_V1": ("EXP-BTH-001", 0.08, 30),
+              "MFLOW_ACCUM_V1": ("EXP-MFLOW-001", 0.10, 25),
+              "IRSMOM_RANK_V1": ("EXP-IRSMOM-001", 0.08, 30),
+              "GAP_RECLAIM_V1": ("EXP-GAP-REC-001", 0.07, 10),
+              "GAP_ACCEPT_V1": ("EXP-GAP-CONT-001", 0.07, 10),
+              "LOWVOL_REBALANCE_V1": ("EXP-LOWVOL-001", 0.08, 20),
           }
           assert set(r["strategies"]) == set(expected)
           for sid, (experiment_id, t3_max, hold) in expected.items():
