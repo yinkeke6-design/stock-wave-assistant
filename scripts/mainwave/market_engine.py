@@ -626,8 +626,6 @@ def simulate_forward_execution(
     entry_eff_price = entry_bar["adj_open"] * (1.0 + buy_cost)
 
     post_entry_bars = future_bars[entry_idx:]
-    tradable_post_indices = [i for i, b in enumerate(post_entry_bars) if b.get("tradestatus") == "1" and (b.get("adj_close") or 0) > 0]
-
     horizon_results: Dict[str, Any] = {}
     for h in horizons:
         # Target holding h trading days (T+1 enforced: minimum exit index >= 1 if available)
@@ -647,12 +645,16 @@ def simulate_forward_execution(
             exit_idx += 1
 
         if exit_idx >= len(post_entry_bars):
-            # Forced last available tradable bar if dataset truncated while locked
-            if not tradable_post_indices:
-                horizon_results[f"{h}d"] = {"status": "BLOCKED", "reason": "no_tradable_exit_bar"}
-                continue
-            exit_idx = tradable_post_indices[-1]
-            exit_note = "truncated_at_dataset_end"
+            # Never backdate a sale to an earlier bar when the target exit and
+            # every later observed bar are suspended or one-word limit-down.
+            # At the data boundary the position is unresolved, not realized.
+            horizon_results[f"{h}d"] = {
+                "status": "UNRESOLVED_NO_EXECUTABLE_EXIT",
+                "reason": "dataset_ends_before_a_tradable_exit_after_suspension_or_limit_down",
+                "deferred_exit_days": deferred,
+                "last_observed_date": post_entry_bars[-1]["date"] if post_entry_bars else None,
+            }
+            continue
         else:
             exit_note = "normal"
 
