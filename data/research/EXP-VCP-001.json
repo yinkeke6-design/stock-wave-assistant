@@ -2,9 +2,9 @@
   "schema_version": 5,
   "engine": "rigorous_mtm_portfolio_v5_audited",
   "run_provenance": {
-    "generated_at_utc": "2026-12-16T04:51:05.662969+00:00",
-    "code_revision": "9b606d472eea4f8abc118eadfc18397c12da531a",
-    "workflow_run_id": "49720896679",
+    "generated_at_utc": "2026-12-16T05:00:21.978285+00:00",
+    "code_revision": "66922c0a4647bf91256bc15a02776a77fcea50c5",
+    "workflow_run_id": "49722107459",
     "branch": "research/vcp-stage2-mainwave-v1",
     "daily_dataset_run_id": "48123450347",
     "industry_dataset_run_id": "48382524277"
@@ -204,7 +204,7 @@
   "strategies": {
     "VCP_STAGE2_BASE_V1": {
       "experiment_id": "EXP-VCP-001",
-      "workflow_run_id": "49720896679",
+      "workflow_run_id": "49722107459",
       "strategy_version": "VCP_STAGE2_BASE_V1",
       "parameters": {
         "name": "VCP_STAGE2_BASE_V1 · 经典米勒维尼VCP波动率收缩主升浪基准",
@@ -745,7 +745,7 @@
     },
     "VCP_STAGE2_LEADER_TOP10": {
       "experiment_id": "EXP-VCP-001-LEADER",
-      "workflow_run_id": "49720896679",
+      "workflow_run_id": "49722107459",
       "strategy_version": "VCP_STAGE2_LEADER_TOP10",
       "parameters": {
         "name": "VCP_STAGE2_LEADER_TOP10 · VCP波动率收缩+点时行业领先共振",
@@ -1287,7 +1287,7 @@
     },
     "VCP_STAGE2_TIGHT_H25": {
       "experiment_id": "EXP-VCP-001-H25",
-      "workflow_run_id": "49720896679",
+      "workflow_run_id": "49722107459",
       "strategy_version": "VCP_STAGE2_TIGHT_H25",
       "parameters": {
         "name": "VCP_STAGE2_TIGHT_H25 · 极致收缩与25日波段波长参数高原对照",
