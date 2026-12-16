@@ -22,7 +22,11 @@ def base_inputs():
         },
         "institutional_flow": {
             "status": "PARTIAL",
-            "top10_freeholders_pit": {"status": "AVAILABLE", "institutional_count": 3},
+            "top10_freeholders_pit": {
+                "status": "AVAILABLE",
+                "institutional_count": 3,
+                "institutional_hold_ratio_pct": 12.5,
+            },
             "shareholder_concentration_pit": {"status": "AVAILABLE", "holder_qoq_chg_pct": -7.0},
         },
         "technical": {
