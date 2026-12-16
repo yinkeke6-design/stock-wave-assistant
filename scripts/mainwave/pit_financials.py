@@ -108,6 +108,42 @@ def filter_pit_financial_rows(
     }
 
 
+
+FINANCIAL_DIMENSION_FIELDS = {
+    "profitability": ("parent_net_profit", "deduct_parent_net_profit", "roe_weighted_pct", "gross_margin_pct", "basic_eps"),
+    "growth": ("revenue_yoy_pct", "parent_net_profit_yoy_pct", "deduct_net_profit_yoy_pct", "single_quarter_rev_yoy_pct", "single_quarter_deduct_profit_yoy_pct"),
+    "operation": ("inventory_turnover", "ar_turnover", "total_asset_turnover"),
+    "balance_sheet": ("total_assets", "total_liabilities", "total_parent_equity", "debt_to_asset_pct", "current_ratio"),
+    "cash_flow": ("net_cash_operate", "ocf_to_revenue", "fcff_back", "end_cce"),
+}
+
+
+def assess_financial_dimension_coverage(metrics: Dict[str, Any], available_table_count: int, supplement_tables: int = 0) -> Dict[str, Any]:
+    """Report dimensions backed by at least one real, non-null PIT metric.
+
+    A successful HTTP/table response is not sufficient: empty metric groups must
+    not be advertised as available or allow the five-dimension gate to pass.
+    """
+    available_dimensions = []
+    for dimension, fields in FINANCIAL_DIMENSION_FIELDS.items():
+        values = metrics.get(dimension) or {}
+        if any(values.get(field) is not None for field in fields):
+            available_dimensions.append(dimension)
+    missing_dimensions = [d for d in FINANCIAL_DIMENSION_FIELDS if d not in available_dimensions]
+    complete = available_table_count == 4 and not missing_dimensions
+    if complete:
+        status = "AVAILABLE"
+    elif available_table_count or supplement_tables or available_dimensions:
+        status = "PARTIAL"
+    else:
+        status = "NOT_AVAILABLE"
+    return {
+        "status": status,
+        "available_dimensions": available_dimensions,
+        "missing_dimensions": missing_dimensions,
+        "five_dimensions_complete": complete,
+    }
+
 def query_pit_financials(
     code: str,
     asof_date: str,
@@ -229,11 +265,15 @@ def query_pit_financials(
         if v.get("status") == "AVAILABLE" and v.get("notice_date")
     )
 
+    coverage = assess_financial_dimension_coverage(metrics, len(available_tables), supplement_tables)
+
     return {
-        "status": "AVAILABLE" if len(available_tables) == 4 else ("PARTIAL" if (available_tables or supplement_tables) else "NOT_AVAILABLE"),
+        "status": coverage["status"],
         "code": normed,
         "asof_date": asof.isoformat(),
-        "available_dimensions": ["profitability", "growth", "operation", "balance_sheet", "cash_flow"],
+        "available_dimensions": coverage["available_dimensions"],
+        "missing_dimensions": coverage["missing_dimensions"],
+        "five_dimensions_complete": coverage["five_dimensions_complete"],
         "tables_meta": {
             k: {
                 "status": v.get("status"),
