@@ -13,9 +13,9 @@ from mainwave.institutional_research import normalize_institutional_research_row
 class InstitutionalResearchPITTests(unittest.TestCase):
     def test_future_or_missing_publication_date_is_never_backfilled(self):
         rows = [
-            {"RECEIVE_DATE": "2024-05-10", "NOTICE_DATE": "2024-05-13", "ORG_NAME": "基金甲"},
-            {"RECEIVE_DATE": "2024-05-08", "NOTICE_DATE": "2024-05-15", "ORG_NAME": "保险乙"},
-            {"RECEIVE_DATE": "2024-05-07", "ORG_NAME": "券商丙"},
+            {"RECE_DATE": "2024-05-10", "NOTICE_DATE": "2024-05-13", "ORG_NAME": "基金甲"},
+            {"RECE_DATE": "2024-05-08", "NOTICE_DATE": "2024-05-15", "ORG_NAME": "保险乙"},
+            {"RECE_DATE": "2024-05-07", "ORG_NAME": "券商丙"},
         ]
         got = normalize_institutional_research_rows(rows, date(2024, 5, 14))
         self.assertEqual(got["pit_rows_accepted"], 1)
@@ -26,7 +26,7 @@ class InstitutionalResearchPITTests(unittest.TestCase):
 
     def test_many_institutions_are_not_misreported_as_many_activity_dates(self):
         rows = [
-            {"RECEIVE_DATE": "2024-05-10", "NOTICE_DATE": "2024-05-13",
+            {"RECE_DATE": "2024-05-10", "NOTICE_DATE": "2024-05-13",
              "ORG_NAME": name, "CONTENT": "订单和产能情况"}
             for name in ("基金甲", "保险乙", "券商丙")
         ]
@@ -63,7 +63,7 @@ class InstitutionalResearchPITTests(unittest.TestCase):
         self.assertIsNone(got["last_60_sessions"])
 
     def test_incomplete_page_cap_never_reports_complete_counts(self):
-        rows = [{"NOTICE_DATE": "2024-05-13", "RECEIVE_DATE": "2024-05-10", "ORG_NAME": f"机构{i}"} for i in range(100)]
+        rows = [{"NOTICE_DATE": "2024-05-13", "RECE_DATE": "2024-05-10", "ORG_NAME": f"机构{i}"} for i in range(100)]
         body = json.dumps({"result": {"data": rows, "pages": 50}})
         calendar = {"calendar_window_status": "AVAILABLE", "sessions_before_asof": [f"2024-04-{d:02d}" for d in range(1, 31)]}
         with patch("mainwave.institutional_research.http_request_cached", return_value=(body, {"status": 200})), patch(
@@ -78,7 +78,7 @@ class InstitutionalResearchPITTests(unittest.TestCase):
 
     def test_incomplete_exchange_calendar_withholds_density(self):
         body = json.dumps({"result": {"data": [
-            {"NOTICE_DATE": "2024-05-13", "RECEIVE_DATE": "2024-05-10", "ORG_NAME": "基金甲"}
+            {"NOTICE_DATE": "2024-05-13", "RECE_DATE": "2024-05-10", "ORG_NAME": "基金甲"}
         ], "pages": 1}})
         calendar = {"calendar_window_status": "PARTIAL", "error": "missing_dates"}
         with patch("mainwave.institutional_research.http_request_cached", return_value=(body, {"status": 200})), patch(
