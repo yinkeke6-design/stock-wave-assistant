@@ -209,7 +209,7 @@ def _align_tables_to_common_report_date(tables: Dict[str, Dict[str, Any]]) -> tu
         value["row"] = selected["row"]
         value["report_date"] = selected["report_date"]
         value["notice_date"] = selected["notice_date"]
-        value["update_date"] = selected["update_date"]
+        value["update_date"] = selected.get("update_date")
         aligned_names.append(name)
     return aligned, {"status": "ALIGNED_COMMON_REPORT_PERIOD", "common_report_date": target,
                      "tables_aligned": sorted(aligned_names)}
