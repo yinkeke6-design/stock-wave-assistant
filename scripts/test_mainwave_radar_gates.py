@@ -168,6 +168,44 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
             got = generate_main_wave_signal(**args)
             self.assertFalse(any("龙虎榜原始事件记录" in reason for reason in got["reasons"]))
 
+
+    def test_institutional_research_is_visible_but_never_a_confirmation_gate(self):
+        args = base_inputs()
+        research = {
+            "status": "AVAILABLE",
+            "pagination_complete": True,
+            "trading_calendar_audit": {"coverage_complete": True},
+            "trading_session_windows": {
+                "status": "AVAILABLE",
+                "last_20_sessions": {"distinct_activity_dates": 3, "distinct_institutions": 12, "provider_rows": 18},
+                "last_60_sessions": {"distinct_activity_dates": 7, "distinct_institutions": 24, "provider_rows": 39},
+                "last_120_sessions": {"distinct_activity_dates": 11, "distinct_institutions": 31, "provider_rows": 52},
+            },
+        }
+        baseline = generate_main_wave_signal(**args)
+        got = generate_main_wave_signal(**args, institutional_research=research)
+        self.assertEqual(got["tier"], baseline["tier"])
+        self.assertEqual(got["confirmation_gates"], baseline["confirmation_gates"])
+        self.assertFalse(got["institutional_research_evidence"]["used_as_confirmation_gate"])
+        reasons = " ".join(got["reasons"])
+        self.assertIn("最近20个交易日机构调研：3个调研日期、12家不同机构", reasons)
+        self.assertIn("最近120个交易日机构调研：11个调研日期、31家不同机构", reasons)
+
+    def test_incomplete_institutional_research_is_not_exposed_as_density(self):
+        args = base_inputs()
+        research = {
+            "status": "PARTIAL",
+            "pagination_complete": False,
+            "trading_calendar_audit": {"coverage_complete": True},
+            "trading_session_windows": {"status": "NOT_AVAILABLE", "reason": "PROVIDER_PAGINATION_INCOMPLETE"},
+        }
+        baseline = generate_main_wave_signal(**args)
+        got = generate_main_wave_signal(**args, institutional_research=research)
+        self.assertEqual(got["tier"], baseline["tier"])
+        self.assertEqual(got["confirmation_gates"], baseline["confirmation_gates"])
+        self.assertNotIn("机构调研：", " ".join(got["reasons"]))
+        self.assertFalse(got["institutional_research_evidence"]["used_as_confirmation_gate"])
+
     def test_missing_policy_blocks_confirmation(self):
         args = base_inputs()
         args["policy"] = {"status": "NOT_AVAILABLE"}
