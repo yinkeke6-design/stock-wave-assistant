@@ -1,8 +1,8 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-16T15:49:05.867149+00:00",
-  "ci_run_id": "49833553168",
-  "commit": "2062bed5c18e2a3e072152ffaa9319cd216a215f",
+  "generated_at_utc": "2026-12-16T16:22:34.705203+00:00",
+  "ci_run_id": "49841145031",
+  "commit": "9703164eb7d3daf64997c082a5adf367d531e1d0",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
@@ -40,15 +40,15 @@
     "full_8layer_complete_cases": 0,
     "partial_or_gap_cases": 10,
     "case_status_breakdown": {
-      "PARTIAL_INSTITUTIONAL_GAP": 1,
-      "INCOMPLETE_CORE_GAP": 9
+      "PARTIAL_INSTITUTIONAL_GAP": 2,
+      "INCOMPLETE_CORE_GAP": 8
     },
     "partial_never_counted_complete": true
   },
   "six_stage_state_machine_summary": {
     "stage_counts": {
-      "BLOCKED_OR_UNCLASSIFIED": 5,
-      "WATCH": 4,
+      "BLOCKED_OR_UNCLASSIFIED": 6,
+      "WATCH": 3,
       "BASE": 1
     },
     "cases_with_explicit_trade_signal": 0,
@@ -227,10 +227,10 @@
       "company_name": "长电科技",
       "code": "sh.600584",
       "event_date": "2014-09-24",
-      "chain_status": "INCOMPLETE_CORE_GAP",
-      "stage": "WATCH",
-      "stage_status": "CLASSIFIED",
-      "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified."
+      "chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "stage": null,
+      "stage_status": "BASE_NOT_QUALIFIED",
+      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
     },
     {
       "company_name": "机器人",
