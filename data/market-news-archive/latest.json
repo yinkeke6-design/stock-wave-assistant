@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-16T07-17Z",
-  "captured_at_utc": "2026-12-16T07:17:03.259611+00:00",
+  "snapshot_id": "2026-12-16T22-29Z",
+  "captured_at_utc": "2026-12-16T22:29:55.625177+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -18,11 +18,10 @@
       "limit_down_count": 25
     },
     "movers": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：东方财富涨跌幅榜 HTTP 502；东方财富涨跌幅榜 HTTP 502\"}",
-      "advancers_count": 0,
-      "decliners_count": 0
+      "ok": true,
+      "count": 100,
+      "advancers_count": 50,
+      "decliners_count": 50
     },
     "boards_industry": {
       "ok": true,
@@ -53,24 +52,24 @@
     "themes": {
       "ok": true,
       "count": 8,
-      "requested_codes": 50
+      "requested_codes": 46
     },
     "announcements": {
       "ok": true,
-      "count": 23,
-      "requested_codes": 50,
+      "count": 28,
+      "requested_codes": 46,
       "sentiment_counts": {
-        "positive": 2,
-        "negative": 13,
+        "positive": 1,
+        "negative": 18,
         "mixed": 0,
-        "unclear": 8
+        "unclear": 9
       },
       "event_category_counts": {
-        "其他待核实": 6,
-        "监管诉讼": 3,
-        "债务流动性": 1,
+        "其他待核实": 11,
+        "债务流动性": 4,
+        "订单经营": 1,
         "并购股权": 11,
-        "股东资本运作": 2
+        "监管诉讼": 1
       }
     }
   }
