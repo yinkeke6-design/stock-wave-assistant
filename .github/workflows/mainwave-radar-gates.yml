@@ -7,6 +7,8 @@ on:
     paths:
       - "scripts/mainwave/radar_signal.py"
       - "scripts/test_mainwave_radar_gates.py"
+      - "scripts/mainwave/beneficiary_evidence.py"
+      - "scripts/test_mainwave_beneficiary_evidence.py"
       - ".github/workflows/mainwave-radar-gates.yml"
   workflow_dispatch:
 
@@ -28,3 +30,4 @@ jobs:
         run: |
           set -euo pipefail
           PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
+          PYTHONPATH=scripts python3 scripts/test_mainwave_beneficiary_evidence.py -v
