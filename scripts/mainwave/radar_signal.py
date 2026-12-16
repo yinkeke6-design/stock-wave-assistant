@@ -12,6 +12,7 @@ def generate_main_wave_signal(
     financials: Dict[str, Any],
     institutional_flow: Dict[str, Any],
     technical: Dict[str, Any],
+    industry_chain: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Generate 4-tier Main-Wave Radar strictly from PIT-verified inputs."""
     reasons: List[str] = []
@@ -68,6 +69,17 @@ def generate_main_wave_signal(
     # Confirmation is an evidence-gated state, not a technical-pattern shortcut.
     policy_ok = policy.get("status") == "AVAILABLE"
     industry_ok = pit_industry.get("status") == "AVAILABLE"
+    chain_status = (industry_chain or {}).get("status", "NOT_AVAILABLE")
+    chain_alignment = (industry_chain or {}).get("chain_alignment", "UNKNOWN_NO_POLICY_CONTEXT")
+    # A taxonomy keyword match is a useful direct path. Cross-sector or legacy
+    # classifications require authoritative issuer-level beneficiary evidence.
+    chain_alignment_ok = (
+        chain_status == "AVAILABLE"
+        and (
+            chain_alignment == "DIRECT_CSRC_INDUSTRY_MATCH"
+            or beneficiary_confirmation_grade
+        )
+    )
     financial_complete = financials.get("status") == "AVAILABLE"
     beneficiary_confirmation_grade = (
         beneficiary_ok
@@ -77,6 +89,8 @@ def generate_main_wave_signal(
         unmet.append("政策/事件原文未达到点时可用状态")
     if not industry_ok:
         unmet.append("历史行业快照未达到点时可用状态")
+    if not chain_alignment_ok:
+        unmet.append("政策-历史行业链路未验证；跨行业/旧分类必须有A级或B级公司受益证据")
     if not financial_complete:
         unmet.append("五维点时财务未全部可用")
     if beneficiary_ok and not beneficiary_confirmation_grade:
@@ -94,6 +108,7 @@ def generate_main_wave_signal(
     confirmation_gates = {
         "policy_pit_available": policy_ok,
         "industry_pit_available": industry_ok,
+        "policy_industry_chain_consistent": chain_alignment_ok,
         "beneficiary_authoritative": beneficiary_confirmation_grade,
         "financial_five_dimensions_available": financial_complete,
         "institutional_pit_evidence_available": institutional_pit_available,
@@ -129,5 +144,7 @@ def generate_main_wave_signal(
         "unmet_criteria": unmet,
         "risk_flags": risk_flags,
         "industry_snapshot_date": pit_industry.get("snapshot_date"),
+        "industry_chain_status": chain_status,
+        "industry_chain_alignment": chain_alignment,
         "financial_notice_date": m_prof.get("notice_date"),
     }
