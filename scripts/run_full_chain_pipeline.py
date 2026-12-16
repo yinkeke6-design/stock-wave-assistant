@@ -17,6 +17,7 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 from mainwave.data_standard import DATA_VERSION, DEFAULT_BAOSTOCK_DIR, DEFAULT_CACHE_DIR, DEFAULT_INDUSTRY_DIR, load_securities_master
 from mainwave.market_engine import build_market_index_and_extract
 from mainwave.pit_industry import query_pit_industry
+from mainwave.stage_machine import count_explicit_trade_signals
 from run_mainwave_pipeline import STAGE2_CASES, run_single_case
 import test_mainwave_pipeline
 
@@ -171,10 +172,7 @@ def generate_honest_acceptance_report(
         "linkage_honesty_summary": honesty_summary,
         "six_stage_state_machine_summary": {
             "stage_counts": stage_counts,
-            "cases_with_explicit_trade_signal": sum(
-                1 for c in stage2_report.get("cases", [])
-                if "trade_signal" in (c.get("modules", {}).get("six_stage_state_machine") or {})
-            ),
+            "cases_with_explicit_trade_signal": count_explicit_trade_signals(stage2_report.get("cases", [])),
             "auto_buy_or_sell_enabled": False,
             "coverage_note": "Only the 10 fixed Stage 2 historical cases are classified here; this is not a full-market scan or a validated trading strategy.",
         },
