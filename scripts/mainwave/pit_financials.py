@@ -63,6 +63,9 @@ def filter_pit_financial_rows(
         if rd and rd > asof:
             future_report_blocked += 1
             continue
+        upd = parse_date(r.get("UPDATE_DATE"))
+        if upd and upd > asof:
+            continue
         pit_rows.append((rd or nd, nd, r))
 
     if not pit_rows:
@@ -110,6 +113,12 @@ def filter_pit_financial_rows(
         "missing_notice_blocked": missing_notice_blocked,
         "missing_report_blocked": missing_report_blocked,
         "row": latest,
+        "_pit_rows": [
+            {"report_date": rd.isoformat(), "notice_date": nd.isoformat(),
+             "update_date": parse_date(row.get("UPDATE_DATE")).isoformat() if parse_date(row.get("UPDATE_DATE")) else None,
+             "row": row}
+            for rd, nd, row in pit_rows
+        ],
         "source_url": source_url,
     }
 
@@ -173,6 +182,35 @@ def summarize_pit_audit(tables: Dict[str, Dict[str, Any]], asof: date) -> Dict[s
     }
 
 
+def _align_tables_to_common_report_date(tables: Dict[str, Dict[str, Any]]) -> tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
+    """Align every available statement table to one shared PIT REPORT_DATE."""
+    aligned = {name: dict(value) for name, value in tables.items()}
+    usable = {name: value for name, value in aligned.items()
+              if value.get("status") == "AVAILABLE" and value.get("_pit_rows")}
+    if not usable:
+        return aligned, {"status": "NO_COMMON_REPORT_PERIOD", "common_report_date": None, "tables_aligned": []}
+    date_sets = [set(row["report_date"] for row in value["_pit_rows"]) for value in usable.values()]
+    common = set.intersection(*date_sets) if date_sets else set()
+    if not common:
+        for value in usable.values():
+            value["status"] = "PIT_UNVERIFIED"
+            value["reason"] = "No common REPORT_DATE across available statement tables; mixed-period metrics suppressed."
+            value["row"] = {}
+        return aligned, {"status": "NO_COMMON_REPORT_PERIOD", "common_report_date": None, "tables_aligned": []}
+    target = max(common)
+    aligned_names = []
+    for name, value in usable.items():
+        matches = [row for row in value["_pit_rows"] if row["report_date"] == target]
+        selected = max(matches, key=lambda row: row["notice_date"])
+        value["row"] = selected["row"]
+        value["report_date"] = selected["report_date"]
+        value["notice_date"] = selected["notice_date"]
+        value["update_date"] = selected["update_date"]
+        aligned_names.append(name)
+    return aligned, {"status": "ALIGNED_COMMON_REPORT_PERIOD", "common_report_date": target,
+                     "tables_aligned": sorted(aligned_names)}
+
+
 def query_pit_financials(
     code: str,
     asof_date: str,
@@ -192,6 +230,8 @@ def query_pit_financials(
     cf_res = _fetch_em_table_pit("RPT_F10_FINANCE_GCASHFLOW", secucode, asof, cache_dir=cache_dir)
 
     tables = {"main_indicators": main_res, "income": inc_res, "balance": bal_res, "cash_flow": cf_res}
+    tables, report_period_alignment = _align_tables_to_common_report_date(tables)
+    main_res, inc_res, bal_res, cf_res = tables["main_indicators"], tables["income"], tables["balance"], tables["cash_flow"]
     available_tables = [k for k, v in tables.items() if v.get("status") == "AVAILABLE"]
     # BaoStock pubDate/statDate are date filters only. They do not prove that
     # historical values are immutable or version-preserved; keep this supplement
@@ -218,6 +258,7 @@ def query_pit_financials(
                 for k, v in tables.items()
             },
             "pit_audit": summarize_pit_audit(tables, asof),
+            "report_period_alignment": report_period_alignment,
             "baostock_pit_supplement": baostock_supplement,
         }
 
@@ -337,6 +378,7 @@ def query_pit_financials(
             for k, v in tables.items()
         },
         "pit_audit": summarize_pit_audit(tables, asof),
+        "report_period_alignment": report_period_alignment,
         "restatement_warnings": restatement_warnings,
         "baostock_pit_supplement": baostock_supplement,
         "metrics": metrics,

@@ -54,24 +54,29 @@ def detect_price_launch_dates(
     ordered, closes, highs, _basis = _consistent_price_series(bars)
     launches: List[Dict[str, Any]] = []
     min_i = max(lookback, momentum_window)
-    last_launch_idx: Optional[int] = None
+    episode_active = False
+    inactive_streak = 0
     for i in range(min_i, len(ordered)):
         prior_close = closes[i - momentum_window]
         momentum = (closes[i] / prior_close - 1.0) * 100.0 if prior_close > 0 else 0.0
         prior_high = max(highs[i - lookback:i])
-        if momentum >= min_momentum_pct and closes[i] > prior_high:
-            # One episode is emitted; a new episode can arm only after a full
-            # momentum window without another qualifying launch session.
-            if last_launch_idx is not None and i - last_launch_idx < momentum_window:
-                continue
-            launches.append({
-                "date": str(ordered[i]["date"])[:10],
-                "close": closes[i],
-                "momentum_20d_pct": round(momentum, 4),
-                "breakout_over_prior_60d_high": True,
-                "rule": f"ret{momentum_window}>={min_momentum_pct}% and close>prior{lookback}d_high",
-            })
-            last_launch_idx = i
+        qualifies = momentum >= min_momentum_pct and closes[i] > prior_high
+        if qualifies:
+            if not episode_active:
+                launches.append({
+                    "date": str(ordered[i]["date"])[:10],
+                    "close": closes[i],
+                    "momentum_20d_pct": round(momentum, 4),
+                    "breakout_over_prior_60d_high": True,
+                    "rule": f"ret{momentum_window}>={min_momentum_pct}% and close>prior{lookback}d_high",
+                })
+            episode_active = True
+            inactive_streak = 0
+        elif episode_active:
+            inactive_streak += 1
+            if inactive_streak >= momentum_window:
+                episode_active = False
+                inactive_streak = 0
     return launches
 
 
@@ -127,7 +132,7 @@ def analyze_event_timing(
     dates = [_d(b["date"]) for b in ordered]
     launches = detect_price_launch_dates(ordered)
     rows: List[Dict[str, Any]] = []
-    blocked = {"missing_public_date": 0, "missing_source_url": 0, "public_date_after_price_data": 0, "no_nearby_launch": 0}
+    blocked = {"missing_public_date": 0, "missing_source_url": 0, "public_date_after_price_data": 0, "incomplete_forward_horizon": 0, "no_nearby_launch": 0}
     for ev in events:
         public_d = _d(ev.get("public_date") or ev.get("published_date"))
         if not public_d:
@@ -150,6 +155,9 @@ def analyze_event_timing(
         event_idx = next((i for i, d in enumerate(dates) if d >= public_d), -1)
         if event_idx < 0:
             blocked["public_date_after_price_data"] += 1
+            continue
+        if event_idx + max_launch_distance >= len(dates):
+            blocked["incomplete_forward_horizon"] += 1
             continue
         if gap_info.get("launch_date") is None:
             blocked["no_nearby_launch"] += 1
@@ -189,7 +197,7 @@ def analyze_event_timing(
         "launch_definition": "first causal session with 20-session return >=15% and close above prior 60-session high",
         "alignment_rule": "public disclosure date; non-trading dates align to next session; positive gap means disclosure preceded launch",
         "max_launch_distance_trading_days": max_launch_distance,
-        "events_input": len(rows) + sum(v for k, v in blocked.items() if k != "no_nearby_launch"),
+        "events_input": len(rows) + sum(v for v in blocked.values() if v),
         "eligible_event_count": len(rows),
         "matched_event_count": sum(1 for row in rows if row.get("event_match_status") != "NO_NEARBY_LAUNCH"),
         "blocked_counts": blocked,
@@ -264,39 +272,44 @@ def summarize_placebo_controls(
     kinds = sorted(grouped)
     for kind in kinds + ["ALL_EVENT_TYPES"]:
         samples = [x for k in kinds for x in grouped[k]] if kind == "ALL_EVENT_TYPES" else grouped[kind]
+        by_code: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for sample in samples:
+            by_code[sample["code"]].append(sample)
         if not samples:
-            result[kind] = {
-                "n_real_events_with_complete_horizon": 0,
-                "real_next_launch_rate_pct": None,
-                "placebo_mean_rate_pct": None,
-                "placebo_p95_rate_pct": None,
-                "empirical_p_value_real_ge_placebo": None,
-                "permutations": permutations,
-            }
+            result[kind] = {"n_real_events_with_complete_horizon": 0, "n_issuers": 0,
+                "event_weighted_real_next_launch_rate_pct": None, "real_next_launch_rate_pct": None,
+                "placebo_mean_rate_pct": None, "placebo_p95_rate_pct": None,
+                "empirical_p_value_real_ge_placebo": None, "permutations": permutations}
             continue
-        real_rate = sum(x["real_has_next"] for x in samples) / len(samples) * 100.0
+        issuer_real_rates = [sum(x["real_has_next"] for x in rows) / len(rows) * 100.0 for rows in by_code.values()]
+        real_rate = sum(issuer_real_rates) / len(issuer_real_rates)
+        event_weighted_rate = sum(x["real_has_next"] for x in samples) / len(samples) * 100.0
         placebo_rates = []
         for _ in range(permutations):
-            hits = 0
-            for sample in samples:
-                candidate = rng.choice(sample["candidates"])
-                p = bisect_right(sample["launch_indices"], candidate)
-                if p < len(sample["launch_indices"]) and sample["launch_indices"][p] <= candidate + horizon:
-                    hits += 1
-            placebo_rates.append(hits / len(samples) * 100.0)
+            issuer_rates = []
+            for issuer_samples in by_code.values():
+                hits = 0
+                for sample in issuer_samples:
+                    candidate = rng.choice(sample["candidates"])
+                    p = bisect_right(sample["launch_indices"], candidate)
+                    if p < len(sample["launch_indices"]) and sample["launch_indices"][p] <= candidate + horizon:
+                        hits += 1
+                issuer_rates.append(hits / len(issuer_samples) * 100.0)
+            placebo_rates.append(sum(issuer_rates) / len(issuer_rates))
         placebo_rates.sort()
         p95 = placebo_rates[min(len(placebo_rates) - 1, int(0.95 * len(placebo_rates)))]
         p_value = (1 + sum(x >= real_rate for x in placebo_rates)) / (len(placebo_rates) + 1)
         result[kind] = {
-            "n_real_events_with_complete_horizon": len(samples),
+            "n_real_events_with_complete_horizon": len(samples), "n_issuers": len(by_code),
+            "event_weighted_real_next_launch_rate_pct": round(event_weighted_rate, 2),
             "real_next_launch_rate_pct": round(real_rate, 2),
             "placebo_mean_rate_pct": round(sum(placebo_rates) / len(placebo_rates), 2),
             "placebo_p95_rate_pct": round(p95, 2),
-            "empirical_p_value_real_ge_placebo": round(p_value, 4),
-            "permutations": permutations,
+            "empirical_p_value_real_ge_placebo": round(p_value, 4), "permutations": permutations,
         }
+
     return {
-        "method": "ticker-matched random trading dates within +/-252 sessions; exclude +/-5 sessions around real disclosures; require complete 60-session forward horizon",
+        "method": "issuer-balanced ticker-matched random dates within +/-252 sessions; exclude +/-5 sessions around real disclosures; require complete 60-session forward horizon; each issuer receives equal weight",
         "seed": seed,
         "horizon_trading_days": horizon,
         "local_window_trading_days": local_window,

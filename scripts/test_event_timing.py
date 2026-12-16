@@ -21,6 +21,17 @@ class EventTimingTests(unittest.TestCase):
         truncated = bars_from_closes(closes[:launch_idx + 1])
         self.assertEqual(detect_price_launch_dates(truncated)[0]["date"], launches[0]["date"])
 
+    def test_sustained_launch_episode_rearms_only_after_full_inactive_window(self):
+        closes = [100.0] * 61 + [100.0 + i for i in range(1, 22)] + [120.0] * 30 + [120.0 + i * 1.5 for i in range(1, 22)] + [151.5] * 70
+        self.assertEqual(len(detect_price_launch_dates(bars_from_closes(closes))), 2)
+
+    def test_incomplete_forward_horizon_is_censored_not_a_no_launch_failure(self):
+        prices = bars_from_closes([100.0] * 100)
+        result = analyze_event_timing([{"event_type":"POLICY","public_date":prices[-10]["date"],"source_url":"https://x.test/policy"}], prices)
+        self.assertEqual(result["eligible_event_count"], 0)
+        self.assertEqual(result["blocked_counts"]["incomplete_forward_horizon"], 1)
+        self.assertEqual(result["blocked_counts"]["no_nearby_launch"], 0)
+
     def test_public_date_not_occurrence_date_controls_alignment(self):
         closes = [100.0] * 61 + [100.0 + i * 1.2 for i in range(1, 22)] + [126.0] * 70
         prices = bars_from_closes(closes)
@@ -129,6 +140,16 @@ class EventTimingTests(unittest.TestCase):
         self.assertEqual(summary["ORDER"]["n"], 1)
         self.assertEqual(summary["POLICY"]["pct_disclosure_before_launch"], 100.0)
 
+
+    def test_placebo_primary_statistic_weights_issuers_equally(self):
+        prices = bars_from_closes([100.0] * 180)
+        launch = {"date": prices[100]["date"]}
+        report_a = {"code":"sh.600000","launches":[launch],"event_rows":[{"event_type":"ORDER","public_date":prices[i]["date"]} for i in (65,70,75,80,85,90,95,100,105,110)]}
+        report_b = {"code":"sz.000001","launches":[],"event_rows":[{"event_type":"ORDER","public_date":prices[70]["date"]}]}
+        result = summarize_placebo_controls([report_a,report_b],{"sh.600000":prices,"sz.000001":prices},permutations=30,seed=9)
+        row=result["results"]["ORDER"]
+        self.assertEqual(row["n_issuers"],2)
+        self.assertNotEqual(row["real_next_launch_rate_pct"],row["event_weighted_real_next_launch_rate_pct"])
 
     def test_placebo_control_is_reproducible_and_reports_sample_size(self):
         prices = bars_from_closes([100.0] * 180)
