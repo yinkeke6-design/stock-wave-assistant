@@ -150,6 +150,22 @@ def assess_financial_dimension_coverage(metrics: Dict[str, Any], available_table
         "five_dimensions_complete": complete,
     }
 
+def summarize_pit_audit(tables: Dict[str, Dict[str, Any]], asof: date) -> Dict[str, Any]:
+    """Aggregate row-level PIT rejections, including unavailable/quarantined tables."""
+    fields = ("future_notice_blocked", "future_report_blocked", "missing_notice_blocked", "missing_report_blocked")
+    totals = {f"total_{field}": sum(int(v.get(field, 0) or 0) for v in tables.values()) for field in fields}
+    return {
+        "all_notice_dates_le_asof": all(
+            (parse_date(v.get("notice_date")) <= asof)
+            for v in tables.values()
+            if v.get("status") == "AVAILABLE" and v.get("notice_date")
+        ),
+        "total_rows_scanned": sum(int(v.get("rows_scanned", 0) or 0) for v in tables.values()),
+        **totals,
+        "restatement_warnings_count": sum(bool(v.get("restatement_after_asof_warning")) for v in tables.values()),
+    }
+
+
 def query_pit_financials(
     code: str,
     asof_date: str,
@@ -170,8 +186,9 @@ def query_pit_financials(
 
     tables = {"main_indicators": main_res, "income": inc_res, "balance": bal_res, "cash_flow": cf_res}
     available_tables = [k for k, v in tables.items() if v.get("status") == "AVAILABLE"]
-    # BaoStock pubDate/statDate provides an independent immutable-PIT supplement.
-    # It is ratio/selected-profit data only and never upgrades full-statement status.
+    # BaoStock pubDate/statDate are date filters only. They do not prove that
+    # historical values are immutable or version-preserved; keep this supplement
+    # out of strict PIT metrics until independent version evidence exists.
     baostock_supplement = query_baostock_pit_supplement(normed, asof.isoformat())
     supplement_tables = baostock_supplement.get("table_count", 0)
     if not available_tables and not supplement_tables:
@@ -237,8 +254,13 @@ def query_pit_financials(
         },
     }
 
-    # Apply only fields backed by BaoStock rows whose pubDate/statDate are <= asof.
-    bs_metrics = baostock_supplement.get("mapped_metrics") or {}
+    # Do not inject BaoStock values into strict PIT metrics without evidence
+    # that the exact historical version was preserved as originally disclosed.
+    bs_metrics = (
+        baostock_supplement.get("mapped_metrics") or {}
+        if baostock_supplement.get("strict_pit_eligible") is True
+        else {}
+    )
     metric_targets = [
         (("profitability", "roe_weighted_pct"), "roe_weighted_pct"),
         (("profitability", "gross_margin_pct"), "gross_margin_pct"),
@@ -289,20 +311,16 @@ def query_pit_financials(
                 "datatype": v.get("datatype"),
                 "rows_scanned": v.get("rows_scanned", 0),
                 "future_notice_blocked": v.get("future_notice_blocked", 0),
+                "future_report_blocked": v.get("future_report_blocked", 0),
                 "missing_notice_blocked": v.get("missing_notice_blocked", 0),
+                "missing_report_blocked": v.get("missing_report_blocked", 0),
                 "restatement_after_asof_warning": v.get("restatement_after_asof_warning", False),
                 "lag_notice_to_update_days": v.get("lag_notice_to_update_days"),
                 "restatement_risk_note": v.get("restatement_risk_note"),
             }
             for k, v in tables.items()
         },
-        "pit_audit": {
-            "all_notice_dates_le_asof": all_nd_le_asof,
-            "total_rows_scanned": sum(int(v.get("rows_scanned", 0) or 0) for v in tables.values()),
-            "total_future_notice_blocked": sum(int(v.get("future_notice_blocked", 0) or 0) for v in tables.values()),
-            "total_missing_notice_blocked": sum(int(v.get("missing_notice_blocked", 0) or 0) for v in tables.values()),
-            "restatement_warnings_count": len(restatement_warnings),
-        },
+        "pit_audit": summarize_pit_audit(tables, asof),
         "restatement_warnings": restatement_warnings,
         "baostock_pit_supplement": baostock_supplement,
         "metrics": metrics,
