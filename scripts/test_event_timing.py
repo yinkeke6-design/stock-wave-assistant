@@ -69,6 +69,19 @@ class EventTimingTests(unittest.TestCase):
         if result["event_rows"]:
             self.assertEqual(result["event_rows"][0]["event_before_launch"], result["event_rows"][0]["launch_gap_trading_days"] > 0)
 
+    def test_summary_uses_subsequent_launch_not_nearest_launch(self):
+        summary = summarize_event_timing([{"event_rows": [{
+            "event_type": "POLICY",
+            "launch_gap_trading_days": -2,
+            "prior_launch_gap_trading_days": -2,
+            "next_launch_gap_trading_days": 12,
+            "pre_event_move_share_of_60d_future_peak": 0.25,
+        }]}])
+        row = summary["POLICY"]
+        self.assertEqual(row["median_days_from_disclosure_to_next_launch"], 12)
+        self.assertEqual(row["pct_disclosure_before_next_launch"], 100.0)
+        self.assertEqual(row["median_days_since_prior_launch"], -2)
+
     def test_summary_counts_event_types_without_conflating_them(self):
         summary = summarize_event_timing([
             {"event_rows": [
