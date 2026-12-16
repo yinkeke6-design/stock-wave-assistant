@@ -205,6 +205,19 @@ def query_pit_financials(
             "asof_date": asof.isoformat(),
             "reason": "No verified Eastmoney statements or BaoStock PIT ratio rows on or before asof_date",
             "tables_checked": {k: v.get("status") for k, v in tables.items()},
+            "tables_meta": {
+                k: {
+                    "status": v.get("status"),
+                    "rows_scanned": v.get("rows_scanned", 0),
+                    "future_notice_blocked": v.get("future_notice_blocked", 0),
+                    "future_report_blocked": v.get("future_report_blocked", 0),
+                    "missing_notice_blocked": v.get("missing_notice_blocked", 0),
+                    "missing_report_blocked": v.get("missing_report_blocked", 0),
+                    "restatement_after_asof_warning": v.get("restatement_after_asof_warning", False),
+                }
+                for k, v in tables.items()
+            },
+            "pit_audit": summarize_pit_audit(tables, asof),
             "baostock_pit_supplement": baostock_supplement,
         }
 
