@@ -101,9 +101,18 @@ def generate_main_wave_signal(
     # Shareholder-count concentration is not institutional ownership.
     # The confirmation gate must be backed by the actual PIT top-10 freeholder
     # table; holder-count data remains a separate supporting signal only.
-    institutional_pit_available = top10_pit.get("status") == "AVAILABLE"
+    institutional_count = int(top10_pit.get("institutional_count") or 0)
+    institutional_ratio = float(top10_pit.get("institutional_hold_ratio_pct") or 0)
+    # AVAILABLE only means the disclosure table exists. It does not prove an
+    # institutional holder was present; require at least one classified
+    # institutional holder with a positive disclosed holding ratio.
+    institutional_pit_available = (
+        top10_pit.get("status") == "AVAILABLE"
+        and institutional_count >= 1
+        and institutional_ratio > 0
+    )
     if not institutional_pit_available:
-        unmet.append("缺少可核验的点时十大流通股东机构持仓证据；股东户数变化不能替代机构持仓")
+        unmet.append("缺少可核验的点时机构股东持仓（至少1家机构且持股比例大于0）；十大股东表存在或股东户数变化均不能替代")
 
     confirmation_gates = {
         "policy_pit_available": policy_ok,
