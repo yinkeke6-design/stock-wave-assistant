@@ -1,12 +1,12 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-16T11:42:56.167407+00:00",
-  "ci_run_id": "49784477731",
-  "commit": "b7f447e04c3d8624bcbade2fd27cd451a9efc6c1",
+  "generated_at_utc": "2026-12-16T13:55:12.502624+00:00",
+  "ci_run_id": "49809745132",
+  "commit": "18ac3ed1bb29948546add2b93a75c0629694aca9",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
-    "total_run": 32,
+    "total_run": 34,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -51,7 +51,7 @@
       "WATCH": 4,
       "BASE": 1
     },
-    "cases_with_explicit_trade_signal": 10,
+    "cases_with_explicit_trade_signal": 0,
     "auto_buy_or_sell_enabled": false,
     "coverage_note": "Only the 10 fixed Stage 2 historical cases are classified here; this is not a full-market scan or a validated trading strategy."
   },
