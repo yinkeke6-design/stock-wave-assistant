@@ -77,7 +77,8 @@ class InstitutionalFlowPITTests(unittest.TestCase):
             (json.dumps({"result": {"data": current_page, "pages": 2}}), {"status": 200}),
             (json.dumps({"result": {"data": old_page, "pages": 2}}), {"status": 200}),
         ]
-        with patch("mainwave.institutional_flow.http_request_cached", side_effect=responses) as mocked, patch(\n            "mainwave.institutional_flow.load_trade_calendar_window",\n            return_value={"calendar_window_status": "NOT_AVAILABLE", "status": "NOT_AVAILABLE"},\n        ):
+        with patch("mainwave.institutional_flow.http_request_cached", side_effect=responses) as mocked, patch(
+            "mainwave.institutional_flow.load_trade_calendar_window",\n            return_value={"calendar_window_status": "NOT_AVAILABLE", "status": "NOT_AVAILABLE"},\n        ):
             result = query_institutional_and_capital_flow("sh.600000", "2026-06-30")
         lhb = result["dragon_tiger_list_pit"]
         self.assertEqual(lhb["pages_fetched"], 2)
