@@ -373,6 +373,7 @@ def _classify_beneficiary_evidence(
     matched_revenue_pct: float,
     has_order_or_project_match: bool,
     has_periodic_report_pit: bool,
+    has_periodic_report_body_match: bool,
     has_filing_kw_match: bool,
     has_fulltext_body_match: bool,
     has_profile_kw_match: bool,
@@ -384,7 +385,7 @@ def _classify_beneficiary_evidence(
         return "DISCLOSED_ORDER", "B_AUTHORITATIVE"
     # A filing title is only a retrieval hint. Direct-business evidence needs
     # structured PIT revenue data or an actual keyword hit in a dated report body.
-    if has_structured_match or (has_periodic_report_pit and has_fulltext_body_match):
+    if has_structured_match or has_periodic_report_body_match:
         return "DIRECT_BUSINESS", "B_AUTHORITATIVE"
     if has_filing_kw_match or has_fulltext_body_match or (has_periodic_report_pit and has_profile_kw_match):
         return "PRODUCT_TECH_RELATED", "C_PARTIAL"
@@ -426,6 +427,7 @@ def trace_beneficiary_evidence(
     has_structured_match = False
     has_order_or_project_match = False
     has_periodic_report_pit = False
+    has_periodic_report_body_match = False
     has_filing_kw_match = False
     has_fulltext_body_match = False
     has_profile_kw_match = False
@@ -514,6 +516,8 @@ def trace_beneficiary_evidence(
                     rec["body_keyword_hits"] = bhits
                     if bhits:
                         has_fulltext_body_match = True
+                        if rec.get("is_periodic"):
+                            has_periodic_report_body_match = True
                         rec["evidence_grade"] = "B_FILING_FULLTEXT_PIT"
                         for k in bhits:
                             if k not in all_body_hits:
@@ -560,6 +564,7 @@ def trace_beneficiary_evidence(
         matched_revenue_pct=matched_revenue_pct,
         has_order_or_project_match=has_order_or_project_match,
         has_periodic_report_pit=has_periodic_report_pit,
+        has_periodic_report_body_match=has_periodic_report_body_match,
         has_filing_kw_match=has_filing_kw_match,
         has_fulltext_body_match=has_fulltext_body_match,
         has_profile_kw_match=has_profile_kw_match,
