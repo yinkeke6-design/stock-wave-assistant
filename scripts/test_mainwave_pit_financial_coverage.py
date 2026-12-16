@@ -135,6 +135,19 @@ class FinancialDimensionCoverageTests(unittest.TestCase):
         self.assertEqual(result["tables_meta"]["income"]["status"], "PIT_UNVERIFIED")
         self.assertTrue(result["cninfo_original_filing_cross_verification"]["all_five_dimensions_verified"])
 
+
+    def test_profit_growth_with_negative_prior_year_uses_absolute_base(self):
+        financials, beneficiary = self._cross_verification_fixture()
+        contexts = beneficiary["evidence_records"][0]["financial_metric_contexts"]
+        parent_profit = next(x for x in contexts if x["label"] == "归属于上市公司股东的净利润")
+        parent_profit["numeric_tokens_after_label"] = ["52,885,484.51", "-1,715,219,377.12"]
+        financials["baostock_pit_supplement"]["tables"]["growth"]["values"]["YOYPNI"] = "1.030833"
+        result = apply_cninfo_pdf_cross_verification(financials, beneficiary, "2014-09-24")
+        audit = result["cninfo_original_filing_cross_verification"]
+        check = next(x for x in audit["checks"] if x["metric"] == "parent_net_profit_yoy_pct")
+        self.assertAlmostEqual(check["pdf_recalculated_value"], 103.0833, places=3)
+        self.assertTrue(check["matched"])
+
     def test_original_filing_mismatch_keeps_baostock_values_quarantined(self):
         financials, beneficiary = self._cross_verification_fixture()
         financials["baostock_pit_supplement"]["tables"]["operation"]["values"]["INVTurnRatio"] = "1.0"
