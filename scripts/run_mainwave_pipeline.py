@@ -25,6 +25,7 @@ from mainwave.data_standard import (
     norm_code,
 )
 from mainwave.institutional_flow import query_institutional_and_capital_flow
+from mainwave.institutional_research import query_institutional_research
 from mainwave.market_engine import (
     build_market_index_and_extract,
     compute_technical_features,
@@ -272,6 +273,8 @@ def run_single_case(
 
     # 5. Institutional & Capital Flow (strict PIT)
     inst_flow = query_institutional_and_capital_flow(code, asof, cache_dir=cache_dir / "http")
+    # Independent survey evidence layer. Missing/partial survey data never blocks radar confirmation.
+    inst_research = query_institutional_research(code, asof, cache_dir=cache_dir / "http")
 
     # 6. Technical Features & Market Environment (causal backAdjustFactor, real breadth B20/B60)
     peer_codes = (pit_ind.get("pit_peer_codes") or [])[:peer_sample_limit] if (include_peer_strength and pit_ind.get("status") == "AVAILABLE") else None
@@ -313,6 +316,7 @@ def run_single_case(
         "layer3_beneficiary_evidence": f"{beneficiary.get('beneficiary_status')} ({beneficiary.get('confidence_level')})",
         "layer4_pit_financials": financials.get("status"),
         "layer5_institutional_flow": inst_flow.get("status"),
+        "layer5b_institutional_research": inst_research.get("status"),
         "layer6_technical_ohlcv": tech.get("status"),
         "layer7_radar_signal": radar.get("tier"),
         "layer7_six_stage_machine": stage_machine.get("stage") or stage_machine.get("status"),
@@ -361,6 +365,7 @@ def run_single_case(
             "beneficiary_evidence": beneficiary,
             "pit_financials": financials,
             "institutional_flow": inst_flow,
+            "institutional_research": {**{k: v for k, v in inst_research.items() if k != "records"}, "records_sample": (inst_research.get("records") or [])[:20]},
             "technical_features": tech,
             "main_wave_radar": radar,
             "six_stage_state_machine": stage_machine,
