@@ -32,7 +32,8 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
         "duplicate_adjacent_key": 0, "out_of_order_keys": 0,
         "key_order_monotonic": True, "duplicate_detection_complete": True,
         "date_min": None, "date_max": None,
-        "year_rows": {}, "sample_errors": [],
+        "year_rows": {}, "sample_errors": [], "out_of_order_samples": [], "duplicate_adjacent_samples": [],
+        "numeric_missing_values": 0, "numeric_missing_by_column": {}, "numeric_invalid_by_column": {},
     }
     if not path.is_file():
         result["status"] = "MISSING"
@@ -66,12 +67,20 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                     result["invalid_codes"] += 1
                 nums = {}
                 for key in ("open", "high", "low", "close", "preclose", "volume", "amount"):
+                    raw_value = (row.get(key) or "").strip()
+                    if not raw_value:
+                        result["numeric_missing_values"] += 1
+                        result["numeric_missing_by_column"][key] = result["numeric_missing_by_column"].get(key, 0) + 1
+                        continue
                     try:
-                        nums[key] = float(row.get(key) or "")
+                        nums[key] = float(raw_value)
                         if not math.isfinite(nums[key]):
                             raise ValueError("non-finite")
                     except (TypeError, ValueError):
                         result["numeric_parse_errors"] += 1
+                        result["numeric_invalid_by_column"][key] = result["numeric_invalid_by_column"].get(key, 0) + 1
+                        if len(result["sample_errors"]) < 20:
+                            result["sample_errors"].append({"row": result["rows"], "code": code, "date": d, "kind": "numeric_invalid", "column": key, "value": raw_value})
                 if all(k in nums for k in ("open", "high", "low", "close")):
                     if min(nums[k] for k in ("open", "high", "low", "close")) <= 0:
                         result["nonpositive_ohlc"] += 1
@@ -83,30 +92,46 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                 if previous_key is not None:
                     if key == previous_key:
                         result["duplicate_adjacent_key"] += 1
+                        if len(result["duplicate_adjacent_samples"]) < 20:
+                            result["duplicate_adjacent_samples"].append({"key": key, "row": result["rows"]})
                     elif key < previous_key:
                         result["out_of_order_keys"] += 1
                         result["key_order_monotonic"] = False
                         result["duplicate_detection_complete"] = False
+                        if len(result["out_of_order_samples"]) < 20:
+                            result["out_of_order_samples"].append({"previous_key": previous_key, "current_key": key, "row": result["rows"]})
                 previous_key = key
             elif kind == "adjust":
                 try:
                     date.fromisoformat(d)
                 except ValueError:
                     result["invalid_dates"] += 1
-                try:
-                    factor = float(row.get("backAdjustFactor") or "")
-                    if not math.isfinite(factor) or factor <= 0:
-                        raise ValueError("invalid factor")
-                except ValueError:
-                    result["numeric_parse_errors"] += 1
+                raw_factor = (row.get("backAdjustFactor") or "").strip()
+                if not raw_factor:
+                    result["numeric_missing_values"] += 1
+                    result["numeric_missing_by_column"]["backAdjustFactor"] = result["numeric_missing_by_column"].get("backAdjustFactor", 0) + 1
+                else:
+                    try:
+                        factor = float(raw_factor)
+                        if not math.isfinite(factor) or factor <= 0:
+                            raise ValueError("invalid factor")
+                    except ValueError:
+                        result["numeric_parse_errors"] += 1
+                        result["numeric_invalid_by_column"]["backAdjustFactor"] = result["numeric_invalid_by_column"].get("backAdjustFactor", 0) + 1
+                        if len(result["sample_errors"]) < 20:
+                            result["sample_errors"].append({"row": result["rows"], "code": code, "date": d, "kind": "numeric_invalid", "column": "backAdjustFactor", "value": raw_factor})
                 key = (code, d)
                 if previous_key is not None:
                     if key == previous_key:
                         result["duplicate_adjacent_key"] += 1
+                        if len(result["duplicate_adjacent_samples"]) < 20:
+                            result["duplicate_adjacent_samples"].append({"key": key, "row": result["rows"]})
                     elif key < previous_key:
                         result["out_of_order_keys"] += 1
                         result["key_order_monotonic"] = False
                         result["duplicate_detection_complete"] = False
+                        if len(result["out_of_order_samples"]) < 20:
+                            result["out_of_order_samples"].append({"previous_key": previous_key, "current_key": key, "row": result["rows"]})
                 previous_key = key
             if len(result["sample_errors"]) < 20 and (
                 (kind == "daily" and (not d or not code))

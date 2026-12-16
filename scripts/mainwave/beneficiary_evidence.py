@@ -63,6 +63,37 @@ def _find_business_context_hits(text: str, keywords: List[str]) -> List[Dict[str
     return hits
 
 
+def _periodic_report_rank(title: str) -> int:
+    """Prefer actual financial statements over prospectuses for PIT financial inspection."""
+    if any(term in title for term in ("年度报告", "半年度报告", "季度报告")):
+        return 0
+    if any(term in title for term in ("募集说明书", "招股说明书")):
+        return 2
+    return 1
+
+
+def _find_financial_metric_contexts(text: str) -> List[Dict[str, str]]:
+    """Extract auditable text windows around financial-statement labels; do not infer values."""
+    if not text:
+        return []
+    cleaned = re.sub(r"\s+", " ", str(text)).strip()
+    labels = (
+        "营业收入", "营业总收入", "营业成本", "归属于上市公司股东的净利润",
+        "扣除非经常性损益后的净利润", "经营活动产生的现金流量净额",
+        "总资产", "总负债", "流动资产合计", "流动负债合计",
+        "加权平均净资产收益率", "基本每股收益", "存货", "应收账款",
+    )
+    contexts: List[Dict[str, str]] = []
+    seen = set()
+    for label in labels:
+        idx = cleaned.find(label)
+        if idx < 0 or label in seen:
+            continue
+        seen.add(label)
+        contexts.append({"label": label, "context": cleaned[max(0, idx - 90): idx + 260]})
+    return contexts
+
+
 def _lookup_cninfo_org(digits: str, cache_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     body, meta = http_request_cached(
         "https://www.cninfo.com.cn/new/information/topSearch/query",
@@ -118,6 +149,7 @@ def _extract_cninfo_pdf_excerpt(
                 "backend": None,
                 "body_keyword_hits": [],
                 "body_excerpt": None,
+                "financial_metric_contexts": [],
             }
         try:
             ctx = ssl.create_default_context()
@@ -190,6 +222,7 @@ def _extract_cninfo_pdf_excerpt(
     body_order_term_hits = [term for term in order_terms if term in cleaned]
     body_order_context_hits = _find_order_context_hits(cleaned, keywords)
     body_business_context_hits = _find_business_context_hits(cleaned, keywords)
+    financial_metric_contexts = _find_financial_metric_contexts(cleaned)
     biz_anchors = ["主营业务", "主要产品", "营业收入", "项目", "合同", "研发", "产能"]
     search_terms = body_kw_hits + [t for t in biz_anchors if t in cleaned]
     excerpt = cleaned[:450]
@@ -211,6 +244,7 @@ def _extract_cninfo_pdf_excerpt(
         "body_order_term_hits": body_order_term_hits,
         "body_order_context_hits": body_order_context_hits,
         "body_business_context_hits": body_business_context_hits,
+        "financial_metric_contexts": financial_metric_contexts,
         "body_excerpt": excerpt,
     }
 
@@ -513,11 +547,9 @@ def trace_beneficiary_evidence(
         kw_filings = [c for c in candidate_anns if not c.get("is_periodic") and c.get("url")]
         periodic_filings = [c for c in candidate_anns if c.get("is_periodic") and c.get("url")]
         # Prefer summaries or quarterly/half-year reports when inspecting periodic filings (faster & clean text)
-        periodic_filings.sort(
-            key=lambda x: (
-                0 if ("摘要" in x["title"] or "季度" in x["title"] or "半年度" in x["title"]) else 1,
-            )
-        )
+        # Stable sort keeps the newest publication first within the same rank.
+        # Quarterly/annual financial statements outrank prospectus summaries for this pass.
+        periodic_filings.sort(key=lambda x: _periodic_report_rank(x["title"]))
         to_inspect = (kw_filings[:1] + periodic_filings[:1]) or candidate_anns[:1]
         to_inspect_urls = {x["url"] for x in to_inspect if x.get("url")}
         for rec in candidate_anns:
@@ -526,6 +558,9 @@ def trace_beneficiary_evidence(
                 inspected_fulltext += 1
                 pdf_info = _extract_cninfo_pdf_excerpt(url, keywords, cache_dir=cache_dir)
                 rec["text_extraction_status"] = pdf_info.get("text_extraction_status")
+                metric_contexts = pdf_info.get("financial_metric_contexts") or []
+                if rec.get("is_periodic") and metric_contexts:
+                    rec["financial_metric_contexts"] = metric_contexts
                 if pdf_info.get("extracted_report_period"):
                     rec["extracted_report_period"] = pdf_info["extracted_report_period"]
                 if pdf_info.get("text_extraction_status") == "EXTRACTED_TEXT":
@@ -607,6 +642,7 @@ def trace_beneficiary_evidence(
         "content_extraction_summary": {
             "announcements_inspected_fulltext": inspected_fulltext,
             "fulltext_extracted_count": extracted_ok,
+            "financial_metric_contexts_count": sum(len(x.get("financial_metric_contexts") or []) for x in evidence_records),
             "body_keyword_hits": all_body_hits,
             "extractor_backend": "ghostscript_txtwrite" if shutil.which("gs") else None,
         },

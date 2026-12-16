@@ -5,10 +5,21 @@ from __future__ import annotations
 
 import unittest
 
-from mainwave.beneficiary_evidence import _classify_beneficiary_evidence
+from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _periodic_report_rank
 
 
 class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
+    def test_financial_statement_reports_rank_ahead_of_prospectus_summaries(self):
+        self.assertLess(_periodic_report_rank("2012年第一季度报告全文"), _periodic_report_rank("公开发行2011年公司债券募集说明书摘要"))
+        self.assertLess(_periodic_report_rank("2023年年度报告"), _periodic_report_rank("招股说明书"))
+
+    def test_financial_metric_contexts_keep_original_text_around_statement_labels(self):
+        text = "主要会计数据：营业收入 12,345万元；归属于上市公司股东的净利润 1,234万元；经营活动产生的现金流量净额 456万元。"
+        contexts = {x["label"]: x["context"] for x in _find_financial_metric_contexts(text)}
+        self.assertIn("12,345万元", contexts["营业收入"])
+        self.assertIn("1,234万元", contexts["归属于上市公司股东的净利润"])
+        self.assertIn("456万元", contexts["经营活动产生的现金流量净额"])
+
     def test_keyword_announcement_title_and_periodic_report_do_not_prove_direct_business(self):
         status, grade = _classify_beneficiary_evidence(
             has_structured_match=False,
