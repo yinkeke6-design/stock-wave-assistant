@@ -366,13 +366,13 @@ def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         pct_before_next_conditional = round(sum(x >= 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None
         # Primary lead-rate denominator includes every valid dated/source-backed event,
         # including those with no subsequent launch in the observation window.
-        pct_before_next = round(sum(x > 0 for x in next_gaps) / len(rows) * 100, 2) if rows else None
+        pct_before_next = round(sum(x >= 0 for x in next_gaps) / len(rows) * 100, 2) if rows else None
         out[kind] = {
             "n": len(rows),
             "n_events_with_any_nearby_launch": sum(1 for r in rows if r.get("event_match_status") != "NO_NEARBY_LAUNCH"),
             "n_events_without_nearby_launch": sum(1 for r in rows if r.get("event_match_status") == "NO_NEARBY_LAUNCH"),
             "n_with_subsequent_launch": len(next_gaps),
-            "pct_disclosure_before_next_launch_among_all_valid_events": round(sum(x > 0 for x in next_gaps) / len(rows) * 100, 2) if rows else None,
+            "pct_disclosure_before_next_launch_among_all_valid_events": round(sum(x >= 0 for x in next_gaps) / len(rows) * 100, 2) if rows else None,
             "median_days_from_disclosure_to_next_launch": median_next,
             "pct_disclosure_before_next_launch": pct_before_next,
             "pct_disclosure_before_next_launch_among_events_with_subsequent_launch": pct_before_next_conditional,
