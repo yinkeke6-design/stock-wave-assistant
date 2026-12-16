@@ -103,27 +103,45 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         got = generate_main_wave_signal(**args)
         self.assertIn("十大流通股东内机构合计持股比例较上一期增加1.25个百分点", " ".join(got["reasons"]))
 
-    def test_lhb_support_is_visible_but_does_not_replace_institutional_holdings(self):
+    def test_lhb_event_count_is_explicitly_calendar_days_and_not_net_buy(self):
         args = base_inputs()
         args["institutional_flow"]["dragon_tiger_list_pit"] = {
-            "status": "AVAILABLE", "pagination_complete_for_180d_window": True,
-            "positive_net_buy_days_last_180d": 3,
+            "status": "AVAILABLE",
+            "pagination_complete_for_180_calendar_day_window": True,
+            "lookback_window_type": "CALENDAR_DAYS",
+            "events_last_180_calendar_days": 3,
+            "positive_net_buy_days_last_180_calendar_days": None,
+            "daily_net_buy_amount_last_180_calendar_days": None,
+            "daily_net_flow_aggregation_status": "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION",
         }
         got = generate_main_wave_signal(**args)
-        self.assertIn("龙虎榜净买入交易日=3天", " ".join(got["reasons"]))
+        reasons = " ".join(got["reasons"])
+        self.assertIn("最近180个自然日内龙虎榜原始事件记录=3条", reasons)
+        self.assertNotIn("净买入交易日", reasons)
         args["institutional_flow"]["top10_freeholders_pit"] = {"status": "NOT_AVAILABLE"}
         got_without_top10 = generate_main_wave_signal(**args)
         self.assertNotEqual(got_without_top10["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertFalse(got_without_top10["confirmation_gates"]["institutional_pit_evidence_available"])
 
-    def test_incomplete_lhb_pagination_is_not_used_as_radar_evidence(self):
-        args = base_inputs()
-        args["institutional_flow"]["dragon_tiger_list_pit"] = {
-            "status": "PARTIAL", "pagination_complete_for_180d_window": False,
-            "positive_net_buy_days_last_180d": 5,
-        }
-        got = generate_main_wave_signal(**args)
-        self.assertFalse(any("龙虎榜净买入交易日" in reason for reason in got["reasons"]))
+    def test_incomplete_or_wrong_window_lhb_is_not_used_as_radar_evidence(self):
+        for lhb in (
+            {
+                "status": "PARTIAL",
+                "pagination_complete_for_180_calendar_day_window": False,
+                "lookback_window_type": "CALENDAR_DAYS",
+                "events_last_180_calendar_days": 5,
+            },
+            {
+                "status": "AVAILABLE",
+                "pagination_complete_for_180_calendar_day_window": True,
+                "lookback_window_type": "TRADING_SESSIONS",
+                "events_last_180_calendar_days": 5,
+            },
+        ):
+            args = base_inputs()
+            args["institutional_flow"]["dragon_tiger_list_pit"] = lhb
+            got = generate_main_wave_signal(**args)
+            self.assertFalse(any("龙虎榜原始事件记录" in reason for reason in got["reasons"]))
 
     def test_missing_policy_blocks_confirmation(self):
         args = base_inputs()
