@@ -98,12 +98,12 @@ def generate_main_wave_signal(
 
     top10_pit = institutional_flow.get("top10_freeholders_pit") or {}
     holdernum_pit = institutional_flow.get("shareholder_concentration_pit") or {}
-    institutional_pit_available = (
-        top10_pit.get("status") == "AVAILABLE"
-        or holdernum_pit.get("status") == "AVAILABLE"
-    )
+    # Shareholder-count concentration is not institutional ownership.
+    # The confirmation gate must be backed by the actual PIT top-10 freeholder
+    # table; holder-count data remains a separate supporting signal only.
+    institutional_pit_available = top10_pit.get("status") == "AVAILABLE"
     if not institutional_pit_available:
-        unmet.append("缺少可核验的点时机构持仓/股东结构证据")
+        unmet.append("缺少可核验的点时十大流通股东机构持仓证据；股东户数变化不能替代机构持仓")
 
     confirmation_gates = {
         "policy_pit_available": policy_ok,
