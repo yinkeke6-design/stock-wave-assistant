@@ -150,7 +150,21 @@ jobs:
           git add data/research/mainwave-linkage-latest.json
           if ! git diff --cached --quiet; then
             git commit -m "Publish latest main-wave linkage snapshot [skip ci]"
-            git push origin HEAD:research/vcp-stage2-mainwave-v1
+            # The branch may advance while the full-chain job is running.
+            # Rebase the generated snapshot commit onto the latest remote head;
+            # never force-push or overwrite another research commit.
+            for attempt in 1 2 3; do
+              git fetch origin research/vcp-stage2-mainwave-v1
+              git rebase origin/research/vcp-stage2-mainwave-v1
+              if git push origin HEAD:research/vcp-stage2-mainwave-v1; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "Snapshot push still raced after 3 attempts; refusing force-push."
+                exit 1
+              fi
+              sleep "$attempt"
+            done
           fi
 
       - name: Upload verified real-data linkage artifacts
