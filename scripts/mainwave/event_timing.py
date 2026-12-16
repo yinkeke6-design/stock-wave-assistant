@@ -156,7 +156,7 @@ def analyze_event_timing(
             "source_url": ev.get("source_url") or ev.get("url"),
             "evidence_grade": ev.get("evidence_grade") or ev.get("confidence_level"),
             **gap_info,
-            "event_before_launch": gap_info.get("prior_launch_date") is None and gap_info.get("next_launch_date") is not None,
+            "event_before_launch": gap_info.get("next_launch_gap_trading_days") is not None and gap_info.get("next_launch_gap_trading_days") > 0,
             **pre_returns,
             "pre_event_move_share_of_60d_future_peak": share,
         })
@@ -177,18 +177,23 @@ def analyze_event_timing(
 
 
 def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Summarize forward and backward launch timing separately to avoid nearest-event sign bias."""
     grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for report in reports:
         for row in report.get("event_rows", []):
             grouped[str(row.get("event_type") or "UNCLASSIFIED")].append(row)
     out = {}
     for kind, rows in sorted(grouped.items()):
-        gaps = [r["launch_gap_trading_days"] for r in rows if r.get("launch_gap_trading_days") is not None]
+        next_gaps = [r["next_launch_gap_trading_days"] for r in rows if r.get("next_launch_gap_trading_days") is not None]
+        prior_gaps = [r["prior_launch_gap_trading_days"] for r in rows if r.get("prior_launch_gap_trading_days") is not None]
         shares = [r["pre_event_move_share_of_60d_future_peak"] for r in rows if r.get("pre_event_move_share_of_60d_future_peak") is not None]
         out[kind] = {
-            "n": len(rows),
-            "median_launch_gap_trading_days": median(gaps) if gaps else None,
-            "pct_disclosure_before_launch": round(sum(x > 0 for x in gaps) / len(gaps) * 100, 2) if gaps else None,
+            "n_events_with_any_nearby_launch": len(rows),
+            "n_with_subsequent_launch": len(next_gaps),
+            "median_days_from_disclosure_to_next_launch": median(next_gaps) if next_gaps else None,
+            "pct_disclosure_before_next_launch": round(sum(x > 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None,
+            "n_with_prior_launch": len(prior_gaps),
+            "median_days_since_prior_launch": median(prior_gaps) if prior_gaps else None,
             "median_pre_event_move_share": median(shares) if shares else None,
             "pre_event_share_observations": len(shares),
         }
