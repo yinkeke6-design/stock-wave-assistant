@@ -184,8 +184,9 @@ def analyze_event_timing(
         "launch_definition": "first causal session with 20-session return >=15% and close above prior 60-session high",
         "alignment_rule": "public disclosure date; non-trading dates align to next session; positive gap means disclosure preceded launch",
         "max_launch_distance_trading_days": max_launch_distance,
-        "events_input": len(rows) + sum(blocked.values()),
-        "matched_event_count": len(rows),
+        "events_input": len(rows) + sum(v for k, v in blocked.items() if k != "no_nearby_launch"),
+        "eligible_event_count": len(rows),
+        "matched_event_count": sum(1 for row in rows if row.get("event_match_status") != "NO_NEARBY_LAUNCH"),
         "blocked_counts": blocked,
         "price_basis": price_basis,
         "launch_count": len(launches),
@@ -213,7 +214,10 @@ def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         prior_gaps = [r["prior_launch_gap_trading_days"] for r in rows if r.get("prior_launch_gap_trading_days") is not None]
         shares = [r["pre_event_move_share_of_60d_future_peak"] for r in rows if r.get("pre_event_move_share_of_60d_future_peak") is not None]
         median_next = median(next_gaps) if next_gaps else None
-        pct_before_next = round(sum(x > 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None
+        pct_before_next_conditional = round(sum(x > 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None
+        # Primary lead-rate denominator includes every valid dated/source-backed event,
+        # including those with no subsequent launch in the observation window.
+        pct_before_next = round(sum(x > 0 for x in next_gaps) / len(rows) * 100, 2) if rows else None
         out[kind] = {
             "n": len(rows),
             "n_events_with_any_nearby_launch": sum(1 for r in rows if r.get("event_match_status") != "NO_NEARBY_LAUNCH"),
@@ -222,7 +226,8 @@ def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             "pct_disclosure_before_next_launch_among_all_valid_events": round(sum(x > 0 for x in next_gaps) / len(rows) * 100, 2) if rows else None,
             "median_days_from_disclosure_to_next_launch": median_next,
             "pct_disclosure_before_next_launch": pct_before_next,
-            # Backward-compatible aliases now explicitly use the subsequent launch.
+            "pct_disclosure_before_next_launch_among_events_with_subsequent_launch": pct_before_next_conditional,
+            # Backward-compatible alias now uses all valid events as denominator.
             "median_launch_gap_trading_days": median_next,
             "pct_disclosure_before_launch": pct_before_next,
             "n_with_prior_launch": len(prior_gaps),
