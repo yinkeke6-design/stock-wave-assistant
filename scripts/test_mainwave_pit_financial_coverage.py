@@ -3,6 +3,7 @@ import unittest
 from datetime import date
 
 from mainwave.pit_financials import assess_financial_dimension_coverage, filter_pit_financial_rows, _align_tables_to_common_report_date, apply_cninfo_pdf_cross_verification, _filing_balance_pair
+from mainwave.beneficiary_evidence import _find_financial_metric_contexts
 
 
 class FinancialDimensionCoverageTests(unittest.TestCase):
@@ -116,6 +117,23 @@ class FinancialDimensionCoverageTests(unittest.TestCase):
             "financial_metric_contexts": contexts,
         }]}
         return financials, beneficiary
+
+
+    def test_pdf_parser_handles_wrapped_profit_label_and_unit_before_section_heading(self):
+        filing_text = (
+            "单位：元 币种：人民币 （一）主要会计数据 "
+            "营业收入 2,944,813,381.67 2,487,262,293.35 18.40 "
+            "归属于上市公司股东的净利 49,161,000.46 20,373,518.08 141.30 润 "
+            "经营活动产生的现金流量净额 200,524,834.90 210,246,167.38 -4.62 "
+            "主要财务指标 加权平均净资产收益率（%）2.00 0.84"
+        )
+        contexts = _find_financial_metric_contexts(filing_text)
+        profit = next(x for x in contexts if x["label"] == "归属于上市公司股东的净利")
+        cash = next(x for x in contexts if x["label"] == "经营活动产生的现金流量净额")
+        self.assertEqual(profit["numeric_tokens_after_label"][:2], ["49,161,000.46", "20,373,518.08"])
+        self.assertEqual(profit["unit_hint"], "元")
+        self.assertEqual(cash["numeric_tokens_after_label"][:2], ["200,524,834.90", "210,246,167.38"])
+        self.assertEqual(cash["unit_hint"], "元")
 
     def test_balance_sheet_pair_uses_consolidated_columns_when_parent_columns_are_present(self):
         values = ["100", "80", "70", "60"]
