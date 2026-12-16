@@ -339,7 +339,9 @@ def apply_cninfo_pdf_cross_verification(
     contexts = filing.get("financial_metric_contexts") or []
     revenue = _filing_money_values(contexts, ("营业总收入", "营业收入"))
     cost = _filing_money_values(contexts, ("营业成本",))
-    parent_profit = _filing_money_values(contexts, ("归属于上市公司股东的净利润",))
+    parent_profit = _filing_money_values(
+        contexts, ("归属于上市公司股东的净利润", "归属于上市公司股东的净利")
+    )
     operating_cash = _filing_money_values(contexts, ("经营活动产生的现金流量净额",))
     assets = _filing_balance_pair(contexts, ("资产总额", "总资产"))
     liabilities = _filing_money_values(contexts, ("负债合计", "总负债"))
