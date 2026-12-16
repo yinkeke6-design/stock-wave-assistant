@@ -352,7 +352,7 @@ def apply_cninfo_pdf_cross_verification(
     pdf_metrics: Dict[str, Optional[float]] = {
         "gross_margin_pct": (revenue[0] - cost[0]) / revenue[0] * 100.0 if revenue and cost and revenue[0] else None,
         "roe_weighted_pct": roe_values[0] if roe_values else None,
-        "parent_net_profit_yoy_pct": (parent_profit[0] / parent_profit[1] - 1.0) * 100.0 if len(parent_profit) >= 2 and parent_profit[1] else None,
+        "parent_net_profit_yoy_pct": ((parent_profit[0] - parent_profit[1]) / abs(parent_profit[1])) * 100.0 if len(parent_profit) >= 2 and parent_profit[1] else None,
         "inventory_turnover": cost[0] / ((inventory[0] + inventory[1]) / 2.0) if cost and len(inventory) >= 2 and inventory[0] + inventory[1] else None,
         "ar_turnover": revenue[0] / ((receivables[0] + receivables[1]) / 2.0) if revenue and len(receivables) >= 2 and receivables[0] + receivables[1] else None,
         "total_asset_turnover": revenue[0] / ((assets[0] + assets[1]) / 2.0) if revenue and len(assets) >= 2 and assets[0] + assets[1] else None,
