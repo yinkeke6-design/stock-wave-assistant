@@ -26,6 +26,8 @@ on:
       - "scripts/test_mainwave_beneficiary_evidence.py"
       - "scripts/test_mainwave_pit_financial_coverage.py"
       - "scripts/test_mainwave_institutional_flow.py"
+      - "scripts/mainwave/institutional_research.py"
+      - "scripts/test_mainwave_institutional_research.py"
       - "scripts/test_dataset_audit.py"
       - "scripts/test_mainwave_baostock_supplement.py"
       - "scripts/mainwave/event_timing.py"
@@ -75,6 +77,7 @@ jobs:
           PYTHONPATH=scripts python3 scripts/test_mainwave_beneficiary_evidence.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_pit_financial_coverage.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_institutional_flow.py -v
+          PYTHONPATH=scripts python3 scripts/test_mainwave_institutional_research.py -v
           PYTHONPATH=scripts python3 scripts/test_dataset_audit.py -v
           PYTHONPATH=scripts python3 -m py_compile scripts/mainwave/event_timing.py scripts/run_event_timing_research.py
           PYTHONPATH=scripts python3 scripts/test_event_timing.py -v
