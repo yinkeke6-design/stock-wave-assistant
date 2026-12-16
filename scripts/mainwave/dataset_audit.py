@@ -6,6 +6,7 @@ This is a data-integrity gate, not a strategy backtest. It never repairs source 
 from __future__ import annotations
 
 import argparse
+from array import array
 import csv
 import gzip
 import hashlib
@@ -34,6 +35,10 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
         "date_min": None, "date_max": None,
         "year_rows": {}, "sample_errors": [], "out_of_order_samples": [], "duplicate_adjacent_samples": [],
         "numeric_missing_values": 0, "numeric_missing_by_column": {}, "numeric_invalid_by_column": {},
+        "numeric_missing_samples": [], "ohlc_order_samples": [],
+        "full_duplicate_key_count": None, "nonadjacent_duplicate_key_count": None,
+        "duplicate_key_samples": [], "duplicate_detection_method": "adjacent_only_fallback",
+        "key_encoding_skipped_rows": 0,
     }
     if not path.is_file():
         result["status"] = "MISSING"
@@ -51,13 +56,16 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
         result["header"] = reader.fieldnames or []
         result["missing_columns"] = sorted(required - set(result["header"]))
         previous_key = None
+        key_buffer = array("Q")
         for row in reader:
             result["rows"] += 1
             d = (row.get("date") or row.get("dividOperateDate") or "").strip()[:10]
             code = (row.get("code") or "").strip().lower()
+            key_is_valid = False
             if kind == "daily":
                 try:
                     date.fromisoformat(d)
+                    key_is_valid = True
                     result["year_rows"][d[:4]] = result["year_rows"].get(d[:4], 0) + 1
                     result["date_min"] = d if result["date_min"] is None else min(result["date_min"], d)
                     result["date_max"] = d if result["date_max"] is None else max(result["date_max"], d)
@@ -70,6 +78,8 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                     raw_value = (row.get(key) or "").strip()
                     if not raw_value:
                         result["numeric_missing_values"] += 1
+                        if len(result["numeric_missing_samples"]) < 20:
+                            result["numeric_missing_samples"].append({"row": result["rows"], "code": code, "date": d, "column": key})
                         result["numeric_missing_by_column"][key] = result["numeric_missing_by_column"].get(key, 0) + 1
                         continue
                     try:
@@ -86,6 +96,8 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                         result["nonpositive_ohlc"] += 1
                     if nums["high"] < max(nums["open"], nums["close"], nums["low"]) or nums["low"] > min(nums["open"], nums["close"], nums["high"]):
                         result["ohlc_order_errors"] += 1
+                        if len(result["ohlc_order_samples"]) < 20:
+                            result["ohlc_order_samples"].append({"row": result["rows"], "code": code, "date": d, "open": nums["open"], "high": nums["high"], "low": nums["low"], "close": nums["close"]})
                 if nums.get("volume", 0) < 0 or nums.get("amount", 0) < 0:
                     result["negative_volume_or_amount"] += 1
                 key = (code, d)
@@ -101,9 +113,13 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                         if len(result["out_of_order_samples"]) < 20:
                             result["out_of_order_samples"].append({"previous_key": previous_key, "current_key": key, "row": result["rows"]})
                 previous_key = key
+                if key_is_valid and len(code) == 9 and code[2] == "." and code[:2] in {"sh", "sz", "bj"} and code[3:].isdigit():
+                    market_id = {"sh": 0, "sz": 1, "bj": 2}[code[:2]]
+                    key_buffer.append(((market_id * 1_000_000 + int(code[3:])) << 32) | int(d.replace("-", "")))
             elif kind == "adjust":
                 try:
                     date.fromisoformat(d)
+                    key_is_valid = True
                 except ValueError:
                     result["invalid_dates"] += 1
                 raw_factor = (row.get("backAdjustFactor") or "").strip()
@@ -133,11 +149,37 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                         if len(result["out_of_order_samples"]) < 20:
                             result["out_of_order_samples"].append({"previous_key": previous_key, "current_key": key, "row": result["rows"]})
                 previous_key = key
+                if key_is_valid and len(code) == 9 and code[2] == "." and code[:2] in {"sh", "sz", "bj"} and code[3:].isdigit():
+                    market_id = {"sh": 0, "sz": 1, "bj": 2}[code[:2]]
+                    key_buffer.append(((market_id * 1_000_000 + int(code[3:])) << 32) | int(d.replace("-", "")))
             if len(result["sample_errors"]) < 20 and (
                 (kind == "daily" and (not d or not code))
                 or (kind == "adjust" and (not d or not code))
             ):
                 result["sample_errors"].append({"row": result["rows"], "date": d, "code": code})
+    try:
+        import numpy as np
+        key_array = np.frombuffer(key_buffer, dtype=np.uint64)
+        key_array.sort()
+        duplicate_positions = np.flatnonzero(key_array[1:] == key_array[:-1])
+        result["full_duplicate_key_count"] = int(duplicate_positions.size)
+        result["nonadjacent_duplicate_key_count"] = max(
+            0, result["full_duplicate_key_count"] - result["duplicate_adjacent_key"]
+        )
+        result["key_encoding_skipped_rows"] = max(0, result["rows"] - len(key_buffer))
+        result["duplicate_detection_complete"] = result["key_encoding_skipped_rows"] == 0
+        result["duplicate_detection_method"] = "numpy_sorted_uint64_code_date_keys"
+        for pos in duplicate_positions[:20]:
+            encoded = int(key_array[pos])
+            code_id = encoded >> 32
+            date_id = encoded & 0xFFFFFFFF
+            market_id, digits = divmod(code_id, 1_000_000)
+            market = ("sh", "sz", "bj")[market_id] if market_id in (0, 1, 2) else "??"
+            date_text = f"{date_id // 10000:04d}-{(date_id // 100) % 100:02d}-{date_id % 100:02d}"
+            result["duplicate_key_samples"].append({"code": f"{market}.{digits:06d}", "date": date_text})
+    except Exception as exc:
+        result["duplicate_detection_complete"] = False
+        result["duplicate_detection_method"] = f"adjacent_only_fallback: {type(exc).__name__}"
     structural_ok = bool(result["rows"]) and not result["missing_columns"]
     result["status"] = "STRUCTURE_OK_WITH_QUALITY_FLAGS" if structural_ok else "FAILED"
     return result

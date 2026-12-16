@@ -59,7 +59,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install BaoStock PIT financial API client
-        run: python -m pip install --disable-pip-version-check baostock
+        run: python -m pip install --disable-pip-version-check baostock numpy
 
       - name: Ensure Ghostscript is available for Cninfo PDF text extraction
         run: |

@@ -34,17 +34,27 @@ class DatasetAuditDiagnosticsTests(unittest.TestCase):
             {**base, "date": "2024-01-01", "code": "sh.600000", "volume": ""},
             {**base, "date": "2024-01-01", "code": "sh.600001", "amount": "bad", "high": "8"},
             {**base, "date": "2024-01-01", "code": "sh.600001"},
+            {**base, "date": "2024-01-02", "code": "sh.600000"},  # non-adjacent duplicate
         ]
         got = audit_csv_gz(self._write_gzip_csv(rows, header), REQUIRED_DAILY, "daily")
         self.assertEqual(got["numeric_missing_by_column"]["volume"], 1)
         self.assertEqual(got["numeric_invalid_by_column"]["amount"], 1)
         self.assertEqual(got["numeric_parse_errors"], 1)
-        self.assertEqual(got["out_of_order_keys"], 1)
+        self.assertEqual(got["full_duplicate_key_count"], 0)
+        self.assertTrue(got["duplicate_detection_complete"])
+        self.assertEqual(got["out_of_order_keys"], 2)
         self.assertEqual(got["duplicate_adjacent_key"], 1)
-        self.assertEqual(len(got["out_of_order_samples"]), 1)
+        self.assertEqual(len(got["out_of_order_samples"]), 2)
         self.assertEqual(len(got["duplicate_adjacent_samples"]), 1)
+        self.assertEqual(got["full_duplicate_key_count"], 2)
+        self.assertEqual(got["nonadjacent_duplicate_key_count"], 1)
+        self.assertEqual(len(got["duplicate_key_samples"]), 2)
+        self.assertEqual(got["duplicate_detection_method"], "numpy_sorted_uint64_code_date_keys")
+        self.assertEqual(got["key_encoding_skipped_rows"], 0)
         self.assertEqual(got["ohlc_order_errors"], 1)
-        self.assertFalse(got["duplicate_detection_complete"])
+        self.assertEqual(len(got["ohlc_order_samples"]), 1)
+        self.assertFalse(got["key_order_monotonic"])
+        self.assertTrue(got["duplicate_detection_complete"])
 
     def test_adjust_factor_blank_is_missing_not_malformed(self):
         header = sorted(REQUIRED_ADJUST)
