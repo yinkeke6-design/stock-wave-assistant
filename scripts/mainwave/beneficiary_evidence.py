@@ -367,6 +367,32 @@ def _fetch_sina_ipo_business_scope(code: str, asof: date, cache_dir: Optional[Pa
     }
 
 
+def _classify_beneficiary_evidence(
+    *,
+    has_structured_match: bool,
+    matched_revenue_pct: float,
+    has_order_or_project_match: bool,
+    has_periodic_report_pit: bool,
+    has_filing_kw_match: bool,
+    has_fulltext_body_match: bool,
+    has_profile_kw_match: bool,
+) -> tuple[str, str]:
+    """Classify issuer benefit without treating announcement titles as proof."""
+    if has_structured_match and matched_revenue_pct >= 20.0:
+        return "DIRECT_BUSINESS", "A_VERIFIED"
+    if has_order_or_project_match:
+        return "DISCLOSED_ORDER", "B_AUTHORITATIVE"
+    # A filing title is only a retrieval hint. Direct-business evidence needs
+    # structured PIT revenue data or an actual keyword hit in a dated report body.
+    if has_structured_match or (has_periodic_report_pit and has_fulltext_body_match):
+        return "DIRECT_BUSINESS", "B_AUTHORITATIVE"
+    if has_filing_kw_match or has_fulltext_body_match or (has_periodic_report_pit and has_profile_kw_match):
+        return "PRODUCT_TECH_RELATED", "C_PARTIAL"
+    if has_profile_kw_match:
+        return "CONCEPT_ONLY", "C_PARTIAL"
+    return "UNVERIFIED", "NOT_AVAILABLE"
+
+
 def trace_beneficiary_evidence(
     code: str,
     asof_date: str,
@@ -528,25 +554,16 @@ def trace_beneficiary_evidence(
                 "caveat": sina_biz.get("caveat"),
             })
 
-    # Classify strictly without exaggeration
-    if has_structured_match and matched_revenue_pct >= 20.0:
-        b_status = "DIRECT_BUSINESS"
-        conf = "A_VERIFIED"
-    elif has_order_or_project_match:
-        b_status = "DISCLOSED_ORDER"
-        conf = "B_AUTHORITATIVE"
-    elif has_structured_match or (has_filing_kw_match and has_periodic_report_pit) or (has_periodic_report_pit and has_fulltext_body_match):
-        b_status = "DIRECT_BUSINESS"
-        conf = "B_AUTHORITATIVE"
-    elif has_filing_kw_match or has_fulltext_body_match or (has_periodic_report_pit and has_profile_kw_match):
-        b_status = "PRODUCT_TECH_RELATED"
-        conf = "C_PARTIAL"
-    elif has_profile_kw_match:
-        b_status = "CONCEPT_ONLY"
-        conf = "C_PARTIAL"
-    else:
-        b_status = "UNVERIFIED"
-        conf = "NOT_AVAILABLE"
+    # A filing title is only a retrieval hint, never proof of direct business benefit.
+    b_status, conf = _classify_beneficiary_evidence(
+        has_structured_match=has_structured_match,
+        matched_revenue_pct=matched_revenue_pct,
+        has_order_or_project_match=has_order_or_project_match,
+        has_periodic_report_pit=has_periodic_report_pit,
+        has_filing_kw_match=has_filing_kw_match,
+        has_fulltext_body_match=has_fulltext_body_match,
+        has_profile_kw_match=has_profile_kw_match,
+    )
 
     return {
         "code": normed,
