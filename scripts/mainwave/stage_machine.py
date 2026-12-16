@@ -104,12 +104,33 @@ def evaluate_stage(
     technical_stage = stage
     evidence_gated = False
     radar_tier = (radar or {}).get("tier")
+    radar_gates = (radar or {}).get("confirmation_gates") or {}
+    required_confirmation_gates = (
+        "policy_pit_available",
+        "industry_pit_available",
+        "policy_industry_chain_consistent",
+        "beneficiary_authoritative",
+        "financial_five_dimensions_available",
+        "institutional_pit_evidence_available",
+        "technical_real_ohlcv",
+        "ma_bullish_aligned",
+        "volume_or_vcp_trigger",
+        "no_risk_flags",
+    )
+    # Do not trust the summary tier alone: independently verify the complete
+    # PIT evidence contract at the final stage boundary.
+    radar_confirmation_valid = (
+        radar is not None
+        and radar_tier == "MAIN_WAVE_CONFIRMATION"
+        and (radar or {}).get("pit_only_verified") is True
+        and all(radar_gates.get(key) is True for key in required_confirmation_gates)
+    )
     if radar is not None and not position_held:
         if radar_tier == "RISK_WARNING":
             stage = None
             reason = "Radar evidence layer reports RISK_WARNING; technical pattern is not promoted to a main-wave stage."
             evidence_gated = True
-        elif stage in ("TRIGGER", "TREND") and radar_tier != "MAIN_WAVE_CONFIRMATION":
+        elif stage in ("TRIGGER", "TREND") and not radar_confirmation_valid:
             stage = "WATCH"
             reason = (
                 "Technical trigger/trend is downgraded to WATCH because policy, industry, "
@@ -121,7 +142,8 @@ def evaluate_stage(
         "stage": stage,
         "technical_stage_before_evidence_gate": technical_stage,
         "radar_tier": radar_tier,
-        "radar_confirmation_gates": (radar or {}).get("confirmation_gates"),
+        "radar_confirmation_gates": radar_gates,
+        "radar_confirmation_valid": radar_confirmation_valid if radar is not None else None,
         "evidence_gated": evidence_gated,
         "status": (
             "BLOCKED_EVIDENCE_RISK" if radar is not None and radar_tier == "RISK_WARNING" and not position_held
