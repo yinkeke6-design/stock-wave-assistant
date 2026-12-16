@@ -15,7 +15,7 @@ def read_json(path: Path) -> dict:
         raise ValueError(f"Expected JSON object: {path}")
     return value
 
-def build_snapshot(acceptance: dict, stage2: dict, *, run_id: str = "", commit: str = "") -> dict:
+def build_snapshot(acceptance: dict, stage2: dict, *, run_id: str = "", commit: str = "", event_timing: dict | None = None) -> dict:
     tests = acceptance.get("automated_tests") or {}
     coverage = acceptance.get("dataset_coverage") or {}
     prime = coverage.get("market_index_prime") or {}
@@ -73,6 +73,14 @@ def build_snapshot(acceptance: dict, stage2: dict, *, run_id: str = "", commit: 
         "industry_snapshots": (acceptance.get("industry_audit") or {}).get("snapshot_count"),
         "linkage_honesty_summary": acceptance.get("linkage_honesty_summary") or {},
         "six_stage_state_machine_summary": summary,
+        "event_timing_research": ({
+            "research_status": (event_timing or {}).get("research_status"),
+            "case_count": (event_timing or {}).get("case_count"),
+            "event_input_count": (event_timing or {}).get("event_input_count"),
+            "summary_by_event_type": (event_timing or {}).get("summary_by_event_type") or {},
+            "placebo_control": (event_timing or {}).get("placebo_control") or {},
+            "trade_signal": "NONE",
+        } if event_timing else None),
         "coverage_note": summary.get("coverage_note") or "Full-market scan has not been verified.",
         "cases": cases,
         "live_enabled": False,
@@ -87,6 +95,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=ROOT / "data/research/mainwave-linkage-latest.json")
     parser.add_argument("--run-id", default="")
     parser.add_argument("--commit", default="")
+    parser.add_argument("--event-timing", type=Path, default=ROOT / "output/EVENT-TIMING-PHASE2-PILOT.json")
     args = parser.parse_args()
     acceptance = read_json(args.acceptance)
     stage2 = read_json(args.stage2)
@@ -96,7 +105,8 @@ def main() -> None:
             "rows": (audit.get("totals") or {}).get("rows"),
             "snapshot_count": (audit.get("snapshot_dates") or {}).get("count"),
         }
-    snapshot = build_snapshot(acceptance, stage2, run_id=args.run_id, commit=args.commit)
+    event_timing = read_json(args.event_timing) if args.event_timing.exists() else None
+    snapshot = build_snapshot(acceptance, stage2, run_id=args.run_id, commit=args.commit, event_timing=event_timing)
     if snapshot["automated_tests"]["total_run"] < 1 or len(snapshot["cases"]) != 10:
         raise SystemExit("Refusing to publish incomplete acceptance snapshot.")
     args.output.parent.mkdir(parents=True, exist_ok=True)

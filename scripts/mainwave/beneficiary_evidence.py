@@ -27,7 +27,7 @@ def _find_order_context_hits(text: str, keywords: List[str]) -> List[Dict[str, A
     """Return order evidence only when a policy/product keyword and contract term co-occur locally."""
     if not text or not keywords:
         return []
-    order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
+    order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "订单金额", "项目金额", "收到中标通知")
     # Keep commas inside a sentence (e.g. product + contract details), but do not
     # bridge separate sentences or paragraphs.
     sentences = [part.strip() for part in re.split(r"[。！？!?；;\n]+", str(text)) if part.strip()]
@@ -35,12 +35,31 @@ def _find_order_context_hits(text: str, keywords: List[str]) -> List[Dict[str, A
     for sentence in sentences:
         keyword_hits = [kw for kw in keywords if kw and kw in sentence]
         term_hits = [term for term in order_terms if term in sentence]
+        risk_context = ("尚未形成订单", "未形成订单", "尚未签订", "未签订合同", "不构成订单", "不构成合同", "无法保证", "风险提示", "重大不确定性", "存在不确定性", "不代表公司", "意向性协议")
+        if any(term in sentence for term in risk_context):
+            continue
         if keyword_hits and term_hits:
             hits.append({
                 "context": sentence[:360],
                 "keyword_hits": keyword_hits,
                 "order_term_hits": "、".join(term_hits),
             })
+    return hits
+
+
+def _find_business_context_hits(text: str, keywords: List[str]) -> List[Dict[str, Any]]:
+    """Require issuer product/business anchors in the same sentence as a topic keyword."""
+    if not text or not keywords:
+        return []
+    anchors = ("主营业务", "主要产品", "核心产品", "产品收入", "业务收入", "分产品", "主要从事", "产能", "营业收入")
+    exclusions = ("风险提示", "风险因素", "尚未形成", "未形成订单", "不构成", "不涉及", "无法保证", "存在不确定性", "行业背景", "市场空间")
+    sentences = [part.strip() for part in re.split(r"[。！？!?；;\n]+", str(text)) if part.strip()]
+    hits: List[Dict[str, Any]] = []
+    for sentence in sentences:
+        kw_hits = [kw for kw in keywords if kw and kw in sentence]
+        anchor_hits = [anchor for anchor in anchors if anchor in sentence]
+        if kw_hits and anchor_hits and not any(term in sentence for term in exclusions):
+            hits.append({"context": sentence[:360], "keyword_hits": kw_hits, "business_anchor_hits": list(anchor_hits)})
     return hits
 
 
@@ -102,8 +121,6 @@ def _extract_cninfo_pdf_excerpt(
             }
         try:
             ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
             req = urllib.request.Request(
                 pdf_url,
                 headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"},
@@ -172,6 +189,7 @@ def _extract_cninfo_pdf_excerpt(
     order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
     body_order_term_hits = [term for term in order_terms if term in cleaned]
     body_order_context_hits = _find_order_context_hits(cleaned, keywords)
+    body_business_context_hits = _find_business_context_hits(cleaned, keywords)
     biz_anchors = ["主营业务", "主要产品", "营业收入", "项目", "合同", "研发", "产能"]
     search_terms = body_kw_hits + [t for t in biz_anchors if t in cleaned]
     excerpt = cleaned[:450]
@@ -192,6 +210,7 @@ def _extract_cninfo_pdf_excerpt(
         "body_keyword_hits": body_kw_hits,
         "body_order_term_hits": body_order_term_hits,
         "body_order_context_hits": body_order_context_hits,
+        "body_business_context_hits": body_business_context_hits,
         "body_excerpt": excerpt,
     }
 
@@ -251,7 +270,7 @@ def _fetch_cninfo_announcements_pit(
             ts_ms = a.get("announcementTime")
             pub_d = None
             if ts_ms:
-                pub_d = datetime.fromtimestamp(float(ts_ms) / 1000.0, timezone.utc).date()
+                pub_d = datetime.fromtimestamp(float(ts_ms) / 1000.0, timezone(timedelta(hours=8))).date()
             adj_url = str(a.get("adjunctUrl") or "").strip()
             m_url_d = re.search(r"(\d{4}-\d{2}-\d{2})", adj_url)
             url_d = parse_date(m_url_d.group(1)) if m_url_d else None
@@ -387,7 +406,7 @@ def _classify_beneficiary_evidence(
     # structured PIT revenue data or an actual keyword hit in a dated report body.
     if has_structured_match or has_periodic_report_body_match:
         return "DIRECT_BUSINESS", "B_AUTHORITATIVE"
-    if has_filing_kw_match or has_fulltext_body_match or (has_periodic_report_pit and has_profile_kw_match):
+    if has_filing_kw_match or has_fulltext_body_match:
         return "PRODUCT_TECH_RELATED", "C_PARTIAL"
     if has_profile_kw_match:
         return "CONCEPT_ONLY", "C_PARTIAL"
@@ -517,8 +536,15 @@ def trace_beneficiary_evidence(
                     if bhits:
                         has_fulltext_body_match = True
                         if rec.get("is_periodic"):
-                            has_periodic_report_body_match = True
-                        rec["evidence_grade"] = "B_FILING_FULLTEXT_PIT"
+                            business_hits = pdf_info.get("body_business_context_hits") or []
+                            if business_hits:
+                                has_periodic_report_body_match = True
+                                rec["business_context_hits"] = business_hits
+                                rec["evidence_grade"] = "B_FILING_BUSINESS_CONTEXT_PIT"
+                            else:
+                                rec["evidence_grade"] = "C_FILING_KEYWORD_CONTEXT_PIT"
+                        else:
+                            rec["evidence_grade"] = "C_FILING_KEYWORD_CONTEXT_PIT"
                         for k in bhits:
                             if k not in all_body_hits:
                                 all_body_hits.append(k)

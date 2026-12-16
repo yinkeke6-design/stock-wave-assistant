@@ -26,6 +26,10 @@ on:
       - "scripts/test_mainwave_beneficiary_evidence.py"
       - "scripts/test_mainwave_pit_financial_coverage.py"
       - "scripts/test_mainwave_baostock_supplement.py"
+      - "scripts/mainwave/event_timing.py"
+      - "scripts/run_event_timing_research.py"
+      - "scripts/test_event_timing.py"
+      - "scripts/test_phase2_integrity.py"
       - "data/policy-events-history.json"
       - ".github/workflows/mainwave-full-chain-ci.yml"
 
@@ -66,6 +70,9 @@ jobs:
           PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_beneficiary_evidence.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_pit_financial_coverage.py -v
+          PYTHONPATH=scripts python3 -m py_compile scripts/mainwave/event_timing.py scripts/run_event_timing_research.py
+          PYTHONPATH=scripts python3 scripts/test_event_timing.py -v
+          PYTHONPATH=scripts python3 scripts/test_phase2_integrity.py -v
           PYTHONPATH=. python3 scripts/test_mainwave_stage_machine.py -v
           PYTHONPATH=. python3 scripts/test_mainwave_baostock_supplement.py -v
 
@@ -146,6 +153,7 @@ jobs:
           PYTHONPATH=scripts python3 scripts/run_mainwave_pipeline.py --stage 1 --output data/research/STAGE1-REAL-CHAIN-REPORT.json
           # Stage 2 is generated once by run_full_chain_pipeline.py below; do not run the same 10 cases twice.
           PYTHONPATH=scripts python3 scripts/run_full_chain_pipeline.py
+          PYTHONPATH=scripts python3 scripts/run_event_timing_research.py --stage2-report data/research/STAGE2-10CASES-REAL-CHAIN.json --baostock-dir /tmp/baostock-data --output output/EVENT-TIMING-PHASE2-PILOT.json
           PYTHONPATH=. python3 scripts/test_mainwave_pipeline.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
           mkdir -p output
@@ -154,6 +162,7 @@ jobs:
           cp data/research/FULL-CHAIN-ACCEPTANCE-REPORT.json output/FULL-CHAIN-ACCEPTANCE-REPORT.json
           cp data/research/FULL-CHAIN-ACCEPTANCE-REPORT.md output/FULL-CHAIN-ACCEPTANCE-REPORT.md
           cp data/research/TEST-EXECUTION-LOG.txt output/TEST-EXECUTION-LOG.txt
+          test -s output/EVENT-TIMING-PHASE2-PILOT.json
 
       - name: Publish compact model snapshot to research Pages branch
         env:
@@ -161,7 +170,7 @@ jobs:
           CI_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          python3 scripts/publish_mainwave_snapshot.py --run-id "$CI_RUN_ID" --commit "$CI_COMMIT"
+          python3 scripts/publish_mainwave_snapshot.py --run-id "$CI_RUN_ID" --commit "$CI_COMMIT" --event-timing output/EVENT-TIMING-PHASE2-PILOT.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/research/mainwave-linkage-latest.json
@@ -201,5 +210,6 @@ jobs:
             output/TEST-EXECUTION-LOG.txt
             output/DATASET-INTEGRITY-AUDIT.json
             output/PIT-INDUSTRY-AUDIT.json
+            output/EVENT-TIMING-PHASE2-PILOT.json
           retention-days: 90
           if-no-files-found: error

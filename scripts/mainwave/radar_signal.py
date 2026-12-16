@@ -135,18 +135,25 @@ def generate_main_wave_signal(
         tier = "RISK_WARNING"
     elif all(confirmation_gates.values()):
         tier = "MAIN_WAVE_CONFIRMATION"
-    elif beneficiary_ok and tech_ok and (
+    elif beneficiary_confirmation_grade and tech_ok and (
         (technical.get("vcp") or {}).get("vcp_contracting")
         or technical.get("false_breakdown_reclaim")
-        or (technical.get("pos_in_250d_pct") or 100) <= 45
-        or inst_top10 >= 2
+        or technical.get("pre_breakout_unusual_activity")
+        or (technical.get("ma_bullish_aligned") and (technical.get("day_volume_ratio_vs_20d") or 0) >= 1.2)
     ):
         tier = "OBSERVATION_POOL"
-    else:
+    elif beneficiary_confirmation_grade and tech_ok and (
+        technical.get("ma_bullish_aligned")
+        or technical.get("pre_breakout_unusual_activity")
+        or technical.get("false_breakdown_reclaim")
+    ):
         tier = "PRE_LAUNCH_RADAR"
+    else:
+        tier = "NO_SIGNAL"
 
     return {
         "tier": tier,
+        "signal_reason": ("PIT受益证据达到A/B级且存在真实量价前兆" if tier in ("OBSERVATION_POOL", "PRE_LAUNCH_RADAR", "MAIN_WAVE_CONFIRMATION") else ("风险条件阻断" if tier == "RISK_WARNING" else "缺少A/B级受益证据或有效技术前兆")),
         "pit_only_verified": all(confirmation_gates.values()),
         "confirmation_gates": confirmation_gates,
         "reasons": reasons,
