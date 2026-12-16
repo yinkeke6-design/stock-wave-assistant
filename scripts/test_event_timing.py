@@ -130,5 +130,19 @@ class EventTimingTests(unittest.TestCase):
         self.assertEqual(summary["POLICY"]["pct_disclosure_before_launch"], 100.0)
 
 
+    def test_placebo_control_is_reproducible_and_reports_sample_size(self):
+        prices = bars_from_closes([100.0] * 180)
+        report = analyze_event_timing([{
+            "code": "sh.600000", "event_type": "POLICY",
+            "public_date": "2024-04-01", "source_url": "https://x.test/policy",
+        }], prices)
+        report["code"] = "sh.600000"
+        a = summarize_placebo_controls([report], {"sh.600000": prices}, permutations=25, seed=7)
+        b = summarize_placebo_controls([report], {"sh.600000": prices}, permutations=25, seed=7)
+        self.assertEqual(a, b)
+        self.assertEqual(a["results"]["POLICY"]["n_real_events_with_complete_horizon"], 1)
+        self.assertEqual(a["results"]["POLICY"]["real_next_launch_rate_pct"], 0.0)
+        self.assertEqual(a["results"]["POLICY"]["placebo_mean_rate_pct"], 0.0)
+
 if __name__ == "__main__":
     unittest.main()
