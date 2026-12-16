@@ -85,6 +85,20 @@ def evaluate_stage(
     elif position_held:
         stage = "HOLD"
         reason = "Position context supplied; structural exit gate has not fired."
+    elif (
+        radar is not None
+        and radar.get("tier") in ("PRE_LAUNCH_RADAR", "OBSERVATION_POOL")
+        and technical.get("status") == "COMPUTED_REAL_OHLCV"
+        and bars >= 250
+    ):
+        # Evidence-led early radar must remain visible even when the strict
+        # long-base width filter is not yet satisfied. This is WATCH only:
+        # it is never a trigger or trade instruction.
+        stage = "WATCH"
+        reason = (
+            "Evidence radar identifies a pre-launch/observation candidate; "
+            "retain it for monitoring while long-base geometry remains unqualified."
+        )
     elif not base_valid:
         stage = None
         reason = "Long-base structure failed provisional 120/250/6-24 month width gates."
