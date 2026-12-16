@@ -36,6 +36,7 @@ from mainwave.pit_financials import filter_pit_financial_rows, query_pit_financi
 from mainwave.pit_industry import query_pit_industry
 from mainwave.policy_events import verify_policy_source
 from mainwave.radar_signal import generate_main_wave_signal
+from mainwave.stage_machine import evaluate_stage
 
 
 class MainWaveRealAcceptanceTests(unittest.TestCase):
@@ -303,6 +304,43 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             technical={"status": "COMPUTED_REAL_OHLCV", "ma_bullish_aligned": False, "vcp": {"vcp_contracting": False}, "market_breadth": {"market_regime": "RISK_OFF", "b60_pct": 21}},
         )
         self.assertEqual(bear["tier"], "RISK_WARNING")
+
+    # 11b. A PIT pre-launch radar candidate remains visible as WATCH even before strict base-width qualification.
+    def test_11b_prelaunch_radar_is_not_hidden_by_strict_base_width_gate(self):
+        technical = {
+            "status": "COMPUTED_REAL_OHLCV",
+            "tradable_bars_le_asof": 320,
+            "asof_date": "2024-01-02",
+            "adj_close": 12.0, "ma20": 11.8, "ma60": 11.2,
+            "base_120d_width_pct": 48.0,
+            "base_250d_width_pct": 92.0,
+            "base_6_to_24m_width_pct": 130.0,
+            "stock_ret20_pct": 2.0, "stock_ret60_pct": 4.0,
+            "pos_in_250d_pct": 55.0,
+            "day_volume_ratio_vs_20d": 0.95,
+            "vcp": {"vcp_contracting": False},
+            "ma_bullish_aligned": False,
+        }
+        radar = {"tier": "PRE_LAUNCH_RADAR", "pit_only_verified": False, "confirmation_gates": {}}
+        result = evaluate_stage(technical=technical, radar=radar)
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertEqual(result["status"], "CLASSIFIED")
+        self.assertEqual(result["trade_signal"], "NONE")
+        self.assertFalse(result["base_valid"])
+
+    # 11c. Partial financial evidence can never satisfy the five-dimension confirmation gate.
+    def test_11c_partial_financials_never_confirm_main_wave(self):
+        result = generate_main_wave_signal(
+            policy={"status": "AVAILABLE"},
+            pit_industry={"status": "AVAILABLE", "snapshot_date": "2024-01-31"},
+            industry_chain={"status": "AVAILABLE", "chain_alignment": "DIRECT_CSRC_INDUSTRY_MATCH"},
+            beneficiary={"beneficiary_status": "DIRECT_BUSINESS", "confidence_level": "A_VERIFIED"},
+            financials={"status": "PARTIAL", "metrics": {"growth": {"revenue_yoy_pct": 25.0, "parent_net_profit_yoy_pct": 30.0}}},
+            institutional_flow={"top10_freeholders_pit": {"status": "AVAILABLE", "institutional_count": 2, "institutional_hold_ratio_pct": 5.0}},
+            technical={"status": "COMPUTED_REAL_OHLCV", "ma_bullish_aligned": True, "day_volume_ratio_vs_20d": 1.5, "vcp": {"vcp_contracting": True}, "market_breadth": {"market_regime": "RISK_ON"}},
+        )
+        self.assertFalse(result["confirmation_gates"]["financial_five_dimensions_available"])
+        self.assertNotEqual(result["tier"], "MAIN_WAVE_CONFIRMATION")
 
     # 12. Historical Stamp Tax Rule Check (10bps pre-2023-08-28 vs 5bps post-2023-08-28)
     def test_12_historical_stamp_tax_regime(self):
