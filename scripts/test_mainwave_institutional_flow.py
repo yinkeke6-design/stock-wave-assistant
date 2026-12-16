@@ -43,6 +43,25 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertEqual(got["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
         self.assertEqual(got["lookback_window_type"], "CALENDAR_DAYS")
 
+    def test_lhb_t_day_is_quarantined_and_available_on_t_plus_1(self):
+        rows = [
+            {"TRADE_DATE": "2026-06-01", "BILLBOARD_NET_AMT": 12.0},
+            {"TRADE_DATE": "2026-06-02", "BILLBOARD_NET_AMT": 30.0},
+        ]
+
+        # On T itself, after-close LHB publication is not assumed to be
+        # available to an as-of-T decision.
+        on_t = filter_lhb_pit(rows, date(2026, 6, 1))
+        self.assertEqual(on_t["events_last_180_calendar_days"], 0)
+        self.assertEqual(on_t["same_day_trade_date_rows_blocked"], 2)
+
+        # On T+1, T's after-close publication is usable, while T+1 data
+        # remains quarantined until its own next session.
+        on_t_plus_1 = filter_lhb_pit(rows, date(2026, 6, 2))
+        self.assertEqual(on_t_plus_1["events_last_180_calendar_days"], 1)
+        self.assertEqual(on_t_plus_1["latest_trade_date"], "2026-06-01")
+        self.assertEqual(on_t_plus_1["same_day_trade_date_rows_blocked"], 1)
+
     def test_lhb_fetches_multiple_pages_and_stops_after_180d_window(self):
         old_page = [{"TRADE_DATE": "2025-12-31", "BILLBOARD_NET_AMT": 5}]
         current_page = [
