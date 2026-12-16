@@ -5,7 +5,7 @@ from mainwave.event_timing import analyze_event_timing, detect_price_launch_date
 
 
 def bars_from_closes(closes):
-    return [{"date": (date(2024, 1, 1) + timedelta(days=i)).isoformat(), "adj_close": float(v), "adj_high": float(v) * 1.001} for i, v in enumerate(closes)]
+    return [{"date": (date(2024, 1, 1) + timedelta(days=i)).isoformat(), "adj_close": float(v), "adj_high": float(v) * 1.001, "close": float(v), "high": float(v) * 1.001} for i, v in enumerate(closes)]
 
 
 class EventTimingTests(unittest.TestCase):
