@@ -30,7 +30,7 @@ from mainwave.market_engine import (
     compute_technical_features,
     simulate_forward_execution,
 )
-from mainwave.pit_financials import query_pit_financials
+from mainwave.pit_financials import apply_cninfo_pdf_cross_verification, query_pit_financials
 from mainwave.pit_industry import evaluate_policy_industry_chain, query_pit_industry
 from mainwave.policy_events import query_policy_events
 from mainwave.radar_signal import generate_main_wave_signal
@@ -266,6 +266,9 @@ def run_single_case(
         max_disclosed_report_date=max_fin_rd,
         cache_dir=cache_dir / "http",
     )
+
+    # Admit BaoStock ratios only when all five dimensions reconcile to the matching original CNINFO PDF.
+    financials = apply_cninfo_pdf_cross_verification(financials, beneficiary, asof)
 
     # 5. Institutional & Capital Flow (strict PIT)
     inst_flow = query_institutional_and_capital_flow(code, asof, cache_dir=cache_dir / "http")

@@ -38,7 +38,7 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
         "numeric_missing_samples": [], "ohlc_order_samples": [],
         "full_duplicate_key_count": None, "nonadjacent_duplicate_key_count": None,
         "duplicate_key_samples": [], "duplicate_detection_method": "adjacent_only_fallback",
-        "key_encoding_skipped_rows": 0,
+        "key_encoding_skipped_rows": 0, "code_group_reentries": 0, "code_group_reentry_samples": [],
     }
     if not path.is_file():
         result["status"] = "MISSING"
@@ -56,6 +56,9 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
         result["header"] = reader.fieldnames or []
         result["missing_columns"] = sorted(required - set(result["header"]))
         previous_key = None
+        previous_code = None
+        last_date_by_code = {}
+        seen_codes = set()
         key_buffer = array("Q")
         for row in reader:
             result["rows"] += 1
@@ -220,7 +223,7 @@ def main() -> int:
     report = {
         "schema_version": "dataset-audit-v1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "scope": "streaming structural and basic quality audit; no repairs; daily/adjust duplicate detection is complete only when keys are monotonic by (code,date); otherwise non-adjacent duplicates remain unverified",
+        "scope": "streaming structural and basic quality audit; no repairs; full duplicate-key counts use sorted uint64 (market,code,date) keys; date order is checked within each code, and code-group reentries are reported separately",
         "files": {
             "daily": audit_csv_gz(base / "daily_all.csv.gz", REQUIRED_DAILY, "daily"),
             "adjust_factors": audit_csv_gz(base / "adjust_factors_all.csv.gz", REQUIRED_ADJUST, "adjust"),

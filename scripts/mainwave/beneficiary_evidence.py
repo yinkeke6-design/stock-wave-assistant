@@ -72,25 +72,84 @@ def _periodic_report_rank(title: str) -> int:
     return 1
 
 
-def _find_financial_metric_contexts(text: str) -> List[Dict[str, str]]:
-    """Extract auditable text windows around financial-statement labels; do not infer values."""
+def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
+    """Select auditable filing-table contexts, retaining units and raw numeric tokens."""
     if not text:
         return []
     cleaned = re.sub(r"\s+", " ", str(text)).strip()
     labels = (
         "营业收入", "营业总收入", "营业成本", "归属于上市公司股东的净利润",
         "扣除非经常性损益后的净利润", "经营活动产生的现金流量净额",
-        "总资产", "总负债", "流动资产合计", "流动负债合计",
-        "加权平均净资产收益率", "基本每股收益", "存货", "应收账款",
+        "资产总额", "总资产", "负债合计", "总负债",
+        "流动资产合计", "流动负债合计", "加权平均净资产收益率",
+        "基本每股收益", "存货", "应收账款",
     )
-    contexts: List[Dict[str, str]] = []
-    seen = set()
+    unit_re = re.compile(r"单位\s*[:：]\s*(?:人民币)?\s*(百万元|千元|万元|亿元|元)")
+    number_re = re.compile(r"\(?-?\d[\d,]*(?:\.\d+)?\)?%?")
+    headings = (
+        "合并资产负债表", "母公司资产负债表", "合并利润表",
+        "主要会计数据和财务指标", "主要会计数据", "主要财务指标",
+    )
+    contexts: List[Dict[str, Any]] = []
     for label in labels:
-        idx = cleaned.find(label)
-        if idx < 0 or label in seen:
-            continue
-        seen.add(label)
-        contexts.append({"label": label, "context": cleaned[max(0, idx - 90): idx + 260]})
+        best = None
+        for match in re.finditer(re.escape(label), cleaned):
+            idx = match.start()
+            prefix = cleaned[max(0, idx - 2200):idx]
+            snippet = cleaned[max(0, idx - 180):min(len(cleaned), idx + 380)]
+            tail = cleaned[idx + len(label):min(len(cleaned), idx + len(label) + 260)]
+            numbers = number_re.findall(tail)
+            unit_matches = list(unit_re.finditer(prefix))
+            unit_hint = unit_matches[-1].group(1) if unit_matches else None
+            if not unit_hint:
+                local_units = list(unit_re.finditer(snippet))
+                unit_hint = local_units[-1].group(1) if local_units else None
+            section_hits = [(prefix.rfind(h), h) for h in headings if h in prefix]
+            section_hint = max(section_hits, default=(-1, None))[1]
+            score = 0
+            if any(x in snippet for x in ("本报告期", "本期数", "本期金额", "本报告期末")):
+                score += 3
+            if any(x in snippet for x in ("上年同期", "上年度末", "上年末")):
+                score += 3
+            if unit_hint:
+                score += 2
+            if len(numbers) >= 2:
+                score += 1
+            if section_hint:
+                score += 2
+            if section_hint == "合并资产负债表":
+                score += 2
+            elif section_hint == "母公司资产负债表":
+                score -= 1
+            if label in ("存货", "应收账款") and "流动资产合计" in cleaned[idx:idx + 900]:
+                score += 5
+            if label in ("资产总额", "总资产", "负债合计", "总负债",
+                         "流动资产合计", "流动负债合计", "存货", "应收账款") \
+                    and any(x in prefix[-1800:] for x in ("资产负债表", "资产负债")):
+                score += 2
+            if label in ("营业收入", "营业总收入", "营业成本",
+                         "归属于上市公司股东的净利润",
+                         "经营活动产生的现金流量净额") \
+                    and any(x in prefix[-1800:] for x in ("利润表", "主要会计数据")):
+                score += 2
+            if any(x in snippet for x in ("风险提示", "无法保证", "尚未形成订单")):
+                score -= 3
+            candidate = {
+                "label": label,
+                "context": snippet,
+                "unit_hint": unit_hint,
+                "section_hint": section_hint,
+                "context_score": score,
+                "numeric_tokens_after_label": numbers[:12],
+                "has_parent_company_columns": (
+                    "合并资产负债表" in cleaned[max(0, idx - 900):min(len(cleaned), idx + 300)]
+                    and "母公司资产负债表" in cleaned[max(0, idx - 900):min(len(cleaned), idx + 300)]
+                ),
+            }
+            if best is None or score > best["context_score"]:
+                best = candidate
+        if best is not None:
+            contexts.append(best)
     return contexts
 
 

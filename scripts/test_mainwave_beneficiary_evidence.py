@@ -13,6 +13,19 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertLess(_periodic_report_rank("2012年第一季度报告全文"), _periodic_report_rank("公开发行2011年公司债券募集说明书摘要"))
         self.assertLess(_periodic_report_rank("2023年年度报告"), _periodic_report_rank("招股说明书"))
 
+    def test_financial_metric_context_picker_prefers_balance_sheet_table_over_narrative(self):
+        text = (
+            "公司持续加强存货管理，存货周转效率有所改善。"
+            "合并资产负债表 单位：元 本报告期末 上年度末 存货 100.00 80.00 "
+            "其他流动资产 5.00 流动资产合计 300.00 250.00 "
+            "母公司资产负债表"
+        )
+        item = next(x for x in _find_financial_metric_contexts(text) if x["label"] == "存货")
+        self.assertEqual(item["unit_hint"], "元")
+        self.assertGreaterEqual(item["context_score"], 3)
+        self.assertIn("100.00", item["numeric_tokens_after_label"])
+        self.assertTrue(item["has_parent_company_columns"])
+
     def test_financial_metric_contexts_keep_original_text_around_statement_labels(self):
         text = "主要会计数据：营业收入 12,345万元；归属于上市公司股东的净利润 1,234万元；经营活动产生的现金流量净额 456万元。"
         contexts = {x["label"]: x["context"] for x in _find_financial_metric_contexts(text)}

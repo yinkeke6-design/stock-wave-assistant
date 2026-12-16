@@ -151,7 +151,7 @@ jobs:
           test -s /tmp/baostock-data/securities.csv
           test -n "$(find /tmp/baostock-industry -name '*.csv.gz' -print -quit)"
 
-      - name: Cold-cache build of Stage 1 & Stage 2 reports + 24 acceptance tests
+      - name: Cold-cache build of Stage 1 & Stage 2 reports + 25 acceptance tests
         env:
           BAOSTOCK_DATA_DIR: /tmp/baostock-data
           BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards

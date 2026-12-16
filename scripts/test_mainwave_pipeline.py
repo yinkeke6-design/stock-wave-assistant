@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""24 real acceptance tests including negative fault injections (NO hardcoded PASSED assertions)."""
+"""25 real acceptance tests including negative fault injections (NO hardcoded PASSED assertions)."""
 from __future__ import annotations
 
 import csv

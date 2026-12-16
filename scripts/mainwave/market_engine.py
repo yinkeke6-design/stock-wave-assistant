@@ -300,6 +300,15 @@ def build_market_index_and_extract(
     return _summarize_index(from_cache=False, newly_extracted=len(extracted_rows), scanned_rows=total_rows_scanned)
 
 
+def _ohlc_prices_consistent(open_price: Any, high_price: Any, low_price: Any, close_price: Any) -> bool:
+    """Reject fully populated OHLC bars whose high/low cannot contain open and close."""
+    values = [safe_float(x) for x in (open_price, high_price, low_price, close_price)]
+    if any(x is None for x in values):
+        return True
+    o, h, l, close = values
+    return h >= max(o, l, close) and l <= min(o, h, close)
+
+
 def load_stock_bars(
     code: str,
     *,
@@ -330,6 +339,8 @@ def load_stock_bars(
             h = safe_float(r.get("high"))
             l = safe_float(r.get("low"))
             c = safe_float(r.get("close"))
+            if not _ohlc_prices_consistent(o, h, l, c):
+                continue
             bars.append({
                 "date": d,
                 "code": normed,
@@ -437,6 +448,7 @@ def compute_technical_features(
         raise ValueError(f"Invalid code={code} or asof_date={asof_date}")
 
     all_bars = bars_override if bars_override is not None else load_stock_bars(normed, baostock_dir=baostock_dir, cache_dir=cache_dir)
+    all_bars = [b for b in all_bars if _ohlc_prices_consistent(b.get("open"), b.get("high"), b.get("low"), b.get("close"))]
     if not all_bars:
         return {"status": "NOT_AVAILABLE", "code": normed, "asof_date": asof.isoformat(), "reason": "no_price_series"}
 
@@ -598,6 +610,7 @@ def simulate_forward_execution(
         raise ValueError(f"Invalid code={code} or signal_date={signal_date}")
 
     all_bars = bars_override if bars_override is not None else load_stock_bars(normed, baostock_dir=baostock_dir, cache_dir=cache_dir)
+    all_bars = [b for b in all_bars if _ohlc_prices_consistent(b.get("open"), b.get("high"), b.get("low"), b.get("close"))]
     if not all_bars:
         return {"status": "BLOCKED", "reason": "missing_price_series", "horizons": {}}
 
