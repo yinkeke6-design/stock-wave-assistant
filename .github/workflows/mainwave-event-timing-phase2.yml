@@ -1,0 +1,95 @@
+name: Main-Wave Phase 2 Event Timing Pilot
+
+on:
+  push:
+    branches:
+      - research/event-timing-phase2-v1
+    paths:
+      - "scripts/mainwave/event_timing.py"
+      - "scripts/run_event_timing_research.py"
+      - "scripts/test_event_timing.py"
+      - "scripts/run_mainwave_pipeline.py"
+      - "scripts/mainwave/**"
+      - "scripts/test_mainwave_pipeline.py"
+      - ".github/workflows/mainwave-event-timing-phase2.yml"
+  workflow_dispatch:
+    inputs:
+      market_run_id:
+        description: "Existing run containing baostock-full-dataset"
+        required: true
+        default: "48123450347"
+      industry_run_id:
+        description: "Existing run containing baostock-industry-history"
+        required: true
+        default: "48382524277"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  event-timing-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install runtime dependency
+        run: python -m pip install --disable-pip-version-check baostock
+      - name: Run event-timing unit and causal fault tests
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python3 -m py_compile scripts/mainwave/event_timing.py scripts/run_event_timing_research.py
+          PYTHONPATH=scripts python3 scripts/test_event_timing.py -v
+      - name: Verify pinned data manifest
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MARKET_RUN_ID: ${{ inputs.market_run_id || '48123450347' }}
+          INDUSTRY_RUN_ID: ${{ inputs.industry_run_id || '48382524277' }}
+        run: |
+          python3 scripts/verify_shared_dataset_manifest.py --manifest data/research/shared-dataset-manifest.json --market-run-id "$MARKET_RUN_ID" --industry-run-id "$INDUSTRY_RUN_ID"
+      - name: Download existing full-market dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.market_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+      - name: Download existing PIT industry snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: ${{ inputs.industry_run_id || '48382524277' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-industry
+      - name: Rebuild fresh Stage 2 case events from existing history
+        env:
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards
+          MAINWAVE_CACHE_DIR: /tmp/mainwave-event-cache
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/mainwave-event-cache
+          PYTHONPATH=scripts python3 scripts/run_full_chain_pipeline.py
+          PYTHONPATH=scripts python3 scripts/run_event_timing_research.py --stage2-report data/research/STAGE2-10CASES-REAL-CHAIN.json --baostock-dir /tmp/baostock-data --output output/EVENT-TIMING-PHASE2-PILOT.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("output/EVENT-TIMING-PHASE2-PILOT.json")
+          r=json.loads(p.read_text())
+          assert r["research_status"] == "PILOT_CASES_ONLY_NOT_FULL_MARKET"
+          assert r["case_count"] == 10, r["case_count"]
+          assert r["event_input_count"] >= 0
+          print("Pilot output validated:", r["case_count"], "cases,", r["event_input_count"], "event inputs")
+          PY
+      - name: Upload phase 2 pilot report
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAINWAVE-EVENT-TIMING-PHASE2-${{ github.run_id }}
+          path: output/EVENT-TIMING-PHASE2-PILOT.json
+          retention-days: 90
+          if-no-files-found: error
