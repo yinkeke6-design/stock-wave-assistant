@@ -343,7 +343,6 @@ def run_single_case(
         beneficiary=beneficiary,
         financials=financials,
         inst_flow=inst_flow,
-        inst_research=inst_research,
         tech=tech,
         forward_sim=forward_sim,
     )
