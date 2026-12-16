@@ -202,6 +202,7 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         bull = generate_main_wave_signal(
             policy={"status": "AVAILABLE"},
             pit_industry={"status": "AVAILABLE", "snapshot_date": "2014-08-29"},
+            industry_chain={"status": "AVAILABLE", "chain_alignment": "DIRECT_CSRC_INDUSTRY_MATCH"},
             beneficiary={"beneficiary_status": "DIRECT_BUSINESS", "confidence_level": "A_VERIFIED"},
             financials={"status": "AVAILABLE", "metrics": {"profitability": {"notice_date": "2014-08-28"}, "growth": {"revenue_yoy_pct": 18.4, "parent_net_profit_yoy_pct": 141.3}}},
             institutional_flow={"top10_freeholders_pit": {"status": "AVAILABLE", "institutional_count": 8}, "shareholder_concentration_pit": {"status": "AVAILABLE", "holder_qoq_chg_pct": -6.0}},
@@ -212,6 +213,7 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         bear = generate_main_wave_signal(
             policy={"status": "AVAILABLE"},
             pit_industry={"snapshot_date": "2012-06-29"},
+            industry_chain={"status": "AVAILABLE", "chain_alignment": "CROSS_SECTOR_REQUIRES_ISSUER_EVIDENCE"},
             beneficiary={"beneficiary_status": "UNVERIFIED", "confidence_level": "NOT_AVAILABLE"},
             financials={"status": "AVAILABLE", "metrics": {"profitability": {"notice_date": "2012-04-26"}, "growth": {"revenue_yoy_pct": -22.0, "parent_net_profit_yoy_pct": -65.0}}},
             institutional_flow={},
