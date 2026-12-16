@@ -84,6 +84,19 @@ def generate_main_wave_signal(
             f"最近180个自然日内龙虎榜原始事件记录={lhb_event_count}条"
             "（仅为事件数量，不代表净买入或机构资金流）"
         )
+    session_windows = lhb_pit.get("trading_session_windows") or {}
+    if (
+        lhb_pit.get("pagination_complete_for_180_trading_session_window") is True
+        and session_windows.get("status") == "AVAILABLE"
+        and (lhb_pit.get("trading_calendar_audit") or {}).get("coverage_complete") is True
+    ):
+        for session_count in (120, 180):
+            event_count = session_windows.get(f"events_last_{session_count}_trading_sessions")
+            if event_count is not None:
+                reasons.append(
+                    f"最近{session_count}个交易日内龙虎榜原始事件记录={int(event_count)}条"
+                    "（按BaoStock交易日历计数；仅为事件数量，不代表净买入或机构资金流）"
+                )
 
     # Confirmation is an evidence-gated state, not a technical-pattern shortcut.
     policy_ok = policy.get("status") == "AVAILABLE"
