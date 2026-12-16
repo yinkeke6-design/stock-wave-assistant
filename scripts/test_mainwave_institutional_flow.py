@@ -53,14 +53,15 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         # available to an as-of-T decision.
         on_t = filter_lhb_pit(rows, date(2026, 6, 1))
         self.assertEqual(on_t["events_last_180_calendar_days"], 0)
-        self.assertEqual(on_t["same_day_trade_date_rows_blocked"], 2)
+        self.assertEqual(on_t["same_day_trade_date_blocked"], 1)
+        self.assertEqual(on_t["future_trade_date_blocked"], 1)
 
         # On T+1, T's after-close publication is usable, while T+1 data
         # remains quarantined until its own next session.
         on_t_plus_1 = filter_lhb_pit(rows, date(2026, 6, 2))
         self.assertEqual(on_t_plus_1["events_last_180_calendar_days"], 1)
         self.assertEqual(on_t_plus_1["latest_trade_date"], "2026-06-01")
-        self.assertEqual(on_t_plus_1["same_day_trade_date_rows_blocked"], 1)
+        self.assertEqual(on_t_plus_1["same_day_trade_date_blocked"], 1)
 
     def test_lhb_fetches_multiple_pages_and_stops_after_180d_window(self):
         old_page = [{"TRADE_DATE": "2025-12-31", "BILLBOARD_NET_AMT": 5}]
