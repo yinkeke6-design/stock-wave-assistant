@@ -42,7 +42,7 @@ def extract_events(case):
             events.append({
                 "code": code, "event_type": "FINANCIAL_DISCLOSURE",
                 "public_date": meta.get("notice_date"), "title": f"PIT financial table: {table}",
-                "source_url": meta.get("source_url") or "https://emweb.securities.eastmoney.com/",
+                "source_url": meta.get("source_url"),
                 "evidence_grade": meta.get("status"),
             })
     return events
