@@ -73,6 +73,21 @@ class InstitutionalResearchPITTests(unittest.TestCase):
         self.assertEqual(got["status"], "PARTIAL")
         self.assertFalse(got["pagination_complete"])
         self.assertTrue(got["page_cap_reached"])
+        self.assertEqual(got["trading_session_windows"]["status"], "NOT_AVAILABLE")
+        self.assertEqual(got["trading_session_windows"]["reason"], "PROVIDER_PAGINATION_INCOMPLETE")
+
+    def test_incomplete_exchange_calendar_withholds_density(self):
+        body = json.dumps({"result": {"data": [
+            {"NOTICE_DATE": "2024-05-13", "RECEIVE_DATE": "2024-05-10", "ORG_NAME": "基金甲"}
+        ], "pages": 1}})
+        calendar = {"calendar_window_status": "PARTIAL", "error": "missing_dates"}
+        with patch("mainwave.institutional_research.http_request_cached", return_value=(body, {"status": 200})), patch(
+            "mainwave.institutional_research.load_trade_calendar_window", return_value=calendar
+        ):
+            got = query_institutional_research("600000", "2024-05-14")
+        self.assertEqual(got["status"], "AVAILABLE")
+        self.assertEqual(got["trading_session_windows"]["status"], "NOT_AVAILABLE")
+        self.assertEqual(got["trading_session_windows"]["reason"], "TRADING_CALENDAR_INCOMPLETE")
 
 
 if __name__ == "__main__":
