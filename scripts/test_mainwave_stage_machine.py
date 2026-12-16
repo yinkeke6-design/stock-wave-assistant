@@ -91,6 +91,54 @@ class MainWaveStageMachineTests(unittest.TestCase):
         )
         self.assertEqual(result["stage"], "HOLD")
 
+    def test_confirmation_tier_with_missing_gates_is_not_trusted(self):
+        radar = {
+            "tier": "MAIN_WAVE_CONFIRMATION",
+            "pit_only_verified": True,
+            "confirmation_gates": {
+                "policy_pit_available": True,
+                "technical_real_ohlcv": True,
+            },
+        }
+        result = evaluate_stage(technical=sample(), radar=radar)
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertFalse(result["radar_confirmation_valid"])
+        self.assertEqual(result["status"], "EVIDENCE_GATED_DOWNGRADE")
+
+    def test_confirmation_requires_all_pit_gates_and_pit_flag(self):
+        keys = (
+            "policy_pit_available", "industry_pit_available",
+            "policy_industry_chain_consistent", "beneficiary_authoritative",
+            "financial_five_dimensions_available",
+            "institutional_pit_evidence_available", "technical_real_ohlcv",
+            "ma_bullish_aligned", "volume_or_vcp_trigger", "no_risk_flags",
+        )
+        radar = {
+            "tier": "MAIN_WAVE_CONFIRMATION",
+            "pit_only_verified": True,
+            "confirmation_gates": {key: True for key in keys},
+        }
+        result = evaluate_stage(technical=sample(), radar=radar)
+        self.assertEqual(result["stage"], "TREND")
+        self.assertTrue(result["radar_confirmation_valid"])
+
+    def test_confirmation_without_pit_verification_is_not_trusted(self):
+        keys = (
+            "policy_pit_available", "industry_pit_available",
+            "policy_industry_chain_consistent", "beneficiary_authoritative",
+            "financial_five_dimensions_available",
+            "institutional_pit_evidence_available", "technical_real_ohlcv",
+            "ma_bullish_aligned", "volume_or_vcp_trigger", "no_risk_flags",
+        )
+        radar = {
+            "tier": "MAIN_WAVE_CONFIRMATION",
+            "pit_only_verified": False,
+            "confirmation_gates": {key: True for key in keys},
+        }
+        result = evaluate_stage(technical=sample(), radar=radar)
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertFalse(result["radar_confirmation_valid"])
+
     def test_wide_base_is_not_promoted(self):
         row = sample(base_120d_width_pct=80)
         result = evaluate_stage(technical=row)
