@@ -46,12 +46,16 @@ def filter_pit_financial_rows(
     future_notice_blocked = 0
     future_report_blocked = 0
     missing_notice_blocked = 0
+    missing_report_blocked = 0
 
     for r in rows:
         rd = parse_date(r.get("REPORT_DATE") or r.get("statDate"))
         nd = parse_date(r.get("NOTICE_DATE") or r.get("pubDate"))
         if not nd:
             missing_notice_blocked += 1
+            continue
+        if not rd:
+            missing_report_blocked += 1
             continue
         if nd > asof:
             future_notice_blocked += 1
@@ -69,6 +73,7 @@ def filter_pit_financial_rows(
             "future_notice_blocked": future_notice_blocked,
             "future_report_blocked": future_report_blocked,
             "missing_notice_blocked": missing_notice_blocked,
+            "missing_report_blocked": missing_report_blocked,
             "source_url": source_url,
         }
 
@@ -103,6 +108,7 @@ def filter_pit_financial_rows(
         "future_notice_blocked": future_notice_blocked,
         "future_report_blocked": future_report_blocked,
         "missing_notice_blocked": missing_notice_blocked,
+        "missing_report_blocked": missing_report_blocked,
         "row": latest,
         "source_url": source_url,
     }
