@@ -5,7 +5,7 @@ from mainwave.event_timing import analyze_event_timing, detect_price_launch_date
 
 
 def bars_from_closes(closes):
-    return [{"date": (date(2024, 1, 1) + timedelta(days=i)).isoformat(), "adj_close": float(v), "adj_high": float(v) * 1.001} for i, v in enumerate(closes)]
+    return [{"date": (date(2024, 1, 1) + timedelta(days=i)).isoformat(), "adj_close": float(v), "adj_high": float(v) * 1.001, "close": float(v), "high": float(v) * 1.001} for i, v in enumerate(closes)]
 
 
 class EventTimingTests(unittest.TestCase):
@@ -86,7 +86,8 @@ class EventTimingTests(unittest.TestCase):
             {"event_type": "POLICY", "public_date": "2024-01-10", "source_url": "https://x.test/a"},
             {"event_type": "POLICY", "public_date": "2024-02-10", "source_url": "https://x.test/b"},
         ], prices)
-        self.assertEqual(result["matched_event_count"], 2)
+        self.assertEqual(result["matched_event_count"], 0)
+        self.assertEqual(result["eligible_event_count"], 2)
         self.assertEqual(result["blocked_counts"]["no_nearby_launch"], 2)
         summary = summarize_event_timing([result])
         self.assertEqual(summary["POLICY"]["n"], 2)
