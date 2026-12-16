@@ -8,6 +8,7 @@ from datetime import date
 from unittest.mock import patch
 
 from mainwave.institutional_flow import filter_freeholders_pit, filter_lhb_pit, query_institutional_and_capital_flow
+from mainwave.trading_calendar import normalize_trade_calendar_rows, summarize_lhb_trading_session_windows
 
 
 class InstitutionalFlowPITTests(unittest.TestCase):
@@ -76,7 +77,7 @@ class InstitutionalFlowPITTests(unittest.TestCase):
             (json.dumps({"result": {"data": current_page, "pages": 2}}), {"status": 200}),
             (json.dumps({"result": {"data": old_page, "pages": 2}}), {"status": 200}),
         ]
-        with patch("mainwave.institutional_flow.http_request_cached", side_effect=responses) as mocked:
+        with patch("mainwave.institutional_flow.http_request_cached", side_effect=responses) as mocked, patch(\n            "mainwave.institutional_flow.load_trade_calendar_window",\n            return_value={"calendar_window_status": "NOT_AVAILABLE", "status": "NOT_AVAILABLE"},\n        ):
             result = query_institutional_and_capital_flow("sh.600000", "2026-06-30")
         lhb = result["dragon_tiger_list_pit"]
         self.assertEqual(lhb["pages_fetched"], 2)
@@ -91,6 +92,43 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertIsNone(lhb["daily_net_buy_amount_last_180_calendar_days"])
         self.assertEqual(lhb["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
         self.assertEqual(result["status"], "PARTIAL")
+
+    def test_trade_calendar_requires_complete_calendar_date_coverage(self):
+        from datetime import timedelta
+        start = date(2024, 1, 1)
+        rows = []
+        for offset in range(5):
+            day = start + timedelta(days=offset)
+            rows.append({"calendar_date": day.isoformat(), "is_trading_day": 1 if day.weekday() < 5 else 0})
+        complete = normalize_trade_calendar_rows(rows, "2024-01-01", "2024-01-05")
+        self.assertEqual(complete["status"], "AVAILABLE")
+        self.assertEqual(complete["trading_session_count"], 5)
+        missing = normalize_trade_calendar_rows(rows[:-1], "2024-01-01", "2024-01-05")
+        self.assertEqual(missing["status"], "PARTIAL")
+        self.assertFalse(missing["coverage_complete"])
+        duplicate = normalize_trade_calendar_rows(rows + [rows[0]], "2024-01-01", "2024-01-05")
+        self.assertEqual(duplicate["duplicate_dates"], 1)
+        self.assertEqual(duplicate["status"], "PARTIAL")
+
+    def test_trading_session_windows_preserve_raw_lhb_row_grain(self):
+        sessions = [(date(2024, 1, 1) + __import__("datetime").timedelta(days=i)).isoformat() for i in range(180)]
+        rows = [
+            {"trade_date": sessions[-1]},
+            {"trade_date": sessions[-1]},
+            {"trade_date": sessions[-2]},
+        ]
+        got = summarize_lhb_trading_session_windows(rows, sessions)
+        self.assertEqual(got["status"], "AVAILABLE")
+        self.assertEqual(got["events_last_120_trading_sessions"], 3)
+        self.assertEqual(got["events_last_180_trading_sessions"], 3)
+        self.assertEqual(got["window_start_120_trading_sessions"], sessions[-120])
+        self.assertTrue(got["same_day_excluded"])
+
+    def test_trading_session_window_blocks_insufficient_calendar_history(self):
+        sessions = ["2024-01-02", "2024-01-03"]
+        got = summarize_lhb_trading_session_windows([], sessions)
+        self.assertIsNone(got["events_last_120_trading_sessions"])
+        self.assertEqual(got["window_status_180_trading_sessions"], "INSUFFICIENT_CALENDAR_HISTORY")
 
 
 if __name__ == "__main__":
