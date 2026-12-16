@@ -41,6 +41,12 @@ def detect_price_launch_dates(
         momentum = (closes[i] / prior_close - 1.0) * 100.0 if prior_close > 0 else 0.0
         prior_high = max(highs[i - lookback:i])
         if momentum >= min_momentum_pct and closes[i] > prior_high:
+            # Collapse consecutive qualifying sessions into one launch episode.
+            # Re-arm only after a full momentum window without a new episode.
+            if launches:
+                last_idx = next((j for j, b in enumerate(ordered) if str(b["date"])[:10] == launches[-1]["date"]), -10**9)
+                if i - last_idx < momentum_window:
+                    continue
             launches.append({
                 "date": str(ordered[i]["date"])[:10],
                 "close": closes[i],
@@ -54,16 +60,13 @@ def detect_price_launch_dates(
 def _nearest_launch_gap(
     event_date: date, dates: Sequence[date], launches: Sequence[Dict[str, Any]], max_distance: int = 60
 ) -> Optional[Dict[str, Any]]:
+    """Return prior and subsequent launch episodes separately; never hide a prior launch."""
     if not dates or not launches:
         return None
-    try:
-        event_idx = dates.index(event_date)
-    except ValueError:
-        # Event dates on non-trading days align to the first following session.
-        event_idx = next((i for i, d in enumerate(dates) if d >= event_date), -1)
+    event_idx = next((i for i, d in enumerate(dates) if d >= event_date), -1)
     if event_idx < 0:
         return None
-    candidates = []
+    prior, following = [], []
     for launch in launches:
         ld = _d(launch.get("date"))
         if not ld:
@@ -72,13 +75,26 @@ def _nearest_launch_gap(
         if li is None:
             continue
         gap = li - event_idx
-        if abs(gap) <= max_distance:
-            candidates.append((abs(gap), gap, launch))
-    if not candidates:
+        if gap < 0 and abs(gap) <= max_distance:
+            prior.append((abs(gap), gap, launch))
+        elif gap >= 0 and gap <= max_distance:
+            following.append((gap, gap, launch))
+    p = min(prior, key=lambda x: x[0]) if prior else None
+    f = min(following, key=lambda x: x[0]) if following else None
+    if not p and not f:
         return None
-    _, gap, launch = min(candidates, key=lambda x: (x[0], x[1]))
-    return {"launch_date": launch["date"], "launch_gap_trading_days": gap, "launch_rule": launch.get("rule")}
-
+    # Keep legacy nearest fields for compatibility, but expose both directions explicitly.
+    candidates = [x for x in (p, f) if x]
+    _, gap, launch = min(candidates, key=lambda x: x[0])
+    return {
+        "launch_date": launch["date"],
+        "launch_gap_trading_days": gap,
+        "prior_launch_date": p[2]["date"] if p else None,
+        "prior_launch_gap_trading_days": p[1] if p else None,
+        "next_launch_date": f[2]["date"] if f else None,
+        "next_launch_gap_trading_days": f[1] if f else None,
+        "launch_rule": launch.get("rule"),
+    }
 
 def analyze_event_timing(
     events: Iterable[Dict[str, Any]],
@@ -140,7 +156,7 @@ def analyze_event_timing(
             "source_url": ev.get("source_url") or ev.get("url"),
             "evidence_grade": ev.get("evidence_grade") or ev.get("confidence_level"),
             **gap_info,
-            "event_before_launch": gap_info["launch_gap_trading_days"] > 0,
+            "event_before_launch": gap_info.get("prior_launch_date") is None and gap_info.get("next_launch_date") is not None,
             **pre_returns,
             "pre_event_move_share_of_60d_future_peak": share,
         })
@@ -151,7 +167,7 @@ def analyze_event_timing(
         "launch_definition": "first causal session with 20-session return >=15% and close above prior 60-session high",
         "alignment_rule": "public disclosure date; non-trading dates align to next session; positive gap means disclosure preceded launch",
         "max_launch_distance_trading_days": max_launch_distance,
-        "events_input": sum(1 for _ in events) if not isinstance(events, Sequence) else len(events),
+        "events_input": len(rows) + sum(blocked.values()),
         "matched_event_count": len(rows),
         "blocked_counts": blocked,
         "launch_count": len(launches),
