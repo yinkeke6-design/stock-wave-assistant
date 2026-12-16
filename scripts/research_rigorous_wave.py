@@ -2134,7 +2134,7 @@ def simulate_portfolio(
               - ((f.high10 - f.low10) / NULLIF(f.c, 0)) * 15.0
               + COALESCE(ir.ind_ex20, 0.0) * 5.0
             ) AS rank_score,
-            VCP_STAGE2 AS engine_tag,
+            'VCP_STAGE2' AS engine_tag,
             b.b60,
             f.avg_amt20,
             f.std20,
@@ -2146,7 +2146,7 @@ def simulate_portfolio(
             FROM industry_pit_rank GROUP BY d, code
           ) ir ON f.d = ir.d AND f.code = ir.code
           WHERE f.seg_rn >= 125 AND f.ts = 1
-            AND COALESCE(f.st, 0) NOT IN (1, true, True)
+            AND COALESCE(CAST(f.st AS VARCHAR), '0') NOT IN ('1', 'true', 'True')
             {board_sql}
             AND f.avg_amt20 >= {spec.min_avg_amt20} AND f.raw_c >= 2.0
             AND f.std20 > 1e-6 AND f.std20 < {spec.std20_max}
