@@ -96,6 +96,39 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertEqual(lhb["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
         self.assertEqual(result["status"], "PARTIAL")
 
+    def test_incomplete_lhb_page_cap_withholds_trading_session_counts(self):
+        page_rows = [
+            {"TRADE_DATE": "2026-02-10", "BILLBOARD_NET_AMT": 1}
+            for _ in range(200)
+        ]
+        page_response = (json.dumps({"result": {"data": page_rows, "pages": 40}}), {"status": 200})
+        responses = [
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+        ] + [page_response for _ in range(30)]
+        sessions = [
+            (date(2025, 1, 1) + __import__("datetime").timedelta(days=i)).isoformat()
+            for i in range(180)
+        ]
+        calendar = {
+            "calendar_window_status": "AVAILABLE",
+            "status": "AVAILABLE",
+            "coverage_complete": True,
+            "sessions_before_asof": sessions,
+        }
+        with patch("mainwave.institutional_flow.http_request_cached", side_effect=responses), patch(
+            "mainwave.institutional_flow.load_trade_calendar_window", return_value=calendar
+        ):
+            result = query_institutional_and_capital_flow("sh.600000", "2026-06-30")
+        lhb = result["dragon_tiger_list_pit"]
+        self.assertTrue(lhb["page_cap_reached"])
+        self.assertFalse(lhb["pagination_complete_for_180_trading_session_window"])
+        self.assertEqual(lhb["trading_session_windows"]["status"], "NOT_AVAILABLE")
+        self.assertEqual(
+            lhb["trading_session_windows"]["reason"],
+            "LHB_PAGINATION_INCOMPLETE_FOR_180_TRADING_SESSIONS",
+        )
+
     def test_trade_calendar_requires_complete_calendar_date_coverage(self):
         from datetime import timedelta
         start = date(2024, 1, 1)
