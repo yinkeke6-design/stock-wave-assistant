@@ -150,6 +150,13 @@ def assess_financial_dimension_coverage(metrics: Dict[str, Any], available_table
         "five_dimensions_complete": complete,
     }
 
+def strict_pit_baostock_metrics(supplement: Dict[str, Any]) -> Dict[str, Any]:
+    """Only admit BaoStock metrics when explicit version evidence grants eligibility."""
+    if supplement.get("strict_pit_eligible") is not True:
+        return {}
+    return supplement.get("mapped_metrics") or {}
+
+
 def summarize_pit_audit(tables: Dict[str, Dict[str, Any]], asof: date) -> Dict[str, Any]:
     """Aggregate row-level PIT rejections, including unavailable/quarantined tables."""
     fields = ("future_notice_blocked", "future_report_blocked", "missing_notice_blocked", "missing_report_blocked")
@@ -256,11 +263,7 @@ def query_pit_financials(
 
     # Do not inject BaoStock values into strict PIT metrics without evidence
     # that the exact historical version was preserved as originally disclosed.
-    bs_metrics = (
-        baostock_supplement.get("mapped_metrics") or {}
-        if baostock_supplement.get("strict_pit_eligible") is True
-        else {}
-    )
+    bs_metrics = strict_pit_baostock_metrics(baostock_supplement)
     metric_targets = [
         (("profitability", "roe_weighted_pct"), "roe_weighted_pct"),
         (("profitability", "gross_margin_pct"), "gross_margin_pct"),
