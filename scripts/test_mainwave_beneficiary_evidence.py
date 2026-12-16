@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regression tests: issuer announcement titles alone are not beneficiary proof."""
+# Kept in the dedicated evidence-gate CI path.
 from __future__ import annotations
 
 import unittest
