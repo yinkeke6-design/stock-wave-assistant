@@ -32,7 +32,7 @@ from mainwave.market_engine import (
     load_market_breadth_on_date,
     simulate_forward_execution,
 )
-from mainwave.pit_financials import filter_pit_financial_rows, summarize_pit_audit, strict_pit_baostock_metrics
+from mainwave.pit_financials import filter_pit_financial_rows, query_pit_financials, summarize_pit_audit, strict_pit_baostock_metrics
 from mainwave.pit_industry import query_pit_industry
 from mainwave.policy_events import verify_policy_source
 from mainwave.radar_signal import generate_main_wave_signal
@@ -111,6 +111,25 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         self.assertEqual(strict_pit_baostock_metrics(supplement), {})
         supplement["strict_pit_eligible"] = True
         self.assertEqual(strict_pit_baostock_metrics(supplement)["roe_weighted_pct"], 18.5)
+
+    # 1e. Even a fully unavailable result must retain row-level rejection audit.
+    def test_01e_unavailable_financial_result_keeps_pit_audit(self):
+        blocked = {
+            "status": "NOT_AVAILABLE", "rows_scanned": 2,
+            "future_notice_blocked": 1, "future_report_blocked": 2,
+            "missing_notice_blocked": 3, "missing_report_blocked": 4,
+        }
+        with patch("mainwave.pit_financials._fetch_em_table_pit", return_value=blocked), \
+             patch("mainwave.pit_financials.query_baostock_pit_supplement", return_value={
+                 "status": "NOT_AVAILABLE", "table_count": 0, "tables": {},
+             }):
+            result = query_pit_financials("sz.000001", "2024-05-15")
+        self.assertEqual(result["status"], "NOT_AVAILABLE")
+        self.assertEqual(result["pit_audit"]["total_future_notice_blocked"], 4)
+        self.assertEqual(result["pit_audit"]["total_future_report_blocked"], 8)
+        self.assertEqual(result["pit_audit"]["total_missing_notice_blocked"], 12)
+        self.assertEqual(result["pit_audit"]["total_missing_report_blocked"], 16)
+        self.assertEqual(result["tables_meta"]["income"]["missing_report_blocked"], 4)
 
     # 2. Historical Industry PIT Accuracy (Fault Injection: future snapshot blocked)
     def test_02_historical_industry_blocks_future_snapshots(self):
