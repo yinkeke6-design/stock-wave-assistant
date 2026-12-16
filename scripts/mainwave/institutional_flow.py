@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .data_standard import code_to_digits, code_to_em_secucode, http_request_cached, norm_code, parse_date, safe_float
+from .trading_calendar import load_trade_calendar_window, summarize_lhb_trading_session_windows
 
 INSTITUTIONAL_HOLDER_TYPES = (
     "证券投资基金",
@@ -322,6 +323,23 @@ def query_institutional_and_capital_flow(
             lhb_pagination_complete = True
             break
     lhb_summary = filter_lhb_pit(rows_lhb, asof)
+    calendar = load_trade_calendar_window(asof.isoformat(), cache_dir=cache_dir)
+    if calendar.get("calendar_window_status") == "AVAILABLE":
+        lhb_summary["trading_session_windows"] = summarize_lhb_trading_session_windows(
+            rows_lhb, calendar.get("sessions_before_asof", [])
+        )
+    else:
+        lhb_summary["trading_session_windows"] = {
+            "status": "NOT_AVAILABLE",
+            "reason": calendar.get("error") or calendar.get("calendar_window_status"),
+        }
+    lhb_summary["trading_calendar_audit"] = {
+        key: calendar.get(key) for key in (
+            "source", "status", "start_date", "end_date", "calendar_days_expected",
+            "calendar_days_received", "trading_session_count", "coverage_complete",
+            "last_session_before_asof", "error"
+        )
+    }
     if not lhb_pagination_complete:
         lhb_summary["status"] = "PARTIAL" if rows_lhb else "NOT_AVAILABLE"
     lhb_summary.update({
