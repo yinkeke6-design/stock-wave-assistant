@@ -28,6 +28,19 @@ class EventTimingTests(unittest.TestCase):
         self.assertEqual(row["occurred_date"], "2024-03-01")
         self.assertEqual(row["occurrence_to_public_calendar_days"], 11)
 
+    def test_prior_launch_is_not_hidden_by_a_later_nearby_launch(self):
+        closes = [100.0] * 61 + [120.0] * 3 + [100.0] * 5 + [120.0] * 3 + [100.0] * 90
+        prices = bars_from_closes(closes)
+        # Event occurs after first launch and before the next potential launch.
+        launches = detect_price_launch_dates(prices)
+        self.assertTrue(launches)
+        event_date = date.fromisoformat(launches[0]["date"]) + timedelta(days=1)
+        from mainwave.event_timing import _nearest_launch_gap
+        dates = [date.fromisoformat(x["date"]) for x in prices]
+        aligned = _nearest_launch_gap(event_date, dates, launches, max_distance=60)
+        self.assertIsNotNone(aligned)
+        self.assertIsNotNone(aligned["prior_launch_date"])
+
     def test_future_or_missing_public_dates_are_blocked(self):
         prices = bars_from_closes([100.0] * 150)
         result = analyze_event_timing([
