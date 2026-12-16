@@ -324,7 +324,14 @@ def query_institutional_and_capital_flow(
             break
     lhb_summary = filter_lhb_pit(rows_lhb, asof)
     calendar = load_trade_calendar_window(asof.isoformat(), cache_dir=cache_dir)
-    if calendar.get("calendar_window_status") == "AVAILABLE":
+    # Never publish a trading-session count from a truncated LHB page set.
+    # Calendar completeness alone is insufficient: both source windows must be complete.
+    if not lhb_pagination_complete:
+        lhb_summary["trading_session_windows"] = {
+            "status": "NOT_AVAILABLE",
+            "reason": "LHB_PAGINATION_INCOMPLETE_FOR_180_TRADING_SESSIONS",
+        }
+    elif calendar.get("calendar_window_status") == "AVAILABLE":
         lhb_summary["trading_session_windows"] = summarize_lhb_trading_session_windows(
             rows_lhb, calendar.get("sessions_before_asof", [])
         )
