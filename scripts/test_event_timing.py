@@ -1,0 +1,71 @@
+from __future__ import annotations
+import unittest
+from mainwave.event_timing import analyze_event_timing, detect_price_launch_dates, summarize_event_timing
+
+
+def bars_from_closes(closes):
+    return [{"date": f"2024-01-{i+1:02d}", "adj_close": float(v), "adj_high": float(v) * 1.001} for i, v in enumerate(closes)]
+
+
+class EventTimingTests(unittest.TestCase):
+    def test_launch_rule_is_causal_and_requires_breakout_and_momentum(self):
+        closes = [100.0] * 61 + [100.0 + i for i in range(1, 22)]
+        launches = detect_price_launch_dates(bars_from_closes(closes))
+        self.assertTrue(launches)
+        self.assertGreaterEqual(launches[0]["momentum_20d_pct"], 15.0)
+
+    def test_public_date_not_occurrence_date_controls_alignment(self):
+        closes = [100.0] * 61 + [100.0 + i * 1.2 for i in range(1, 22)] + [126.0] * 70
+        prices = bars_from_closes(closes)
+        result = analyze_event_timing([{
+            "code": "sh.600000", "event_type": "ORDER", "occurred_date": "2024-03-01",
+            "public_date": "2024-03-12", "source_url": "https://example.test/a.pdf",
+        }], prices)
+        self.assertEqual(result["matched_event_count"], 1)
+        row = result["event_rows"][0]
+        self.assertEqual(row["public_date"], "2024-03-12")
+        self.assertEqual(row["occurred_date"], "2024-03-01")
+        self.assertEqual(row["occurrence_to_public_calendar_days"], 11)
+
+    def test_future_or_missing_public_dates_are_blocked(self):
+        prices = bars_from_closes([100.0] * 150)
+        result = analyze_event_timing([
+            {"event_type": "POLICY", "source_url": "https://x.test"},
+            {"event_type": "ORDER", "public_date": "2025-01-01", "source_url": "https://x.test"},
+            {"event_type": "FINANCIAL", "public_date": "2024-01-10"},
+        ], prices)
+        self.assertEqual(result["blocked_counts"]["missing_public_date"], 1)
+        self.assertEqual(result["blocked_counts"]["public_date_after_price_data"], 1)
+        self.assertEqual(result["blocked_counts"]["missing_source_url"], 1)
+
+    def test_event_without_nearby_launch_is_not_force_matched(self):
+        prices = bars_from_closes([100.0] * 150)
+        result = analyze_event_timing([{
+            "event_type": "POLICY", "public_date": "2024-01-10", "source_url": "https://x.test",
+        }], prices)
+        self.assertEqual(result["matched_event_count"], 0)
+        self.assertEqual(result["blocked_counts"]["no_nearby_launch"], 1)
+
+    def test_positive_gap_means_disclosure_precedes_launch(self):
+        closes = [100.0] * 61 + [100.0 + i * 1.2 for i in range(1, 22)] + [126.0] * 70
+        prices = bars_from_closes(closes)
+        result = analyze_event_timing([{
+            "event_type": "POLICY", "public_date": "2024-02-20", "source_url": "https://x.test",
+        }], prices)
+        if result["event_rows"]:
+            self.assertEqual(result["event_rows"][0]["event_before_launch"], result["event_rows"][0]["launch_gap_trading_days"] > 0)
+
+    def test_summary_counts_event_types_without_conflating_them(self):
+        summary = summarize_event_timing([
+            {"event_rows": [
+                {"event_type": "POLICY", "launch_gap_trading_days": 10, "pre_event_move_share_of_60d_future_peak": 0.2},
+                {"event_type": "ORDER", "launch_gap_trading_days": -3, "pre_event_move_share_of_60d_future_peak": 0.8},
+            ]}
+        ])
+        self.assertEqual(summary["POLICY"]["n"], 1)
+        self.assertEqual(summary["ORDER"]["n"], 1)
+        self.assertEqual(summary["POLICY"]["pct_disclosure_before_launch"], 100.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
