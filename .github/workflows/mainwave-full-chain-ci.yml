@@ -30,6 +30,8 @@ on:
       - "scripts/run_event_timing_research.py"
       - "scripts/test_event_timing.py"
       - "scripts/test_phase2_integrity.py"
+      - "scripts/test_publish_mainwave_snapshot.py"
+      - "scripts/check_inline_js.py"
       - "data/policy-events-history.json"
       - ".github/workflows/mainwave-full-chain-ci.yml"
 
