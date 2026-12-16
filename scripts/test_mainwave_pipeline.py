@@ -233,6 +233,19 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         self.assertEqual(h1["actual_exit_date"], "2024-01-05")
         self.assertEqual(h1["deferred_exit_days"], 1)
 
+    # 09b. A locked-down position at the end of available data is unresolved, not force-sold.
+    def test_09b_dataset_end_while_limit_down_does_not_backdate_exit(self):
+        bars = [
+            {"date": "2024-01-01", "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0, "adj_open": 10.0, "adj_high": 10.0, "adj_low": 10.0, "adj_close": 10.0, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 0.0, "isST": "0"},
+            {"date": "2024-01-02", "open": 10.0, "high": 10.2, "low": 9.9, "close": 10.1, "adj_open": 10.0, "adj_high": 10.2, "adj_low": 9.9, "adj_close": 10.1, "backAdjustFactor": 1.0, "volume": 1000, "amount": 10000, "turn": 1.0, "tradestatus": "1", "pctChg": 1.0, "isST": "0"},
+            {"date": "2024-01-03", "open": 9.09, "high": 9.09, "low": 9.09, "close": 9.09, "adj_open": 9.09, "adj_high": 9.09, "adj_low": 9.09, "adj_close": 9.09, "backAdjustFactor": 1.0, "volume": 100, "amount": 909, "turn": 0.1, "tradestatus": "1", "pctChg": -10.0, "isST": "0"},
+        ]
+        sim = simulate_forward_execution("sh.600584", "2024-01-01", horizons=(1,), bars_override=bars)
+        h1 = sim["horizons"]["1d"]
+        self.assertEqual(h1["status"], "UNRESOLVED_NO_EXECUTABLE_EXIT")
+        self.assertEqual(h1["last_observed_date"], "2024-01-03")
+        self.assertNotIn("net_return_pct", h1)
+
     # 10. Dynamic Technical Calculation Sensitivity (Not Static Constants)
     def test_10_technical_features_respond_to_real_bars(self):
         bull_bars = [
