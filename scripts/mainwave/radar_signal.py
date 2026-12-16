@@ -72,9 +72,18 @@ def generate_main_wave_signal(
     elif inst_ratio_delta is not None and inst_ratio_delta <= -0.5:
         unmet.append(f"十大流通股东内机构合计持股比例较上一期下降{abs(inst_ratio_delta):.2f}个百分点（非日频资金流）")
     lhb_pit = institutional_flow.get("dragon_tiger_list_pit") or {}
-    lhb_positive_days = int(lhb_pit.get("positive_net_buy_days_last_180d") or 0)
-    if lhb_pit.get("pagination_complete_for_180d_window") is True and lhb_positive_days > 0:
-        reasons.append(f"历史可用窗口内龙虎榜净买入交易日={lhb_positive_days}天（仅作资金行为旁证，不替代机构持仓）")
+    # The provider row grain is not verified, so never infer positive net-buy
+    # days or aggregate daily flows. Report only the observed event-row count,
+    # and label its existing lookback explicitly as calendar days.
+    if (
+        lhb_pit.get("pagination_complete_for_180_calendar_day_window") is True
+        and lhb_pit.get("lookback_window_type") == "CALENDAR_DAYS"
+    ):
+        lhb_event_count = int(lhb_pit.get("events_last_180_calendar_days") or 0)
+        reasons.append(
+            f"最近180个自然日内龙虎榜原始事件记录={lhb_event_count}条"
+            "（仅为事件数量，不代表净买入或机构资金流）"
+        )
 
     # Confirmation is an evidence-gated state, not a technical-pattern shortcut.
     policy_ok = policy.get("status") == "AVAILABLE"
