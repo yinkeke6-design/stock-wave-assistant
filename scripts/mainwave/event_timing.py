@@ -86,7 +86,8 @@ def _nearest_launch_gap(
     """Return prior and subsequent launch episodes separately using indexed sessions."""
     if not dates or not launches:
         return None
-    event_idx = bisect_left(dates, event_date)
+    # Date-only public disclosures have no reliable intraday timestamp; use the next session.
+    event_idx = bisect_right(dates, event_date)
     if event_idx >= len(dates):
         return None
     date_to_idx = {d: i for i, d in enumerate(dates)}
@@ -132,7 +133,7 @@ def analyze_event_timing(
     dates = [_d(b["date"]) for b in ordered]
     launches = detect_price_launch_dates(ordered)
     rows: List[Dict[str, Any]] = []
-    blocked = {"missing_public_date": 0, "missing_source_url": 0, "public_date_after_price_data": 0, "incomplete_forward_horizon": 0, "no_nearby_launch": 0}
+    blocked = {"missing_public_date": 0, "missing_source_url": 0, "public_date_after_price_data": 0, "no_post_disclosure_session": 0, "incomplete_forward_horizon": 0, "no_nearby_launch": 0}
     for ev in events:
         public_d = _d(ev.get("public_date") or ev.get("published_date"))
         if not public_d:
@@ -144,6 +145,10 @@ def analyze_event_timing(
         if not dates or public_d > dates[-1]:
             blocked["public_date_after_price_data"] += 1
             continue
+        event_idx = bisect_right(dates, public_d)
+        if event_idx >= len(dates):
+            blocked["no_post_disclosure_session"] += 1
+            continue
         gap_info = _nearest_launch_gap(public_d, dates, launches, max_launch_distance)
         if not gap_info:
             gap_info = {
@@ -152,10 +157,6 @@ def analyze_event_timing(
                 "next_launch_date": None, "next_launch_gap_trading_days": None,
                 "launch_rule": None,
             }
-        event_idx = next((i for i, d in enumerate(dates) if d >= public_d), -1)
-        if event_idx < 0:
-            blocked["public_date_after_price_data"] += 1
-            continue
         if event_idx + max_launch_distance >= len(dates):
             blocked["incomplete_forward_horizon"] += 1
             continue
@@ -179,13 +180,14 @@ def analyze_event_timing(
             "code": ev.get("code"),
             "event_type": ev.get("event_type") or ev.get("source_type") or "UNCLASSIFIED",
             "public_date": public_d.isoformat(),
+            "analysis_start_date": dates[event_idx].isoformat(),
             "occurred_date": occurrence_d.isoformat() if occurrence_d else None,
             "occurrence_to_public_calendar_days": (public_d - occurrence_d).days if occurrence_d else None,
             "title": str(ev.get("title") or "")[:180],
             "source_url": ev.get("source_url") or ev.get("url"),
             "evidence_grade": ev.get("evidence_grade") or ev.get("confidence_level"),
             **gap_info,
-            "event_before_launch": gap_info.get("next_launch_gap_trading_days") is not None and gap_info.get("next_launch_gap_trading_days") > 0,
+            "event_before_launch": gap_info.get("next_launch_gap_trading_days") is not None and gap_info.get("next_launch_gap_trading_days") >= 0,
             "event_match_status": "MATCHED_NEARBY_LAUNCH" if gap_info.get("launch_date") else "NO_NEARBY_LAUNCH",
             **pre_returns,
             "pre_event_move_share_of_60d_future_peak": share,
@@ -195,7 +197,7 @@ def analyze_event_timing(
         "research_only": True,
         "trade_signal": "NONE",
         "launch_definition": "first causal session with 20-session return >=15% and close above prior 60-session high",
-        "alignment_rule": "public disclosure date; non-trading dates align to next session; positive gap means disclosure preceded launch",
+        "alignment_rule": "date-only public disclosure is conservatively aligned to the next trading session because intraday/publication time is unavailable; non-trading dates also align forward; gap 0 means launch on the first eligible session after disclosure and counts as preceded",
         "max_launch_distance_trading_days": max_launch_distance,
         "events_input": len(rows) + sum(v for k, v in blocked.items() if k != "no_nearby_launch"),
         "eligible_event_count": len(rows),
@@ -206,6 +208,22 @@ def analyze_event_timing(
         "launches": launches,
         "event_rows": rows,
     }
+
+
+def holm_adjust_p_values(p_values: Dict[str, float]) -> Dict[str, float]:
+    """Holm-Bonferroni adjusted p-values for a predeclared family of tests."""
+    valid = sorted(
+        ((str(name), float(value)) for name, value in p_values.items() if value is not None),
+        key=lambda item: item[1],
+    )
+    adjusted: Dict[str, float] = {}
+    running_max = 0.0
+    count = len(valid)
+    for rank, (name, raw_p) in enumerate(valid):
+        candidate = min(1.0, (count - rank) * raw_p)
+        running_max = max(running_max, candidate)
+        adjusted[name] = round(running_max, 4)
+    return adjusted
 
 
 def summarize_placebo_controls(
@@ -244,7 +262,7 @@ def summarize_placebo_controls(
         for row in report.get("event_rows", []):
             public_d = _d(row.get("public_date"))
             if public_d:
-                idx = bisect_left(dates, public_d)
+                idx = bisect_right(dates, public_d)
                 if idx < len(dates):
                     event_indices.append((str(row.get("event_type") or "UNCLASSIFIED"), idx))
         real_disclosure_indices = [idx for _, idx in event_indices]
@@ -269,6 +287,7 @@ def summarize_placebo_controls(
             })
 
     result: Dict[str, Any] = {}
+    raw_p_values: Dict[str, float] = {}
     kinds = sorted(grouped)
     for kind in kinds + ["ALL_EVENT_TYPES"]:
         samples = [x for k in kinds for x in grouped[k]] if kind == "ALL_EVENT_TYPES" else grouped[kind]
@@ -299,6 +318,7 @@ def summarize_placebo_controls(
         placebo_rates.sort()
         p95 = placebo_rates[min(len(placebo_rates) - 1, int(0.95 * len(placebo_rates)))]
         p_value = (1 + sum(x >= real_rate for x in placebo_rates)) / (len(placebo_rates) + 1)
+        raw_p_values[kind] = p_value
         result[kind] = {
             "n_real_events_with_complete_horizon": len(samples), "n_issuers": len(by_code),
             "event_weighted_real_next_launch_rate_pct": round(event_weighted_rate, 2),
@@ -308,8 +328,13 @@ def summarize_placebo_controls(
             "empirical_p_value_real_ge_placebo": round(p_value, 4), "permutations": permutations,
         }
 
+    holm_adjusted = holm_adjust_p_values(raw_p_values)
+    for kind, adjusted in holm_adjusted.items():
+        result[kind]["empirical_p_value_holm_adjusted"] = adjusted
     return {
         "method": "issuer-balanced ticker-matched random dates within +/-252 sessions; exclude +/-5 sessions around real disclosures; require complete 60-session forward horizon; each issuer receives equal weight",
+        "multiple_testing_method": "Holm-Bonferroni across all event-type tests plus ALL_EVENT_TYPES; interpret adjusted p-values as exploratory because the pilot cases are selected and events within issuers may be dependent.",
+        "number_of_hypotheses": len(raw_p_values),
         "seed": seed,
         "horizon_trading_days": horizon,
         "local_window_trading_days": local_window,
@@ -338,7 +363,7 @@ def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         prior_gaps = [r["prior_launch_gap_trading_days"] for r in rows if r.get("prior_launch_gap_trading_days") is not None]
         shares = [r["pre_event_move_share_of_60d_future_peak"] for r in rows if r.get("pre_event_move_share_of_60d_future_peak") is not None]
         median_next = median(next_gaps) if next_gaps else None
-        pct_before_next_conditional = round(sum(x > 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None
+        pct_before_next_conditional = round(sum(x >= 0 for x in next_gaps) / len(next_gaps) * 100, 2) if next_gaps else None
         # Primary lead-rate denominator includes every valid dated/source-backed event,
         # including those with no subsequent launch in the observation window.
         pct_before_next = round(sum(x > 0 for x in next_gaps) / len(rows) * 100, 2) if rows else None

@@ -1,7 +1,7 @@
 from __future__ import annotations
 import unittest
 from datetime import date, timedelta
-from mainwave.event_timing import analyze_event_timing, detect_price_launch_dates, summarize_event_timing, summarize_placebo_controls
+from mainwave.event_timing import analyze_event_timing, detect_price_launch_dates, holm_adjust_p_values, summarize_event_timing, summarize_placebo_controls
 
 
 def bars_from_closes(closes):
@@ -44,6 +44,10 @@ class EventTimingTests(unittest.TestCase):
         self.assertEqual(row["public_date"], "2024-03-12")
         self.assertEqual(row["occurred_date"], "2024-03-01")
         self.assertEqual(row["occurrence_to_public_calendar_days"], 11)
+        dates = [date.fromisoformat(x["date"]) for x in prices]
+        public_idx = dates.index(date.fromisoformat("2024-03-12"))
+        self.assertEqual(row["analysis_start_date"], dates[public_idx + 1].isoformat())
+        self.assertIn("next trading session", result["alignment_rule"])
 
     def test_prior_launch_is_not_hidden_by_a_later_nearby_launch(self):
         closes = [100.0] * 61 + [120.0] * 3 + [100.0] * 5 + [120.0] * 3 + [100.0] * 90
@@ -87,9 +91,51 @@ class EventTimingTests(unittest.TestCase):
             "event_type": "POLICY", "public_date": "2024-02-20", "source_url": "https://x.test",
         }], prices)
         if result["event_rows"]:
-            self.assertEqual(result["event_rows"][0]["event_before_launch"], result["event_rows"][0]["next_launch_gap_trading_days"] > 0)
+            self.assertEqual(result["event_rows"][0]["event_before_launch"], result["event_rows"][0]["next_launch_gap_trading_days"] >= 0)
         else:
             self.fail("Expected the synthetic event to remain in the event denominator")
+
+    def test_same_day_close_announcement_uses_next_session_not_same_day_close(self):
+        prices = bars_from_closes([100.0] * 150)
+        result = analyze_event_timing([{
+            "event_type": "ISSUER_FILING", "public_date": prices[80]["date"],
+            "source_url": "https://x.test/after-close.pdf",
+        }], prices)
+        self.assertEqual(result["event_rows"][0]["analysis_start_date"], prices[81]["date"])
+
+    def test_latest_session_disclosure_is_censored_without_post_disclosure_session(self):
+        prices = bars_from_closes([100.0] * 150)
+        result = analyze_event_timing([{
+            "event_type": "POLICY", "public_date": prices[-1]["date"],
+            "source_url": "https://x.test/policy",
+        }], prices)
+        self.assertEqual(result["eligible_event_count"], 0)
+        self.assertEqual(result["blocked_counts"]["no_post_disclosure_session"], 1)
+
+    def test_launch_on_first_eligible_session_after_disclosure_counts_as_lead(self):
+        closes = [100.0] * 61 + [100.0 + i * 1.2 for i in range(1, 22)] + [126.0] * 70
+        prices = bars_from_closes(closes)
+        launches = detect_price_launch_dates(prices)
+        dates = [x["date"] for x in prices]
+        launch_idx = dates.index(launches[0]["date"])
+        result = analyze_event_timing([{
+            "event_type": "ORDER", "public_date": dates[launch_idx - 1],
+            "source_url": "https://x.test/order",
+        }], prices)
+        row = result["event_rows"][0]
+        self.assertEqual(row["next_launch_gap_trading_days"], 0)
+        self.assertTrue(row["event_before_launch"])
+        self.assertEqual(summarize_event_timing([result])["ORDER"]["pct_disclosure_before_next_launch"], 100.0)
+
+    def test_holm_adjustment_corrects_all_event_type_comparisons(self):
+        adjusted = holm_adjust_p_values({
+            "ISSUER_FILING": 0.0130, "ALL_EVENT_TYPES": 0.0190,
+            "FINANCIAL_DISCLOSURE": 0.1149, "POLICY": 0.7872,
+        })
+        self.assertEqual(adjusted["ISSUER_FILING"], 0.052)
+        self.assertEqual(adjusted["ALL_EVENT_TYPES"], 0.057)
+        self.assertEqual(adjusted["FINANCIAL_DISCLOSURE"], 0.2298)
+        self.assertEqual(adjusted["POLICY"], 0.7872)
 
     def test_no_launch_events_remain_in_denominator(self):
         prices = bars_from_closes([100.0] * 150)
