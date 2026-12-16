@@ -8,6 +8,7 @@ on:
       - "scripts/mainwave/event_timing.py"
       - "scripts/run_event_timing_research.py"
       - "scripts/test_event_timing.py"
+      - "scripts/test_phase2_integrity.py"
       - "scripts/run_mainwave_pipeline.py"
       - "scripts/mainwave/**"
       - "scripts/test_mainwave_pipeline.py"
@@ -49,6 +50,7 @@ jobs:
           set -euo pipefail
           PYTHONPATH=scripts python3 -m py_compile scripts/mainwave/event_timing.py scripts/run_event_timing_research.py
           PYTHONPATH=scripts python3 scripts/test_event_timing.py -v
+          PYTHONPATH=scripts python3 scripts/test_phase2_integrity.py -v
       - name: Verify pinned data manifest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

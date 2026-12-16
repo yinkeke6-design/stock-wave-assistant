@@ -97,6 +97,7 @@ def evaluate_stage(
     elif (
         radar is not None
         and radar.get("tier") in ("PRE_LAUNCH_RADAR", "OBSERVATION_POOL")
+        and (radar.get("signal_reason") is not None)
         and technical.get("status") == "COMPUTED_REAL_OHLCV"
         and bars >= 250
     ):

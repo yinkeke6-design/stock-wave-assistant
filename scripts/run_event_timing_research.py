@@ -14,12 +14,13 @@ from mainwave.market_engine import load_stock_bars
 
 
 def extract_events(case):
+    """Build deduplicated, typed public events; one issuer/date/type is one observation."""
     code = case.get("code")
     modules = case.get("modules") or {}
-    events = []
+    raw = []
     policy = modules.get("policy_events") or {}
     for item in policy.get("verified_policies") or []:
-        events.append({
+        raw.append({
             "code": code, "event_type": "POLICY",
             "public_date": item.get("published_date"),
             "occurred_date": item.get("event_occurred_date"),
@@ -28,24 +29,65 @@ def extract_events(case):
         })
     for item in (modules.get("beneficiary_evidence") or {}).get("evidence_records") or []:
         grade = item.get("evidence_grade")
-        # Static IPO/profile text and unverified structured data are not public event nodes.
-        if grade == "C_PROFILE_STATIC_CONTEXT" or grade == "A_STRUCTURED_REVENUE_PIT":
+        if grade in ("C_PROFILE_STATIC_CONTEXT", "A_STRUCTURED_REVENUE_PIT"):
             continue
-        events.append({
-            "code": code, "event_type": "ORDER_OR_ISSUER_FILING",
-            "public_date": item.get("published_date"), "title": item.get("title"),
+        title = str(item.get("title") or "")
+        if item.get("order_body_verified") is True:
+            kind = "ORDER"
+        elif any(k in title for k in ("年度报告", "半年度报告", "季度报告", "第一季度报告", "第二季度报告", "第三季度报告", "第四季度报告", "财务报告")) and not any(k in title for k in ("说明会", "问询函", "更正公告", "提示性公告")):
+            kind = "FINANCIAL_DISCLOSURE"
+        else:
+            kind = "ISSUER_FILING"
+        raw.append({
+            "code": code, "event_type": kind,
+            "public_date": item.get("published_date"), "title": title,
             "source_url": item.get("url"), "evidence_grade": grade,
         })
     fin = modules.get("pit_financials") or {}
+    by_notice = {}
     for table, meta in (fin.get("tables_meta") or {}).items():
-        if meta.get("notice_date"):
-            events.append({
-                "code": code, "event_type": "FINANCIAL_DISCLOSURE",
-                "public_date": meta.get("notice_date"), "title": f"PIT financial table: {table}",
-                "source_url": meta.get("source_url"),
-                "evidence_grade": meta.get("status"),
-            })
-    return events
+        notice = meta.get("notice_date")
+        if notice:
+            row = by_notice.setdefault(str(notice)[:10], {"tables": [], "urls": []})
+            row["tables"].append(str(table))
+            if meta.get("source_url") and meta["source_url"] not in row["urls"]:
+                row["urls"].append(meta["source_url"])
+    for notice, grouped in by_notice.items():
+        raw.append({
+            "code": code, "event_type": "FINANCIAL_DISCLOSURE", "public_date": notice,
+            "title": "PIT financial disclosure: " + ", ".join(sorted(grouped["tables"])),
+            "source_url": grouped["urls"][0] if grouped["urls"] else None,
+            "source_urls": grouped["urls"], "evidence_grade": "PIT_TABLES_GROUPED_BY_NOTICE_DATE",
+        })
+    # Same-day duplicate PDFs/tables are one event, not independent observations.
+    merged = {}
+    for item in raw:
+        public_date = str(item.get("public_date") or "")[:10]
+        if not public_date or not item.get("source_url"):
+            continue
+        key = (str(code), public_date, item.get("event_type"))
+        if key not in merged:
+            merged[key] = dict(item)
+            merged[key]["source_urls"] = list(item.get("source_urls") or [item["source_url"]])
+            merged[key]["titles"] = [str(item.get("title") or "")]
+            merged[key]["source_record_count"] = 1
+        else:
+            target = merged[key]
+            target["source_record_count"] += 1
+            if item.get("source_url") not in target["source_urls"]:
+                target["source_urls"].append(item["source_url"])
+            for url in item.get("source_urls") or []:
+                if url not in target["source_urls"]:
+                    target["source_urls"].append(url)
+            title = str(item.get("title") or "")
+            if title and title not in target["titles"]:
+                target["titles"].append(title)
+    out = []
+    for item in merged.values():
+        item["title"] = " | ".join(item.pop("titles"))[:500]
+        item["source_url"] = item["source_urls"][0]
+        out.append(item)
+    return sorted(out, key=lambda x: (x["public_date"], x["event_type"]))
 
 
 def main():

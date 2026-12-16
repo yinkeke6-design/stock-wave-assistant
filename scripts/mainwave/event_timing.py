@@ -141,7 +141,6 @@ def analyze_event_timing(
             continue
         gap_info = _nearest_launch_gap(public_d, dates, launches, max_launch_distance)
         if not gap_info:
-            blocked["no_nearby_launch"] += 1
             gap_info = {
                 "launch_date": None, "launch_gap_trading_days": None,
                 "prior_launch_date": None, "prior_launch_gap_trading_days": None,
@@ -152,6 +151,8 @@ def analyze_event_timing(
         if event_idx < 0:
             blocked["public_date_after_price_data"] += 1
             continue
+        if gap_info.get("launch_date") is None:
+            blocked["no_nearby_launch"] += 1
         pre_returns = {}
         for n in (5, 10, 20, 60):
             pre_returns[f"pre_{n}d_return_pct"] = _pct(closes[event_idx - n], closes[event_idx]) if event_idx >= n else None
