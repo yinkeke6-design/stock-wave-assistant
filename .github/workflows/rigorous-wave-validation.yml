@@ -142,23 +142,26 @@ jobs:
           assert r["run_provenance"]["daily_dataset_run_id"]
           assert r["run_provenance"]["industry_dataset_run_id"]
 
+          # VCP-specific geometry is asserted only for VCP variants.
+          # Other strategy modes inherit the dataclass default and do not use this field.
           expected = {
-              "VCP_STAGE2_BASE_V1": ("EXP-VCP-001", 0.08, 20),
-              "VCP_STAGE2_LEADER_TOP10": ("EXP-VCP-001-LEADER", 0.08, 20),
-              "VCP_STAGE2_TIGHT_H25": ("EXP-VCP-001-H25", 0.06, 25),
-              "BTH_PIT_THRUST_V1": ("EXP-BTH-001", 0.08, 30),
-              "MFLOW_ACCUM_V1": ("EXP-MFLOW-001", 0.10, 25),
-              "IRSMOM_RANK_V1": ("EXP-IRSMOM-001", 0.08, 30),
-              "GAP_RECLAIM_V1": ("EXP-GAP-REC-001", 0.07, 10),
-              "GAP_ACCEPT_V1": ("EXP-GAP-CONT-001", 0.07, 10),
-              "LOWVOL_REBALANCE_V1": ("EXP-LOWVOL-001", 0.08, 20),
+              "VCP_STAGE2_BASE_V1": ("EXP-VCP-001", 20, 0.08),
+              "VCP_STAGE2_LEADER_TOP10": ("EXP-VCP-001-LEADER", 20, 0.08),
+              "VCP_STAGE2_TIGHT_H25": ("EXP-VCP-001-H25", 25, 0.06),
+              "BTH_PIT_THRUST_V1": ("EXP-BTH-001", 30, None),
+              "MFLOW_ACCUM_V1": ("EXP-MFLOW-001", 25, None),
+              "IRSMOM_RANK_V1": ("EXP-IRSMOM-001", 30, None),
+              "GAP_RECLAIM_V1": ("EXP-GAP-REC-001", 10, None),
+              "GAP_ACCEPT_V1": ("EXP-GAP-CONT-001", 10, None),
+              "LOWVOL_REBALANCE_V1": ("EXP-LOWVOL-001", 20, None),
           }
           assert set(r["strategies"]) == set(expected)
-          for sid, (experiment_id, t3_max, hold) in expected.items():
+          for sid, (experiment_id, hold, t3_max) in expected.items():
               result = r["strategies"][sid]
               assert result["experiment_id"] == experiment_id
               assert result["workflow_run_id"] == "${{ github.run_id }}"
-              assert result["parameters"]["vcp_t3_range_max"] == t3_max
+              if t3_max is not None:
+                  assert result["parameters"]["vcp_t3_range_max"] == t3_max
               assert result["parameters"]["hold_sessions"] == hold
               assert result["status"] in {"PASSED", "REJECTED"}
               assert result["signal_screen"]["classification"] == "event_screen_only_not_portfolio_validation"
@@ -172,6 +175,7 @@ jobs:
           PY
 
       - name: Upload compact EXP-VCP-001 report artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: EXP-VCP-001-${{ github.run_id }}
