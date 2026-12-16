@@ -62,6 +62,9 @@ class EventTimingTests(unittest.TestCase):
             "event_type": "POLICY", "public_date": "2024-01-10", "source_url": "https://x.test",
         }], prices)
         self.assertEqual(result["matched_event_count"], 0)
+        self.assertEqual(result["eligible_event_count"], 1)
+        self.assertEqual(len(result["event_rows"]), 1)
+        self.assertEqual(result["event_rows"][0]["event_match_status"], "NO_NEARBY_LAUNCH")
         self.assertEqual(result["blocked_counts"]["no_nearby_launch"], 1)
 
     def test_positive_gap_means_disclosure_precedes_launch(self):
@@ -71,7 +74,9 @@ class EventTimingTests(unittest.TestCase):
             "event_type": "POLICY", "public_date": "2024-02-20", "source_url": "https://x.test",
         }], prices)
         if result["event_rows"]:
-            self.assertEqual(result["event_rows"][0]["event_before_launch"], result["event_rows"][0]["launch_gap_trading_days"] > 0)
+            self.assertEqual(result["event_rows"][0]["event_before_launch"], result["event_rows"][0]["next_launch_gap_trading_days"] > 0)
+        else:
+            self.fail("Expected the synthetic event to remain in the event denominator")
 
     def test_no_launch_events_remain_in_denominator(self):
         prices = bars_from_closes([100.0] * 150)
@@ -84,7 +89,8 @@ class EventTimingTests(unittest.TestCase):
         summary = summarize_event_timing([result])
         self.assertEqual(summary["POLICY"]["n"], 2)
         self.assertEqual(summary["POLICY"]["n_events_without_nearby_launch"], 2)
-        self.assertEqual(summary["POLICY"]["pct_disclosure_before_next_launch_among_all_valid_events"], 0.0)
+        self.assertEqual(summary["POLICY"]["pct_disclosure_before_next_launch"], 0.0)
+        self.assertEqual(summary["POLICY"]["pct_disclosure_before_next_launch_among_events_with_subsequent_launch"], None)
 
     def test_mixed_adjusted_and_raw_highs_fall_back_to_consistent_raw_basis(self):
         prices = bars_from_closes([100.0] * 150)
