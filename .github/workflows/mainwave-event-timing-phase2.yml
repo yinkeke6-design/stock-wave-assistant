@@ -23,6 +23,10 @@ on:
         required: true
         default: "48382524277"
 
+concurrency:
+  group: mainwave-event-timing-phase2-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   actions: read
   contents: read
