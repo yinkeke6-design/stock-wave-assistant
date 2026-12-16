@@ -1,8 +1,8 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-16T10:14:21.690235+00:00",
-  "ci_run_id": "49769609727",
-  "commit": "03e9e27f131d60a435215fa6bf0047dcd95a7fc9",
+  "generated_at_utc": "2026-12-16T10:38:41.442440+00:00",
+  "ci_run_id": "49773614509",
+  "commit": "8485acb3ac7b1976adf7247b8e0a8d9a15809fdc",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
@@ -40,7 +40,8 @@
     "full_8layer_complete_cases": 0,
     "partial_or_gap_cases": 10,
     "case_status_breakdown": {
-      "INCOMPLETE_CORE_GAP": 10
+      "PARTIAL_INSTITUTIONAL_GAP": 1,
+      "INCOMPLETE_CORE_GAP": 9
     },
     "partial_never_counted_complete": true
   },
@@ -217,7 +218,7 @@
       "company_name": "比亚迪",
       "code": "sz.002594",
       "event_date": "2012-07-09",
-      "chain_status": "INCOMPLETE_CORE_GAP",
+      "chain_status": "PARTIAL_INSTITUTIONAL_GAP",
       "stage": null,
       "stage_status": "BLOCKED_DATA_GAP",
       "reason": "Insufficient real point-in-time OHLCV history; no stage is assigned."
