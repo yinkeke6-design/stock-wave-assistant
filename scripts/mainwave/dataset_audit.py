@@ -82,7 +82,7 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                     if not raw_value:
                         result["numeric_missing_values"] += 1
                         if len(result["numeric_missing_samples"]) < 20:
-                            result["numeric_missing_samples"].append({"row": result["rows"], "code": code, "date": d, "column": key})
+                            result["numeric_missing_samples"].append({"row": result["rows"], "code": code, "date": d, "column": key, "tradestatus": row.get("tradestatus"), "adjustflag": row.get("adjustflag")})
                         result["numeric_missing_by_column"][key] = result["numeric_missing_by_column"].get(key, 0) + 1
                         continue
                     try:
@@ -104,19 +104,27 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                 if nums.get("volume", 0) < 0 or nums.get("amount", 0) < 0:
                     result["negative_volume_or_amount"] += 1
                 key = (code, d)
-                if previous_key is not None:
-                    if key == previous_key:
+                valid_key = key_is_valid and len(code) == 9 and code[2] == "." and code[:2] in {"sh", "sz", "bj"} and code[3:].isdigit()
+                if valid_key:
+                    if previous_key == key:
                         result["duplicate_adjacent_key"] += 1
                         if len(result["duplicate_adjacent_samples"]) < 20:
                             result["duplicate_adjacent_samples"].append({"key": key, "row": result["rows"]})
-                    elif key < previous_key:
+                    if code != previous_code:
+                        if code in seen_codes:
+                            result["code_group_reentries"] += 1
+                            if len(result["code_group_reentry_samples"]) < 20:
+                                result["code_group_reentry_samples"].append({"code": code, "row": result["rows"]})
+                        seen_codes.add(code)
+                    previous_date = last_date_by_code.get(code)
+                    if previous_date is not None and d < previous_date:
                         result["out_of_order_keys"] += 1
                         result["key_order_monotonic"] = False
-                        result["duplicate_detection_complete"] = False
                         if len(result["out_of_order_samples"]) < 20:
-                            result["out_of_order_samples"].append({"previous_key": previous_key, "current_key": key, "row": result["rows"]})
-                previous_key = key
-                if key_is_valid and len(code) == 9 and code[2] == "." and code[:2] in {"sh", "sz", "bj"} and code[3:].isdigit():
+                            result["out_of_order_samples"].append({"previous_key": (code, previous_date), "current_key": key, "row": result["rows"]})
+                    last_date_by_code[code] = d
+                    previous_key = key
+                    previous_code = code
                     market_id = {"sh": 0, "sz": 1, "bj": 2}[code[:2]]
                     key_buffer.append(((market_id * 1_000_000 + int(code[3:])) << 32) | int(d.replace("-", "")))
             elif kind == "adjust":
@@ -140,19 +148,27 @@ def audit_csv_gz(path: Path, required: set[str], kind: str) -> dict:
                         if len(result["sample_errors"]) < 20:
                             result["sample_errors"].append({"row": result["rows"], "code": code, "date": d, "kind": "numeric_invalid", "column": "backAdjustFactor", "value": raw_factor})
                 key = (code, d)
-                if previous_key is not None:
-                    if key == previous_key:
+                valid_key = key_is_valid and len(code) == 9 and code[2] == "." and code[:2] in {"sh", "sz", "bj"} and code[3:].isdigit()
+                if valid_key:
+                    if previous_key == key:
                         result["duplicate_adjacent_key"] += 1
                         if len(result["duplicate_adjacent_samples"]) < 20:
                             result["duplicate_adjacent_samples"].append({"key": key, "row": result["rows"]})
-                    elif key < previous_key:
+                    if code != previous_code:
+                        if code in seen_codes:
+                            result["code_group_reentries"] += 1
+                            if len(result["code_group_reentry_samples"]) < 20:
+                                result["code_group_reentry_samples"].append({"code": code, "row": result["rows"]})
+                        seen_codes.add(code)
+                    previous_date = last_date_by_code.get(code)
+                    if previous_date is not None and d < previous_date:
                         result["out_of_order_keys"] += 1
                         result["key_order_monotonic"] = False
-                        result["duplicate_detection_complete"] = False
                         if len(result["out_of_order_samples"]) < 20:
-                            result["out_of_order_samples"].append({"previous_key": previous_key, "current_key": key, "row": result["rows"]})
-                previous_key = key
-                if key_is_valid and len(code) == 9 and code[2] == "." and code[:2] in {"sh", "sz", "bj"} and code[3:].isdigit():
+                            result["out_of_order_samples"].append({"previous_key": (code, previous_date), "current_key": key, "row": result["rows"]})
+                    last_date_by_code[code] = d
+                    previous_key = key
+                    previous_code = code
                     market_id = {"sh": 0, "sz": 1, "bj": 2}[code[:2]]
                     key_buffer.append(((market_id * 1_000_000 + int(code[3:])) << 32) | int(d.replace("-", "")))
             if len(result["sample_errors"]) < 20 and (
