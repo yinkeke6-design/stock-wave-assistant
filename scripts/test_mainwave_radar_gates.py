@@ -11,6 +11,7 @@ def base_inputs():
     return {
         "policy": {"status": "AVAILABLE"},
         "pit_industry": {"status": "AVAILABLE", "snapshot_date": "2024-06-28"},
+        "industry_chain": {"status": "AVAILABLE", "chain_alignment": "DIRECT_CSRC_INDUSTRY_MATCH"},
         "beneficiary": {"beneficiary_status": "DIRECT_BUSINESS", "confidence_level": "A_VERIFIED"},
         "financials": {
             "status": "AVAILABLE",
@@ -90,6 +91,29 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         args["technical"]["vcp"]["vcp_contracting"] = True
         got = generate_main_wave_signal(**args)
         self.assertEqual(got["tier"], "OBSERVATION_POOL")
+
+
+    def test_missing_policy_industry_chain_blocks_confirmation(self):
+        args = base_inputs()
+        args.pop("industry_chain")
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["policy_industry_chain_consistent"])
+
+    def test_cross_sector_chain_requires_authoritative_beneficiary(self):
+        args = base_inputs()
+        args["industry_chain"] = {"status": "AVAILABLE", "chain_alignment": "CROSS_SECTOR_REQUIRES_ISSUER_EVIDENCE"}
+        args["beneficiary"]["confidence_level"] = "C_PARTIAL"
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["policy_industry_chain_consistent"])
+
+    def test_cross_sector_chain_passes_only_with_authoritative_beneficiary(self):
+        args = base_inputs()
+        args["industry_chain"] = {"status": "AVAILABLE", "chain_alignment": "CROSS_SECTOR_REQUIRES_ISSUER_EVIDENCE"}
+        got = generate_main_wave_signal(**args)
+        self.assertEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertTrue(got["confirmation_gates"]["policy_industry_chain_consistent"])
 
 
 if __name__ == "__main__":
