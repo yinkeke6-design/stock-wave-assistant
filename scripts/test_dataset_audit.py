@@ -40,8 +40,6 @@ class DatasetAuditDiagnosticsTests(unittest.TestCase):
         self.assertEqual(got["numeric_missing_by_column"]["volume"], 1)
         self.assertEqual(got["numeric_invalid_by_column"]["amount"], 1)
         self.assertEqual(got["numeric_parse_errors"], 1)
-        self.assertEqual(got["full_duplicate_key_count"], 0)
-        self.assertTrue(got["duplicate_detection_complete"])
         self.assertEqual(got["out_of_order_keys"], 2)
         self.assertEqual(got["duplicate_adjacent_key"], 1)
         self.assertEqual(len(got["out_of_order_samples"]), 2)
@@ -66,6 +64,8 @@ class DatasetAuditDiagnosticsTests(unittest.TestCase):
         self.assertEqual(got["numeric_missing_by_column"]["backAdjustFactor"], 1)
         self.assertEqual(got["numeric_invalid_by_column"]["backAdjustFactor"], 1)
         self.assertEqual(got["numeric_parse_errors"], 1)
+        self.assertEqual(got["full_duplicate_key_count"], 0)
+        self.assertTrue(got["duplicate_detection_complete"])
 
 
 if __name__ == "__main__":
