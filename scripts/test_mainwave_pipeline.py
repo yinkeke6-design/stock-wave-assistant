@@ -36,7 +36,7 @@ from mainwave.pit_financials import filter_pit_financial_rows, query_pit_financi
 from mainwave.pit_industry import query_pit_industry
 from mainwave.policy_events import verify_policy_source
 from mainwave.radar_signal import generate_main_wave_signal
-from mainwave.stage_machine import evaluate_stage
+from mainwave.stage_machine import count_explicit_trade_signals, evaluate_stage
 
 
 class MainWaveRealAcceptanceTests(unittest.TestCase):
@@ -596,6 +596,25 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             )
         self.assertNotEqual(result["beneficiary_status"], "DISCLOSED_ORDER")
         self.assertFalse(any(x.get("order_body_verified") for x in result["evidence_records"]))
+
+
+    # 26. A present-but-NONE signal is not an explicit actionable trade signal.
+    def test_26_none_trade_signals_are_not_counted_as_explicit_signals(self):
+        cases = [
+            {"modules": {"six_stage_state_machine": {"trade_signal": "NONE"}}},
+            {"modules": {"six_stage_state_machine": {"trade_signal": None}}},
+            {"modules": {"six_stage_state_machine": {}}},
+            {"modules": {"six_stage_state_machine": {"trade_signal": "BUY"}}},
+            {"modules": {"six_stage_state_machine": {"trade_signal": "SELL"}}},
+        ]
+        self.assertEqual(count_explicit_trade_signals(cases), 2)
+
+    def test_26b_all_none_trade_signals_count_as_zero(self):
+        cases = [
+            {"modules": {"six_stage_state_machine": {"trade_signal": "NONE"}}}
+            for _ in range(10)
+        ]
+        self.assertEqual(count_explicit_trade_signals(cases), 0)
 
 
 if __name__ == "__main__":
