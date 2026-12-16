@@ -1,10 +1,11 @@
 from __future__ import annotations
 import unittest
+from datetime import date, timedelta
 from mainwave.event_timing import analyze_event_timing, detect_price_launch_dates, summarize_event_timing
 
 
 def bars_from_closes(closes):
-    return [{"date": f"2024-01-{i+1:02d}", "adj_close": float(v), "adj_high": float(v) * 1.001} for i, v in enumerate(closes)]
+    return [{"date": (date(2024, 1, 1) + timedelta(days=i)).isoformat(), "adj_close": float(v), "adj_high": float(v) * 1.001} for i, v in enumerate(closes)]
 
 
 class EventTimingTests(unittest.TestCase):
