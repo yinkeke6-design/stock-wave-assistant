@@ -1,5 +1,6 @@
 """Regression tests for truthful PIT financial-dimension coverage."""
 import unittest
+from datetime import date
 
 from mainwave.pit_financials import assess_financial_dimension_coverage, filter_pit_financial_rows, _align_tables_to_common_report_date
 

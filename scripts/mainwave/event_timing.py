@@ -197,7 +197,7 @@ def analyze_event_timing(
         "launch_definition": "first causal session with 20-session return >=15% and close above prior 60-session high",
         "alignment_rule": "public disclosure date; non-trading dates align to next session; positive gap means disclosure preceded launch",
         "max_launch_distance_trading_days": max_launch_distance,
-        "events_input": len(rows) + sum(v for v in blocked.values() if v),
+        "events_input": len(rows) + sum(v for k, v in blocked.items() if k != "no_nearby_launch"),
         "eligible_event_count": len(rows),
         "matched_event_count": sum(1 for row in rows if row.get("event_match_status") != "NO_NEARBY_LAUNCH"),
         "blocked_counts": blocked,
