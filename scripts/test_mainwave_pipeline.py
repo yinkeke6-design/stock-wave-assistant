@@ -32,7 +32,7 @@ from mainwave.market_engine import (
     load_market_breadth_on_date,
     simulate_forward_execution,
 )
-from mainwave.pit_financials import filter_pit_financial_rows
+from mainwave.pit_financials import filter_pit_financial_rows, summarize_pit_audit, strict_pit_baostock_metrics
 from mainwave.pit_industry import query_pit_industry
 from mainwave.policy_events import verify_policy_source
 from mainwave.radar_signal import generate_main_wave_signal
@@ -71,6 +71,46 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "AVAILABLE")
         self.assertEqual(result["row"]["NETPROFIT"], 200)
         self.assertEqual(result["missing_report_blocked"], 1)
+
+    # 1c. All PIT rejection classes remain visible in aggregate audit, including unavailable tables.
+    def test_01c_pit_audit_sums_all_rejection_classes(self):
+        tables = {
+            "income": {
+                "status": "AVAILABLE", "rows_scanned": 8,
+                "future_notice_blocked": 1, "future_report_blocked": 2,
+                "missing_notice_blocked": 3, "missing_report_blocked": 4,
+            },
+            "balance": {
+                "status": "NOT_AVAILABLE", "rows_scanned": 5,
+                "future_notice_blocked": 5, "future_report_blocked": 6,
+                "missing_notice_blocked": 7, "missing_report_blocked": 8,
+            },
+            "cash_flow": {
+                "status": "PIT_UNVERIFIED", "rows_scanned": 2,
+                "future_notice_blocked": 9, "future_report_blocked": 10,
+                "missing_notice_blocked": 11, "missing_report_blocked": 12,
+                "restatement_after_asof_warning": True,
+            },
+        }
+        audit = summarize_pit_audit(tables, date(2024, 5, 15))
+        self.assertEqual(audit["total_rows_scanned"], 15)
+        self.assertEqual(audit["total_future_notice_blocked"], 15)
+        self.assertEqual(audit["total_future_report_blocked"], 18)
+        self.assertEqual(audit["total_missing_notice_blocked"], 21)
+        self.assertEqual(audit["total_missing_report_blocked"], 24)
+        self.assertEqual(audit["restatement_warnings_count"], 1)
+
+    # 1d. BaoStock date filters alone must not authorize its values in strict PIT metrics.
+    def test_01d_baostock_unverified_versions_are_excluded_from_strict_metrics(self):
+        supplement = {
+            "status": "PARTIAL",
+            "strict_pit_eligible": False,
+            "version_fidelity": "UNVERIFIED",
+            "mapped_metrics": {"roe_weighted_pct": 18.5},
+        }
+        self.assertEqual(strict_pit_baostock_metrics(supplement), {})
+        supplement["strict_pit_eligible"] = True
+        self.assertEqual(strict_pit_baostock_metrics(supplement)["roe_weighted_pct"], 18.5)
 
     # 2. Historical Industry PIT Accuracy (Fault Injection: future snapshot blocked)
     def test_02_historical_industry_blocks_future_snapshots(self):
