@@ -56,6 +56,21 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertFalse(got["confirmation_gates"]["institutional_pit_evidence_available"])
         self.assertIs(got["pit_only_verified"], False)
 
+    def test_shareholder_count_alone_is_not_institutional_holdings(self):
+        args = base_inputs()
+        args["institutional_flow"] = {
+            "status": "PARTIAL",
+            "top10_freeholders_pit": {"status": "NOT_AVAILABLE"},
+            "shareholder_concentration_pit": {
+                "status": "AVAILABLE",
+                "holder_qoq_chg_pct": -8.0,
+            },
+        }
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["institutional_pit_evidence_available"])
+        self.assertIs(got["pit_only_verified"], False)
+
     def test_missing_policy_blocks_confirmation(self):
         args = base_inputs()
         args["policy"] = {"status": "NOT_AVAILABLE"}
