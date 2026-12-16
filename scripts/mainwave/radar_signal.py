@@ -69,6 +69,10 @@ def generate_main_wave_signal(
     # Confirmation is an evidence-gated state, not a technical-pattern shortcut.
     policy_ok = policy.get("status") == "AVAILABLE"
     industry_ok = pit_industry.get("status") == "AVAILABLE"
+    beneficiary_confirmation_grade = (
+        beneficiary_ok
+        and beneficiary.get("confidence_level") in ("A_VERIFIED", "B_AUTHORITATIVE")
+    )
     chain_status = (industry_chain or {}).get("status", "NOT_AVAILABLE")
     chain_alignment = (industry_chain or {}).get("chain_alignment", "UNKNOWN_NO_POLICY_CONTEXT")
     # A taxonomy keyword match is a useful direct path. Cross-sector or legacy
@@ -81,10 +85,6 @@ def generate_main_wave_signal(
         )
     )
     financial_complete = financials.get("status") == "AVAILABLE"
-    beneficiary_confirmation_grade = (
-        beneficiary_ok
-        and beneficiary.get("confidence_level") in ("A_VERIFIED", "B_AUTHORITATIVE")
-    )
     if not policy_ok:
         unmet.append("政策/事件原文未达到点时可用状态")
     if not industry_ok:
