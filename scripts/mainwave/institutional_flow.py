@@ -344,7 +344,10 @@ def query_institutional_and_capital_flow(
         lhb_summary["status"] = "PARTIAL" if rows_lhb else "NOT_AVAILABLE"
     lhb_summary.update({
         "pages_fetched": lhb_pages_fetched,
-        "pagination_complete_for_180_calendar_day_window": lhb_pagination_complete,\n        "pagination_complete_for_730_calendar_day_window": lhb_pagination_complete,\n        "pagination_complete_for_180_trading_session_window": lhb_pagination_complete,\n        "pagination_lookback_calendar_days": 730,
+        "pagination_complete_for_180_calendar_day_window": lhb_pagination_complete,
+        "pagination_complete_for_730_calendar_day_window": lhb_pagination_complete,
+        "pagination_complete_for_180_trading_session_window": lhb_pagination_complete,
+        "pagination_lookback_calendar_days": 730,
         "pagination_error": lhb_fetch_error,
         "page_cap_reached": lhb_pages_fetched >= 30 and not lhb_pagination_complete,
     })
