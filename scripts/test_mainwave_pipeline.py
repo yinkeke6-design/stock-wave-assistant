@@ -420,10 +420,16 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
 
         lhb = filter_lhb_pit([
             {"TRADE_DATE": "2014-09-25", "D1_CLOSE_ADJCHGRATE": 10.0, "BILLBOARD_NET_AMT": 999},
+            {"TRADE_DATE": "2014-09-24", "BILLBOARD_NET_AMT": 888},  # same-day disclosure timing is unknown
             {"TRADE_DATE": "2014-09-10", "D1_CLOSE_ADJCHGRATE": 5.0, "D30_CLOSE_ADJCHGRATE": 40.0, "BILLBOARD_NET_AMT": 100},
         ], asof)
         self.assertEqual(lhb["future_trade_date_blocked"], 1)
+        self.assertEqual(lhb["same_day_trade_date_blocked"], 1)
         self.assertEqual(lhb["total_events_le_asof"], 1)
+        self.assertEqual(lhb["positive_net_buy_days_last_180d"], 1)
+        self.assertEqual(lhb["net_buy_amount_by_day_max_last_180d"], 100.0)
+        self.assertEqual(lhb["latest_trade_date"], "2014-09-10")
+        self.assertTrue(lhb["same_day_quarantined_without_disclosure_timestamp"])
         self.assertTrue(lhb["zero_forward_columns_verified"])
         self.assertFalse(any(k.startswith("D1_") or k.startswith("D30_") for k in lhb["latest_events"][0]))
 

@@ -65,6 +65,16 @@ def generate_main_wave_signal(
         reasons.append(f"十大流通股东含{inst_top10}家机构")
     if holder_chg is not None and holder_chg < -5.0:
         reasons.append(f"股东户数环比筹码集中 ({holder_chg:.2f}%)")
+    top10_flow = institutional_flow.get("top10_freeholders_pit") or {}
+    inst_ratio_delta = top10_flow.get("institutional_hold_ratio_change_pct_points")
+    if inst_ratio_delta is not None and inst_ratio_delta >= 0.5:
+        reasons.append(f"十大流通股东内机构合计持股比例较上一期增加{inst_ratio_delta:.2f}个百分点（非日频资金流）")
+    elif inst_ratio_delta is not None and inst_ratio_delta <= -0.5:
+        unmet.append(f"十大流通股东内机构合计持股比例较上一期下降{abs(inst_ratio_delta):.2f}个百分点（非日频资金流）")
+    lhb_pit = institutional_flow.get("dragon_tiger_list_pit") or {}
+    lhb_positive_days = int(lhb_pit.get("positive_net_buy_days_last_180d") or 0)
+    if lhb_pit.get("pagination_complete_for_180d_window") is True and lhb_positive_days > 0:
+        reasons.append(f"历史可用窗口内龙虎榜净买入交易日={lhb_positive_days}天（仅作资金行为旁证，不替代机构持仓）")
 
     # Confirmation is an evidence-gated state, not a technical-pattern shortcut.
     policy_ok = policy.get("status") == "AVAILABLE"

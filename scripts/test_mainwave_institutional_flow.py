@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Focused point-in-time tests for institutional holdings and LHB pagination."""
+from __future__ import annotations
+
+import json
+import unittest
+from datetime import date
+from unittest.mock import patch
+
+from mainwave.institutional_flow import filter_freeholders_pit, query_institutional_and_capital_flow
+
+
+class InstitutionalFlowPITTests(unittest.TestCase):
+    def test_quarterly_institutional_holding_changes_are_compared_only_after_disclosure(self):
+        rows = [
+            {"END_DATE": "2024-09-30", "NOTICE_DATE": "2024-10-01", "HOLDER_TYPE": "基金",
+             "HOLDER_NAME": "基金A", "HOLD_RATIO": 4.0},
+            {"END_DATE": "2024-09-30", "NOTICE_DATE": "2024-10-01", "HOLDER_TYPE": "保险",
+             "HOLDER_NAME": "保险B", "HOLD_RATIO": 2.0},
+            {"END_DATE": "2024-06-30", "NOTICE_DATE": "2024-08-20", "HOLDER_TYPE": "基金",
+             "HOLDER_NAME": "基金A", "HOLD_RATIO": 2.5},
+            {"END_DATE": "2024-06-30", "NOTICE_DATE": "2024-08-20", "HOLDER_TYPE": "社保基金",
+             "HOLDER_NAME": "社保C", "HOLD_RATIO": 1.0},
+        ]
+        got = filter_freeholders_pit(rows, date(2024, 10, 2))
+        self.assertEqual(got["institutional_hold_ratio_change_pct_points"], 2.5)
+        self.assertEqual(got["newly_appeared_top10_institutional_holders"], ["保险B"])
+        self.assertEqual(got["no_longer_top10_institutional_holders"], ["社保C"])
+        self.assertEqual(got["increased_institutional_holders"][0]["name"], "基金A")
+        self.assertEqual(got["increased_institutional_holders"][0]["hold_ratio_change_pct_points"], 1.5)
+
+    def test_lhb_fetches_multiple_pages_and_stops_after_180d_window(self):
+        old_page = [{"TRADE_DATE": "2025-12-31", "BILLBOARD_NET_AMT": 5}]
+        current_page = [
+            {"TRADE_DATE": "2026-02-10", "BILLBOARD_NET_AMT": 100,
+             "EXPLAIN": "机构专用", "BILLBOARD_BUY_AMT": 200, "BILLBOARD_SELL_AMT": 100}
+            for _ in range(200)
+        ]
+        responses = [
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+            (json.dumps({"result": {"data": current_page, "pages": 2}}), {"status": 200}),
+            (json.dumps({"result": {"data": old_page, "pages": 2}}), {"status": 200}),
+        ]
+        with patch("mainwave.institutional_flow.http_request_cached", side_effect=responses) as mocked:
+            result = query_institutional_and_capital_flow("sh.600000", "2026-06-30")
+        lhb = result["dragon_tiger_list_pit"]
+        self.assertEqual(lhb["pages_fetched"], 2)
+        self.assertTrue(lhb["pagination_complete_for_180d_window"])
+        self.assertEqual(mocked.call_count, 4)
+        self.assertIn("pageNumber=1", mocked.call_args_list[2].args[0])
+        self.assertIn("pageNumber=2", mocked.call_args_list[3].args[0])
+        self.assertEqual(lhb["positive_net_buy_days_last_180d"], 1)
+        self.assertEqual(result["status"], "PARTIAL")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

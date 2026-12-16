@@ -97,6 +97,34 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertFalse(got["confirmation_gates"]["institutional_pit_evidence_available"])
         self.assertIs(got["pit_only_verified"], False)
 
+    def test_quarterly_institutional_holding_increase_is_reported_as_disclosure_evidence(self):
+        args = base_inputs()
+        args["institutional_flow"]["top10_freeholders_pit"]["institutional_hold_ratio_change_pct_points"] = 1.25
+        got = generate_main_wave_signal(**args)
+        self.assertIn("十大流通股东内机构合计持股比例较上一期增加1.25个百分点", " ".join(got["reasons"]))
+
+    def test_lhb_support_is_visible_but_does_not_replace_institutional_holdings(self):
+        args = base_inputs()
+        args["institutional_flow"]["dragon_tiger_list_pit"] = {
+            "status": "AVAILABLE", "pagination_complete_for_180d_window": True,
+            "positive_net_buy_days_last_180d": 3,
+        }
+        got = generate_main_wave_signal(**args)
+        self.assertIn("龙虎榜净买入交易日=3天", " ".join(got["reasons"]))
+        args["institutional_flow"]["top10_freeholders_pit"] = {"status": "NOT_AVAILABLE"}
+        got_without_top10 = generate_main_wave_signal(**args)
+        self.assertNotEqual(got_without_top10["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got_without_top10["confirmation_gates"]["institutional_pit_evidence_available"])
+
+    def test_incomplete_lhb_pagination_is_not_used_as_radar_evidence(self):
+        args = base_inputs()
+        args["institutional_flow"]["dragon_tiger_list_pit"] = {
+            "status": "PARTIAL", "pagination_complete_for_180d_window": False,
+            "positive_net_buy_days_last_180d": 5,
+        }
+        got = generate_main_wave_signal(**args)
+        self.assertFalse(any("龙虎榜净买入交易日" in reason for reason in got["reasons"]))
+
     def test_missing_policy_blocks_confirmation(self):
         args = base_inputs()
         args["policy"] = {"status": "NOT_AVAILABLE"}

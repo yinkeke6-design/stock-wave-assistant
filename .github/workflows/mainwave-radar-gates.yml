@@ -10,6 +10,8 @@ on:
       - "scripts/mainwave/beneficiary_evidence.py"
       - "scripts/test_mainwave_beneficiary_evidence.py"
       - "scripts/mainwave/pit_financials.py"
+      - "scripts/mainwave/institutional_flow.py"
+      - "scripts/test_mainwave_institutional_flow.py"
       - "scripts/test_mainwave_pit_financial_coverage.py"
       - ".github/workflows/mainwave-radar-gates.yml"
   workflow_dispatch:
@@ -34,3 +36,4 @@ jobs:
           PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_beneficiary_evidence.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_pit_financial_coverage.py -v
+          PYTHONPATH=scripts python3 scripts/test_mainwave_institutional_flow.py -v

@@ -87,6 +87,10 @@ def filter_freeholders_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, 
 
     prev_inst_count = None
     prev_inst_ratio = None
+    newly_appeared_top10_institutional_holders: List[str] = []
+    no_longer_top10_institutional_holders: List[str] = []
+    increased_institutional_holders: List[Dict[str, Any]] = []
+    decreased_institutional_holders: List[Dict[str, Any]] = []
     if len(end_dates) > 1:
         prev_group = [r for r in freeholders_pit if str(r["END_DATE"])[:10] == end_dates[1]]
         prev_inst = [
@@ -95,6 +99,22 @@ def filter_freeholders_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, 
         ]
         prev_inst_count = len(prev_inst)
         prev_inst_ratio = round(sum(safe_float(r.get("HOLD_RATIO")) or 0.0 for r in prev_inst), 4)
+        current_by_name = {x["name"]: x["hold_ratio_pct"] for x in inst_holders if x.get("name")}
+        previous_by_name = {
+            str(r.get("HOLDER_NAME") or ""): (safe_float(r.get("HOLD_RATIO")) or 0.0)
+            for r in prev_inst if r.get("HOLDER_NAME")
+        }
+        newly_appeared_top10_institutional_holders = sorted(set(current_by_name) - set(previous_by_name))
+        no_longer_top10_institutional_holders = sorted(set(previous_by_name) - set(current_by_name))
+        for name in sorted(set(current_by_name) & set(previous_by_name)):
+            delta = round(current_by_name[name] - previous_by_name[name], 4)
+            if delta > 0:
+                increased_institutional_holders.append({"name": name, "hold_ratio_change_pct_points": delta})
+            elif delta < 0:
+                decreased_institutional_holders.append({"name": name, "hold_ratio_change_pct_points": delta})
+    institutional_ratio_change = (
+        round(inst_ratio_sum - prev_inst_ratio, 4) if prev_inst_ratio is not None else None
+    )
 
     return {
         "status": "AVAILABLE",
@@ -110,6 +130,11 @@ def filter_freeholders_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, 
         "prev_report_date": end_dates[1] if len(end_dates) > 1 else None,
         "prev_institutional_count": prev_inst_count,
         "prev_institutional_hold_ratio_pct": prev_inst_ratio,
+        "institutional_hold_ratio_change_pct_points": institutional_ratio_change,
+        "newly_appeared_top10_institutional_holders": newly_appeared_top10_institutional_holders,
+        "no_longer_top10_institutional_holders": no_longer_top10_institutional_holders,
+        "increased_institutional_holders": increased_institutional_holders,
+        "decreased_institutional_holders": decreased_institutional_holders,
         "institutional_holders": sorted(inst_holders, key=lambda x: x.get("rank") or 99),
     }
 
@@ -162,9 +187,10 @@ def filter_holdernum_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, An
 
 
 def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
-    """Pure PIT filter for RPT_DAILYBILLBOARD_DETAILSNEW (strict TRADE_DATE <= asof & zero D1..D30 columns)."""
+    """PIT filter for LHB. Without a verified disclosure timestamp, only TRADE_DATE < asof is usable."""
     lhb_pit: List[Dict[str, Any]] = []
     future_trade_blocked = 0
+    same_day_trade_blocked = 0
     missing_date_blocked = 0
 
     for r in rows:
@@ -174,6 +200,9 @@ def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
             continue
         if td > asof:
             future_trade_blocked += 1
+            continue
+        if td == asof:
+            same_day_trade_blocked += 1
             continue
         rec = {
             "trade_date": td.isoformat(),
@@ -187,17 +216,28 @@ def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
         assert not any(k.startswith(FORBIDDEN_FORWARD_PREFIXES) for k in rec), "Forward LHB key leaked"
         lhb_pit.append(rec)
 
+    lhb_pit.sort(key=lambda x: x["trade_date"], reverse=True)
     lookback_180 = (asof - timedelta(days=180)).isoformat()
     recent_180 = [x for x in lhb_pit if x["trade_date"] >= lookback_180]
+    net_by_day: Dict[str, float] = {}
+    for item in recent_180:
+        value = item["billboard_net_amt"]
+        if value is not None:
+            net_by_day[item["trade_date"]] = max(net_by_day.get(item["trade_date"], value), value)
     return {
         "status": "AVAILABLE" if lhb_pit else "NOT_AVAILABLE",
         "rows_scanned": len(rows),
         "future_trade_date_blocked": future_trade_blocked,
+        "same_day_trade_date_blocked": same_day_trade_blocked,
         "missing_date_blocked": missing_date_blocked,
         "total_events_le_asof": len(lhb_pit),
         "events_last_180d": len(recent_180),
+        "positive_net_buy_days_last_180d": sum(1 for value in net_by_day.values() if value > 0),
+        "net_buy_amount_by_day_max_last_180d": round(sum(net_by_day.values()), 4) if net_by_day else None,
+        "latest_trade_date": lhb_pit[0]["trade_date"] if lhb_pit else None,
         "latest_events": lhb_pit[:5],
         "zero_forward_columns_verified": True,
+        "same_day_quarantined_without_disclosure_timestamp": True,
     }
 
 
@@ -239,18 +279,58 @@ def query_institutional_and_capital_flow(
 
     # 3. Dragon-Tiger List (RPT_DAILYBILLBOARD_DETAILSNEW) strictly TRADE_DATE <= asof
     flt_lhb = urllib.parse.quote(f'(SECURITY_CODE="{digits}")')
-    url_lhb = (
-        f"https://datacenter-web.eastmoney.com/api/data/v1/get"
-        f"?reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL&filter={flt_lhb}"
-        f"&sortColumns=TRADE_DATE&sortTypes=-1&pageSize=200"
-    )
-    body_lhb, meta_lhb = http_request_cached(url_lhb, cache_dir=cache_dir)
-    rows_lhb = ((json.loads(body_lhb)).get("result") or {}).get("data") or [] if (body_lhb and meta_lhb.get("status") == 200) else []
+    rows_lhb: List[Dict[str, Any]] = []
+    lhb_pages_fetched = 0
+    lhb_pagination_complete = False
+    lhb_fetch_error = None
+    lhb_cutoff = asof - timedelta(days=180)
+    for page_number in range(1, 31):
+        url_lhb = (
+            f"https://datacenter-web.eastmoney.com/api/data/v1/get"
+            f"?reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL&filter={flt_lhb}"
+            f"&sortColumns=TRADE_DATE&sortTypes=-1&pageNumber={page_number}&pageSize=200"
+        )
+        body_lhb, meta_lhb = http_request_cached(url_lhb, cache_dir=cache_dir)
+        if not body_lhb or meta_lhb.get("status") != 200:
+            lhb_fetch_error = meta_lhb.get("error") or f"http_status_{meta_lhb.get('status')}"
+            break
+        try:
+            result_lhb = json.loads(body_lhb).get("result") or {}
+        except Exception:
+            lhb_fetch_error = "invalid_json"
+            break
+        page_rows = result_lhb.get("data") or []
+        if not page_rows:
+            lhb_pagination_complete = True
+            break
+        rows_lhb.extend(page_rows)
+        lhb_pages_fetched += 1
+        page_dates = [parse_date(row.get("TRADE_DATE")) for row in page_rows]
+        valid_page_dates = [d for d in page_dates if d]
+        total_pages = int(result_lhb.get("pages") or 0)
+        if valid_page_dates and min(valid_page_dates) < lhb_cutoff:
+            lhb_pagination_complete = True
+            break
+        if total_pages and page_number >= total_pages:
+            lhb_pagination_complete = True
+            break
+        if len(page_rows) < 200:
+            lhb_pagination_complete = True
+            break
     lhb_summary = filter_lhb_pit(rows_lhb, asof)
+    if not lhb_pagination_complete:
+        lhb_summary["status"] = "PARTIAL" if rows_lhb else "NOT_AVAILABLE"
+    lhb_summary.update({
+        "pages_fetched": lhb_pages_fetched,
+        "pagination_complete_for_180d_window": lhb_pagination_complete,
+        "pagination_error": lhb_fetch_error,
+        "page_cap_reached": lhb_pages_fetched >= 30 and not lhb_pagination_complete,
+    })
 
     has_real_inst = top10_summary["status"] == "AVAILABLE" or holder_num_summary["status"] == "AVAILABLE"
+    has_any_capital_source = has_real_inst or lhb_summary["status"] in ("AVAILABLE", "PARTIAL")
     return {
-        "status": "PARTIAL" if has_real_inst else "NOT_AVAILABLE",
+        "status": "PARTIAL" if has_any_capital_source else "NOT_AVAILABLE",
         "code": normed,
         "asof_date": asof.isoformat(),
         "top10_freeholders_pit": top10_summary,
@@ -272,6 +352,8 @@ def query_institutional_and_capital_flow(
                 + holder_num_summary.get("future_notice_blocked", 0)
             ),
             "total_future_lhb_blocked": lhb_summary.get("future_trade_date_blocked", 0),
+            "total_same_day_lhb_blocked": lhb_summary.get("same_day_trade_date_blocked", 0),
+            "lhb_180d_pagination_complete": lhb_summary.get("pagination_complete_for_180d_window", False),
             "zero_forward_columns_verified": True,
         },
         "unavailable_subsources": {
