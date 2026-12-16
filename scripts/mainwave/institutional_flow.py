@@ -217,13 +217,14 @@ def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
         lhb_pit.append(rec)
 
     lhb_pit.sort(key=lambda x: x["trade_date"], reverse=True)
-    lookback_180 = (asof - timedelta(days=180)).isoformat()
-    recent_180 = [x for x in lhb_pit if x["trade_date"] >= lookback_180]
-    net_by_day: Dict[str, float] = {}
-    for item in recent_180:
-        value = item["billboard_net_amt"]
-        if value is not None:
-            net_by_day[item["trade_date"]] = max(net_by_day.get(item["trade_date"], value), value)
+    # This is a 180-calendar-day window, not 180 exchange sessions. The
+    # endpoint may return multiple rows per stock/date; until its row grain
+    # and aggregation semantics are independently verified, do not synthesize
+    # a daily net-flow total from max(), sum(), or another guessed reducer.
+    lookback_180_calendar_days = (asof - timedelta(days=180)).isoformat()
+    recent_180_calendar_days = [
+        x for x in lhb_pit if x["trade_date"] >= lookback_180_calendar_days
+    ]
     return {
         "status": "AVAILABLE" if lhb_pit else "NOT_AVAILABLE",
         "rows_scanned": len(rows),
@@ -231,9 +232,12 @@ def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
         "same_day_trade_date_blocked": same_day_trade_blocked,
         "missing_date_blocked": missing_date_blocked,
         "total_events_le_asof": len(lhb_pit),
-        "events_last_180d": len(recent_180),
-        "positive_net_buy_days_last_180d": sum(1 for value in net_by_day.values() if value > 0),
-        "net_buy_amount_by_day_max_last_180d": round(sum(net_by_day.values()), 4) if net_by_day else None,
+        "lookback_window_type": "CALENDAR_DAYS",
+        "lookback_days": 180,
+        "events_last_180_calendar_days": len(recent_180_calendar_days),
+        "positive_net_buy_days_last_180_calendar_days": None,
+        "daily_net_buy_amount_last_180_calendar_days": None,
+        "daily_net_flow_aggregation_status": "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION",
         "latest_trade_date": lhb_pit[0]["trade_date"] if lhb_pit else None,
         "latest_events": lhb_pit[:5],
         "zero_forward_columns_verified": True,
@@ -322,7 +326,7 @@ def query_institutional_and_capital_flow(
         lhb_summary["status"] = "PARTIAL" if rows_lhb else "NOT_AVAILABLE"
     lhb_summary.update({
         "pages_fetched": lhb_pages_fetched,
-        "pagination_complete_for_180d_window": lhb_pagination_complete,
+        "pagination_complete_for_180_calendar_day_window": lhb_pagination_complete,
         "pagination_error": lhb_fetch_error,
         "page_cap_reached": lhb_pages_fetched >= 30 and not lhb_pagination_complete,
     })
@@ -353,7 +357,7 @@ def query_institutional_and_capital_flow(
             ),
             "total_future_lhb_blocked": lhb_summary.get("future_trade_date_blocked", 0),
             "total_same_day_lhb_blocked": lhb_summary.get("same_day_trade_date_blocked", 0),
-            "lhb_180d_pagination_complete": lhb_summary.get("pagination_complete_for_180d_window", False),
+            "lhb_180_calendar_day_pagination_complete": lhb_summary.get("pagination_complete_for_180_calendar_day_window", False),
             "zero_forward_columns_verified": True,
         },
         "unavailable_subsources": {
