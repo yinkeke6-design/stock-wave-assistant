@@ -185,6 +185,13 @@ def summarize_event_timing(reports: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     out = {}
     for kind, rows in sorted(grouped.items()):
         next_gaps = [r["next_launch_gap_trading_days"] for r in rows if r.get("next_launch_gap_trading_days") is not None]
+        # Legacy hand-built rows may contain only the signed nearest-gap field.
+        next_gaps.extend(
+            r["launch_gap_trading_days"] for r in rows
+            if r.get("next_launch_gap_trading_days") is None
+            and r.get("prior_launch_gap_trading_days") is None
+            and r.get("launch_gap_trading_days") is not None
+        )
         prior_gaps = [r["prior_launch_gap_trading_days"] for r in rows if r.get("prior_launch_gap_trading_days") is not None]
         shares = [r["pre_event_move_share_of_60d_future_peak"] for r in rows if r.get("pre_event_move_share_of_60d_future_peak") is not None]
         median_next = median(next_gaps) if next_gaps else None
