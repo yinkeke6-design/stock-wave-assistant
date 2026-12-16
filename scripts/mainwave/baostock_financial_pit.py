@@ -1,8 +1,8 @@
-"""Supplemental strict point-in-time financial ratios from BaoStock.
+"""Supplemental BaoStock financial ratios with unverified historical version fidelity.
 
-BaoStock exposes immutable publication-date fields (pubDate/statDate), avoiding
-Eastmoney's mutable UPDATE_DATE ambiguity. This module intentionally does not
-pretend its ratio endpoints are full financial statements.
+pubDate/statDate are disclosure/report-period filters, not proof that the
+provider preserves the originally disclosed numeric values across later queries.
+This module intentionally does not claim immutable snapshots or full statements.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _pct(value: Any):
 
 
 def query_baostock_pit_supplement(code: str, asof_date: str) -> Dict[str, Any]:
-    """Return latest disclosed BaoStock ratio rows; all selected pubDate <= asof."""
+    """Return date-filtered BaoStock ratio rows; numeric-version fidelity is unverified."""
     asof = parse_date(asof_date)
     if not asof:
         raise ValueError(f"Invalid asof_date={asof_date}")
@@ -45,9 +45,13 @@ def query_baostock_pit_supplement(code: str, asof_date: str) -> Dict[str, Any]:
         "source": "BaoStock_PIT_financial_ratio_APIs",
         "asof_date": asof.isoformat(),
         "point_in_time_rule": "pubDate <= asof_date AND statDate <= asof_date; latest statDate then pubDate",
+        "strict_pit_eligible": False,
+        "version_fidelity": "UNVERIFIED",
+        "version_fidelity_reason": "pubDate/statDate constrain dates but do not prove historical numeric values are immutable or preserve original filing versions; no independently verified version archive is attached.",
         "tables": {},
         "limitations": [
             "BaoStock endpoints provide ratio/selected profit fields, not complete raw income, balance-sheet or cash-flow statements.",
+            "Returned values are not eligible for strict PIT strategy metrics until original-version preservation is independently demonstrated.",
             "Missing absolute statement values remain unavailable; this supplement never upgrades full financial completeness.",
         ],
     }
