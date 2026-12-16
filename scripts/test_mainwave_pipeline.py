@@ -61,6 +61,17 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         self.assertEqual(res_f["future_notice_blocked"], 1)
         self.assertEqual(res_f["missing_notice_blocked"], 1)
 
+    # 1b. Missing report period must be blocked even when publication date exists.
+    def test_01b_financial_missing_report_date_is_blocked(self):
+        rows = [
+            {"NOTICE_DATE": "2024-04-28", "NETPROFIT": 100},
+            {"REPORT_DATE": "2024-03-31", "NOTICE_DATE": "2024-04-28", "NETPROFIT": 200},
+        ]
+        result = filter_pit_financial_rows(rows, date(2024, 5, 15))
+        self.assertEqual(result["status"], "AVAILABLE")
+        self.assertEqual(result["row"]["NETPROFIT"], 200)
+        self.assertEqual(result["missing_report_blocked"], 1)
+
     # 2. Historical Industry PIT Accuracy (Fault Injection: future snapshot blocked)
     def test_02_historical_industry_blocks_future_snapshots(self):
         with tempfile.TemporaryDirectory() as tmp:
