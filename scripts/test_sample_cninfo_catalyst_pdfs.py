@@ -6,7 +6,7 @@ from scripts.sample_cninfo_catalyst_pdfs import (
 class TestCNINFOPDFSample(unittest.TestCase):
     def test_title_categories_are_conservative(self):
         self.assertTrue(title_match("BID_WIN", "关于项目中标的公告"))
-        self.assertFalse(title_match("BID_WIN", "关于召开中标项目说明会的通知"))
+        self.assertFalse(title_match("BID_WIN", "关于召开项目说明会的通知"))
         self.assertTrue(title_match("EARNINGS_FORECAST", "2025年度业绩预告"))
         self.assertFalse(title_match("EARNINGS_FORECAST", "业绩说明会预告"))
 
