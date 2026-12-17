@@ -60,7 +60,7 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertFalse(got["confirmation_gates"]["institutional_pit_evidence_available"])
         self.assertIs(got["pit_only_verified"], False)
 
-    def test_top10_table_without_institutional_holder_does_not_pass(self):
+    def test_verified_top10_table_without_institutional_holder_is_neutral_not_a_veto(self):
         args = base_inputs()
         args["institutional_flow"]["top10_freeholders_pit"] = {
             "status": "AVAILABLE",
@@ -68,11 +68,12 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
             "institutional_hold_ratio_pct": 0.0,
         }
         got = generate_main_wave_signal(**args)
-        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
-        self.assertFalse(got["confirmation_gates"]["institutional_pit_evidence_available"])
-        self.assertIs(got["pit_only_verified"], False)
+        self.assertEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertTrue(got["confirmation_gates"]["institutional_pit_evidence_available"])
+        self.assertTrue(got["pit_only_verified"])
+        self.assertIn("中性信息，不作为否决条件", " ".join(got["reasons"]))
 
-    def test_institutional_holder_with_zero_ratio_does_not_pass(self):
+    def test_zero_institutional_ratio_is_not_misrepresented_as_positive_evidence(self):
         args = base_inputs()
         args["institutional_flow"]["top10_freeholders_pit"] = {
             "status": "AVAILABLE",
@@ -80,7 +81,8 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
             "institutional_hold_ratio_pct": 0.0,
         }
         got = generate_main_wave_signal(**args)
-        self.assertFalse(got["confirmation_gates"]["institutional_pit_evidence_available"])
+        self.assertTrue(got["confirmation_gates"]["institutional_pit_evidence_available"])
+        self.assertIn("中性信息，不作为否决条件", " ".join(got["reasons"]))
 
     def test_shareholder_count_alone_is_not_institutional_holdings(self):
         args = base_inputs()
