@@ -38,7 +38,7 @@ jobs:
       - name: Export complete BaoStock calendar proxy
         run: |
           set -euo pipefail
-          python scripts/export_cninfo_pit_calendar.py \
+          python -m scripts.export_cninfo_pit_calendar \
             --start 2012-07-03 \
             --end 2026-06-06 \
             --source-url https://github.com/baostock/baostock \
