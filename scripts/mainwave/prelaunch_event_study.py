@@ -33,13 +33,14 @@ def parse_time(value: str):
             pass
     raise ValueError(f"invalid public_time: {value!r}")
 
+def normalized_public_time(public_time: str):
+    """Return a reliable clock time; midnight is a date-only sentinel."""
+    t = parse_time(public_time)
+    return None if t == time(0, 0) else t
+
 def first_usable_session(public_date: date, public_time: str, sessions: list[date]) -> date | None:
     """Before-open timestamp may use that session; all other/missing times defer."""
-    t = parse_time(public_time)
-    # CNINFO often encodes date-only disclosures as 00:00:00. Treat midnight
-    # as unknown precision, not as a genuine pre-open publication timestamp.
-    if t == time(0, 0):
-        t = None
+    t = normalized_public_time(public_time)
     for d in sessions:
         if d < public_date:
             continue
@@ -117,10 +118,11 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
         if idx is None:
             continue
         # A stock with no pre-event history cannot contribute to pre-event features.
+        event_time = normalized_public_time(e.get("public_time", ""))
         row = {"code":code, "event_type":(e.get("event_type") or "UNKNOWN").strip(),
                "public_date":pd.isoformat(), "public_time":e.get("public_time") or None,
                "usable_date":seq[idx]["_date"].isoformat(),
-               "timestamp_quality":"EXACT_PREOPEN" if parse_time(e.get("public_time","")) and parse_time(e.get("public_time","")) < time(9,30) else ("DATE_ONLY_CONSERVATIVE_NEXT_SESSION" if not parse_time(e.get("public_time","")) else "EXACT_TIME_DEFERRED_NEXT_SESSION"),
+               "timestamp_quality":"EXACT_PREOPEN" if event_time is not None and event_time < time(9,30) else ("DATE_ONLY_CONSERVATIVE_NEXT_SESSION" if event_time is None else "EXACT_TIME_DEFERRED_NEXT_SESSION"),
                "source_url":e.get("source_url") or None,
                "price_basis":price_basis_by_code.get(code, "UNKNOWN")}
         for n in (20,60,120):
