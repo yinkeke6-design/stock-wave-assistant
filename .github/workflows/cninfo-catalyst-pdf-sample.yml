@@ -7,6 +7,8 @@ on:
       - "scripts/test_sample_cninfo_catalyst_pdfs.py"
       - "scripts/cninfo_pit_sessions.py"
       - "scripts/test_cninfo_pit_sessions.py"
+      - "scripts/build_cninfo_pit_event_queue.py"
+      - "scripts/test_build_cninfo_pit_event_queue.py"
       - ".github/workflows/cninfo-catalyst-pdf-sample.yml"
   workflow_dispatch:
 permissions:
@@ -28,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py scripts/cninfo_pit_sessions.py scripts/test_cninfo_pit_sessions.py
-          python -m unittest scripts.test_sample_cninfo_catalyst_pdfs scripts.test_cninfo_pit_sessions -v
+          python -m unittest scripts.test_sample_cninfo_catalyst_pdfs scripts.test_cninfo_pit_sessions scripts.test_build_cninfo_pit_event_queue -v
           python scripts/sample_cninfo_catalyst_pdfs.py
       - name: Upload PDF sample audit
         if: always()
