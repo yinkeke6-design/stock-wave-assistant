@@ -162,14 +162,21 @@ def analyze_event_timing(
             continue
         if gap_info.get("launch_date") is None:
             blocked["no_nearby_launch"] += 1
+        # The usable session is the first session AFTER disclosure. All pre-event
+        # features must end at the preceding close, never at that first usable session.
+        pre_end_idx = event_idx - 1
         pre_returns = {}
         for n in (5, 10, 20, 60):
-            pre_returns[f"pre_{n}d_return_pct"] = _pct(closes[event_idx - n], closes[event_idx]) if event_idx >= n else None
-        # Share of the 60-session baseline-to-future-peak move already realized by public disclosure.
+            start_idx = pre_end_idx - n
+            pre_returns[f"pre_{n}d_return_pct"] = (
+                _pct(closes[start_idx], closes[pre_end_idx]) if start_idx >= 0 else None
+            )
+        # Share of the 60-session baseline-to-future-peak move already realized
+        # by the last close available BEFORE the public disclosure.
         share = None
-        if event_idx >= 60 and event_idx + 60 < len(ordered):
-            baseline = closes[event_idx - 60]
-            realized = closes[event_idx]
+        if pre_end_idx >= 60 and event_idx + 60 < len(ordered):
+            baseline = closes[pre_end_idx - 60]
+            realized = closes[pre_end_idx]
             future_peak = max(highs[event_idx:event_idx + 61])
             total_gain = _pct(baseline, future_peak)
             pre_gain = _pct(baseline, realized)
