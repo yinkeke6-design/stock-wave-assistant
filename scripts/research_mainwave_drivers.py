@@ -84,11 +84,11 @@ def run(daily, factors, output, sample_step=10):
       WITH x AS (
         SELECT *, avg(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) ma60,
           count(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n60
-        FROM indexed WHERE coalesce(is_st,'') NOT IN ('1','TRUE','T','Y','YES')
+        FROM indexed
       )
       SELECT d, avg(pct_adj)/100 market_ret1,
         avg(CASE WHEN n60=60 THEN CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END END) market_breadth60
-      FROM x GROUP BY d
+      FROM x WHERE coalesce(is_st,'') NOT IN ('1','TRUE','T','Y','YES') GROUP BY d
     """)
     db.execute("""
       CREATE TEMP TABLE market_roll AS
