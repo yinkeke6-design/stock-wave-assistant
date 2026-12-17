@@ -36,6 +36,10 @@ def parse_time(value: str):
 def first_usable_session(public_date: date, public_time: str, sessions: list[date]) -> date | None:
     """Before-open timestamp may use that session; all other/missing times defer."""
     t = parse_time(public_time)
+    # CNINFO often encodes date-only disclosures as 00:00:00. Treat midnight
+    # as unknown precision, not as a genuine pre-open publication timestamp.
+    if t == time(0, 0):
+        t = None
     for d in sessions:
         if d < public_date:
             continue
