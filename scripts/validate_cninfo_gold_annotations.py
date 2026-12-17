@@ -33,11 +33,17 @@ REQUIRED_ON_ANNOTATION = (
 
 def validate_rows(rows):
     errors = []
+    seen_events = set()
     for line_no, row in enumerate(rows, start=2):
         values = {key: (row.get(key) or "").strip() for key in GOLD_FIELDS}
         if not any(values.values()):
             continue  # explicitly unreviewed queue row
         kind = (row.get("kind") or "").strip()
+        event_key = ((row.get("code") or "").strip(), (row.get("announcement_id") or "").strip())
+        if all(event_key):
+            if event_key in seen_events:
+                errors.append(f"line {line_no}: duplicate code/announcement_id {event_key!r}")
+            seen_events.add(event_key)
         label = values["semantic_stage_gold"]
         if kind not in LABELS:
             errors.append(f"line {line_no}: unsupported kind {kind!r}")
@@ -45,6 +51,13 @@ def validate_rows(rows):
             errors.append(f"line {line_no}: invalid semantic_stage_gold {label!r} for {kind}")
         if values["economic_materiality_gold"] not in MATERIALITY:
             errors.append(f"line {line_no}: invalid economic_materiality_gold")
+        adjudication = values["adjudication"]
+        if adjudication not in LABELS.get(kind, set()):
+            errors.append(f"line {line_no}: adjudication must be a controlled semantic label for {kind}")
+        if adjudication and label and adjudication != label:
+            errors.append(f"line {line_no}: adjudication must match semantic_stage_gold final label")
+        if adjudication and not values["notes"]:
+            errors.append(f"line {line_no}: adjudication requires a written rationale in notes")
         for key in REQUIRED_ON_ANNOTATION:
             if not values[key]:
                 errors.append(f"line {line_no}: annotated row missing {key}")
