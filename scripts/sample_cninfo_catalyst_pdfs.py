@@ -262,12 +262,15 @@ def semantic_stage_candidate(text, kind):
         signed=affirmative_contract_match(r"(?:已|已经).{0,12}(?:签署|签订|签约|订立).{0,30}合同|(?:签署了|签订了|完成签署|完成签订).{0,30}合同")
         if signed: return evidence("MATERIAL_CONTRACT_SIGNED",signed)
     elif kind == "EARNINGS_FORECAST":
+        # Classify by the document's opening/title area, not references buried
+        # in a forecast explaining when audited/formal figures will be disclosed.
+        front=text[:1000]
         for label,pattern in [
-            ("FORECAST_REVISION",r"业绩预告修正|修正公告|更正公告"),
+            ("FORECAST_REVISION",r"业绩预告.{0,12}(?:修正|更正)|(?:修正|更正).{0,12}业绩预告"),
             ("EARNINGS_FLASH",r"业绩快报"),
-            ("FORMAL_REPORT",r"年度报告|半年度报告|季度报告"),
-            ("FIRST_FORECAST",r"业绩预告")]:
-            match=re.search(pattern,text,re.I)
+            ("FIRST_FORECAST",r"业绩预告|业绩预增|业绩预减"),
+            ("FORMAL_REPORT",r"(?:20\\d{2}年)?(?:年度报告|半年度报告|第一季度报告|第二季度报告|第三季度报告|第四季度报告|季度报告)")]:
+            match=re.search(pattern,front,re.I)
             if match: return evidence(label,match)
     else:
         raise ValueError(f"Unsupported catalyst kind: {kind}")
