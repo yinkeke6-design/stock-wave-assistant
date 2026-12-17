@@ -42,7 +42,7 @@ class EventTimingTests(unittest.TestCase):
             self.assertEqual(r["input_counts"]["aligned_events"],1)
             self.assertEqual(r["event_rows"][0]["usable_date"],"2024-01-06")
             self.assertEqual(r["event_rows"][0]["next_launch_date"],"2024-01-10")
-            self.assertEqual(r["event_rows"][0]["price_basis"],"ADJUSTED")
+            self.assertEqual(r["event_rows"][0]["price_basis"],"ADJUSTED_CLOSE")
             self.assertEqual(json.loads(out.read_text())["status"],"PIT_EVENT_TIMING_ASSOCIATION_ONLY_NOT_CAUSAL")
 
 if __name__=="__main__": unittest.main()
