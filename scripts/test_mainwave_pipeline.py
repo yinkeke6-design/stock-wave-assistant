@@ -37,9 +37,29 @@ from mainwave.pit_industry import query_pit_industry
 from mainwave.policy_events import verify_policy_source
 from mainwave.radar_signal import generate_main_wave_signal
 from mainwave.stage_machine import count_explicit_trade_signals, evaluate_stage
+from run_mainwave_pipeline import _classify_case_honesty
 
 
 class MainWaveRealAcceptanceTests(unittest.TestCase):
+    # Layer 7 must be computed for an eight-layer chain to be complete.
+    # A negative radar result is still a valid computation; a missing result is not.
+    def test_00_missing_radar_result_blocks_eight_layer_completeness(self):
+        base = {
+            "policy_res": {"status": "AVAILABLE"},
+            "pit_ind": {"status": "AVAILABLE"},
+            "beneficiary": {"beneficiary_status": "VERIFIED", "confidence_level": "B_AUTHORITATIVE"},
+            "financials": {"status": "AVAILABLE"},
+            "inst_flow": {"status": "AVAILABLE"},
+            "tech": {"status": "COMPUTED_REAL_OHLCV"},
+            "forward_sim": {"status": "SIMULATED"},
+        }
+        missing = _classify_case_honesty(**base, radar={})
+        self.assertFalse(missing["full_8layer_complete"])
+        self.assertIn("layer7_radar_signal", missing["unverified_or_unavailable_layers"])
+        for tier in ("RISK_WARNING", "MAIN_WAVE_CONFIRMATION", "OBSERVATION_POOL", "PRE_LAUNCH_RADAR", "NO_SIGNAL"):
+            result = _classify_case_honesty(**base, radar={"tier": tier})
+            self.assertTrue(result["full_8layer_complete"], tier)
+
     # 1. PIT Future Isolation (Fault Injection: future policy & future financial NOTICE_DATE)
     def test_01_pit_future_isolation_blocks_future_policy_and_financial(self):
         future_policy = {
