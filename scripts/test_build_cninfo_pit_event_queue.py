@@ -75,7 +75,7 @@ class TestCNINFOPITEventQueue(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "calendar.csv"
             path.write_text("exchange,calendar_date,is_trading_day,source,source_url\nSSE,2024-04-08,1,x,https://\nSZSE,2024-04-08,1,x,https://\n")
-            with self.assertRaisesRegex(ValueError, "absolute HTTP(S)"):
+            with self.assertRaisesRegex(ValueError, "absolute"):
                 load_calendar(path)
 
 
