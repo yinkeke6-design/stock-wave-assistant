@@ -64,13 +64,13 @@ def run(daily, factors, output, sample_step=10):
         TRY_CAST(b.close AS DOUBLE)*coalesce(f.factor,1.0) c,
         TRY_CAST(b.amount AS DOUBLE) amount,
         TRY_CAST(b.pctChg AS DOUBLE) pct,
-        TRY_CAST(b.turn AS DOUBLE) turn
+        TRY_CAST(b.turn AS DOUBLE) turn,
+        upper(trim(CAST(b.isST AS VARCHAR))) is_st
       FROM read_csv_auto('{q(daily)}',header=true,compression='gzip',all_varchar=true) b
       ASOF LEFT JOIN factors f ON b.code=f.code AND CAST(b.date AS DATE)>=f.fd
       WHERE TRY_CAST(b.close AS DOUBLE)>0 AND TRY_CAST(b.high AS DOUBLE)>0
         AND TRY_CAST(b.low AS DOUBLE)>0 AND TRY_CAST(b.amount AS DOUBLE)>0
         AND trim(CAST(b.tradestatus AS VARCHAR))='1'
-        AND upper(trim(CAST(b.isST AS VARCHAR))) NOT IN ('1','TRUE','T','Y','YES')
     """)
     db.execute("""
       CREATE TEMP TABLE indexed AS
@@ -84,7 +84,7 @@ def run(daily, factors, output, sample_step=10):
       WITH x AS (
         SELECT *, avg(c) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) ma60,
           count(*) OVER(PARTITION BY code ORDER BY d ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) n60
-        FROM indexed
+        FROM indexed WHERE coalesce(is_st,'') NOT IN ('1','TRUE','T','Y','YES')
       )
       SELECT d, avg(pct_adj)/100 market_ret1,
         avg(CASE WHEN n60=60 THEN CASE WHEN c>ma60 THEN 1.0 ELSE 0.0 END END) market_breadth60
@@ -136,6 +136,7 @@ def run(daily, factors, output, sample_step=10):
           ntile(10) OVER(PARTITION BY f.d ORDER BY f.amount) liquidity_decile
         FROM feat f JOIN market_roll m USING(d)
         WHERE rn>120 AND rn % {sample_step}=0
+          AND coalesce(is_st,'') NOT IN ('1','TRUE','T','Y','YES')
       )
       SELECT code,CAST(d AS VARCHAR) signal_date,rn,c,amount,liquidity_decile,
         ret20_pct,ret60_pct,ret120_pct,range20_pct,range60_pct,range120_pct,
@@ -160,7 +161,7 @@ def run(daily, factors, output, sample_step=10):
       "status":"exploratory_driver_screen_not_causal_or_strategy",
       "source":{"daily":Path(daily).name,"factors":Path(factors).name},
       "design":{
-        "sampling":f"Every {sample_step}th eligible non-ST stock-traded bar after 120 bars; one observation per sampled date/security",
+        "sampling":f"Every {sample_step}th eligible stock-traded bar after 120 bars, with ST excluded only on signal dates; one observation per sampled date/security",
         "outcomes":"Future maximum adjusted close >= +50% within 60 or 120 eligible stock-traded bars; >= +100% within 250 eligible stock-traded bars. Incomplete horizons are null.",
         "matching":"For each feature decile, date/liquidity-stratified lift is the mean difference from the same signal-date and same-day amount-decile stratum hit rate. This is stratification, not a one-to-one matched control sample. Amount is only a liquidity proxy, not market capitalization.",
         "market_context":"Equal-weight daily mean return calculated from adjusted closes and share of eligible stocks above own 60-bar average; market breadth and 20-bar market return are predictors available at signal close.",
