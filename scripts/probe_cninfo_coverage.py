@@ -53,7 +53,7 @@ def normalize_record(x):
         stamp = None
     adjunct = x.get("adjunctUrl")
     local_dt = datetime.fromtimestamp(stamp / 1000, ZoneInfo("Asia/Shanghai")) if stamp is not None else None
-    pdf_match = re.search(r"finalpage/(\\d{4}-\\d{2}-\\d{2})/", adjunct or "")
+    pdf_match = re.search(r"finalpage/(\d{4}-\d{2}-\d{2})/", adjunct or "")
     pdf_date = pdf_match.group(1) if pdf_match else None
     local_date = local_dt.date().isoformat() if local_dt else None
     local_time = local_dt.strftime("%H:%M:%S") if local_dt else None
