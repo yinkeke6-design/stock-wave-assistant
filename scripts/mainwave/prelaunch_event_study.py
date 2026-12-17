@@ -67,6 +67,8 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
             r["_raw_close"] = float(r["close"])
             raw_adj = r.get("adj_close")
             r["_adj_close"] = float(raw_adj) if raw_adj not in (None, "") else None
+            raw_factor = r.get("backAdjustFactor")
+            r["_back_factor"] = float(raw_factor) if raw_factor not in (None, "") else None
         except (ValueError, TypeError, KeyError):
             continue
         if r["_raw_close"] > 0:
@@ -74,11 +76,23 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
     price_basis_by_code = {}
     for code in by_code:
         by_code[code].sort(key=lambda x: x["_date"])
-        # Never mix adjusted and raw prices within one issuer's event window.
-        use_adjusted = all(x["_adj_close"] is not None and x["_adj_close"] > 0 for x in by_code[code])
-        price_basis_by_code[code] = "ADJUSTED" if use_adjusted else "RAW_FALLBACK"
+        # Prefer precomputed adjusted close; otherwise use the repository's
+        # date-causal backAdjustFactor. Never mix price bases within one issuer.
+        has_adj_close = all(x["_adj_close"] is not None and x["_adj_close"] > 0 for x in by_code[code])
+        has_back_factor = all(x["_back_factor"] is not None and x["_back_factor"] > 0 for x in by_code[code])
+        if has_adj_close:
+            price_basis_by_code[code] = "ADJUSTED_CLOSE"
+        elif has_back_factor:
+            price_basis_by_code[code] = "CAUSAL_BACK_ADJUST_FACTOR"
+        else:
+            price_basis_by_code[code] = "RAW_FALLBACK"
         for row in by_code[code]:
-            row["_close"] = row["_adj_close"] if use_adjusted else row["_raw_close"]
+            if has_adj_close:
+                row["_close"] = row["_adj_close"]
+            elif has_back_factor:
+                row["_close"] = row["_raw_close"] * row["_back_factor"]
+            else:
+                row["_close"] = row["_raw_close"]
     launch_map = defaultdict(list)
     for r in launches:
         launch_map[r["code"]].append(parse_date(r["launch_date"]))
