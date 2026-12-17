@@ -10,8 +10,8 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
 ENDPOINT = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
-PAGE_SIZE = 100
-MAX_PAGES = 10
+PAGE_SIZE = 30  # CNINFO endpoint effectively returned 30 rows/page in the prior probe
+MAX_PAGES = 32
 WINDOWS = [
     ("2012-07-01","2012-07-07"), ("2014-09-22","2014-09-24"),
     ("2016-06-01","2016-06-07"), ("2018-10-08","2018-10-14"),
@@ -34,10 +34,23 @@ def payload(column,plate,start,end,keyword,page_num=1):
     }
 
 def pagination_plan(data, max_pages=MAX_PAGES):
-    total = int(data.get("totalAnnouncement") or data.get("totalRecordNum") or data.get("total") or 0)
-    pages = int(data.get("totalpages") or data.get("totalPages") or math.ceil(total / PAGE_SIZE) if total else 1)
+    """Return server-reported total, planned pages, and whether the cap permits full traversal."""
+    raw_total = data.get("totalAnnouncement")
+    if raw_total in (None, ""):
+        raw_total = data.get("totalRecordNum")
+    if raw_total in (None, ""):
+        raw_total = data.get("total", 0)
+    total = int(raw_total or 0)
+    raw_pages = data.get("totalpages")
+    if raw_pages in (None, ""):
+        raw_pages = data.get("totalPages")
+    pages = int(raw_pages) if raw_pages not in (None, "") else (math.ceil(total / PAGE_SIZE) if total else 1)
     pages = max(1, pages)
-    return total, min(pages, max_pages), pages <= max_pages
+    return total, min(pages, max_pages), pages <= max_pages, pages
+
+def pagination_complete(total, reported_pages, pages_fetched, records_fetched, uncapped):
+    """Conservative completion: all server pages fetched and row count reconciles."""
+    return bool(uncapped and pages_fetched == reported_pages and records_fetched >= total)
 
 def clean_title(value):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"</?em>", "", value or ""))).strip()
@@ -90,21 +103,36 @@ def main():
                 records=[]
                 try:
                     status,data=fetch_page(column,plate,start,end,keyword,1)
-                    total,planned_pages,uncapped=pagination_plan(data)
+                    total,planned_pages,uncapped,server_pages=pagination_plan(data)
                     rec=data.get("announcements") or []
+                    if not isinstance(rec,list):
+                        raise ValueError("page 1 announcements is not a list")
                     records.extend(norm(x,kind) for x in rec)
                     pages_fetched=1
+                    error_page=None
+                    page_errors=[]
                     for page in range(2,planned_pages+1):
-                        time.sleep(0.25)
-                        page_status,page_data=fetch_page(column,plate,start,end,keyword,page)
-                        if page_status != 200:
-                            raise RuntimeError(f"page {page} HTTP {page_status}")
-                        records.extend(norm(x,kind) for x in (page_data.get("announcements") or []))
-                        pages_fetched += 1
+                        time.sleep(0.4)
+                        try:
+                            page_status,page_data=fetch_page(column,plate,start,end,keyword,page)
+                            if page_status != 200:
+                                raise RuntimeError(f"HTTP {page_status}")
+                            page_rows=page_data.get("announcements") or []
+                            if not isinstance(page_rows,list):
+                                raise ValueError("announcements is not a list")
+                            records.extend(norm(x,kind) for x in page_rows)
+                            pages_fetched += 1
+                        except (HTTPError,URLError,TimeoutError,ValueError,TypeError,RuntimeError) as page_exc:
+                            error_page=page
+                            page_errors.append({"page":page,"error":f"{type(page_exc).__name__}: {page_exc}"})
+                            break
+                    complete=pagination_complete(total,server_pages,pages_fetched,len(records),uncapped) and error_page is None
                     item.update({"http_status":status,"total_hits":total,
-                      "planned_pages":planned_pages,"reported_pages":planned_pages if uncapped else None,
+                      "planned_pages":planned_pages,"server_reported_pages":server_pages,
+                      "page_cap_applied":not uncapped,
                       "pages_fetched":pages_fetched,"records_fetched":len(records),
-                      "pagination_complete":bool(uncapped and pages_fetched>=planned_pages),
+                      "pagination_complete":complete,"error_page":error_page,
+                      "page_errors":page_errors,
                       "sample":records,"response_keys":sorted(data.keys())})
                 except HTTPError as e:
                     item.update({"http_status":e.code,"error":e.read(300).decode("utf-8","replace")})
@@ -142,7 +170,9 @@ def main():
       "unique_matched_announcement_ids_after_cross_keyword_dedup":len(by_id),
       "matched_records_missing_announcement_id":missing_id,
       "pagination_complete_queries":sum(bool(x.get("pagination_complete")) for x in ok),
-      "pagination_capped_queries":sum(x.get("reported_pages") is None for x in ok),
+      "pagination_capped_queries":sum(bool(x.get("page_cap_applied")) for x in ok),
+      "pagination_row_count_mismatch_queries":sum(x.get("http_status")==200 and not x.get("pagination_complete") and not x.get("page_cap_applied") and not x.get("error_page") for x in ok),
+      "page_error_queries":sum(bool(x.get("error_page")) for x in ok),
       "time_quality_counts":{q:sum(r.get("time_quality")==q for r in matched) for q in ("DATE_ONLY","CLOCK_TIME_UNVERIFIED","MISSING")},
       "per_type":per_type,
       "warning":"This is a bounded metadata/title probe, not a complete historical census. Queries capped at MAX_PAGES are explicitly incomplete. Title hits do not prove materiality, benefit, causality, or profitability."
