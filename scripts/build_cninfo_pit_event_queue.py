@@ -64,7 +64,7 @@ def load_calendar(path: str | Path) -> dict[str, list[str]]:
             source_url = (row.get("source_url") or "").strip()
             parsed_url = urlsplit(source_url)
             if not source or parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
-                raise ValueError("every calendar row must retain source and an absolute HTTP(S) source_url")
+                raise ValueError("every calendar row must retain provenance: source and an absolute HTTP(S) source_url")
             records[exchange][day] = int(flag_text)
             sources[exchange].add((source, source_url))
 
