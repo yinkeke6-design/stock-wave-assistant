@@ -41,7 +41,7 @@ class TestCNINFOPITSessionMapping(unittest.TestCase):
                     first_eligible_session("2024-04-08", quality, ["2024-04-09"])
 
     def test_empty_calendar_fails_closed(self):
-        with self.assertRaisesRegex(ValueError, "official calendar"):
+        with self.assertRaisesRegex(ValueError, "supplied session calendar"):
             first_eligible_session("2024-04-08", "DATE_ONLY", [])
 
     def test_no_future_session_fails_closed(self):
