@@ -309,7 +309,7 @@ def extract_fields(pages, kind):
             # PDF extractors often insert line breaks inside tables and labels.
             normalized = re.sub(r"\s+", " ", page).strip()
             if kind == "EARNINGS_FORECAST" and name == "forecast_reason":
-                header = r"(?:业绩变动原因说明|业绩变动原因|业绩预告原因|业绩变化的主要原因|本期业绩变化的主要原因|业绩预亏的主要原因|业绩预告更正的主要原因)"
+                header = r"(?:业绩变动主要原因说明|业绩变动主要原因|业绩变动原因说明|业绩变动原因|业绩预告原因|业绩变化的主要原因|本期业绩变化的主要原因|业绩预亏的主要原因|业绩预告更正的主要原因)"
                 for hit in re.finditer(header, normalized, re.I):
                     tail = normalized[hit.start():min(len(normalized), hit.start()+280)]
                     stop = re.search(r"(?:四、其他说明|五、|四、|（四）|\(四\)|四\.)", tail[hit.end()-hit.start():])
@@ -321,6 +321,10 @@ def extract_fields(pages, kind):
                     if len(matches)>=2: break
             else:
                 for snippet in snippets_for(normalized,pattern,limit=2):
+                    if kind == "EARNINGS_FORECAST" and name == "forecast_deducted_profit":
+                        # A statement that the metric was not disclosed is not a value-bearing field hit.
+                        if re.search(r"(?:未|尚未|暂无|未单独)(?:披露|提供|列示|说明)[^。；]{0,30}(?:扣非|扣除非经常性损益)", snippet):
+                            continue
                     matches.append({"page":page_no,"evidence":snippet})
         fields[name]={"status":"FOUND" if matches else "NOT_FOUND_IN_EXTRACTED_TEXT",
                       "confidence":"LOW_RULE_BASED","evidence":matches[:4]}
