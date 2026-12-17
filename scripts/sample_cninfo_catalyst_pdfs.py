@@ -211,6 +211,41 @@ def snippets_for(text, pattern, radius=100, limit=4):
         if len(out)>=limit: break
     return out
 
+def semantic_stage_candidate(text, kind):
+    """Low-confidence candidate label only; never populate a gold annotation."""
+    rules = {
+      "BID_WIN": [
+        ("FAILED_OR_WITHDRAWN", r"未中标|流标|撤销中标|终止中标|放弃中标"),
+        ("PREQUALIFIED_CANDIDATE", r"预中标|中标候选人|第一中标候选人|候选人公示|尚未收到中标通知书"),
+        ("CONTRACT_SIGNED_AFTER_AWARD", r"(?:已)?签署.{0,30}合同|(?:已)?签订.{0,30}合同"),
+        ("FORMAL_AWARD_NOTICE", r"收到.{0,20}中标通知书|《中标通知书》|正式中标|确认中标单位"),
+        ("UNCERTAIN", r"中标"),
+      ],
+      "ORDER_CONTRACT": [
+        ("CONTRACT_CHANGE_OR_TERMINATION", r"解除合同|终止合同|合同变更|变更合同"),
+        ("CONTRACT_PROGRESS", r"合同履行进展|履行进展|累计收款|阶段验收|交付进展"),
+        ("FRAMEWORK_ONLY", r"框架协议|框架合同|框架招标|意向协议"),
+        ("BID_RELATED_NOT_CONTRACT", r"预中标|中标候选人|中标通知书|中标公告"),
+        ("MATERIAL_CONTRACT_SIGNED", r"签署.{0,30}合同|签订.{0,30}合同|合同金额|合同总金额"),
+      ],
+      "EARNINGS_FORECAST": [
+        ("FORECAST_REVISION", r"业绩预告修正|修正公告|更正公告"),
+        ("EARNINGS_FLASH", r"业绩快报"),
+        ("FORMAL_REPORT", r"年度报告|半年度报告|季度报告"),
+        ("FIRST_FORECAST", r"业绩预告"),
+      ],
+    }
+    for label, pattern in rules[kind]:
+        match = re.search(pattern, text, re.I)
+        if match:
+            start, end = max(0, match.start()-70), min(len(text), match.end()+100)
+            return {"label": label, "confidence": "LOW_RULE_BASED_NOT_GOLD",
+                    "trigger": match.group(0),
+                    "evidence": re.sub(r"\\s+", " ", text[start:end]).strip()}
+    return {"label": "UNCERTAIN", "confidence": "LOW_RULE_BASED_NOT_GOLD",
+            "trigger": "", "evidence": ""}
+
+
 def extract_fields(pages, kind):
     patterns = {
       "ORDER_CONTRACT":{
@@ -239,6 +274,7 @@ def extract_fields(pages, kind):
                 matches.append({"page":page_no,"evidence":snippet})
         fields[name]={"status":"FOUND" if matches else "NOT_FOUND_IN_EXTRACTED_TEXT",
                       "confidence":"LOW_RULE_BASED","evidence":matches[:4]}
+    fields["semantic_stage_candidate"] = semantic_stage_candidate(full, kind)
     return fields
 
 def main():
