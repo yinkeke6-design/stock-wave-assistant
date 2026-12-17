@@ -399,10 +399,36 @@ def query_institutional_and_capital_flow(
         "page_cap_reached": lhb_pages_fetched >= 30 and not lhb_pagination_complete,
     })
 
-    has_real_inst = top10_summary["status"] == "AVAILABLE" or holder_num_summary["status"] == "AVAILABLE"
-    has_any_capital_source = has_real_inst or lhb_summary["status"] in ("AVAILABLE", "PARTIAL")
+    # Separate verified PIT core evidence from optional, unavailable market-wide
+    # feeds. Missing all-fund holdings / Northbound / Level-2 must remain visible,
+    # but must not downgrade verified issuer-level PIT disclosures to unavailable.
+    top10_core_available = top10_summary.get("status") == "AVAILABLE"
+    shareholder_core_available = holder_num_summary.get("status") == "AVAILABLE"
+    core_pit_evidence_available = top10_core_available or shareholder_core_available
+    lhb_query_complete = lhb_summary.get("data_availability") in (
+        "COMPLETE_QUERY_WITH_RECORDS", "COMPLETE_QUERY_ZERO_RECORDS"
+    )
+    has_any_capital_source = (
+        core_pit_evidence_available
+        or lhb_summary["status"] in ("AVAILABLE", "PARTIAL", "NO_RECORDS_OBSERVED")
+    )
+    coverage_gaps = [
+        "all_fund_holdings_complete",
+        "northbound_daily_flow",
+        "intraday_tick_institutional_flow",
+    ]
     return {
-        "status": "PARTIAL" if has_any_capital_source else "NOT_AVAILABLE",
+        "status": "AVAILABLE" if core_pit_evidence_available else ("PARTIAL" if has_any_capital_source else "NOT_AVAILABLE"),
+        "core_pit_evidence_status": "AVAILABLE" if core_pit_evidence_available else "NOT_AVAILABLE",
+        "core_pit_evidence_basis": [
+            name for name, available in (
+                ("PIT_TOP10_FREEHOLDERS", top10_core_available),
+                ("PIT_SHAREHOLDER_CONCENTRATION", shareholder_core_available),
+            ) if available
+        ],
+        "lhb_query_completeness": "COMPLETE" if lhb_query_complete else "PARTIAL_OR_UNAVAILABLE",
+        "coverage_status": "PARTIAL_OPTIONAL_FEEDS_UNAVAILABLE" if coverage_gaps else "COMPLETE",
+        "coverage_note": "AVAILABLE means verified issuer-level PIT holdings/concentration evidence exists; it does not imply complete all-fund, Northbound, or Level-2 flow coverage.",
         "code": normed,
         "asof_date": asof.isoformat(),
         "top10_freeholders_pit": top10_summary,
