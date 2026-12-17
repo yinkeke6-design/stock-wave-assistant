@@ -1,7 +1,7 @@
 import unittest
 from scripts.sample_cninfo_catalyst_pdfs import (
     title_match, era_bucket, select_stratified, extract_fields, time_quality,
-    pagination_plan, category_coverage_gate, clean_title
+    pagination_plan, category_coverage_gate, clean_title, semantic_stage_candidate
 )
 
 class TestCNINFOPDFSample(unittest.TestCase):
@@ -34,6 +34,23 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertEqual(fields["bid_stage"]["status"], "FOUND")
         self.assertEqual(fields["bid_stage"]["evidence"][0]["page"], 1)
         self.assertIn("中标通知书", fields["bid_stage"]["evidence"][0]["evidence"])
+
+    def test_bid_stage_distinguishes_prequalification_and_formal_notice(self):
+        pre = semantic_stage_candidate("公司被确定为本项目中标第一候选人，尚未收到中标通知书。", "BID_WIN")
+        formal = semantic_stage_candidate("公司于近日收到招标人发来的《中标通知书》。", "BID_WIN")
+        self.assertEqual(pre["label"], "PREQUALIFIED_CANDIDATE")
+        self.assertEqual(formal["label"], "FORMAL_AWARD_NOTICE")
+        self.assertEqual(formal["confidence"], "LOW_RULE_BASED_NOT_GOLD")
+
+    def test_order_contract_distinguishes_framework_from_signed_contract(self):
+        framework = semantic_stage_candidate("本次为框架招标，具体金额以实际签署合同为准。", "ORDER_CONTRACT")
+        signed = semantic_stage_candidate("公司与客户签署了重大合同，合同金额为人民币1亿元。", "ORDER_CONTRACT")
+        self.assertEqual(framework["label"], "FRAMEWORK_ONLY")
+        self.assertEqual(signed["label"], "MATERIAL_CONTRACT_SIGNED")
+
+    def test_earnings_revision_precedes_first_forecast(self):
+        result = semantic_stage_candidate("关于2025年度业绩预告修正公告。", "EARNINGS_FORECAST")
+        self.assertEqual(result["label"], "FORECAST_REVISION")
 
     def test_time_precision_not_inferred(self):
         iso, quality = time_quality(1483200000000)
