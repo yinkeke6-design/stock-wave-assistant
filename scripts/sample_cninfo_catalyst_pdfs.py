@@ -269,7 +269,7 @@ def semantic_stage_candidate(text, kind):
             ("FORECAST_REVISION",r"业绩预告.{0,12}(?:修正|更正)|(?:修正|更正).{0,12}业绩预告"),
             ("EARNINGS_FLASH",r"业绩快报"),
             ("FIRST_FORECAST",r"业绩预告|业绩预增|业绩预减"),
-            ("FORMAL_REPORT",r"(?:20\\d{2}年)?(?:年度报告|半年度报告|第一季度报告|第二季度报告|第三季度报告|第四季度报告|季度报告)")]:
+            ("FORMAL_REPORT",r"(?:20\d{2}年)?(?:年度报告|半年度报告|第一季度报告|第二季度报告|第三季度报告|第四季度报告|季度报告)")]:
             match=re.search(pattern,front,re.I)
             if match: return evidence(label,match)
     else:
