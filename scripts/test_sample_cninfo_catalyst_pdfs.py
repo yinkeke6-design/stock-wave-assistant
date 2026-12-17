@@ -29,6 +29,24 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertEqual(counts["BID_WIN/2018-2020/sse"], 5)
         self.assertEqual(len(chosen), 2)
 
+    def test_forecast_reference_to_future_report_is_not_formal_report(self):
+        text = ("2012年半年度业绩预告。公司预计本期净利润同比下降。"
+                "具体财务数据将在公司2012年半年度报告中详细披露。")
+        result = semantic_stage_candidate(text, "EARNINGS_FORECAST")
+        self.assertEqual(result["label"], "FIRST_FORECAST")
+
+    def test_formal_report_title_is_formal_report(self):
+        text = ("2024年年度报告\n公司董事会及全体董事保证本报告内容真实、准确、完整。"
+                "本报告期公司实现营业收入。")
+        result = semantic_stage_candidate(text, "EARNINGS_FORECAST")
+        self.assertEqual(result["label"], "FORMAL_REPORT")
+
+    def test_forecast_revision_title_precedes_forecast_reference(self):
+        text = ("2019年度业绩预告更正公告\n公司对前次业绩预告进行修正。"
+                "具体财务数据以年度报告为准。")
+        result = semantic_stage_candidate(text, "EARNINGS_FORECAST")
+        self.assertEqual(result["label"], "FORECAST_REVISION")
+
     def test_fields_keep_page_evidence(self):
         fields = extract_fields(["公告称，公司收到中标通知书，项目金额为人民币1亿元。"], "BID_WIN")
         self.assertEqual(fields["bid_stage"]["status"], "FOUND")
