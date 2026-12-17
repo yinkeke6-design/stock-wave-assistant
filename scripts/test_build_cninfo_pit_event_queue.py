@@ -7,7 +7,7 @@ from scripts.build_cninfo_pit_event_queue import build_queue, exchange_for_code,
 
 
 class TestCNINFOPITEventQueue(unittest.TestCase):
-    def _write_calendar(self, path, days=("2024-04-03", "2024-04-04", "2024-04-05", "2024-04-08", "2024-04-09")):
+    def _write_calendar(self, path, days=("2024-04-03", "2024-04-04", "2024-04-05", "2024-04-06", "2024-04-07", "2024-04-08", "2024-04-09")):
         with path.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=["exchange", "calendar_date", "is_trading_day", "source", "source_url"])
             w.writeheader()
