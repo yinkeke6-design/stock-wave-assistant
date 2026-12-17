@@ -89,6 +89,25 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertEqual(on_t_plus_1["latest_trade_date"], "2026-06-01")
         self.assertEqual(on_t_plus_1["same_day_trade_date_blocked"], 1)
 
+
+    def test_complete_zero_lhb_result_is_not_provider_unavailable(self):
+        responses = [
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+        ]
+        calendar = {"calendar_window_status": "AVAILABLE", "status": "AVAILABLE",
+                    "coverage_complete": True, "sessions_before_asof": []}
+        with patch("mainwave.institutional_flow.http_request_cached", side_effect=responses), patch(
+            "mainwave.institutional_flow.load_trade_calendar_window", return_value=calendar
+        ):
+            result = query_institutional_and_capital_flow("sh.600000", "2026-06-30")
+        lhb = result["dragon_tiger_list_pit"]
+        self.assertEqual(lhb["status"], "NO_RECORDS_OBSERVED")
+        self.assertEqual(lhb["data_availability"], "COMPLETE_QUERY_ZERO_RECORDS")
+        self.assertTrue(lhb["pagination_complete_for_180_trading_session_window"])
+        self.assertTrue(lhb["no_lhb_record_is_not_negative_capital_evidence"])
+
     def test_lhb_fetches_multiple_pages_and_stops_after_180d_window(self):
         old_page = [{"TRADE_DATE": "2025-12-31", "BILLBOARD_NET_AMT": 5}]
         current_page = [
