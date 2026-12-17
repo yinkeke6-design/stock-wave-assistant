@@ -1,4 +1,4 @@
-name: Main-wave driver discovery with matched controls
+name: Main-wave driver discovery and early-stage filter
 on:
   push:
     branches: [research/vcp-stage2-mainwave-v1]
