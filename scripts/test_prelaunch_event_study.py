@@ -13,6 +13,20 @@ class EventTimingTests(unittest.TestCase):
     def test_after_close_defers(self):
         self.assertEqual(first_usable_session(date(2024,1,2),"15:10:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
 
+    def test_uses_causal_back_adjust_factor_when_adj_close_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            def write(name, rows):
+                with (root/name).open("w",newline="",encoding="utf-8") as f:
+                    w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+            daily=[{"code":"000001","date":f"2024-01-{i:02d}","close":str(10+i/10),"backAdjustFactor":"1.25","tradestatus":"1","isST":"0"} for i in range(1,29)]
+            write("daily.csv",daily)
+            write("events.csv",[{"code":"000001","event_type":"ORDER","public_date":"2024-01-05","public_time":"","source_url":"https://example.test"}])
+            write("launches.csv",[{"code":"000001","launch_date":"2024-01-10"}])
+            r=run(root/"events.csv",root/"daily.csv",root/"launches.csv",root/"out.json")
+            self.assertEqual(r["event_rows"][0]["price_basis"],"CAUSAL_BACK_ADJUST_FACTOR")
+            self.assertEqual(r["price_basis_counts"]["CAUSAL_BACK_ADJUST_FACTOR"],1)
+
     def test_end_to_end_and_no_future_leakage(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
