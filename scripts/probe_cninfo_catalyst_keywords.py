@@ -6,7 +6,7 @@ historical windows and a small set of catalyst keywords; it does not download
 PDFs and does not establish causal effects.
 """
 from __future__ import annotations
-import json, time, re
+import json, time, re, html
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -36,7 +36,20 @@ def payload(column,plate,start,end,keyword):
         "isHLtitle":"true",
     }
 
-def norm(x):
+def clean_title(value):
+    return re.sub(r"\\s+", " ", html.unescape(re.sub(r"</?em>", "", value or ""))).strip()
+
+def title_matches(kind, title):
+    patterns = {
+        "ORDER_CONTRACT": r"重大.{0,8}合同|合同.{0,8}重大|签署.{0,8}合同|签订.{0,8}合同",
+        "BID_WIN": r"中标|预中标|中标候选",
+        "EARNINGS_FORECAST": r"业绩预告|业绩快报|业绩预增|业绩预减|业绩修正",
+        "PRICE_INCREASE": r"涨价|提价|价格上调|调价",
+        "MASS_PRODUCTION": r"量产|批量生产|正式投产|投产公告",
+    }
+    return bool(re.search(patterns[kind], title))
+
+def norm(x, kind):
     ms=x.get("announcementTime")
     try:
         dt=datetime.fromtimestamp(int(ms)/1000,ZoneInfo("Asia/Shanghai")) if ms is not None else None
@@ -44,9 +57,11 @@ def norm(x):
         dt=None
     path=x.get("adjunctUrl") or ""
     m=re.search(r"finalpage/(\d{4}-\d{2}-\d{2})/",path)
+    raw_title=x.get("announcementTitle") or x.get("title") or ""
+    title=clean_title(raw_title)
     return {
         "code":x.get("secCode"),"name":x.get("secName"),
-        "title":x.get("announcementTitle") or x.get("title"),
+        "title":title,"title_keyword_match":title_matches(kind,title),
         "published_shanghai":dt.isoformat() if dt else None,
         "time_quality":"MISSING" if dt is None else ("DATE_ONLY" if dt.strftime("%H:%M:%S")=="00:00:00" else "CLOCK_TIME_UNVERIFIED"),
         "pdf_path_date":m.group(1) if m else None,
@@ -71,7 +86,7 @@ def main():
                         rec=data.get("announcements") or []
                         total=data.get("totalAnnouncement") or data.get("totalRecordNum") or data.get("total") or 0
                         item.update({"http_status":r.status,"total_hits":int(total),
-                          "page1_count":len(rec),"sample":[norm(x) for x in rec[:20]],
+                          "page1_count":len(rec),"sample":[norm(x,kind) for x in rec[:20]],
                           "response_keys":sorted(data.keys())})
                 except HTTPError as e:
                     item.update({"http_status":e.code,"error":e.read(300).decode("utf-8","replace")})
@@ -81,13 +96,25 @@ def main():
                 print(f"{start} {column} {kind}: {item.get('total_hits')} hits {item.get('error','')}",flush=True)
                 time.sleep(0.5)
     ok=[x for x in out["results"] if x.get("http_status")==200 and "error" not in x]
+    sampled=[r for x in ok for r in x.get("sample",[])]
+    title_verified=[r for r in sampled if r.get("title_keyword_match")]
+    per_type={}
+    for kind,_ in KEYWORDS:
+        group=[r for x in ok if x["keyword_type"]==kind for r in x.get("sample",[])]
+        matched=[r for r in group if r.get("title_keyword_match")]
+        per_type[kind]={"sampled":len(group),"title_keyword_match":len(matched),
+          "unique_title_records":len({(r.get("code"),r.get("title"),r.get("published_shanghai")) for r in matched})}
     out["summary"]={
       "queries":len(out["results"]),"http_200":len(ok),
       "nonempty":sum(x.get("total_hits",0)>0 for x in ok),
       "sum_keyword_hits_not_deduplicated":sum(x.get("total_hits",0) for x in ok),
-      "records_sampled":sum(x.get("page1_count",0) for x in ok),
-      "unique_codes_in_samples":len({r.get("code") for x in ok for r in x.get("sample",[]) if r.get("code")}),
-      "warning":"Search results may overlap across keywords; fulltext matches are not necessarily title-level or catalyst-confirmed. Counts are not deduplicated."
+      "records_sampled":len(sampled),
+      "title_keyword_matches":len(title_verified),
+      "title_keyword_nonmatches":len(sampled)-len(title_verified),
+      "unique_title_records_after_cross_keyword_dedup":len({(r.get("code"),r.get("title"),r.get("published_shanghai")) for r in title_verified}),
+      "unique_codes_in_samples":len({r.get("code") for r in sampled if r.get("code")}),
+      "per_type":per_type,
+      "warning":"Search hit totals are not deduplicated and include unexamined later pages. Title matching is a conservative keyword filter, not proof that an event is material or beneficial."
     }
     Path("output").mkdir(exist_ok=True)
     Path("output/CNINFO-TARGETED-KEYWORD-PROBE.json").write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
