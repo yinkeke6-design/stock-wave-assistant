@@ -1,0 +1,54 @@
+name: Main-wave historical feature stability audit
+
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/audit_mainwave_feature_stability.py"
+      - "scripts/test_audit_mainwave_feature_stability.py"
+      - ".github/workflows/mainwave-feature-stability-audit.yml"
+  workflow_dispatch:
+    inputs:
+      discovery_run_id:
+        description: "Completed historical event-discovery run ID"
+        required: true
+        default: "49975987607"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and test audit
+        run: |
+          python -m py_compile scripts/audit_mainwave_feature_stability.py scripts/test_audit_mainwave_feature_stability.py
+          python -m unittest -v scripts.test_audit_mainwave_feature_stability
+      - name: Download completed event catalog
+        uses: actions/download-artifact@v4
+        with:
+          name: MAINWAVE-HISTORICAL-EVENT-DISCOVERY-${{ inputs.discovery_run_id || '49975987607' }}
+          run-id: ${{ inputs.discovery_run_id || '49975987607' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/discovery
+      - name: Audit feature stability by era
+        run: |
+          set -euo pipefail
+          INPUT="$(find /tmp/discovery -name 'mainwave-events-full.json' -print -quit)"
+          test -s "$INPUT"
+          python scripts/audit_mainwave_feature_stability.py --input "$INPUT" --output output/mainwave-feature-stability.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MAINWAVE-FEATURE-STABILITY-${{ github.run_id }}
+          path: output/mainwave-feature-stability.json
+          retention-days: 90
+          if-no-files-found: error
