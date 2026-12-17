@@ -76,6 +76,7 @@ def _classify_case_honesty(
     financials: Dict[str, Any],
     inst_flow: Dict[str, Any],
     tech: Dict[str, Any],
+    radar: Dict[str, Any],
     forward_sim: Dict[str, Any],
 ) -> Dict[str, Any]:
     partial_layers: List[str] = []
@@ -107,6 +108,18 @@ def _classify_case_honesty(
 
     if tech.get("status") != "COMPUTED_REAL_OHLCV":
         unverified_layers.append("layer6_technical_ohlcv")
+
+    # Layer 7 is a computed decision output, not a requirement for a bullish
+    # tier. RISK_WARNING / NO_SIGNAL are valid computed outcomes; a missing or
+    # unknown tier means the radar layer itself did not link successfully.
+    radar_tier = radar.get("tier")
+    valid_radar_tiers = {
+        "RISK_WARNING", "MAIN_WAVE_CONFIRMATION", "OBSERVATION_POOL",
+        "PRE_LAUNCH_RADAR", "NO_SIGNAL",
+    }
+    if radar_tier not in valid_radar_tiers:
+        unverified_layers.append("layer7_radar_signal")
+
     if forward_sim.get("status") != "SIMULATED":
         unverified_layers.append("layer8_forward_simulation")
 
@@ -344,6 +357,7 @@ def run_single_case(
         financials=financials,
         inst_flow=inst_flow,
         tech=tech,
+        radar=radar,
         forward_sim=forward_sim,
     )
 
