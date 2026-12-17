@@ -67,12 +67,22 @@ def clean_title(value):
     return re.sub(r"\s+", " ", value).strip()
 
 def title_match(kind, title):
+    title = clean_title(title)
+    # Exclude legal/review materials that mention a catalyst but are not issuer
+    # business-event disclosures. Keep this conservative and auditable.
+    exclusions = {
+        "ORDER_CONTRACT": r"律师事务所|法律意见书|独立董事意见|保荐机构|核查意见|专项法律意见|审计报告",
+        "BID_WIN": r"律师事务所|法律意见书|独立董事意见|保荐机构|核查意见|招标代理机构.*说明",
+        "EARNINGS_FORECAST": r"业绩说明会|投资者说明会|说明会预告|业绩交流会",
+    }
+    if re.search(exclusions[kind], title):
+        return False
     patterns = {
         "ORDER_CONTRACT":r"重大.{0,8}合同|合同.{0,8}重大|签署.{0,8}合同|签订.{0,8}合同",
         "BID_WIN":r"中标|预中标|中标候选",
         "EARNINGS_FORECAST":r"业绩预告|业绩快报|业绩预增|业绩预减|业绩修正",
     }
-    return bool(re.search(patterns[kind], clean_title(title)))
+    return bool(re.search(patterns[kind], title))
 
 def time_quality(ms):
     try:
