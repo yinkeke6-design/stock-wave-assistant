@@ -58,6 +58,7 @@ class EventTimingTests(unittest.TestCase):
             r=run(root/"events.csv",root/"daily.csv",root/"launches.csv",out)
             self.assertEqual(r["input_counts"]["aligned_events"],1)
             self.assertEqual(r["event_rows"][0]["usable_date"],"2024-01-06")
+            self.assertEqual(r["event_rows"][0]["timestamp_quality"],"DATE_ONLY_CONSERVATIVE_NEXT_SESSION")
             self.assertEqual(r["event_rows"][0]["next_launch_date"],"2024-01-10")
             self.assertEqual(r["event_rows"][0]["next_launch_gap_trading_sessions"],4)
             self.assertTrue(r["event_rows"][0]["event_precedes_next_launch"])
