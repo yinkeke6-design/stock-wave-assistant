@@ -219,7 +219,7 @@ def extract_fields(pages, kind):
         "year_on_year":r"(?:同比增长|同比下降|同比变动)[^。；\n]{0,80}",
         "profit_turnaround":r"(?:扭亏为盈|继续亏损|实现盈利|由盈转亏|由亏转盈)[^。；\n]{0,80}",
         "non_recurring":r"(?:非经常性损益|扣除非经常性损益)[^。；\n]{0,100}",
-        "revision":r"(?:修正前|修正后|业绩预告修正|更正后)[^。；\n]{0,100}}}
+        "revision":r"(?:修正前|修正后|业绩预告修正|更正后)[^。；\n]{0,100}"}}
     full = "\n".join(pages)
     fields = {}
     for name,pattern in patterns[kind].items():
