@@ -27,6 +27,21 @@ class EventTimingTests(unittest.TestCase):
             self.assertEqual(r["event_rows"][0]["price_basis"],"CAUSAL_BACK_ADJUST_FACTOR")
             self.assertEqual(r["price_basis_counts"]["CAUSAL_BACK_ADJUST_FACTOR"],1)
 
+    def test_launch_on_usable_session_is_subsequent_to_preopen_disclosure(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            def write(name, rows):
+                with (root/name).open("w",newline="",encoding="utf-8") as f:
+                    w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+            daily=[{"code":"000001","date":f"2024-01-{i:02d}","close":str(10+i/10),"backAdjustFactor":"1.0","tradestatus":"1","isST":"0"} for i in range(1,29)]
+            write("daily.csv",daily)
+            write("events.csv",[{"code":"000001","event_type":"ORDER","public_date":"2024-01-05","public_time":"08:30:00","source_url":"https://example.test"}])
+            write("launches.csv",[{"code":"000001","launch_date":"2024-01-05"}])
+            r=run(root/"events.csv",root/"daily.csv",root/"launches.csv",root/"out.json")
+            self.assertEqual(r["event_rows"][0]["usable_date"],"2024-01-05")
+            self.assertEqual(r["event_rows"][0]["next_launch_gap_trading_sessions"],0)
+            self.assertTrue(r["event_rows"][0]["event_precedes_next_launch"])
+
     def test_end_to_end_and_no_future_leakage(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
