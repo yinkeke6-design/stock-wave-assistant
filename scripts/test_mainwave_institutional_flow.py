@@ -67,7 +67,7 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertIsNone(got["positive_net_buy_days_last_180_calendar_days"])
         self.assertIsNone(got["daily_net_buy_amount_last_180_calendar_days"])
         self.assertEqual(got["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
-        self.assertEqual(got["lookback_window_type"], "CALENDAR_DAYS")
+        self.assertEqual(got["lookback_window_type"], "CALENDAR_DAYS_DIAGNOSTIC_ONLY")
 
     def test_lhb_t_day_is_quarantined_and_available_on_t_plus_1(self):
         rows = [
@@ -113,7 +113,7 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertEqual(mocked.call_count, 4)
         self.assertIn("pageNumber=1", mocked.call_args_list[2].args[0])
         self.assertIn("pageNumber=2", mocked.call_args_list[3].args[0])
-        self.assertEqual(lhb["lookback_window_type"], "CALENDAR_DAYS")
+        self.assertEqual(lhb["lookback_window_type"], "CALENDAR_DAYS_DIAGNOSTIC_ONLY")
         self.assertEqual(lhb["lookback_days"], 180)
         self.assertEqual(lhb["raw_provider_record_count_last_180_calendar_days"], 200)
         self.assertIsNone(lhb["positive_net_buy_days_last_180_calendar_days"])
