@@ -103,7 +103,7 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         got = generate_main_wave_signal(**args)
         self.assertIn("十大流通股东内机构合计持股比例较上一期增加1.25个百分点", " ".join(got["reasons"]))
 
-    def test_lhb_event_count_is_explicitly_calendar_days_and_not_net_buy(self):
+    def test_lhb_calendar_day_count_is_not_a_radar_signal(self):
         args = base_inputs()
         args["institutional_flow"]["dragon_tiger_list_pit"] = {
             "status": "AVAILABLE",
@@ -116,8 +116,9 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         }
         got = generate_main_wave_signal(**args)
         reasons = " ".join(got["reasons"])
-        self.assertIn("最近180个自然日内龙虎榜原始事件记录=3条", reasons)
-        self.assertNotIn("净买入交易日", reasons)
+        self.assertNotIn("龙虎榜原始记录", reasons)
+        self.assertEqual(got["dragon_tiger_session_evidence"]["status"], "NOT_AVAILABLE")
+        self.assertFalse(got["dragon_tiger_session_evidence"]["used_as_confirmation_gate"])
         args["institutional_flow"]["top10_freeholders_pit"] = {"status": "NOT_AVAILABLE"}
         got_without_top10 = generate_main_wave_signal(**args)
         self.assertNotEqual(got_without_top10["tier"], "MAIN_WAVE_CONFIRMATION")
@@ -134,19 +135,23 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
             "trading_calendar_audit": {"status": "AVAILABLE", "coverage_complete": True},
             "trading_session_windows": {
                 "status": "AVAILABLE",
-                "events_last_120_trading_sessions": 3,
-                "events_last_180_trading_sessions": 5,
+                "raw_record_count_last_120_trading_sessions": 3,
+                "raw_record_count_last_180_trading_sessions": 5,
+                "window_status_120_trading_sessions": "AVAILABLE",
+                "window_status_180_trading_sessions": "AVAILABLE",
+                "window_start_120_trading_sessions": "2026-01-01",
+                "window_start_180_trading_sessions": "2025-10-01",
             },
         }
         got = generate_main_wave_signal(**args)
         reasons = " ".join(got["reasons"])
-        self.assertIn("最近120个交易日内龙虎榜原始事件记录=3条", reasons)
-        self.assertIn("最近180个交易日内龙虎榜原始事件记录=5条", reasons)
+        self.assertIn("最近120个交易日龙虎榜原始记录=3条", reasons)
+        self.assertIn("最近180个交易日龙虎榜原始记录=5条", reasons)
         args["institutional_flow"]["dragon_tiger_list_pit"]["pagination_complete_for_180_trading_session_window"] = False
         got_partial = generate_main_wave_signal(**args)
         reasons_partial = " ".join(got_partial["reasons"])
-        self.assertNotIn("最近120个交易日内龙虎榜原始事件记录", reasons_partial)
-        self.assertNotIn("最近180个交易日内龙虎榜原始事件记录", reasons_partial)
+        self.assertNotIn("最近120个交易日龙虎榜原始记录", reasons_partial)
+        self.assertNotIn("最近180个交易日龙虎榜原始记录", reasons_partial)
 
     def test_incomplete_or_wrong_window_lhb_is_not_used_as_radar_evidence(self):
         for lhb in (
