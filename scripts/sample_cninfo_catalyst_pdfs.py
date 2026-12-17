@@ -217,7 +217,7 @@ def semantic_stage_candidate(text, kind):
         a,b=max(0,match.start()-70),min(len(text),match.end()+100)
         return {"label":label,"confidence":"LOW_RULE_BASED_NOT_GOLD",
                 "trigger":trigger or match.group(0),
-                "evidence":re.sub(r"\\s+"," ",text[a:b]).strip()}
+                "evidence":re.sub(r"\s+"," ",text[a:b]).strip()}
 
     def affirmative_contract_match(pattern):
         # Reject local negation such as “尚未签署正式合同” and “合同尚未签订”.
@@ -248,7 +248,8 @@ def semantic_stage_candidate(text, kind):
         any_bid=re.search(r"中标",text,re.I)
         if any_bid: return evidence("UNCERTAIN",any_bid)
     elif kind == "ORDER_CONTRACT":
-        change=re.search(r"解除合同|终止合同|合同变更|变更合同",text,re.I)
+        # Do not treat boilerplate rights/remedies (e.g. “有权解除合同”) as an actual event.
+        change=re.search(r"(?:公司|本公司|双方|甲乙双方|交易双方).{0,20}(?:决定|已|协商一致|同意).{0,8}(?:解除|终止|变更).{0,8}合同|合同.{0,8}(?:已解除|已终止|已变更)",text,re.I)
         if change: return evidence("CONTRACT_CHANGE_OR_TERMINATION",change)
         progress=re.search(r"合同履行进展|履行进展|累计收款|阶段验收|交付进展",text,re.I)
         if progress: return evidence("CONTRACT_PROGRESS",progress)
