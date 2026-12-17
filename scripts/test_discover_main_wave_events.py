@@ -22,6 +22,17 @@ class MainWaveDiscoveryTests(unittest.TestCase):
         self.assertNotIn("NOT IN ('1','TRUE','T','Y','YES')", bars_sql)
         self.assertIn("coalesce(st,'') NOT IN ('1','TRUE','T','Y','YES')", candidate_sql)
 
+
+    def test_incomplete_forward_windows_are_retained_not_filtered(self):
+        source = Path(__file__).with_name('discover_main_wave_events.py').read_text(encoding='utf-8')
+        candidate_sql = source.split('CREATE TEMP TABLE candidates AS', 1)[1].split('rows = con.execute', 1)[0]
+        select_sql = source.split('rows = con.execute', 1)[1].split('fetchall()', 1)[0]
+        self.assertNotIn("future_n60=60", candidate_sql)
+        self.assertIn("future_n60", select_sql)
+        self.assertIn("future_n120", select_sql)
+        self.assertIn("future_n180", select_sql)
+        self.assertIn("future_n250", select_sql)
+
     def test_summary_counts_unique_stocks_and_thresholds(self):
         rows = [
             {"code": "A", "signal_date": "2018-01-01", "future_return_60d": 55,

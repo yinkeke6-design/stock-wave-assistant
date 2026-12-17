@@ -32,11 +32,17 @@ def summarize(events):
     for e in events:
         year = str(e["signal_date"])[:4]
         result["by_year"][year] = result["by_year"].get(year, 0) + 1
+    result["label_coverage"] = {}
     for h in HORIZONS:
+        col = f"future_return_{h}d"
+        labeled = [e for e in events if e.get(col) is not None]
+        result["label_coverage"][f"{h}d"] = {
+            "labeled_events": len(labeled),
+            "incomplete_events": len(events) - len(labeled),
+        }
         for target in TARGETS:
             key = f"{h}d_{int(target*100)}pct"
-            hit = [e for e in events if e.get(f"future_return_{h}d") is not None
-                   and float(e[f"future_return_{h}d"]) >= target * 100]
+            hit = [e for e in labeled if float(e[col]) >= target * 100]
             result["by_horizon_target"][key] = {
                 "events": len(hit), "unique_stocks": len({x["code"] for x in hit})}
     return result
@@ -112,7 +118,7 @@ def run(daily, factors, output, cooldown=120):
         vol20/NULLIF(vol60,0) vol_ratio_20_60,
         (prior_hi120-c)/NULLIF(c,0)*100 distance_to_120d_high_pct
       FROM feature
-      WHERE rn>120 AND future_n60=60
+      WHERE rn>120
         AND coalesce(st,'') NOT IN ('1','TRUE','T','Y','YES')
         AND ((c>prior_hi120) OR (c>prior_hi60 AND ma20>ma60 AND amt5>=amt20*1.2))
     """)
@@ -129,7 +135,8 @@ def run(daily, factors, output, cooldown=120):
     """).fetchall()
     cols = ["code","signal_date","rn","signal_close","base_width_pct",
             "amount_ratio_5_20","vol_ratio_20_60","distance_to_120d_high_pct",
-            "turn","future_return_60d","future_return_120d",
+            "turn","future_n60","future_n120","future_n180","future_n250",
+            "future_return_60d","future_return_120d",
             "future_return_180d","future_return_250d"]
     events = [dict(zip(cols, row)) for row in rows]
     events = deduplicate(events, cooldown)
@@ -138,11 +145,11 @@ def run(daily, factors, output, cooldown=120):
       "dataset": {"daily_file": Path(daily).name, "factor_file": Path(factors).name},
       "definition": {
         "candidate": "close breaks prior 120-session high OR breaks prior 60-session high with MA20>MA60 and 5-session average amount >=1.2x 20-session average",
-        "labels": "maximum future adjusted close return over each complete 60/120/180/250 eligible-session horizon; incomplete longer horizons are null",
+        "labels": "maximum future adjusted close return over each complete 60/120/180/250 stock-traded-bar horizon; every incomplete horizon is null and its observed future bar count is retained",
         "predictors": "strictly through candidate-date close; future bars are labels only",
         "deduplication": f"earliest event per security with {cooldown}-eligible-session cooldown",
         "universe": "all tradestatus=1 rows retained for continuous history and forward labels; non-ST is enforced only on candidate signal dates; BaoStock universe limitations remain",
-        "warning": "All technical candidates with a complete 60-session forward window are retained regardless of later performance; longer incomplete horizons are null. ST rows after a candidate remain in its forward path; only candidate-date ST rows are excluded. A high future maximum is a discovery label, not a tradable return; execution, drawdown path, matching controls and point-in-time news/fundamentals are not yet included."
+        "warning": "All technical candidates are retained regardless of later performance or future-window completeness. A horizon label is populated only when that many future stock-traded bars exist; incomplete windows (including late-sample or early-delisting cases) remain in the catalog with null labels and explicit observed counts. Horizons count rows with tradestatus=1 for that security; suspension days are skipped, so these are stock-traded bars rather than exchange-wide sessions. ST rows after a candidate remain in its forward path; only candidate-date ST rows are excluded. A high future maximum is a discovery label, not a tradable return; execution, drawdown path, matching controls and point-in-time news/fundamentals are not yet included."
       },
       "summary": summarize(events),
       "events": events
