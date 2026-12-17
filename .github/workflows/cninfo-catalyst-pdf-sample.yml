@@ -1,0 +1,38 @@
+name: CNINFO bounded catalyst PDF sample
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/sample_cninfo_catalyst_pdfs.py"
+      - "scripts/test_sample_cninfo_catalyst_pdfs.py"
+      - ".github/workflows/cninfo-catalyst-pdf-sample.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install bounded PDF parser dependency
+        run: python -m pip install --disable-pip-version-check pypdf==5.9.0
+      - name: Run offline tests and bounded PDF sample
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py
+          python -m unittest scripts.test_sample_cninfo_catalyst_pdfs -v
+          python scripts/sample_cninfo_catalyst_pdfs.py
+      - name: Upload PDF sample audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CNINFO-PDF-SAMPLE-AUDIT-${{ github.run_id }}
+          path: output/CNINFO-PDF-SAMPLE-AUDIT.json
+          if-no-files-found: warn
+          retention-days: 90
