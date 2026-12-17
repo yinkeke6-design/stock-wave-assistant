@@ -8,6 +8,8 @@ class EventTimingTests(unittest.TestCase):
         self.assertEqual(first_usable_session(date(2024,1,2),"",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
     def test_before_open_same_day(self):
         self.assertEqual(first_usable_session(date(2024,1,2),"09:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,2))
+    def test_midnight_timestamp_is_date_only_and_defers(self):
+        self.assertEqual(first_usable_session(date(2024,1,2),"00:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
     def test_intraday_defers(self):
         self.assertEqual(first_usable_session(date(2024,1,2),"10:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
     def test_after_close_defers(self):
