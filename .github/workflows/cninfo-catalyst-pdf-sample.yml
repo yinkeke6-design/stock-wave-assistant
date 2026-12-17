@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py scripts/cninfo_pit_sessions.py scripts/test_cninfo_pit_sessions.py scripts/build_cninfo_pit_event_queue.py scripts/test_build_cninfo_pit_event_queue.py scripts/export_cninfo_pit_calendar.py scripts/test_export_cninfo_pit_calendar.py
           python -m unittest scripts.test_sample_cninfo_catalyst_pdfs scripts.test_cninfo_pit_sessions scripts.test_build_cninfo_pit_event_queue scripts.test_export_cninfo_pit_calendar -v
-          python scripts/sample_cninfo_catalyst_pdfs.py
+          python -m scripts.sample_cninfo_catalyst_pdfs
       - name: Export complete BaoStock calendar proxy
         run: |
           set -euo pipefail
@@ -46,7 +46,7 @@ jobs:
       - name: Map 36-row annotation queue to conservative PIT sessions
         run: |
           set -euo pipefail
-          python scripts/build_cninfo_pit_event_queue.py \
+          python -m scripts.build_cninfo_pit_event_queue \
             --annotations data/research/cninfo_pdf_gold_standard_template.csv \
             --calendar output/cninfo-pit-calendar-proxy.csv \
             --output output/CNINFO-PIT-EVENT-QUEUE.csv
