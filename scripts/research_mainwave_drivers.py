@@ -19,14 +19,14 @@ FEATURES = (
 )
 ERAS = ((1991, 2009, "1991-2009"), (2010, 2018, "2010-2018"), (2019, 2026, "2019-2026"))
 
-def _summarize(con, where, horizon, feature):
+def _summarize(con, where, horizon, feature, extra_where='TRUE'):
     label = f"hit_{horizon}"
     sql = f"""
       WITH base AS (
         SELECT *, ntile(10) OVER(ORDER BY {feature}) feature_decile,
           avg({label}::INT) OVER(PARTITION BY signal_date, liquidity_decile) stratum_hit_rate
         FROM sample
-        WHERE {where} AND {feature} IS NOT NULL AND isfinite({feature})
+        WHERE {where} AND ({extra_where}) AND {feature} IS NOT NULL AND isfinite({feature})
           AND {label} IS NOT NULL
       )
       SELECT feature_decile, count(*) n,
@@ -169,12 +169,28 @@ def run(daily, factors, output, sample_step=10):
         "limitations":"Observational association, not causality; overlapping forward windows mean observations are not independent. Date/liquidity strata are not one-to-one matched controls. BaoStock universe/survivorship and corporate-action limitations remain. Market-state feature lift is mechanically near zero under same-date controls and must be read from a separate date-level regime analysis, not as evidence of no market effect. No industry, announcement-time policy, financial PIT or actual institutional ownership is joined in this first batch. A future maximum is not executable return."
       },
       "overall":{},
-      "feature_results":{}
+      "feature_results":{},
+      "early_stage_feature_results":{}
     }
     for h in (60,120,250):
         label=f"hit_{h}"
         row=db.execute(f"SELECT count(*) total,count({label}) complete,round(avg({label}::INT)*100,2) rate FROM sample").fetchone()
         report["overall"][f"{h}bar"]={"sampled_rows":row[0],"complete_labels":row[1],"hit_rate_pct":row[2]}
+    # Restrict to stocks without a large recent run-up: test structural
+    # features before obvious momentum expansion.
+    early_features = ("range20_pct", "range60_pct", "range120_pct",
+        "range_compression_20_120", "vol_ratio_20_60", "amount_ratio_5_20",
+        "turn", "distance_high120_pct", "ma_spread_pct")
+    early_filter = "ret20_pct BETWEEN -10 AND 10 AND ret60_pct BETWEEN -20 AND 20"
+    for feature in early_features:
+        report["early_stage_feature_results"][feature] = {}
+        for h in (60, 120, 250):
+            by_era = {}
+            for y0, y1, name in ERAS:
+                by_era[name] = _summarize(db,
+                    f"year(try_cast(signal_date AS DATE)) BETWEEN {y0} AND {y1}",
+                    h, feature, early_filter)
+            report["early_stage_feature_results"][feature][f"{h}bar"] = by_era
     for feature in FEATURES:
         report["feature_results"][feature]={}
         for h in (60,120,250):
