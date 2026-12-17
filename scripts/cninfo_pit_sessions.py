@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Conservative PIT announcement-to-session mapping.
 
-The caller must provide the official exchange session calendar for the
-relevant exchange. This module deliberately does not infer holidays,
-weekends, or sessions from calendar-day arithmetic.
+The caller must provide a complete, provenance-bearing session calendar for
+the relevant exchange. A shared vendor proxy is not an independently verified
+official exchange calendar; its limitations must remain explicit downstream.
+This module never infers holidays, weekends, or sessions from calendar-day arithmetic.
 """
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ def first_eligible_session(
         for item in exchange_sessions
     })
     if not sessions:
-        raise ValueError("exchange_sessions is empty; official calendar is required")
+        raise ValueError("exchange_sessions is empty; a supplied session calendar is required")
 
     index = bisect_right(sessions, published)
     if index >= len(sessions):
