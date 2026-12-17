@@ -36,6 +36,11 @@ class PaginationTests(unittest.TestCase):
     def test_missing_page_marks_incomplete(self):
         self.assertFalse(mod.pagination_complete(75, 3, 2, 60, True))
 
+    def test_server_underreports_pages_vs_total_rows(self):
+        total, planned, uncapped, expected = mod.pagination_plan({"totalAnnouncement": 832, "totalpages": 27})
+        self.assertEqual((total, planned, uncapped, expected), (832, 28, True, 28))
+        self.assertTrue(mod.pagination_complete(total, expected, 28, 832, uncapped))
+
     def test_total_pages_fallback(self):
         total, planned, uncapped, pages = mod.pagination_plan({"totalRecordNum": 61}, max_pages=10)
         self.assertEqual(total, 61)
