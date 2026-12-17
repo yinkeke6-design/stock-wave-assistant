@@ -113,6 +113,7 @@ def main():
         "source_stage2_generated_at": report.get("generated_at_utc"),
         "case_count": len(case_reports),
         "event_input_count": len(all_events),
+        "alignment_rule": next((item.get("alignment_rule") for item in case_reports if item.get("alignment_rule")), None),
         "summary_by_event_type": summarize_event_timing(case_reports),
         "placebo_control": summarize_placebo_controls(case_reports, bars_by_code),
         "cases": case_reports,
