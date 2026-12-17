@@ -87,14 +87,18 @@ def calculate_pre_event_features(seq, event_index):
             out[key], quality[key] = round((pre[-1]["_close"] / max(highs) - 1) * 100, 3), "AVAILABLE"
         else:
             out[key], quality[key] = None, "INSUFFICIENT_HISTORY_OR_HIGH_FIELD"
-    vals = [_safe_float(x.get("amount")) for x in pre[-20:]]
-    recent = [_safe_float(x.get("amount")) for x in pre[-5:]]
-    if len(vals) == 20 and all(v is not None for v in vals) and all(v is not None for v in recent):
-        base = sum(vals) / 20
-        out["pre_amount_ratio5_20"] = round((sum(recent) / 5) / base, 4) if base > 0 else None
-        quality["pre_amount_ratio5_20"] = "AVAILABLE" if out["pre_amount_ratio5_20"] is not None else "INVALID_DENOMINATOR"
+    # Compare the latest five sessions with the immediately preceding fifteen.
+    # Excluding the latest five from the denominator avoids self-diluting the
+    # expansion ratio with the very observations being tested.
+    prior15 = [_safe_float(x.get("amount")) for x in pre[-20:-5]]
+    recent5 = [_safe_float(x.get("amount")) for x in pre[-5:]]
+    key = "pre_amount_ratio5_vs_prior15"
+    if len(prior15) == 15 and len(recent5) == 5 and all(v is not None for v in prior15 + recent5):
+        base = sum(prior15) / 15
+        out[key] = round((sum(recent5) / 5) / base, 4) if base > 0 else None
+        quality[key] = "AVAILABLE" if out[key] is not None else "INVALID_DENOMINATOR"
     else:
-        out["pre_amount_ratio5_20"], quality["pre_amount_ratio5_20"] = None, "MISSING_OR_INSUFFICIENT_SOURCE_FIELD"
+        out[key], quality[key] = None, "MISSING_OR_INSUFFICIENT_SOURCE_FIELD"
     vals = [_safe_float(x.get("turn")) for x in pre[-20:]]
     if len(vals) == 20 and all(v is not None for v in vals):
         out["pre_turn_mean20"], quality["pre_turn_mean20"] = round(sum(vals) / 20, 4), "AVAILABLE"
