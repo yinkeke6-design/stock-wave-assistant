@@ -108,6 +108,31 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertTrue(lhb["pagination_complete_for_180_trading_session_window"])
         self.assertTrue(lhb["no_lhb_record_is_not_negative_capital_evidence"])
 
+    def test_verified_pit_holdings_are_available_despite_missing_optional_flow_feeds(self):
+        responses = [
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+            (json.dumps({"result": {"data": []}}), {"status": 200}),
+        ]
+        calendar = {"calendar_window_status": "AVAILABLE", "status": "AVAILABLE",
+                    "coverage_complete": True, "sessions_before_asof": []}
+        top10 = {"status": "AVAILABLE", "institutional_count": 0,
+                 "institutional_hold_ratio_pct": 0.0}
+        concentration = {"status": "AVAILABLE", "holder_total_num": 1000}
+        with patch("mainwave.institutional_flow.http_request_cached", side_effect=responses), patch(
+            "mainwave.institutional_flow.load_trade_calendar_window", return_value=calendar
+        ), patch("mainwave.institutional_flow.filter_freeholders_pit", return_value=top10), patch(
+            "mainwave.institutional_flow.filter_holdernum_pit", return_value=concentration
+        ):
+            result = query_institutional_and_capital_flow("sh.600000", "2026-06-30")
+        self.assertEqual(result["status"], "AVAILABLE")
+        self.assertEqual(result["core_pit_evidence_status"], "AVAILABLE")
+        self.assertIn("PIT_TOP10_FREEHOLDERS", result["core_pit_evidence_basis"])
+        self.assertIn("PIT_SHAREHOLDER_CONCENTRATION", result["core_pit_evidence_basis"])
+        self.assertEqual(result["lhb_query_completeness"], "COMPLETE")
+        self.assertEqual(result["coverage_status"], "PARTIAL_OPTIONAL_FEEDS_UNAVAILABLE")
+        self.assertIn("Level-2", result["coverage_note"])
+
     def test_lhb_fetches_multiple_pages_and_stops_after_180d_window(self):
         old_page = [{"TRADE_DATE": "2025-12-31", "BILLBOARD_NET_AMT": 5}]
         current_page = [
