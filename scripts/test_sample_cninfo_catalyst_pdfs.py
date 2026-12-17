@@ -87,6 +87,14 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertEqual(order["label"], "UNCERTAIN")
         self.assertEqual(reverse_negation["label"], "UNCERTAIN")
 
+    def test_boilerplate_termination_right_is_not_actual_termination(self):
+        boilerplate = semantic_stage_candidate(
+            "如乙方违约，甲方有权解除合同并要求赔偿。", "ORDER_CONTRACT")
+        actual = semantic_stage_candidate(
+            "公司决定终止合同，并已向交易对方发出终止通知。", "ORDER_CONTRACT")
+        self.assertEqual(boilerplate["label"], "UNCERTAIN")
+        self.assertEqual(actual["label"], "CONTRACT_CHANGE_OR_TERMINATION")
+
     def test_earnings_revision_precedes_first_forecast(self):
         result = semantic_stage_candidate("关于2025年度业绩预告修正公告。", "EARNINGS_FORECAST")
         self.assertEqual(result["label"], "FORECAST_REVISION")
