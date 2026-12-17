@@ -17,7 +17,7 @@ class EventTimingTests(unittest.TestCase):
         changed[260]={**changed[260],"_close":99999.0,"_high":99999.0,"amount":999999999}
         changed_features,_=calculate_pre_event_features(changed,260)
         self.assertEqual(features,changed_features)
-        self.assertGreater(features["pre_amount_ratio5_20"],0)
+        self.assertGreater(features["pre_amount_ratio5_vs_prior15"],0)
 
     def test_pre_features_mark_insufficient_history(self):
         bars=[{"_date":date(2024,1,1),"_close":10.0,"_high":10.5,"amount":100,"turn":1.0}]
