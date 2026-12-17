@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Point-in-time event timing study for A-share main-wave research.
+
+Input events must be normalized from a source that preserves the actual public
+disclosure timestamp. Missing timestamps are conservatively shifted to the next
+trading session. This module measures temporal association, not causality.
+"""
+from __future__ import annotations
+import argparse, csv, json
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+
+DATE_FORMATS = ("%Y-%m-%d", "%Y%m%d", "%Y/%m/%d")
+
+def parse_date(value: str) -> date:
+    value = (value or "").strip()[:10]
+    for fmt in DATE_FORMATS:
+        try:
+            return datetime.strptime(value, fmt).date()
+        except ValueError:
+            pass
+    raise ValueError(f"invalid date: {value!r}")
+
+def parse_time(value: str):
+    value = (value or "").strip()
+    if not value:
+        return None
+    for fmt in ("%H:%M:%S", "%H:%M"):
+        try:
+            return datetime.strptime(value, fmt).time()
+        except ValueError:
+            pass
+    raise ValueError(f"invalid public_time: {value!r}")
+
+def first_usable_session(public_date: date, public_time: str, sessions: list[date]) -> date | None:
+    """Before-open timestamp may use that session; all other/missing times defer."""
+    t = parse_time(public_time)
+    for d in sessions:
+        if d < public_date:
+            continue
+        if d == public_date and t is not None and t < time(9, 30):
+            return d
+        if d > public_date:
+            return d
+    return None
+
+def load_csv(path):
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
+    events = load_csv(events_path)
+    bars = load_csv(daily_path)
+    launches = load_csv(launches_path) if launches_path else []
+    sessions = sorted({parse_date(r["date"]) for r in bars if r.get("date")})
+    by_code = defaultdict(list)
+    for r in bars:
+        if str(r.get("tradestatus", "1")).strip() != "1":
+            continue
+        if str(r.get("isST", "")).strip().upper() in {"1","TRUE","T","Y","YES"}:
+            # ST is excluded from signal eligibility, but its later bars remain
+            # in the price path; therefore do not remove ST rows from bar series.
+            pass
+        try:
+            r["_date"] = parse_date(r["date"])
+            r["_close"] = float(r["close"])
+        except (ValueError, TypeError, KeyError):
+            continue
+        if r["_close"] > 0:
+            by_code[r["code"]].append(r)
+    for code in by_code:
+        by_code[code].sort(key=lambda x: x["_date"])
+    launch_map = defaultdict(list)
+    for r in launches:
+        launch_map[r["code"]].append(parse_date(r["launch_date"]))
+    for code in launch_map:
+        launch_map[code].sort()
+
+    aligned = []
+    for e in events:
+        code = (e.get("code") or "").strip()
+        if code not in by_code:
+            continue
+        pd = parse_date(e["public_date"])
+        usable = first_usable_session(pd, e.get("public_time", ""), sessions)
+        if usable is None:
+            continue
+        seq = by_code[code]
+        idx = next((i for i,b in enumerate(seq) if b["_date"] >= usable), None)
+        if idx is None:
+            continue
+        # A stock with no pre-event history cannot contribute to pre-event features.
+        row = {"code":code, "event_type":(e.get("event_type") or "UNKNOWN").strip(),
+               "public_date":pd.isoformat(), "public_time":e.get("public_time") or None,
+               "usable_date":seq[idx]["_date"].isoformat(),
+               "timestamp_quality":"EXACT_PREOPEN" if parse_time(e.get("public_time","")) and parse_time(e.get("public_time","")) < time(9,30) else ("DATE_ONLY_CONSERVATIVE_NEXT_SESSION" if not parse_time(e.get("public_time","")) else "EXACT_TIME_DEFERRED_NEXT_SESSION"),
+               "source_url":e.get("source_url") or None}
+        for n in (20,60,120):
+            if idx >= n:
+                base=seq[idx-n]["_close"]
+                row[f"pre_ret{n}_pct"]=round((seq[idx-1]["_close"]/base-1)*100,3)
+            else:
+                row[f"pre_ret{n}_pct"]=None
+            future=seq[idx:idx+n]
+            row[f"post_max{n}_pct"]=round((max(x["_close"] for x in future)/seq[idx]["_close"]-1)*100,3) if len(future)==n else None
+        prior=[d for d in launch_map[code] if d <= seq[idx]["_date"]]
+        nxt=[d for d in launch_map[code] if d > seq[idx]["_date"]]
+        row["prior_launch_date"]=prior[-1].isoformat() if prior else None
+        row["next_launch_date"]=nxt[0].isoformat() if nxt else None
+        row["event_precedes_next_launch"]=bool(nxt)
+        aligned.append(row)
+
+    # Collapse overlapping disclosures of the same issuer/type into episodes;
+    # preserve every raw event in the row-level output for auditability.
+    aligned.sort(key=lambda x:(x["code"],x["event_type"],x["usable_date"]))
+    episodes=[]
+    for row in aligned:
+        d=parse_date(row["usable_date"])
+        if episodes and episodes[-1]["code"]==row["code"] and episodes[-1]["event_type"]==row["event_type"] and (d-parse_date(episodes[-1]["last_usable_date"])).days <= cluster_gap:
+            ep=episodes[-1]; ep["raw_event_count"]+=1; ep["last_usable_date"]=row["usable_date"]
+        else:
+            episodes.append({"code":row["code"],"event_type":row["event_type"],"first_usable_date":row["usable_date"],"last_usable_date":row["usable_date"],"raw_event_count":1})
+    summary={}
+    for typ in sorted({x["event_type"] for x in aligned}):
+        group=[x for x in aligned if x["event_type"]==typ]
+        summary[typ]={"raw_events":len(group),"issuers":len({x["code"] for x in group}),
+          "events_with_prior_launch":sum(x["prior_launch_date"] is not None for x in group),
+          "events_with_next_launch":sum(x["next_launch_date"] is not None for x in group),
+          "complete_post60":sum(x["post_max60_pct"] is not None for x in group)}
+    report={"status":"PIT_EVENT_TIMING_ASSOCIATION_ONLY_NOT_CAUSAL",
+      "rules":{"unknown_public_time":"defer to next trading session","known_before_0930":"same trading session eligible","known_at_or_after_0930":"defer to next session conservatively","launches":"must be supplied independently; never inferred from event itself","cluster_gap_calendar_days":cluster_gap},
+      "input_counts":{"raw_events":len(events),"aligned_events":len(aligned),"issuers":len({x["code"] for x in aligned})},
+      "summary_by_event_type":summary,"episodes":episodes,"event_rows":aligned}
+    Path(output_path).parent.mkdir(parents=True,exist_ok=True)
+    Path(output_path).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    return report
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--events",required=True); p.add_argument("--daily",required=True)
+    p.add_argument("--launches"); p.add_argument("--output",required=True)
+    p.add_argument("--cluster-gap",type=int,default=20)
+    a=p.parse_args(); r=run(a.events,a.daily,a.launches,a.output,a.cluster_gap)
+    print(json.dumps({"status":r["status"],"input_counts":r["input_counts"],"summary":r["summary_by_event_type"]},ensure_ascii=False))
