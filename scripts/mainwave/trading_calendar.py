@@ -128,12 +128,12 @@ def summarize_lhb_trading_session_windows(rows: List[Dict[str, Any]], sessions: 
     }
     for count in (120, 180):
         if len(sessions) < count:
-            result[f"events_last_{count}_trading_sessions"] = None
+            result[f"raw_record_count_last_{count}_trading_sessions"] = None
             result[f"window_start_{count}_trading_sessions"] = None
             result[f"window_status_{count}_trading_sessions"] = "INSUFFICIENT_CALENDAR_HISTORY"
             continue
         window = set(sessions[-count:])
-        result[f"events_last_{count}_trading_sessions"] = sum(
+        result[f"raw_record_count_last_{count}_trading_sessions"] = sum(
             1 for row in rows if str(row.get("trade_date") or "")[:10] in window
         )
         result[f"window_start_{count}_trading_sessions"] = sessions[-count]
