@@ -233,18 +233,17 @@ def semantic_stage_candidate(text, kind):
     if kind == "BID_WIN":
         failed=re.search(r"未中标|流标|撤销中标|终止中标|放弃中标",text,re.I)
         if failed: return evidence("FAILED_OR_WITHDRAWN",failed)
-        # Explicitly received award notice outranks later wording that a contract is not yet signed.
-        not_received=re.search(r"(?:尚未|尚未能|未能|尚未收到|未收到|未获得|未取得|尚不能获得|能否获得).{0,24}(?:中标通知书|中标结果)",text,re.I)
+        # Later completed stages outrank earlier bid-stage mentions in the same document.
+        # A formal signed contract is stronger evidence than merely receiving an award notice.
+        signed=affirmative_contract_match(r"(?:已|已经).{0,12}(?:签署|签订|签约|订立).{0,30}合同|(?:签署了|签订了|完成签署|完成签订).{0,30}合同")
+        if signed: return evidence("CONTRACT_SIGNED_AFTER_AWARD",signed)
         # Merely mentioning a notice is not proof it was received; require an affirmative receipt verb.
+        not_received=re.search(r"(?:尚未|尚未能|未能|尚未收到|未收到|未获得|未取得|尚不能获得|能否获得).{0,24}(?:中标通知书|中标结果)",text,re.I)
         received=re.search(r"(?:收到|已收到|正式收到).{0,20}(?:中标通知书|《中标通知书》)",text,re.I)
         if received and not not_received:
             return evidence("FORMAL_AWARD_NOTICE",received)
         pre=re.search(r"预中标|中标候选人|第一中标候选人|候选人公示|尚未收到中标通知书",text,re.I)
         if pre: return evidence("PREQUALIFIED_CANDIDATE",pre)
-        # Only affirmative completion wording qualifies. Bare future/planned wording
-        # such as “后续签署项目合同” must never be promoted to an executed contract.
-        signed=affirmative_contract_match(r"(?:已|已经).{0,12}(?:签署|签订|签约|订立).{0,30}合同|(?:签署了|签订了|完成签署|完成签订).{0,30}合同")
-        if signed: return evidence("CONTRACT_SIGNED_AFTER_AWARD",signed)
         any_bid=re.search(r"中标",text,re.I)
         if any_bid: return evidence("UNCERTAIN",any_bid)
     elif kind == "ORDER_CONTRACT":
@@ -255,12 +254,11 @@ def semantic_stage_candidate(text, kind):
         if progress: return evidence("CONTRACT_PROGRESS",progress)
         framework=re.search(r"框架协议|框架合同|框架招标|意向协议",text,re.I)
         if framework: return evidence("FRAMEWORK_ONLY",framework)
-        bid=re.search(r"预中标|中标候选人|中标通知书|中标公告",text,re.I)
-        if bid: return evidence("BID_RELATED_NOT_CONTRACT",bid)
-        # Only affirmative completion wording qualifies. Bare future/planned wording
-        # such as “后续签署项目合同” must never be promoted to an executed contract.
+        # A completed signed contract is later evidence than a historical bid mention.
         signed=affirmative_contract_match(r"(?:已|已经).{0,12}(?:签署|签订|签约|订立).{0,30}合同|(?:签署了|签订了|完成签署|完成签订).{0,30}合同")
         if signed: return evidence("MATERIAL_CONTRACT_SIGNED",signed)
+        bid=re.search(r"预中标|中标候选人|中标通知书|中标公告",text,re.I)
+        if bid: return evidence("BID_RELATED_NOT_CONTRACT",bid)
     elif kind == "EARNINGS_FORECAST":
         # Classify by the document's opening/title area, not references buried
         # in a forecast explaining when audited/formal figures will be disclosed.
