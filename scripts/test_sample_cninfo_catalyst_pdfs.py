@@ -10,6 +10,8 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertFalse(title_match("BID_WIN", "关于召开项目说明会的通知"))
         self.assertTrue(title_match("EARNINGS_FORECAST", "2025年度业绩预告"))
         self.assertFalse(title_match("EARNINGS_FORECAST", "业绩说明会预告"))
+        self.assertFalse(title_match("ORDER_CONTRACT", "北京市某律师事务所关于公司签署重大合同之法律意见书"))
+        self.assertTrue(title_match("ORDER_CONTRACT", "关于签署重大合同的公告"))
 
     def test_html_title_normalization(self):
         self.assertEqual(clean_title("关于<em>重大合同</em>的公告"), "关于重大合同的公告")
