@@ -300,7 +300,7 @@ def extract_fields(pages, kind):
         "non_recurring":r"(?:非经常性损益|扣除非经常性损益)[^。；\n]{0,100}",
         "forecast_reason":r"(?:业绩变动原因|业绩预告原因|主要原因|变动原因)[^。；\n]{0,160}",
         "forecast_audit_status":r"(?:未经审计|未经注册会计师审计|未经会计师事务所审计|已经审计|已审计)[^。；\n]{0,80}",
-        "revision":r"(?:修正前|修正后|业绩预告修正|更正后)[^。；\n]{0,100}}
+        "revision":r"(?:修正前|修正后|业绩预告修正|更正后)[^。；\n]{0,100}"}}
     full = "\n".join(pages)
     fields = {}
     for name,pattern in patterns[kind].items():
