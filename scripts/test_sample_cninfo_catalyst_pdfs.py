@@ -113,6 +113,20 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertEqual(boilerplate["label"], "UNCERTAIN")
         self.assertEqual(actual["label"], "CONTRACT_CHANGE_OR_TERMINATION")
 
+
+    def test_later_signed_contract_outranks_earlier_bid_mention(self):
+        bid = semantic_stage_candidate(
+            "公司已收到中标通知书，并已与客户签署正式合同。", "BID_WIN")
+        order = semantic_stage_candidate(
+            "公司中标后已与客户签订正式合同，合同金额明确。", "ORDER_CONTRACT")
+        self.assertEqual(bid["label"], "CONTRACT_SIGNED_AFTER_AWARD")
+        self.assertEqual(order["label"], "MATERIAL_CONTRACT_SIGNED")
+
+    def test_bid_mention_without_signed_contract_remains_bid_related(self):
+        result = semantic_stage_candidate(
+            "公司已收到中标通知书，项目合同尚待后续签署。", "ORDER_CONTRACT")
+        self.assertEqual(result["label"], "BID_RELATED_NOT_CONTRACT")
+
     def test_earnings_revision_precedes_first_forecast(self):
         result = semantic_stage_candidate("关于2025年度业绩预告修正公告。", "EARNINGS_FORECAST")
         self.assertEqual(result["label"], "FORECAST_REVISION")
