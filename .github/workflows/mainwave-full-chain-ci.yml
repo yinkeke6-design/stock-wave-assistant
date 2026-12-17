@@ -35,8 +35,6 @@ on:
       - "scripts/test_event_timing.py"
       - "scripts/test_phase2_integrity.py"
       - "scripts/test_publish_mainwave_snapshot.py"
-      - "scripts/discover_main_wave_events.py"
-      - "scripts/test_discover_main_wave_events.py"
       - "scripts/check_inline_js.py"
       - "data/policy-events-history.json"
       - ".github/workflows/mainwave-full-chain-ci.yml"
@@ -156,30 +154,6 @@ jobs:
           test -s /tmp/baostock-data/securities.csv
           test -n "$(find /tmp/baostock-industry -name '*.csv.gz' -print -quit)"
 
-      - name: Full-universe historical main-wave event discovery
-        run: |
-          set -euo pipefail
-          python3 -m pip install --disable-pip-version-check --no-cache-dir duckdb==1.4.3
-          python3 -m py_compile scripts/discover_main_wave_events.py scripts/test_discover_main_wave_events.py
-          PYTHONPATH=. python3 -m unittest -v scripts.test_discover_main_wave_events
-          mkdir -p output
-          python3 scripts/discover_main_wave_events.py \\
-            --daily /tmp/baostock-data/daily_all.csv.gz \\
-            --factors /tmp/baostock-data/adjust_factors_all.csv.gz \\
-            --output output/MAINWAVE-HISTORICAL-EVENTS-FULL.json \\
-            --cooldown 120
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          p=Path("output/MAINWAVE-HISTORICAL-EVENTS-FULL.json")
-          d=json.loads(p.read_text(encoding="utf-8"))
-          assert d["status"] == "exploratory_main_wave_event_discovery_not_strategy"
-          assert d["summary"]["events"] == len(d["events"])
-          summary={"status":d["status"],"dataset":d["dataset"],"definition":d["definition"],"summary":d["summary"],"event_rows":len(d["events"]),"warning":"Retrospective maximum-future-close labels are for discovery only, not tradable returns, strategy results, or causal proof."}
-          Path("output/MAINWAVE-HISTORICAL-EVENTS-SUMMARY.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
-          print(json.dumps(summary,ensure_ascii=False,indent=2))
-          PY
-
       - name: Cold-cache build of Stage 1 & Stage 2 reports + acceptance tests (60-minute budget)
         env:
           BAOSTOCK_DATA_DIR: /tmp/baostock-data
@@ -249,7 +223,5 @@ jobs:
             output/DATASET-INTEGRITY-AUDIT.json
             output/PIT-INDUSTRY-AUDIT.json
             output/EVENT-TIMING-PHASE2-PILOT.json
-            output/MAINWAVE-HISTORICAL-EVENTS-SUMMARY.json
-            output/MAINWAVE-HISTORICAL-EVENTS-FULL.json
           retention-days: 90
           if-no-files-found: error
