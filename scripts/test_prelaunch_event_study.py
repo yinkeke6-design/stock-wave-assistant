@@ -1,9 +1,31 @@
 import csv, json, tempfile, unittest
 from pathlib import Path
 from datetime import date
-from scripts.mainwave.prelaunch_event_study import first_usable_session, run
+from scripts.mainwave.prelaunch_event_study import first_usable_session, calculate_pre_event_features, run
 
 class EventTimingTests(unittest.TestCase):
+    def test_pre_features_are_strictly_lagged_and_future_invariant(self):
+        bars=[]
+        for i in range(261):
+            close=10.0+i*0.02
+            bars.append({"_date":date(2023,1,1)+__import__("datetime").timedelta(days=i),"_close":close,"_high":close*1.02,"amount":100+i,"turn":1.5})
+        features, quality=calculate_pre_event_features(bars,260)
+        self.assertEqual(features["pre_feature_asof_date"],bars[259]["_date"].isoformat())
+        self.assertEqual(quality["pre_vol20_pct"],"AVAILABLE")
+        self.assertEqual(quality["pre_distance_high250_pct"],"AVAILABLE")
+        changed=list(bars)
+        changed[260]={**changed[260],"_close":99999.0,"_high":99999.0,"amount":999999999}
+        changed_features,_=calculate_pre_event_features(changed,260)
+        self.assertEqual(features,changed_features)
+        self.assertGreater(features["pre_amount_ratio5_20"],0)
+
+    def test_pre_features_mark_insufficient_history(self):
+        bars=[{"_date":date(2024,1,1),"_close":10.0,"_high":10.5,"amount":100,"turn":1.0}]
+        features,quality=calculate_pre_event_features(bars,1)
+        self.assertIsNone(features["pre_vol20_pct"])
+        self.assertEqual(quality["pre_vol20_pct"],"INSUFFICIENT_HISTORY")
+        self.assertIsNone(features["pre_distance_high120_pct"])
+
     def test_unknown_time_defers(self):
         self.assertEqual(first_usable_session(date(2024,1,2),"",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
     def test_before_open_same_day(self):
