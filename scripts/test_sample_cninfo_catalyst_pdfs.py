@@ -31,7 +31,7 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertIn("中标通知书", fields["bid_stage"]["evidence"][0]["evidence"])
 
     def test_time_precision_not_inferred(self):
-        iso, quality = time_quality(1483228800000)
+        iso, quality = time_quality(1483200000000)
         self.assertEqual(quality, "DATE_ONLY")
         self.assertTrue(iso.startswith("2017-01-01"))
 
