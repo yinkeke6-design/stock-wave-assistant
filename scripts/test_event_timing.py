@@ -32,6 +32,23 @@ class EventTimingTests(unittest.TestCase):
         self.assertEqual(result["blocked_counts"]["incomplete_forward_horizon"], 1)
         self.assertEqual(result["blocked_counts"]["no_nearby_launch"], 0)
 
+    def test_pre_event_returns_and_move_share_exclude_first_usable_session(self):
+        # Disclosure is on session 69; session 70 is the first eligible session
+        # and contains a large price jump that must NOT leak into pre-event features.
+        prices = bars_from_closes([100.0] * 70 + [200.0] + [150.0] * 129)
+        result = analyze_event_timing([{
+            "code": "sh.600000", "event_type": "POLICY",
+            "public_date": prices[69]["date"], "source_url": "https://x.test/policy",
+        }], prices)
+        self.assertEqual(result["eligible_event_count"], 1)
+        row = result["event_rows"][0]
+        self.assertEqual(row["analysis_start_date"], prices[70]["date"])
+        self.assertEqual(row["pre_5d_return_pct"], 0.0)
+        self.assertEqual(row["pre_10d_return_pct"], 0.0)
+        self.assertEqual(row["pre_20d_return_pct"], 0.0)
+        self.assertEqual(row["pre_60d_return_pct"], 0.0)
+        self.assertEqual(row["pre_event_move_share_of_60d_future_peak"], 0.0)
+
     def test_public_date_not_occurrence_date_controls_alignment(self):
         closes = [100.0] * 61 + [100.0 + i * 1.2 for i in range(1, 22)] + [126.0] * 70
         prices = bars_from_closes(closes)
