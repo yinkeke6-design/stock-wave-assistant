@@ -1,12 +1,12 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-17T03:03:53.496017+00:00",
-  "ci_run_id": "49962551384",
-  "commit": "97c21216cb0307261551d4a922ce24c666c8417b",
+  "generated_at_utc": "2026-12-17T04:19:47.694516+00:00",
+  "ci_run_id": "49972853562",
+  "commit": "9f372c798644b42f816b747b9c3f05268722a4b1",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
-    "total_run": 34,
+    "total_run": 35,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
@@ -37,10 +37,10 @@
   "industry_snapshots": 241,
   "linkage_honesty_summary": {
     "total_cases": 10,
-    "full_8layer_complete_cases": 0,
-    "partial_or_gap_cases": 10,
+    "full_8layer_complete_cases": 2,
+    "partial_or_gap_cases": 8,
     "case_status_breakdown": {
-      "PARTIAL_INSTITUTIONAL_GAP": 2,
+      "COMPLETE": 2,
       "INCOMPLETE_CORE_GAP": 8
     },
     "partial_never_counted_complete": true
@@ -218,7 +218,7 @@
       "company_name": "比亚迪",
       "code": "sz.002594",
       "event_date": "2012-07-09",
-      "chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "chain_status": "COMPLETE",
       "stage": null,
       "stage_status": "BLOCKED_DATA_GAP",
       "reason": "Insufficient real point-in-time OHLCV history; no stage is assigned."
@@ -227,7 +227,7 @@
       "company_name": "长电科技",
       "code": "sh.600584",
       "event_date": "2014-09-24",
-      "chain_status": "PARTIAL_INSTITUTIONAL_GAP",
+      "chain_status": "COMPLETE",
       "stage": null,
       "stage_status": "BASE_NOT_QUALIFIED",
       "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
