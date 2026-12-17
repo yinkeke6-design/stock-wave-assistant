@@ -113,11 +113,14 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
 
     # Collapse overlapping disclosures of the same issuer/type into episodes;
     # preserve every raw event in the row-level output for auditability.
+    session_index={d:i for i,d in enumerate(sessions)}
     aligned.sort(key=lambda x:(x["code"],x["event_type"],x["usable_date"]))
     episodes=[]
     for row in aligned:
         d=parse_date(row["usable_date"])
-        if episodes and episodes[-1]["code"]==row["code"] and episodes[-1]["event_type"]==row["event_type"] and (d-parse_date(episodes[-1]["last_usable_date"])).days <= cluster_gap:
+        previous_idx=session_index.get(parse_date(episodes[-1]["last_usable_date"]),-10**9) if episodes else -10**9
+        current_idx=session_index.get(d,10**9)
+        if episodes and episodes[-1]["code"]==row["code"] and episodes[-1]["event_type"]==row["event_type"] and (current_idx-previous_idx) <= cluster_gap:
             ep=episodes[-1]; ep["raw_event_count"]+=1; ep["last_usable_date"]=row["usable_date"]
         else:
             episodes.append({"code":row["code"],"event_type":row["event_type"],"first_usable_date":row["usable_date"],"last_usable_date":row["usable_date"],"raw_event_count":1})
@@ -129,7 +132,7 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
           "events_with_next_launch":sum(x["next_launch_date"] is not None for x in group),
           "complete_post60":sum(x["post_max60_pct"] is not None for x in group)}
     report={"status":"PIT_EVENT_TIMING_ASSOCIATION_ONLY_NOT_CAUSAL",
-      "rules":{"unknown_public_time":"defer to next trading session","known_before_0930":"same trading session eligible","known_at_or_after_0930":"defer to next session conservatively","launches":"must be supplied independently; never inferred from event itself","cluster_gap_calendar_days":cluster_gap},
+      "rules":{"unknown_public_time":"defer to next trading session","known_before_0930":"same trading session eligible","known_at_or_after_0930":"defer to next session conservatively","launches":"must be supplied independently; never inferred from event itself","cluster_gap_trading_sessions":cluster_gap},
       "input_counts":{"raw_events":len(events),"aligned_events":len(aligned),"issuers":len({x["code"] for x in aligned})},
       "summary_by_event_type":summary,"episodes":episodes,"event_rows":aligned}
     Path(output_path).parent.mkdir(parents=True,exist_ok=True)
