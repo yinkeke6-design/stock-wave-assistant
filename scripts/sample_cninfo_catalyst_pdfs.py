@@ -278,39 +278,53 @@ def semantic_stage_candidate(text, kind):
             "trigger":None,"evidence":""}
 
 def extract_fields(pages, kind):
+    """Extract low-confidence, page-linked evidence; never convert snippets into gold labels."""
     patterns = {
       "ORDER_CONTRACT":{
-        "contract_amount":r"(?:合同(?:总)?金额|合同价款|交易金额|中标金额)[^。；\n]{0,100}",
-        "revenue_ratio":r"(?:营业收入|营业总收入)[^。；\n]{0,80}(?:%|百分之)",
-        "customer_or_counterparty":r"(?:客户名称|合同相对方|买方|采购人|甲方)[：:为是 ]{0,12}[^，。；\n]{2,60}",
-        "performance_term":r"(?:履约期限|合同履行期限|合同履行期|交货期限|交货时间|供货期|服务期限|项目周期|工期)[^。；\n]{0,100}",
-        "related_party":r"(?:关联交易|关联方|不存在关联关系)[^。；\n]{0,80}"},
+        "contract_amount":r"(?:合同(?:总)?金额|合同价款|交易金额|中标金额)[^。；]{0,100}",
+        "revenue_ratio":r"(?:营业收入|营业总收入)[^。；]{0,80}(?:%|百分之)",
+        "customer_or_counterparty":r"(?:客户名称|合同相对方|买方|采购人|甲方)[：:为是 ]{0,12}[^，。；]{2,60}",
+        "performance_term":r"(?:履约期限|合同履行期限|合同履行期|交货期限|交货时间|供货期|服务期限|项目周期|工期)[^。；]{0,100}",
+        "related_party":r"(?:关联交易|关联方|不存在关联关系)[^。；]{0,80}},
       "BID_WIN":{
-        "bid_stage":r"(?:中标候选人公示|预中标|中标通知书|正式中标|中标结果|中标公示|收到中标通知)[^。；\n]{0,100}",
-        "project_amount":r"(?:中标金额|项目金额|合同金额|投标报价)[^。；\n]{0,100}",
-        "project_owner":r"(?:招标人|采购人|项目业主|建设单位)[：:为是 ]{0,12}[^，。；\n]{2,60}",
-        "performance_term":r"(?:工期|交付期|履约期限|合同履行期限|合同履行期|交货期限|交货时间|供货期|项目周期)[^。；\n]{0,80}"},
+        "bid_stage":r"(?:中标候选人公示|预中标|中标通知书|正式中标|中标结果|中标公示|收到中标通知)[^。；]{0,100}",
+        "project_amount":r"(?:中标金额|项目金额|合同金额|投标报价)[^。；]{0,100}",
+        "project_owner":r"(?:招标人|采购人|项目业主|建设单位)[：:为是 ]{0,12}[^，。；]{2,60}",
+        "performance_term":r"(?:工期|交付期|履约期限|合同履行期限|合同履行期|交货期限|交货时间|供货期|项目周期)[^。；]{0,80}},
       "EARNINGS_FORECAST":{
-        "profit_range":r"(?:归属于上市公司股东的净利润|净利润)[^。；\n]{0,120}",
-        "forecast_net_profit":r"(?:归属于上市公司股东的净利润|归属于母公司所有者的净利润|归属于母公司股东的净利润)[^。；\n]{0,180}",
-        "forecast_deducted_profit":r"(?:扣除非经常性损益后|扣非后|扣除非经常性损益的净利润)[^。；\n]{0,160}",
-        "year_on_year":r"(?:同比增长|同比下降|同比变动)[^。；\n]{0,80}",
-        "forecast_yoy_context":r"(?:同比增长|同比下降|同比变动|较上年同期增长|较上年同期下降)[^。；\n]{0,120}",
-        "profit_turnaround":r"(?:扭亏为盈|继续亏损|实现盈利|由盈转亏|由亏转盈)[^。；\n]{0,80}",
-        "non_recurring":r"(?:非经常性损益|扣除非经常性损益)[^。；\n]{0,100}",
-        "forecast_reason":r"(?:业绩变动原因|业绩预告原因|主要原因|变动原因)[^。；\n]{0,160}",
-        "forecast_audit_status":r"(?:未经审计|未经注册会计师审计|未经会计师事务所审计|已经审计|已审计)[^。；\n]{0,80}",
-        "revision":r"(?:修正前|修正后|业绩预告修正|更正后)[^。；\n]{0,100}"}}
-    full = "\n".join(pages)
+        "profit_range":r"(?:归属于上市公司股东的净利润|净利润)[^。；]{0,120}",
+        "forecast_net_profit":r"(?:归属于上市公司股东的净利润|归属于母公司所有者的净利润|归属于母公司股东的净利润|归母净利润)[^。；]{0,180}",
+        "forecast_deducted_profit":r"(?:归属于上市公司股东的)?扣除非经常性损益(?:后的|的)?净利润|扣非(?:归母)?净利润[^。；]{0,160}",
+        "year_on_year":r"(?:同比增长|同比下降|同比变动|同比增加|同比减少)[^。；]{0,80}",
+        "forecast_yoy_context":r"(?:同比(?:增长|下降|变动|增加|减少)|(?:与|较)上年同期相比|比上年同期(?:增长|下降|增加|减少|上升)?)[^。；]{0,120}",
+        "profit_turnaround":r"(?:扭亏为盈|继续亏损|实现盈利|由盈转亏|由亏转盈)[^。；]{0,80}",
+        "non_recurring":r"(?:非经常性损益|扣除非经常性损益)[^。；]{0,100}",
+        "forecast_reason":r"(?:业绩变动原因|业绩预告原因|主要原因|变动原因)[^。；]{0,160}",
+        "forecast_audit_status":r"(?:未经审计|未经注册会计师(?:预)?审计|未经会计师事务所(?:预)?审计|已经审计|已审计)[^。；]{0,80}",
+        "revision":r"(?:修正前|修正后|业绩预告修正|更正后)[^。；]{0,100}}}
     fields = {}
     for name,pattern in patterns[kind].items():
         matches=[]
         for page_no,page in enumerate(pages,1):
-            for snippet in snippets_for(page,pattern,limit=2):
-                matches.append({"page":page_no,"evidence":snippet})
+            # PDF extractors often insert line breaks inside tables and labels.
+            normalized = re.sub(r"\\s+", " ", page).strip()
+            if kind == "EARNINGS_FORECAST" and name == "forecast_reason":
+                header = r"(?:业绩变动原因说明|业绩变动原因|业绩预告原因|业绩变化的主要原因|本期业绩变化的主要原因|业绩预亏的主要原因|业绩预告更正的主要原因)"
+                for hit in re.finditer(header, normalized, re.I):
+                    tail = normalized[hit.start():min(len(normalized), hit.start()+280)]
+                    stop = re.search(r"(?:四、其他说明|五、|四、|（四）|\\(四\\)|四\\.)", tail[hit.end()-hit.start():])
+                    if stop:
+                        tail = tail[:hit.end()-hit.start()+stop.start()]
+                    snippet = re.sub(r"\\s+", " ", tail).strip()
+                    if snippet:
+                        matches.append({"page":page_no,"evidence":snippet})
+                    if len(matches)>=2: break
+            else:
+                for snippet in snippets_for(normalized,pattern,limit=2):
+                    matches.append({"page":page_no,"evidence":snippet})
         fields[name]={"status":"FOUND" if matches else "NOT_FOUND_IN_EXTRACTED_TEXT",
                       "confidence":"LOW_RULE_BASED","evidence":matches[:4]}
-    fields["semantic_stage_candidate"] = semantic_stage_candidate(full, kind)
+    fields["semantic_stage_candidate"] = semantic_stage_candidate("\\n".join(pages), kind)
     return fields
 
 def main():
