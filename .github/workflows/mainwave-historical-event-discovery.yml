@@ -1,0 +1,107 @@
+name: Main-wave historical full-universe event discovery
+
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/discover_main_wave_events.py"
+      - "scripts/test_discover_main_wave_events.py"
+      - ".github/workflows/mainwave-historical-event-discovery.yml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Pinned BaoStock full dataset run ID"
+        required: true
+        default: "48123450347"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mainwave-historical-event-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download existing pinned full-market dataset (no redownload)
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.source_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock
+
+      - name: Verify immutable source files
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock/daily_all.csv.gz
+          test -s /tmp/baostock/adjust_factors_all.csv.gz
+          test -s /tmp/baostock/securities.csv
+          gzip -t /tmp/baostock/daily_all.csv.gz
+          gzip -t /tmp/baostock/adjust_factors_all.csv.gz
+          sha256sum /tmp/baostock/daily_all.csv.gz /tmp/baostock/adjust_factors_all.csv.gz
+
+      - name: Install pinned DuckDB
+        run: python -m pip install --disable-pip-version-check --no-cache-dir duckdb==1.4.3
+
+      - name: Compile and test event discovery
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/discover_main_wave_events.py scripts/test_discover_main_wave_events.py
+          python -m unittest -v scripts.test_discover_main_wave_events
+
+      - name: Run full-universe historical event discovery
+        run: |
+          set -euo pipefail
+          mkdir -p discovery-output
+          python scripts/discover_main_wave_events.py \
+            --daily /tmp/baostock/daily_all.csv.gz \
+            --factors /tmp/baostock/adjust_factors_all.csv.gz \
+            --output discovery-output/mainwave-events-full.json \
+            --cooldown 120
+
+      - name: Validate output and create compact historical summary
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("discovery-output/mainwave-events-full.json")
+          d=json.loads(p.read_text(encoding="utf-8"))
+          assert d["status"] == "exploratory_main_wave_event_discovery_not_strategy"
+          assert d["summary"]["events"] >= 0
+          assert d["summary"]["unique_stocks"] <= 5568
+          summary={
+            "status": d["status"],
+            "dataset": d["dataset"],
+            "definition": d["definition"],
+            "summary": d["summary"],
+            "event_rows": len(d["events"]),
+            "warning": "Discovery labels use future maximum closes only for retrospective labeling; they are not tradable returns, strategy results, or proof of causality."
+          }
+          Path("discovery-output/mainwave-events-summary.json").write_text(
+            json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps(summary,ensure_ascii=False,indent=2))
+          PY
+
+      - name: Upload full event catalog and compact summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAINWAVE-HISTORICAL-EVENT-DISCOVERY-${{ github.run_id }}
+          path: |
+            discovery-output/mainwave-events-full.json
+            discovery-output/mainwave-events-summary.json
+          retention-days: 90
+          if-no-files-found: error
