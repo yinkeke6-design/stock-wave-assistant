@@ -6,7 +6,7 @@ disclosure timestamp. Missing timestamps are conservatively shifted to the next
 trading session. This module measures temporal association, not causality.
 """
 from __future__ import annotations
-import argparse, csv, json
+import argparse, csv, json, math, statistics
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -52,6 +52,62 @@ def first_usable_session(public_date: date, public_time: str, sessions: list[dat
             return d
     return None
 
+def _safe_float(value):
+    try:
+        x = float(value)
+        return x if math.isfinite(x) else None
+    except (TypeError, ValueError):
+        return None
+
+def calculate_pre_event_features(seq, event_index):
+    """Calculate strictly pre-usable-session features without inspecting future bars."""
+    pre = seq[:event_index]
+    out, quality = {}, {}
+    out["pre_feature_asof_date"] = pre[-1]["_date"].isoformat() if pre else None
+    for n in (20, 60):
+        window = pre[-(n + 1):]
+        returns = [(window[i]["_close"] / window[i-1]["_close"] - 1) * 100 for i in range(1, len(window)) if window[i-1]["_close"] > 0]
+        key = f"pre_vol{n}_pct"
+        out[key] = round(statistics.stdev(returns), 4) if len(returns) == n else None
+        quality[key] = "AVAILABLE" if len(returns) == n else "INSUFFICIENT_HISTORY"
+        closes = [x["_close"] for x in pre[-n:]]
+        dd_key = f"pre_max_drawdown{n}_pct"
+        if len(closes) == n:
+            peak, drawdowns = closes[0], []
+            for close in closes:
+                peak = max(peak, close)
+                drawdowns.append((close / peak - 1) * 100)
+            out[dd_key], quality[dd_key] = round(min(drawdowns), 3), "AVAILABLE"
+        else:
+            out[dd_key], quality[dd_key] = None, "INSUFFICIENT_HISTORY"
+    for n in (120, 250):
+        key, window = f"pre_distance_high{n}_pct", pre[-n:]
+        highs = [x.get("_high") for x in window if x.get("_high") is not None and x["_high"] > 0]
+        if len(window) == n and len(highs) == n and pre[-1]["_close"] > 0:
+            out[key], quality[key] = round((pre[-1]["_close"] / max(highs) - 1) * 100, 3), "AVAILABLE"
+        else:
+            out[key], quality[key] = None, "INSUFFICIENT_HISTORY_OR_HIGH_FIELD"
+    vals = [_safe_float(x.get("amount")) for x in pre[-20:]]
+    recent = [_safe_float(x.get("amount")) for x in pre[-5:]]
+    if len(vals) == 20 and all(v is not None for v in vals) and all(v is not None for v in recent):
+        base = sum(vals) / 20
+        out["pre_amount_ratio5_20"] = round((sum(recent) / 5) / base, 4) if base > 0 else None
+        quality["pre_amount_ratio5_20"] = "AVAILABLE" if out["pre_amount_ratio5_20"] is not None else "INVALID_DENOMINATOR"
+    else:
+        out["pre_amount_ratio5_20"], quality["pre_amount_ratio5_20"] = None, "MISSING_OR_INSUFFICIENT_SOURCE_FIELD"
+    vals = [_safe_float(x.get("turn")) for x in pre[-20:]]
+    if len(vals) == 20 and all(v is not None for v in vals):
+        out["pre_turn_mean20"], quality["pre_turn_mean20"] = round(sum(vals) / 20, 4), "AVAILABLE"
+    else:
+        out["pre_turn_mean20"], quality["pre_turn_mean20"] = None, "MISSING_OR_INSUFFICIENT_SOURCE_FIELD"
+    for n in (20, 60):
+        key, closes = f"pre_ma{n}_spread_pct", [x["_close"] for x in pre[-n:]]
+        if len(closes) == n and pre[-1]["_close"] > 0:
+            out[key], quality[key] = round((pre[-1]["_close"] / (sum(closes) / n) - 1) * 100, 3), "AVAILABLE"
+        else:
+            out[key], quality[key] = None, "INSUFFICIENT_HISTORY"
+    return out, quality
+
 def load_csv(path):
     with open(path, newline="", encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
@@ -74,6 +130,9 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
             r["_raw_close"] = float(r["close"])
             raw_adj = r.get("adj_close")
             r["_adj_close"] = float(raw_adj) if raw_adj not in (None, "") else None
+            r["_raw_high"] = _safe_float(r.get("high"))
+            r["_amount"] = _safe_float(r.get("amount"))
+            r["_turn"] = _safe_float(r.get("turn"))
             raw_factor = r.get("backAdjustFactor")
             r["_back_factor"] = float(raw_factor) if raw_factor not in (None, "") else None
         except (ValueError, TypeError, KeyError):
@@ -100,6 +159,8 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
                 row["_close"] = row["_raw_close"] * row["_back_factor"]
             else:
                 row["_close"] = row["_raw_close"]
+            multiplier = row["_close"] / row["_raw_close"]
+            row["_high"] = row["_raw_high"] * multiplier if row["_raw_high"] is not None else None
     launch_map = defaultdict(list)
     for r in launches:
         launch_map[r["code"]].append(parse_date(r["launch_date"]))
@@ -132,6 +193,10 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
                    else "CLOCK_TIME_UNVERIFIED_CONSERVATIVE_NEXT_SESSION"))),
                "source_url":e.get("source_url") or None,
                "price_basis":price_basis_by_code.get(code, "UNKNOWN")}
+        pre_features, pre_quality = calculate_pre_event_features(seq, idx)
+        row.update(pre_features)
+        row["pre_feature_quality"] = pre_quality
+        row["pre_feature_source"] = "same_security_daily_bars; adjusted_close_and_adjusted_high; amount/turnover_when_present"
         for n in (20,60,120):
             if idx > n:
                 base=seq[idx-n-1]["_close"]
