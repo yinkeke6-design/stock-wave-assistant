@@ -35,6 +35,8 @@ on:
       - "scripts/test_event_timing.py"
       - "scripts/test_phase2_integrity.py"
       - "scripts/test_publish_mainwave_snapshot.py"
+      - "scripts/mainwave/prelaunch_event_study.py"
+      - "scripts/test_prelaunch_event_study.py"
       - "scripts/check_inline_js.py"
       - "data/policy-events-history.json"
       - ".github/workflows/mainwave-full-chain-ci.yml"
@@ -66,7 +68,14 @@ jobs:
       - name: Ensure Ghostscript is available for Cninfo PDF text extraction
         run: |
           if ! command -v gs >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y ghostscript
+            if ! sudo apt-get update; then
+              echo "APT update failed; retrying with Ubuntu archive sources only."
+              while IFS= read -r source_file; do
+                [ -n "$source_file" ] && sudo mv "$source_file" "$source_file.disabled"
+              done < <(grep -rl "packages.microsoft.com" /etc/apt/sources.list.d 2>/dev/null || true)
+              sudo apt-get update
+            fi
+            sudo apt-get install -y ghostscript
           fi
           gs --version
 
@@ -81,6 +90,7 @@ jobs:
           PYTHONPATH=scripts python3 scripts/test_dataset_audit.py -v
           PYTHONPATH=scripts python3 -m py_compile scripts/mainwave/event_timing.py scripts/run_event_timing_research.py
           PYTHONPATH=scripts python3 scripts/test_event_timing.py -v
+          PYTHONPATH=scripts python3 scripts/test_prelaunch_event_study.py -v
           PYTHONPATH=scripts python3 scripts/test_phase2_integrity.py -v
           PYTHONPATH=scripts python3 scripts/test_publish_mainwave_snapshot.py -v
           python3 scripts/check_inline_js.py index.html /tmp/mainwave-inline.js
