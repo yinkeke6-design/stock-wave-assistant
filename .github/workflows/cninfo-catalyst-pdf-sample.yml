@@ -11,6 +11,9 @@ on:
       - "scripts/test_build_cninfo_pit_event_queue.py"
       - "scripts/export_cninfo_pit_calendar.py"
       - "scripts/test_export_cninfo_pit_calendar.py"
+      - "scripts/validate_earnings_expectation_baseline.py"
+      - "scripts/test_validate_earnings_expectation_baseline.py"
+      - "data/research/earnings_expectation_baseline_review_template.csv"
       - "data/research/cninfo_pdf_gold_standard_template.csv"
       - ".github/workflows/cninfo-catalyst-pdf-sample.yml"
   workflow_dispatch:
@@ -32,8 +35,9 @@ jobs:
       - name: Run offline tests and bounded PDF sample
         run: |
           set -euo pipefail
-          python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py scripts/cninfo_pit_sessions.py scripts/test_cninfo_pit_sessions.py scripts/build_cninfo_pit_event_queue.py scripts/test_build_cninfo_pit_event_queue.py scripts/export_cninfo_pit_calendar.py scripts/test_export_cninfo_pit_calendar.py
-          python -m unittest scripts.test_sample_cninfo_catalyst_pdfs scripts.test_cninfo_pit_sessions scripts.test_build_cninfo_pit_event_queue scripts.test_export_cninfo_pit_calendar -v
+          python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py scripts/cninfo_pit_sessions.py scripts/test_cninfo_pit_sessions.py scripts/build_cninfo_pit_event_queue.py scripts/test_build_cninfo_pit_event_queue.py scripts/export_cninfo_pit_calendar.py scripts/test_export_cninfo_pit_calendar.py scripts/validate_earnings_expectation_baseline.py scripts/test_validate_earnings_expectation_baseline.py
+          python -m unittest scripts.test_sample_cninfo_catalyst_pdfs scripts.test_cninfo_pit_sessions scripts.test_build_cninfo_pit_event_queue scripts.test_export_cninfo_pit_calendar scripts.test_validate_earnings_expectation_baseline -v
+          python -m scripts.validate_earnings_expectation_baseline
           python -m scripts.sample_cninfo_catalyst_pdfs
       - name: Export complete BaoStock calendar proxy
         run: |
