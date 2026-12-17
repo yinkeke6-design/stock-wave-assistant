@@ -234,8 +234,9 @@ def semantic_stage_candidate(text, kind):
         failed=re.search(r"未中标|流标|撤销中标|终止中标|放弃中标",text,re.I)
         if failed: return evidence("FAILED_OR_WITHDRAWN",failed)
         # Explicitly received award notice outranks later wording that a contract is not yet signed.
-        not_received=re.search(r"(?:尚未|尚未能|未能|尚未收到|未收到).{0,12}(?:中标通知书|中标结果)",text,re.I)
-        received=re.search(r"(?:收到|已收到|正式收到).{0,20}(?:中标通知书|《中标通知书》)|《中标通知书》",text,re.I)
+        not_received=re.search(r"(?:尚未|尚未能|未能|尚未收到|未收到|未获得|未取得|尚不能获得|能否获得).{0,24}(?:中标通知书|中标结果)",text,re.I)
+        # Merely mentioning a notice is not proof it was received; require an affirmative receipt verb.
+        received=re.search(r"(?:收到|已收到|正式收到).{0,20}(?:中标通知书|《中标通知书》)",text,re.I)
         if received and not not_received:
             return evidence("FORMAL_AWARD_NOTICE",received)
         pre=re.search(r"预中标|中标候选人|第一中标候选人|候选人公示|尚未收到中标通知书",text,re.I)
