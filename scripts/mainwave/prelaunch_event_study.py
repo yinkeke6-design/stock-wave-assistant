@@ -38,13 +38,15 @@ def normalized_public_time(public_time: str):
     t = parse_time(public_time)
     return None if t == time(0, 0) else t
 
-def first_usable_session(public_date: date, public_time: str, sessions: list[date]) -> date | None:
-    """Before-open timestamp may use that session; all other/missing times defer."""
+def first_usable_session(public_date: date, public_time: str, sessions: list[date],
+                         time_quality: str = "") -> date | None:
+    """Same-day eligibility requires an explicitly verified clock timestamp."""
     t = normalized_public_time(public_time)
+    verified = (time_quality or "").strip().upper() == "CLOCK_TIME_VERIFIED"
     for d in sessions:
         if d < public_date:
             continue
-        if d == public_date and t is not None and t < time(9, 30):
+        if d == public_date and verified and t is not None and t < time(9, 30):
             return d
         if d > public_date:
             return d
@@ -110,7 +112,7 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
         if code not in by_code:
             continue
         pd = parse_date(e["public_date"])
-        usable = first_usable_session(pd, e.get("public_time", ""), sessions)
+        usable = first_usable_session(pd, e.get("public_time", ""), sessions, e.get("time_quality", ""))
         if usable is None:
             continue
         seq = by_code[code]
@@ -119,10 +121,15 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
             continue
         # A stock with no pre-event history cannot contribute to pre-event features.
         event_time = normalized_public_time(e.get("public_time", ""))
+        verified_time = (e.get("time_quality") or "").strip().upper() == "CLOCK_TIME_VERIFIED"
         row = {"code":code, "event_type":(e.get("event_type") or "UNKNOWN").strip(),
                "public_date":pd.isoformat(), "public_time":e.get("public_time") or None,
+               "time_quality":(e.get("time_quality") or "UNKNOWN").strip().upper(),
                "usable_date":seq[idx]["_date"].isoformat(),
-               "timestamp_quality":"EXACT_PREOPEN" if event_time is not None and event_time < time(9,30) else ("DATE_ONLY_CONSERVATIVE_NEXT_SESSION" if event_time is None else "EXACT_TIME_DEFERRED_NEXT_SESSION"),
+               "timestamp_quality":("EXACT_PREOPEN_VERIFIED" if verified_time and event_time is not None and event_time < time(9,30)
+                   else ("EXACT_TIME_VERIFIED_DEFERRED_NEXT_SESSION" if verified_time and event_time is not None
+                   else ("DATE_ONLY_CONSERVATIVE_NEXT_SESSION" if event_time is None
+                   else "CLOCK_TIME_UNVERIFIED_CONSERVATIVE_NEXT_SESSION"))),
                "source_url":e.get("source_url") or None,
                "price_basis":price_basis_by_code.get(code, "UNKNOWN")}
         for n in (20,60,120):
@@ -173,7 +180,7 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
           "events_with_next_launch":sum(x["next_launch_date"] is not None for x in group),
           "complete_post60":sum(x["post_max60_pct"] is not None for x in group)}
     report={"status":"PIT_EVENT_TIMING_ASSOCIATION_ONLY_NOT_CAUSAL",
-      "rules":{"unknown_public_time":"defer to next trading session","known_before_0930":"same trading session eligible","known_at_or_after_0930":"defer to next session conservatively","launches":"must be supplied independently; never inferred from event itself","cluster_gap_trading_sessions":cluster_gap},
+      "rules":{"unknown_public_time":"defer to next trading session","same_day_eligibility":"requires time_quality=CLOCK_TIME_VERIFIED and public_time before 09:30","unverified_clock_time":"defer to next trading session","verified_at_or_after_0930":"defer to next session conservatively","launches":"must be supplied independently; never inferred from event itself","cluster_gap_trading_sessions":cluster_gap},
       "input_counts":{"raw_events":len(events),"aligned_events":len(aligned),"issuers":len({x["code"] for x in aligned})},
       "price_basis_counts":{basis:sum(1 for value in price_basis_by_code.values() if value==basis) for basis in sorted(set(price_basis_by_code.values()))},
       "summary_by_event_type":summary,"episodes":episodes,"event_rows":aligned}
