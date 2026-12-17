@@ -44,9 +44,13 @@ def pagination_plan(data, max_pages=MAX_PAGES):
     raw_pages = data.get("totalpages")
     if raw_pages in (None, ""):
         raw_pages = data.get("totalPages")
-    pages = int(raw_pages) if raw_pages not in (None, "") else (math.ceil(total / PAGE_SIZE) if total else 1)
-    pages = max(1, pages)
-    return total, min(pages, max_pages), pages <= max_pages, pages
+    reported_pages = int(raw_pages) if raw_pages not in (None, "") else (math.ceil(total / PAGE_SIZE) if total else 1)
+    reported_pages = max(1, reported_pages)
+    # The endpoint has under-reported totalpages while totalAnnouncement exceeds
+    # reported_pages * PAGE_SIZE. Fetch enough pages to reconcile the row count.
+    count_implied_pages = max(1, math.ceil(total / PAGE_SIZE)) if total else 1
+    expected_pages = max(reported_pages, count_implied_pages)
+    return total, min(expected_pages, max_pages), expected_pages <= max_pages, expected_pages
 
 def pagination_complete(total, reported_pages, pages_fetched, records_fetched, uncapped):
     """Conservative completion: all server pages fetched and row count reconciles."""
@@ -103,7 +107,11 @@ def main():
                 records=[]
                 try:
                     status,data=fetch_page(column,plate,start,end,keyword,1)
-                    total,planned_pages,uncapped,server_pages=pagination_plan(data)
+                    total,planned_pages,uncapped,expected_pages=pagination_plan(data)
+                    raw_reported_pages=data.get("totalpages")
+                    if raw_reported_pages in (None, ""):
+                        raw_reported_pages=data.get("totalPages")
+                    reported_pages=int(raw_reported_pages) if raw_reported_pages not in (None, "") else expected_pages
                     rec=data.get("announcements") or []
                     if not isinstance(rec,list):
                         raise ValueError("page 1 announcements is not a list")
@@ -126,9 +134,10 @@ def main():
                             error_page=page
                             page_errors.append({"page":page,"error":f"{type(page_exc).__name__}: {page_exc}"})
                             break
-                    complete=pagination_complete(total,server_pages,pages_fetched,len(records),uncapped) and error_page is None
+                    complete=pagination_complete(total,expected_pages,pages_fetched,len(records),uncapped) and error_page is None
                     item.update({"http_status":status,"total_hits":total,
-                      "planned_pages":planned_pages,"server_reported_pages":server_pages,
+                      "planned_pages":planned_pages,"server_reported_pages":reported_pages,
+                      "count_implied_expected_pages":expected_pages,
                       "page_cap_applied":not uncapped,
                       "pages_fetched":pages_fetched,"records_fetched":len(records),
                       "pagination_complete":complete,"error_page":error_page,
