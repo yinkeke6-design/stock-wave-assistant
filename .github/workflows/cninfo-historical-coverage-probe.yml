@@ -1,0 +1,37 @@
+name: CNINFO historical announcement coverage probe
+
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/probe_cninfo_coverage.py"
+      - ".github/workflows/cninfo-historical-coverage-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Probe historical CNINFO announcement metadata
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/probe_cninfo_coverage.py
+          python scripts/probe_cninfo_coverage.py --output output/CNINFO-HISTORICAL-COVERAGE.json
+      - name: Upload probe report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CNINFO-HISTORICAL-COVERAGE-${{ github.run_id }}
+          path: output/CNINFO-HISTORICAL-COVERAGE.json
+          if-no-files-found: warn
+          retention-days: 90
