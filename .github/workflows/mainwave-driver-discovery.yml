@@ -1,0 +1,64 @@
+name: Main-wave driver discovery with matched controls
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/research_mainwave_drivers.py"
+      - "scripts/test_research_mainwave_drivers.py"
+      - ".github/workflows/mainwave-driver-discovery.yml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Pinned existing BaoStock full dataset run"
+        required: true
+        default: "48123450347"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mainwave-driver-discovery
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download existing pinned full-market data (no redownload)
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.source_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock
+      - name: Verify inputs and install DuckDB
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock/daily_all.csv.gz
+          test -s /tmp/baostock/adjust_factors_all.csv.gz
+          gzip -t /tmp/baostock/daily_all.csv.gz
+          gzip -t /tmp/baostock/adjust_factors_all.csv.gz
+          python -m pip install --disable-pip-version-check --no-cache-dir duckdb==1.4.3
+      - name: Compile and unit test
+        run: |
+          python -m py_compile scripts/research_mainwave_drivers.py scripts/test_research_mainwave_drivers.py
+          python -m unittest -v scripts.test_research_mainwave_drivers
+      - name: Run full-market driver discovery
+        run: |
+          python scripts/research_mainwave_drivers.py \
+            --daily /tmp/baostock/daily_all.csv.gz \
+            --factors /tmp/baostock/adjust_factors_all.csv.gz \
+            --output output/mainwave-driver-discovery.json \
+            --sample-step 10
+      - name: Upload research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAINWAVE-DRIVER-DISCOVERY-${{ github.run_id }}
+          path: output/mainwave-driver-discovery.json
+          retention-days: 90
+          if-no-files-found: error
