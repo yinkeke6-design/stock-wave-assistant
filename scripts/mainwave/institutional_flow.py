@@ -187,6 +187,30 @@ def filter_holdernum_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, An
     }
 
 
+def classify_lhb_reason(explain: Any, explanation: Any = None) -> Dict[str, Any]:
+    """Conservatively classify provider reason text; retain originals and allow multi-labels."""
+    raw = " ".join(str(x).strip() for x in (explain, explanation) if x not in (None, ""))
+    compact = raw.replace(" ", "").replace("，", "、").replace(",", "、")
+    rules = (
+        ("PRICE_INCREASE_DEVIATION", ("涨幅偏离值", "日价格涨幅", "价格涨幅达到")),
+        ("PRICE_DECREASE_DEVIATION", ("跌幅偏离值", "日价格跌幅", "价格跌幅达到")),
+        ("CONTINUOUS_ABNORMAL_FLUCTUATION", ("连续三个交易日", "连续三个交易日内", "连续异常波动", "连续涨跌幅偏离")),
+        ("TURNOVER_RATE_ABNORMAL", ("换手率", "日换手率")),
+        ("AMPLITUDE_ABNORMAL", ("振幅", "日振幅")),
+        ("VOLUME_OR_TRADE_VALUE_ABNORMAL", ("成交量", "成交金额", "成交额")),
+        ("ST_RISK_WARNING_SECURITY", ("风险警示", "退市整理", "ST股票", "*ST")),
+        ("OTHER_DISCLOSURE", ("严重异常波动", "异常波动", "无价格涨跌幅限制")),
+    )
+    matched = [label for label, terms in rules if any(term in compact for term in terms)]
+    if not raw:
+        status = "REASON_TEXT_MISSING"
+    elif matched:
+        status = "CLASSIFIED_FROM_PROVIDER_TEXT"
+    else:
+        status = "UNCLASSIFIED_PROVIDER_TEXT"
+    return {"raw_text": raw or None, "categories": matched or ["UNKNOWN"], "status": status}
+
+
 def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
     """PIT filter for LHB. Without a verified disclosure timestamp, only TRADE_DATE < asof is usable."""
     lhb_pit: List[Dict[str, Any]] = []
@@ -205,10 +229,12 @@ def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
         if td == asof:
             same_day_trade_blocked += 1
             continue
+        reason = classify_lhb_reason(r.get("EXPLAIN"), r.get("EXPLANATION"))
         rec = {
             "trade_date": td.isoformat(),
             "explain": r.get("EXPLAIN"),
             "explanation": r.get("EXPLANATION"),
+            "reason_classification": reason,
             "billboard_buy_amt": safe_float(r.get("BILLBOARD_BUY_AMT")),
             "billboard_sell_amt": safe_float(r.get("BILLBOARD_SELL_AMT")),
             "billboard_net_amt": safe_float(r.get("BILLBOARD_NET_AMT")),
@@ -218,31 +244,37 @@ def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
         lhb_pit.append(rec)
 
     lhb_pit.sort(key=lambda x: x["trade_date"], reverse=True)
-    # This is a 180-calendar-day window, not 180 exchange sessions. The
-    # endpoint may return multiple rows per stock/date; until its row grain
-    # and aggregation semantics are independently verified, do not synthesize
-    # a daily net-flow total from max(), sum(), or another guessed reducer.
-    lookback_180_calendar_days = (asof - timedelta(days=180)).isoformat()
-    recent_180_calendar_days = [
-        x for x in lhb_pit if x["trade_date"] >= lookback_180_calendar_days
-    ]
+    # Calendar-day counts are diagnostic only. Provider rows are NOT verified
+    # unique listing events: multiple seat/detail rows may exist per stock/date.
+    cutoff = (asof - timedelta(days=180)).isoformat()
+    recent = [x for x in lhb_pit if x["trade_date"] >= cutoff]
+    reason_counts: Dict[str, int] = {}
+    for item in recent:
+        for category in item["reason_classification"]["categories"]:
+            reason_counts[category] = reason_counts.get(category, 0) + 1
     return {
         "status": "AVAILABLE" if lhb_pit else "NOT_AVAILABLE",
         "rows_scanned": len(rows),
         "future_trade_date_blocked": future_trade_blocked,
         "same_day_trade_date_blocked": same_day_trade_blocked,
         "missing_date_blocked": missing_date_blocked,
-        "total_events_le_asof": len(lhb_pit),
-        "lookback_window_type": "CALENDAR_DAYS",
+        "raw_provider_record_count_le_asof": len(lhb_pit),
+        "distinct_lhb_trade_dates_le_asof": len({x["trade_date"] for x in lhb_pit}),
+        "lookback_window_type": "CALENDAR_DAYS_DIAGNOSTIC_ONLY",
         "lookback_days": 180,
-        "events_last_180_calendar_days": len(recent_180_calendar_days),
+        "raw_provider_record_count_last_180_calendar_days": len(recent),
+        "distinct_lhb_trade_dates_last_180_calendar_days": len({x["trade_date"] for x in recent}),
+        "reason_category_raw_record_counts_last_180_calendar_days": reason_counts,
+        "reason_classification_semantics": "PROVIDER_TEXT_KEYWORD_CLASSIFICATION_NOT_EXCHANGE_CANONICAL_REASON_CODE",
+        "independent_listing_event_count": None,
         "positive_net_buy_days_last_180_calendar_days": None,
         "daily_net_buy_amount_last_180_calendar_days": None,
         "daily_net_flow_aggregation_status": "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION",
         "latest_trade_date": lhb_pit[0]["trade_date"] if lhb_pit else None,
-        "latest_events": lhb_pit[:5],
+        "latest_records": lhb_pit[:5],
         "zero_forward_columns_verified": True,
         "same_day_quarantined_without_disclosure_timestamp": True,
+        "no_lhb_record_is_not_negative_capital_evidence": True,
     }
 
 
