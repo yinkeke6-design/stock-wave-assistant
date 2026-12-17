@@ -155,15 +155,15 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         ]
         got = summarize_lhb_trading_session_windows(rows, sessions)
         self.assertEqual(got["status"], "AVAILABLE")
-        self.assertEqual(got["events_last_120_trading_sessions"], 3)
-        self.assertEqual(got["events_last_180_trading_sessions"], 3)
+        self.assertEqual(got["raw_record_count_last_120_trading_sessions"], 3)
+        self.assertEqual(got["raw_record_count_last_180_trading_sessions"], 3)
         self.assertEqual(got["window_start_120_trading_sessions"], sessions[-120])
         self.assertTrue(got["same_day_excluded"])
 
     def test_trading_session_window_blocks_insufficient_calendar_history(self):
         sessions = ["2024-01-02", "2024-01-03"]
         got = summarize_lhb_trading_session_windows([], sessions)
-        self.assertIsNone(got["events_last_120_trading_sessions"])
+        self.assertIsNone(got["raw_record_count_last_120_trading_sessions"])
         self.assertEqual(got["window_status_180_trading_sessions"], "INSUFFICIENT_CALENDAR_HISTORY")
 
 
