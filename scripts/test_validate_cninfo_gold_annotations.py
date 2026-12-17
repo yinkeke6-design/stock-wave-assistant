@@ -67,6 +67,21 @@ class TestCNINFOGoldAnnotationValidator(unittest.TestCase):
         errors = validate_rows([annotated(reviewer_2="reviewer-a")])
         self.assertTrue(any("same reviewer" in x for x in errors))
 
+    def test_adjudication_must_be_controlled_and_match_final_label(self):
+        bad_value = validate_rows([annotated(adjudication="APPROVED", notes="reviewed")])
+        mismatch = validate_rows([annotated(adjudication="FORMAL_AWARD_NOTICE", notes="reviewed")])
+        self.assertTrue(any("controlled semantic label" in x for x in bad_value))
+        self.assertTrue(any("must match" in x for x in mismatch))
+
+    def test_adjudication_requires_rationale(self):
+        errors = validate_rows([annotated(notes="")])
+        self.assertTrue(any("written rationale" in x for x in errors))
+
+    def test_duplicate_event_identity_is_blocked(self):
+        event = annotated()
+        errors = validate_rows([event, dict(event)])
+        self.assertTrue(any("duplicate code/announcement_id" in x for x in errors))
+
     def test_missing_second_reviewer_requires_same_reviewer_protocol(self):
         errors = validate_rows([annotated(reviewer_2="", notes="")])
         self.assertTrue(any("reviewer_2 required" in x for x in errors))
