@@ -309,9 +309,17 @@ def main():
     for kind,_ in KEYWORDS:
         subset=[x for x in readable if x["kind"]==kind]
         names=sorted({f for x in subset for f in x.get("fields",{})})
+        semantic_labels={}
+        for x in subset:
+            label=x.get("fields",{}).get("semantic_stage_candidate",{}).get("label","MISSING")
+            semantic_labels[label]=semantic_labels.get(label,0)+1
         field_stats[kind]={"sampled":sum(x["kind"]==kind for x in results),"text_readable":len(subset),
-            "fields":{name:{"found":sum(x.get("fields",{}).get(name,{}).get("status")=="FOUND" for x in subset),
-                "coverage_denominator":len(subset),"coverage":"descriptive_only_not_accuracy"} for name in names}}
+            "fields":{name:{"found":(
+                sum(x.get("fields",{}).get(name,{}).get("status")=="FOUND" for x in subset)
+                if name!="semantic_stage_candidate" else
+                sum(x.get("fields",{}).get(name,{}).get("label") not in (None,"UNCERTAIN","MISSING") for x in subset)),
+                "coverage_denominator":len(subset),"coverage":"descriptive_only_not_accuracy"} for name in names},
+            "semantic_stage_candidate_label_counts":semantic_labels}
     report={
       "status":"BOUNDED_CNINFO_PDF_SAMPLE_EXPLORATORY" if gate_pass else "BLOCKED_CATEGORY_COVERAGE_OR_PAGINATION",
       "sampling":{"windows":WINDOWS,"page_size":PAGE_SIZE,"max_pages_per_query":MAX_PAGES,
