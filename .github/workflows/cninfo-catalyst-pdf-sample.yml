@@ -1,3 +1,4 @@
+# Re-run all baseline source/time/range regression tests on every workflow revision.
 name: CNINFO bounded catalyst PDF sample
 on:
   push:
