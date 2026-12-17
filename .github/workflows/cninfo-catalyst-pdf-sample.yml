@@ -4,7 +4,9 @@ on:
     branches: [research/vcp-stage2-mainwave-v1]
     paths:
       - "scripts/sample_cninfo_catalyst_pdfs.py"
-      - "scripts/test_sample_cninfo_catalyst_pdfs.py"\n      - "scripts/cninfo_pit_sessions.py"\n      - "scripts/test_cninfo_pit_sessions.py"
+      - "scripts/test_sample_cninfo_catalyst_pdfs.py"
+      - "scripts/cninfo_pit_sessions.py"
+      - "scripts/test_cninfo_pit_sessions.py"
       - ".github/workflows/cninfo-catalyst-pdf-sample.yml"
   workflow_dispatch:
 permissions:
