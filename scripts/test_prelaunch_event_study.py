@@ -1,0 +1,33 @@
+import csv, json, tempfile, unittest
+from pathlib import Path
+from datetime import date
+from scripts.mainwave.prelaunch_event_study import first_usable_session, run
+
+class EventTimingTests(unittest.TestCase):
+    def test_unknown_time_defers(self):
+        self.assertEqual(first_usable_session(date(2024,1,2),"",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
+    def test_before_open_same_day(self):
+        self.assertEqual(first_usable_session(date(2024,1,2),"09:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,2))
+    def test_intraday_defers(self):
+        self.assertEqual(first_usable_session(date(2024,1,2),"10:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
+    def test_after_close_defers(self):
+        self.assertEqual(first_usable_session(date(2024,1,2),"15:10:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
+
+    def test_end_to_end_and_no_future_leakage(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            def write(name, rows):
+                with (root/name).open("w",newline="",encoding="utf-8") as f:
+                    w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+            daily=[{"code":"000001","date":f"2024-01-{i:02d}","close":str(10+i/10),"tradestatus":"1","isST":"0"} for i in range(1,29)]
+            write("daily.csv",daily)
+            write("events.csv",[{"code":"000001","event_type":"ORDER","public_date":"2024-01-05","public_time":"","source_url":"https://example.test"}])
+            write("launches.csv",[{"code":"000001","launch_date":"2024-01-10"}])
+            out=root/"out.json"
+            r=run(root/"events.csv",root/"daily.csv",root/"launches.csv",out)
+            self.assertEqual(r["input_counts"]["aligned_events"],1)
+            self.assertEqual(r["event_rows"][0]["usable_date"],"2024-01-06")
+            self.assertEqual(r["event_rows"][0]["next_launch_date"],"2024-01-10")
+            self.assertEqual(json.loads(out.read_text())["status"],"PIT_EVENT_TIMING_ASSOCIATION_ONLY_NOT_CAUSAL")
+
+if __name__=="__main__": unittest.main()
