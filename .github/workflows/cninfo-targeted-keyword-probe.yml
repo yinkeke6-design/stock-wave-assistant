@@ -1,0 +1,34 @@
+name: CNINFO targeted catalyst keyword probe
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/probe_cninfo_catalyst_keywords.py"
+      - ".github/workflows/cninfo-targeted-keyword-probe.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Probe catalyst keywords across historical windows
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/probe_cninfo_catalyst_keywords.py
+          python scripts/probe_cninfo_catalyst_keywords.py
+      - name: Upload keyword probe report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CNINFO-TARGETED-KEYWORD-PROBE-${{ github.run_id }}
+          path: output/CNINFO-TARGETED-KEYWORD-PROBE.json
+          if-no-files-found: warn
+          retention-days: 90
