@@ -253,7 +253,7 @@ def filter_lhb_pit(rows: List[Dict[str, Any]], asof: date) -> Dict[str, Any]:
         for category in item["reason_classification"]["categories"]:
             reason_counts[category] = reason_counts.get(category, 0) + 1
     return {
-        "status": "AVAILABLE" if lhb_pit else "NOT_AVAILABLE",
+        "status": "AVAILABLE" if lhb_pit else "NO_RECORDS_IN_RETURNED_DATA",
         "rows_scanned": len(rows),
         "future_trade_date_blocked": future_trade_blocked,
         "same_day_trade_date_blocked": same_day_trade_blocked,
@@ -381,6 +381,14 @@ def query_institutional_and_capital_flow(
     }
     if not lhb_pagination_complete:
         lhb_summary["status"] = "PARTIAL" if rows_lhb else "NOT_AVAILABLE"
+        lhb_summary["data_availability"] = "INCOMPLETE_SOURCE_PAGINATION"
+    elif not rows_lhb:
+        # A complete successful query with zero returned rows is not the same
+        # as a failed/unavailable provider request, and is not negative flow.
+        lhb_summary["status"] = "NO_RECORDS_OBSERVED"
+        lhb_summary["data_availability"] = "COMPLETE_QUERY_ZERO_RECORDS"
+    else:
+        lhb_summary["data_availability"] = "COMPLETE_QUERY_WITH_RECORDS"
     lhb_summary.update({
         "pages_fetched": lhb_pages_fetched,
         "pagination_complete_for_180_calendar_day_window": lhb_pagination_complete,
