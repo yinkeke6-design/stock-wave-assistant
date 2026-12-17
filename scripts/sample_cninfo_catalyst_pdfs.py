@@ -307,15 +307,15 @@ def extract_fields(pages, kind):
         matches=[]
         for page_no,page in enumerate(pages,1):
             # PDF extractors often insert line breaks inside tables and labels.
-            normalized = re.sub(r"\\s+", " ", page).strip()
+            normalized = re.sub(r"\s+", " ", page).strip()
             if kind == "EARNINGS_FORECAST" and name == "forecast_reason":
                 header = r"(?:业绩变动原因说明|业绩变动原因|业绩预告原因|业绩变化的主要原因|本期业绩变化的主要原因|业绩预亏的主要原因|业绩预告更正的主要原因)"
                 for hit in re.finditer(header, normalized, re.I):
                     tail = normalized[hit.start():min(len(normalized), hit.start()+280)]
-                    stop = re.search(r"(?:四、其他说明|五、|四、|（四）|\\(四\\)|四\\.)", tail[hit.end()-hit.start():])
+                    stop = re.search(r"(?:四、其他说明|五、|四、|（四）|\(四\)|四\.)", tail[hit.end()-hit.start():])
                     if stop:
                         tail = tail[:hit.end()-hit.start()+stop.start()]
-                    snippet = re.sub(r"\\s+", " ", tail).strip()
+                    snippet = re.sub(r"\s+", " ", tail).strip()
                     if snippet:
                         matches.append({"page":page_no,"evidence":snippet})
                     if len(matches)>=2: break
@@ -324,7 +324,7 @@ def extract_fields(pages, kind):
                     matches.append({"page":page_no,"evidence":snippet})
         fields[name]={"status":"FOUND" if matches else "NOT_FOUND_IN_EXTRACTED_TEXT",
                       "confidence":"LOW_RULE_BASED","evidence":matches[:4]}
-    fields["semantic_stage_candidate"] = semantic_stage_candidate("\\n".join(pages), kind)
+    fields["semantic_stage_candidate"] = semantic_stage_candidate("\n".join(pages), kind)
     return fields
 
 def main():
