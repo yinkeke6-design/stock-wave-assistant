@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""Targeted CNINFO title/content search probe for pre-launch catalyst classes.
-
-This is a low-volume metadata-only discovery experiment. It samples short,
-historical windows and a small set of catalyst keywords; it does not download
-PDFs and does not establish causal effects.
-"""
+"""Bounded paginated CNINFO metadata probe; not a causal or profitability test."""
 from __future__ import annotations
-import json, time, re, html
+import json, time, re, html, math
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -15,6 +10,8 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
 ENDPOINT = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
+PAGE_SIZE = 100
+MAX_PAGES = 10
 WINDOWS = [
     ("2012-07-01","2012-07-07"), ("2014-09-22","2014-09-24"),
     ("2016-06-01","2016-06-07"), ("2018-10-08","2018-10-14"),
@@ -28,13 +25,19 @@ KEYWORDS=[
     ("MASS_PRODUCTION","量产"),
 ]
 
-def payload(column,plate,start,end,keyword):
+def payload(column,plate,start,end,keyword,page_num=1):
     return {
-        "pageNum":"1","pageSize":"20","column":column,"tabName":"fulltext",
+        "pageNum":str(page_num),"pageSize":str(PAGE_SIZE),"column":column,"tabName":"fulltext",
         "plate":plate,"stock":"","searchkey":keyword,"secid":"","category":"",
         "trade":"","seDate":f"{start}~{end}","sortName":"","sortType":"",
         "isHLtitle":"true",
     }
+
+def pagination_plan(data, max_pages=MAX_PAGES):
+    total = int(data.get("totalAnnouncement") or data.get("totalRecordNum") or data.get("total") or 0)
+    pages = int(data.get("totalpages") or data.get("totalPages") or math.ceil(total / PAGE_SIZE) if total else 1)
+    pages = max(1, pages)
+    return total, min(pages, max_pages), pages <= max_pages
 
 def clean_title(value):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"</?em>", "", value or ""))).strip()
@@ -57,64 +60,92 @@ def norm(x, kind):
         dt=None
     path=x.get("adjunctUrl") or ""
     m=re.search(r"finalpage/(\d{4}-\d{2}-\d{2})/",path)
-    raw_title=x.get("announcementTitle") or x.get("title") or ""
-    title=clean_title(raw_title)
+    title=clean_title(x.get("announcementTitle") or x.get("title") or "")
     return {
-        "code":x.get("secCode"),"name":x.get("secName"),
-        "title":title,"title_keyword_match":title_matches(kind,title),
+        "code":x.get("secCode"),"name":x.get("secName"),"title":title,
+        "title_keyword_match":title_matches(kind,title),
         "published_shanghai":dt.isoformat() if dt else None,
         "time_quality":"MISSING" if dt is None else ("DATE_ONLY" if dt.strftime("%H:%M:%S")=="00:00:00" else "CLOCK_TIME_UNVERIFIED"),
         "pdf_path_date":m.group(1) if m else None,
         "announcement_id":x.get("announcementId"),"pdf_path":x.get("adjunctUrl"),
     }
 
+def fetch_page(column,plate,start,end,keyword,page_num):
+    req=Request(ENDPOINT,data=urlencode(payload(column,plate,start,end,keyword,page_num)).encode(),
+      headers={"User-Agent":"Mozilla/5.0 (compatible; MainWaveResearch/1.0)",
+      "Accept":"application/json, text/plain, */*",
+      "Content-Type":"application/x-www-form-urlencoded; charset=UTF-8",
+      "Referer":"https://www.cninfo.com.cn/","Origin":"https://www.cninfo.com.cn"})
+    with urlopen(req,timeout=25) as r:
+        return r.status,json.loads(r.read().decode("utf-8"))
+
 def main():
-    out={"status":"TARGETED_KEYWORD_METADATA_PROBE_ONLY","endpoint":ENDPOINT,
+    out={"status":"BOUNDED_PAGINATED_CNINFO_METADATA_PROBE_ONLY","endpoint":ENDPOINT,
+         "page_size":PAGE_SIZE,"max_pages_per_query":MAX_PAGES,
          "keywords":[{"type":k,"query":q} for k,q in KEYWORDS],"results":[]}
     for start,end in WINDOWS:
         for column,plate in PROFILES:
             for kind,keyword in KEYWORDS:
                 item={"start":start,"end":end,"market":column,"keyword_type":kind,"keyword":keyword}
+                records=[]
                 try:
-                    req=Request(ENDPOINT,data=urlencode(payload(column,plate,start,end,keyword)).encode(),
-                      headers={"User-Agent":"Mozilla/5.0 (compatible; MainWaveResearch/1.0)",
-                      "Accept":"application/json, text/plain, */*",
-                      "Content-Type":"application/x-www-form-urlencoded; charset=UTF-8",
-                      "Referer":"https://www.cninfo.com.cn/","Origin":"https://www.cninfo.com.cn"})
-                    with urlopen(req,timeout=25) as r:
-                        data=json.loads(r.read().decode("utf-8"))
-                        rec=data.get("announcements") or []
-                        total=data.get("totalAnnouncement") or data.get("totalRecordNum") or data.get("total") or 0
-                        item.update({"http_status":r.status,"total_hits":int(total),
-                          "page1_count":len(rec),"sample":[norm(x,kind) for x in rec[:20]],
-                          "response_keys":sorted(data.keys())})
+                    status,data=fetch_page(column,plate,start,end,keyword,1)
+                    total,planned_pages,uncapped=pagination_plan(data)
+                    rec=data.get("announcements") or []
+                    records.extend(norm(x,kind) for x in rec)
+                    pages_fetched=1
+                    for page in range(2,planned_pages+1):
+                        time.sleep(0.25)
+                        page_status,page_data=fetch_page(column,plate,start,end,keyword,page)
+                        if page_status != 200:
+                            raise RuntimeError(f"page {page} HTTP {page_status}")
+                        records.extend(norm(x,kind) for x in (page_data.get("announcements") or []))
+                        pages_fetched += 1
+                    item.update({"http_status":status,"total_hits":total,
+                      "planned_pages":planned_pages,"reported_pages":planned_pages if uncapped else None,
+                      "pages_fetched":pages_fetched,"records_fetched":len(records),
+                      "pagination_complete":bool(uncapped and pages_fetched>=planned_pages),
+                      "sample":records,"response_keys":sorted(data.keys())})
                 except HTTPError as e:
                     item.update({"http_status":e.code,"error":e.read(300).decode("utf-8","replace")})
-                except (URLError,TimeoutError,ValueError,TypeError) as e:
+                except (URLError,TimeoutError,ValueError,TypeError,RuntimeError) as e:
                     item["error"]=f"{type(e).__name__}: {e}"
                 out["results"].append(item)
-                print(f"{start} {column} {kind}: {item.get('total_hits')} hits {item.get('error','')}",flush=True)
+                print(f"{start} {column} {kind}: {item.get('records_fetched',0)}/{item.get('total_hits',0)} records; pages={item.get('pages_fetched',0)} {item.get('error','')}",flush=True)
                 time.sleep(0.5)
     ok=[x for x in out["results"] if x.get("http_status")==200 and "error" not in x]
     sampled=[r for x in ok for r in x.get("sample",[])]
-    title_verified=[r for r in sampled if r.get("title_keyword_match")]
+    matched=[r for r in sampled if r.get("title_keyword_match")]
+    by_id={}
+    missing_id=0
+    for r in matched:
+        aid=r.get("announcement_id")
+        if aid is None or str(aid).strip()=="":
+            missing_id+=1
+            key=("fallback",r.get("code"),r.get("pdf_path"),r.get("title"))
+        else:
+            key=("id",str(aid))
+        by_id.setdefault(key,r)
     per_type={}
     for kind,_ in KEYWORDS:
         group=[r for x in ok if x["keyword_type"]==kind for r in x.get("sample",[])]
-        matched=[r for r in group if r.get("title_keyword_match")]
-        per_type[kind]={"sampled":len(group),"title_keyword_match":len(matched),
-          "unique_title_records":len({(r.get("code"),r.get("title"),r.get("published_shanghai")) for r in matched})}
+        per_type[kind]={"records_fetched":len(group),
+          "title_keyword_match":sum(bool(r.get("title_keyword_match")) for r in group),
+          "unique_announcement_ids":len({str(r.get("announcement_id")) for r in group if r.get("announcement_id")})}
     out["summary"]={
       "queries":len(out["results"]),"http_200":len(ok),
       "nonempty":sum(x.get("total_hits",0)>0 for x in ok),
       "sum_keyword_hits_not_deduplicated":sum(x.get("total_hits",0) for x in ok),
-      "records_sampled":len(sampled),
-      "title_keyword_matches":len(title_verified),
-      "title_keyword_nonmatches":len(sampled)-len(title_verified),
-      "unique_title_records_after_cross_keyword_dedup":len({(r.get("code"),r.get("title"),r.get("published_shanghai")) for r in title_verified}),
-      "unique_codes_in_samples":len({r.get("code") for r in sampled if r.get("code")}),
+      "records_fetched_across_pages":len(sampled),
+      "title_keyword_matches":len(matched),
+      "title_keyword_nonmatches":len(sampled)-len(matched),
+      "unique_matched_announcement_ids_after_cross_keyword_dedup":len(by_id),
+      "matched_records_missing_announcement_id":missing_id,
+      "pagination_complete_queries":sum(bool(x.get("pagination_complete")) for x in ok),
+      "pagination_capped_queries":sum(x.get("reported_pages") is None for x in ok),
+      "time_quality_counts":{q:sum(r.get("time_quality")==q for r in matched) for q in ("DATE_ONLY","CLOCK_TIME_UNVERIFIED","MISSING")},
       "per_type":per_type,
-      "warning":"Search hit totals are not deduplicated and include unexamined later pages. Title matching is a conservative keyword filter, not proof that an event is material or beneficial."
+      "warning":"This is a bounded metadata/title probe, not a complete historical census. Queries capped at MAX_PAGES are explicitly incomplete. Title hits do not prove materiality, benefit, causality, or profitability."
     }
     Path("output").mkdir(exist_ok=True)
     Path("output/CNINFO-TARGETED-KEYWORD-PROBE.json").write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
