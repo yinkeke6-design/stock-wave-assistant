@@ -55,3 +55,5 @@ class TestCNINFOPITSessionMapping(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Research-branch CI trigger: PIT session mapping tests are part of the CNINFO audit gate.
