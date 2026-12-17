@@ -412,10 +412,14 @@ def query_institutional_and_capital_flow(
         core_pit_evidence_available
         or lhb_summary["status"] in ("AVAILABLE", "PARTIAL", "NO_RECORDS_OBSERVED")
     )
+    optional_feed_status = {
+        "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
+        "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
+        "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)",
+    }
     coverage_gaps = [
-        "all_fund_holdings_complete",
-        "northbound_daily_flow",
-        "intraday_tick_institutional_flow",
+        name for name, detail in optional_feed_status.items()
+        if detail.startswith("NOT_AVAILABLE")
     ]
     return {
         "status": "AVAILABLE" if core_pit_evidence_available else ("PARTIAL" if has_any_capital_source else "NOT_AVAILABLE"),
@@ -454,9 +458,5 @@ def query_institutional_and_capital_flow(
             "lhb_180_calendar_day_pagination_complete": lhb_summary.get("pagination_complete_for_180_calendar_day_window", False),
             "zero_forward_columns_verified": True,
         },
-        "unavailable_subsources": {
-            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
-            "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
-            "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)",
-        },
+        "unavailable_subsources": optional_feed_status,
     }
