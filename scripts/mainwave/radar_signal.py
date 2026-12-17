@@ -86,7 +86,7 @@ def generate_main_wave_signal(
         and (lhb_pit.get("trading_calendar_audit") or {}).get("coverage_complete") is True
     ):
         lhb_session_evidence["status"] = "AVAILABLE"
-        for session_count in (120, 180):
+        for session_count in (20, 60, 120, 180):
             raw_count = session_windows.get(f"raw_record_count_last_{session_count}_trading_sessions")
             window_status = session_windows.get(f"window_status_{session_count}_trading_sessions")
             lhb_session_evidence["windows"][str(session_count)] = {
