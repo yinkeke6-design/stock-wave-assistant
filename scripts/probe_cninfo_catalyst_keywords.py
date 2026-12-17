@@ -43,7 +43,7 @@ def norm(x):
     except (ValueError,TypeError,OverflowError):
         dt=None
     path=x.get("adjunctUrl") or ""
-    m=re.search(r"finalpage/(\\d{4}-\\d{2}-\\d{2})/",path)
+    m=re.search(r"finalpage/(\d{4}-\d{2}-\d{2})/",path)
     return {
         "code":x.get("secCode"),"name":x.get("secName"),
         "title":x.get("announcementTitle") or x.get("title"),
