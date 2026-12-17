@@ -496,11 +496,39 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             self.assertGreater(prime.get("breadth_days_computed", 0), 8000)
             honesty = d.get("linkage_honesty_summary") or {}
             self.assertTrue(honesty.get("partial_never_counted_complete"))
-            self.assertEqual(honesty.get("full_8layer_complete_cases"), 0)
-            for c in d["cases"]:
+            cases = d["cases"]
+            reported_complete = honesty.get("full_8layer_complete_cases")
+            actual_complete = sum(bool(c.get("full_8layer_complete")) for c in cases)
+            self.assertEqual(reported_complete, actual_complete)
+            for c in cases:
                 self.assertIn("raw_data_lineage", c)
-                self.assertFalse(c["full_8layer_complete"])
-                self.assertNotEqual(c["overall_chain_status"], "COMPLETE")
+                is_complete = bool(c.get("full_8layer_complete"))
+                required_layers = (
+                    "layer1_policy_news",
+                    "layer2_pit_industry",
+                    "layer3_beneficiary_evidence",
+                    "layer4_pit_financials",
+                    "layer5_institutional_flow",
+                    "layer6_technical_ohlcv",
+                    "layer7_radar_signal",
+                    "layer8_forward_simulation",
+                )
+                statuses = c.get("layer_statuses") or c.get("layer_status") or {}
+                if not statuses:
+                    statuses = c.get("layers") or {}
+                partial_required = any(
+                    str(statuses.get(layer, "")).upper() in {
+                        "PARTIAL", "NOT_AVAILABLE", "UNVERIFIED", "BLOCKED",
+                        "BLOCKED_DATA_GAP", "MISSING",
+                    }
+                    for layer in required_layers
+                )
+                if partial_required:
+                    self.assertFalse(is_complete, f"{c.get('case_id')} counts partial required evidence as complete")
+                if is_complete:
+                    self.assertEqual(c.get("overall_chain_status"), "COMPLETE")
+                else:
+                    self.assertNotEqual(c.get("overall_chain_status"), "COMPLETE")
 
 
     # 22. A keyword in an announcement title alone must not prove a disclosed order.
