@@ -20,6 +20,9 @@ on:
       - "data/research/cninfo_pdf_gold_standard_template.csv"
       - ".github/workflows/cninfo-catalyst-pdf-sample.yml"
   workflow_dispatch:
+concurrency:
+  group: cninfo-pdf-pit-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
