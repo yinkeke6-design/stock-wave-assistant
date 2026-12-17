@@ -48,6 +48,12 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertEqual(formal["label"], "FORMAL_AWARD_NOTICE")
         self.assertEqual(formal["confidence"], "LOW_RULE_BASED_NOT_GOLD")
 
+    def test_award_notice_mention_without_receipt_is_not_formal_award(self):
+        text = ("该项目目前处于预中标公示阶段，公司能否获得此次招标的"
+                "《中标通知书》尚存在不确定性。")
+        result = semantic_stage_candidate(text, "BID_WIN")
+        self.assertEqual(result["label"], "PREQUALIFIED_CANDIDATE")
+
     def test_order_contract_distinguishes_framework_from_signed_contract(self):
         framework = semantic_stage_candidate("本次为框架招标，具体金额以实际签署合同为准。", "ORDER_CONTRACT")
         signed = semantic_stage_candidate("公司与客户签署了重大合同，合同金额为人民币1亿元。", "ORDER_CONTRACT")
