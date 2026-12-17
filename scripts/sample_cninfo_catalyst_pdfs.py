@@ -225,7 +225,7 @@ def semantic_stage_candidate(text, kind):
         for match in re.finditer(pattern, text, re.I):
             left=text[max(0,match.start()-18):match.start()]
             right=text[match.end():min(len(text),match.end()+18)]
-            if negative.search(left) or re.search(r"^(?:.{0,8})(?:尚未|未能|未曾|并未|没有|尚无)",right):
+            if negative.search(left) or negative.search(match.group(0)) or re.search(r"^(?:.{0,8})(?:尚未|未能|未曾|并未|没有|尚无)",right):
                 continue
             return match
         return None
