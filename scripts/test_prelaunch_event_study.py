@@ -12,6 +12,18 @@ class EventTimingTests(unittest.TestCase):
     def test_unverified_preopen_clock_defers(self):
         self.assertEqual(first_usable_session(date(2024,1,2),"09:00:00",[date(2024,1,2),date(2024,1,3)],"CLOCK_TIME_UNVERIFIED"),date(2024,1,3))
 
+    def test_verified_time_at_market_open_defers(self):
+        sessions=[date(2024,1,2),date(2024,1,3)]
+        self.assertEqual(first_usable_session(date(2024,1,2),"09:30:00",sessions,"CLOCK_TIME_VERIFIED"),date(2024,1,3))
+
+    def test_verified_time_after_market_open_defers(self):
+        sessions=[date(2024,1,2),date(2024,1,3)]
+        self.assertEqual(first_usable_session(date(2024,1,2),"09:31:00",sessions,"CLOCK_TIME_VERIFIED"),date(2024,1,3))
+
+    def test_verified_time_before_open_is_case_normalized(self):
+        sessions=[date(2024,1,2),date(2024,1,3)]
+        self.assertEqual(first_usable_session(date(2024,1,2),"09:29:59",sessions,"clock_time_verified"),date(2024,1,2))
+
     def test_missing_time_quality_fails_closed(self):
         self.assertEqual(first_usable_session(date(2024,1,2),"08:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
     def test_midnight_timestamp_is_date_only_and_defers(self):
