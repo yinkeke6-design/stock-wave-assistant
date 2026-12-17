@@ -1,0 +1,63 @@
+name: Main-wave 100-stock overnight discovery
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/run_mainwave_100_sample.py"
+      - ".github/workflows/mainwave-100-stock-overnight.yml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Existing pinned BaoStock full dataset run (no market-data redownload)"
+        required: true
+        default: "48123450347"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mainwave-100-stock-overnight
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Reuse pinned existing full-market data (no redownload)
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: ${{ inputs.source_run_id || '48123450347' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock
+      - name: Verify immutable inputs
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock/daily_all.csv.gz
+          test -s /tmp/baostock/adjust_factors_all.csv.gz
+          gzip -t /tmp/baostock/daily_all.csv.gz
+          gzip -t /tmp/baostock/adjust_factors_all.csv.gz
+          sha256sum /tmp/baostock/daily_all.csv.gz /tmp/baostock/adjust_factors_all.csv.gz
+      - name: Install pinned DuckDB
+        run: python -m pip install --disable-pip-version-check --no-cache-dir duckdb==1.4.3
+      - name: Compile and execute 100-stock discovery
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/run_mainwave_100_sample.py scripts/discover_main_wave_events.py
+          python scripts/run_mainwave_100_sample.py \
+            --daily /tmp/baostock/daily_all.csv.gz \
+            --factors /tmp/baostock/adjust_factors_all.csv.gz \
+            --output output/mainwave-100-stock-discovery.json \
+            --sample-size 100
+      - name: Upload reproducible research artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAINWAVE-100-STOCK-DISCOVERY-${{ github.run_id }}
+          path: output/mainwave-100-stock-discovery.json
+          retention-days: 90
+          if-no-files-found: error
