@@ -31,6 +31,7 @@ def annotated(**overrides):
         reviewer_1="reviewer-a",
         reviewer_2="reviewer-b",
         adjudication="PREQUALIFIED_CANDIDATE",
+        notes="公告正文确认处于候选人阶段，尚未构成正式中标。",
     )
     value.update(overrides)
     return value
@@ -78,7 +79,7 @@ class TestCNINFOGoldAnnotationValidator(unittest.TestCase):
         self.assertTrue(any("written rationale" in x for x in errors))
 
     def test_duplicate_event_identity_is_blocked(self):
-        event = annotated()
+        event = annotated(code="600728", announcement_id="1202358885")
         errors = validate_rows([event, dict(event)])
         self.assertTrue(any("duplicate code/announcement_id" in x for x in errors))
 
