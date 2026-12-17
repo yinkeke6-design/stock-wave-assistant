@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Build a conservative CNINFO event queue with PIT-eligible exchange sessions.
+"""Build a conservative CNINFO event queue from complete, provenance-bearing calendars.
 
-Requires a caller-supplied, provenance-bearing SSE/SZSE trading calendar.
-No weekend/holiday inference and no same-day eligibility are permitted.
+Calendar CSV schema: exchange,calendar_date,is_trading_day,source,source_url.
+Every calendar date in each exchange's declared [min,max] range must be present;
+missing dates and duplicate dates fail closed. Only rows flagged 1 are sessions.
 """
 from __future__ import annotations
 
 import argparse
 import csv
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from scripts.cninfo_pit_sessions import first_eligible_session
@@ -26,24 +27,50 @@ def exchange_for_code(code: str) -> str:
 
 
 def load_calendar(path: str | Path) -> dict[str, list[str]]:
-    calendars: dict[str, list[str]] = {"SSE": [], "SZSE": []}
+    records: dict[str, dict[str, int]] = {"SSE": {}, "SZSE": {}}
+    sources: dict[str, set[tuple[str, str]]] = {"SSE": set(), "SZSE": set()}
     with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        required = {"exchange", "session_date", "source", "source_url"}
+        required = {"exchange", "calendar_date", "is_trading_day", "source", "source_url"}
         if not required.issubset(reader.fieldnames or []):
             raise ValueError(f"calendar CSV must contain columns: {sorted(required)}")
         for row in reader:
             exchange = (row.get("exchange") or "").strip().upper()
-            if exchange not in calendars:
+            if exchange not in records:
                 raise ValueError(f"unsupported exchange in calendar: {exchange!r}")
-            session = date.fromisoformat((row.get("session_date") or "").strip()).isoformat()
-            if not (row.get("source") or "").strip() or not (row.get("source_url") or "").strip():
+            day = date.fromisoformat((row.get("calendar_date") or "").strip()).isoformat()
+            flag_text = (row.get("is_trading_day") or "").strip()
+            if flag_text not in {"0", "1"}:
+                raise ValueError(f"is_trading_day must be 0 or 1: {flag_text!r}")
+            if day in records[exchange]:
+                raise ValueError(f"duplicate calendar date for {exchange}: {day}")
+            source = (row.get("source") or "").strip()
+            source_url = (row.get("source_url") or "").strip()
+            if not source or not source_url:
                 raise ValueError("every calendar row must retain source and source_url provenance")
-            calendars[exchange].append(session)
-    for exchange in calendars:
-        calendars[exchange] = sorted(set(calendars[exchange]))
+            records[exchange][day] = int(flag_text)
+            sources[exchange].add((source, source_url))
+
+    calendars: dict[str, list[str]] = {}
+    for exchange, by_date in records.items():
+        if not by_date:
+            raise ValueError(f"calendar has no rows for {exchange}")
+        ordered = sorted(by_date)
+        start, end = date.fromisoformat(ordered[0]), date.fromisoformat(ordered[-1])
+        expected = (end - start).days + 1
+        if len(by_date) != expected:
+            missing = []
+            cursor = start
+            while cursor <= end:
+                if cursor.isoformat() not in by_date:
+                    missing.append(cursor.isoformat())
+                cursor += timedelta(days=1)
+            raise ValueError(f"incomplete {exchange} calendar: {len(by_date)}/{expected} dates; missing={missing[:8]}")
+        if len(sources[exchange]) != 1:
+            raise ValueError(f"mixed provenance within {exchange} calendar; split sources before use")
+        calendars[exchange] = [day for day in ordered if by_date[day] == 1]
         if not calendars[exchange]:
-            raise ValueError(f"calendar has no sessions for {exchange}")
+            raise ValueError(f"calendar has no trading sessions for {exchange}")
     return calendars
 
 
@@ -69,7 +96,7 @@ def build_queue(annotation_csv: str | Path, calendar_csv: str | Path, output_csv
             eligible = first_eligible_session(published, quality, calendars[exchange])
             item.update(exchange=exchange, earliest_eligible_session=eligible,
                         pit_mapping_status="MAPPED_CONSERVATIVE_NEXT_SESSION",
-                        pit_mapping_note="DATE_ONLY/CLOCK_TIME_UNVERIFIED; official supplied calendar; same-day disabled")
+                        pit_mapping_note="DATE_ONLY/CLOCK_TIME_UNVERIFIED; complete supplied calendar; same-day disabled")
             mapped += 1
         except (ValueError, TypeError) as exc:
             item.update(exchange="", earliest_eligible_session="", pit_mapping_status="BLOCKED",
@@ -84,7 +111,7 @@ def build_queue(annotation_csv: str | Path, calendar_csv: str | Path, output_csv
         writer.writerows(output_rows)
     summary = {"status": "PIT_QUEUE_MAPPED_WITH_EXPLICIT_BLOCKS" if blocked else "PIT_QUEUE_MAPPED",
                "rows": len(rows), "mapped": mapped, "blocked": blocked,
-               "same_day_eligibility": False, "calendar_rows": {k: len(v) for k, v in calendars.items()},
+               "same_day_eligibility": False, "calendar_sessions": {k: len(v) for k, v in calendars.items()},
                "output": str(target)}
     print(summary)
     return summary
