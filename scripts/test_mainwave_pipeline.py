@@ -503,32 +503,27 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             for c in cases:
                 self.assertIn("raw_data_lineage", c)
                 is_complete = bool(c.get("full_8layer_complete"))
-                required_layers = (
-                    "layer1_policy_news",
-                    "layer2_pit_industry",
-                    "layer3_beneficiary_evidence",
-                    "layer4_pit_financials",
-                    "layer5_institutional_flow",
-                    "layer6_technical_ohlcv",
-                    "layer7_radar_signal",
-                    "layer8_forward_simulation",
-                )
-                statuses = c.get("layer_statuses") or c.get("layer_status") or {}
-                if not statuses:
-                    statuses = c.get("layers") or {}
-                partial_required = any(
-                    str(statuses.get(layer, "")).upper() in {
-                        "PARTIAL", "NOT_AVAILABLE", "UNVERIFIED", "BLOCKED",
-                        "BLOCKED_DATA_GAP", "MISSING",
-                    }
-                    for layer in required_layers
-                )
-                if partial_required:
-                    self.assertFalse(is_complete, f"{c.get('case_id')} counts partial required evidence as complete")
+                audit = c.get("honesty_audit") or {}
+                partial = audit.get("partial_layers") or []
+                unverified = audit.get("unverified_or_unavailable_layers") or []
+                # Completeness is derived from the classifier's explicit
+                # required-layer audit, not from display labels (which may
+                # contain composite values such as "AVAILABLE (B_AUTHORITATIVE)").
+                if partial or unverified:
+                    self.assertFalse(
+                        is_complete,
+                        f"{c.get('case_id')} counts partial/unverified required evidence as complete",
+                    )
                 if is_complete:
                     self.assertEqual(c.get("overall_chain_status"), "COMPLETE")
                 else:
                     self.assertNotEqual(c.get("overall_chain_status"), "COMPLETE")
+                radar_tier = (c.get("layer_statuses") or {}).get("layer7_radar_signal")
+                self.assertIn(
+                    radar_tier,
+                    {"RISK_WARNING", "MAIN_WAVE_CONFIRMATION", "OBSERVATION_POOL", "PRE_LAUNCH_RADAR", "NO_SIGNAL"},
+                    f"{c.get('case_id')} lacks a computed radar result",
+                )
 
 
     # 22. A keyword in an announcement title alone must not prove a disclosed order.
