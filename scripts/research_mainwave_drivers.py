@@ -109,7 +109,7 @@ def run(daily, factors, output, sample_step=10):
         (max(h) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 119 PRECEDING AND CURRENT ROW)
           -min(l) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 119 PRECEDING AND CURRENT ROW))/NULLIF(c,0)*100 range120_pct,
         stddev_samp(pct_adj) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) vol20,
-        stddev_samp(pct) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) vol60,
+        stddev_samp(pct_adj) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) vol60,
         avg(amount) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) amt5,
         avg(amount) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) amt20,
         max(h) OVER(PARTITION BY code ORDER BY rn ROWS BETWEEN 119 PRECEDING AND CURRENT ROW) hi120,
@@ -166,7 +166,7 @@ def run(daily, factors, output, sample_step=10):
         "matching":"For each feature decile, date/liquidity-stratified lift is the mean difference from the same signal-date and same-day amount-decile stratum hit rate. This is stratification, not a one-to-one matched control sample. Amount is only a liquidity proxy, not market capitalization.",
         "market_context":"Equal-weight daily mean return calculated from adjusted closes and share of eligible stocks above own 60-bar average; market breadth and 20-bar market return are predictors available at signal close.",
         "PIT":"Features use signal date and earlier bars only. Future bars are used only for outcome labels. Adjusted OHLC uses existing ASOF factor rule.",
-        "limitations":"Observational association, not causality; overlapping forward windows mean observations are not independent. Date/liquidity strata are not one-to-one matched controls. BaoStock universe/survivorship and corporate-action limitations remain. No industry, announcement-time policy, financial PIT or actual institutional ownership is joined in this first batch. A future maximum is not executable return."
+        "limitations":"Observational association, not causality; overlapping forward windows mean observations are not independent. Date/liquidity strata are not one-to-one matched controls. BaoStock universe/survivorship and corporate-action limitations remain. Market-state feature lift is mechanically near zero under same-date controls and must be read from a separate date-level regime analysis, not as evidence of no market effect. No industry, announcement-time policy, financial PIT or actual institutional ownership is joined in this first batch. A future maximum is not executable return."
       },
       "overall":{},
       "feature_results":{}
