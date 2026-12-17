@@ -1,6 +1,6 @@
 import csv, json, tempfile, unittest
 from pathlib import Path
-from datetime import date
+from datetime import date, timedelta
 from scripts.mainwave.prelaunch_event_study import first_usable_session, calculate_pre_event_features, run
 
 class EventTimingTests(unittest.TestCase):
@@ -8,7 +8,7 @@ class EventTimingTests(unittest.TestCase):
         bars=[]
         for i in range(261):
             close=10.0+i*0.02
-            bars.append({"_date":date(2023,1,1)+__import__("datetime").timedelta(days=i),"_close":close,"_high":close*1.02,"amount":100+i,"turn":1.5})
+            bars.append({"_date":date(2023,1,1)+timedelta(days=i),"_close":close,"_high":close*1.02,"amount":100+i,"turn":1.5})
         features, quality=calculate_pre_event_features(bars,260)
         self.assertEqual(features["pre_feature_asof_date"],bars[259]["_date"].isoformat())
         self.assertEqual(quality["pre_vol20_pct"],"AVAILABLE")
