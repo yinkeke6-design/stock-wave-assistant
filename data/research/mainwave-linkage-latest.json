@@ -1,8 +1,8 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-17T16:55:08.374731+00:00",
-  "ci_run_id": "50103432309",
-  "commit": "7a6c84e9f1c859c4df8a09397db93b039d4e9392",
+  "generated_at_utc": "2026-12-17T17:15:40.754871+00:00",
+  "ci_run_id": "50107796136",
+  "commit": "a157384fbea01216d9ef2d32c561ecb43668b8eb",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
@@ -59,7 +59,7 @@
     "research_status": "PILOT_CASES_ONLY_NOT_FULL_MARKET",
     "case_count": 10,
     "event_input_count": 70,
-    "alignment_rule": null,
+    "alignment_rule": "date-only public disclosure is conservatively aligned to the next trading session because intraday/publication time is unavailable; non-trading dates also align forward; gap 0 means launch on the first eligible session after disclosure and counts as preceded",
     "multiple_testing_method": "Holm-Bonferroni across all event-type tests plus ALL_EVENT_TYPES; interpret adjusted p-values as exploratory because the pilot cases are selected and events within issuers may be dependent.",
     "number_of_hypotheses": 5,
     "summary_by_event_type": {
@@ -76,7 +76,7 @@
         "pct_disclosure_before_launch": 51.35,
         "n_with_prior_launch": 17,
         "median_days_since_prior_launch": -27,
-        "median_pre_event_move_share": 0.3143,
+        "median_pre_event_move_share": 0.2723,
         "pre_event_share_observations": 32
       },
       "ISSUER_FILING": {
@@ -92,7 +92,7 @@
         "pct_disclosure_before_launch": 73.68,
         "n_with_prior_launch": 11,
         "median_days_since_prior_launch": -26,
-        "median_pre_event_move_share": 0.30945,
+        "median_pre_event_move_share": 0.28885,
         "pre_event_share_observations": 18
       },
       "ORDER": {
@@ -108,7 +108,7 @@
         "pct_disclosure_before_launch": 50.0,
         "n_with_prior_launch": 3,
         "median_days_since_prior_launch": -30,
-        "median_pre_event_move_share": 0.3288,
+        "median_pre_event_move_share": 0.3446,
         "pre_event_share_observations": 4
       },
       "POLICY": {
@@ -124,7 +124,7 @@
         "pct_disclosure_before_launch": 30.0,
         "n_with_prior_launch": 6,
         "median_days_since_prior_launch": -35.0,
-        "median_pre_event_move_share": 0.1531,
+        "median_pre_event_move_share": 0.12025000000000001,
         "pre_event_share_observations": 8
       }
     },
