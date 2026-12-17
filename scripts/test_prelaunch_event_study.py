@@ -7,7 +7,13 @@ class EventTimingTests(unittest.TestCase):
     def test_unknown_time_defers(self):
         self.assertEqual(first_usable_session(date(2024,1,2),"",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
     def test_before_open_same_day(self):
-        self.assertEqual(first_usable_session(date(2024,1,2),"09:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,2))
+        self.assertEqual(first_usable_session(date(2024,1,2),"09:00:00",[date(2024,1,2),date(2024,1,3)],"CLOCK_TIME_VERIFIED"),date(2024,1,2))
+
+    def test_unverified_preopen_clock_defers(self):
+        self.assertEqual(first_usable_session(date(2024,1,2),"09:00:00",[date(2024,1,2),date(2024,1,3)],"CLOCK_TIME_UNVERIFIED"),date(2024,1,3))
+
+    def test_missing_time_quality_fails_closed(self):
+        self.assertEqual(first_usable_session(date(2024,1,2),"08:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
     def test_midnight_timestamp_is_date_only_and_defers(self):
         self.assertEqual(first_usable_session(date(2024,1,2),"00:00:00",[date(2024,1,2),date(2024,1,3)]),date(2024,1,3))
     def test_intraday_defers(self):
@@ -37,7 +43,7 @@ class EventTimingTests(unittest.TestCase):
                     w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
             daily=[{"code":"000001","date":f"2024-01-{i:02d}","close":str(10+i/10),"backAdjustFactor":"1.0","tradestatus":"1","isST":"0"} for i in range(1,29)]
             write("daily.csv",daily)
-            write("events.csv",[{"code":"000001","event_type":"ORDER","public_date":"2024-01-05","public_time":"08:30:00","source_url":"https://example.test"}])
+            write("events.csv",[{"code":"000001","event_type":"ORDER","public_date":"2024-01-05","public_time":"08:30:00","time_quality":"CLOCK_TIME_VERIFIED","source_url":"https://example.test"}])
             write("launches.csv",[{"code":"000001","launch_date":"2024-01-05"}])
             r=run(root/"events.csv",root/"daily.csv",root/"launches.csv",root/"out.json")
             self.assertEqual(r["event_rows"][0]["usable_date"],"2024-01-05")
