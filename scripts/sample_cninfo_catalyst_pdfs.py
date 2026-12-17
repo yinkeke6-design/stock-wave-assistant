@@ -212,39 +212,61 @@ def snippets_for(text, pattern, radius=100, limit=4):
     return out
 
 def semantic_stage_candidate(text, kind):
-    """Low-confidence candidate label only; never populate a gold annotation."""
-    rules = {
-      "BID_WIN": [
-        ("FAILED_OR_WITHDRAWN", r"未中标|流标|撤销中标|终止中标|放弃中标"),
-        ("PREQUALIFIED_CANDIDATE", r"预中标|中标候选人|第一中标候选人|候选人公示|尚未收到中标通知书"),
-        ("CONTRACT_SIGNED_AFTER_AWARD", r"(?:已)?签署.{0,30}合同|(?:已)?签订.{0,30}合同"),
-        ("FORMAL_AWARD_NOTICE", r"收到.{0,20}中标通知书|《中标通知书》|正式中标|确认中标单位"),
-        ("UNCERTAIN", r"中标"),
-      ],
-      "ORDER_CONTRACT": [
-        ("CONTRACT_CHANGE_OR_TERMINATION", r"解除合同|终止合同|合同变更|变更合同"),
-        ("CONTRACT_PROGRESS", r"合同履行进展|履行进展|累计收款|阶段验收|交付进展"),
-        ("FRAMEWORK_ONLY", r"框架协议|框架合同|框架招标|意向协议"),
-        ("BID_RELATED_NOT_CONTRACT", r"预中标|中标候选人|中标通知书|中标公告"),
-        ("MATERIAL_CONTRACT_SIGNED", r"签署.{0,30}合同|签订.{0,30}合同|合同金额|合同总金额"),
-      ],
-      "EARNINGS_FORECAST": [
-        ("FORECAST_REVISION", r"业绩预告修正|修正公告|更正公告"),
-        ("EARNINGS_FLASH", r"业绩快报"),
-        ("FORMAL_REPORT", r"年度报告|半年度报告|季度报告"),
-        ("FIRST_FORECAST", r"业绩预告"),
-      ],
-    }
-    for label, pattern in rules[kind]:
-        match = re.search(pattern, text, re.I)
-        if match:
-            start, end = max(0, match.start()-70), min(len(text), match.end()+100)
-            return {"label": label, "confidence": "LOW_RULE_BASED_NOT_GOLD",
-                    "trigger": match.group(0),
-                    "evidence": re.sub(r"\\s+", " ", text[start:end]).strip()}
-    return {"label": "UNCERTAIN", "confidence": "LOW_RULE_BASED_NOT_GOLD",
-            "trigger": "", "evidence": ""}
+    """Conservative low-confidence stage candidate; explicit negation blocks execution labels."""
+    def evidence(label, match, trigger=None):
+        a,b=max(0,match.start()-70),min(len(text),match.end()+100)
+        return {"label":label,"confidence":"LOW_RULE_BASED_NOT_GOLD",
+                "trigger":trigger or match.group(0),
+                "evidence":re.sub(r"\\s+"," ",text[a:b]).strip()}
 
+    def affirmative_contract_match(pattern):
+        # Reject local negation such as “尚未签署正式合同” and “合同尚未签订”.
+        negative = re.compile(r"尚未|未能|未曾|并未|没有|尚无|未签", re.I)
+        for match in re.finditer(pattern, text, re.I):
+            left=text[max(0,match.start()-18):match.start()]
+            right=text[match.end():min(len(text),match.end()+18)]
+            if negative.search(left) or re.search(r"^(?:.{0,8})(?:尚未|未能|未曾|并未|没有|尚无)",right):
+                continue
+            return match
+        return None
+
+    if kind == "BID_WIN":
+        failed=re.search(r"未中标|流标|撤销中标|终止中标|放弃中标",text,re.I)
+        if failed: return evidence("FAILED_OR_WITHDRAWN",failed)
+        # Explicitly received award notice outranks later wording that a contract is not yet signed.
+        not_received=re.search(r"(?:尚未|尚未能|未能|尚未收到|未收到).{0,12}(?:中标通知书|中标结果)",text,re.I)
+        received=re.search(r"(?:收到|已收到|正式收到).{0,20}(?:中标通知书|《中标通知书》)|《中标通知书》",text,re.I)
+        if received and not not_received:
+            return evidence("FORMAL_AWARD_NOTICE",received)
+        pre=re.search(r"预中标|中标候选人|第一中标候选人|候选人公示|尚未收到中标通知书",text,re.I)
+        if pre: return evidence("PREQUALIFIED_CANDIDATE",pre)
+        signed=affirmative_contract_match(r"(?:已签署|已签订|签署了|签订了|签署|签订|签约|订立).{0,30}合同")
+        if signed: return evidence("CONTRACT_SIGNED_AFTER_AWARD",signed)
+        any_bid=re.search(r"中标",text,re.I)
+        if any_bid: return evidence("UNCERTAIN",any_bid)
+    elif kind == "ORDER_CONTRACT":
+        change=re.search(r"解除合同|终止合同|合同变更|变更合同",text,re.I)
+        if change: return evidence("CONTRACT_CHANGE_OR_TERMINATION",change)
+        progress=re.search(r"合同履行进展|履行进展|累计收款|阶段验收|交付进展",text,re.I)
+        if progress: return evidence("CONTRACT_PROGRESS",progress)
+        framework=re.search(r"框架协议|框架合同|框架招标|意向协议",text,re.I)
+        if framework: return evidence("FRAMEWORK_ONLY",framework)
+        bid=re.search(r"预中标|中标候选人|中标通知书|中标公告",text,re.I)
+        if bid: return evidence("BID_RELATED_NOT_CONTRACT",bid)
+        signed=affirmative_contract_match(r"(?:已签署|已签订|签署了|签订了|签署|签订|签约|订立).{0,30}合同")
+        if signed: return evidence("MATERIAL_CONTRACT_SIGNED",signed)
+    elif kind == "EARNINGS_FORECAST":
+        for label,pattern in [
+            ("FORECAST_REVISION",r"业绩预告修正|修正公告|更正公告"),
+            ("EARNINGS_FLASH",r"业绩快报"),
+            ("FORMAL_REPORT",r"年度报告|半年度报告|季度报告"),
+            ("FIRST_FORECAST",r"业绩预告")]:
+            match=re.search(pattern,text,re.I)
+            if match: return evidence(label,match)
+    else:
+        raise ValueError(f"Unsupported catalyst kind: {kind}")
+    return {"label":"UNCERTAIN","confidence":"LOW_RULE_BASED_NOT_GOLD",
+            "trigger":None,"evidence":""}
 
 def extract_fields(pages, kind):
     patterns = {
