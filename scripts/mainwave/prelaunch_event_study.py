@@ -130,8 +130,10 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
         seq_date_index={bar["_date"]:i for i,bar in enumerate(seq)}
         event_session_idx=idx
         launch_positions=sorted(seq_date_index[d] for d in launch_map[code] if d in seq_date_index)
-        prior_positions=[p for p in launch_positions if p <= event_session_idx]
-        next_positions=[p for p in launch_positions if p > event_session_idx]
+        # Event is usable before the session opens; a launch confirmed at that
+        # session's close is therefore subsequent, not prior.
+        prior_positions=[p for p in launch_positions if p < event_session_idx]
+        next_positions=[p for p in launch_positions if p >= event_session_idx]
         prior_pos=prior_positions[-1] if prior_positions else None
         next_pos=next_positions[0] if next_positions else None
         next_gap=(next_pos-event_session_idx) if next_pos is not None else None
