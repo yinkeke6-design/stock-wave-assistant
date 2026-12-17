@@ -11,6 +11,7 @@ import argparse
 import csv
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from scripts.cninfo_pit_sessions import first_eligible_session
 
@@ -24,6 +25,21 @@ def exchange_for_code(code: str) -> str:
     if value.startswith(("000", "001", "002", "003", "300", "301")):
         return "SZSE"
     raise ValueError(f"unsupported exchange mapping for security code: {value}")
+
+
+def _calendar_provenance(path: str | Path) -> tuple[str, str]:
+    """Return the single declared calendar source and URL; never infer authority."""
+    pairs = set()
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle):
+            pairs.add(((row.get("source") or "").strip(), (row.get("source_url") or "").strip()))
+    if len(pairs) != 1:
+        raise ValueError("calendar must have exactly one consistent source and source_url")
+    source, source_url = next(iter(pairs))
+    parsed = urlsplit(source_url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("calendar source_url must be an absolute HTTP(S) URL")
+    return source, source_url
 
 
 def load_calendar(path: str | Path) -> dict[str, list[str]]:
@@ -46,8 +62,9 @@ def load_calendar(path: str | Path) -> dict[str, list[str]]:
                 raise ValueError(f"duplicate calendar date for {exchange}: {day}")
             source = (row.get("source") or "").strip()
             source_url = (row.get("source_url") or "").strip()
-            if not source or not source_url:
-                raise ValueError("every calendar row must retain source and source_url provenance")
+            parsed_url = urlsplit(source_url)
+            if not source or parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+                raise ValueError("every calendar row must retain source and an absolute HTTP(S) source_url")
             records[exchange][day] = int(flag_text)
             sources[exchange].add((source, source_url))
 
@@ -76,13 +93,15 @@ def load_calendar(path: str | Path) -> dict[str, list[str]]:
 
 def build_queue(annotation_csv: str | Path, calendar_csv: str | Path, output_csv: str | Path) -> dict:
     calendars = load_calendar(calendar_csv)
+    calendar_source, calendar_source_url = _calendar_provenance(calendar_csv)
     with open(annotation_csv, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         rows = list(reader)
         fields = list(reader.fieldnames or [])
     if not fields:
         raise ValueError("annotation CSV is empty or has no header")
-    output_fields = fields + ["exchange", "earliest_eligible_session", "pit_mapping_status", "pit_mapping_note"]
+    output_fields = fields + ["exchange", "earliest_eligible_session", "pit_mapping_status", "pit_mapping_note",
+                              "pit_calendar_source", "pit_calendar_source_url"]
     mapped = blocked = 0
     output_rows = []
     for row in rows:
@@ -96,11 +115,13 @@ def build_queue(annotation_csv: str | Path, calendar_csv: str | Path, output_csv
             eligible = first_eligible_session(published, quality, calendars[exchange])
             item.update(exchange=exchange, earliest_eligible_session=eligible,
                         pit_mapping_status="MAPPED_CONSERVATIVE_NEXT_SESSION",
-                        pit_mapping_note="DATE_ONLY/CLOCK_TIME_UNVERIFIED; complete supplied calendar; same-day disabled")
+                        pit_mapping_note="DATE_ONLY/CLOCK_TIME_UNVERIFIED; next supplied session; same-day disabled",
+                        pit_calendar_source=calendar_source, pit_calendar_source_url=calendar_source_url)
             mapped += 1
         except (ValueError, TypeError) as exc:
             item.update(exchange="", earliest_eligible_session="", pit_mapping_status="BLOCKED",
-                        pit_mapping_note=str(exc))
+                        pit_mapping_note=str(exc), pit_calendar_source=calendar_source,
+                        pit_calendar_source_url=calendar_source_url)
             blocked += 1
         output_rows.append(item)
     target = Path(output_csv)
