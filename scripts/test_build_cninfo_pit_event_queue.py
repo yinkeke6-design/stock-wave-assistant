@@ -74,7 +74,7 @@ class TestCNINFOPITEventQueue(unittest.TestCase):
     def test_calendar_rejects_non_absolute_source_url(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "calendar.csv"
-            path.write_text("exchange,calendar_date,is_trading_day,source,source_url\\nSSE,2024-04-08,1,x,https://\\nSZSE,2024-04-08,1,x,https://\\n")
+            path.write_text("exchange,calendar_date,is_trading_day,source,source_url\nSSE,2024-04-08,1,x,https://\nSZSE,2024-04-08,1,x,https://\n")
             with self.assertRaisesRegex(ValueError, "absolute HTTP(S)"):
                 load_calendar(path)
 
