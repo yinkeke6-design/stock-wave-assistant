@@ -1,0 +1,24 @@
+name: PIT pre-launch event timing tests
+on:
+  push:
+    branches: [research/vcp-stage2-mainwave-v1]
+    paths:
+      - "scripts/mainwave/prelaunch_event_study.py"
+      - "scripts/test_prelaunch_event_study.py"
+      - ".github/workflows/prelaunch-event-study-tests.yml"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/vcp-stage2-mainwave-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and test PIT event alignment
+        run: |
+          python -m py_compile scripts/mainwave/prelaunch_event_study.py scripts/test_prelaunch_event_study.py
+          python -m unittest -v scripts.test_prelaunch_event_study
