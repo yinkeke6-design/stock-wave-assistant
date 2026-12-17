@@ -73,31 +73,37 @@ def generate_main_wave_signal(
     elif inst_ratio_delta is not None and inst_ratio_delta <= -0.5:
         unmet.append(f"十大流通股东内机构合计持股比例较上一期下降{abs(inst_ratio_delta):.2f}个百分点（非日频资金流）")
     lhb_pit = institutional_flow.get("dragon_tiger_list_pit") or {}
-    # The provider row grain is not verified, so never infer positive net-buy
-    # days or aggregate daily flows. Report only the observed event-row count,
-    # and label its existing lookback explicitly as calendar days.
-    if (
-        lhb_pit.get("pagination_complete_for_180_calendar_day_window") is True
-        and lhb_pit.get("lookback_window_type") == "CALENDAR_DAYS"
-    ):
-        lhb_event_count = int(lhb_pit.get("events_last_180_calendar_days") or 0)
-        reasons.append(
-            f"最近180个自然日内龙虎榜原始事件记录={lhb_event_count}条"
-            "（仅为事件数量，不代表净买入或机构资金流）"
-        )
     session_windows = lhb_pit.get("trading_session_windows") or {}
+    lhb_session_evidence: Dict[str, Any] = {
+        "status": "NOT_AVAILABLE",
+        "used_as_confirmation_gate": False,
+        "count_semantics": "RAW_PROVIDER_RECORDS_NOT_VERIFIED_UNIQUE_EVENTS",
+        "windows": {},
+    }
     if (
         lhb_pit.get("pagination_complete_for_180_trading_session_window") is True
         and session_windows.get("status") == "AVAILABLE"
         and (lhb_pit.get("trading_calendar_audit") or {}).get("coverage_complete") is True
     ):
+        lhb_session_evidence["status"] = "AVAILABLE"
         for session_count in (120, 180):
-            event_count = session_windows.get(f"events_last_{session_count}_trading_sessions")
-            if event_count is not None:
+            raw_count = session_windows.get(f"raw_record_count_last_{session_count}_trading_sessions")
+            window_status = session_windows.get(f"window_status_{session_count}_trading_sessions")
+            lhb_session_evidence["windows"][str(session_count)] = {
+                "raw_record_count": raw_count,
+                "window_start": session_windows.get(f"window_start_{session_count}_trading_sessions"),
+                "status": window_status,
+            }
+            if raw_count is not None and window_status == "AVAILABLE":
                 reasons.append(
-                    f"最近{session_count}个交易日内龙虎榜原始事件记录={int(event_count)}条"
-                    "（按BaoStock交易日历计数；仅为事件数量，不代表净买入或机构资金流）"
+                    f"最近{session_count}个交易日龙虎榜原始记录={int(raw_count)}条"
+                    "（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）"
                 )
+    elif lhb_pit:
+        lhb_session_evidence["reason"] = (
+            session_windows.get("reason")
+            or "PAGINATION_OR_TRADING_CALENDAR_INCOMPLETE"
+        )
 
     # Institutional research is a non-gating supporting evidence layer.
     # Only expose density when both provider pagination and the exchange calendar are complete.
@@ -229,6 +235,7 @@ def generate_main_wave_signal(
         "pit_only_verified": all(confirmation_gates.values()),
         "confirmation_gates": confirmation_gates,
         "institutional_research_evidence": research_evidence,
+        "dragon_tiger_session_evidence": lhb_session_evidence,
         "reasons": reasons,
         "unmet_criteria": unmet,
         "risk_flags": risk_flags,
