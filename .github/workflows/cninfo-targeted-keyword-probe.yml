@@ -5,6 +5,7 @@ on:
     branches: [research/vcp-stage2-mainwave-v1]
     paths:
       - "scripts/probe_cninfo_catalyst_keywords.py"
+      - "scripts/test_probe_cninfo_catalyst_keywords.py"
       - ".github/workflows/cninfo-targeted-keyword-probe.yml"
   workflow_dispatch:
 permissions:
@@ -23,7 +24,8 @@ jobs:
       - name: Probe catalyst keywords across historical windows
         run: |
           set -euo pipefail
-          python -m py_compile scripts/probe_cninfo_catalyst_keywords.py
+          python -m py_compile scripts/probe_cninfo_catalyst_keywords.py scripts/test_probe_cninfo_catalyst_keywords.py
+          python scripts/test_probe_cninfo_catalyst_keywords.py
           python scripts/probe_cninfo_catalyst_keywords.py
       - name: Upload keyword probe report
         if: always()
