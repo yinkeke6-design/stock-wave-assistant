@@ -42,6 +42,8 @@ class TestCNINFOPITEventQueue(unittest.TestCase):
             with output.open(newline="", encoding="utf-8-sig") as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual(rows[0]["earliest_eligible_session"], "2024-04-08")
+            self.assertEqual(rows[0]["pit_calendar_source"], "test fixture")
+            self.assertEqual(rows[0]["pit_calendar_source_url"], "https://example.invalid/calendar")
             self.assertEqual(rows[1]["earliest_eligible_session"], "2024-04-09")
             self.assertEqual(rows[2]["pit_mapping_status"], "BLOCKED")
             self.assertFalse(summary["same_day_eligibility"])
@@ -67,6 +69,13 @@ class TestCNINFOPITEventQueue(unittest.TestCase):
             path = Path(tmp) / "calendar.csv"
             path.write_text("exchange,calendar_date,is_trading_day,source,source_url\nSSE,2024-04-08,1,,\nSZSE,2024-04-08,1,x,y\n")
             with self.assertRaisesRegex(ValueError, "provenance"):
+                load_calendar(path)
+
+    def test_calendar_rejects_non_absolute_source_url(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.csv"
+            path.write_text("exchange,calendar_date,is_trading_day,source,source_url\\nSSE,2024-04-08,1,x,https://\\nSZSE,2024-04-08,1,x,https://\\n")
+            with self.assertRaisesRegex(ValueError, "absolute HTTP(S)"):
                 load_calendar(path)
 
 
