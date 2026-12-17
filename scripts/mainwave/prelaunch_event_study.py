@@ -127,11 +127,21 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
                 row[f"pre_ret{n}_pct"]=None
             future=seq[idx+1:idx+n+1]
             row[f"post_max{n}_pct"]=round((max(x["_close"] for x in future)/seq[idx]["_close"]-1)*100,3) if len(future)==n else None
-        prior=[d for d in launch_map[code] if d <= seq[idx]["_date"]]
-        nxt=[d for d in launch_map[code] if d > seq[idx]["_date"]]
-        row["prior_launch_date"]=prior[-1].isoformat() if prior else None
-        row["next_launch_date"]=nxt[0].isoformat() if nxt else None
-        row["event_precedes_next_launch"]=bool(nxt)
+        seq_date_index={bar["_date"]:i for i,bar in enumerate(seq)}
+        event_session_idx=idx
+        launch_positions=sorted(seq_date_index[d] for d in launch_map[code] if d in seq_date_index)
+        prior_positions=[p for p in launch_positions if p <= event_session_idx]
+        next_positions=[p for p in launch_positions if p > event_session_idx]
+        prior_pos=prior_positions[-1] if prior_positions else None
+        next_pos=next_positions[0] if next_positions else None
+        next_gap=(next_pos-event_session_idx) if next_pos is not None else None
+        prior_gap=(event_session_idx-prior_pos) if prior_pos is not None else None
+        row["prior_launch_date"]=seq[prior_pos]["_date"].isoformat() if prior_pos is not None else None
+        row["next_launch_date"]=seq[next_pos]["_date"].isoformat() if next_pos is not None else None
+        row["prior_launch_gap_trading_sessions"]=prior_gap
+        row["next_launch_gap_trading_sessions"]=next_gap
+        row["next_launch_within_60_sessions"]=next_gap is not None and next_gap <= 60
+        row["event_precedes_next_launch"]=bool(row["next_launch_within_60_sessions"])
         aligned.append(row)
 
     # Collapse overlapping disclosures of the same issuer/type into episodes;
