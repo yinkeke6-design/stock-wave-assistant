@@ -7,7 +7,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from mainwave.institutional_flow import filter_freeholders_pit, filter_lhb_pit, query_institutional_and_capital_flow
+from mainwave.institutional_flow import classify_lhb_reason, filter_freeholders_pit, filter_lhb_pit, query_institutional_and_capital_flow
 from mainwave.trading_calendar import normalize_trade_calendar_rows, summarize_lhb_trading_session_windows
 
 
@@ -31,6 +31,29 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertEqual(got["increased_institutional_holders"][0]["hold_ratio_change_pct_points"], 1.5)
 
 
+
+    def test_lhb_reason_text_is_classified_without_claiming_official_reason_code(self):
+        got = classify_lhb_reason("日价格涨幅偏离值达到7%", "换手率达到20%")
+        self.assertEqual(got["status"], "CLASSIFIED_FROM_PROVIDER_TEXT")
+        self.assertIn("PRICE_INCREASE_DEVIATION", got["categories"])
+        self.assertIn("TURNOVER_RATE_ABNORMAL", got["categories"])
+        unknown = classify_lhb_reason("其他原因文本")
+        self.assertEqual(unknown["status"], "UNCLASSIFIED_PROVIDER_TEXT")
+        missing = classify_lhb_reason(None, None)
+        self.assertEqual(missing["status"], "REASON_TEXT_MISSING")
+
+    def test_lhb_records_and_distinct_trade_dates_are_not_called_events(self):
+        rows = [
+            {"TRADE_DATE": "2026-06-01", "EXPLAIN": "日价格涨幅偏离值达到7%"},
+            {"TRADE_DATE": "2026-06-01", "EXPLAIN": "日换手率达到20%"},
+        ]
+        got = filter_lhb_pit(rows, date(2026, 6, 10))
+        self.assertEqual(got["raw_provider_record_count_le_asof"], 2)
+        self.assertEqual(got["distinct_lhb_trade_dates_le_asof"], 1)
+        self.assertIsNone(got["independent_listing_event_count"])
+        self.assertEqual(got["reason_category_raw_record_counts_last_180_calendar_days"]["PRICE_INCREASE_DEVIATION"], 1)
+        self.assertEqual(got["reason_category_raw_record_counts_last_180_calendar_days"]["TURNOVER_RATE_ABNORMAL"], 1)
+
     def test_lhb_does_not_invent_daily_net_flow_from_multiple_rows_same_day(self):
         rows = [
             {"TRADE_DATE": "2026-06-01", "BILLBOARD_NET_AMT": 12.0},
@@ -38,7 +61,9 @@ class InstitutionalFlowPITTests(unittest.TestCase):
             {"TRADE_DATE": "2026-06-02", "BILLBOARD_NET_AMT": 8.0},
         ]
         got = filter_lhb_pit(rows, date(2026, 6, 10))
-        self.assertEqual(got["events_last_180_calendar_days"], 3)
+        self.assertEqual(got["raw_provider_record_count_last_180_calendar_days"], 3)
+        self.assertEqual(got["distinct_lhb_trade_dates_last_180_calendar_days"], 2)
+        self.assertIsNone(got["independent_listing_event_count"])
         self.assertIsNone(got["positive_net_buy_days_last_180_calendar_days"])
         self.assertIsNone(got["daily_net_buy_amount_last_180_calendar_days"])
         self.assertEqual(got["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
@@ -53,14 +78,14 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         # On T itself, after-close LHB publication is not assumed to be
         # available to an as-of-T decision.
         on_t = filter_lhb_pit(rows, date(2026, 6, 1))
-        self.assertEqual(on_t["events_last_180_calendar_days"], 0)
+        self.assertEqual(on_t["raw_provider_record_count_last_180_calendar_days"], 0)
         self.assertEqual(on_t["same_day_trade_date_blocked"], 1)
         self.assertEqual(on_t["future_trade_date_blocked"], 1)
 
         # On T+1, T's after-close publication is usable, while T+1 data
         # remains quarantined until its own next session.
         on_t_plus_1 = filter_lhb_pit(rows, date(2026, 6, 2))
-        self.assertEqual(on_t_plus_1["events_last_180_calendar_days"], 1)
+        self.assertEqual(on_t_plus_1["raw_provider_record_count_last_180_calendar_days"], 1)
         self.assertEqual(on_t_plus_1["latest_trade_date"], "2026-06-01")
         self.assertEqual(on_t_plus_1["same_day_trade_date_blocked"], 1)
 
@@ -90,7 +115,7 @@ class InstitutionalFlowPITTests(unittest.TestCase):
         self.assertIn("pageNumber=2", mocked.call_args_list[3].args[0])
         self.assertEqual(lhb["lookback_window_type"], "CALENDAR_DAYS")
         self.assertEqual(lhb["lookback_days"], 180)
-        self.assertEqual(lhb["events_last_180_calendar_days"], 200)
+        self.assertEqual(lhb["raw_provider_record_count_last_180_calendar_days"], 200)
         self.assertIsNone(lhb["positive_net_buy_days_last_180_calendar_days"])
         self.assertIsNone(lhb["daily_net_buy_amount_last_180_calendar_days"])
         self.assertEqual(lhb["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
