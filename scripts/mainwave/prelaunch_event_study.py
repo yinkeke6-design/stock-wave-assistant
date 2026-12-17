@@ -64,13 +64,21 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
             pass
         try:
             r["_date"] = parse_date(r["date"])
-            r["_close"] = float(r["close"])
+            r["_raw_close"] = float(r["close"])
+            raw_adj = r.get("adj_close")
+            r["_adj_close"] = float(raw_adj) if raw_adj not in (None, "") else None
         except (ValueError, TypeError, KeyError):
             continue
-        if r["_close"] > 0:
+        if r["_raw_close"] > 0:
             by_code[r["code"]].append(r)
+    price_basis_by_code = {}
     for code in by_code:
         by_code[code].sort(key=lambda x: x["_date"])
+        # Never mix adjusted and raw prices within one issuer's event window.
+        use_adjusted = all(x["_adj_close"] is not None and x["_adj_close"] > 0 for x in by_code[code])
+        price_basis_by_code[code] = "ADJUSTED" if use_adjusted else "RAW_FALLBACK"
+        for row in by_code[code]:
+            row["_close"] = row["_adj_close"] if use_adjusted else row["_raw_close"]
     launch_map = defaultdict(list)
     for r in launches:
         launch_map[r["code"]].append(parse_date(r["launch_date"]))
@@ -95,7 +103,8 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
                "public_date":pd.isoformat(), "public_time":e.get("public_time") or None,
                "usable_date":seq[idx]["_date"].isoformat(),
                "timestamp_quality":"EXACT_PREOPEN" if parse_time(e.get("public_time","")) and parse_time(e.get("public_time","")) < time(9,30) else ("DATE_ONLY_CONSERVATIVE_NEXT_SESSION" if not parse_time(e.get("public_time","")) else "EXACT_TIME_DEFERRED_NEXT_SESSION"),
-               "source_url":e.get("source_url") or None}
+               "source_url":e.get("source_url") or None,
+               "price_basis":price_basis_by_code.get(code, "UNKNOWN")}
         for n in (20,60,120):
             if idx > n:
                 base=seq[idx-n-1]["_close"]
@@ -134,6 +143,7 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
     report={"status":"PIT_EVENT_TIMING_ASSOCIATION_ONLY_NOT_CAUSAL",
       "rules":{"unknown_public_time":"defer to next trading session","known_before_0930":"same trading session eligible","known_at_or_after_0930":"defer to next session conservatively","launches":"must be supplied independently; never inferred from event itself","cluster_gap_trading_sessions":cluster_gap},
       "input_counts":{"raw_events":len(events),"aligned_events":len(aligned),"issuers":len({x["code"] for x in aligned})},
+      "price_basis_counts":{basis:sum(1 for value in price_basis_by_code.values() if value==basis) for basis in sorted(set(price_basis_by_code.values()))},
       "summary_by_event_type":summary,"episodes":episodes,"event_rows":aligned}
     Path(output_path).parent.mkdir(parents=True,exist_ok=True)
     Path(output_path).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
