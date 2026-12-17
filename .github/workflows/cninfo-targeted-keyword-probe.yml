@@ -1,4 +1,5 @@
 name: CNINFO targeted catalyst keyword probe
+# Re-run after title normalization fix; keep this metadata-only and bounded.
 on:
   push:
     branches: [research/vcp-stage2-mainwave-v1]
