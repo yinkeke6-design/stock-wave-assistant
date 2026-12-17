@@ -117,6 +117,27 @@ class TestCNINFOPDFSample(unittest.TestCase):
         result = semantic_stage_candidate("关于2025年度业绩预告修正公告。", "EARNINGS_FORECAST")
         self.assertEqual(result["label"], "FORECAST_REVISION")
 
+    def test_earnings_forecast_extracts_separate_profit_basis_and_reason(self):
+        page = (
+            "预计归属于上市公司股东的净利润为1,000万元至1,200万元；"
+            "扣除非经常性损益后的净利润为800万元至900万元。"
+            "同比增长20%至30%。业绩变动主要原因是产品价格上涨。"
+            "本次预计数据未经注册会计师审计。"
+        )
+        fields = extract_fields([page], "EARNINGS_FORECAST")
+        for name in ("forecast_net_profit", "forecast_deducted_profit",
+                     "forecast_yoy_context", "forecast_reason", "forecast_audit_status"):
+            with self.subTest(field=name):
+                self.assertEqual(fields[name]["status"], "FOUND")
+                self.assertEqual(fields[name]["evidence"][0]["page"], 1)
+        self.assertIn("1,000万元", fields["forecast_net_profit"]["evidence"][0]["evidence"])
+        self.assertIn("800万元", fields["forecast_deducted_profit"]["evidence"][0]["evidence"])
+
+    def test_earnings_forecast_does_not_invent_missing_profit_basis(self):
+        fields = extract_fields(["公司预计业绩同比增长，但未披露扣非净利润。"], "EARNINGS_FORECAST")
+        self.assertEqual(fields["forecast_net_profit"]["status"], "NOT_FOUND_IN_EXTRACTED_TEXT")
+        self.assertEqual(fields["forecast_deducted_profit"]["status"], "NOT_FOUND_IN_EXTRACTED_TEXT")
+
     def test_time_precision_not_inferred(self):
         iso, quality = time_quality(1483200000000)
         self.assertEqual(quality, "DATE_ONLY")
