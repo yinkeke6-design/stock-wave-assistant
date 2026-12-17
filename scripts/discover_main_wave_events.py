@@ -126,6 +126,7 @@ def run(daily, factors, output, cooldown=120):
       SELECT code, CAST(d AS VARCHAR) signal_date, rn, c signal_close,
         base_width_pct, amount_ratio_5_20, vol_ratio_20_60,
         distance_to_120d_high_pct, turn,
+        future_n60, future_n120, future_n180, future_n250,
         CASE WHEN future_n60=60 THEN (fmax60/c-1)*100 END future_return_60d,
         CASE WHEN future_n120=120 THEN (fmax120/c-1)*100 END future_return_120d,
         CASE WHEN future_n180=180 THEN (fmax180/c-1)*100 END future_return_180d,

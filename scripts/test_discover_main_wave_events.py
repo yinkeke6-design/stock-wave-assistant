@@ -28,10 +28,11 @@ class MainWaveDiscoveryTests(unittest.TestCase):
         candidate_sql = source.split('CREATE TEMP TABLE candidates AS', 1)[1].split('rows = con.execute', 1)[0]
         select_sql = source.split('rows = con.execute', 1)[1].split('fetchall()', 1)[0]
         self.assertNotIn("future_n60=60", candidate_sql)
-        self.assertIn("future_n60", select_sql)
-        self.assertIn("future_n120", select_sql)
-        self.assertIn("future_n180", select_sql)
-        self.assertIn("future_n250", select_sql)
+        self.assertIn("future_n60, future_n120, future_n180, future_n250", select_sql)
+        self.assertIn("CASE WHEN future_n60=60", select_sql)
+        self.assertIn("CASE WHEN future_n120=120", select_sql)
+        self.assertIn("CASE WHEN future_n180=180", select_sql)
+        self.assertIn("CASE WHEN future_n250=250", select_sql)
 
     def test_summary_counts_unique_stocks_and_thresholds(self):
         rows = [
