@@ -68,6 +68,21 @@ Never convert or annualize unless the source supports it. Record `NOT_STATED` wh
 4. Report TP/FP/FN for every automated field against the adjudicated labels. Coverage is not precision or recall.
 5. Keep all original snippets and source PDF references. No unsupported inference.
 
-## 7. Research boundary
+## 7. Expectation-gap interpretation (not a label shortcut)
+
+An earnings forecast is a forward-looking catalyst, but positive year-over-year growth is not automatically a positive expectation surprise.
+
+For every event, keep these concepts separate:
+- **Baseline expectation**: the latest verifiable company guidance or timestamped analyst-consensus estimate that was public before the event. Preserve source, publication time, metric, forecast period, accounting basis, and estimate range.
+- **New information**: first forecast, forecast revision, earnings flash, formal report, contract/order evidence, product-price change, or policy/industry evidence.
+- **Expectation surprise**: compare new information with the baseline only when period, metric, consolidation scope, and accounting basis are comparable. If the baseline is unavailable, record `BASELINE_UNKNOWN`; never manufacture a consensus or use realized future data as the baseline.
+- **Price already discounted**: measure pre-event return/relative strength and market response separately. A strong result after a large prior run may be good news but not an unpriced surprise.
+- **Quality and durability**: separate recurring profit from non-recurring gains, operating cash flow, margin/price effects, order execution, capacity constraints, and one-off reversals.
+
+Use independent event states such as `EXPECTATION_FORMING`, `EXPECTATION_STRENGTHENING`, `EXPECTATION_BROADENING`, `REALIZATION`, `REVERSAL`, and `UNKNOWN`. These are research descriptors, not a mandatory linear sequence and not trade signals.
+
+A later event study must use the conservative PIT eligible session, compare treated events with matched controls, report pre-event lead effects and post-event lag effects separately, and control for prior trend, industry, size, liquidity, and market regime. Include placebo tests, multiple-testing correction, time-split OOS, and Top3/Top5 contribution removal. Do not equate event count, forecast growth, or rule-classifier confidence with predictive edge.
+
+## 8. Research boundary
 
 These 36 rows are a narrow-window, stratified exploratory sample, not a probability sample of all CNINFO disclosures. Use them to debug taxonomy and extraction. Do not estimate population accuracy or event-return effects from this sample. No scoring, buy/sell signal, or causal claim is authorized.
