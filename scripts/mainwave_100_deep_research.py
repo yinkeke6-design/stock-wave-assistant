@@ -66,7 +66,7 @@ def main(daily, factors, output):
         min(l) over(partition by code order by d rows between 60 preceding and 1 preceding) lo60,
         min(l) over(partition by code order by d rows between 20 preceding and current row) lo20,
         avg(amount) over(partition by code order by d rows between 4 preceding and current row) amt5,
-        avg(amount) over(partition by code order by d rows between 19 preceding and current row) amt20,
+        avg(amount) over(partition by code order by d rows between 19 preceding and current row) amt20,\n        avg(c) over(partition by code order by d rows between 19 preceding and current row) ma20,\n        avg(c) over(partition by code order by d rows between 59 preceding and current row) ma60,
         avg(turn) over(partition by code order by d rows between 19 preceding and current row) turn20,
         stddev_samp(pct) over(partition by code order by d rows between 19 preceding and current row) vol20,
         max(c) over(partition by code order by d rows between 1 following and 60 following) fhi60,
@@ -177,10 +177,10 @@ def main(daily, factors, output):
         "sample":"same deterministic hash-selected 100 codes from pinned BaoStock daily dataset",
         "price_adjustment":"ASOF LEFT JOIN same-code back-adjust factor by dividendOperateDate <= bar date; fallback factor 1.0 retained and must be audited",
         "predictors":"all technical features use data through candidate/control session close only",
-        "trigger_types":"BREAK_120_HIGH or BREAK_60_HIGH_MA_AMOUNT; note the 60-day family confirmation in this implementation is an approximate rolling-MA/amount screen and should be audited against the baseline discovery logic",
+        "trigger_types":"BREAK_120_HIGH or BREAK_60_HIGH_MA_AMOUNT; the 60-day family requires MA20>MA60 and 5-session average amount >=1.2x 20-session average",
         "forward_path":"future maximum/minimum adjusted close over next 60/120 stock-traded bars; path drawdown proxy is future minimum vs entry, not peak-to-trough max drawdown",
         "controls":"one nearest same-security non-trigger date within +/-121 to +/-252 stock-traded bars, matched on seven pre-session technical features using fixed transparent scaling; not causal matching and no sector/market-state matching",
-        "episodes":"candidate forward windows merged when they overlap; episode intervals are exploratory, not definitive start/end labels",
+        "episodes":"all raw candidate events retained; overlapping 120-bar forward windows merged into exploratory clusters, not definitive start/end labels",
         "news_fundamentals":"not available in this batch; no policy/order/earnings attribution is inferred"
       },
       "limitations":[
@@ -190,7 +190,7 @@ def main(daily, factors, output):
         "adjusted-close max/min path labels are not executable returns",
         "future minimum from entry is not peak-to-trough maximum drawdown",
         "control dates are same-security proximity controls, not fully propensity-matched causal controls",
-        "trigger implementation must be reconciled with baseline candidate rule before interpreting branch differences",
+        "trigger logic explicitly separates 120-session high breakout from 60-session high + MA20>MA60 + amount confirmation; reconcile factor semantics before interpretation",
         "no PIT news, filings, industry supply-demand, earnings expectation baseline or institutional-flow evidence included",
         "no trading costs, fill rules, T+1, limit-up/down, suspensions beyond stock-traded bars, delisting liquidation or portfolio simulation"
       ],
