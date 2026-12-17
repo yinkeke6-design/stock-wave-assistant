@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Low-volume CNINFO historical announcement coverage probe; metadata only."""
 from __future__ import annotations
-import argparse, json, time
-from datetime import date
+import argparse, json, time, re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -50,11 +51,23 @@ def normalize_record(x):
         stamp = int(ms) if ms is not None else None
     except (TypeError, ValueError):
         stamp = None
+    adjunct = x.get("adjunctUrl")
+    local_dt = datetime.fromtimestamp(stamp / 1000, ZoneInfo("Asia/Shanghai")) if stamp is not None else None
+    pdf_match = re.search(r"finalpage/(\\d{4}-\\d{2}-\\d{2})/", adjunct or "")
+    pdf_date = pdf_match.group(1) if pdf_match else None
+    local_date = local_dt.date().isoformat() if local_dt else None
+    local_time = local_dt.strftime("%H:%M:%S") if local_dt else None
     return {
         "secCode": x.get("secCode"), "secName": x.get("secName"),
         "title": x.get("announcementTitle") or x.get("title"),
         "announcementTime_ms": stamp,
-        "adjunctUrl": x.get("adjunctUrl"),
+        "announcementTime_shanghai": local_dt.isoformat() if local_dt else None,
+        "time_quality": ("MISSING" if local_dt is None else
+                         "DATE_ONLY_MIDNIGHT" if local_time == "00:00:00" else
+                         "CLOCK_TIME_UNVERIFIED"),
+        "pdf_path_date": pdf_date,
+        "shanghai_date_matches_pdf_path": (local_date == pdf_date) if pdf_date else None,
+        "adjunctUrl": adjunct,
         "announcementId": x.get("announcementId"),
         "orgId": x.get("orgId"),
     }
@@ -94,12 +107,18 @@ def probe(output, windows=WINDOWS, delay=0.7):
             print(f"[{start} {column}/{plate}] hits={item.get('total_hits')} page1={item.get('page1_count')} error={item.get('error')}", flush=True)
             time.sleep(delay)
     ok = [x for x in result["windows"] if x.get("http_status") == 200 and "error" not in x]
+    sampled = [r for x in ok for r in x.get("page1_records", [])]
     result["summary"] = {
         "queries": len(result["windows"]), "http_200_queries": len(ok),
         "nonempty_queries": sum(x.get("total_hits", 0) > 0 for x in ok),
         "total_hits_sum_sampled_windows": sum(x.get("total_hits", 0) for x in ok),
-        "timestamped_records_on_page1": sum(
-            1 for x in ok for r in x.get("page1_records", []) if r.get("announcementTime_ms") is not None),
+        "page1_records_sampled": len(sampled),
+        "timestamped_records_on_page1": sum(1 for r in sampled if r.get("announcementTime_ms") is not None),
+        "date_only_midnight_records": sum(1 for r in sampled if r.get("time_quality") == "DATE_ONLY_MIDNIGHT"),
+        "clock_time_unverified_records": sum(1 for r in sampled if r.get("time_quality") == "CLOCK_TIME_UNVERIFIED"),
+        "shanghai_date_matches_pdf_path": sum(1 for r in sampled if r.get("shanghai_date_matches_pdf_path") is True),
+        "shanghai_date_mismatches_pdf_path": sum(1 for r in sampled if r.get("shanghai_date_matches_pdf_path") is False),
+        "warning": "Non-midnight times remain unverified; do not use as precise PIT publication times until validated against original filings or exchange timestamps."
     }
     path = Path(output); path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
