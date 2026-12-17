@@ -181,16 +181,15 @@ def generate_main_wave_signal(
     # table; holder-count data remains a separate supporting signal only.
     institutional_count = int(top10_pit.get("institutional_count") or 0)
     institutional_ratio = float(top10_pit.get("institutional_hold_ratio_pct") or 0)
-    # AVAILABLE only means the disclosure table exists. It does not prove an
-    # institutional holder was present; require at least one classified
-    # institutional holder with a positive disclosed holding ratio.
-    institutional_pit_available = (
-        top10_pit.get("status") == "AVAILABLE"
-        and institutional_count >= 1
-        and institutional_ratio > 0
-    )
+    # This gate validates point-in-time disclosure availability, not bullishness.
+    # A verified table with zero classified institutions is neutral evidence;
+    # it must not exclude an otherwise valid main-wave candidate by itself.
+    institutional_pit_available = top10_pit.get("status") == "AVAILABLE"
+    institutional_presence_positive = institutional_count >= 1 and institutional_ratio > 0
     if not institutional_pit_available:
-        unmet.append("缺少可核验的点时机构股东持仓（至少1家机构且持股比例大于0）；十大股东表存在或股东户数变化均不能替代")
+        unmet.append("点时十大流通股东披露数据不可核验")
+    elif not institutional_presence_positive:
+        reasons.append("已核验十大流通股东披露：未识别到正持股比例的机构股东（中性信息，不作为否决条件）")
 
     confirmation_gates = {
         "policy_pit_available": policy_ok,
