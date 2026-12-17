@@ -242,7 +242,7 @@ def semantic_stage_candidate(text, kind):
         if pre: return evidence("PREQUALIFIED_CANDIDATE",pre)
         # Only affirmative completion wording qualifies. Bare future/planned wording
         # such as “后续签署项目合同” must never be promoted to an executed contract.
-        signed=affirmative_contract_match(r"(?:已经签署|已经签订|已签署|已签订|签署了|签订了|完成签署|完成签订).{0,30}合同")
+        signed=affirmative_contract_match(r"(?:已|已经).{0,12}(?:签署|签订|签约|订立).{0,30}合同|(?:签署了|签订了|完成签署|完成签订).{0,30}合同")
         if signed: return evidence("CONTRACT_SIGNED_AFTER_AWARD",signed)
         any_bid=re.search(r"中标",text,re.I)
         if any_bid: return evidence("UNCERTAIN",any_bid)
@@ -257,7 +257,7 @@ def semantic_stage_candidate(text, kind):
         if bid: return evidence("BID_RELATED_NOT_CONTRACT",bid)
         # Only affirmative completion wording qualifies. Bare future/planned wording
         # such as “后续签署项目合同” must never be promoted to an executed contract.
-        signed=affirmative_contract_match(r"(?:已经签署|已经签订|已签署|已签订|签署了|签订了|完成签署|完成签订).{0,30}合同")
+        signed=affirmative_contract_match(r"(?:已|已经).{0,12}(?:签署|签订|签约|订立).{0,30}合同|(?:签署了|签订了|完成签署|完成签订).{0,30}合同")
         if signed: return evidence("MATERIAL_CONTRACT_SIGNED",signed)
     elif kind == "EARNINGS_FORECAST":
         for label,pattern in [
