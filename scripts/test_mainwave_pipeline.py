@@ -425,17 +425,20 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         ], asof)
         self.assertEqual(lhb["future_trade_date_blocked"], 1)
         self.assertEqual(lhb["same_day_trade_date_blocked"], 1)
-        self.assertEqual(lhb["total_events_le_asof"], 1)
-        self.assertEqual(lhb["events_last_180_calendar_days"], 1)
+        self.assertEqual(lhb["raw_provider_record_count_le_asof"], 1)
+        self.assertEqual(lhb["distinct_lhb_trade_dates_le_asof"], 1)
+        self.assertIsNone(lhb["independent_listing_event_count"])
+        self.assertEqual(lhb["raw_provider_record_count_last_180_calendar_days"], 1)
+        self.assertEqual(lhb["lookback_window_type"], "CALENDAR_DAYS_DIAGNOSTIC_ONLY")
         # Row grain / aggregation semantics are unverified: do not invent daily net-buy metrics.
         self.assertIsNone(lhb["positive_net_buy_days_last_180_calendar_days"])
         self.assertIsNone(lhb["daily_net_buy_amount_last_180_calendar_days"])
         self.assertEqual(lhb["daily_net_flow_aggregation_status"], "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION")
-        self.assertEqual(lhb["latest_events"][0]["billboard_net_amt"], 100.0)
+        self.assertEqual(lhb["latest_records"][0]["billboard_net_amt"], 100.0)
         self.assertEqual(lhb["latest_trade_date"], "2014-09-10")
         self.assertTrue(lhb["same_day_quarantined_without_disclosure_timestamp"])
         self.assertTrue(lhb["zero_forward_columns_verified"])
-        self.assertFalse(any(k.startswith("D1_") or k.startswith("D30_") for k in lhb["latest_events"][0]))
+        self.assertFalse(any(k.startswith("D1_") or k.startswith("D30_") for k in lhb["latest_records"][0]))
 
     # 18. ChiNext 2020-08-24 Reform & STAR 20% Board-Specific Limit Rules
     def test_18_board_specific_limit_thresholds_by_effective_date(self):
