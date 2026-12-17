@@ -117,7 +117,7 @@ def load_trade_calendar_window(asof_date: str, cache_dir: Optional[Path] = None,
 
 
 def summarize_lhb_trading_session_windows(rows: List[Dict[str, Any]], sessions: List[str]) -> Dict[str, Any]:
-    """Count raw LHB rows in the last 120/180 verified sessions; never aggregate rows."""
+    """Count raw LHB rows in the last 20/60/120/180 verified sessions; never aggregate rows."""
     if not sessions:
         return {"status": "NOT_AVAILABLE", "reason": "NO_VERIFIED_TRADING_CALENDAR"}
     result: Dict[str, Any] = {
@@ -126,7 +126,7 @@ def summarize_lhb_trading_session_windows(rows: List[Dict[str, Any]], sessions: 
         "calendar_session_count": len(sessions),
         "same_day_excluded": True,
     }
-    for count in (120, 180):
+    for count in (20, 60, 120, 180):
         if len(sessions) < count:
             result[f"raw_record_count_last_{count}_trading_sessions"] = None
             result[f"window_start_{count}_trading_sessions"] = None
