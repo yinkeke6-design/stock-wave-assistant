@@ -29,7 +29,7 @@ jobs:
       - name: Run offline tests and bounded PDF sample
         run: |
           set -euo pipefail
-          python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py scripts/cninfo_pit_sessions.py scripts/test_cninfo_pit_sessions.py
+          python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py scripts/cninfo_pit_sessions.py scripts/test_cninfo_pit_sessions.py scripts/build_cninfo_pit_event_queue.py scripts/test_build_cninfo_pit_event_queue.py
           python -m unittest scripts.test_sample_cninfo_catalyst_pdfs scripts.test_cninfo_pit_sessions scripts.test_build_cninfo_pit_event_queue -v
           python scripts/sample_cninfo_catalyst_pdfs.py
       - name: Upload PDF sample audit
