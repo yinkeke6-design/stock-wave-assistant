@@ -71,6 +71,16 @@ class TestCNINFOPDFSample(unittest.TestCase):
         result = semantic_stage_candidate("项目合同金额约为人民币2亿元。", "ORDER_CONTRACT")
         self.assertEqual(result["label"], "UNCERTAIN")
 
+    def test_future_contract_plan_is_not_misclassified_as_signed(self):
+        text = ("截至本公告日，该项目尚未签署正式合同。"
+                "本公司将根据实际情况履行后续组建项目公司及签署项目合同等信息披露义务。")
+        bid = semantic_stage_candidate(text, "BID_WIN")
+        order = semantic_stage_candidate(text, "ORDER_CONTRACT")
+        reverse_negation = semantic_stage_candidate("合同截至公告日尚未签署。", "ORDER_CONTRACT")
+        self.assertEqual(bid["label"], "UNCERTAIN")
+        self.assertEqual(order["label"], "UNCERTAIN")
+        self.assertEqual(reverse_negation["label"], "UNCERTAIN")
+
     def test_earnings_revision_precedes_first_forecast(self):
         result = semantic_stage_candidate("关于2025年度业绩预告修正公告。", "EARNINGS_FORECAST")
         self.assertEqual(result["label"], "FORECAST_REVISION")
