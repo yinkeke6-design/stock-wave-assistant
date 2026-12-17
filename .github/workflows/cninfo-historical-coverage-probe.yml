@@ -1,4 +1,4 @@
-name: CNINFO historical announcement coverage probe
+name: CNINFO historical announcement coverage probe v2
 
 on:
   push:
