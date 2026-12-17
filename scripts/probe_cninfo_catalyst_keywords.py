@@ -37,7 +37,7 @@ def payload(column,plate,start,end,keyword):
     }
 
 def clean_title(value):
-    return re.sub(r"\\s+", " ", html.unescape(re.sub(r"</?em>", "", value or ""))).strip()
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"</?em>", "", value or ""))).strip()
 
 def title_matches(kind, title):
     patterns = {
