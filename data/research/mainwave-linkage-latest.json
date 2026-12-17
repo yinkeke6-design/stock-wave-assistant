@@ -1,8 +1,8 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-17T04:41:25.183867+00:00",
-  "ci_run_id": "49975711846",
-  "commit": "42df720bce457e3139282169632178f1daf121f3",
+  "generated_at_utc": "2026-12-17T05:43:00.399612+00:00",
+  "ci_run_id": "49983822217",
+  "commit": "0f192166ec5a474bd4147120204a4b321e1ffa08",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
