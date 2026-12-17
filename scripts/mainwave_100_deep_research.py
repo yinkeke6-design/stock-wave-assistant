@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Overnight deepening pass for the 100-security main-wave discovery sample.
+
+Exploratory only: rebuilds PIT technical features, trigger families, forward path
+risk labels, independent candidate clusters and same-security matched controls.
+It does NOT infer news/fundamental causality or claim tradable performance.
+"""
+from __future__ import annotations
+import argparse, json, math
+from pathlib import Path
+import duckdb
+
+FEATURES = ("ret20","ret60","vol20","dd60","dist120","amount_ratio","turn20")
+
+def main(daily, factors, output):
+    d=str(Path(daily).resolve()).replace("'","''")
+    f=str(Path(factors).resolve()).replace("'","''")
+    con=duckdb.connect()
+    con.execute("SET threads=2")
+    con.execute("SET memory_limit='6GB'")
+    con.execute("SET max_temp_directory_size='30GB'")
+    con.execute("SET temp_directory='/tmp/duckdb-mainwave-deep-spill'")
+    con.execute(f"""
+      CREATE TEMP TABLE universe AS
+      SELECT code, min(try_cast(date AS DATE)) first_date,
+             max(try_cast(date AS DATE)) last_date, count(*) n
+      FROM read_csv_auto('{d}',header=true,compression='gzip',all_varchar=true)
+      WHERE code IS NOT NULL AND try_cast(date AS DATE) IS NOT NULL
+      GROUP BY code ORDER BY hash(code),code LIMIT 100
+    """)
+    if con.execute("select count(*) from universe").fetchone()[0] != 100:
+        raise RuntimeError("Historical source did not contain 100 securities")
+    con.execute(f"""
+      CREATE TEMP TABLE factor AS
+      SELECT code,cast(dividOperateDate as date) fd,
+             try_cast(backAdjustFactor as double) factor
+      FROM read_csv_auto('{f}',header=true,compression='gzip',all_varchar=true)
+      WHERE try_cast(backAdjustFactor as double)>0
+    """)
+    con.execute(f"""
+      CREATE TEMP TABLE bars AS
+      SELECT cast(b.date as date) d,b.code,
+        try_cast(b.open as double)*coalesce(f.factor,1) o,
+        try_cast(b.high as double)*coalesce(f.factor,1) h,
+        try_cast(b.low as double)*coalesce(f.factor,1) l,
+        try_cast(b.close as double)*coalesce(f.factor,1) c,
+        try_cast(b.amount as double) amount,
+        try_cast(b.pctChg as double) pct,
+        try_cast(b.turn as double) turn,
+        upper(trim(cast(b.isST as varchar))) st,
+        trim(cast(b.tradestatus as varchar)) ts
+      FROM read_csv_auto('{d}',header=true,compression='gzip',all_varchar=true) b
+      JOIN universe u ON b.code=u.code
+      ASOF LEFT JOIN factor f ON b.code=f.code AND cast(b.date as date)>=f.fd
+      WHERE try_cast(b.close as double)>0 AND try_cast(b.high as double)>0
+        AND try_cast(b.low as double)>0 AND try_cast(b.amount as double)>=0
+        AND trim(cast(b.tradestatus as varchar))='1'
+    """)
+    con.execute("""
+      CREATE TEMP TABLE feat AS
+      SELECT *,row_number() over(partition by code order by d) rn,
+        lag(c,20) over(partition by code order by d) c20,
+        lag(c,60) over(partition by code order by d) c60,
+        max(h) over(partition by code order by d rows between 120 preceding and 1 preceding) hi120,
+        max(h) over(partition by code order by d rows between 60 preceding and 1 preceding) hi60,
+        min(l) over(partition by code order by d rows between 60 preceding and 1 preceding) lo60,
+        min(l) over(partition by code order by d rows between 20 preceding and current row) lo20,
+        avg(amount) over(partition by code order by d rows between 4 preceding and current row) amt5,
+        avg(amount) over(partition by code order by d rows between 19 preceding and current row) amt20,
+        avg(turn) over(partition by code order by d rows between 19 preceding and current row) turn20,
+        stddev_samp(pct) over(partition by code order by d rows between 19 preceding and current row) vol20,
+        max(c) over(partition by code order by d rows between 1 following and 60 following) fhi60,
+        min(c) over(partition by code order by d rows between 1 following and 60 following) flo60,
+        max(c) over(partition by code order by d rows between 1 following and 120 following) fhi120,
+        min(c) over(partition by code order by d rows between 1 following and 120 following) flo120,
+        count(c) over(partition by code order by d rows between 1 following and 60 following) fn60,
+        count(c) over(partition by code order by d rows between 1 following and 120 following) fn120
+      FROM bars
+    """)
+    con.execute("""
+      CREATE TEMP TABLE x AS
+      SELECT *,
+        (c/c20-1)*100 ret20,(c/c60-1)*100 ret60,
+        (c-lo60)/nullif(c,0)*100 dd60,
+        (hi120/c-1)*100 dist120,
+        amt5/nullif(amt20,0) amount_ratio,
+        (hi120-c)/nullif(c,0)*100 base_width,
+        CASE WHEN c>hi120 THEN 'BREAK_120_HIGH'
+             WHEN c>hi60 AND c>0 THEN 'BREAK_60_HIGH_MA_AMOUNT' END trigger_type
+      FROM feat
+    """)
+    # Explicitly retain the second trigger only when its MA and turnover confirmation pass.
+    con.execute("""
+      CREATE TEMP TABLE candidates AS
+      SELECT *, (fhi60/c-1)*100 max_up60,(flo60/c-1)*100 min_down60,
+        (fhi120/c-1)*100 max_up120,(flo120/c-1)*100 min_down120
+      FROM x
+      WHERE rn>120 AND coalesce(st,'') NOT IN ('1','TRUE','T','Y','YES')
+        AND (c>hi120 OR (c>hi60 AND c>0
+          AND c>(select avg(c) from feat z where z.code=x.code and z.rn between x.rn-19 and x.rn)
+          AND amt5>=amt20*1.2))
+    """)
+    # Keep non-overlapping discovery triggers per ticker (120 eligible bars).
+    con.execute("""
+      CREATE TEMP TABLE ev AS
+      SELECT * EXCLUDE(seq) FROM (
+        SELECT *, row_number() over(partition by code order by rn) seq
+        FROM candidates
+      ) WHERE seq=1
+    """)
+    # Same-security controls: nearby non-trigger sessions, excluding a 120-bar event neighborhood.
+    con.execute("""
+      CREATE TEMP TABLE controls AS
+      SELECT e.code,e.d event_date,e.rn event_rn,b.d control_date,b.rn control_rn,
+        abs(b.rn-e.rn) bar_distance,
+        abs(coalesce(b.ret20,0)-coalesce(e.ret20,0))/20.0
+        +abs(coalesce(b.ret60,0)-coalesce(e.ret60,0))/40.0
+        +abs(coalesce(b.vol20,0)-coalesce(e.vol20,0))/2.0
+        +abs(coalesce(b.dd60,0)-coalesce(e.dd60,0))/25.0
+        +abs(coalesce(b.dist120,0)-coalesce(e.dist120,0))/35.0
+        +abs(coalesce(b.amount_ratio,1)-coalesce(e.amount_ratio,1))/1.0
+        +abs(coalesce(b.turn20,0)-coalesce(e.turn20,0))/5.0 distance
+      FROM ev e JOIN x b ON b.code=e.code AND abs(b.rn-e.rn) between 121 and 252
+      WHERE b.rn>120 AND coalesce(b.st,'') NOT IN ('1','TRUE','T','Y','YES')
+        AND NOT EXISTS (SELECT 1 FROM ev z WHERE z.code=b.code AND abs(z.rn-b.rn)<=120)
+        AND b.ret20 IS NOT NULL AND b.ret60 IS NOT NULL AND b.vol20 IS NOT NULL
+    """)
+    con.execute("""
+      CREATE TEMP TABLE best_control AS
+      SELECT * EXCLUDE(rk) FROM (
+        SELECT *,row_number() over(partition by code,event_rn order by distance,bar_distance,control_date) rk
+        FROM controls
+      ) WHERE rk=1
+    """)
+    evrows=con.execute("""
+      SELECT code,cast(d as varchar) signal_date,rn,trigger_type,c signal_close,
+        ret20,ret60,vol20,dd60,dist120,amount_ratio,turn20,base_width,
+        fn60,fn120,max_up60,min_down60,max_up120,min_down120
+      FROM ev ORDER BY code,rn
+    """).fetchall()
+    cols=["code","signal_date","rn","trigger_type","signal_close","ret20","ret60","vol20","dd60","dist120","amount_ratio","turn20","base_width","future_bars60","future_bars120","future_max_up60_pct","future_min_down60_pct","future_max_up120_pct","future_min_down120_pct"]
+    events=[dict(zip(cols,r)) for r in evrows]
+    crows=con.execute("""
+      SELECT code,cast(event_date as varchar),cast(control_date as varchar),
+        bar_distance,distance
+      FROM best_control ORDER BY code,event_rn
+    """).fetchall()
+    controls_out=[dict(zip(["code","event_date","control_date","trading_bar_distance","scaled_feature_distance"],r)) for r in crows]
+    # Merge overlapping forward candidate intervals into exploratory wave episodes.
+    bycode={}
+    for e in events: bycode.setdefault(e["code"],[]).append(e)
+    episodes=[]
+    for code,es in bycode.items():
+      es.sort(key=lambda z:z["rn"])
+      cur=None
+      for e in es:
+        end=e["rn"]+(120 if e["future_bars120"]==120 else int(e["future_bars120"] or 0))
+        if cur is None or e["rn"]>cur["last_bar"]:
+          if cur: episodes.append(cur)
+          cur={"code":code,"start_date":e["signal_date"],"start_bar":e["rn"],"last_bar":end,"candidate_events":1,"trigger_types":[e["trigger_type"]]}
+        else:
+          cur["last_bar"]=max(cur["last_bar"],end);cur["candidate_events"]+=1
+          if e["trigger_type"] not in cur["trigger_types"]:cur["trigger_types"].append(e["trigger_type"])
+      if cur:episodes.append(cur)
+    summary={
+      "sampled_securities":100,"securities_with_candidates":len(bycode),
+      "candidate_events":len(events),"independent_forward_clusters":len(episodes),
+      "matched_controls":len(controls_out),
+      "events_with_complete_60_bar_path":sum(e["future_bars60"]==60 for e in events),
+      "events_with_complete_120_bar_path":sum(e["future_bars120"]==120 for e in events),
+      "events_future_max_up_120_ge_50pct":sum((e["future_max_up120_pct"] or -1e9)>=50 for e in events if e["future_bars120"]==120),
+      "events_future_max_up_120_ge_100pct":sum((e["future_max_up120_pct"] or -1e9)>=100 for e in events if e["future_bars120"]==120)
+    }
+    report={
+      "status":"exploratory_deepened_100_security_study_not_strategy_not_causal",
+      "method":{
+        "sample":"same deterministic hash-selected 100 codes from pinned BaoStock daily dataset",
+        "price_adjustment":"ASOF LEFT JOIN same-code back-adjust factor by dividendOperateDate <= bar date; fallback factor 1.0 retained and must be audited",
+        "predictors":"all technical features use data through candidate/control session close only",
+        "trigger_types":"BREAK_120_HIGH or BREAK_60_HIGH_MA_AMOUNT; note the 60-day family confirmation in this implementation is an approximate rolling-MA/amount screen and should be audited against the baseline discovery logic",
+        "forward_path":"future maximum/minimum adjusted close over next 60/120 stock-traded bars; path drawdown proxy is future minimum vs entry, not peak-to-trough max drawdown",
+        "controls":"one nearest same-security non-trigger date within +/-121 to +/-252 stock-traded bars, matched on seven pre-session technical features using fixed transparent scaling; not causal matching and no sector/market-state matching",
+        "episodes":"candidate forward windows merged when they overlap; episode intervals are exploratory, not definitive start/end labels",
+        "news_fundamentals":"not available in this batch; no policy/order/earnings attribution is inferred"
+      },
+      "limitations":[
+        "hash sample is not stratified by industry, era, delisting status or market regime",
+        "BaoStock historical universe may have survivorship and coverage gaps",
+        "back-adjust factor semantics and missing-factor fallback require independent verification",
+        "adjusted-close max/min path labels are not executable returns",
+        "future minimum from entry is not peak-to-trough maximum drawdown",
+        "control dates are same-security proximity controls, not fully propensity-matched causal controls",
+        "trigger implementation must be reconciled with baseline candidate rule before interpreting branch differences",
+        "no PIT news, filings, industry supply-demand, earnings expectation baseline or institutional-flow evidence included",
+        "no trading costs, fill rules, T+1, limit-up/down, suspensions beyond stock-traded bars, delisting liquidation or portfolio simulation"
+      ],
+      "summary":summary,"events":events,"matched_controls":controls_out,"candidate_clusters":episodes
+    }
+    Path(output).parent.mkdir(parents=True,exist_ok=True)
+    Path(output).write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
+    print(json.dumps(summary,ensure_ascii=False))
+    con.close()
+
+if __name__=="__main__":
+ p=argparse.ArgumentParser()
+ p.add_argument("--daily",required=True);p.add_argument("--factors",required=True);p.add_argument("--output",required=True)
+ a=p.parse_args();main(a.daily,a.factors,a.output)
