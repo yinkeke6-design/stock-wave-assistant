@@ -54,6 +54,23 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertEqual(framework["label"], "FRAMEWORK_ONLY")
         self.assertEqual(signed["label"], "MATERIAL_CONTRACT_SIGNED")
 
+    def test_negated_contract_signing_is_not_labeled_as_executed(self):
+        not_signed = semantic_stage_candidate("项目已中标，但截至公告日尚未签署正式合同。", "BID_WIN")
+        not_yet = semantic_stage_candidate("截至公告日，公司尚未与客户签订合同。", "ORDER_CONTRACT")
+        signed = semantic_stage_candidate("公司已与客户签订正式合同。", "ORDER_CONTRACT")
+        self.assertEqual(not_signed["label"], "UNCERTAIN")
+        self.assertEqual(not_yet["label"], "UNCERTAIN")
+        self.assertEqual(signed["label"], "MATERIAL_CONTRACT_SIGNED")
+
+    def test_formal_award_notice_precedes_unsigned_contract_mention(self):
+        result = semantic_stage_candidate(
+            "公司已收到《中标通知书》，但项目尚未签订正式合同。", "BID_WIN")
+        self.assertEqual(result["label"], "FORMAL_AWARD_NOTICE")
+
+    def test_contract_amount_alone_does_not_prove_signed_contract(self):
+        result = semantic_stage_candidate("项目合同金额约为人民币2亿元。", "ORDER_CONTRACT")
+        self.assertEqual(result["label"], "UNCERTAIN")
+
     def test_earnings_revision_precedes_first_forecast(self):
         result = semantic_stage_candidate("关于2025年度业绩预告修正公告。", "EARNINGS_FORECAST")
         self.assertEqual(result["label"], "FORECAST_REVISION")
