@@ -93,7 +93,7 @@ def calculate_pre_event_features(seq, event_index):
     prior15 = [_safe_float(x.get("amount")) for x in pre[-20:-5]]
     recent5 = [_safe_float(x.get("amount")) for x in pre[-5:]]
     key = "pre_amount_ratio5_vs_prior15"
-    if len(prior15) == 15 and len(recent5) == 5 and all(v is not None for v in prior15 + recent5):
+    if len(prior15) == 15 and len(recent5) == 5 and all(v is not None and v >= 0 for v in prior15 + recent5):
         base = sum(prior15) / 15
         out[key] = round((sum(recent5) / 5) / base, 4) if base > 0 else None
         quality[key] = "AVAILABLE" if out[key] is not None else "INVALID_DENOMINATOR"
