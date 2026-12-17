@@ -35,6 +35,12 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertEqual(fields["bid_stage"]["evidence"][0]["page"], 1)
         self.assertIn("中标通知书", fields["bid_stage"]["evidence"][0]["evidence"])
 
+    def test_contract_performance_term_synonyms(self):
+        order = extract_fields(["合同履行期为项目验收后两年，交货时间另行约定。"], "ORDER_CONTRACT")
+        bid = extract_fields(["项目供货期为合同签订后六个月。"], "BID_WIN")
+        self.assertEqual(order["performance_term"]["status"], "FOUND")
+        self.assertEqual(bid["performance_term"]["status"], "FOUND")
+
     def test_bid_stage_distinguishes_prequalification_and_formal_notice(self):
         pre = semantic_stage_candidate("公司被确定为本项目中标第一候选人，尚未收到中标通知书。", "BID_WIN")
         formal = semantic_stage_candidate("公司于近日收到招标人发来的《中标通知书》。", "BID_WIN")
