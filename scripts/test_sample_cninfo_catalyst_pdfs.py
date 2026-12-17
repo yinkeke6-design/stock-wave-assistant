@@ -133,6 +133,27 @@ class TestCNINFOPDFSample(unittest.TestCase):
         self.assertIn("1,000万元", fields["forecast_net_profit"]["evidence"][0]["evidence"])
         self.assertIn("800万元", fields["forecast_deducted_profit"]["evidence"][0]["evidence"])
 
+    def test_earnings_forecast_extracts_table_yoy_and_pre_audit_variants(self):
+        page = (
+            "一、预计的业绩情况\\n"
+            "归属于上市公司股东的净利润 盈利：4,300万元—5,200万元\\n"
+            "比上年同期下降：63.09%至55.37%。\\n"
+            "扣除非经常性损益后的净利润 盈利：3,800万元—4,500万元。\\n"
+            "本次业绩预告未经注册会计师预审计。\\n"
+            "三、业绩变动原因说明\\n"
+            "产品售价下降，原材料成本上涨，导致毛利率下降。\\n"
+            "四、其他说明事项\\n"
+            "最终数据以正式报告为准。"
+        )
+        fields = extract_fields([page], "EARNINGS_FORECAST")
+        self.assertIn("4,300万元", fields["forecast_net_profit"]["evidence"][0]["evidence"])
+        self.assertIn("3,800万元", fields["forecast_deducted_profit"]["evidence"][0]["evidence"])
+        self.assertIn("比上年同期下降", fields["forecast_yoy_context"]["evidence"][0]["evidence"])
+        self.assertIn("未经注册会计师预审计", fields["forecast_audit_status"]["evidence"][0]["evidence"])
+        reason = fields["forecast_reason"]["evidence"][0]["evidence"]
+        self.assertIn("产品售价下降", reason)
+        self.assertNotIn("四、其他说明事项", reason)
+
     def test_earnings_forecast_does_not_invent_missing_profit_basis(self):
         fields = extract_fields(["公司预计业绩同比增长，但未披露扣非净利润。"], "EARNINGS_FORECAST")
         self.assertEqual(fields["forecast_net_profit"]["status"], "NOT_FOUND_IN_EXTRACTED_TEXT")
