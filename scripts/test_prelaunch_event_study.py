@@ -19,6 +19,24 @@ class EventTimingTests(unittest.TestCase):
         self.assertEqual(features,changed_features)
         self.assertGreater(features["pre_amount_ratio5_vs_prior15"],0)
 
+    def test_amount_expansion_uses_non_overlapping_5_vs_prior15_sessions(self):
+        bars=[]
+        for i in range(20):
+            bars.append({"_date":date(2024,1,1)+timedelta(days=i),"_close":10.0,"_high":10.5,
+                         "amount":100 if i < 15 else 200,"turn":1.0})
+        features,quality=calculate_pre_event_features(bars,20)
+        self.assertEqual(features["pre_amount_ratio5_vs_prior15"],2.0)
+        self.assertEqual(quality["pre_amount_ratio5_vs_prior15"],"AVAILABLE")
+
+    def test_amount_expansion_rejects_zero_or_negative_baseline(self):
+        bars=[]
+        for i in range(20):
+            bars.append({"_date":date(2024,1,1)+timedelta(days=i),"_close":10.0,"_high":10.5,
+                         "amount":0 if i < 15 else 200,"turn":1.0})
+        features,quality=calculate_pre_event_features(bars,20)
+        self.assertIsNone(features["pre_amount_ratio5_vs_prior15"])
+        self.assertEqual(quality["pre_amount_ratio5_vs_prior15"],"INVALID_DENOMINATOR")
+
     def test_pre_features_mark_insufficient_history(self):
         bars=[{"_date":date(2024,1,1),"_close":10.0,"_high":10.5,"amount":100,"turn":1.0}]
         features,quality=calculate_pre_event_features(bars,1)
