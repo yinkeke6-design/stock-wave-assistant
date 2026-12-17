@@ -97,12 +97,12 @@ def run(events_path, daily_path, launches_path, output_path, cluster_gap=20):
                "timestamp_quality":"EXACT_PREOPEN" if parse_time(e.get("public_time","")) and parse_time(e.get("public_time","")) < time(9,30) else ("DATE_ONLY_CONSERVATIVE_NEXT_SESSION" if not parse_time(e.get("public_time","")) else "EXACT_TIME_DEFERRED_NEXT_SESSION"),
                "source_url":e.get("source_url") or None}
         for n in (20,60,120):
-            if idx >= n:
-                base=seq[idx-n]["_close"]
+            if idx > n:
+                base=seq[idx-n-1]["_close"]
                 row[f"pre_ret{n}_pct"]=round((seq[idx-1]["_close"]/base-1)*100,3)
             else:
                 row[f"pre_ret{n}_pct"]=None
-            future=seq[idx:idx+n]
+            future=seq[idx+1:idx+n+1]
             row[f"post_max{n}_pct"]=round((max(x["_close"] for x in future)/seq[idx]["_close"]-1)*100,3) if len(future)==n else None
         prior=[d for d in launch_map[code] if d <= seq[idx]["_date"]]
         nxt=[d for d in launch_map[code] if d > seq[idx]["_date"]]
