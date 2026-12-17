@@ -11,6 +11,7 @@ on:
       - "scripts/test_build_cninfo_pit_event_queue.py"
       - "scripts/export_cninfo_pit_calendar.py"
       - "scripts/test_export_cninfo_pit_calendar.py"
+      - "data/research/cninfo_pdf_gold_standard_template.csv"
       - ".github/workflows/cninfo-catalyst-pdf-sample.yml"
   workflow_dispatch:
 permissions:
@@ -18,7 +19,7 @@ permissions:
 jobs:
   sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,19 +27,37 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install bounded PDF parser dependency
-        run: python -m pip install --disable-pip-version-check pypdf==5.9.0
+      - name: Install bounded PDF parser and calendar client
+        run: python -m pip install --disable-pip-version-check pypdf==5.9.0 baostock
       - name: Run offline tests and bounded PDF sample
         run: |
           set -euo pipefail
-          python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py scripts/cninfo_pit_sessions.py scripts/test_cninfo_pit_sessions.py scripts/build_cninfo_pit_event_queue.py scripts/test_build_cninfo_pit_event_queue.py
+          python -m py_compile scripts/sample_cninfo_catalyst_pdfs.py scripts/test_sample_cninfo_catalyst_pdfs.py scripts/cninfo_pit_sessions.py scripts/test_cninfo_pit_sessions.py scripts/build_cninfo_pit_event_queue.py scripts/test_build_cninfo_pit_event_queue.py scripts/export_cninfo_pit_calendar.py scripts/test_export_cninfo_pit_calendar.py
           python -m unittest scripts.test_sample_cninfo_catalyst_pdfs scripts.test_cninfo_pit_sessions scripts.test_build_cninfo_pit_event_queue scripts.test_export_cninfo_pit_calendar -v
           python scripts/sample_cninfo_catalyst_pdfs.py
-      - name: Upload PDF sample audit
+      - name: Export complete BaoStock calendar proxy
+        run: |
+          set -euo pipefail
+          python scripts/export_cninfo_pit_calendar.py \
+            --start 2012-07-03 \
+            --end 2026-06-06 \
+            --source-url https://github.com/baostock/baostock \
+            --output output/cninfo-pit-calendar-proxy.csv
+      - name: Map 36-row annotation queue to conservative PIT sessions
+        run: |
+          set -euo pipefail
+          python scripts/build_cninfo_pit_event_queue.py \
+            --annotations data/research/cninfo_pdf_gold_standard_template.csv \
+            --calendar output/cninfo-pit-calendar-proxy.csv \
+            --output output/CNINFO-PIT-EVENT-QUEUE.csv
+      - name: Upload PDF, calendar and PIT queue audit
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CNINFO-PDF-SAMPLE-AUDIT-${{ github.run_id }}
-          path: output/CNINFO-PDF-SAMPLE-AUDIT.json
+          name: CNINFO-PDF-PIT-AUDIT-${{ github.run_id }}
+          path: |
+            output/CNINFO-PDF-SAMPLE-AUDIT.json
+            output/cninfo-pit-calendar-proxy.csv
+            output/CNINFO-PIT-EVENT-QUEUE.csv
           if-no-files-found: warn
           retention-days: 90
