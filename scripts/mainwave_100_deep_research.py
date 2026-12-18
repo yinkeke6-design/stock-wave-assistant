@@ -251,7 +251,8 @@ def main(daily, factors, output):
         "no PIT news, filings, industry supply-demand, earnings expectation baseline or institutional-flow evidence included",
         "no trading costs, fill rules, T+1, limit-up/down, suspensions beyond stock-traded bars, delisting liquidation or portfolio simulation"
       ],
-      "data_quality":{"valid_tradable_bars":factor_total_bar_count,"bars_missing_back_adjust_factor":factor_missing_bar_count,"raw_sample_ohlc_inconsistent_rows":raw_ohlc_invalid_count,"back_adjust_factor_missing_rate_pct":round(factor_missing_bar_count/factor_total_bar_count*100,4) if factor_total_bar_count else None},\n      "summary":summary,"events":events,"matched_controls":controls_out,"candidate_clusters":episodes
+      "data_quality":{"valid_tradable_bars":factor_total_bar_count,"bars_missing_back_adjust_factor":factor_missing_bar_count,"raw_sample_ohlc_inconsistent_rows":raw_ohlc_invalid_count,"back_adjust_factor_missing_rate_pct":round(factor_missing_bar_count/factor_total_bar_count*100,4) if factor_total_bar_count else None},
+      "summary":summary,"events":events,"matched_controls":controls_out,"candidate_clusters":episodes
     }
     Path(output).parent.mkdir(parents=True,exist_ok=True)
     Path(output).write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
