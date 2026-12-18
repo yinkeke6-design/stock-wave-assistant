@@ -144,8 +144,17 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
             # Keep the nearest preceding unit instead of discarding it merely
             # because a heading follows it.
             unit_matches = list(unit_re.finditer(prefix))
-            unit_hint = unit_matches[-1].group(1) if unit_matches else None
+            nearest_unit = unit_matches[-1] if unit_matches else None
+            unit_hint = nearest_unit.group(1) if nearest_unit else None
+            unit_hint_distance_chars = (idx - (max(0, idx - 2200) + nearest_unit.end())) if nearest_unit else None
             section_hint = max(section_hits, default=(-1, None))[1]
+            # A unit found far above the current label may belong to another
+            # table. Keep the raw hint for audit, but only authorize conversion
+            # when it is close to this row and a recognizable table section exists.
+            unit_hint_verified = bool(
+                unit_hint and unit_hint_distance_chars is not None
+                and unit_hint_distance_chars <= 300 and section_hint
+            )
             score = 0
             if any(x in snippet for x in ("本报告期", "本期数", "本期金额", "本报告期末")):
                 score += 3
@@ -178,7 +187,14 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
                 "label": label,
                 "context": snippet,
                 "unit_hint": unit_hint,
+                "unit_hint_distance_chars": unit_hint_distance_chars,
+                "unit_hint_verified": unit_hint_verified,
                 "section_hint": section_hint,
+                # Flattened PDF text has no reliable x/y cell coordinates.
+                # Numeric order therefore remains unverified even when two
+                # period labels occur nearby in the extracted text.
+                "numeric_column_mapping_verified": False,
+                "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
                 "context_score": score,
                 "numeric_tokens_after_label": numbers[:12],
                 "has_parent_company_columns": (
