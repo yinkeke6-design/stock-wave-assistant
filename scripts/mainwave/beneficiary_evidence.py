@@ -406,13 +406,15 @@ def _extract_cninfo_pdf_excerpt(
             excerpt = cleaned[start : start + 420]
             break
 
-    period_m = re.search(r"(20\d{2}\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)", cleaned[:800])
+    # Use the shared period parser so the returned metadata has one explicit,
+    # locally-bound value (avoids stale variable-name regressions in this path).
+    extracted_report_period = _extract_report_period(cleaned)
     return {
         "text_extraction_status": "EXTRACTED_TEXT",
         "backend": backend,
         "pdf_bytes": pdf_bytes_len,
         "cjk_chars_extracted": cjk_count,
-        "extracted_report_period": period_m.group(1) if period_m else None,
+        "extracted_report_period": extracted_report_period,
         "body_keyword_hits": body_kw_hits,
         "body_order_term_hits": body_order_term_hits,
         "body_order_context_hits": body_order_context_hits,
