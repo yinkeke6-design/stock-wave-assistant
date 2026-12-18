@@ -1,0 +1,71 @@
+name: Main-Wave Historical Path Audit
+
+on:
+  push:
+    branches:
+      - research/window-integrity-audit-v2
+    paths:
+      - "scripts/run_mainwave_path_audit.py"
+      - "scripts/mainwave/stage_machine.py"
+      - "scripts/mainwave/technical_paths.py"
+      - "scripts/mainwave/market_engine.py"
+      - ".github/workflows/mainwave-historical-path-audit.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: mainwave-historical-path-audit
+  cancel-in-progress: false
+
+jobs:
+  reuse-preserved-dataset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/window-integrity-audit-v2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Reuse the existing full BaoStock dataset (no recollection)
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: 48123450347
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+
+      - name: Verify preserved inputs
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          test -s /tmp/baostock-data/securities.csv
+          gzip -t /tmp/baostock-data/daily_all.csv.gz
+          gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
+
+      - name: Run Changdian and recent-IPO rolling path audit
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          MAINWAVE_CACHE_DIR: /tmp/mainwave-path-audit-cache
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/run_mainwave_path_audit.py scripts/scan_mainwave_history.py
+          python scripts/run_mainwave_path_audit.py \
+            --output-dir output/mainwave-path-audit \
+            --recent-universe 30 \
+            --recent-scan-limit 8
+
+      - name: Upload causal rolling audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAINWAVE-HISTORICAL-PATH-AUDIT-${{ github.run_id }}
+          path: output/mainwave-path-audit/
+          retention-days: 90
+          if-no-files-found: error
