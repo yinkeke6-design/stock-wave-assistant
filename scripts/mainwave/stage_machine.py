@@ -173,15 +173,48 @@ def evaluate_stage(
                 and band_limit in (10.0, 15.0, 20.0, 30.0)
                 and width <= band_limit
             ):
+                late_low_change = _number(band.get("late_low_vs_early_low_pct"))
+                volatility_ratio = _number(band.get("late_vs_early_return_volatility_ratio"))
+                amount_ratio = _number(band.get("amount_late_vs_early_ratio"))
+                turnover_ratio = _number(band.get("turnover_late_vs_early_ratio"))
+
+                # Descriptive diagnostics only. These dimensions are deliberately
+                # NOT hard gates: different launch paths may have different base
+                # structures, and unavailable source fields must remain UNKNOWN.
+                low_structure = (
+                    "UNKNOWN" if late_low_change is None
+                    else ("LOWER_LOW" if late_low_change < -1.0
+                          else ("HIGHER_LOW" if late_low_change > 1.0 else "STABLE_LOW"))
+                )
+                volatility_state = (
+                    "UNKNOWN" if volatility_ratio is None
+                    else ("CONTRACTING" if volatility_ratio < 1.0
+                          else ("EXPANDING" if volatility_ratio > 1.0 else "UNCHANGED"))
+                )
+                amount_state = (
+                    "UNKNOWN" if amount_ratio is None
+                    else ("QUIETER" if amount_ratio < 1.0 else "NOT_QUIETER")
+                )
+                turnover_state = (
+                    "UNKNOWN" if turnover_ratio is None
+                    else ("QUIETER" if turnover_ratio < 1.0 else "NOT_QUIETER")
+                )
                 duration_candidates.append({
                     "source": duration_set_name,
                     "band": band_name,
                     "sessions": sessions,
                     "range_width_pct": width,
+                    "quality_profile": "DESCRIPTIVE_NON_GATING",
+                    "low_structure": low_structure,
+                    "late_low_vs_early_low_pct": late_low_change,
+                    "volatility_state": volatility_state,
+                    "late_vs_early_return_volatility_ratio": volatility_ratio,
+                    "amount_state": amount_state,
+                    "amount_late_vs_early_ratio": amount_ratio,
                     "amount_metrics_status": band.get("amount_metrics_status"),
+                    "turnover_state": turnover_state,
+                    "turnover_late_vs_early_ratio": turnover_ratio,
                     "turnover_metrics_status": band.get("turnover_metrics_status"),
-                    "late_low_vs_early_low_pct": band.get("late_low_vs_early_low_pct"),
-                    "late_vs_early_return_volatility_ratio": band.get("late_vs_early_return_volatility_ratio"),
                 })
     qualified_widths = [key for key, passed in width_gates.items() if passed is True]
     # A single independently valid window OR a sustained multi-band consolidation
