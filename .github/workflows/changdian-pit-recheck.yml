@@ -135,6 +135,7 @@ jobs:
             --output output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
 
       - name: Publish corrected research reports to the research branch
+        continue-on-error: true
         env:
           TARGET_BRANCH: research/window-integrity-audit-v2
         run: |
