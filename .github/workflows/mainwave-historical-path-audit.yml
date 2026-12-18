@@ -10,6 +10,7 @@ on:
       - "scripts/scan_mainwave_history.py"
       - "scripts/mainwave/pre_acceleration_audit.py"
       - "scripts/test_pre_acceleration_audit.py"
+      - "scripts/test_scan_mainwave_history.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/mainwave/technical_paths.py"
       - "scripts/mainwave/market_engine.py"
@@ -30,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: research/window-integrity-audit-v2
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-python@v5
         with:
