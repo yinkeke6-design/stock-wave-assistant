@@ -152,6 +152,11 @@ jobs:
           cp output/CHANGDIAN-2014-PIT-CASE-REPORT.json /tmp/CHANGDIAN-2014-PIT-CASE-REPORT.json
           cp output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
           git fetch origin "refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
+          BRANCH_HEAD="$(git rev-parse "refs/remotes/origin/$TARGET_BRANCH")"
+          if [ "$BRANCH_HEAD" != "$GITHUB_SHA" ]; then
+            echo "Skipping stale research output: run SHA $GITHUB_SHA is no longer branch HEAD ($BRANCH_HEAD)."
+            exit 0
+          fi
           git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
           cp /tmp/CHANGDIAN-2014-PIT-CASE-REPORT.json data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json
           cp /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
