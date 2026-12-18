@@ -21,9 +21,9 @@ from .data_standard import (
 # Every URL here must be HTTP-200 verified and have published_date <= event_occurred_date (or exact event window).
 SEED_VERIFIED_POLICIES: List[Dict[str, Any]] = [
     {
-        "event_id": "EVENT-20140924-IC-FUND",
-        "title": "国家集成电路产业投资基金设立及《国家集成电路产业发展推进纲要》政策落地",
-        "event_occurred_date": "2014-09-24",
+        "event_id": "EVENT-20140626-IC-GUIDELINE",
+        "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
+        "event_occurred_date": "2014-06-26",
         "published_date": "2014-06-26",
         "source_org": "中央网信办/工信部/国务院",
         "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
@@ -37,7 +37,7 @@ SEED_VERIFIED_POLICIES: List[Dict[str, Any]] = [
         ],
         "policy_keywords": ["集成电路", "芯片", "封装", "测试", "半导体", "晶圆", "电子设备"],
         "target_sectors": ["集成电路", "半导体封装测试", "半导体设备材料"],
-        "pit_note": "2014-06-25/26国务院及工信部正式公布《推进纲要》明确设立国家产业投资基金；2014-09-24发起人协议签署（官方媒体报道见于2014年10月14-15日，已被PIT过滤器排除在2014-09-24截点之外）。",
+        "pit_note": "本条仅表示2014-06-25/26公开的推进纲要。2014-09-24发起人协议签署是另一事件，其公开报道在2014-10-14至15日；未取得该签署事件的原始公开链接前，不得把它并入本条或在2014-09-24时点视为已公开。",
     },
     {
         "event_id": "EVENT-20120709-NEV-PLAN",
