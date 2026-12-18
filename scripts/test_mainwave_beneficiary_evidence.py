@@ -29,6 +29,8 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertEqual([x["url"] for x in selected],
                          ["keyword.pdf", "q1.pdf", "annual.pdf", "q3.pdf"])
         self.assertEqual(len(_select_cninfo_fulltext_candidates(candidates, max_fulltext_pdfs=2)), 2)
+        # Default PIT review should not silently stop after four filings when more are available.
+        self.assertEqual(len(_select_cninfo_fulltext_candidates(candidates)), len(candidates))
 
     def test_pdf_extractor_prefers_text_with_more_financial_labels(self):
         ghostscript_text = "封装测试半导体" * 40
