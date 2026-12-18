@@ -261,9 +261,22 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         sim = simulate_forward_execution("sh.600584", "2024-01-01", horizons=(1,), bars_override=bars)
         self.assertEqual(sim["actual_entry_date"], "2024-01-03")
         self.assertEqual(sim["entry_skipped_bars"], 1)
+        self.assertEqual(
+            sim["execution_verification_status"],
+            "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        )
+        self.assertEqual(
+            sim["return_interpretation"],
+            "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+        )
+        self.assertIn("order-book depth", " ".join(sim["execution_limitations"]))
         h1 = sim["horizons"]["1d"]
         self.assertEqual(h1["actual_exit_date"], "2024-01-05")
         self.assertEqual(h1["deferred_exit_days"], 1)
+        self.assertEqual(
+            h1["execution_verification_status"],
+            "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        )
 
     # 09b. A locked-down position at the end of available data is unresolved, not force-sold.
     def test_09b_dataset_end_while_limit_down_does_not_backdate_exit(self):
