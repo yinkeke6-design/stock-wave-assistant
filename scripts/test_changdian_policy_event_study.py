@@ -42,11 +42,7 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
 
     def test_suspension_skips_to_next_tradable_bar(self):
         bars = make_bars("sh.600584")
-        for i, row in enumerate(bars):
-            row["date"] = f"2014-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}"
-        bars[50]["date"] = "2014-06-26"
         bars[51]["tradestatus"] = "0"
-        bars.sort(key=lambda x: x["date"])
         result = analyze_security_path("sh.600584", "长电科技", bars, event_date="2014-06-26")
         self.assertEqual(result["t1_open_execution"]["entry_date"], bars[52]["date"])
 
