@@ -12,7 +12,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from .technical_paths import compute_technical_path_evidence\n\nfrom .data_standard import (
+from .technical_paths import compute_technical_path_evidence
+
+from .data_standard import (
     DEFAULT_BAOSTOCK_DIR,
     DEFAULT_CACHE_DIR,
     load_securities_master,
@@ -522,6 +524,7 @@ def compute_technical_features(
     ret60 = _ret_n(tradable, 60)
 
     breadth = load_market_breadth_on_date(asof.isoformat(), cache_dir=cache_dir)
+    technical_path_evidence = compute_technical_path_evidence(tradable, asof.isoformat())
 
     # Industry peer relative strength (if peer_codes supplied)
     ind_strength: Dict[str, Any] = {"status": "NOT_AVAILABLE"}
@@ -582,6 +585,7 @@ def compute_technical_features(
         "stock_ret60_pct": ret60,
         "market_breadth": breadth,
         "industry_strength_pit": ind_strength,
+        "technical_path_evidence": technical_path_evidence,
         "ohlcv_amount_proxy_note": {
             "avg_amount_20d": round(sum(amts20) / len(amts20), 2) if amts20 else None,
             "is_institutional_flow": False,
