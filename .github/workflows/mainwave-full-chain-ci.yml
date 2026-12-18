@@ -20,6 +20,7 @@ on:
       - "scripts/mainwave/**"
       - "scripts/test_mainwave_stage_machine.py"
       - "scripts/scan_mainwave_history.py"
+      - "scripts/test_mainwave_history_scan.py"
       - "scripts/research_mainwave_swing.py"
       - "scripts/run_mainwave_pipeline.py"
       - "scripts/run_full_chain_pipeline.py"
