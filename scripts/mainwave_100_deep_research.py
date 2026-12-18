@@ -27,6 +27,87 @@ def select_cooldown_rows(rows, code_index, rn_index, cooldown=120):
     return chosen
 
 
+def _mean(values):
+    vals=[float(v) for v in values if v is not None]
+    return sum(vals)/len(vals) if vals else None
+
+
+def _median(values):
+    vals=sorted(float(v) for v in values if v is not None)
+    if not vals:
+        return None
+    n=len(vals)
+    return vals[n//2] if n%2 else (vals[n//2-1]+vals[n//2])/2
+
+
+def match_quality_diagnostics(events, controls):
+    """Describe overlap, balance, match distance and paired outcomes; never certify causality."""
+    by_event={(e["code"],e["signal_date"]):e for e in events}
+    matched=[(c,by_event[(c["code"],c["event_date"])]) for c in controls
+             if (c["code"],c["event_date"]) in by_event]
+    features=("ret20","ret60","vol20","dd60","dist120","amount_ratio","turn20")
+    balance={}
+    for feature in features:
+        ev=[float(c["event_"+feature]) for c,_ in matched if c.get("event_"+feature) is not None]
+        co=[float(c["control_"+feature]) for c,_ in matched if c.get("control_"+feature) is not None]
+        em,cm=_mean(ev),_mean(co)
+        if len(ev)>1 and len(co)>1:
+            import statistics
+            pooled=((statistics.variance(ev)+statistics.variance(co))/2)**0.5
+        else:
+            pooled=0.0
+        smd=(em-cm)/pooled if pooled else None
+        lo=max(min(ev),min(co)) if ev and co else None
+        hi=min(max(ev),max(co)) if ev and co else None
+        balance[feature]={
+            "event_mean":em,"control_mean":cm,"standardized_mean_difference":smd,
+            "absolute_smd":abs(smd) if smd is not None else None,
+            "common_support_lower":lo,"common_support_upper":hi,
+            "common_support_overlap":bool(lo is not None and hi is not None and lo<=hi),
+            "event_n":len(ev),"control_n":len(co)
+        }
+    distances=[float(c["scaled_feature_distance"]) for c,_ in matched]
+    distance_summary={}
+    for q,name in ((0.5,"p50"),(0.75,"p75"),(0.9,"p90"),(0.95,"p95"),(0.99,"p99")):
+        if distances:
+            vals=sorted(distances); pos=(len(vals)-1)*q; low=int(pos); high=min(low+1,len(vals)-1)
+            distance_summary[name]=vals[low]+(vals[high]-vals[low])*(pos-low)
+        else:
+            distance_summary[name]=None
+    distance_summary["min"]=min(distances) if distances else None
+    distance_summary["max"]=max(distances) if distances else None
+    distance_summary["mean"]=_mean(distances)
+    distance_summary["coverage_by_distance_threshold"]={
+        str(t):sum(x<=t for x in distances) for t in (1,2,3,4,5,6,8,10)
+    }
+    event_up=[e.get("future_max_up120_pct") for _,e in matched
+              if e.get("future_bars120")==120 and e.get("future_max_up120_pct") is not None]
+    control_up=[c.get("control_future_max_up120_pct") for c,e in matched
+                if e.get("control_future_bars120")==120 and e.get("control_future_max_up120_pct") is not None
+                and e.get("future_bars120")==120 and e.get("future_max_up120_pct") is not None]
+    paired_delta=[float(e["future_max_up120_pct"])-float(c["control_future_max_up120_pct"])
+                  for c,e in matched if e.get("future_bars120")==120
+                  and e.get("future_max_up120_pct") is not None
+                  and c.get("control_future_bars120")==120
+                  and c.get("control_future_max_up120_pct") is not None]
+    return {
+        "matched_event_count":len(matched),
+        "match_rate_pct":round(len(matched)/len(events)*100,2) if events else None,
+        "feature_balance":balance,
+        "features_with_abs_smd_gt_0_1":sum(v["absolute_smd"] is not None and v["absolute_smd"]>0.1 for v in balance.values()),
+        "features_with_abs_smd_gt_0_25":sum(v["absolute_smd"] is not None and v["absolute_smd"]>0.25 for v in balance.values()),
+        "distance":distance_summary,
+        "paired_120bar_future_max_up":{
+            "n":len(paired_delta),
+            "matched_event_median_pct":_median(event_up),
+            "matched_control_median_pct":_median(control_up),
+            "paired_delta_median_percentage_points":_median(paired_delta),
+            "paired_delta_mean_percentage_points":_mean(paired_delta)
+        },
+        "interpretation":"Descriptive diagnostics only. Poor SMD/common support or low match coverage means event-control contrast is not reliable evidence of causal effect."
+    }
+
+
 def main(daily, factors, output):
     d=str(Path(daily).resolve()).replace("'","''")
     f=str(Path(factors).resolve()).replace("'","''")
@@ -154,6 +235,8 @@ def main(daily, factors, output):
       CREATE TEMP TABLE controls AS
       SELECT e.code,e.d event_date,e.rn event_rn,b.d control_date,b.rn control_rn,
         e.rn-b.rn bar_distance,
+        e.max_up120 event_future_max_up120,e.min_down120 event_future_min_down120,
+        e.fn120 event_future_bars120,
         (b.fhi120/b.c-1)*100 control_max_up120,
         (b.flo120/b.c-1)*100 control_min_down120,
         b.fn120 control_future_bars120,
@@ -213,13 +296,14 @@ def main(daily, factors, output):
     """)
     crows=con.execute("""
       SELECT code,cast(event_date as varchar),cast(control_date as varchar),
-        bar_distance,distance,control_max_up120,control_min_down120,control_future_bars120,
+        bar_distance,distance,event_future_max_up120,event_future_min_down120,event_future_bars120,
+        control_max_up120,control_min_down120,control_future_bars120,
         event_ret20,control_ret20,event_ret60,control_ret60,event_vol20,control_vol20,
         event_dd60,control_dd60,event_dist120,control_dist120,
         event_amount_ratio,control_amount_ratio,event_turn20,control_turn20
       FROM best_control ORDER BY code,event_rn
     """).fetchall()
-    control_cols=["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120","event_ret20","control_ret20","event_ret60","control_ret60","event_vol20","control_vol20","event_dd60","control_dd60","event_dist120","control_dist120","event_amount_ratio","control_amount_ratio","event_turn20","control_turn20"]
+    control_cols=["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","event_future_max_up120_pct","event_future_min_down120_pct","event_future_bars120","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120","event_ret20","control_ret20","event_ret60","control_ret60","event_vol20","control_vol20","event_dd60","control_dd60","event_dist120","control_dist120","event_amount_ratio","control_amount_ratio","event_turn20","control_turn20"]
     controls_out=[dict(zip(control_cols,r)) for r in crows]
     # Merge overlapping forward candidate intervals into exploratory wave episodes.
     bycode={}
@@ -237,6 +321,11 @@ def main(daily, factors, output):
           cur["last_bar"]=max(cur["last_bar"],end);cur["candidate_events"]+=1
           if e["trigger_type"] not in cur["trigger_types"]:cur["trigger_types"].append(e["trigger_type"])
       if cur:episodes.append(cur)
+    matched_event_keys={(c["code"],c["event_date"]) for c in controls_out}
+    matched_events=[e for e in events if (e["code"],e["signal_date"]) in matched_event_keys]
+    match_diagnostics=match_quality_diagnostics(events,controls_out)
+    event_candidate_count=con.execute("SELECT count(DISTINCT code || '|' || cast(event_rn AS varchar)) FROM controls").fetchone()[0]
+    eligible_event_count=con.execute("SELECT count(DISTINCT code || '|' || cast(event_rn AS varchar)) FROM eligible_controls").fetchone()[0]
     summary={
       "sampled_securities":100,"securities_with_candidates":len(bycode),
       "raw_trigger_sessions":raw_candidate_count,"candidate_events_after_120_bar_cooldown":len(events),
@@ -244,13 +333,16 @@ def main(daily, factors, output):
       "matched_controls":len(controls_out),
       "control_candidate_rows":control_candidate_count,
       "eligible_complete_feature_pairs":eligible_control_count,
-      "events_without_eligible_control":len(events)-len(controls_out),
+      "events_with_any_control_candidate":event_candidate_count,
+      "events_with_any_eligible_control":eligible_event_count,
+      "events_without_any_eligible_control":len(events)-eligible_event_count,
       "events_with_complete_60_bar_path":sum(e["future_bars60"]==60 for e in events),
       "events_with_complete_120_bar_path":sum(e["future_bars120"]==120 for e in events),
       "events_future_max_up_120_ge_50pct":sum((e["future_max_up120_pct"] or -1e9)>=50 for e in events if e["future_bars120"]==120),
       "events_future_max_up_120_ge_100pct":sum((e["future_max_up120_pct"] or -1e9)>=100 for e in events if e["future_bars120"]==120),
-      "median_event_future_max_up120_pct":float(__import__("statistics").median([e["future_max_up120_pct"] for e in events if e["future_bars120"]==120 and e["future_max_up120_pct"] is not None])) if any(e["future_bars120"]==120 and e["future_max_up120_pct"] is not None for e in events) else None,
-      "median_matched_control_future_max_up120_pct":float(__import__("statistics").median([c["control_future_max_up120_pct"] for c in controls_out if c["control_future_bars120"]==120 and c["control_future_max_up120_pct"] is not None])) if any(c["control_future_bars120"]==120 and c["control_future_max_up120_pct"] is not None for c in controls_out) else None
+      "median_all_events_future_max_up120_pct":_median([e["future_max_up120_pct"] for e in events if e["future_bars120"]==120]),
+      "median_matched_event_future_max_up120_pct":_median([e["future_max_up120_pct"] for e in matched_events if e["future_bars120"]==120]),
+      "median_matched_control_future_max_up120_pct":_median([c["control_future_max_up120_pct"] for c in controls_out if c["control_future_bars120"]==120])
     }
     report={
       "status":"exploratory_deepened_100_security_study_not_strategy_not_causal",
@@ -276,7 +368,8 @@ def main(daily, factors, output):
         "no trading costs, fill rules, T+1, limit-up/down, suspensions beyond stock-traded bars, delisting liquidation or portfolio simulation"
       ],
       "data_quality":{"valid_tradable_bars":factor_total_bar_count,"bars_missing_back_adjust_factor":factor_missing_bar_count,"raw_sample_ohlc_inconsistent_rows":raw_ohlc_invalid_count,"back_adjust_factor_missing_rate_pct":round(factor_missing_bar_count/factor_total_bar_count*100,4) if factor_total_bar_count else None},
-      "summary":summary,"events":events,"matched_controls":controls_out,"candidate_clusters":episodes
+      "summary":summary,"match_diagnostics":match_diagnostics,
+      "events":events,"matched_controls":controls_out,"candidate_clusters":episodes
     }
     Path(output).parent.mkdir(parents=True,exist_ok=True)
     Path(output).write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
