@@ -53,23 +53,47 @@ def main(daily, factors, output):
       WHERE try_cast(backAdjustFactor as double)>0
     """)
     con.execute(f"""
+      CREATE TEMP TABLE raw_sample AS
+      SELECT * FROM read_csv_auto('{d}',header=true,compression='gzip',all_varchar=true) b
+      JOIN universe u ON b.code=u.code
+    """)
+    raw_ohlc_invalid_count=con.execute("""
+      SELECT count(*) FROM raw_sample
+      WHERE try_cast(open AS double) IS NOT NULL
+        AND try_cast(high AS double) IS NOT NULL
+        AND try_cast(low AS double) IS NOT NULL
+        AND try_cast(close AS double) IS NOT NULL
+        AND (try_cast(high AS double)<greatest(try_cast(open AS double),try_cast(low AS double),try_cast(close AS double))
+          OR try_cast(low AS double)>least(try_cast(open AS double),try_cast(high AS double),try_cast(close AS double)))
+    """).fetchone()[0]
+    con.execute(f"""
       CREATE TEMP TABLE bars AS
       SELECT cast(b.date as date) d,b.code,
         try_cast(b.open as double)*coalesce(f.factor,1) o,
         try_cast(b.high as double)*coalesce(f.factor,1) h,
         try_cast(b.low as double)*coalesce(f.factor,1) l,
         try_cast(b.close as double)*coalesce(f.factor,1) c,
+        f.factor factor_used,(f.factor IS NULL) factor_missing,
         try_cast(b.amount as double) amount,
         try_cast(b.pctChg as double) pct,
         try_cast(b.turn as double) turn,
         upper(trim(cast(b.isST as varchar))) st,
         trim(cast(b.tradestatus as varchar)) ts
-      FROM read_csv_auto('{d}',header=true,compression='gzip',all_varchar=true) b
-      JOIN universe u ON b.code=u.code
+      FROM raw_sample b
       ASOF LEFT JOIN factor f ON b.code=f.code AND cast(b.date as date)>=f.fd
       WHERE try_cast(b.close as double)>0 AND try_cast(b.high as double)>0
         AND try_cast(b.low as double)>0 AND try_cast(b.amount as double)>=0
         AND trim(cast(b.tradestatus as varchar))='1'
+        AND (try_cast(b.open as double) IS NULL OR
+          (try_cast(b.high as double)>=greatest(try_cast(b.open as double),try_cast(b.low as double),try_cast(b.close as double))
+           AND try_cast(b.low as double)<=least(try_cast(b.open as double),try_cast(b.high as double),try_cast(b.close as double))))
+    """)
+    factor_missing_bar_count=con.execute("SELECT count(*) FROM bars WHERE factor_missing").fetchone()[0]
+    factor_total_bar_count=con.execute("SELECT count(*) FROM bars").fetchone()[0]
+    con.execute("""
+      CREATE TEMP TABLE bar_returns AS
+      SELECT *,lag(c,1) over(partition by code order by d) prev_c
+      FROM bars
     """)
     con.execute("""
       CREATE TEMP TABLE feat AS
@@ -84,23 +108,23 @@ def main(daily, factors, output):
         avg(c) over(partition by code order by d rows between 19 preceding and current row) ma20,
         avg(c) over(partition by code order by d rows between 59 preceding and current row) ma60,
         avg(turn) over(partition by code order by d rows between 19 preceding and current row) turn20,
-        stddev_samp(pct) over(partition by code order by d rows between 19 preceding and current row) vol20,
+        stddev_samp((c/nullif(prev_c,0)-1)*100) over(partition by code order by d rows between 19 preceding and current row) vol20,
         max(c) over(partition by code order by d rows between 1 following and 60 following) fhi60,
         min(c) over(partition by code order by d rows between 1 following and 60 following) flo60,
         max(c) over(partition by code order by d rows between 1 following and 120 following) fhi120,
         min(c) over(partition by code order by d rows between 1 following and 120 following) flo120,
         count(c) over(partition by code order by d rows between 1 following and 60 following) fn60,
         count(c) over(partition by code order by d rows between 1 following and 120 following) fn120
-      FROM bars
+      FROM bar_returns
     """)
     con.execute("""
       CREATE TEMP TABLE x AS
       SELECT *,
         (c/c20-1)*100 ret20,(c/c60-1)*100 ret60,
-        (c-lo60)/nullif(c,0)*100 dd60,
+        (c/nullif(hi60,0)-1)*100 dd60,
         (hi120/c-1)*100 dist120,
         amt5/nullif(amt20,0) amount_ratio,
-        (hi120-c)/nullif(c,0)*100 base_width,
+        (hi120/c-1)*100 distance_to_120d_high_pct,
         CASE WHEN c>hi120 THEN 'BREAK_120_HIGH'
              WHEN c>hi60 AND ma20>ma60 AND amt5>=amt20*1.2
                THEN 'BREAK_60_HIGH_MA_AMOUNT' END trigger_type
@@ -154,11 +178,11 @@ def main(daily, factors, output):
     """)
     evrows=con.execute("""
       SELECT code,cast(d as varchar) signal_date,rn,trigger_type,c signal_close,
-        ret20,ret60,vol20,dd60,dist120,amount_ratio,turn20,base_width,
+        ret20,ret60,vol20,dd60,dist120,amount_ratio,turn20,distance_to_120d_high_pct,
         fn60,fn120,max_up60,min_down60,max_up120,min_down120
       FROM ev ORDER BY code,rn
     """).fetchall()
-    cols=["code","signal_date","rn","trigger_type","signal_close","ret20","ret60","vol20","dd60","dist120","amount_ratio","turn20","base_width","future_bars60","future_bars120","future_max_up60_pct","future_min_down60_pct","future_max_up120_pct","future_min_down120_pct"]
+    cols=["code","signal_date","rn","trigger_type","signal_close","ret20","ret60","vol20","dd60","dist120","amount_ratio","turn20","distance_to_120d_high_pct","future_bars60","future_bars120","future_max_up60_pct","future_min_down60_pct","future_max_up120_pct","future_min_down120_pct"]
     events=[dict(zip(cols,r)) for r in evrows]
     crows=con.execute("""
       SELECT code,cast(event_date as varchar),cast(control_date as varchar),
@@ -209,7 +233,7 @@ def main(daily, factors, output):
       "limitations":[
         "hash sample is not stratified by industry, era, delisting status or market regime",
         "BaoStock historical universe may have survivorship and coverage gaps",
-        "back-adjust factor semantics and missing-factor fallback require independent verification",
+        "back-adjust factor semantics follow the existing market_engine causal rule (latest dividOperateDate <= session); missing factors fall back to 1.0 and are counted",
         "adjusted-close max/min path labels are not executable returns",
         "future minimum from entry is not peak-to-trough maximum drawdown",
         "control dates are same-security proximity controls, not fully propensity-matched causal controls",
@@ -217,7 +241,7 @@ def main(daily, factors, output):
         "no PIT news, filings, industry supply-demand, earnings expectation baseline or institutional-flow evidence included",
         "no trading costs, fill rules, T+1, limit-up/down, suspensions beyond stock-traded bars, delisting liquidation or portfolio simulation"
       ],
-      "summary":summary,"events":events,"matched_controls":controls_out,"candidate_clusters":episodes
+      "data_quality":{"valid_tradable_bars":factor_total_bar_count,"bars_missing_back_adjust_factor":factor_missing_bar_count,"raw_sample_ohlc_inconsistent_rows":raw_ohlc_invalid_count,"back_adjust_factor_missing_rate_pct":round(factor_missing_bar_count/factor_total_bar_count*100,4) if factor_total_bar_count else None},\n      "summary":summary,"events":events,"matched_controls":controls_out,"candidate_clusters":episodes
     }
     Path(output).parent.mkdir(parents=True,exist_ok=True)
     Path(output).write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
