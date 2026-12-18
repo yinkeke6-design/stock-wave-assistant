@@ -1,0 +1,135 @@
+"""Multi-path technical evidence for causal main-wave research.
+
+This module deliberately emits continuous measurements, not a single pass/fail gate.
+All windows are measured in trading sessions and all inputs are restricted to as-of data.
+"""
+from __future__ import annotations
+
+import math
+import statistics
+from typing import Any, Dict, List, Optional
+
+
+def _valid_number(value: Any) -> Optional[float]:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def compute_technical_path_evidence(
+    bars: List[Dict[str, Any]], asof_date: str
+) -> Dict[str, Any]:
+    """Return interpretable, non-gating evidence for several technical paths."""
+    causal = [
+        row for row in bars
+        if str(row.get("date") or "")[:10] <= str(asof_date)[:10]
+        and str(row.get("tradestatus", "1")).strip() == "1"
+        and (_valid_number(row.get("adj_close")) or 0) > 0
+    ]
+    causal.sort(key=lambda row: str(row.get("date") or ""))
+    closes = [_valid_number(row.get("adj_close")) for row in causal]
+    highs = [_valid_number(row.get("adj_high")) for row in causal]
+    lows = [_valid_number(row.get("adj_low")) for row in causal]
+    if not causal:
+        return {"status": "NOT_AVAILABLE", "asof_date": str(asof_date)[:10],
+                "reason": "no_causal_tradable_bars", "path_scores": None}
+
+    def mean(values: List[float]) -> Optional[float]:
+        return sum(values) / len(values) if values else None
+
+    def pct_change(new: Optional[float], old: Optional[float]) -> Optional[float]:
+        if new is None or old is None or old <= 0:
+            return None
+        return round((new / old - 1.0) * 100.0, 3)
+
+    windows: Dict[str, Any] = {}
+    for n in (60, 120, 250, 500):
+        if len(causal) < n:
+            windows[f"{n}d"] = {"available": False, "sessions": len(causal)}
+            continue
+        wh = [x for x in highs[-n:] if x is not None]
+        wl = [x for x in lows[-n:] if x is not None]
+        if not wh or not wl or min(wl) <= 0:
+            windows[f"{n}d"] = {"available": False, "sessions": n}
+            continue
+        lo, hi = min(wl), max(wh)
+        windows[f"{n}d"] = {
+            "available": True,
+            "sessions": n,
+            "range_width_pct": round((hi / lo - 1.0) * 100.0, 3),
+            "close_position_pct": round((closes[-1] - lo) / (hi - lo) * 100.0, 3) if hi > lo else None,
+        }
+
+    returns: List[float] = []
+    for prev, curr in zip(closes, closes[1:]):
+        if prev and curr is not None and prev > 0:
+            returns.append((curr / prev - 1.0) * 100.0)
+    recent20 = returns[-20:]
+    prior60 = returns[-80:-20] if len(returns) >= 80 else []
+    vol20 = statistics.pstdev(recent20) if len(recent20) >= 2 else None
+    vol_prior60 = statistics.pstdev(prior60) if len(prior60) >= 2 else None
+    vol_ratio = (vol20 / vol_prior60) if vol20 is not None and vol_prior60 and vol_prior60 > 0 else None
+
+    def trailing_drawdown(n: int) -> Optional[float]:
+        if len(causal) < n:
+            return None
+        peak = max(x for x in highs[-n:] if x is not None)
+        return pct_change(closes[-1], peak)
+
+    def average(values: List[Optional[float]]) -> Optional[float]:
+        clean = [x for x in values if x is not None]
+        return mean(clean)
+
+    ma20 = average(closes[-20:]) if len(closes) >= 20 else None
+    ma60 = average(closes[-60:]) if len(closes) >= 60 else None
+    prior_ma20 = average(closes[-40:-20]) if len(closes) >= 40 else None
+    ma20_slope = pct_change(ma20, prior_ma20)
+
+    low_structure = None
+    if len(causal) >= 80:
+        prior_lows = [x for x in lows[-80:-20] if x is not None]
+        recent_lows = [x for x in lows[-20:] if x is not None]
+        if prior_lows and recent_lows and min(prior_lows) > 0:
+            low_structure = round((min(recent_lows) / min(prior_lows) - 1.0) * 100.0, 3)
+
+    breakout_margin = None
+    if len(causal) >= 61:
+        prior_highs = [x for x in highs[-61:-1] if x is not None]
+        if prior_highs and max(prior_highs) > 0:
+            breakout_margin = pct_change(closes[-1], max(prior_highs))
+
+    ret = {}
+    for n in (20, 60, 120, 250):
+        ret[f"return_{n}d_pct"] = pct_change(closes[-1], closes[-(n + 1)]) if len(closes) > n else None
+
+    return {
+        "status": "AVAILABLE",
+        "asof_date": str(asof_date)[:10],
+        "sessions_available": len(causal),
+        "consolidation_windows": windows,
+        "volatility": {
+            "recent_20d_return_std_pct": round(vol20, 4) if vol20 is not None else None,
+            "prior_60d_return_std_pct": round(vol_prior60, 4) if vol_prior60 is not None else None,
+            "recent_to_prior_volatility_ratio": round(vol_ratio, 4) if vol_ratio is not None else None,
+        },
+        "downside_exhaustion": {
+            "drawdown_from_60d_high_pct": trailing_drawdown(60),
+            "drawdown_from_120d_high_pct": trailing_drawdown(120),
+            "recent_20d_low_vs_prior_60d_low_pct": low_structure,
+        },
+        "trend_recovery": {
+            "close_vs_ma20_pct": pct_change(closes[-1], ma20),
+            "close_vs_ma60_pct": pct_change(closes[-1], ma60),
+            "ma20_vs_prior_ma20_pct": ma20_slope,
+        },
+        "breakout": {
+            "close_vs_prior_60d_high_pct": breakout_margin,
+        },
+        "returns": ret,
+        "interpretation": (
+            "Continuous path evidence only; no single path is required, no total score or trade signal is produced. "
+            "Windows are trading sessions. Missing history remains unavailable, not zero."
+        ),
+    }

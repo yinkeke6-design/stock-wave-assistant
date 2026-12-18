@@ -17,7 +17,7 @@ on:
     paths:
       - "index.html"
       - "scripts/publish_mainwave_snapshot.py"
-      - "scripts/mainwave/**"
+      - "scripts/mainwave/**"\n      - "scripts/test_mainwave_technical_paths.py"
       - "scripts/test_mainwave_stage_machine.py"
       - "scripts/scan_mainwave_history.py"
       - "scripts/test_mainwave_history_scan.py"
@@ -98,7 +98,7 @@ jobs:
           PYTHONPATH=scripts python3 scripts/test_publish_mainwave_snapshot.py -v
           python3 scripts/check_inline_js.py index.html /tmp/mainwave-inline.js
           node --check /tmp/mainwave-inline.js
-          PYTHONPATH=. python3 scripts/test_mainwave_stage_machine.py -v
+          PYTHONPATH=. python3 scripts/test_mainwave_stage_machine.py -v\n          PYTHONPATH=. python3 scripts/test_mainwave_technical_paths.py -v
           PYTHONPATH=. python3 scripts/test_mainwave_baostock_supplement.py -v
 
       - name: Verify pinned source artifacts against shared dataset manifest

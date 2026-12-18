@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from .data_standard import (
+from .technical_paths import compute_technical_path_evidence\n\nfrom .data_standard import (
     DEFAULT_BAOSTOCK_DIR,
     DEFAULT_CACHE_DIR,
     load_securities_master,
