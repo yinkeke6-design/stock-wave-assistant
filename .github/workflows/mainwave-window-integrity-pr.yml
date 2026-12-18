@@ -1,0 +1,36 @@
+name: Main-Wave Window Integrity PR Tests
+
+on:
+  pull_request:
+    branches:
+      - research/vcp-stage2-mainwave-v1
+    paths:
+      - "scripts/mainwave/market_engine.py"
+      - "scripts/mainwave/technical_paths.py"
+      - "scripts/test_mainwave_technical_paths.py"
+      - "scripts/test_mainwave_window_integrity.py"
+      - ".github/workflows/mainwave-window-integrity-pr.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  window-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile main-wave feature modules
+        run: |
+          python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py
+      - name: Run technical-path regression tests
+        env:
+          PYTHONPATH: .
+        run: python scripts/test_mainwave_technical_paths.py -v
+      - name: Run complete-window integrity tests
+        env:
+          PYTHONPATH: .
+        run: python scripts/test_mainwave_window_integrity.py -v
