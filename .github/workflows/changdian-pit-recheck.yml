@@ -155,35 +155,18 @@ jobs:
           BRANCH_HEAD="$(git rev-parse "refs/remotes/origin/$TARGET_BRANCH")"
           if [ "$BRANCH_HEAD" != "$GITHUB_SHA" ]; then
             CHANGED_PATHS="$(git diff --name-only "$GITHUB_SHA" "$BRANCH_HEAD")"
-            NON_REPORT_CHANGES="$(printf '%s\n' "$CHANGED_PATHS" | grep -Ev '^(data/research/CHANGDIAN-2014-PIT-CASE-REPORT\.json|data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY\.json)
-          cp /tmp/CHANGDIAN-2014-PIT-CASE-REPORT.json data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json
-          cp /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
-          if git diff --cached --quiet; then
-            echo "Research outputs are unchanged; no commit required."
-          else
-            git commit -m "Refresh Changdian 2014 PIT research outputs"
-            git push origin "HEAD:refs/heads/$TARGET_BRANCH"
-          fi
-
-      - name: Upload corrected Changdian PIT report
-        uses: actions/upload-artifact@v4
-        with:
-          name: CHANGDIAN-POLICY-PIT-RECHECK-${{ github.run_id }}
-          path: |
-            output/CHANGDIAN-2014-PIT-CASE-REPORT.json
-            output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
-          retention-days: 90
-          if-no-files-found: error
- || true)"
-            if [ -n "$NON_REPORT_CHANGES" ]; then
-              echo "Skipping stale research output: code/workflow files changed after run SHA $GITHUB_SHA."
-              printf '%s\n' "$NON_REPORT_CHANGES"
+            HAS_NON_REPORT_CHANGE=0
+            while IFS= read -r changed_path; do
+              case "$changed_path" in
+                ""|data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json|data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json) ;;
+                *) HAS_NON_REPORT_CHANGE=1; echo "Changed after run: $changed_path" ;;
+              esac
+            done <<< "$CHANGED_PATHS"
+            if [ "$HAS_NON_REPORT_CHANGE" -eq 1 ]; then
+              echo "Skipping stale research output because code/workflow files changed after run SHA $GITHUB_SHA."
               exit 0
             fi
-            echo "Branch advanced only because of prior generated Changdian reports; replacing them with this run's newer-code outputs."
+            echo "Branch advanced only because of prior generated Changdian reports; replacing them with this run's outputs."
           fi
           git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
           cp /tmp/CHANGDIAN-2014-PIT-CASE-REPORT.json data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json
