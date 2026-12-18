@@ -71,8 +71,8 @@ jobs:
             --output-dir output/mainwave-path-audit \
             --recent-universe 30 \
             --recent-scan-limit 8
-          python scripts/mainwave/pre_acceleration_audit.py \\
-            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
+          python scripts/mainwave/pre_acceleration_audit.py \
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \
             --output output/mainwave-path-audit/CHANGDIAN-PRE-ACCELERATION-AUDIT.json
 
       - name: Upload causal rolling audit reports
