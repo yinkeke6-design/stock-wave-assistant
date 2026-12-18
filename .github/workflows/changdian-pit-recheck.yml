@@ -6,6 +6,8 @@ on:
       - research/window-integrity-audit-v2
     paths:
       - "scripts/run_mainwave_pipeline.py"
+      - "scripts/mainwave/market_engine.py"
+      - "scripts/test_mainwave_pipeline.py"
       - "scripts/mainwave/changdian_policy_event_study.py"
       - "scripts/test_changdian_policy_event_study.py"
       - "scripts/mainwave/beneficiary_evidence.py"
@@ -74,6 +76,7 @@ jobs:
           python scripts/test_mainwave_radar_gates.py -v
           python scripts/test_mainwave_pit_financial_coverage.py -v
           PYTHONPATH=. python scripts/test_mainwave_stage_machine.py -v
+          python scripts/test_mainwave_pipeline.py -v
 
       - name: Download preserved full BaoStock dataset
         uses: actions/download-artifact@v4
