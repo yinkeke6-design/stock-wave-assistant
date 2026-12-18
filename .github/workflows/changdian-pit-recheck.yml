@@ -92,7 +92,7 @@ jobs:
           find /tmp/baostock-industry -name '*.csv.gz' -print -quit | grep -q .
           gzip -t /tmp/baostock-data/daily_all.csv.gz
 
-      - name: Rebuild Stage 1 using the actual policy publication date
+      - name: Rebuild the Changdian case using the actual policy publication date
         env:
           PYTHONPATH: scripts
           BAOSTOCK_DATA_DIR: /tmp/baostock-data
@@ -100,7 +100,7 @@ jobs:
           MAINWAVE_CACHE_DIR: /tmp/changdian-pit-cache
         run: |
           set -euo pipefail
-          python scripts/run_mainwave_pipeline.py --stage 1 --output output/STAGE1-REAL-CHAIN-REPORT.json
+          python scripts/run_mainwave_pipeline.py --stage custom --code sh.600584 --date 2014-06-26 --event-id EVENT-20140626-IC-GUIDELINE --output output/STAGE1-REAL-CHAIN-REPORT.json
           python - <<'PY'
           import json
           p=json.load(open("output/STAGE1-REAL-CHAIN-REPORT.json",encoding="utf-8"))
