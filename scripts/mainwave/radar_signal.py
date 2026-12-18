@@ -23,7 +23,14 @@ def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, as
         values = []
         for raw in item.get("numeric_tokens_after_label") or []:
             try:
-                values.append(float(str(raw).replace(",", "").replace("%", "").strip()))
+                token = str(raw).replace(",", "").replace("%", "").strip()
+                # Chinese listed-company statements frequently encode negative
+                # amounts in accounting parentheses, e.g. (6,048.41).
+                accounting_negative = token.startswith("(") and token.endswith(")")
+                if accounting_negative:
+                    token = token[1:-1].strip()
+                value = float(token)
+                values.append(-abs(value) if accounting_negative else value)
             except (TypeError, ValueError):
                 continue
         return values
@@ -42,7 +49,13 @@ def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, as
     cash_values = numbers(cash) if cash else []
     if cash_values:
         unit = str((cash or {}).get("unit_hint") or "")
-        scale = 10000.0 if "万元" in unit else (1000000.0 if "百万元" in unit else (1.0 if "元" in unit else None))
+        scale = (
+            100000000.0 if "亿元" in unit
+            else (1000000.0 if "百万元" in unit
+                  else (10000.0 if "万元" in unit
+                        else (1000.0 if "千元" in unit
+                              else (1.0 if unit == "元" else None))))
+        )
         if scale is not None:
             result["net_cash_operate"] = cash_values[0] * scale
         if len(cash_values) >= 2 and cash_values[1] != 0:
