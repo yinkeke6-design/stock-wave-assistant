@@ -105,7 +105,6 @@ def analyze_security_path(
             if scheduled_t1_date
             and str(row.get("date") or "")[:10] >= scheduled_t1_date
             and str(row.get("tradestatus") or "").strip() == "1"
-            and _number(row, "adj_open") is not None
         ),
         None,
     )
