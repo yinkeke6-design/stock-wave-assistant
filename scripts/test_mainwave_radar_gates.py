@@ -367,5 +367,39 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertTrue(got["confirmation_gates"]["policy_industry_chain_consistent"])
 
 
+    def test_original_filing_parser_handles_accounting_parentheses_and_all_supported_units(self):
+        cases = [
+            ("千元", ["(42.4)", "100.0"], -42400.0),
+            ("亿元", ["0.25", "0.10"], 25000000.0),
+            ("百万元", ["4.24", "9.37"], 4240000.0),
+            ("万元", ["4240.18", "9377.73"], 42401800.0),
+            ("元", ["42401800", "93777300"], 42401800.0),
+        ]
+        for unit, tokens, expected in cases:
+            with self.subTest(unit=unit):
+                args = base_inputs()
+                args["policy"]["asof_date"] = "2014-06-26"
+                args["financials"]["metrics"]["profitability"]["notice_date"] = "2014-04-26"
+                args["financials"]["metrics"]["cash_flow"] = {
+                    "net_cash_operate": None, "ocf_yoy_pct": None,
+                }
+                args["beneficiary"]["evidence_records"] = [{
+                    "text_extraction_status": "EXTRACTED_TEXT",
+                    "published_date": "2014-04-26",
+                    "financial_metric_contexts": [{
+                        "label": "经营活动产生的现金流量净额",
+                        "context_score": 10,
+                        "unit_hint": unit,
+                        "numeric_tokens_after_label": tokens,
+                    }],
+                }]
+                got = generate_main_wave_signal(**args)
+                self.assertAlmostEqual(
+                    got["derived_financial_quality"]["net_cash_operate"],
+                    expected,
+                    places=2,
+                )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
