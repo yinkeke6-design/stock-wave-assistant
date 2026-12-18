@@ -130,7 +130,10 @@ def evaluate_stage(
         "ma60": _number(technical.get("ma60")),
     }
     missing = [key for key, value in required.items() if value is None]
-    if technical.get("status") != "COMPUTED_REAL_OHLCV" or bars < 250 or missing:
+    # The 250-session minimum belongs to long-base/continuation evidence,
+    # not to the entire state machine. Shorter valid histories may still be
+    # observed through independent evidence-radar paths.
+    if technical.get("status") != "COMPUTED_REAL_OHLCV" or missing:
         return {
             "stage": None,
             "status": "BLOCKED_DATA_GAP",
@@ -138,7 +141,7 @@ def evaluate_stage(
             "asof_date": technical.get("asof_date"),
             "tradable_bars": bars,
             "missing_fields": missing,
-            "reason": "Insufficient real point-in-time OHLCV history; no stage is assigned.",
+            "reason": "Real point-in-time OHLCV or core 20/60-session trend fields are insufficient.",
             "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
             "continuation_path": evaluate_continuation_path(technical=technical, radar=radar),
             "trade_signal": "NONE",
@@ -161,7 +164,15 @@ def evaluate_stage(
         for band_name, band in duration_set.items():
             sessions = band.get("sessions")
             width = _number(band.get("range_width_pct"))
-            if isinstance(sessions, int) and sessions >= 60 and width is not None:
+            # Re-check the measured band ceiling; malformed or stale evidence
+            # must not pass merely because it reports 60+ sessions.
+            band_limit = _number(str(band_name).removesuffix("pct"))
+            if (
+                isinstance(sessions, int) and sessions >= 60
+                and width is not None and band_limit is not None
+                and band_limit in (10.0, 15.0, 20.0, 30.0)
+                and width <= band_limit
+            ):
                 duration_candidates.append({
                     "source": duration_set_name,
                     "band": band_name,
@@ -217,9 +228,11 @@ def evaluate_stage(
         radar is not None
         and radar.get("tier") in ("PRE_LAUNCH_RADAR", "OBSERVATION_POOL")
         and technical.get("status") == "COMPUTED_REAL_OHLCV"
-        and bars >= 250
+        and bars >= 60
     ):
-        # Evidence-led early radar must remain visible even when strict
+        # Evidence-led radar can observe shorter real histories; this remains
+        # WATCH-only and does not relax the 250-session long-base requirement.
+ even when strict
         # long-base width filters are not yet satisfied. WATCH is monitoring
         # only and never a trigger or trade instruction.
         stage = "WATCH"
@@ -229,7 +242,8 @@ def evaluate_stage(
         )
     elif not base_valid:
         stage = None
-        reason = "Long-base structure failed provisional 120/250/6-24 month width gates."
+        reason = ("Long-base observation not qualified: requires 250 real sessions and "
+                  "at least one valid independent width window or measured consolidation.")
     else:
         stage = "BASE"
         reason = "Qualified long base; waiting for a verified precursor."
