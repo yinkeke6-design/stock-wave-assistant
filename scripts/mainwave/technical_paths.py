@@ -75,7 +75,11 @@ def compute_technical_path_evidence(
     def trailing_drawdown(n: int) -> Optional[float]:
         if len(causal) < n:
             return None
-        peak = max(x for x in highs[-n:] if x is not None)
+        # Missing/invalid highs are unavailable evidence, not an empty max().
+        valid_highs = [x for x in highs[-n:] if x is not None and x > 0]
+        if not valid_highs:
+            return None
+        peak = max(valid_highs)
         return pct_change(closes[-1], peak)
 
     def average(values: List[Optional[float]]) -> Optional[float]:

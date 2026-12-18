@@ -90,6 +90,22 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         result = compute_technical_path_evidence(make_bars(20), "2000-01-01")
         self.assertEqual(result["status"], "NOT_AVAILABLE")
 
+    def test_trailing_drawdown_is_unavailable_when_window_has_no_valid_highs(self):
+        bars = make_bars(150)
+        for row in bars:
+            row["adj_high"] = None
+        result = compute_technical_path_evidence(bars, "2030-01-01")
+        self.assertIsNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
+        self.assertIsNone(result["downside_exhaustion"]["drawdown_from_120d_high_pct"])
+
+    def test_trailing_drawdown_uses_remaining_valid_highs(self):
+        bars = make_bars(150)
+        for row in bars[-60:]:
+            row["adj_high"] = None
+        bars[-1]["adj_high"] = 140.0
+        result = compute_technical_path_evidence(bars, "2030-01-01")
+        self.assertIsNotNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
+
 
 if __name__ == "__main__":
     unittest.main()
