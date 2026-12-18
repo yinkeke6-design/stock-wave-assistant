@@ -116,11 +116,18 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
     contexts: List[Dict[str, Any]] = []
     for label in labels:
         best = None
-        # Allow OCR/PDF text extraction to insert whitespace inside Chinese labels,
-        # while preventing suffix matches (e.g. "负债合计" inside "流动负债合计").
-        label_pattern = r"(?<![\u4e00-\u9fff])" + r"\s*".join(re.escape(ch) for ch in label)
+        # Chinese financial labels are commonly concatenated directly after
+        # headings/row labels. A CJK negative lookbehind silently drops valid
+        # labels such as "年初至报告期末归属于上市公司股东的净利润".
+        # Use an ASCII boundary, then explicitly reject known suffix collisions.
+        label_pattern = r"(?<![A-Za-z0-9])" + r"\s*".join(re.escape(ch) for ch in label)
         for match in re.finditer(label_pattern, cleaned):
             idx = match.start()
+            immediate_prefix = cleaned[max(0, idx - 6):idx]
+            if label == "营业收入" and immediate_prefix.endswith("总"):
+                continue
+            if label == "负债合计" and immediate_prefix.endswith("流动"):
+                continue
             prefix = cleaned[max(0, idx - 2200):idx]
             snippet = cleaned[max(0, idx - 180):min(len(cleaned), match.end() + 380)]
             tail = cleaned[match.end():min(len(cleaned), match.end() + 260)]
