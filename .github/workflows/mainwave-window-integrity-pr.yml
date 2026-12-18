@@ -16,6 +16,7 @@ on:
       - "scripts/test_mainwave_beneficiary_evidence.py"
       - "data/policy-events-history.json"
       - "scripts/mainwave/market_engine.py"
+      - "scripts/test_mainwave_pipeline.py"
       - "scripts/mainwave/technical_paths.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/mainwave/radar_signal.py"
@@ -73,6 +74,10 @@ jobs:
         env:
           PYTHONPATH: .
         run: python scripts/test_mainwave_stage_machine.py -v
+      - name: Run main-wave pipeline and execution regression tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_mainwave_pipeline.py -v
       - name: Run technical-path regression tests
         env:
           PYTHONPATH: .
