@@ -206,6 +206,57 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertFalse(result["eligible"])
         self.assertEqual(result["status"], "BLOCKED_RISK_WARNING")
 
+    def test_long_base_accepts_one_independent_width_window(self):
+        row = sample(base_120d_width_pct=20, base_250d_width_pct=95,
+                     base_6_to_24m_width_pct=130)
+        result = evaluate_stage(technical=row)
+        self.assertTrue(result["base_valid"])
+        self.assertEqual(result["long_base_evidence"]["qualified_width_windows"],
+                         ["base_120d_width_pct"])
+
+    def test_long_base_uses_existing_multi_band_duration_evidence(self):
+        row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
+                     base_6_to_24m_width_pct=130,
+                     technical_path_evidence={
+                         "status": "AVAILABLE",
+                         "consolidation_duration_sensitivity": {
+                             "10pct": {"sessions": 12, "range_width_pct": 9.0},
+                             "15pct": {"sessions": 85, "range_width_pct": 14.0,
+                                       "amount_metrics_status": "AVAILABLE",
+                                       "turnover_metrics_status": "AVAILABLE"},
+                             "20pct": {"sessions": 90, "range_width_pct": 18.0},
+                             "30pct": {"sessions": 90, "range_width_pct": 18.0},
+                         },
+                         "prior_consolidation_duration_sensitivity": {},
+                     })
+        result = evaluate_stage(technical=row)
+        self.assertTrue(result["base_valid"])
+        self.assertEqual(result["long_base_evidence"]["consolidation_duration_candidates"][0]["band"],
+                         "15pct")
+        self.assertEqual(result["stage"], "BASE")
+
+    def test_missing_width_windows_are_unknown_not_global_blockers(self):
+        row = sample(base_120d_width_pct=None, base_250d_width_pct=None,
+                     base_6_to_24m_width_pct=None,
+                     technical_path_evidence={
+                         "status": "AVAILABLE",
+                         "consolidation_duration_sensitivity": {
+                             "30pct": {"sessions": 75, "range_width_pct": 27.0}
+                         },
+                         "prior_consolidation_duration_sensitivity": {},
+                     })
+        result = evaluate_stage(technical=row)
+        self.assertTrue(result["base_valid"])
+        self.assertIsNone(result["base_width_gates"]["base_120d_width_pct"])
+        self.assertEqual(result["stage"], "BASE")
+
+    def test_wide_base_without_independent_evidence_remains_unqualified(self):
+        row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
+                     base_6_to_24m_width_pct=130)
+        result = evaluate_stage(technical=row)
+        self.assertFalse(result["base_valid"])
+        self.assertIsNone(result["stage"])
+
 
 if __name__ == "__main__":
     unittest.main()

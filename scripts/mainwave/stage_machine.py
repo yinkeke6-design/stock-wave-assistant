@@ -128,9 +128,6 @@ def evaluate_stage(
         "adj_close": _number(technical.get("adj_close")),
         "ma20": _number(technical.get("ma20")),
         "ma60": _number(technical.get("ma60")),
-        "base_120d_width_pct": _number(technical.get("base_120d_width_pct")),
-        "base_250d_width_pct": _number(technical.get("base_250d_width_pct")),
-        "base_6_to_24m_width_pct": _number(technical.get("base_6_to_24m_width_pct")),
     }
     missing = [key for key, value in required.items() if value is None]
     if technical.get("status") != "COMPUTED_REAL_OHLCV" or bars < 250 or missing:
@@ -147,9 +144,47 @@ def evaluate_stage(
             "trade_signal": "NONE",
         }
 
-    widths = {key: required[key] for key in limits}
-    width_gates = {key: widths[key] <= float(limit) for key, limit in limits.items()}
-    base_valid = bars >= 500 and all(width_gates.values())
+    # Width windows are independent evidence, not three simultaneous vetoes.
+    # Missing/short windows stay unavailable and are never treated as zero.
+    widths = {key: _number(technical.get(key)) for key in limits}
+    width_gates = {
+        key: (value <= float(limits[key])) if value is not None else None
+        for key, value in widths.items()
+    }
+    path_evidence = technical.get("technical_path_evidence") or {}
+    duration_sets = (
+        path_evidence.get("consolidation_duration_sensitivity") or {},
+        path_evidence.get("prior_consolidation_duration_sensitivity") or {},
+    )
+    duration_candidates = []
+    for duration_set_name, duration_set in zip(("current", "prior"), duration_sets):
+        for band_name, band in duration_set.items():
+            sessions = band.get("sessions")
+            width = _number(band.get("range_width_pct"))
+            if isinstance(sessions, int) and sessions >= 60 and width is not None:
+                duration_candidates.append({
+                    "source": duration_set_name,
+                    "band": band_name,
+                    "sessions": sessions,
+                    "range_width_pct": width,
+                    "amount_metrics_status": band.get("amount_metrics_status"),
+                    "turnover_metrics_status": band.get("turnover_metrics_status"),
+                    "late_low_vs_early_low_pct": band.get("late_low_vs_early_low_pct"),
+                    "late_vs_early_return_volatility_ratio": band.get("late_vs_early_return_volatility_ratio"),
+                })
+    qualified_widths = [key for key, passed in width_gates.items() if passed is True]
+    # A single independently valid window OR a sustained multi-band consolidation
+    # can establish a base observation. This does not confirm a launch or a trade.
+    base_valid = bool(
+        bars >= 250 and (qualified_widths or duration_candidates)
+    )
+    long_base_evidence = {
+        "status": "AVAILABLE" if qualified_widths or duration_candidates else "NO_QUALIFYING_BASE_EVIDENCE",
+        "qualified_width_windows": qualified_widths,
+        "width_window_gates": width_gates,
+        "consolidation_duration_candidates": duration_candidates,
+        "rule": "250+ real sessions plus at least one independent width window or a 60+ session measured consolidation; no simultaneous 120/250/6-24m requirement",
+    }
 
     ret20 = _number(technical.get("stock_ret20_pct"))
     ret60 = _number(technical.get("stock_ret60_pct"))
@@ -275,6 +310,7 @@ def evaluate_stage(
         "base_widths_pct": widths,
         "base_width_limits_pct": limits,
         "base_width_gates": width_gates,
+        "long_base_evidence": long_base_evidence,
         "base_valid": base_valid,
         "signals": {
             "vcp_contracting": vcp,
