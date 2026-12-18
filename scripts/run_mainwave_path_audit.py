@@ -34,7 +34,7 @@ def summarize_scan(report: Dict[str, Any]) -> Dict[str, Any]:
         (row for row in states if row.get("stage_path") == "EVIDENCE_RADAR"), None
     )
     first_long_base = next(
-        (row for row in states if row.get("long_base_evidence", {}).get("status") == "AVAILABLE"), None
+        (row for row in states if (row.get("long_base_evidence") or {}).get("status") == "AVAILABLE"), None
     )
     return {
         "code": report["code"],
