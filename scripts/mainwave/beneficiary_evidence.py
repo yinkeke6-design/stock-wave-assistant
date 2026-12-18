@@ -8,7 +8,6 @@ import re
 import shutil
 import ssl
 import subprocess
-import tempfile
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
