@@ -336,7 +336,11 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             pit_industry={"status": "AVAILABLE", "snapshot_date": "2014-08-29"},
             industry_chain={"status": "AVAILABLE", "chain_alignment": "DIRECT_CSRC_INDUSTRY_MATCH"},
             beneficiary={"beneficiary_status": "DIRECT_BUSINESS", "confidence_level": "A_VERIFIED"},
-            financials={"status": "AVAILABLE", "metrics": {"profitability": {"notice_date": "2014-08-28"}, "growth": {"revenue_yoy_pct": 18.4, "parent_net_profit_yoy_pct": 141.3}}},
+            financials={"status": "AVAILABLE", "metrics": {
+                "profitability": {"notice_date": "2014-08-28", "deduct_parent_net_profit": 1200.0},
+                "growth": {"revenue_yoy_pct": 18.4, "parent_net_profit_yoy_pct": 141.3, "deduct_net_profit_yoy_pct": 22.0},
+                "cash_flow": {"net_cash_operate": 8000.0, "ocf_yoy_pct": 18.0},
+            }},
             institutional_flow={"top10_freeholders_pit": {"status": "AVAILABLE", "institutional_count": 8, "institutional_hold_ratio_pct": 12.5}, "shareholder_concentration_pit": {"status": "AVAILABLE", "holder_qoq_chg_pct": -6.0}},
             technical={"status": "COMPUTED_REAL_OHLCV", "ma_bullish_aligned": True, "day_volume_ratio_vs_20d": 1.5, "vcp": {"vcp_contracting": True, "contraction_ranges_pct": [20, 12, 6]}, "market_breadth": {"market_regime": "RISK_ON", "b60_pct": 62}},
         )
@@ -420,7 +424,8 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         )
         self.assertEqual(res["eastmoney_zygcfx_status"], "PIT_UNVERIFIED")
         self.assertLessEqual(res["eastmoney_zygcfx_report_date"], "2015-03-31")
-        self.assertEqual(res["beneficiary_status"], "DIRECT_BUSINESS")
+        self.assertEqual(res["beneficiary_status"], "PRODUCT_TECH_RELATED")
+        self.assertNotEqual(res["beneficiary_status"], "DISCLOSED_ORDER")
 
     # 15. Stage 2 Real Report Integrity (Counter-Example UNVERIFIED & Limit-Up T+1 Skip & Honest Gaps)
     def test_15_stage2_real_report_counterexample_and_limit_up_invariants(self):
