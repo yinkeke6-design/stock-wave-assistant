@@ -75,7 +75,8 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         result = compute_technical_path_evidence(bars, breakout_date)
         self.assertEqual(result["prior_consolidation_duration_sensitivity"]["10pct"]["sessions"], 80)
         self.assertEqual(result["prior_consolidation_duration_sensitivity"]["30pct"]["sessions"], 80)
-        self.assertEqual(result["consolidation_duration_sensitivity"]["10pct"]["sessions"], 0)
+        # The breakout day is itself a one-session narrow range; it must not be reported as zero.
+        self.assertEqual(result["consolidation_duration_sensitivity"]["10pct"]["sessions"], 1)
 
     def test_consolidation_duration_is_point_in_time(self):
         bars = make_bars(80)
