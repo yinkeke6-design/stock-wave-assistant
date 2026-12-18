@@ -631,8 +631,9 @@ def simulate_forward_execution(
     commission_bps: float = 1.5,
 ) -> Dict[str, Any]:
     """
-    Simulate realistic T+1 execution from next tradable open strictly AFTER signal_date.
-    Enforces causal backward adjustment, limit-up entry skip, limit-down/suspension exit deferral, and historical A-share stamp tax.
+    Simulate a daily-OHLC price path from the first modeled T+1 open after signal_date.
+    Applies estimated costs and daily-bar limit/suspension heuristics, but cannot verify
+    auction queue priority, intraday limit locks, available depth, or actual fills.
     """
     normed = norm_code(code)
     sig_d = parse_date(signal_date)
@@ -727,6 +728,8 @@ def simulate_forward_execution(
 
         horizon_results[f"{h}d"] = {
             "status": "SIMULATED",
+            "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+            "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
             "actual_entry_date": entry_bar["date"],
             "actual_exit_date": exit_bar["date"],
             "entry_raw_open": entry_bar["open"],
@@ -747,6 +750,14 @@ def simulate_forward_execution(
     entry_thresh = _limit_threshold_pct(normed, entry_bar.get("isST", "0"), entry_bar["date"])
     return {
         "status": "SIMULATED",
+        "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+        "execution_limitations": [
+            "No opening-auction order queue or priority data",
+            "No intraday limit-up/limit-down lock and reopening sequence",
+            "No order-book depth, traded volume-at-price, or fill confirmation",
+            "Daily OHLC limit-lock heuristics cannot prove executable fills",
+        ],
         "code": normed,
         "signal_date": sig_d.isoformat(),
         "actual_entry_date": entry_bar["date"],
