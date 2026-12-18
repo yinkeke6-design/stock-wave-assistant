@@ -44,6 +44,13 @@ jobs:
       - name: Ensure Ghostscript is available
         run: |
           if ! command -v gs >/dev/null 2>&1; then
+            # The hosted runner may ship a stale Microsoft apt source that returns
+            # 403 and aborts every apt update; disable only that unrelated source.
+            for source_file in /etc/apt/sources.list.d/*; do
+              if [ -f "$source_file" ] && grep -q "packages.microsoft.com" "$source_file"; then
+                sudo mv "$source_file" "$source_file.disabled"
+              fi
+            done
             sudo apt-get update
             sudo apt-get install -y ghostscript
           fi
