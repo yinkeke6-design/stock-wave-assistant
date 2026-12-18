@@ -320,6 +320,15 @@ def build_same_date_controls(
                 })
 
     paired: Dict[str, List[Dict[str, Any]]] = {str(w): [] for w in WINDOWS}
+    snapshot_counts = {
+        str(w): {
+            "available": 0,
+            "below_event_threshold": 0,
+            "already_at_or_above_event_threshold": 0,
+            "no_same_date_controls": 0,
+        }
+        for w in WINDOWS
+    }
     for stock in stock_reports:
         for event in stock.get("events", []):
             for window in WINDOWS:
@@ -332,6 +341,14 @@ def build_same_date_controls(
                 )
                 if not date or target_ret is None:
                     continue
+                counts = snapshot_counts[str(window)]
+                counts["available"] += 1
+                # A snapshot already at the retrospective event threshold is not
+                # genuinely pre-acceleration and must not enter the predictor test.
+                if target_ret >= 30.0:
+                    counts["already_at_or_above_event_threshold"] += 1
+                    continue
+                counts["below_event_threshold"] += 1
                 eligible = [
                     candidate for candidate in by_date.get(date, [])
                     if candidate["code"] != stock["code"]
@@ -342,6 +359,7 @@ def build_same_date_controls(
                 ))
                 chosen = eligible[:max_controls]
                 if not chosen:
+                    counts["no_same_date_controls"] += 1
                     continue
                 paired[str(window)].append({
                     "event_code": stock["code"],
@@ -389,10 +407,11 @@ def build_same_date_controls(
                 "control_positive_rate_pct": round(control_positive / len(control_values) * 100, 2) if control_values else None,
             }
         summary[window] = {
+            "snapshot_eligibility": snapshot_counts[window],
             "matched_event_snapshots": len(rows),
             "median_controls_per_event": round(median([len(r["controls"]) for r in rows]), 2) if rows else 0,
             "outcomes": horizons,
-            "selection_rule": "exact same trading date; exclude target stock; control prior 60-session return <30%; nearest absolute prior 60-session return; deterministic code tie-break; no forward outcome used in selection",
+            "selection_rule": "event snapshots with prior 60-session return >=30% are excluded as already at/after retrospective threshold; remaining event snapshots require prior 60-session return <30%; exact same trading date controls; exclude target stock; control prior 60-session return <30%; nearest absolute prior 60-session return; deterministic code tie-break; no forward outcome used in selection",
         }
     return summary
 
