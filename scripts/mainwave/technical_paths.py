@@ -117,7 +117,7 @@ def compute_technical_path_evidence(
             start_idx = end_exclusive
             for idx in range(end_exclusive - 1, max(-1, end_exclusive - 501), -1):
                 h, l = highs[idx], lows[idx]
-                if h is None or l is None or l <= 0:
+                if h is None or l is None or h <= 0 or l <= 0:
                     break
                 next_lo, next_hi = min(lo, l), max(hi, h)
                 if (next_hi / next_lo - 1.0) * 100.0 > band:
