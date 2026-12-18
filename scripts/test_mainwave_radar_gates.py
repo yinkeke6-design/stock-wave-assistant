@@ -119,10 +119,10 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertIn("ocf_yoy_pct", quality["missing_fields"])
         self.assertEqual(got["derived_financial_quality"]["revenue_yoy_pct_status"], "UNVERIFIED_COLUMN_MAPPING")
         self.assertEqual(got["derived_financial_quality"]["ocf_yoy_pct_status"], "UNVERIFIED_COLUMN_MAPPING")
-        self.assertNotIn("deduct_parent_net_profit", got["derived_financial_quality"])
+        self.assertIsNone(got["derived_financial_quality"]["deduct_parent_net_profit"])
         self.assertAlmostEqual(got["derived_financial_quality"]["deduct_parent_net_profit_candidate"], -6048414.03, places=2)
         self.assertEqual(got["derived_financial_quality"]["deduct_parent_net_profit_status"], "UNVERIFIED_COLUMN_MAPPING")
-        self.assertNotIn("net_cash_operate", got["derived_financial_quality"])
+        self.assertIsNone(got["derived_financial_quality"]["net_cash_operate"])
         self.assertAlmostEqual(got["derived_financial_quality"]["net_cash_operate_candidate"], 4240.18, places=2)
         self.assertEqual(got["derived_financial_quality"]["net_cash_operate_status"], "UNVERIFIED_COLUMN_MAPPING")
         self.assertIn("deduct_parent_net_profit", quality["missing_fields"])
@@ -404,10 +404,15 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
                     }],
                 }]
                 got = generate_main_wave_signal(**args)
+                self.assertIsNone(got["derived_financial_quality"]["net_cash_operate"])
                 self.assertAlmostEqual(
-                    got["derived_financial_quality"]["net_cash_operate"],
-                    expected,
+                    got["derived_financial_quality"]["net_cash_operate_candidate"],
+                    float(tokens[0].replace(",", "").replace("(", "-").replace(")", "")),
                     places=2,
+                )
+                self.assertEqual(
+                    got["derived_financial_quality"]["net_cash_operate_status"],
+                    "UNVERIFIED_COLUMN_MAPPING",
                 )
 
 
