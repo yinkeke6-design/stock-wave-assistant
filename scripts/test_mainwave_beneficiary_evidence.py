@@ -104,7 +104,11 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
             if x["label"] == "经营活动产生的现金流量净额"
         )
         self.assertEqual(consolidated["section_hint"], "合并现金流量表")
-        self.assertTrue(consolidated["unit_hint_verified"])
+        self.assertFalse(consolidated["unit_hint_verified"])
+        self.assertEqual(
+            consolidated["unit_hint_verification_status"],
+            "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+        )
         self.assertFalse(consolidated["numeric_column_mapping_verified"])
 
     def test_financial_metric_contexts_keep_original_text_around_statement_labels(self):
