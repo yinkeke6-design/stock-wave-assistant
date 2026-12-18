@@ -225,21 +225,21 @@ def _clean_pdf_text(raw_text: str) -> str:
     lines = []
     for raw_line in raw_text.splitlines():
         line = raw_line.strip()
-        if not line or line.startswith("****") or re.match(r"^Page\\s+\\d+$", line):
+        if not line or line.startswith("****") or re.match(r"^Page\s+\d+$", line):
             continue
         if any(noise in line for noise in gs_noise):
             continue
         lines.append(line)
-    return re.sub(r"\\s+", " ", " ".join(lines)).strip()
+    return re.sub(r"\s+", " ", " ".join(lines)).strip()
 
 
 def _count_cjk_chars(text: str) -> int:
-    return len(re.findall(r"[\\u4e00-\\u9fff]", text))
+    return len(re.findall(r"[\u4e00-\u9fff]", text))
 
 
 def _extract_report_period(text: str) -> Optional[str]:
     match = re.search(
-        r"(20\\d{2}\\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)",
+        r"(20\d{2}\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)",
         text[:800],
     )
     return match.group(1) if match else None
@@ -380,7 +380,7 @@ def _extract_cninfo_pdf_excerpt(
 
     cleaned = _clean_pdf_text(raw_text)
     cjk_count = _count_cjk_chars(cleaned)
-    if cjk_count < 80 or len(set(re.findall(r"[\\u4e00-\\u9fff]", cleaned))) < 25:
+    if cjk_count < 80 or len(set(re.findall(r"[\u4e00-\u9fff]", cleaned))) < 25:
         return {
             "text_extraction_status": "FONT_OR_SCAN_UNREADABLE",
             "backend": backend,
