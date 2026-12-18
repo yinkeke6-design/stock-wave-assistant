@@ -59,7 +59,7 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertIn("營業", selected)
 
     def test_pdf_cleanup_counts_real_chinese_and_extracts_report_period(self):
-        raw = "Page 1\\n2014 年第一季度报告\\n营业收入 100.00\\n" + "长电科技半导体封装测试" * 20
+        raw = "Page 1\n2014 年第一季度报告\n营业收入 100.00\n" + "长电科技半导体封装测试" * 20
         cleaned = _clean_pdf_text(raw)
         self.assertNotIn("Page 1", cleaned)
         self.assertGreaterEqual(_count_cjk_chars(cleaned), 80)
