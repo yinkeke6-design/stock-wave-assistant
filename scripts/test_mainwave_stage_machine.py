@@ -182,6 +182,39 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertEqual(result["status"], "CONTINUATION_OBSERVATION")
         self.assertEqual(result["trade_signal"], "NONE")
 
+    def test_confirmed_pit_catalyst_gets_watch_even_without_long_base_or_continuation(self):
+        keys = (
+            "policy_pit_available", "industry_pit_available",
+            "policy_industry_chain_consistent", "beneficiary_authoritative",
+            "financial_five_dimensions_available",
+            "institutional_pit_evidence_available", "technical_real_ohlcv",
+            "ma_bullish_aligned", "volume_or_vcp_trigger", "no_risk_flags",
+        )
+        row = sample(
+            base_120d_width_pct=75.0,
+            base_250d_width_pct=89.0,
+            base_6_to_24m_width_pct=176.0,
+            pos_in_250d_pct=69.0,
+            stock_ret20_pct=3.25,
+            stock_ret60_pct=10.58,
+            vcp={"vcp_contracting": True},
+            day_volume_ratio_vs_20d=1.01,
+            amount_ratio_5_20=None,
+        )
+        radar = {
+            "tier": "MAIN_WAVE_CONFIRMATION",
+            "pit_only_verified": True,
+            "confirmation_gates": {key: True for key in keys},
+        }
+        result = evaluate_stage(technical=row, radar=radar)
+        self.assertFalse(result["base_valid"])
+        self.assertFalse(result["continuation_path"]["eligible"])
+        self.assertTrue(result["radar_confirmation_valid"])
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertEqual(result["stage_path"], "CATALYST_REPRICING")
+        self.assertEqual(result["status"], "CLASSIFIED")
+        self.assertEqual(result["trade_signal"], "NONE")
+
     def test_risk_warning_still_blocks_continuation_watch(self):
         row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
                      base_6_to_24m_width_pct=130, amount_ratio_5_20=0.85)
