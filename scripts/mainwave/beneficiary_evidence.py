@@ -637,7 +637,11 @@ def trace_beneficiary_evidence(
                 "url": ann["url"],
             })
 
-    # Extract actual PDF text on up to 2 key filings (prioritize keyword/order filings + latest summary/periodic report)
+    candidate_announcement_count = len(candidate_anns)
+    candidate_periodic_report_count = sum(1 for x in candidate_anns if x.get("is_periodic"))
+    candidate_keyword_filing_count = sum(1 for x in candidate_anns if not x.get("is_periodic"))
+
+    # Extract actual PDF text from the selected PIT filings.
     inspected_fulltext = 0
     extracted_ok = 0
     inspected_titles: List[str] = []
@@ -738,8 +742,9 @@ def trace_beneficiary_evidence(
         "content_extraction_summary": {
             "announcements_inspected_fulltext": inspected_fulltext,
             "fulltext_pdf_limit": max(1, int(max_fulltext_pdfs)),
-            "candidate_announcement_count": len(candidate_anns),
-            "candidate_periodic_report_count": sum(1 for x in candidate_anns if x.get("is_periodic")),
+            "candidate_announcement_count": candidate_announcement_count,
+            "candidate_periodic_report_count": candidate_periodic_report_count,
+            "candidate_keyword_filing_count": candidate_keyword_filing_count,
             "inspected_titles": inspected_titles,
             "fulltext_extracted_count": extracted_ok,
             "financial_metric_contexts_count": sum(len(x.get("financial_metric_contexts") or []) for x in evidence_records),
