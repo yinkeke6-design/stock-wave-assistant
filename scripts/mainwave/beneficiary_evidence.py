@@ -241,7 +241,7 @@ def _extract_cninfo_pdf_excerpt(
     max_pdf_bytes: int = 4_500_000,
     timeout: int = 20,
 ) -> Dict[str, Any]:
-    """Extract original CNINFO PDF text using Poppler and Ghostscript, selecting the richer result."""
+    """Extract original CNINFO PDF text using Poppler, MuPDF and Ghostscript, selecting the richest result."""
     cdir = cache_dir or (DEFAULT_CACHE_DIR / "http")
     cdir.mkdir(parents=True, exist_ok=True)
     # Version the cache so previously incomplete Ghostscript-only extractions are retried.
