@@ -94,6 +94,11 @@ class PreAccelerationAuditTests(unittest.TestCase):
             self.assertGreater(abs(control_index - event_index), 120)
         self.assertLessEqual(len(controls["control_dates"]), 10)
         self.assertEqual(report["control_design"]["selection_uses_future_outcomes"], False)
+        comparison = report["event_vs_control_comparison"]["20"]
+        self.assertEqual(comparison["matched_event_snapshot_count"], 1)
+        self.assertEqual(comparison["unmatched_event_snapshot_count"], 0)
+        self.assertEqual(comparison["unique_control_dates_count"], len(controls["control_dates"]))
+        self.assertIn("paired_event_minus_peer_control_median_pct", comparison)
 
 
 if __name__ == "__main__":
