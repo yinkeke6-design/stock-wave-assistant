@@ -53,10 +53,11 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
             "sh.600584": make_bars("sh.600584", 1.0),
             "sz.002156": make_bars("sz.002156", 1.1),
             "sz.002185": make_bars("sz.002185", 0.9),
+            "sh.603005": make_bars("sh.603005", 1.2),
         }
         report = build_report(data, event_date="2014-06-26")
         self.assertEqual(report["schema_version"], "changdian-policy-peer-event-study-v1")
-        self.assertEqual(report["relative_strength"]["20"]["peer_count"], 2)
+        self.assertEqual(report["relative_strength"]["20"]["peer_count"], 3)
         self.assertEqual(report["securities"]["sh.600584"]["status"], "AVAILABLE")
 
 
