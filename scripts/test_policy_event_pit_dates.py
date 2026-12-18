@@ -24,9 +24,16 @@ class PolicyEventPITDateTests(unittest.TestCase):
         cases = {}
         for node in tree.body:
             if isinstance(node, ast.Assign):
-                for target in node.targets:
-                    if isinstance(target, ast.Name) and target.id in {"STAGE1_CASES", "STAGE2_CASES"}:
-                        cases[target.id] = ast.literal_eval(node.value)
+                targets = node.targets
+                value = node.value
+            elif isinstance(node, ast.AnnAssign):
+                targets = [node.target]
+                value = node.value
+            else:
+                continue
+            for target in targets:
+                if isinstance(target, ast.Name) and target.id in {"STAGE1_CASES", "STAGE2_CASES"}:
+                    cases[target.id] = ast.literal_eval(value)
         for case_name in ("STAGE1_CASES", "STAGE2_CASES"):
             changdian = next(item for item in cases[case_name] if item["code"] == "sh.600584")
             self.assertEqual(changdian["event_id"], "EVENT-20140626-IC-GUIDELINE")
