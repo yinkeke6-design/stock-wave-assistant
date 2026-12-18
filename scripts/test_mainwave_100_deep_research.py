@@ -1,6 +1,6 @@
 """Unit tests for repeated-event retention in the 100-security discovery pass."""
 import unittest
-from scripts.mainwave_100_deep_research import select_cooldown_rows
+from scripts.mainwave_100_deep_research import select_cooldown_rows, match_quality_diagnostics
 
 
 class CooldownSelectionTests(unittest.TestCase):
@@ -28,6 +28,36 @@ class CooldownSelectionTests(unittest.TestCase):
 
     def test_empty_rows(self):
         self.assertEqual(select_cooldown_rows([],0,1,120),[])
+
+
+class MatchQualityDiagnosticsTests(unittest.TestCase):
+    def test_reports_paired_outcome_and_feature_imbalance(self):
+        events=[
+            {"code":"A","signal_date":"2020-01-01","future_bars120":120,"future_max_up120_pct":30},
+            {"code":"B","signal_date":"2020-01-02","future_bars120":120,"future_max_up120_pct":10},
+        ]
+        controls=[]
+        for code,date,up in [("A","2019-01-01",5),("B","2019-01-02",8)]:
+            c={"code":code,"event_date":"2020-01-01" if code=="A" else "2020-01-02",
+               "control_future_bars120":120,"control_future_max_up120_pct":up,
+               "scaled_feature_distance":2.0}
+            for feature in ("ret20","ret60","vol20","dd60","dist120","amount_ratio","turn20"):
+                c["event_"+feature]=10.0
+                c["control_"+feature]=8.0
+            controls.append(c)
+        result=match_quality_diagnostics(events,controls)
+        self.assertEqual(result["matched_event_count"],2)
+        self.assertEqual(result["match_rate_pct"],100.0)
+        self.assertEqual(result["paired_120bar_future_max_up"]["n"],2)
+        self.assertEqual(result["paired_120bar_future_max_up"]["paired_delta_median_percentage_points"],13.5)
+        self.assertIn("ret20",result["feature_balance"])
+        self.assertFalse(result["feature_balance"]["ret20"]["common_support_overlap"])
+
+    def test_empty_matches_are_explicit(self):
+        result=match_quality_diagnostics([{"code":"A","signal_date":"2020-01-01"}],[])
+        self.assertEqual(result["matched_event_count"],0)
+        self.assertEqual(result["match_rate_pct"],0.0)
+        self.assertIsNone(result["distance"]["p50"])
 
 
 if __name__=="__main__":
