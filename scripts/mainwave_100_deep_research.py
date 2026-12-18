@@ -64,9 +64,10 @@ def main(daily, factors, output):
         max(h) over(partition by code order by d rows between 120 preceding and 1 preceding) hi120,
         max(h) over(partition by code order by d rows between 60 preceding and 1 preceding) hi60,
         min(l) over(partition by code order by d rows between 60 preceding and 1 preceding) lo60,
-        min(l) over(partition by code order by d rows between 20 preceding and current row) lo20,
         avg(amount) over(partition by code order by d rows between 4 preceding and current row) amt5,
-        avg(amount) over(partition by code order by d rows between 19 preceding and current row) amt20,\n        avg(c) over(partition by code order by d rows between 19 preceding and current row) ma20,\n        avg(c) over(partition by code order by d rows between 59 preceding and current row) ma60,
+        avg(amount) over(partition by code order by d rows between 19 preceding and current row) amt20,
+        avg(c) over(partition by code order by d rows between 19 preceding and current row) ma20,
+        avg(c) over(partition by code order by d rows between 59 preceding and current row) ma60,
         avg(turn) over(partition by code order by d rows between 19 preceding and current row) turn20,
         stddev_samp(pct) over(partition by code order by d rows between 19 preceding and current row) vol20,
         max(c) over(partition by code order by d rows between 1 following and 60 following) fhi60,
@@ -86,28 +87,33 @@ def main(daily, factors, output):
         amt5/nullif(amt20,0) amount_ratio,
         (hi120-c)/nullif(c,0)*100 base_width,
         CASE WHEN c>hi120 THEN 'BREAK_120_HIGH'
-             WHEN c>hi60 AND c>0 THEN 'BREAK_60_HIGH_MA_AMOUNT' END trigger_type
+             WHEN c>hi60 AND ma20>ma60 AND amt5>=amt20*1.2
+               THEN 'BREAK_60_HIGH_MA_AMOUNT' END trigger_type
       FROM feat
     """)
-    # Explicitly retain the second trigger only when its MA and turnover confirmation pass.
     con.execute("""
       CREATE TEMP TABLE candidates AS
       SELECT *, (fhi60/c-1)*100 max_up60,(flo60/c-1)*100 min_down60,
         (fhi120/c-1)*100 max_up120,(flo120/c-1)*100 min_down120
       FROM x
       WHERE rn>120 AND coalesce(st,'') NOT IN ('1','TRUE','T','Y','YES')
-        AND (c>hi120 OR (c>hi60 AND c>0
-          AND c>(select avg(c) from feat z where z.code=x.code and z.rn between x.rn-19 and x.rn)
-          AND amt5>=amt20*1.2))
+        AND trigger_type IS NOT NULL
     """)
-    # Keep non-overlapping discovery triggers per ticker (120 eligible bars).
-    con.execute("""
-      CREATE TEMP TABLE ev AS
-      SELECT * EXCLUDE(seq) FROM (
-        SELECT *, row_number() over(partition by code order by rn) seq
-        FROM candidates
-      ) WHERE seq=1
-    """)
+    raw_candidate_count=con.execute("SELECT count(*) FROM candidates").fetchone()[0]
+    # Select the first eligible trigger, then allow another trigger after 120 stock-traded bars.
+    # This avoids both the old one-event-per-stock bug and counting every consecutive breakout day.
+    candidate_rows=con.execute("SELECT * FROM candidates ORDER BY code,rn").fetchall()
+    candidate_cols=[z[0] for z in con.description]
+    con.execute("CREATE TEMP TABLE ev AS SELECT * FROM candidates WHERE false")
+    insert_sql="INSERT INTO ev VALUES ("+",".join(["?"]*len(candidate_cols))+")"
+    chosen=[]; last_code=None; last_rn=-10**12
+    code_i=candidate_cols.index("code"); rn_i=candidate_cols.index("rn")
+    for row in candidate_rows:
+      code=row[code_i]; rn=row[rn_i]
+      if code!=last_code or int(rn)-int(last_rn)>=120:
+        chosen.append(row); last_code=code; last_rn=int(rn)
+    if chosen:
+      con.executemany(insert_sql,chosen)
     # Same-security controls: nearby non-trigger sessions, excluding a 120-bar event neighborhood.
     con.execute("""
       CREATE TEMP TABLE controls AS
@@ -145,7 +151,7 @@ def main(daily, factors, output):
         bar_distance,distance
       FROM best_control ORDER BY code,event_rn
     """).fetchall()
-    controls_out=[dict(zip(["code","event_date","control_date","trading_bar_distance","scaled_feature_distance"],r)) for r in crows]
+    controls_out=[dict(zip(["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120"],r)) for r in crows]
     # Merge overlapping forward candidate intervals into exploratory wave episodes.
     bycode={}
     for e in events: bycode.setdefault(e["code"],[]).append(e)
@@ -164,12 +170,15 @@ def main(daily, factors, output):
       if cur:episodes.append(cur)
     summary={
       "sampled_securities":100,"securities_with_candidates":len(bycode),
-      "candidate_events":len(events),"independent_forward_clusters":len(episodes),
+      "raw_trigger_sessions":raw_candidate_count,"candidate_events_after_120_bar_cooldown":len(events),
+      "independent_forward_clusters":len(episodes),
       "matched_controls":len(controls_out),
       "events_with_complete_60_bar_path":sum(e["future_bars60"]==60 for e in events),
       "events_with_complete_120_bar_path":sum(e["future_bars120"]==120 for e in events),
       "events_future_max_up_120_ge_50pct":sum((e["future_max_up120_pct"] or -1e9)>=50 for e in events if e["future_bars120"]==120),
-      "events_future_max_up_120_ge_100pct":sum((e["future_max_up120_pct"] or -1e9)>=100 for e in events if e["future_bars120"]==120)
+      "events_future_max_up_120_ge_100pct":sum((e["future_max_up120_pct"] or -1e9)>=100 for e in events if e["future_bars120"]==120),
+      "median_event_future_max_up120_pct":float(__import__("statistics").median([e["future_max_up120_pct"] for e in events if e["future_bars120"]==120 and e["future_max_up120_pct"] is not None])) if any(e["future_bars120"]==120 and e["future_max_up120_pct"] is not None for e in events) else None,
+      "median_matched_control_future_max_up120_pct":float(__import__("statistics").median([c["control_future_max_up120_pct"] for c in controls_out if c["control_future_bars120"]==120 and c["control_future_max_up120_pct"] is not None])) if any(c["control_future_bars120"]==120 and c["control_future_max_up120_pct"] is not None for c in controls_out) else None
     }
     report={
       "status":"exploratory_deepened_100_security_study_not_strategy_not_causal",
@@ -180,7 +189,7 @@ def main(daily, factors, output):
         "trigger_types":"BREAK_120_HIGH or BREAK_60_HIGH_MA_AMOUNT; the 60-day family requires MA20>MA60 and 5-session average amount >=1.2x 20-session average",
         "forward_path":"future maximum/minimum adjusted close over next 60/120 stock-traded bars; path drawdown proxy is future minimum vs entry, not peak-to-trough max drawdown",
         "controls":"one nearest same-security non-trigger date within +/-121 to +/-252 stock-traded bars, matched on seven pre-session technical features using fixed transparent scaling; not causal matching and no sector/market-state matching",
-        "episodes":"all raw candidate events retained; overlapping 120-bar forward windows merged into exploratory clusters, not definitive start/end labels",
+        "episodes":"raw trigger sessions retained in count; selected events use a 120-stock-traded-bar cooldown; overlapping 120-bar forward windows merged into exploratory clusters, not definitive start/end labels",
         "news_fundamentals":"not available in this batch; no policy/order/earnings attribution is inferred"
       },
       "limitations":[
@@ -190,7 +199,7 @@ def main(daily, factors, output):
         "adjusted-close max/min path labels are not executable returns",
         "future minimum from entry is not peak-to-trough maximum drawdown",
         "control dates are same-security proximity controls, not fully propensity-matched causal controls",
-        "trigger logic explicitly separates 120-session high breakout from 60-session high + MA20>MA60 + amount confirmation; reconcile factor semantics before interpretation",
+        "120-session high breakout and 60-session high + MA20>MA60 + amount confirmation are distinct; selected event dates use a transparent 120-stock-traded-bar cooldown",
         "no PIT news, filings, industry supply-demand, earnings expectation baseline or institutional-flow evidence included",
         "no trading costs, fill rules, T+1, limit-up/down, suspensions beyond stock-traded bars, delisting liquidation or portfolio simulation"
       ],
