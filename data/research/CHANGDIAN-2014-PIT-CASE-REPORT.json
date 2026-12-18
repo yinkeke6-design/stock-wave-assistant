@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-18T15:56:01.700820+00:00",
+  "generated_at_utc": "2026-12-18T15:56:21.264717+00:00",
   "stage": "custom",
   "data_dictionary": {
     "stock_code": {
@@ -157,8 +157,7 @@
               "ghostscript_txtwrite"
             ],
             "extractor_backends_used": [
-              "ghostscript_txtwrite",
-              "unknown"
+              "ghostscript_txtwrite"
             ]
           },
           "eastmoney_zygcfx_report_date": "2013-12-31",
@@ -167,7 +166,7 @@
               "source": "cninfo_hisAnnouncement",
               "published_date": "2014-04-26",
               "url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF",
-              "text_extraction_status": "DOWNLOAD_OR_PARSE_ERROR"
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
             },
             {
               "source": "cninfo_hisAnnouncement",
@@ -299,7 +298,7 @@
               "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
               "event_occurred_date": "2014-06-26",
               "published_date": "2014-06-26",
-              "captured_at_utc": "2026-12-18T15:54:50.677368+00:00",
+              "captured_at_utc": "2026-12-18T15:54:57.630561+00:00",
               "source_org": "中央网信办/工信部/国务院",
               "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
               "final_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
@@ -327,7 +326,7 @@
                   "published_date": "2014-06-25",
                   "source_org": "共产党员网/国务院文件发布",
                   "html_title": "国务院印发《国家集成电路产业发展推进纲要》 设立投资基金 做强“中国芯”_共产党员网",
-                  "fetched_at_utc": "2026-12-18T15:54:55.628203+00:00"
+                  "fetched_at_utc": "2026-12-18T15:54:59.187247+00:00"
                 }
               ],
               "confidence_level": "A_VERIFIED"
@@ -616,8 +615,7 @@
               "ghostscript_txtwrite"
             ],
             "extractor_backends_used": [
-              "ghostscript_txtwrite",
-              "unknown"
+              "ghostscript_txtwrite"
             ]
           },
           "eastmoney_zygcfx_status": "PIT_UNVERIFIED",
@@ -630,8 +628,8 @@
               "published_date": "2014-04-26",
               "title": "2014年第一季度报告",
               "url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF",
-              "text_extraction_status": "DOWNLOAD_OR_PARSE_ERROR",
-              "text_extraction_backend": "unknown"
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE",
+              "text_extraction_backend": "ghostscript_txtwrite"
             },
             {
               "source": "cninfo_hisAnnouncement",
