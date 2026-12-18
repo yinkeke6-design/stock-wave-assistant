@@ -17,6 +17,7 @@ class PreAccelerationAuditTests(unittest.TestCase):
                 "close": 10.0 + i,
                 "ret20_pct": float(i),
                 "long_base_evidence": {"consolidation_duration_candidates": []},
+                "technical_path_evidence": {"status": "AVAILABLE", "volatility": {"recent_to_prior_volatility_ratio": i / 100.0}},
             })
         scan = {
             "code": "sh.600584",
@@ -38,6 +39,7 @@ class PreAccelerationAuditTests(unittest.TestCase):
         self.assertEqual(episode["pre_event_snapshots"]["40"]["snapshot_date"], states[40]["date"])
         self.assertEqual(episode["pre_event_snapshots"]["60"]["snapshot_date"], states[20]["date"])
         self.assertEqual(episode["pre_event_snapshots"]["20"]["features"]["ret20_pct"], 60.0)
+        self.assertEqual(episode["pre_event_snapshots"]["20"]["features"]["technical_path_evidence"]["volatility"]["recent_to_prior_volatility_ratio"], 0.6)
         self.assertNotIn("max_rolling_60d_return_pct",
                          episode["pre_event_snapshots"]["20"]["features"])
         self.assertAlmostEqual(
