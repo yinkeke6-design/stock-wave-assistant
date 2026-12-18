@@ -8,6 +8,7 @@ from scripts.run_mainwave_cross_sectional_pilot import (
     summarize_pilot,
     summarize_feature_vectors,
     technical_feature_vector,
+    summarize_stock_balanced_matched_outcomes,
 )
 
 
@@ -139,6 +140,42 @@ class CrossSectionalPilotTests(unittest.TestCase):
         self.assertEqual(evidence["asof_date"], bars[40]["date"])
         self.assertEqual(evidence["sessions_available"], 41)
         self.assertNotEqual(evidence["asof_date"], event["retrospective_episode_label"]["signal_start_date"])
+
+
+    def test_matched_outcomes_balance_event_and_control_stocks(self):
+        rows = {
+            "20": [
+                {
+                    "event_code": "sh.600001",
+                    "event_forward_returns_pct": {"20": 100.0},
+                    "controls": [
+                        {"code": "sz.000001", "forward_close_returns_pct": {"20": 10.0}},
+                        {"code": "sz.000002", "forward_close_returns_pct": {"20": 20.0}},
+                    ],
+                },
+                {
+                    "event_code": "sh.600001",
+                    "event_forward_returns_pct": {"20": 100.0},
+                    "controls": [
+                        {"code": "sz.000001", "forward_close_returns_pct": {"20": 10.0}},
+                    ],
+                },
+                {
+                    "event_code": "sh.600002",
+                    "event_forward_returns_pct": {"20": -10.0},
+                    "controls": [
+                        {"code": "sz.000003", "forward_close_returns_pct": {"20": -5.0}},
+                    ],
+                },
+            ]
+        }
+        result = summarize_stock_balanced_matched_outcomes(rows)["20"]["outcomes"]["20"]
+        self.assertEqual(result["event_stocks_equal_weight"]["stocks"], 2)
+        self.assertEqual(result["event_stocks_equal_weight"]["median_of_stock_medians"], 45.0)
+        self.assertEqual(result["control_stocks_equal_weight"]["stocks"], 3)
+        self.assertEqual(result["control_stocks_equal_weight"]["median_of_stock_medians"], 10.0)
+        self.assertEqual(result["paired_event_minus_control_equal_weight"]["stocks"], 2)
+        self.assertEqual(result["paired_event_minus_control_equal_weight"]["median_of_stock_medians"], 87.5)
 
 
 if __name__ == "__main__":
