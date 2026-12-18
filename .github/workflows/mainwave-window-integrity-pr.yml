@@ -7,6 +7,9 @@ on:
     paths:
       - "scripts/mainwave/market_engine.py"
       - "scripts/mainwave/technical_paths.py"
+      - "scripts/mainwave/stage_machine.py"
+      - "scripts/scan_mainwave_history.py"
+      - "scripts/test_mainwave_stage_machine.py"
       - "scripts/test_mainwave_technical_paths.py"
       - "scripts/test_mainwave_window_integrity.py"
       - ".github/workflows/mainwave-window-integrity-pr.yml"
@@ -24,7 +27,12 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile main-wave feature modules
-        run: python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py
+        run: |
+          python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py scripts/mainwave/stage_machine.py scripts/scan_mainwave_history.py
+      - name: Run stage-machine regression tests
+        env:
+          PYTHONPATH: .
+        run: python scripts/test_mainwave_stage_machine.py -v
       - name: Run technical-path regression tests
         env:
           PYTHONPATH: .
@@ -33,3 +41,7 @@ jobs:
         env:
           PYTHONPATH: .
         run: python scripts/test_mainwave_window_integrity.py -v
+      - name: Verify test discovery
+        env:
+          PYTHONPATH: .
+        run: python -m unittest scripts.test_mainwave_window_integrity -v
