@@ -307,6 +307,103 @@ def summarize_pilot(
     return summary
 
 
+
+def technical_feature_vector(evidence: Dict[str, Any]) -> Dict[str, Optional[float]]:
+    """Compact point-in-time feature vector; null means unavailable, never zero."""
+    bands = [b for b in (evidence.get("consolidation_duration_sensitivity") or {}).values() if (b.get("sessions") or 0) >= 60]
+    amount = [_number(b.get("amount_late_vs_early_ratio")) for b in bands]
+    turnover = [_number(b.get("turnover_late_vs_early_ratio")) for b in bands]
+    amount = [v for v in amount if v is not None]
+    turnover = [v for v in turnover if v is not None]
+    return {
+        "volatility_ratio": _metric(evidence, "volatility", "recent_to_prior_volatility_ratio"),
+        "higher_low_pct": _metric(evidence, "downside_exhaustion", "recent_20d_low_vs_prior_60d_low_pct"),
+        "close_vs_ma20_pct": _metric(evidence, "trend_recovery", "close_vs_ma20_pct"),
+        "close_vs_prior_60d_high_pct": _metric(evidence, "breakout", "close_vs_prior_60d_high_pct"),
+        "amount_late_vs_early_ratio": median(amount) if amount else None,
+        "turnover_late_vs_early_ratio": median(turnover) if turnover else None,
+    }
+
+
+def summarize_feature_vectors(vectors: List[Dict[str, Optional[float]]]) -> Dict[str, Any]:
+    rules = {
+        "volatility_ratio": lambda v: v < 1.0,
+        "higher_low_pct": lambda v: v > 1.0,
+        "close_vs_ma20_pct": lambda v: v > 0,
+        "close_vs_prior_60d_high_pct": lambda v: v > 0,
+        "amount_late_vs_early_ratio": lambda v: v < 1.0,
+        "turnover_late_vs_early_ratio": lambda v: v < 1.0,
+    }
+    descriptions = {
+        "volatility_ratio": "<1.0 (volatility contraction)",
+        "higher_low_pct": ">1.0%",
+        "close_vs_ma20_pct": ">0%",
+        "close_vs_prior_60d_high_pct": ">0% (prior 60-session high breakout)",
+        "amount_late_vs_early_ratio": "<1.0",
+        "turnover_late_vs_early_ratio": "<1.0",
+    }
+    result = {}
+    for key, favorable in rules.items():
+        values = [_number(row.get(key)) for row in vectors]
+        values = [v for v in values if v is not None]
+        result[key] = {
+            "available": len(values),
+            "median": round(median(values), 4) if values else None,
+            "favorable_count": sum(favorable(v) for v in values),
+            "favorable_rate_pct": round(sum(favorable(v) for v in values) / len(values) * 100, 2) if values else None,
+            "favorable_rule": descriptions[key],
+        }
+    return result
+
+
+def build_same_date_technical_feature_comparison(
+    matched: Dict[str, List[Dict[str, Any]]]
+) -> Dict[str, Any]:
+    """Compare features using only each stock's bars available by the matched date."""
+    bars_by_code: Dict[str, List[Dict[str, Any]]] = {}
+    index_by_code_date: Dict[tuple, int] = {}
+    for rows in matched.values():
+        for row in rows:
+            for control in row.get("controls", []):
+                code = control["code"]
+                if code in bars_by_code:
+                    continue
+                raw = load_stock_bars(code, baostock_dir=DEFAULT_BAOSTOCK_DIR, cache_dir=DEFAULT_CACHE_DIR)
+                bars = [b for b in raw if str(b.get("tradestatus", "1")).strip() == "1" and (_number(b.get("adj_close")) or 0) > 0]
+                bars.sort(key=lambda b: str(b.get("date") or ""))
+                bars_by_code[code] = bars
+                for i, bar in enumerate(bars):
+                    index_by_code_date[(code, str(bar.get("date") or "")[:10])] = i
+
+    output = {}
+    for window, rows in matched.items():
+        event_vectors, control_vectors = [], []
+        missing = 0
+        for row in rows:
+            if row.get("event_technical_features"):
+                event_vectors.append(row["event_technical_features"])
+            for control in row.get("controls", []):
+                code, date = control["code"], row["snapshot_date"]
+                idx = index_by_code_date.get((code, date))
+                bars = bars_by_code.get(code, [])
+                if idx is None:
+                    missing += 1
+                    continue
+                prefix = bars[max(0, idx - 500):idx + 1]
+                evidence = compute_technical_path_evidence(prefix, date)
+                control_vectors.append(technical_feature_vector(evidence))
+        output[window] = {
+            "event_group": summarize_feature_vectors(event_vectors),
+            "same_date_matched_controls": summarize_feature_vectors(control_vectors),
+            "event_snapshot_count": len(event_vectors),
+            "control_snapshot_count": len(control_vectors),
+            "control_feature_unavailable_count": missing,
+            "feature_rules": "Computed strictly from bars dated on or before the exact snapshot date; missing fields excluded from denominators.",
+        }
+    return output
+
+
+
 def build_same_date_controls(
     stock_reports: List[Dict[str, Any]], max_controls: int = 3
 ) -> Dict[str, Any]:
@@ -375,6 +472,9 @@ def build_same_date_controls(
                     "snapshot_date": date,
                     "event_prior_ret60_pct": target_ret,
                     "event_forward_returns_pct": snap.get("forward_close_returns_pct") or {},
+                    "event_technical_features": technical_feature_vector(
+                        ((snap.get("features") or {}).get("technical_path_evidence") or {})
+                    ),
                     "controls": [
                         {
                             "code": item["code"],
@@ -456,6 +556,7 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
 
     # Build exact-date matched controls while daily histories are still in memory.
     same_date_controls = build_same_date_controls(reports)
+    same_date_technical_features = build_same_date_technical_feature_comparison(same_date_controls)
     for report in reports:
         report.pop("daily_observations", None)
 
@@ -478,6 +579,7 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
             reports, pre_threshold_only=True
         ),
         "same_date_matched_control_analysis": same_date_controls,
+        "same_date_matched_technical_feature_comparison": same_date_technical_features,
         "limitations": [
             "Stratified pilot sample only; not the complete 5,568-security universe.",
             "Acceleration episodes are retrospective 60-session return clusters, not exact launch dates.",
