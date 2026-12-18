@@ -8,6 +8,8 @@ on:
       - "scripts/run_mainwave_path_audit.py"
       - "scripts/test_mainwave_path_audit.py"
       - "scripts/scan_mainwave_history.py"
+      - "scripts/mainwave/pre_acceleration_audit.py"
+      - "scripts/test_pre_acceleration_audit.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/mainwave/technical_paths.py"
       - "scripts/mainwave/market_engine.py"
@@ -55,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py
-          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit -v
+          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit -v
 
       - name: Run Changdian and recent-IPO rolling path audit
         env:
@@ -69,6 +71,9 @@ jobs:
             --output-dir output/mainwave-path-audit \
             --recent-universe 30 \
             --recent-scan-limit 8
+          python scripts/mainwave/pre_acceleration_audit.py \\
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
+            --output output/mainwave-path-audit/CHANGDIAN-PRE-ACCELERATION-AUDIT.json
 
       - name: Upload causal rolling audit reports
         uses: actions/upload-artifact@v4
