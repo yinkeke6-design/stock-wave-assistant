@@ -62,10 +62,14 @@ def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, as
                         else (1000.0 if "千元" in unit
                               else (1.0 if unit == "元" else None))))
         )
-        if scale is not None and cash.get("unit_hint_verified") is True:
+        if scale is not None and cash.get("unit_hint_verified") is True and cash.get("numeric_column_mapping_verified") is True:
             result["net_cash_operate"] = cash_values[0] * scale
-        elif scale is not None:
+        elif scale is not None and cash.get("unit_hint_verified") is not True:
+            result["net_cash_operate_candidate"] = cash_values[0]
             result["net_cash_operate_status"] = "UNVERIFIED_UNIT_SCOPE"
+        elif scale is not None:
+            result["net_cash_operate_candidate"] = cash_values[0]
+            result["net_cash_operate_status"] = "UNVERIFIED_COLUMN_MAPPING"
         if len(cash_values) >= 2:
             if cash.get("numeric_column_mapping_verified") is True and cash_values[1] != 0:
                 result["ocf_yoy_pct"] = (cash_values[0] / cash_values[1] - 1.0) * 100.0
@@ -86,7 +90,12 @@ def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, as
         if not found:
             continue
         try:
-            result["deduct_parent_net_profit"] = float(found.group(1).replace(",", ""))
+            deduct_candidate = float(found.group(1).replace(",", ""))
+            if item.get("numeric_column_mapping_verified") is True:
+                result["deduct_parent_net_profit"] = deduct_candidate
+            else:
+                result["deduct_parent_net_profit_candidate"] = deduct_candidate
+                result["deduct_parent_net_profit_status"] = "UNVERIFIED_COLUMN_MAPPING"
         except ValueError:
             pass
         if found.group(3) == "不适用":
@@ -389,9 +398,12 @@ def generate_main_wave_signal(
             "revenue_yoy_pct_status": filing_quality.get("revenue_yoy_pct_status"),
             "parent_net_profit_yoy_pct": np_yoy,
             "deduct_parent_net_profit": deduct_profit,
+            "deduct_parent_net_profit_candidate": filing_quality.get("deduct_parent_net_profit_candidate"),
+            "deduct_parent_net_profit_status": filing_quality.get("deduct_parent_net_profit_status"),
             "deduct_net_profit_yoy_pct": deduct_yoy,
             "deduct_net_profit_yoy_pct_status": filing_quality.get("deduct_net_profit_yoy_pct_status"),
             "net_cash_operate": operating_cash,
+            "net_cash_operate_candidate": filing_quality.get("net_cash_operate_candidate"),
             "net_cash_operate_status": filing_quality.get("net_cash_operate_status"),
             "ocf_yoy_pct": ocf_yoy,
             "ocf_yoy_pct_status": filing_quality.get("ocf_yoy_pct_status"),
