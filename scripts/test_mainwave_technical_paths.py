@@ -114,13 +114,13 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         self.assertIsNone(result["downside_exhaustion"]["recent_20d_low_vs_prior_60d_low_pct"])
         self.assertIsNone(result["breakout"]["close_vs_prior_60d_high_pct"])
 
-    def test_trailing_drawdown_uses_remaining_valid_highs(self):
+    def test_trailing_drawdown_is_unavailable_when_window_highs_are_incomplete(self):
         bars = make_bars(150)
         for row in bars[-60:]:
             row["adj_high"] = None
         bars[-1]["adj_high"] = 140.0
         result = compute_technical_path_evidence(bars, "2030-01-01")
-        self.assertIsNotNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
+        self.assertIsNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
 
 
 if __name__ == "__main__":
