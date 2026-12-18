@@ -109,6 +109,25 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
             "ENTRY_OPEN_UNAVAILABLE",
         )
 
+    def test_daily_event_bar_does_not_claim_post_announcement_intraday_reaction(self):
+        data = {
+            "sh.600584": make_bars("sh.600584", 1.0),
+            "sz.002156": make_bars("sz.002156", 1.1),
+            "sz.002185": make_bars("sz.002185", 0.9),
+            "sh.603005": make_bars("sh.603005", 1.2),
+        }
+        report = build_report(data, event_date="2014-06-26")
+        timing = report["event_time_identification"]
+        self.assertFalse(timing["daily_ohlc_can_isolate_post_publication_move"])
+        self.assertEqual(
+            timing["status"],
+            "INTRADAY_DATA_REQUIRED_TO_IDENTIFY_POST_10_16_REACTION",
+        )
+        self.assertEqual(
+            report["trading_calendar"]["coverage_status"],
+            "UNVERIFIED_SECURITY_DATE_UNION",
+        )
+
     def test_report_marks_peer_relative_comparison(self):
         data = {
             "sh.600584": make_bars("sh.600584", 1.0),
