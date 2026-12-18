@@ -73,7 +73,7 @@ def _periodic_report_rank(title: str) -> int:
 
 
 def _select_cninfo_fulltext_candidates(
-    candidate_anns: List[Dict[str, Any]], max_fulltext_pdfs: int = 4
+    candidate_anns: List[Dict[str, Any]], max_fulltext_pdfs: int = 12
 ) -> List[Dict[str, Any]]:
     """Select one keyword filing plus several newest periodic reports for issuer-specific PIT review."""
     limit = max(1, int(max_fulltext_pdfs))
@@ -628,7 +628,7 @@ def trace_beneficiary_evidence(
     *,
     max_disclosed_report_date: Optional[str] = None,
     inspect_fulltext: bool = True,
-    max_fulltext_pdfs: int = 4,
+    max_fulltext_pdfs: int = 12,
     cache_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Trace genuine PIT beneficiary evidence from Cninfo filings (with real PDF text extraction) + Eastmoney zygcfx."""
