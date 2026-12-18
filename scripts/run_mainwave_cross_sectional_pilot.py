@@ -336,10 +336,6 @@ def build_same_date_controls(
                     candidate for candidate in by_date.get(date, [])
                     if candidate["code"] != stock["code"]
                     and candidate["ret60_pct"] < 30.0
-                    and any(
-                        candidate["forward_close_returns_pct"].get(str(h)) is not None
-                        for h in OUTCOME_HORIZONS
-                    )
                 ]
                 eligible.sort(key=lambda item: (
                     abs(item["ret60_pct"] - target_ret), item["code"]
