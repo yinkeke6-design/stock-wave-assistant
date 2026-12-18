@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Causal daily rolling state scan for one issuer; observation labels only."""
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from mainwave.market_engine import compute_technical_features, load_stock_bars
+from mainwave.stage_machine import evaluate_stage
+
+
+def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+    continuation = result.get("continuation_path") or {}
+    return {
+        "date": technical.get("asof_date"),
+        "stage": result.get("stage"),
+        "status": result.get("status"),
+        "stage_path": result.get("stage_path"),
+        "long_base_stage_before_continuation": result.get("long_base_stage_before_continuation"),
+        "base_valid": result.get("base_valid"),
+        "continuation_status": continuation.get("status"),
+        "continuation_eligible": bool(continuation.get("eligible")),
+        "trade_signal": "NONE",
+        "close": technical.get("adj_close"),
+        "ret20_pct": technical.get("stock_ret20_pct"),
+        "ret60_pct": technical.get("stock_ret60_pct"),
+        "pos250_pct": technical.get("pos_in_250d_pct"),
+        "base120_width_pct": technical.get("base_120d_width_pct"),
+        "base250_width_pct": technical.get("base_250d_width_pct"),
+        "base_6_24m_width_pct": technical.get("base_6_to_24m_width_pct"),
+        "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
+    }
+
+
+def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    stage_days = Counter()
+    status_days = Counter()
+    first_seen: Dict[str, str] = {}
+    episodes: List[Dict[str, Any]] = []
+    transitions: List[Dict[str, Any]] = []
+    prior_key: Optional[tuple] = None
+    current_episode: Optional[Dict[str, Any]] = None
+
+    for row in rows:
+        stage = row.get("stage") or "NONE"
+        status = row.get("status") or "UNKNOWN"
+        stage_days[stage] += 1
+        status_days[status] += 1
+        if stage != "NONE":
+            first_seen.setdefault(stage, row["date"])
+        key = (stage, status, row.get("stage_path"), row.get("continuation_status"))
+        if key != prior_key:
+            if current_episode is not None:
+                current_episode["end_date"] = previous_date
+                episodes.append(current_episode)
+            current_episode = {
+                "stage": stage,
+                "status": status,
+                "stage_path": row.get("stage_path"),
+                "continuation_status": row.get("continuation_status"),
+                "start_date": row["date"],
+                "end_date": row["date"],
+                "sessions": 0,
+            }
+            if prior_key is not None:
+                transitions.append({
+                    "date": row["date"],
+                    "from": {
+                        "stage": prior_key[0],
+                        "status": prior_key[1],
+                        "stage_path": prior_key[2],
+                        "continuation_status": prior_key[3],
+                    },
+                    "to": {
+                        "stage": key[0],
+                        "status": key[1],
+                        "stage_path": key[2],
+                        "continuation_status": key[3],
+                    },
+                })
+            prior_key = key
+        current_episode["end_date"] = row["date"]
+        current_episode["sessions"] += 1
+        previous_date = row["date"]
+
+    if current_episode is not None:
+        episodes.append(current_episode)
+
+    continuation_days = sum(1 for row in rows if row.get("continuation_eligible"))
+    return {
+        "sessions_scanned": len(rows),
+        "stage_days": dict(sorted(stage_days.items())),
+        "status_days": dict(sorted(status_days.items())),
+        "first_seen_by_stage": first_seen,
+        "continuation_observation_days": continuation_days,
+        "continuation_observation_first_date": next(
+            (r["date"] for r in rows if r.get("continuation_eligible")), None
+        ),
+        "state_episode_count": len(episodes),
+        "state_episodes": episodes,
+        "state_transitions": transitions,
+        "explicit_trade_signals": 0,
+        "interpretation": (
+            "Causal as-of daily classification only. Thresholds are provisional; "
+            "this is not a profitability test, causal attribution, or executable signal."
+        ),
+    }
+
+
+def run_scan(code: str, output: Path, start_date: Optional[str] = None,
+             end_date: Optional[str] = None) -> Dict[str, Any]:
+    bars = load_stock_bars(code)
+    if not bars:
+        raise RuntimeError(f"No validated OHLCV bars found for {code}")
+    all_dates = [b["date"] for b in bars if b.get("tradestatus") == "1"]
+    scan_dates = [d for d in all_dates if (start_date is None or d >= start_date)
+                  and (end_date is None or d <= end_date)]
+    if not scan_dates:
+        raise RuntimeError("No tradable sessions in requested scan range")
+
+    states: List[Dict[str, Any]] = []
+    for asof in scan_dates:
+        technical = compute_technical_features(code, asof, bars_override=bars)
+        result = evaluate_stage(technical=technical)
+        states.append(compact_state(technical, result))
+
+    report = {
+        "schema_version": "mainwave-daily-rolling-scan-v1",
+        "research_only": True,
+        "code": code,
+        "price_source": "existing BaoStock daily_all.csv.gz via market_engine",
+        "asof_rule": "each row uses only bars with date <= that row's asof_date",
+        "scan_start": scan_dates[0],
+        "scan_end": scan_dates[-1],
+        "bars_loaded": len(bars),
+        "daily_state_summary": summarize_timeline(states),
+        "daily_states": states,
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                      encoding="utf-8")
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--code", default="sh.600584")
+    parser.add_argument("--start-date")
+    parser.add_argument("--end-date")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    report = run_scan(args.code, Path(args.output), args.start_date, args.end_date)
+    summary = report["daily_state_summary"]
+    print(json.dumps({
+        "code": report["code"], "scan_start": report["scan_start"],
+        "scan_end": report["scan_end"], "sessions_scanned": summary["sessions_scanned"],
+        "stage_days": summary["stage_days"],
+        "continuation_observation_days": summary["continuation_observation_days"],
+        "state_transitions": len(summary["state_transitions"]),
+        "explicit_trade_signals": summary["explicit_trade_signals"],
+    }, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
