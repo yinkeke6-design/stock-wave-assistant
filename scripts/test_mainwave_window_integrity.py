@@ -29,7 +29,7 @@ class TechnicalWindowIntegrityTests(unittest.TestCase):
         self.assertIsNone(result["base_6_to_24m_width_pct"])
         self.assertIsNone(result["pos_in_250d_pct"])
 
-    def test_130_sessions_can_support_120d_but_not_250d_or_6_to_24m_claim(self):
+    def test_130_sessions_support_120d_and_6_to_24m_proxy_but_not_250d(self):
         bars = make_bars(130)
         result = compute_technical_features("sh.600584", bars[-1]["date"], bars_override=bars)
         self.assertIsNotNone(result["base_120d_width_pct"])
