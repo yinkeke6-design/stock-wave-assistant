@@ -98,6 +98,22 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         self.assertIsNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
         self.assertIsNone(result["downside_exhaustion"]["drawdown_from_120d_high_pct"])
 
+    def test_windows_with_partial_high_low_data_are_unavailable(self):
+        bars = make_bars(250)
+        bars[-10]["adj_high"] = None
+        result = compute_technical_path_evidence(bars, "2030-01-01")
+        self.assertFalse(result["consolidation_windows"]["250d"]["available"])
+        self.assertIsNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
+        self.assertIsNone(result["downside_exhaustion"]["drawdown_from_120d_high_pct"])
+
+    def test_low_structure_and_breakout_require_complete_windows(self):
+        bars = make_bars(100)
+        bars[-5]["adj_low"] = None
+        bars[-2]["adj_high"] = None
+        result = compute_technical_path_evidence(bars, "2030-01-01")
+        self.assertIsNone(result["downside_exhaustion"]["recent_20d_low_vs_prior_60d_low_pct"])
+        self.assertIsNone(result["breakout"]["close_vs_prior_60d_high_pct"])
+
     def test_trailing_drawdown_uses_remaining_valid_highs(self):
         bars = make_bars(150)
         for row in bars[-60:]:

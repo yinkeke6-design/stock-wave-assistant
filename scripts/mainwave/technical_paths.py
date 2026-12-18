@@ -49,10 +49,10 @@ def compute_technical_path_evidence(
         if len(causal) < n:
             windows[f"{n}d"] = {"available": False, "sessions": len(causal)}
             continue
-        wh = [x for x in highs[-n:] if x is not None]
-        wl = [x for x in lows[-n:] if x is not None]
-        if not wh or not wl or min(wl) <= 0:
-            windows[f"{n}d"] = {"available": False, "sessions": n}
+        wh = highs[-n:]
+        wl = lows[-n:]
+        if any(x is None or x <= 0 for x in wh + wl):
+            windows[f"{n}d"] = {"available": False, "sessions": n, "reason": "INCOMPLETE_HIGH_LOW_DATA"}
             continue
         lo, hi = min(wl), max(wh)
         windows[f"{n}d"] = {
@@ -76,8 +76,8 @@ def compute_technical_path_evidence(
         if len(causal) < n:
             return None
         # Missing/invalid highs are unavailable evidence, not an empty max().
-        valid_highs = [x for x in highs[-n:] if x is not None and x > 0]
-        if not valid_highs:
+        valid_highs = highs[-n:]
+        if any(x is None or x <= 0 for x in valid_highs):
             return None
         peak = max(valid_highs)
         return pct_change(closes[-1], peak)
@@ -93,15 +93,15 @@ def compute_technical_path_evidence(
 
     low_structure = None
     if len(causal) >= 80:
-        prior_lows = [x for x in lows[-80:-20] if x is not None]
-        recent_lows = [x for x in lows[-20:] if x is not None]
-        if prior_lows and recent_lows and min(prior_lows) > 0:
+        prior_lows = lows[-80:-20]
+        recent_lows = lows[-20:]
+        if all(x is not None and x > 0 for x in prior_lows + recent_lows):
             low_structure = round((min(recent_lows) / min(prior_lows) - 1.0) * 100.0, 3)
 
     breakout_margin = None
     if len(causal) >= 61:
-        prior_highs = [x for x in highs[-61:-1] if x is not None]
-        if prior_highs and max(prior_highs) > 0:
+        prior_highs = highs[-61:-1]
+        if all(x is not None and x > 0 for x in prior_highs):
             breakout_margin = pct_change(closes[-1], max(prior_highs))
 
     ret = {}
