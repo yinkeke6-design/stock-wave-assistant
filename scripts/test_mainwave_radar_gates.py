@@ -74,6 +74,10 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertIn("扣非归母净利润为负", flags)
         self.assertIn("扣非归母净利润同比恶化", flags)
         self.assertIn("经营活动现金流同比下降", flags)
+        self.assertEqual(got["financial_quality_assessment"]["status"], "ADVERSE")
+        self.assertFalse(got["financial_quality_assessment"]["confirmation_eligible"])
+        self.assertFalse(got["confirmation_gates"]["financial_quality_non_adverse"])
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
 
     def test_missing_institutional_pit_evidence_blocks_confirmation(self):
         args = base_inputs()
