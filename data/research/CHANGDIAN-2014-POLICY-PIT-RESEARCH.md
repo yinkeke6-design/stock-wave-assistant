@@ -34,9 +34,9 @@
 - 年报明确解释：Bumping 产销量大幅增加，主要系报告期内订单增加、产能利用率提高。
 - 2013 年营业收入 51.02 亿元，同比 +15.01%；归母净利润 1,112.22 万元，同比 +6.84%；经营现金流净额 8.10 亿元，同比 +60.06%。
 
-这属于**政策公布前已披露的公司产品、产销量和订单变化证据**，比单纯行业关键词匹配强。四份 PIT 文件扩展提取后，受益分类由 `PRODUCT_TECH_RELATED / C_PARTIAL` 提升为 `DISCLOSED_ORDER / B_AUTHORITATIVE`，雷达从 `NO_SIGNAL` 提升为 `OBSERVATION_POOL`，状态机给出 `WATCH / EVIDENCE_RADAR`。这说明此前模型漏掉该候选，主要原因之一是只检查少量公告、没有读取到年报里的产品产销量和订单语句。
+这属于**政策公布前已披露的公司产品、产销量和经营改善证据**，比单纯行业关键词匹配强。年报提到 Bumping 产销量增长与订单增加、产能利用率提高有关，但并未披露客户合同金额或单一客户新增大单。四份 PIT 文件扩展提取后，受益分类由 `PRODUCT_TECH_RELATED / C_PARTIAL` 提升为 `DISCLOSED_ORDER / B_AUTHORITATIVE`，雷达从 `NO_SIGNAL` 提升为 `OBSERVATION_POOL`，状态机给出 `WATCH / EVIDENCE_RADAR`。这说明此前模型漏掉该候选，主要原因之一是只检查少量公告、没有读取到年报里的产品产销量和订单语句。
 
-但这不是客户合同金额或未来订单预测；`DISCLOSED_ORDER` 的含义是年报公开披露了订单增加及产能利用率变化，不应解读为已核实某个客户的新增大单。
+但这不是客户合同金额或未来订单预测；项目金额/扩产项目不能再被误标成客户订单。已修正证据分类：项目投资金额不再算订单证据，只有订单、合同、中标等明确条款才可进入订单证据。
 
 ## 2014-06-26 当时已经公开的公司财务线索
 
@@ -61,7 +61,7 @@
 - 案例状态：`INCOMPLETE_CORE_GAP`，不是完整证据链。
 - 政策层：`AVAILABLE`。
 - PIT 行业层：`AVAILABLE`。
-- 首轮只提取两份文件时，公司受益证据为 `PRODUCT_TECH_RELATED (C_PARTIAL)`；扩展为四份 PIT 文件后，读取到 2013 年年报的产品产销量和订单/产能利用率证据，升级为 `DISCLOSED_ORDER (B_AUTHORITATIVE)`。
+- 首轮只提取两份文件时，公司受益证据为 `PRODUCT_TECH_RELATED (C_PARTIAL)`；扩展为四份 PIT 文件后，读取到 2013 年年报的产品产销量和订单/产能利用率证据，升级为 `DIRECT_BUSINESS (B_AUTHORITATIVE)`。
 - 财务层：`PARTIAL`。
 - 机构资金层：`AVAILABLE`；独立机构调研层：`NOT_AVAILABLE`。
 - 技术行情层：`COMPUTED_REAL_OHLCV`。
