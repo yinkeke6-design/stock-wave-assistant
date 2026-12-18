@@ -12,6 +12,8 @@ on:
       - "scripts/mainwave/technical_paths.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/scan_mainwave_history.py"
+      - "scripts/run_mainwave_cross_sectional_pilot.py"
+      - "scripts/test_mainwave_cross_sectional_pilot.py"
       - "scripts/test_scan_mainwave_history.py"
       - "scripts/test_mainwave_technical_paths.py"
       - "scripts/test_mainwave_window_integrity.py"
@@ -34,7 +36,7 @@ jobs:
           python-version: "3.11"
       - name: Compile main-wave feature modules
         run: |
-          python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py scripts/mainwave/stage_machine.py scripts/scan_mainwave_history.py
+          python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py scripts/mainwave/stage_machine.py scripts/scan_mainwave_history.py scripts/run_mainwave_cross_sectional_pilot.py
       - name: Run stage-machine regression tests
         env:
           PYTHONPATH: .
@@ -55,6 +57,10 @@ jobs:
         env:
           PYTHONPATH: .
         run: python scripts/test_pre_acceleration_audit.py -v
+      - name: Run cross-sectional pilot unit tests
+        env:
+          PYTHONPATH: .:scripts
+        run: python scripts/test_mainwave_cross_sectional_pilot.py -v
       - name: Verify test discovery
         env:
           PYTHONPATH: .
