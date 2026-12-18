@@ -115,7 +115,9 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
     unit_re = re.compile(r"单位\s*[:：]\s*(?:人民币)?\s*(百万元|千元|万元|亿元|元)")
     number_re = re.compile(r"\(?-?\d[\d,]*(?:\.\d+)?\)?%?")
     headings = (
-        "合并资产负债表", "母公司资产负债表", "合并利润表",
+        "合并资产负债表", "母公司资产负债表",
+        "合并利润表", "母公司利润表",
+        "合并现金流量表", "母公司现金流量表",
         "主要会计数据和财务指标", "主要会计数据", "主要财务指标",
     )
     contexts: List[Dict[str, Any]] = []
@@ -153,7 +155,11 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
             # when it is close to this row and a recognizable table section exists.
             unit_hint_verified = bool(
                 unit_hint and unit_hint_distance_chars is not None
-                and unit_hint_distance_chars <= 300 and section_hint
+                and unit_hint_distance_chars <= 300
+                and section_hint in (
+                    "合并资产负债表", "合并利润表", "合并现金流量表",
+                    "主要会计数据和财务指标", "主要会计数据", "主要财务指标",
+                )
             )
             score = 0
             if any(x in snippet for x in ("本报告期", "本期数", "本期金额", "本报告期末")):
