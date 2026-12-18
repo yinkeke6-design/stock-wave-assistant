@@ -67,7 +67,7 @@ def collect(linkage_path,output,summary_path,shard_index=0,shard_count=8,start_y
                                 valid=[r for r in rows if r.get("pubDate") and r.get("statDate")]
                                 with db:
                                     db.execute("DELETE FROM rows WHERE request_key=?",(key,))
-                                    db.executemany("INSERT OR IGNORE INTO rows VALUES (?,?,?,?,?,?,?)",[(key,table,code,r["pubDate"],r["statDate"],json.dumps(r,ensure_ascii=False,separators=(",",":"))) for r in valid])
+                                    db.executemany("INSERT OR IGNORE INTO rows VALUES (?,?,?,?,?,?)",[(key,table,code,r["pubDate"],r["statDate"],json.dumps(r,ensure_ascii=False,separators=(",",":"))) for r in valid])
                                     db.execute("INSERT OR REPLACE INTO requests(request_key,status,row_count,error,updated_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)",(key,"success" if valid else "empty",len(valid),None))
                                 break
                             except Exception as exc:
