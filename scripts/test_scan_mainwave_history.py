@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 
-from scripts.scan_mainwave_history import detect_price_acceleration_episodes
+from scripts.scan_mainwave_history import compact_state, detect_price_acceleration_episodes
 
 
 class MainWaveAccelerationEpisodeTests(unittest.TestCase):
@@ -33,6 +34,25 @@ class MainWaveAccelerationEpisodeTests(unittest.TestCase):
         ]
         episodes = detect_price_acceleration_episodes(rows, threshold_pct=30, max_gap_sessions=1)
         self.assertEqual(len(episodes), 2)
+
+
+class MainWaveCompactStateTests(unittest.TestCase):
+    def test_preserves_causal_multi_path_evidence_for_historical_snapshots(self):
+        evidence = {
+            "status": "AVAILABLE",
+            "asof_date": "2020-01-10",
+            "volatility": {"recent_to_prior_volatility_ratio": 0.72},
+            "downside_exhaustion": {"drawdown_from_60d_high_pct": -8.5},
+            "trend_recovery": {"close_vs_ma20_pct": 2.1},
+            "breakout": {"close_vs_prior_60d_high_pct": 0.4},
+        }
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2020-01-10", "technical_path_evidence": evidence},
+                {},
+            )
+        self.assertEqual(state["technical_path_evidence"], evidence)
+        self.assertEqual(state["technical_path_evidence_status"], "AVAILABLE")
 
 
 if __name__ == "__main__":
