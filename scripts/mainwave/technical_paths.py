@@ -141,16 +141,19 @@ def compute_technical_path_evidence(
                 late_lows = [v for v in lows[split:end_exclusive] if v is not None]
                 early_ret = [(closes[i] / closes[i-1] - 1.0) * 100.0 for i in range(max(1, start_idx + 1), split) if closes[i] is not None and closes[i-1] is not None and closes[i-1] > 0]
                 late_ret = [(closes[i] / closes[i-1] - 1.0) * 100.0 for i in range(max(split, 1), end_exclusive) if closes[i] is not None and closes[i-1] is not None and closes[i-1] > 0]
-                early_amount_mean, early_turn_mean = mean(early_amount), mean(early_turn)
+                early_amount_mean = mean(early_amount) if len(early_amount) == len(early) else None
+                late_amount_mean = mean(late_amount) if len(late_amount) == len(late) else None
+                early_turn_mean = mean(early_turn) if len(early_turn) == len(early) else None
+                late_turn_mean = mean(late_turn) if len(late_turn) == len(late) else None
                 early_vol = statistics.pstdev(early_ret) if len(early_ret) >= 2 else None
                 late_vol = statistics.pstdev(late_ret) if len(late_ret) >= 2 else None
                 metrics.update({
-                    "amount_late_vs_early_ratio": round(mean(late_amount) / early_amount_mean, 4) if late_amount and early_amount_mean else None,
-                    "turnover_late_vs_early_ratio": round(mean(late_turn) / early_turn_mean, 4) if late_turn and early_turn_mean else None,
+                    "amount_late_vs_early_ratio": round(late_amount_mean / early_amount_mean, 4) if late_amount_mean is not None and early_amount_mean is not None and early_amount_mean > 0 else None,
+                    "turnover_late_vs_early_ratio": round(late_turn_mean / early_turn_mean, 4) if late_turn_mean is not None and early_turn_mean is not None and early_turn_mean > 0 else None,
                     "late_low_vs_early_low_pct": pct_change(min(late_lows), min(early_lows)) if late_lows and early_lows else None,
                     "late_vs_early_return_volatility_ratio": round(late_vol / early_vol, 4) if late_vol is not None and early_vol is not None and early_vol > 0 else None,
-                    "amount_metrics_status": "AVAILABLE" if early_amount and late_amount else "NOT_AVAILABLE",
-                    "turnover_metrics_status": "AVAILABLE" if early_turn and late_turn else "NOT_AVAILABLE",
+                    "amount_metrics_status": "AVAILABLE" if early_amount_mean is not None and late_amount_mean is not None else "NOT_AVAILABLE_INCOMPLETE_OR_INVALID_AMOUNT",
+                    "turnover_metrics_status": "AVAILABLE" if early_turn_mean is not None and late_turn_mean is not None else "NOT_AVAILABLE_INCOMPLETE_OR_INVALID_TURNOVER",
                 })
             else:
                 metrics["metrics_status"] = "INSUFFICIENT_CONSOLIDATION_HISTORY"
