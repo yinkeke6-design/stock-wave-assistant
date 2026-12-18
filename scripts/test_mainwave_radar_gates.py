@@ -103,8 +103,10 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
             "extracted_report_period": "2014年第一季度",
             "financial_metric_contexts": [
                 {"label": "营业收入", "context_score": 10, "unit_hint": "元",
+                 "numeric_column_mapping_verified": False,
                  "numeric_tokens_after_label": ["1,309,474,827.49", "1,123,725,073.41"]},
                 {"label": "经营活动产生的现金流量净额", "context_score": 11, "unit_hint": "万元",
+                 "unit_hint_verified": True, "numeric_column_mapping_verified": False,
                  "numeric_tokens_after_label": ["4,240.18", "9,377.73"]},
                 {"label": "归属于上市公司股东的净利润", "context_score": 9,
                  "context": "归属于上市公司股东 的扣除非经常性损益 的净利润 -6,048,414.03 -1,520,948.22 不适用"},
@@ -112,14 +114,14 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         }]
         got = generate_main_wave_signal(**args)
         quality = got["financial_quality_assessment"]
-        self.assertEqual(quality["status"], "ADVERSE")
-        self.assertEqual(quality["missing_fields"], [])
         self.assertEqual(quality["not_applicable_fields"], ["deduct_net_profit_yoy_pct"])
-        self.assertAlmostEqual(got["derived_financial_quality"]["revenue_yoy_pct"], 16.53, places=2)
+        self.assertIn("revenue_yoy_pct", quality["missing_fields"])
+        self.assertIn("ocf_yoy_pct", quality["missing_fields"])
+        self.assertEqual(got["derived_financial_quality"]["revenue_yoy_pct_status"], "UNVERIFIED_COLUMN_MAPPING")
+        self.assertEqual(got["derived_financial_quality"]["ocf_yoy_pct_status"], "UNVERIFIED_COLUMN_MAPPING")
         self.assertAlmostEqual(got["derived_financial_quality"]["deduct_parent_net_profit"], -6048414.03, places=2)
         self.assertAlmostEqual(got["derived_financial_quality"]["net_cash_operate"], 42401800, places=2)
-        self.assertAlmostEqual(got["derived_financial_quality"]["ocf_yoy_pct"], -54.78, places=2)
-        self.assertTrue(got["confirmation_gates"]["financial_quality_disclosed"])
+        self.assertFalse(got["confirmation_gates"]["financial_quality_disclosed"])
         self.assertFalse(got["confirmation_gates"]["financial_quality_non_adverse"])
         self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
 
@@ -390,6 +392,8 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
                         "label": "经营活动产生的现金流量净额",
                         "context_score": 10,
                         "unit_hint": unit,
+                        "unit_hint_verified": True,
+                        "numeric_column_mapping_verified": False,
                         "numeric_tokens_after_label": tokens,
                     }],
                 }]
