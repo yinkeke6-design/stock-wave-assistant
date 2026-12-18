@@ -52,13 +52,17 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
                 "features": {key: row.get(key) for key in FEATURE_KEYS},
             }
 
-        # These dates are descriptive timeline markers, not model inputs.
+        # Timeline markers are cut off at the retrospective event date; never
+        # inspect later states when describing what was known by that date.
+        asof_states = states[: start_idx + 1] if start_idx is not None else []
         first_candidate = _first_date(
-            states, lambda row: bool((row.get("long_base_evidence") or {}).get(
+            asof_states, lambda row: bool((row.get("long_base_evidence") or {}).get(
                 "consolidation_duration_candidates"
             )) or bool((row.get("long_base_evidence") or {}).get("qualified_width_windows"))
         )
-        first_qualified = _first_date(states, lambda row: row.get("base_valid") is True)
+        first_qualified = _first_date(
+            asof_states, lambda row: row.get("base_valid") is True
+        )
         audited.append({
             "candidate_id": episode.get("candidate_id"),
             "retrospective_episode_label": {
@@ -70,8 +74,8 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
             },
             "pre_event_snapshots": snapshots,
             "timeline_markers_not_features": {
-                "first_consolidation_candidate_evidence_in_full_scan": first_candidate,
-                "first_qualified_long_base_in_full_scan": first_qualified,
+                "first_consolidation_candidate_evidence_asof_event": first_candidate,
+                "first_qualified_long_base_asof_event": first_qualified,
             },
             "interpretation": (
                 "Retrospective event-study sample only. Snapshot features are copied from "
