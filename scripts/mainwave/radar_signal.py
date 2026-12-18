@@ -42,8 +42,14 @@ def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, as
     result: Dict[str, Any] = {}
     revenue = best(("营业收入", "营业总收入"))
     rev_values = numbers(revenue) if revenue else []
-    if len(rev_values) >= 2 and rev_values[1] != 0:
-        result["revenue_yoy_pct"] = (rev_values[0] / rev_values[1] - 1.0) * 100.0
+    # Text-only PDF extraction does not preserve table-cell coordinates. The
+    # first two numbers after a label cannot safely be assumed to be current
+    # period and prior-year period (or even the same consolidated statement).
+    if revenue and len(rev_values) >= 2:
+        if revenue.get("numeric_column_mapping_verified") is True and rev_values[1] != 0:
+            result["revenue_yoy_pct"] = (rev_values[0] / rev_values[1] - 1.0) * 100.0
+        else:
+            result["revenue_yoy_pct_status"] = "UNVERIFIED_COLUMN_MAPPING"
 
     cash = best(("经营活动产生的现金流量净额",))
     cash_values = numbers(cash) if cash else []
@@ -56,10 +62,15 @@ def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, as
                         else (1000.0 if "千元" in unit
                               else (1.0 if unit == "元" else None))))
         )
-        if scale is not None:
+        if scale is not None and cash.get("unit_hint_verified") is True:
             result["net_cash_operate"] = cash_values[0] * scale
-        if len(cash_values) >= 2 and cash_values[1] != 0:
-            result["ocf_yoy_pct"] = (cash_values[0] / cash_values[1] - 1.0) * 100.0
+        elif scale is not None:
+            result["net_cash_operate_status"] = "UNVERIFIED_UNIT_SCOPE"
+        if len(cash_values) >= 2:
+            if cash.get("numeric_column_mapping_verified") is True and cash_values[1] != 0:
+                result["ocf_yoy_pct"] = (cash_values[0] / cash_values[1] - 1.0) * 100.0
+            else:
+                result["ocf_yoy_pct_status"] = "UNVERIFIED_COLUMN_MAPPING"
 
     # The net-profit context contains the comparative summary table. Match the
     # explicit扣非 row rather than treating nearby net-profit values as扣非 values.
