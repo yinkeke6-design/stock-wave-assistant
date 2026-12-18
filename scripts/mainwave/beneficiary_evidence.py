@@ -27,7 +27,7 @@ def _find_order_context_hits(text: str, keywords: List[str]) -> List[Dict[str, A
     """Return order evidence only when a policy/product keyword and contract term co-occur locally."""
     if not text or not keywords:
         return []
-    order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "订单金额", "项目金额", "收到中标通知")
+    order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "订单金额", "订单增加", "收到中标通知")
     # Keep commas inside a sentence (e.g. product + contract details), but do not
     # bridge separate sentences or paragraphs.
     sentences = [part.strip() for part in re.split(r"[。！？!?；;\n]+", str(text)) if part.strip()]
@@ -320,7 +320,7 @@ def _extract_cninfo_pdf_excerpt(
         }
 
     body_kw_hits = [kw for kw in keywords if kw in cleaned]
-    order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "项目金额", "收到中标通知")
+    order_terms = ("中标", "签订合同", "合同金额", "采购合同", "销售合同", "框架协议", "订单金额", "订单增加", "收到中标通知")
     body_order_term_hits = [term for term in order_terms if term in cleaned]
     body_order_context_hits = _find_order_context_hits(cleaned, keywords)
     body_business_context_hits = _find_business_context_hits(cleaned, keywords)
