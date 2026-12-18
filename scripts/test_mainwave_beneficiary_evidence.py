@@ -49,6 +49,26 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertIn("1,234万元", contexts["归属于上市公司股东的净利润"])
         self.assertIn("456万元", contexts["经营活动产生的现金流量净额"])
 
+    def test_chinese_financial_labels_after_chinese_text_are_not_dropped(self):
+        text = (
+            "主要会计数据年初至报告期末归属于上市公司股东的净利润 "
+            "1,362,745.35 1,136,961.76 19.86% "
+            "加权平均净资产收益率 0.06 0.05 "
+            "经营活动产生的现金流量净额 42,401,828.02 93,777,263.95 -54.78% "
+            "合并利润表 单位：元 营业总收入 1,309,474,827.49 1,123,725,073.41 "
+            "其中：营业收入 1,309,474,827.49 1,123,725,073.41 "
+            "合并资产负债表 流动负债合计 3,938,396,833.98 3,937,702,525.18 "
+            "负债合计 5,429,257,029.14 4,942,630,188.58"
+        )
+        contexts = {x["label"]: x for x in _find_financial_metric_contexts(text)}
+        self.assertIn("1,362,745.35", contexts["归属于上市公司股东的净利润"]["numeric_tokens_after_label"])
+        self.assertIn("0.06", contexts["加权平均净资产收益率"]["numeric_tokens_after_label"])
+        self.assertIn("42,401,828.02", contexts["经营活动产生的现金流量净额"]["numeric_tokens_after_label"])
+        self.assertEqual(contexts["营业收入"]["numeric_tokens_after_label"][:2],
+                         ["1,309,474,827.49", "1,123,725,073.41"])
+        self.assertEqual(contexts["负债合计"]["numeric_tokens_after_label"][:2],
+                         ["5,429,257,029.14", "4,942,630,188.58"])
+
     def test_financial_contexts_respect_exact_labels_units_and_consolidated_columns(self):
         text = (
             "营业收入约11,734百万元人民币。"
