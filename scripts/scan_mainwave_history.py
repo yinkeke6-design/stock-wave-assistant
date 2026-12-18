@@ -14,6 +14,7 @@ from mainwave.stage_machine import evaluate_stage
 
 def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
     continuation = result.get("continuation_path") or {}
+    held_state = evaluate_stage(technical=technical, position_held=True)
     return {
         "date": technical.get("asof_date"),
         "stage": result.get("stage"),
@@ -25,6 +26,8 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str
         "continuation_eligible": bool(continuation.get("eligible")),
         "trade_signal": "NONE",
         "close": technical.get("adj_close"),
+        "ma20": technical.get("ma20"),
+        "ma60": technical.get("ma60"),
         "ret20_pct": technical.get("stock_ret20_pct"),
         "ret60_pct": technical.get("stock_ret60_pct"),
         "pos250_pct": technical.get("pos_in_250d_pct"),
@@ -32,6 +35,9 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str
         "base250_width_pct": technical.get("base_250d_width_pct"),
         "base_6_24m_width_pct": technical.get("base_6_to_24m_width_pct"),
         "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
+        "structural_exit_observation": held_state.get("stage") == "EXIT",
+        "structural_exit_reason": held_state.get("reason") if held_state.get("stage") == "EXIT" else None,
+        "structural_exit_is_trade_signal": False,
     }
 
 
@@ -68,18 +74,10 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             if prior_key is not None:
                 transitions.append({
                     "date": row["date"],
-                    "from": {
-                        "stage": prior_key[0],
-                        "status": prior_key[1],
-                        "stage_path": prior_key[2],
-                        "continuation_status": prior_key[3],
-                    },
-                    "to": {
-                        "stage": key[0],
-                        "status": key[1],
-                        "stage_path": key[2],
-                        "continuation_status": key[3],
-                    },
+                    "from": {"stage": prior_key[0], "status": prior_key[1],
+                             "stage_path": prior_key[2], "continuation_status": prior_key[3]},
+                    "to": {"stage": key[0], "status": key[1],
+                           "stage_path": key[2], "continuation_status": key[3]},
                 })
             prior_key = key
         current_episode["end_date"] = row["date"]
@@ -90,6 +88,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         episodes.append(current_episode)
 
     continuation_days = sum(1 for row in rows if row.get("continuation_eligible"))
+    exit_days = sum(1 for row in rows if row.get("structural_exit_observation"))
     return {
         "sessions_scanned": len(rows),
         "stage_days": dict(sorted(stage_days.items())),
@@ -99,13 +98,14 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "continuation_observation_first_date": next(
             (r["date"] for r in rows if r.get("continuation_eligible")), None
         ),
+        "structural_exit_observation_days": exit_days,
         "state_episode_count": len(episodes),
         "state_episodes": episodes,
         "state_transitions": transitions,
         "explicit_trade_signals": 0,
         "interpretation": (
             "Causal as-of daily classification only. Thresholds are provisional; "
-            "this is not a profitability test, causal attribution, or executable signal."
+            "exit observations are not fills and this is not a profitability test."
         ),
     }
 
@@ -128,7 +128,7 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
         states.append(compact_state(technical, result))
 
     report = {
-        "schema_version": "mainwave-daily-rolling-scan-v1",
+        "schema_version": "mainwave-daily-rolling-scan-v2",
         "research_only": True,
         "code": code,
         "price_source": "existing BaoStock daily_all.csv.gz via market_engine",
@@ -159,6 +159,7 @@ def main() -> None:
         "scan_end": report["scan_end"], "sessions_scanned": summary["sessions_scanned"],
         "stage_days": summary["stage_days"],
         "continuation_observation_days": summary["continuation_observation_days"],
+        "structural_exit_observation_days": summary["structural_exit_observation_days"],
         "state_transitions": len(summary["state_transitions"]),
         "explicit_trade_signals": summary["explicit_trade_signals"],
     }, ensure_ascii=False))
