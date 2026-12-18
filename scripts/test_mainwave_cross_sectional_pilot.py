@@ -5,6 +5,7 @@ from scripts.run_mainwave_cross_sectional_pilot import (
     audit_stock,
     build_same_date_controls,
     select_stratified_codes,
+    summarize_pilot,
 )
 
 
@@ -86,6 +87,12 @@ class CrossSectionalPilotTests(unittest.TestCase):
         self.assertEqual(result["40"]["snapshot_eligibility"]["available"], 1)
         self.assertEqual(result["40"]["snapshot_eligibility"]["already_at_or_above_event_threshold"], 1)
         self.assertEqual(result["40"]["matched_event_snapshots"], 0)
+        full = summarize_pilot([target])
+        pre_threshold = summarize_pilot([target], pre_threshold_only=True)
+        self.assertEqual(full["20"]["event_snapshots_available"], 1)
+        self.assertEqual(full["40"]["event_snapshots_available"], 1)
+        self.assertEqual(pre_threshold["20"]["event_snapshots_available"], 1)
+        self.assertEqual(pre_threshold["40"]["event_snapshots_available"], 0)
 
     def test_event_snapshots_use_only_bars_up_to_snapshot_date(self):
         start = date(2020, 1, 1)
