@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Regression tests: issuer announcement titles alone are not beneficiary proof."""
+"""Regression tests: issuer announcement titles alone are not beneficiary proof.
+
+The historical PIT recheck now inspects several dated periodic reports, not just one.
+"""
 # Kept in the dedicated evidence-gate CI path.
 from __future__ import annotations
 
