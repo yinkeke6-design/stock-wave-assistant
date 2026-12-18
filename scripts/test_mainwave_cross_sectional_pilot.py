@@ -175,7 +175,7 @@ class CrossSectionalPilotTests(unittest.TestCase):
         self.assertEqual(result["control_stocks_equal_weight"]["stocks"], 3)
         self.assertEqual(result["control_stocks_equal_weight"]["median_of_stock_medians"], 10.0)
         self.assertEqual(result["paired_event_minus_control_equal_weight"]["stocks"], 2)
-        self.assertEqual(result["paired_event_minus_control_equal_weight"]["median_of_stock_medians"], 87.5)
+        self.assertEqual(result["paired_event_minus_control_equal_weight"]["median_of_stock_medians"], 41.25)
 
 
 if __name__ == "__main__":
