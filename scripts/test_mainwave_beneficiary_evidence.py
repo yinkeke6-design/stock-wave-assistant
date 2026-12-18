@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import unittest
 
-from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _find_order_context_hits, _periodic_report_rank, _select_cninfo_fulltext_candidates
+from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _find_order_context_hits, _periodic_report_rank, _select_cninfo_fulltext_candidates, _select_best_pdf_text
 
 
 class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
@@ -29,6 +29,19 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertEqual([x["url"] for x in selected],
                          ["keyword.pdf", "q1.pdf", "annual.pdf", "q3.pdf"])
         self.assertEqual(len(_select_cninfo_fulltext_candidates(candidates, max_fulltext_pdfs=2)), 2)
+
+    def test_pdf_extractor_prefers_text_with_more_financial_labels(self):
+        ghostscript_text = "封装测试半导体" * 40
+        poppler_text = (
+            "营业收入 营业成本 归属于上市公司股东的净利润 "
+            "加权平均净资产收益率 经营活动产生的现金流量净额 " + "封装测试" * 20
+        )
+        backend, selected = _select_best_pdf_text([
+            ("ghostscript_txtwrite", ghostscript_text),
+            ("pdftotext_layout", poppler_text),
+        ])
+        self.assertEqual(backend, "pdftotext_layout")
+        self.assertIn("加权平均净资产收益率", selected)
 
     def test_financial_metric_context_picker_prefers_balance_sheet_table_over_narrative(self):
         text = (
