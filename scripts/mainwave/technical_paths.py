@@ -104,66 +104,57 @@ def compute_technical_path_evidence(
     for n in (20, 60, 120, 250):
         ret[f"return_{n}d_pct"] = pct_change(closes[-1], closes[-(n + 1)]) if len(closes) > n else None
 
-    # Measure the *continuous* backward consolidation run ending today.
-    # Thresholds are sensitivity bands, not pass/fail gates. All counts are
-    # tradable sessions; the search is capped at 500 sessions for bounded cost.
-    consolidation_duration: Dict[str, Any] = {}
-    for band in (10, 15, 20, 30):
-        lo = float("inf")
-        hi = float("-inf")
-        count = 0
-        start_idx = len(causal)
-        for idx in range(len(causal) - 1, max(-1, len(causal) - 501), -1):
-            h, l = highs[idx], lows[idx]
-            if h is None or l is None or l <= 0:
-                break
-            next_lo, next_hi = min(lo, l), max(hi, h)
-            width = (next_hi / next_lo - 1.0) * 100.0
-            if width > band:
-                break
-            lo, hi = next_lo, next_hi
-            count += 1
-            start_idx = idx
-        metrics: Dict[str, Any] = {
-            "sessions": count,
-            "start_date": causal[start_idx].get("date") if count else None,
-            "range_width_pct": round((hi / lo - 1.0) * 100.0, 3) if count and lo > 0 else None,
-            "cap_sessions": 500,
-        }
-        if count >= 20:
-            split = start_idx + count // 2
-            early = causal[start_idx:split]
-            late = causal[split:]
-            early_amount = [_valid_number(x.get("amount")) for x in early]
-            late_amount = [_valid_number(x.get("amount")) for x in late]
-            early_amount = [x for x in early_amount if x is not None and x > 0]
-            late_amount = [x for x in late_amount if x is not None and x > 0]
-            early_turn = [_valid_number(x.get("turn")) for x in early]
-            late_turn = [_valid_number(x.get("turn")) for x in late]
-            early_turn = [x for x in early_turn if x is not None]
-            late_turn = [x for x in late_turn if x is not None]
-            early_lows = [x for x in lows[start_idx:split] if x is not None]
-            late_lows = [x for x in lows[split:] if x is not None]
-            early_ret = [(closes[i] / closes[i-1] - 1.0) * 100.0
-                         for i in range(max(1, start_idx + 1), split)
-                         if closes[i] is not None and closes[i-1] is not None and closes[i-1] > 0]
-            late_ret = [(closes[i] / closes[i-1] - 1.0) * 100.0
-                        for i in range(max(split, 1), len(closes))
-                        if closes[i] is not None and closes[i-1] is not None and closes[i-1] > 0]
-            metrics.update({
-                "amount_late_vs_early_ratio": round(mean(late_amount) / mean(early_amount), 4)
-                    if late_amount and early_amount and mean(early_amount) else None,
-                "turnover_late_vs_early_ratio": round(mean(late_turn) / mean(early_turn), 4)
-                    if late_turn and early_turn and mean(early_turn) else None,
-                "late_low_vs_early_low_pct": pct_change(min(late_lows), min(early_lows))
-                    if late_lows and early_lows else None,
-                "late_vs_early_return_volatility_ratio": round(statistics.pstdev(late_ret) / statistics.pstdev(early_ret), 4)
-                    if len(late_ret) >= 2 and len(early_ret) >= 2 and statistics.pstdev(early_ret) > 0 else None,
-                "volume_metrics_status": "AVAILABLE" if early_amount or late_amount or early_turn or late_turn else "NOT_AVAILABLE",
-            })
-        else:
-            metrics["metrics_status"] = "INSUFFICIENT_CONSOLIDATION_HISTORY"
-        consolidation_duration[f"{band}pct"] = metrics
+    # Measure both the current run and the completed base before today's session.
+    # The prior-session view preserves a long base on the exact breakout day.
+    def measure_consolidation_duration(end_exclusive: int) -> Dict[str, Any]:
+        result: Dict[str, Any] = {}
+        for band in (10, 15, 20, 30):
+            lo, hi, count = float("inf"), float("-inf"), 0
+            start_idx = end_exclusive
+            for idx in range(end_exclusive - 1, max(-1, end_exclusive - 501), -1):
+                h, l = highs[idx], lows[idx]
+                if h is None or l is None or l <= 0:
+                    break
+                next_lo, next_hi = min(lo, l), max(hi, h)
+                if (next_hi / next_lo - 1.0) * 100.0 > band:
+                    break
+                lo, hi, count, start_idx = next_lo, next_hi, count + 1, idx
+            metrics: Dict[str, Any] = {
+                "sessions": count,
+                "start_date": causal[start_idx].get("date") if count else None,
+                "end_date": causal[end_exclusive - 1].get("date") if count else None,
+                "range_width_pct": round((hi / lo - 1.0) * 100.0, 3) if count and lo > 0 else None,
+                "cap_sessions": 500,
+            }
+            if count >= 20:
+                split = start_idx + count // 2
+                early, late = causal[start_idx:split], causal[split:end_exclusive]
+                early_amount = [v for v in (_valid_number(x.get("amount")) for x in early) if v is not None and v > 0]
+                late_amount = [v for v in (_valid_number(x.get("amount")) for x in late) if v is not None and v > 0]
+                early_turn = [v for v in (_valid_number(x.get("turn")) for x in early) if v is not None]
+                late_turn = [v for v in (_valid_number(x.get("turn")) for x in late) if v is not None]
+                early_lows = [v for v in lows[start_idx:split] if v is not None]
+                late_lows = [v for v in lows[split:end_exclusive] if v is not None]
+                early_ret = [(closes[i] / closes[i-1] - 1.0) * 100.0 for i in range(max(1, start_idx + 1), split) if closes[i] is not None and closes[i-1] is not None and closes[i-1] > 0]
+                late_ret = [(closes[i] / closes[i-1] - 1.0) * 100.0 for i in range(max(split, 1), end_exclusive) if closes[i] is not None and closes[i-1] is not None and closes[i-1] > 0]
+                early_amount_mean, early_turn_mean = mean(early_amount), mean(early_turn)
+                early_vol = statistics.pstdev(early_ret) if len(early_ret) >= 2 else None
+                late_vol = statistics.pstdev(late_ret) if len(late_ret) >= 2 else None
+                metrics.update({
+                    "amount_late_vs_early_ratio": round(mean(late_amount) / early_amount_mean, 4) if late_amount and early_amount_mean else None,
+                    "turnover_late_vs_early_ratio": round(mean(late_turn) / early_turn_mean, 4) if late_turn and early_turn_mean else None,
+                    "late_low_vs_early_low_pct": pct_change(min(late_lows), min(early_lows)) if late_lows and early_lows else None,
+                    "late_vs_early_return_volatility_ratio": round(late_vol / early_vol, 4) if late_vol is not None and early_vol is not None and early_vol > 0 else None,
+                    "amount_metrics_status": "AVAILABLE" if early_amount and late_amount else "NOT_AVAILABLE",
+                    "turnover_metrics_status": "AVAILABLE" if early_turn and late_turn else "NOT_AVAILABLE",
+                })
+            else:
+                metrics["metrics_status"] = "INSUFFICIENT_CONSOLIDATION_HISTORY"
+            result[f"{band}pct"] = metrics
+        return result
+
+    consolidation_duration = measure_consolidation_duration(len(causal))
+    prior_consolidation_duration = measure_consolidation_duration(max(0, len(causal) - 1))
 
     return {
         "status": "AVAILABLE",
@@ -171,6 +162,7 @@ def compute_technical_path_evidence(
         "sessions_available": len(causal),
         "consolidation_windows": windows,
         "consolidation_duration_sensitivity": consolidation_duration,
+        "prior_consolidation_duration_sensitivity": prior_consolidation_duration,
         "volatility": {
             "recent_20d_return_std_pct": round(vol20, 4) if vol20 is not None else None,
             "prior_60d_return_std_pct": round(vol_prior60, 4) if vol_prior60 is not None else None,

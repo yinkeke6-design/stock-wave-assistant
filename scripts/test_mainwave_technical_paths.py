@@ -1,4 +1,5 @@
 import unittest
+from datetime import date, timedelta
 
 from scripts.mainwave.technical_paths import compute_technical_path_evidence
 
@@ -46,18 +47,35 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
 
     def test_consolidation_duration_uses_trading_sessions_and_multiple_bands(self):
         bars = []
+        start = date(2022, 1, 3)
         for i in range(80):
             close = 100.0 + (0.5 if i % 2 else -0.5)
-            bars.append({"date": f"2022-01-{i+1:02d}", "tradestatus": "1",
+            bars.append({"date": (start + timedelta(days=i)).isoformat(), "tradestatus": "1",
                          "adj_close": close, "adj_high": close * 1.005,
                          "adj_low": close * 0.995, "amount": 1000 + i,
                          "turn": 1.0 + i / 100.0})
-        result = compute_technical_path_evidence(bars, "2022-04-01")
+        result = compute_technical_path_evidence(bars, "2022-12-31")
         bands = result["consolidation_duration_sensitivity"]
         self.assertEqual(set(bands), {"10pct", "15pct", "20pct", "30pct"})
         self.assertEqual(bands["10pct"]["sessions"], 80)
         self.assertEqual(bands["30pct"]["sessions"], 80)
         self.assertNotIn("trade_signal", bands["10pct"])
+
+    def test_prior_consolidation_survives_breakout_day(self):
+        bars = []
+        start = date(2023, 1, 3)
+        for i in range(80):
+            close = 100.0 + (0.2 if i % 2 else -0.2)
+            bars.append({"date": (start + timedelta(days=i)).isoformat(), "tradestatus": "1",
+                         "adj_close": close, "adj_high": close * 1.005,
+                         "adj_low": close * 0.995, "amount": 1000 + i, "turn": 1.0})
+        breakout_date = (start + timedelta(days=80)).isoformat()
+        bars.append({"date": breakout_date, "tradestatus": "1", "adj_close": 120.0,
+                     "adj_high": 121.0, "adj_low": 119.0, "amount": 5000, "turn": 5.0})
+        result = compute_technical_path_evidence(bars, breakout_date)
+        self.assertEqual(result["prior_consolidation_duration_sensitivity"]["10pct"]["sessions"], 80)
+        self.assertEqual(result["prior_consolidation_duration_sensitivity"]["30pct"]["sessions"], 80)
+        self.assertEqual(result["consolidation_duration_sensitivity"]["10pct"]["sessions"], 0)
 
     def test_consolidation_duration_is_point_in_time(self):
         bars = make_bars(80)
