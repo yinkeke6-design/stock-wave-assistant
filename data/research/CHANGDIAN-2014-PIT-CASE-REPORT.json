@@ -1,0 +1,2213 @@
+{
+  "schema_version": "2.0.0-real-pit",
+  "generated_at_utc": "2026-12-18T15:56:01.700820+00:00",
+  "stage": "custom",
+  "data_dictionary": {
+    "stock_code": {
+      "format": "exchange.6digits (sh.600584 / sz.002594 / bj.xxxxxx)",
+      "role": "primary_security_id"
+    },
+    "industry_code": {
+      "format": "CSRC PIT taxonomy string",
+      "role": "point_in_time_industry_id"
+    },
+    "event_id": {
+      "format": "EVENT-YYYYMMDD-SLUG",
+      "role": "policy_or_industry_event_id"
+    },
+    "trade_date": {
+      "format": "YYYY-MM-DD",
+      "role": "market_trading_day"
+    },
+    "announcement_date": {
+      "format": "YYYY-MM-DD",
+      "role": "public_disclosure_date_for_PIT_guard"
+    },
+    "source_id": {
+      "format": "provider_endpoint_slug",
+      "role": "upstream_data_provenance"
+    },
+    "acquisition_time": {
+      "format": "ISO-8601 UTC",
+      "role": "collection_timestamp"
+    },
+    "effective_time": {
+      "format": "YYYY-MM-DD",
+      "role": "business_effective_or_report_date"
+    },
+    "confidence_level": {
+      "format": "A_VERIFIED / B_AUTHORITATIVE / C_PARTIAL / UNVERIFIED / NOT_AVAILABLE",
+      "role": "verification_grade"
+    },
+    "data_version": {
+      "format": "semver",
+      "role": "pipeline_schema_version"
+    }
+  },
+  "dataset_audit": {
+    "securities_master": {
+      "status": "AVAILABLE",
+      "path": "/tmp/baostock-data/securities.csv",
+      "total_securities": 5568,
+      "active_count": 5224,
+      "delisted_or_inactive_count": 344,
+      "missing_ipo_date_count": 0,
+      "manifest_quality_status": "partial_bse_coverage",
+      "bse_coverage_note": "BSE historical delisted coverage incomplete in upstream BaoStock"
+    },
+    "market_index_prime": {
+      "status": "PARTIAL",
+      "target_extraction_status": "AVAILABLE",
+      "market_breadth_status": "PARTIAL",
+      "market_breadth_reason": "historical_universe_and_trading_calendar_coverage_not_yet_verified",
+      "from_cache": false,
+      "total_rows_scanned": 18767277,
+      "stocks_requested": 40,
+      "stocks_already_cached": 0,
+      "stocks_newly_extracted": 40,
+      "stocks_extracted": 40,
+      "stocks_total_cached_in_dir": 40,
+      "breadth_days_computed": 8781,
+      "breadth_date_min": "1990-12-19",
+      "breadth_date_max": "2026-12-09",
+      "breadth_max_active_stocks": 5221,
+      "breadth_latest_date_active_stocks": 262,
+      "breadth_path": "/tmp/changdian-pit-cache/market_breadth_daily.csv"
+    }
+  },
+  "linkage_honesty_summary": {
+    "total_cases": 1,
+    "full_8layer_complete_cases": 0,
+    "partial_or_gap_cases": 1,
+    "case_status_breakdown": {
+      "INCOMPLETE_CORE_GAP": 1
+    },
+    "partial_never_counted_complete": true
+  },
+  "cases": [
+    {
+      "case_id": "CUSTOM-01",
+      "code": "sh.600584",
+      "company_name": "长电科技",
+      "event_date": "2014-06-26",
+      "event_id": "EVENT-20140626-IC-GUIDELINE",
+      "notes": null,
+      "overall_chain_status": "INCOMPLETE_CORE_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "INCOMPLETE_CORE_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": false,
+        "partial_layers": [
+          "layer4_pit_financials"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
+      "layer_statuses": {
+        "layer1_policy_news": "AVAILABLE",
+        "layer2_pit_industry": "AVAILABLE",
+        "layer3_beneficiary_evidence": "DISCLOSED_ORDER (B_AUTHORITATIVE)",
+        "layer4_pit_financials": "PARTIAL",
+        "layer5_institutional_flow": "AVAILABLE",
+        "layer5b_institutional_research": "NOT_AVAILABLE",
+        "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
+        "layer7_radar_signal": "OBSERVATION_POOL",
+        "layer7_six_stage_machine": "WATCH",
+        "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20140626-IC-GUIDELINE",
+          "published_date": "2014-06-26",
+          "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2014-05-30",
+          "industry_code": "C39计算机、通信和其他电子设备制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 115,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 4,
+            "fulltext_pdf_limit": 4,
+            "candidate_announcement_count": 10,
+            "candidate_periodic_report_count": 9,
+            "candidate_keyword_filing_count": 1,
+            "inspected_titles": [
+              "2014年第一季度报告",
+              "2013年年度报告",
+              "关于为控股子公司江阴长电先进封装有限公司增加1.8亿元信用担保的公告",
+              "2013年第三季度报告"
+            ],
+            "fulltext_extracted_count": 1,
+            "financial_metric_contexts_count": 12,
+            "body_keyword_hits": [
+              "集成电路",
+              "芯片",
+              "封装",
+              "测试",
+              "半导体",
+              "电子设备"
+            ],
+            "extractor_backends_available": [
+              "pdftotext_layout",
+              "ghostscript_txtwrite"
+            ],
+            "extractor_backends_used": [
+              "ghostscript_txtwrite",
+              "unknown"
+            ]
+          },
+          "eastmoney_zygcfx_report_date": "2013-12-31",
+          "top_evidence_urls": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-04-26",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF",
+              "text_extraction_status": "DOWNLOAD_OR_PARSE_ERROR"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-04-17",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-17/63856239.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-04-17",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-17/63856230.PDF",
+              "text_extraction_status": null
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2013-10-30",
+              "url": "https://static.cninfo.com.cn/finalpage/2013-10-30/63213169.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE"
+            }
+          ]
+        },
+        "financial_sources": {
+          "eastmoney_tables": {
+            "main_indicators": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "restatement_after_asof_warning": true
+            },
+            "income": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "restatement_after_asof_warning": true
+            },
+            "balance": {
+              "report_date": "2013-12-31",
+              "notice_date": "2014-04-17",
+              "update_date": "2015-03-25",
+              "restatement_after_asof_warning": true
+            },
+            "cash_flow": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "restatement_after_asof_warning": true
+            }
+          },
+          "baostock_pit_supplement": {
+            "status": "PARTIAL",
+            "tables": {
+              "profit": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              },
+              "growth": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              },
+              "operation": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              },
+              "balance": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              },
+              "cash_flow": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              }
+            }
+          }
+        },
+        "institutional_sources": {
+          "status": "AVAILABLE",
+          "top10_report_date": "2014-03-31",
+          "top10_notice_date": "2014-04-26",
+          "holdernum_notice_date": "2014-04-17",
+          "lhb_events_le_asof": null
+        },
+        "institutional_research_sources": {
+          "provider": "Eastmoney Data Center RPT_ORG_SURVEY",
+          "provider_role": "STRUCTURED_DISCOVERY_FEED_OFFICIAL_ANNOUNCEMENT_CROSSCHECK_REQUIRED",
+          "status": "NOT_AVAILABLE",
+          "raw_rows_scanned": 0,
+          "pit_rows_accepted": 0,
+          "latest_publish_date": null,
+          "pagination_complete": false,
+          "activity_grouping_confidence": "PROVISIONAL_PROVIDER_ROW_GRAIN_NOT_YET_VERIFIED",
+          "official_cninfo_crosscheck": "NOT_YET_PERFORMED",
+          "source_url": "https://www.cninfo.com.cn/"
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/changdian-pit-cache/stocks/sh.600584.csv",
+          "latest_trade_date": "2014-06-26",
+          "tradable_bars_le_asof": 2595,
+          "breadth_trade_date": "2014-06-26"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2014-06-27",
+          "horizon_exits": {
+            "20d": "2014-07-25",
+            "60d": "2014-09-22",
+            "120d": "2015-01-14"
+          }
+        }
+      },
+      "modules": {
+        "policy_events": {
+          "status": "AVAILABLE",
+          "asof_date": "2014-06-26",
+          "verified_policy_count": 1,
+          "verified_policies": [
+            {
+              "status": "AVAILABLE",
+              "event_id": "EVENT-20140626-IC-GUIDELINE",
+              "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
+              "event_occurred_date": "2014-06-26",
+              "published_date": "2014-06-26",
+              "captured_at_utc": "2026-12-18T15:54:50.677368+00:00",
+              "source_org": "中央网信办/工信部/国务院",
+              "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+              "final_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+              "http_status": 200,
+              "html_title": "工信部正式公布《国家集成电路产业发展推进纲要》_中央网络安全和信息化委员会办公室",
+              "text_excerpt": "工信部正式公布《国家集成电路产业发展推进纲要》_中央网络安全和信息化委员会办公室 设为首页 加入收藏 手机版 繁体 搜索 首 页 时政要闻 网信政务 互动服务 热点专题 当前位置： 首页 > 正文 首页 时政要闻 网信政务 互动服务 热点专题 工信部正式公布《国家集成电路产业发展推进纲要》 2014年06月26日 10:16 来源： 工业和信息化部网站 【打印】 【纠错】 经国务院同意，现将《国家集成电路产业发展推进纲要》公布如下： 国家集成电路产业发展推进纲要 集成电路产业是信息技术产业的核心，是支撑经济社会发展和保障国家安全的战略性、基础性和先导性产业，当前和今后一段时期是我国集成电路产业发展的重要战略机遇期和攻坚期，为加快推进我国集成电路产业发展，特制定本纲要。 一、现状与形势 近年来，在市场拉动和政策支持下，我国集成电路产业快速发展，整体实力显著提升，集成电路设计、制造能力与国际先进水平差距不断缩小，封装测试技术逐步接近国际先进水平，部分关键装备和材料被国内外生产线采用，涌现出一批具备一定国际竞争力的骨干企业，产业集聚效应日趋明显。但是，集成电路产业仍然存在芯片制造企业融资难、持续创新能力薄弱、产业发展与市场需求脱节、产业链各环节缺乏协同、适应产业特点的政策环境不完善等突出问题，产业发展水平与先进国家（地区）相比依然存在较大差距，集成电路产品大量依赖进口，难以对构建国家产业核心竞争力、保障信息安全等形成有力支撑。 当前，全球集成电路产业正进入重大调整变革期。一方面，全球市场格局加快调整，投资规模迅速攀升，市场份额加速向优势企业集中。另一方面，移动智能终端及芯片呈爆发式增长，云计算、物联网、大数据等新业态快速发展，集成电路技术演进出现新趋势；我国拥有全球规模最大的集成电路市场，市场需求将继续保持快速增长。新形势下，我国集成电路产业发展既面临巨大的挑战，也迎来难得的机遇",
+              "policy_keywords": [
+                "集成电路",
+                "芯片",
+                "封装",
+                "测试",
+                "半导体",
+                "晶圆",
+                "电子设备"
+              ],
+              "target_sectors": [
+                "集成电路",
+                "半导体封装测试",
+                "半导体设备材料"
+              ],
+              "pit_note": "本条仅表示2014-06-25/26公开的推进纲要。2014-09-24发起人协议签署是另一事件，其公开报道在2014-10-14至15日；未取得该签署事件的原始公开链接前，不得把它并入本条或在2014-09-24时点视为已公开。",
+              "secondary_sources_pit": [
+                {
+                  "url": "https://news.12371.cn/2014/06/25/ARTI1403639890744133.shtml",
+                  "published_date": "2014-06-25",
+                  "source_org": "共产党员网/国务院文件发布",
+                  "html_title": "国务院印发《国家集成电路产业发展推进纲要》 设立投资基金 做强“中国芯”_共产党员网",
+                  "fetched_at_utc": "2026-12-18T15:54:55.628203+00:00"
+                }
+              ],
+              "confidence_level": "A_VERIFIED"
+            }
+          ],
+          "archive_news_files_scanned": 19,
+          "archive_news_items_pit": 0,
+          "archive_news_sample": [],
+          "blocked_future_items_count": 0,
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2014-06-26. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
+        },
+        "pit_industry": {
+          "status": "AVAILABLE",
+          "code": "sh.600584",
+          "code_name": "长电科技",
+          "asof_date": "2014-06-26",
+          "snapshot_date": "2014-05-30",
+          "updateDate": "2014-05-26",
+          "lag_days_from_snapshot": 27,
+          "industry_code": "C39计算机、通信和其他电子设备制造业",
+          "taxonomy": "证监会行业分类",
+          "resolution": "monthly_snapshot_not_daily",
+          "pit_peer_count": 213,
+          "pit_peer_codes": [
+            "sh.600060",
+            "sh.600076",
+            "sh.600083",
+            "sh.600100",
+            "sh.600118",
+            "sh.600130",
+            "sh.600151",
+            "sh.600171",
+            "sh.600183",
+            "sh.600198",
+            "sh.600234",
+            "sh.600237",
+            "sh.600271",
+            "sh.600288",
+            "sh.600330",
+            "sh.600345",
+            "sh.600353",
+            "sh.600355",
+            "sh.600360",
+            "sh.600363",
+            "sh.600366",
+            "sh.600401",
+            "sh.600405",
+            "sh.600435",
+            "sh.600460",
+            "sh.600485",
+            "sh.600498",
+            "sh.600525",
+            "sh.600562",
+            "sh.600563",
+            "sh.600584",
+            "sh.600601",
+            "sh.600602",
+            "sh.600667",
+            "sh.600680",
+            "sh.600703",
+            "sh.600707",
+            "sh.600775",
+            "sh.600776",
+            "sh.600799",
+            "sh.600800",
+            "sh.600839",
+            "sh.600870",
+            "sh.600888",
+            "sh.600980",
+            "sh.600990",
+            "sh.601231",
+            "sh.603005",
+            "sz.000016",
+            "sz.000020",
+            "sz.000021",
+            "sz.000032",
+            "sz.000035",
+            "sz.000050",
+            "sz.000063",
+            "sz.000066",
+            "sz.000068",
+            "sz.000100",
+            "sz.000413",
+            "sz.000536",
+            "sz.000547",
+            "sz.000561",
+            "sz.000586",
+            "sz.000621",
+            "sz.000636",
+            "sz.000725",
+            "sz.000727",
+            "sz.000733",
+            "sz.000748",
+            "sz.000801",
+            "sz.000823",
+            "sz.000938",
+            "sz.000970",
+            "sz.000977",
+            "sz.000988",
+            "sz.002017",
+            "sz.002025",
+            "sz.002027",
+            "sz.002045",
+            "sz.002049",
+            "sz.002052",
+            "sz.002055",
+            "sz.002079",
+            "sz.002089",
+            "sz.002104",
+            "sz.002106",
+            "sz.002115",
+            "sz.002119",
+            "sz.002130",
+            "sz.002134",
+            "sz.002137",
+            "sz.002138",
+            "sz.002141",
+            "sz.002151",
+            "sz.002156",
+            "sz.002161",
+            "sz.002179",
+            "sz.002185",
+            "sz.002188",
+            "sz.002189",
+            "sz.002194",
+            "sz.002199",
+            "sz.002214",
+            "sz.002218",
+            "sz.002222",
+            "sz.002231",
+            "sz.002236",
+            "sz.002241",
+            "sz.002273",
+            "sz.002281",
+            "sz.002288",
+            "sz.002289",
+            "sz.002296",
+            "sz.002308",
+            "sz.002312",
+            "sz.002313",
+            "sz.002351",
+            "sz.002362",
+            "sz.002369",
+            "sz.002371",
+            "sz.002376",
+            "sz.002383",
+            "sz.002388",
+            "sz.002389",
+            "sz.002396",
+            "sz.002402",
+            "sz.002414",
+            "sz.002415",
+            "sz.002417",
+            "sz.002426",
+            "sz.002429",
+            "sz.002436",
+            "sz.002446",
+            "sz.002449",
+            "sz.002456",
+            "sz.002463",
+            "sz.002465",
+            "sz.002475",
+            "sz.002484",
+            "sz.002504",
+            "sz.002506",
+            "sz.002512",
+            "sz.002519",
+            "sz.002528",
+            "sz.002577",
+            "sz.002579",
+            "sz.002583",
+            "sz.002587",
+            "sz.002600",
+            "sz.002618",
+            "sz.002635",
+            "sz.002636",
+            "sz.002654",
+            "sz.002655",
+            "sz.002660",
+            "sz.002681",
+            "sz.300028",
+            "sz.300038",
+            "sz.300042",
+            "sz.300046",
+            "sz.300053",
+            "sz.300065",
+            "sz.300076",
+            "sz.300077",
+            "sz.300078",
+            "sz.300079",
+            "sz.300083",
+            "sz.300088",
+            "sz.300098",
+            "sz.300101",
+            "sz.300102",
+            "sz.300111",
+            "sz.300114",
+            "sz.300115",
+            "sz.300118",
+            "sz.300127",
+            "sz.300128",
+            "sz.300131",
+            "sz.300134",
+            "sz.300136",
+            "sz.300139",
+            "sz.300155",
+            "sz.300162",
+            "sz.300177",
+            "sz.300205",
+            "sz.300211",
+            "sz.300213",
+            "sz.300219",
+            "sz.300220",
+            "sz.300223",
+            "sz.300227",
+            "sz.300232",
+            "sz.300241",
+            "sz.300250",
+            "sz.300256",
+            "sz.300269",
+            "sz.300270",
+            "sz.300282",
+            "sz.300292",
+            "sz.300296",
+            "sz.300301",
+            "sz.300303",
+            "sz.300319",
+            "sz.300322",
+            "sz.300323",
+            "sz.300327",
+            "sz.300331",
+            "sz.300340",
+            "sz.300346",
+            "sz.300351",
+            "sz.300353",
+            "sz.300367",
+            "sz.300373"
+          ],
+          "snapshots_available_le_asof": 90,
+          "future_rows_blocked": 151
+        },
+        "industry_chain": {
+          "status": "AVAILABLE",
+          "event_id": "EVENT-20140626-IC-GUIDELINE",
+          "pit_industry": "C39计算机、通信和其他电子设备制造业",
+          "snapshot_date": "2014-05-30",
+          "matched_keywords": [
+            "电子设备"
+          ],
+          "chain_alignment": "DIRECT_CSRC_INDUSTRY_MATCH",
+          "pit_peer_count": 213,
+          "note": "历史时点证监会行业[C39计算机、通信和其他电子设备制造业]直接命中政策关键词['电子设备']。"
+        },
+        "beneficiary_evidence": {
+          "code": "sh.600584",
+          "company_name": "长电科技",
+          "asof_date": "2014-06-26",
+          "beneficiary_status": "DISCLOSED_ORDER",
+          "confidence_level": "B_AUTHORITATIVE",
+          "matched_revenue_ratio_pct": null,
+          "cninfo_announcements_pit_count": 115,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 4,
+            "fulltext_pdf_limit": 4,
+            "candidate_announcement_count": 10,
+            "candidate_periodic_report_count": 9,
+            "candidate_keyword_filing_count": 1,
+            "inspected_titles": [
+              "2014年第一季度报告",
+              "2013年年度报告",
+              "关于为控股子公司江阴长电先进封装有限公司增加1.8亿元信用担保的公告",
+              "2013年第三季度报告"
+            ],
+            "fulltext_extracted_count": 1,
+            "financial_metric_contexts_count": 12,
+            "body_keyword_hits": [
+              "集成电路",
+              "芯片",
+              "封装",
+              "测试",
+              "半导体",
+              "电子设备"
+            ],
+            "extractor_backends_available": [
+              "pdftotext_layout",
+              "ghostscript_txtwrite"
+            ],
+            "extractor_backends_used": [
+              "ghostscript_txtwrite",
+              "unknown"
+            ]
+          },
+          "eastmoney_zygcfx_status": "PIT_UNVERIFIED",
+          "eastmoney_zygcfx_report_date": "2013-12-31",
+          "eastmoney_zygcfx_gap_reason": null,
+          "evidence_records": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2014-04-26",
+              "title": "2014年第一季度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF",
+              "text_extraction_status": "DOWNLOAD_OR_PARSE_ERROR",
+              "text_extraction_backend": "unknown"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_BUSINESS_CONTEXT_PIT",
+              "published_date": "2014-04-17",
+              "title": "2013年年度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-17/63856239.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "ghostscript_txtwrite",
+              "financial_metric_contexts": [
+                {
+                  "label": "营业收入",
+                  "context": "阵》，并着手IT落地的准备。 公司2014年获得江苏省质量管理优秀奖。基板封装产品得到客户好评，连续多 个季度保持零投诉，良率和交期均达到和超过了国际同行的先进水平。圆片级封装 产品第二次获得国际知名客户TI全球最佳供应商奖。 (二) 主营业务分析 1、 利润表及现金流量表相关科目变动分析表 单位：元 币种:人民币 科目 本期数 上年同期数 变动比例（%） 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 营业成本 4,091,724,190.38 3,804,287,428.95 7.56 销售费用 82,778,960.79 67,027,594.94 23.50 管理费用 674,905,048.54 539,285,731.77 25.15 财务费用 176,261,399.20 157,255,118.32 12.09 经营活动产生的现金流量净额 810,322,250.02 506,252,315.42 60.06 投资活动产生的现金流量净额 -1,144,526,295.77 -1,019,524,499.70 不适用 筹资活动产生的现金流量净额 396,660,725.74 548,003,492.71 -27.62 研发支出 314,307,907.06",
+                  "unit_hint": "元",
+                  "section_hint": null,
+                  "context_score": 11,
+                  "numeric_tokens_after_label": [
+                    "5,102,060,114.85",
+                    "4,436,159,748.06",
+                    "15.01",
+                    "4,091,724,190.38",
+                    "3,804,287,428.95",
+                    "7.56",
+                    "82,778,960.79",
+                    "67,027,594.94",
+                    "23.50",
+                    "674,905,048.54",
+                    "539,285,731.77",
+                    "25.15"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业总收入",
+                  "context": ",199,583.43 益）合计 负债和所有者权 6,242,783,886.35 6,151,328,104.62 益（或股东权益）总计 法定代表人：王新潮 主管会计工作负责人：王元甫 会计机构负责人：徐静芳 48 江苏长电科技股份有限公司 2013年年度报告 合并利润表 2013 年1—12月 单位:元 币种:人民币 项目 附注 本期金额 上期金额 一、营业总收入 5,102,060,114.85 4,436,159,748.06 其中：营业收入 5-32 5,102,060,114.85 4,436,159,748.06 利息收入 已赚保费 手续费及佣金收入 二、营业总成本 5,036,173,035.60 4,588,070,415.55 其中：营业成本 5-32 4,091,724,190.38 3,804,287,428.95 利息支出 手续费及佣金支出 退保金 赔付支出净额 提取保险合同准备金净 额 保单红利支出 分保费用 营业税金及附加 5-33 6,592,714.50 7,538,780.13 销售费用 5-34 82,778,960.79 67,027,594.94 管理费用 5-35 674,905,048.54 539,285,731.77 财务费用 5-36 176,261,399.2",
+                  "unit_hint": "元",
+                  "section_hint": "合并利润表",
+                  "context_score": 10,
+                  "numeric_tokens_after_label": [
+                    "5,102,060,114.85",
+                    "4,436,159,748.06",
+                    "5",
+                    "-32",
+                    "5,102,060,114.85",
+                    "4,436,159,748.06",
+                    "5,036,173,035.60",
+                    "4,588,070,415.55",
+                    "5",
+                    "-32",
+                    "4,091,724,190.38",
+                    "3,804,287,428.95"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业成本",
+                  "context": "好评，连续多 个季度保持零投诉，良率和交期均达到和超过了国际同行的先进水平。圆片级封装 产品第二次获得国际知名客户TI全球最佳供应商奖。 (二) 主营业务分析 1、 利润表及现金流量表相关科目变动分析表 单位：元 币种:人民币 科目 本期数 上年同期数 变动比例（%） 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 营业成本 4,091,724,190.38 3,804,287,428.95 7.56 销售费用 82,778,960.79 67,027,594.94 23.50 管理费用 674,905,048.54 539,285,731.77 25.15 财务费用 176,261,399.20 157,255,118.32 12.09 经营活动产生的现金流量净额 810,322,250.02 506,252,315.42 60.06 投资活动产生的现金流量净额 -1,144,526,295.77 -1,019,524,499.70 不适用 筹资活动产生的现金流量净额 396,660,725.74 548,003,492.71 -27.62 研发支出 314,307,907.06 221,956,401.01 41.61 资产减值损失 3,910,722.19 12,",
+                  "unit_hint": "元",
+                  "section_hint": null,
+                  "context_score": 11,
+                  "numeric_tokens_after_label": [
+                    "4,091,724,190.38",
+                    "3,804,287,428.95",
+                    "7.56",
+                    "82,778,960.79",
+                    "67,027,594.94",
+                    "23.50",
+                    "674,905,048.54",
+                    "539,285,731.77",
+                    "25.15",
+                    "176,261,399.20",
+                    "157,255,118.32",
+                    "12.09"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "经营活动产生的现金流量净额",
+                  "context": "比上年同期上升41.61%，主要是公司加大新产品、新工艺如 FC封装、MIS材料、WL-LED、 TSV/FC等研发力度所致。 2、本期研发支出中已包含国家项目6,632.63 万元。 14 江苏长电科技股份有限公司 2013年年度报告 6、 现金流 单位:万元 币种:人民币 现金流量表项目 2013 年 2012 年 变动幅度 变动原因 主要系销售收入增 经营活动产生的现 金流量净额 81,032.23 50,625.23 60.06% 加、票据结算增加所 致 投资活动产生的现 主要系固定资产增 -114,452.63 -101,952.45 不适用 金流量净额 加所致 筹资活动产生的现 主要系质押保证金 39,666.07 54,800.35 -27.62% 金流量净额 增加所致 (三) 行业、产品或地区经营情况分析 1、 主营业务分行业、分产品情况 单位:元 币种:人民币 主营业务分行业情况 营业收入 营业成本 毛利率比 分行业 营业收入 营业成本 毛利率 比上年增 比上年增 上年增减 （％） 减(%) 减(%) （%） 电子元器 5,080,761,741.81 4,077,143,194.10 19.75 14.94 7.39 增加5.63 件 个百分点 主营业务分产品情况 营业收入 营业成本 毛利率比 分产品 营业收入",
+                  "unit_hint": "万元",
+                  "section_hint": null,
+                  "context_score": 8,
+                  "numeric_tokens_after_label": [
+                    "81,032.23",
+                    "50,625.23",
+                    "60.06%",
+                    "-114,452.63",
+                    "-101,952.45",
+                    "39,666.07",
+                    "54,800.35",
+                    "-27.62%",
+                    "1"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "总资产",
+                  "context": "润 经营活动产生的现金流 810,322,250.02 506,252,315.42 60.06 484,593,336.14 量净额 本期末比上 2013 年末 2012 年末 年同期末增 2011 年末 减(%) 归属于上市公司股东的 2,432,351,596.24 2,422,767,315.59 0.40 2,412,360,505.29 净资产 总资产 7,582,526,631.92 7,010,379,259.33 8.16 6,016,483,247.51 (二) 主要财务数据 主要财务指标 2013 年 2012 年 本期比上年同 2011 年 期增减(%) 基本每股收益（元／股） 0.01 0.01 0 0.08 稀释每股收益（元／股） 0.01 0.01 0 0.08 扣除非经常性损益后的基 -0.0006 -0.20 不适用 -0.04 本每股收益（元／股） 加权平均净资产收益率（%） 0.46 0.43 增加0.03个百 2.80 分点 扣除非经常性损益后的加 -0.02 -7.16 不适用 -1.57 权平均净资产收益率（%） 9 江苏长电科技股份有限公司 2013年年度报告 二、 非经常性损益项目和金额 单位：元 币种：人民币 非经常性损益项目 2013 年金额 2012 年金",
+                  "unit_hint": "元",
+                  "section_hint": "主要会计数据",
+                  "context_score": 5,
+                  "numeric_tokens_after_label": [
+                    "7,582,526,631.92",
+                    "7,010,379,259.33",
+                    "8.16",
+                    "6,016,483,247.51",
+                    "2013",
+                    "2012",
+                    "2011",
+                    "0.01",
+                    "0.01",
+                    "0",
+                    "0.08",
+                    "0.01"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "负债合计",
+                  "context": "5 746,436,378.00 375,123,000.00 应付债券 长期应付款 5-26 22,754,336.24 专项应付款 预计负债 递延所得税负债 5-12 773,267.32 其他非流动负债 5-27 235,736,949.16 197,569,134.51 非流动负债合计 1,004,927,663.40 573,465,401.83 负债合计 4,942,630,188.58 4,414,821,018.09 所有者权益（或股东权 益）： 实收资本（或股本） 5-28 853,133,610.00 853,133,610.00 资本公积 5-29 954,855,135.02 954,855,135.02 减：库存股 专项储备 盈余公积 5-30 85,656,825.98 85,656,825.98 一般风险准备 未分配利润 5-31 542,756,579.75 531,634,354.16 外币报表折算差额 -4,050,554.51 -2,512,609.57 归属于母公司所有 2,432,351,596.24 2,422,767,315.59 者权益合计 少数股东权益 207,544,847.10 172,790,925.65 所有者权益合 2,639,896,443.34 2",
+                  "unit_hint": "元",
+                  "section_hint": "合并资产负债表",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "4,942,630,188.58",
+                    "4,414,821,018.09",
+                    "5",
+                    "-28",
+                    "853,133,610.00",
+                    "853,133,610.00",
+                    "5",
+                    "-29",
+                    "954,855,135.02",
+                    "954,855,135.02",
+                    "5",
+                    "-30"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "流动资产合计",
+                  "context": ",246.39 预付款项 5-4 46,657,171.53 44,629,091.47 应收保费 应收分保账款 应收分保合同准备 金 应收利息 应收股利 其他应收款 5-5 9,463,633.04 2,122,151.50 买入返售金融资产 存货 5-6 628,375,387.93 590,889,339.83 一年内到期的非流 动资产 其他流动资产 流动资产合计 2,476,319,853.63 2,206,807,752.38 非流动资产： 发放委托贷款及垫 款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 5-7 60,518,170.30 62,274,474.31 投资性房地产 固定资产 5-8 4,058,815,848.06 3,891,442,571.43 在建工程 5-9 541,292,564.62 384,104,172.05 工程物资 固定资产清理 生产性生物资产 油气资产 无形资产 5-10 221,869,206.16 229,704,215.52 开发支出 商誉 长期待摊费用 5-11 204,658,671.82 216,844,131.11 递延所得税资产 5-12 19,052,317.33 19,201,942.53 其他非流动资产 非流动资产合计 5,10",
+                  "unit_hint": "元",
+                  "section_hint": "合并资产负债表",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "2,476,319,853.63",
+                    "2,206,807,752.38",
+                    "5",
+                    "-7",
+                    "60,518,170.30",
+                    "62,274,474.31",
+                    "5",
+                    "-8",
+                    "4,058,815,848.06",
+                    "3,891,442,571.43",
+                    "5",
+                    "-9"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "流动负债合计",
+                  "context": " 24,856,566.46 应付股利 其他应付款 5-22 26,386,628.55 22,037,640.27 应付分保账款 保险合同准备金 代理买卖证券款 代理承销证券款 一年内到期的非流 5-23 192,198,240.58 524,877,000.00 动负债 其他流动负债 5-24 600,000,000.00 400,000,000.00 流动负债合计 3,937,702,525.18 3,841,355,616.26 非流动负债： 长期借款 5-25 746,436,378.00 375,123,000.00 应付债券 长期应付款 5-26 22,754,336.24 专项应付款 预计负债 递延所得税负债 5-12 773,267.32 其他非流动负债 5-27 235,736,949.16 197,569,134.51 非流动负债合计 1,004,927,663.40 573,465,401.83 负债合计 4,942,630,188.58 4,414,821,018.09 所有者权益（或股东权 益）： 实收资本（或股本） 5-28 853,133,610.00 853,133,610.00 资本公积 5-29 954,855,135.02 954,855,135.02 减：库存股 专项储备 ",
+                  "unit_hint": "元",
+                  "section_hint": "合并资产负债表",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "3,937,702,525.18",
+                    "3,841,355,616.26",
+                    "5",
+                    "-25",
+                    "746,436,378.00",
+                    "375,123,000.00",
+                    "5",
+                    "-26",
+                    "22,754,336.24",
+                    "5",
+                    "-12",
+                    "773,267.32"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "加权平均净资产收益率",
+                  "context": "8.16 6,016,483,247.51 (二) 主要财务数据 主要财务指标 2013 年 2012 年 本期比上年同 2011 年 期增减(%) 基本每股收益（元／股） 0.01 0.01 0 0.08 稀释每股收益（元／股） 0.01 0.01 0 0.08 扣除非经常性损益后的基 -0.0006 -0.20 不适用 -0.04 本每股收益（元／股） 加权平均净资产收益率（%） 0.46 0.43 增加0.03个百 2.80 分点 扣除非经常性损益后的加 -0.02 -7.16 不适用 -1.57 权平均净资产收益率（%） 9 江苏长电科技股份有限公司 2013年年度报告 二、 非经常性损益项目和金额 单位：元 币种：人民币 非经常性损益项目 2013 年金额 2012 年金额 2011 年金额 非流动资产处置损益 -6,683,199.53 26,259,068.67 -2,252,236.11 计入当期损益的政府 补助，但与公司正常经 营业务密切相关，符合 国家政策规定、按照一 59,402,770.35 185,145,059.77 99,179,639.13 定标准定额或定量持 续享受的政府补助除 外 除同公司正常经营业 务相关的有效套期保 值业务外，持有交易性 金融资产、交易性金融 负债产生的公允价值 -3",
+                  "unit_hint": "元",
+                  "section_hint": "主要财务指标",
+                  "context_score": 5,
+                  "numeric_tokens_after_label": [
+                    "0.46",
+                    "0.43",
+                    "0.03",
+                    "2.80",
+                    "-0.02",
+                    "-7.16",
+                    "-1.57",
+                    "9",
+                    "2013",
+                    "2013",
+                    "2012",
+                    "2011"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "基本每股收益",
+                  "context": "填列） 减：所得税费用 5-42 29,703,391.96 21,348,640.86 五、净利润（净亏损以“－”号填 48,806,445.06 39,270,407.75 列） 归属于母公司所有者的净利润 11,122,225.59 10,410,043.11 少数股东损益 37,684,219.47 28,860,364.64 六、每股收益： （一）基本每股收益 0.01 0.01 （二）稀释每股收益 0.01 0.01 七、其他综合收益 -1,391,642.96 -8,913.81 八、综合收益总额 47,414,802.10 39,261,493.94 归属于母公司所有者的综合收 9,584,280.65 10,406,810.30 益总额 归属于少数股东的综合收益总 37,830,521.45 28,854,683.64 额 法定代表人：王新潮 主管会计工作负责人：王元甫 会计机构负责人：徐静芳 49 江苏长电科技股份有限公司 2013年年度报告 母公司利润表 2013 年1—12月 单位:元 币种:人民币 项目 附注 本期金额 上期金额 一、营业收入 11-4 3,763,685,405.73 3,479,164,530.76 减：营业成本 11-4 3,178,014,559.56 3,104,",
+                  "unit_hint": "元",
+                  "section_hint": "合并利润表",
+                  "context_score": 8,
+                  "numeric_tokens_after_label": [
+                    "0.01",
+                    "0.01",
+                    "0.01",
+                    "0.01",
+                    "-1,391,642.96",
+                    "-8,913.81",
+                    "47,414,802.10",
+                    "39,261,493.94",
+                    "9,584,280.65",
+                    "10,406,810.30",
+                    "37,830,521.45",
+                    "28,854,683.64"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "存货",
+                  "context": "682,750.59 380,686,245.27 应收账款 5-3 570,889,796.12 493,181,246.39 预付款项 5-4 46,657,171.53 44,629,091.47 应收保费 应收分保账款 应收分保合同准备 金 应收利息 应收股利 其他应收款 5-5 9,463,633.04 2,122,151.50 买入返售金融资产 存货 5-6 628,375,387.93 590,889,339.83 一年内到期的非流 动资产 其他流动资产 流动资产合计 2,476,319,853.63 2,206,807,752.38 非流动资产： 发放委托贷款及垫 款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 5-7 60,518,170.30 62,274,474.31 投资性房地产 固定资产 5-8 4,058,815,848.06 3,891,442,571.43 在建工程 5-9 541,292,564.62 384,104,172.05 工程物资 固定资产清理 生产性生物资产 油气资产 无形资产 5-10 221,869,206.16 229,704,215.52 开发支出 商誉 长期待摊费用 5-11 204,658,671.82 216,844,131.11 ",
+                  "unit_hint": "元",
+                  "section_hint": "合并资产负债表",
+                  "context_score": 14,
+                  "numeric_tokens_after_label": [
+                    "5",
+                    "-6",
+                    "628,375,387.93",
+                    "590,889,339.83",
+                    "2,476,319,853.63",
+                    "2,206,807,752.38",
+                    "5",
+                    "-7",
+                    "60,518,170.30",
+                    "62,274,474.31",
+                    "5",
+                    "-8"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "应收账款",
+                  "context": "告 二、 财务报表 合并资产负债表 2013 年12月31日 编制单位:江苏长电科技股份有限公司 单位:元 币种:人民币 项目 附注 期末余额 年初余额 流动资产： 货币资金 5-1 869,251,114.42 695,299,677.92 结算备付金 拆出资金 交易性金融资产 应收票据 5-2 351,682,750.59 380,686,245.27 应收账款 5-3 570,889,796.12 493,181,246.39 预付款项 5-4 46,657,171.53 44,629,091.47 应收保费 应收分保账款 应收分保合同准备 金 应收利息 应收股利 其他应收款 5-5 9,463,633.04 2,122,151.50 买入返售金融资产 存货 5-6 628,375,387.93 590,889,339.83 一年内到期的非流 动资产 其他流动资产 流动资产合计 2,476,319,853.63 2,206,807,752.38 非流动资产： 发放委托贷款及垫 款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 5-7 60,518,170.30 62,274,474.31 投资性房地产 固定资产 5-8 4,058,815,848.06 3,891,442,571.43 在建",
+                  "unit_hint": "元",
+                  "section_hint": "合并资产负债表",
+                  "context_score": 14,
+                  "numeric_tokens_after_label": [
+                    "5",
+                    "-3",
+                    "570,889,796.12",
+                    "493,181,246.39",
+                    "5",
+                    "-4",
+                    "46,657,171.53",
+                    "44,629,091.47",
+                    "5",
+                    "-5",
+                    "9,463,633.04",
+                    "2,122,151.50"
+                  ],
+                  "has_parent_company_columns": false
+                }
+              ],
+              "body_excerpt": "         指         2013 年度 公司章程                      指         江苏长电科技股份有限公司章 程 将集成电路或分立器件芯片装 入特制的管壳或用特等材料将 其包容起来，保护芯片免受外 封装                        指         界影响而能稳定可靠地工作； 同时通过封装的不同形式，可 以方便地装配（焊接）于各类 整机 集成电路（Integrated  Circuit, IC、集成电路、芯片                指         简称IC，俗称芯片）是一种微 型电子器件或部件。采用一定 4 江苏长电科技股份有限公司 2013年年度报告 的工艺，把一个电路中所需的 晶体管、二极管、电阻、电容 和电感等元件及布线互连一 起，制作在一小块或几小块半 导体晶片或介质基片上，然后 封装在一个管壳内，成为具有 所需电路功能的微型结构。 只具备单一功",
+              "body_keyword_hits": [
+                "集成电路",
+                "芯片",
+                "封装",
+                "测试",
+                "半导体",
+                "电子设备"
+              ],
+              "business_context_hits": [
+                {
+                  "context": "七、  其他有关资料 名称                                                                                                                                                                                                     江苏公证天业会计师事务 所（特殊普通合伙） 江苏省无锡市开发区旺庄 公司聘请的会计师事务所名称（境 办公地址 内）                                                                                             ",
+                  "keyword_hits": [
+                    "测试",
+                    "半导体"
+                  ],
+                  "business_anchor_hits": [
+                    "营业收入"
+                  ]
+                },
+                {
+                  "context": "(2)    以实物销售为主的公司产品收入影响因素分析 生产量                                        销售量 项目 本期数           上年同期              同比           本期数          上年同期            同比 芯片封测 316.85         291.31        8.77%         326.55        288.81        13.07% （亿颗） WL-CSP 17.97         14.01        28.26%          17.43         13.84        25.94% (亿颗） Bumping 68.8         43.02  ",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "business_anchor_hits": [
+                    "产品收入",
+                    "产能"
+                  ]
+                },
+                {
+                  "context": "3、  成本 (1)  成本分析表 单位:元 币种:人民币 分行业情况 本期金额 上年同期 本期占总 分行业  成本构成                   本期金额                        上年同期金额  占总成本 较上年同 项目                           成本比例                                       期变动比 (%)                          比例(%)        例(%) 电子元器                     4,077,143,194.10         100  3,796,524,946.29          100        7.39 件 分产品情况 本期金额 上",
+                  "keyword_hits": [
+                    "芯片",
+                    "封装"
+                  ],
+                  "business_anchor_hits": [
+                    "分产品",
+                    "营业收入"
+                  ]
+                },
+                {
+                  "context": "14 江苏长电科技股份有限公司 2013年年度报告 6、  现金流 单位:万元  币种:人民币 现金流量表项目                 2013 年             2012 年            变动幅度               变动原因 主要系销售收入增 经营活动产生的现 金流量净额                    81,032.23          50,625.23           60.06%      加、票据结算增加所 致 投资活动产生的现                                                                    主要系固定资产增 -114,452.63        -101,952.45 不适用 金",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "business_anchor_hits": [
+                    "主营业务",
+                    "分产品",
+                    "营业收入"
+                  ]
+                },
+                {
+                  "context": "5、圆片级先进封装从技术到产能已具有较强的国际竞争能力",
+                  "keyword_hits": [
+                    "封装"
+                  ],
+                  "business_anchor_hits": [
+                    "产能"
+                  ]
+                },
+                {
+                  "context": "32、营业收入 （1）营业收入 项目                             本期发生额                             上期发生额 主营业务收入                                  5,080,761,741.81                4,420,533,497.18 其他业务收入                                     21,298,373.04                   15,626,250.88 营业成本                                  4,091,724,190.38                3,804,287,428.95 （2）主营业务收",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "business_anchor_hits": [
+                    "主营业务",
+                    "业务收入",
+                    "分产品",
+                    "营业收入"
+                  ]
+                }
+              ],
+              "order_body_verified": true,
+              "order_body_context_hits": [
+                {
+                  "context": "(2)    以实物销售为主的公司产品收入影响因素分析 生产量                                        销售量 项目 本期数           上年同期              同比           本期数          上年同期            同比 芯片封测 316.85         291.31        8.77%         326.55        288.81        13.07% （亿颗） WL-CSP 17.97         14.01        28.26%          17.43         13.84        25.94% (亿颗） Bumping 68.8         43.02  ",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "order_term_hits": "订单增加"
+                }
+              ],
+              "order_body_term_hits": [
+                "订单增加"
+              ]
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2014-04-17",
+              "title": "2013年年度报告摘要",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-17/63856230.PDF"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-10-30",
+              "title": "关于为控股子公司江阴长电先进封装有限公司增加1.8亿元信用担保的公告",
+              "matched_keywords": [
+                "封装"
+              ],
+              "url": "https://static.cninfo.com.cn/finalpage/2013-10-30/63213169.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE",
+              "text_extraction_backend": "ghostscript_txtwrite"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-10-30",
+              "title": "2013年第三季度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2013-10-30/63213209.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE",
+              "text_extraction_backend": "ghostscript_txtwrite"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-08-23",
+              "title": "2013年半年度报告摘要",
+              "url": "https://static.cninfo.com.cn/finalpage/2013-08-23/62977591.PDF"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-08-23",
+              "title": "2013年半年度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2013-08-23/62977590.PDF"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-04-27",
+              "title": "2013年第一季度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2013-04-27/62439904.PDF"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-04-20",
+              "title": "2012年年度报告摘要",
+              "url": "https://static.cninfo.com.cn/finalpage/2013-04-20/62395139.PDF"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-04-20",
+              "title": "2012年年度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2013-04-20/62395138.PDF"
+            },
+            {
+              "source": "sina_vCI_CorpInfo",
+              "evidence_grade": "C_PROFILE_STATIC_CONTEXT",
+              "published_date": "2003-06-03",
+              "title": "主营业务摘要匹配['集成电路', '芯片', '封装', '测试', '半导体', '晶圆']: 集成电路的系统集成、设计仿真、技术开发、产品认证、晶圆中测、晶圆级中道封装测试、系统级封装测试、芯片成品测试并可向世界各地的半导体客户提供直运服务。",
+              "url": "https://vip.stock.finance.sina.com.cn/corp/go.php/vCI_CorpInfo/stockid/600584.phtml",
+              "caveat": "Sina CorpInfo main business summary reflects current/registered main business profile without historical edit timestamps; use only as secondary context alongside dated Cninfo filings."
+            }
+          ]
+        },
+        "pit_financials": {
+          "status": "PARTIAL",
+          "code": "sh.600584",
+          "asof_date": "2014-06-26",
+          "available_dimensions": [],
+          "missing_dimensions": [
+            "profitability",
+            "growth",
+            "operation",
+            "balance_sheet",
+            "cash_flow"
+          ],
+          "five_dimensions_complete": false,
+          "tables_meta": {
+            "main_indicators": {
+              "status": "PIT_UNVERIFIED",
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
+              "future_notice_blocked": 0,
+              "future_report_blocked": 0,
+              "missing_notice_blocked": 0,
+              "missing_report_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 369,
+              "restatement_risk_note": "NOTICE_DATE (2014-04-26) <= asof (2014-06-26), but Eastmoney UPDATE_DATE is 2015-04-30 (+369d). The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+            },
+            "income": {
+              "status": "PIT_UNVERIFIED",
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
+              "future_notice_blocked": 0,
+              "future_report_blocked": 0,
+              "missing_notice_blocked": 0,
+              "missing_report_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 369,
+              "restatement_risk_note": "NOTICE_DATE (2014-04-26) <= asof (2014-06-26), but Eastmoney UPDATE_DATE is 2015-04-30 (+369d). The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+            },
+            "balance": {
+              "status": "PIT_UNVERIFIED",
+              "report_date": "2013-12-31",
+              "notice_date": "2014-04-17",
+              "update_date": "2015-03-25",
+              "datatype": "年报",
+              "rows_scanned": 12,
+              "future_notice_blocked": 0,
+              "future_report_blocked": 0,
+              "missing_notice_blocked": 0,
+              "missing_report_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 342,
+              "restatement_risk_note": "NOTICE_DATE (2014-04-17) <= asof (2014-06-26), but Eastmoney UPDATE_DATE is 2015-03-25 (+342d). The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+            },
+            "cash_flow": {
+              "status": "PIT_UNVERIFIED",
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
+              "future_notice_blocked": 0,
+              "future_report_blocked": 0,
+              "missing_notice_blocked": 0,
+              "missing_report_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 369,
+              "restatement_risk_note": "NOTICE_DATE (2014-04-26) <= asof (2014-06-26), but Eastmoney UPDATE_DATE is 2015-04-30 (+369d). The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+            }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 0,
+            "total_future_report_blocked": 0,
+            "total_missing_notice_blocked": 0,
+            "total_missing_report_blocked": 0,
+            "total_post_asof_update_blocked": 14,
+            "restatement_warnings_count": 4
+          },
+          "report_period_alignment": {
+            "status": "NO_COMMON_REPORT_PERIOD",
+            "common_report_date": null,
+            "tables_aligned": []
+          },
+          "restatement_warnings": [
+            "main_indicators",
+            "income",
+            "balance",
+            "cash_flow"
+          ],
+          "baostock_pit_supplement": {
+            "status": "PARTIAL",
+            "source": "BaoStock_PIT_financial_ratio_APIs",
+            "asof_date": "2014-06-26",
+            "point_in_time_rule": "pubDate <= asof_date AND statDate <= asof_date; latest statDate then pubDate",
+            "strict_pit_eligible": false,
+            "version_fidelity": "UNVERIFIED",
+            "version_fidelity_reason": "pubDate/statDate constrain dates but do not prove historical numeric values are immutable or preserve original filing versions; no independently verified version archive is attached.",
+            "tables": {
+              "profit": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "roeAvg": "0.000560",
+                  "npMargin": "0.008812",
+                  "gpMargin": "0.192897",
+                  "netProfit": "11539561.230000",
+                  "epsTTM": "0.013302",
+                  "MBRevenue": "",
+                  "totalShare": "853133610.00",
+                  "liqaShare": "853133610.00"
+                },
+                "errors": []
+              },
+              "growth": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "YOYEquity": "0.004287",
+                  "YOYAsset": "0.128940",
+                  "YOYNI": "0.392740",
+                  "YOYEPSBasic": "0.230769",
+                  "YOYPNI": "0.198585"
+                },
+                "errors": []
+              },
+              "operation": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "NRTurnRatio": "2.216618",
+                  "NRTurnDays": "40.602397",
+                  "INVTurnRatio": "1.591127",
+                  "INVTurnDays": "56.563694",
+                  "CATurnRatio": "0.470684",
+                  "AssetTurnRatio": "0.167221"
+                },
+                "errors": []
+              },
+              "balance": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "currentRatio": "0.784030",
+                  "quickRatio": "0.606269",
+                  "cashRatio": "0.307340",
+                  "YOYLiability": "0.192621",
+                  "liabilityToAsset": "0.672014",
+                  "assetToEquity": "3.048912"
+                },
+                "errors": []
+              },
+              "cash_flow": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "CAToAsset": "0.382199",
+                  "NCAToAsset": "0.617801",
+                  "tangibleAssetToAsset": "0.246865",
+                  "ebitToInterest": "1.340538",
+                  "CFOToOR": "0.032381",
+                  "CFOToNP": "3.674475",
+                  "CFOToGr": "0.032381"
+                },
+                "errors": []
+              }
+            },
+            "limitations": [
+              "BaoStock endpoints provide ratio/selected profit fields, not complete raw income, balance-sheet or cash-flow statements.",
+              "Returned values are not eligible for strict PIT strategy metrics until original-version preservation is independently demonstrated.",
+              "Missing absolute statement values remain unavailable; this supplement never upgrades full financial completeness."
+            ],
+            "table_count": 5,
+            "all_five_ratio_tables_available": true,
+            "mapped_metrics": {
+              "roe_weighted_pct": 0.056,
+              "gross_margin_pct": 19.2897,
+              "parent_net_profit_yoy_pct": 19.8585,
+              "inventory_turnover": 1.591127,
+              "ar_turnover": 2.216618,
+              "total_asset_turnover": 0.167221,
+              "debt_to_asset_pct": 67.2014,
+              "current_ratio": 0.78403,
+              "quick_ratio": 0.606269,
+              "cash_ratio": 0.30734,
+              "ocf_to_revenue": 0.032381
+            }
+          },
+          "metrics": {
+            "profitability": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "operate_income": null,
+              "parent_net_profit": null,
+              "deduct_parent_net_profit": null,
+              "roe_weighted_pct": null,
+              "gross_margin_pct": null,
+              "basic_eps": null
+            },
+            "growth": {
+              "revenue_yoy_pct": null,
+              "parent_net_profit_yoy_pct": null,
+              "deduct_net_profit_yoy_pct": null,
+              "single_quarter_rev_yoy_pct": null,
+              "single_quarter_deduct_profit_yoy_pct": null,
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26"
+            },
+            "operation": {
+              "inventory_turnover": null,
+              "ar_turnover": null,
+              "total_asset_turnover": null,
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26"
+            },
+            "balance_sheet": {
+              "report_date": "2013-12-31",
+              "notice_date": "2014-04-17",
+              "total_assets": null,
+              "total_liabilities": null,
+              "total_parent_equity": null,
+              "monetary_funds": null,
+              "inventory": null,
+              "cip": null,
+              "debt_to_asset_pct": null,
+              "current_ratio": null
+            },
+            "cash_flow": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "net_cash_operate": null,
+              "capex_construct_long_asset": null,
+              "ocf_to_revenue": null,
+              "fcff_back": null,
+              "end_cce": null
+            }
+          },
+          "source": "eastmoney_datacenter_5dim_pit",
+          "cninfo_original_filing_cross_verification": {
+            "status": "NOT_VERIFIED",
+            "method": "Compare selected BaoStock ratios with ratios independently recalculated from the original CNINFO filing PDF.",
+            "asof_date": "2014-06-26",
+            "checks": [],
+            "verified_dimensions": [],
+            "required_dimensions": [
+              "profitability",
+              "growth",
+              "operation",
+              "balance_sheet",
+              "cash_flow"
+            ],
+            "all_five_dimensions_verified": false,
+            "reason": "no extracted original CNINFO periodic filing matches BaoStock report_date and notice_date"
+          }
+        },
+        "institutional_flow": {
+          "status": "AVAILABLE",
+          "core_pit_evidence_status": "AVAILABLE",
+          "core_pit_evidence_basis": [
+            "PIT_TOP10_FREEHOLDERS",
+            "PIT_SHAREHOLDER_CONCENTRATION"
+          ],
+          "lhb_query_completeness": "COMPLETE",
+          "coverage_status": "PARTIAL_OPTIONAL_FEEDS_UNAVAILABLE",
+          "coverage_note": "AVAILABLE means verified issuer-level PIT holdings/concentration evidence exists; it does not imply complete all-fund, Northbound, or Level-2 flow coverage.",
+          "code": "sh.600584",
+          "asof_date": "2014-06-26",
+          "top10_freeholders_pit": {
+            "status": "AVAILABLE",
+            "report_date": "2014-03-31",
+            "notice_date": "2014-04-26",
+            "rows_scanned": 40,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
+            "top10_total_count": 10,
+            "institutional_count": 9,
+            "institutional_hold_ratio_pct": 13.4278,
+            "prev_report_date": "2013-12-31",
+            "prev_institutional_count": 9,
+            "prev_institutional_hold_ratio_pct": 11.0148,
+            "institutional_hold_ratio_change_pct_points": 2.413,
+            "newly_appeared_top10_institutional_holders": [
+              "中国农业银行-富国天瑞强势地区精选混合型开放式证券投资基金",
+              "中国农业银行-景顺长城资源垄断股票型证券投资基金",
+              "中国建设银行-华夏红利混合型开放式证券投资基金",
+              "中国建设银行股份有限公司-兴全社会责任股票型证券投资基金",
+              "中国银行-嘉实主题精选混合型证券投资基金",
+              "中国银行-大成财富管理2020生命周期证券投资基金",
+              "交通银行-汉兴证券投资基金"
+            ],
+            "no_longer_top10_institutional_holders": [
+              "中国人寿保险(集团)公司-传统-普通保险产品",
+              "中国工商银行-同益证券投资基金",
+              "中国工商银行股份有限公司-广发行业领先股票型证券投资基金",
+              "中国建设银行-银华核心价值优选股票型证券投资基金",
+              "天弘基金-工商银行-天弘成长2号资产管理计划",
+              "泰康人寿保险股份有限公司-传统-普通保险产品-019L-CT001沪",
+              "泰康人寿保险股份有限公司-投连-优选成长"
+            ],
+            "increased_institutional_holders": [
+              {
+                "name": "中国银行-银华优质增长股票型证券投资基金",
+                "hold_ratio_change_pct_points": 0.6125
+              },
+              {
+                "name": "泰康人寿保险股份有限公司-分红-个人分红-019L-FH002沪",
+                "hold_ratio_change_pct_points": 0.1264
+              }
+            ],
+            "decreased_institutional_holders": [],
+            "institutional_holders": [
+              {
+                "rank": 2,
+                "name": "交通银行-汉兴证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 2.4615,
+                "hold_num": 21000000.0,
+                "change": null
+              },
+              {
+                "rank": 3,
+                "name": "泰康人寿保险股份有限公司-分红-个人分红-019L-FH002沪",
+                "type": "保险产品",
+                "hold_ratio_pct": 2.3069,
+                "hold_num": 19681032.0,
+                "change": null
+              },
+              {
+                "rank": 4,
+                "name": "中国银行-银华优质增长股票型证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 2.0191,
+                "hold_num": 17225240.0,
+                "change": null
+              },
+              {
+                "rank": 5,
+                "name": "中国建设银行-华夏红利混合型开放式证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 1.4077,
+                "hold_num": 12009245.0,
+                "change": null
+              },
+              {
+                "rank": 6,
+                "name": "中国农业银行-景顺长城资源垄断股票型证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 1.3493,
+                "hold_num": 11511285.0,
+                "change": null
+              },
+              {
+                "rank": 7,
+                "name": "中国银行-嘉实主题精选混合型证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 1.2602,
+                "hold_num": 10751242.0,
+                "change": null
+              },
+              {
+                "rank": 8,
+                "name": "中国建设银行股份有限公司-兴全社会责任股票型证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 1.0878,
+                "hold_num": 9280000.0,
+                "change": null
+              },
+              {
+                "rank": 9,
+                "name": "中国农业银行-富国天瑞强势地区精选混合型开放式证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 0.7852,
+                "hold_num": 6698714.0,
+                "change": null
+              },
+              {
+                "rank": 10,
+                "name": "中国银行-大成财富管理2020生命周期证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 0.7501,
+                "hold_num": 6399465.0,
+                "change": null
+              }
+            ]
+          },
+          "shareholder_concentration_pit": {
+            "status": "AVAILABLE",
+            "report_date": "2014-04-10",
+            "notice_date": "2014-04-17",
+            "rows_scanned": 12,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
+            "holder_total_num": 113802,
+            "holder_qoq_chg_pct": -0.1465,
+            "hold_focus": "非常分散",
+            "avg_free_shares": 7496.0
+          },
+          "dragon_tiger_list_pit": {
+            "status": "AVAILABLE",
+            "rows_scanned": 31,
+            "future_trade_date_blocked": 20,
+            "same_day_trade_date_blocked": 0,
+            "missing_date_blocked": 0,
+            "raw_provider_record_count_le_asof": 11,
+            "distinct_lhb_trade_dates_le_asof": 10,
+            "lookback_window_type": "CALENDAR_DAYS_DIAGNOSTIC_ONLY",
+            "lookback_days": 180,
+            "raw_provider_record_count_last_180_calendar_days": 1,
+            "distinct_lhb_trade_dates_last_180_calendar_days": 1,
+            "reason_category_raw_record_counts_last_180_calendar_days": {
+              "PRICE_DECREASE_DEVIATION": 1
+            },
+            "reason_classification_semantics": "PROVIDER_TEXT_KEYWORD_CLASSIFICATION_NOT_EXCHANGE_CANONICAL_REASON_CODE",
+            "independent_listing_event_count": null,
+            "positive_net_buy_days_last_180_calendar_days": null,
+            "daily_net_buy_amount_last_180_calendar_days": null,
+            "daily_net_flow_aggregation_status": "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION",
+            "latest_trade_date": "2014-01-10",
+            "latest_records": [
+              {
+                "trade_date": "2014-01-10",
+                "explain": "1家机构卖出，成功率38.66%",
+                "explanation": "有价格涨跌幅限制的日收盘价格跌幅偏离值达到7%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "1家机构卖出，成功率38.66% 有价格涨跌幅限制的日收盘价格跌幅偏离值达到7%的前三只证券",
+                  "categories": [
+                    "PRICE_DECREASE_DEVIATION"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 22268361.38,
+                "billboard_sell_amt": 48909348.88,
+                "billboard_net_amt": -26640987.5,
+                "deal_net_ratio_pct": -15.565352191017
+              },
+              {
+                "trade_date": "2010-06-02",
+                "explain": "浙江资金买入，成功率44.34%",
+                "explanation": "有价格涨跌幅限制的日收盘价格涨幅偏离值达到7%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "浙江资金买入，成功率44.34% 有价格涨跌幅限制的日收盘价格涨幅偏离值达到7%的前三只证券",
+                  "categories": [
+                    "PRICE_INCREASE_DEVIATION"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 110381088.11,
+                "billboard_sell_amt": 75416165.43,
+                "billboard_net_amt": 34964922.68,
+                "deal_net_ratio_pct": 3.68528693814
+              },
+              {
+                "trade_date": "2010-03-22",
+                "explain": "普通席位买入，成功率46.89%",
+                "explanation": "有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "普通席位买入，成功率46.89% 有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                  "categories": [
+                    "TURNOVER_RATE_ABNORMAL"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 95610792.95,
+                "billboard_sell_amt": 216862393.31,
+                "billboard_net_amt": -121251600.36,
+                "deal_net_ratio_pct": -5.622796112592
+              },
+              {
+                "trade_date": "2010-03-19",
+                "explain": "买一主买，成功率44.32%",
+                "explanation": "有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "买一主买，成功率44.32% 有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                  "categories": [
+                    "TURNOVER_RATE_ABNORMAL"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 149226253.95,
+                "billboard_sell_amt": 318338251.27,
+                "billboard_net_amt": -169111997.32,
+                "deal_net_ratio_pct": -6.404220703858
+              },
+              {
+                "trade_date": "2010-03-18",
+                "explain": "实力游资买入，成功率44.38%",
+                "explanation": "有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "实力游资买入，成功率44.38% 有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                  "categories": [
+                    "TURNOVER_RATE_ABNORMAL"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 583693956.84,
+                "billboard_sell_amt": 466427051.6,
+                "billboard_net_amt": 117266905.24,
+                "deal_net_ratio_pct": 3.281775474234
+              }
+            ],
+            "zero_forward_columns_verified": true,
+            "same_day_quarantined_without_disclosure_timestamp": true,
+            "no_lhb_record_is_not_negative_capital_evidence": true,
+            "trading_session_windows": {
+              "status": "AVAILABLE",
+              "calendar_source": "BaoStock query_trade_dates",
+              "calendar_session_count": 484,
+              "same_day_excluded": true,
+              "raw_record_count_last_20_trading_sessions": 0,
+              "window_start_20_trading_sessions": "2014-05-28",
+              "window_status_20_trading_sessions": "AVAILABLE",
+              "raw_record_count_last_60_trading_sessions": 0,
+              "window_start_60_trading_sessions": "2014-03-28",
+              "window_status_60_trading_sessions": "AVAILABLE",
+              "raw_record_count_last_120_trading_sessions": 0,
+              "window_start_120_trading_sessions": "2013-12-26",
+              "window_status_120_trading_sessions": "AVAILABLE",
+              "raw_record_count_last_180_trading_sessions": 0,
+              "window_start_180_trading_sessions": "2013-09-26",
+              "window_status_180_trading_sessions": "AVAILABLE"
+            },
+            "trading_calendar_audit": {
+              "source": "BaoStock query_trade_dates",
+              "status": "AVAILABLE",
+              "start_date": "2012-06-26",
+              "end_date": "2014-06-25",
+              "calendar_days_expected": 730,
+              "calendar_days_received": 730,
+              "trading_session_count": 484,
+              "coverage_complete": true,
+              "last_session_before_asof": "2014-06-25",
+              "error": null
+            },
+            "data_availability": "COMPLETE_QUERY_WITH_RECORDS",
+            "pages_fetched": 1,
+            "pagination_complete_for_180_calendar_day_window": true,
+            "pagination_complete_for_730_calendar_day_window": true,
+            "pagination_complete_for_180_trading_session_window": true,
+            "pagination_lookback_calendar_days": 730,
+            "pagination_error": null,
+            "page_cap_reached": false
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 0,
+            "total_future_lhb_blocked": 20,
+            "total_same_day_lhb_blocked": 0,
+            "lhb_180_calendar_day_pagination_complete": true,
+            "zero_forward_columns_verified": true
+          },
+          "unavailable_subsources": {
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
+            "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
+            "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
+          }
+        },
+        "institutional_research": {
+          "status": "NOT_AVAILABLE",
+          "raw_rows_scanned": 0,
+          "pit_rows_accepted": 0,
+          "future_notice_blocked": 0,
+          "missing_notice_blocked": 0,
+          "missing_activity_date": 0,
+          "future_activity_date_blocked": 0,
+          "distinct_institution_count": 0,
+          "distinct_activity_date_count": 0,
+          "distinct_publish_date_count": 0,
+          "provisional_activity_group_count": 0,
+          "activity_grouping_confidence": "PROVISIONAL_PROVIDER_ROW_GRAIN_NOT_YET_VERIFIED",
+          "institutions": [],
+          "activity_dates": [],
+          "latest_publish_date": null,
+          "pit_rule": "NOTICE_DATE <= asof_date; unpublished activity is never backfilled to activity_date",
+          "trading_session_windows": {
+            "status": "NOT_AVAILABLE",
+            "reason": "PROVIDER_PAGINATION_INCOMPLETE"
+          },
+          "trading_calendar_audit": {
+            "source": "BaoStock query_trade_dates",
+            "status": "AVAILABLE",
+            "start_date": "2012-06-26",
+            "end_date": "2014-06-25",
+            "calendar_days_expected": 730,
+            "calendar_days_received": 730,
+            "trading_session_count": 484,
+            "coverage_complete": true,
+            "error": null
+          },
+          "provider": "Eastmoney Data Center RPT_ORG_SURVEY",
+          "provider_role": "STRUCTURED_DISCOVERY_FEED_OFFICIAL_ANNOUNCEMENT_CROSSCHECK_REQUIRED",
+          "code": "sh.600584",
+          "asof_date": "2014-06-26",
+          "lookback_calendar_days": 730,
+          "cutoff_publish_date": "2012-06-26",
+          "pages_fetched": 0,
+          "reported_pages": null,
+          "pagination_complete": false,
+          "page_cap_reached": false,
+          "fetch_error": "unexpected_provider_response_schema",
+          "source_url": "https://www.cninfo.com.cn/",
+          "official_source_note": "Use the linked CNINFO issuer disclosure as primary evidence when available; provider records are not treated as official until cross-checked.",
+          "records_sample": []
+        },
+        "technical_features": {
+          "status": "COMPUTED_REAL_OHLCV",
+          "code": "sh.600584",
+          "asof_date": "2014-06-26",
+          "latest_trade_date": "2014-06-26",
+          "tradable_bars_le_asof": 2595,
+          "raw_close": 8.57,
+          "adj_close": 30.9389,
+          "back_adjust_factor": 3.610139,
+          "turn_pct": 2.48559,
+          "pct_chg": 1.5403,
+          "base_120d_width_pct": 75.48,
+          "base_250d_width_pct": 89.06,
+          "base_6_to_24m_width_pct": 176.8,
+          "pos_in_250d_pct": 69.28,
+          "vcp": {
+            "status": "AVAILABLE",
+            "vcp_stages": 3,
+            "contraction_ranges_pct": [
+              25.15,
+              21.29,
+              11.3
+            ],
+            "vcp_contracting": true,
+            "last_contraction_pct": 11.3
+          },
+          "false_breakdown_reclaim": false,
+          "pre_breakout_unusual_activity": false,
+          "volume_ratio_5_20": 1.123,
+          "amount_ratio_5_20": 1.123,
+          "day_volume_ratio_vs_20d": 1.009,
+          "ma20": 30.3883,
+          "ma60": 29.3264,
+          "ma120": 28.7993,
+          "ma250": 25.6687,
+          "ma_bullish_aligned": true,
+          "stock_ret20_pct": 3.25,
+          "stock_ret60_pct": 10.58,
+          "market_breadth": {
+            "status": "PARTIAL",
+            "coverage_status": "UNVERIFIED",
+            "coverage_reason": "historical_universe_and_trading_calendar_coverage_not_yet_verified",
+            "trade_date": "2014-06-26",
+            "active_stocks": 2303,
+            "b20_pct": 62.83,
+            "b60_pct": 54.8,
+            "limit_up_count": 2,
+            "limit_down_count": 0,
+            "provisional_market_regime": "NEUTRAL",
+            "market_regime": "UNVERIFIED"
+          },
+          "industry_strength_pit": {
+            "status": "AVAILABLE",
+            "peers_sampled": 39,
+            "peers_with_data": 39,
+            "industry_median_ret20_pct": 2.88,
+            "industry_median_ret60_pct": 0.89,
+            "stock_excess_vs_industry_20d_pct": 0.37,
+            "stock_excess_vs_industry_60d_pct": 9.69
+          },
+          "technical_path_evidence": {
+            "status": "AVAILABLE",
+            "asof_date": "2014-06-26",
+            "sessions_available": 2595,
+            "consolidation_windows": {
+              "60d": {
+                "available": true,
+                "sessions": 60,
+                "range_width_pct": 29.859,
+                "close_position_pct": 69.34
+              },
+              "120d": {
+                "available": true,
+                "sessions": 120,
+                "range_width_pct": 75.482,
+                "close_position_pct": 66.357
+              },
+              "250d": {
+                "available": true,
+                "sessions": 250,
+                "range_width_pct": 89.057,
+                "close_position_pct": 69.28
+              },
+              "500d": {
+                "available": true,
+                "sessions": 500,
+                "range_width_pct": 176.796,
+                "close_position_pct": 77.344
+              }
+            },
+            "consolidation_duration_sensitivity": {
+              "10pct": {
+                "sessions": 4,
+                "start_date": "2014-06-23",
+                "end_date": "2014-06-26",
+                "range_width_pct": 8.722,
+                "cap_sessions": 500,
+                "metrics_status": "INSUFFICIENT_CONSOLIDATION_HISTORY"
+              },
+              "15pct": {
+                "sessions": 20,
+                "start_date": "2014-05-29",
+                "end_date": "2014-06-26",
+                "range_width_pct": 12.739,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 1.1336,
+                "turnover_late_vs_early_ratio": 1.1255,
+                "late_low_vs_early_low_pct": -2.605,
+                "late_vs_early_return_volatility_ratio": 0.9386,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              "20pct": {
+                "sessions": 25,
+                "start_date": "2014-05-22",
+                "end_date": "2014-06-26",
+                "range_width_pct": 16.601,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 1.1066,
+                "turnover_late_vs_early_ratio": 1.0735,
+                "late_low_vs_early_low_pct": 3.426,
+                "late_vs_early_return_volatility_ratio": 0.7726,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              "30pct": {
+                "sessions": 75,
+                "start_date": "2014-03-10",
+                "end_date": "2014-06-26",
+                "range_width_pct": 29.859,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 0.9682,
+                "turnover_late_vs_early_ratio": 0.9839,
+                "late_low_vs_early_low_pct": 0.141,
+                "late_vs_early_return_volatility_ratio": 0.9126,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              }
+            },
+            "prior_consolidation_duration_sensitivity": {
+              "10pct": {
+                "sessions": 3,
+                "start_date": "2014-06-23",
+                "end_date": "2014-06-25",
+                "range_width_pct": 8.722,
+                "cap_sessions": 500,
+                "metrics_status": "INSUFFICIENT_CONSOLIDATION_HISTORY"
+              },
+              "15pct": {
+                "sessions": 19,
+                "start_date": "2014-05-29",
+                "end_date": "2014-06-25",
+                "range_width_pct": 12.739,
+                "cap_sessions": 500,
+                "metrics_status": "INSUFFICIENT_CONSOLIDATION_HISTORY"
+              },
+              "20pct": {
+                "sessions": 24,
+                "start_date": "2014-05-22",
+                "end_date": "2014-06-25",
+                "range_width_pct": 16.601,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 1.1013,
+                "turnover_late_vs_early_ratio": 1.0692,
+                "late_low_vs_early_low_pct": 3.426,
+                "late_vs_early_return_volatility_ratio": 0.7923,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              "30pct": {
+                "sessions": 74,
+                "start_date": "2014-03-10",
+                "end_date": "2014-06-25",
+                "range_width_pct": 29.859,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 0.9601,
+                "turnover_late_vs_early_ratio": 0.9772,
+                "late_low_vs_early_low_pct": 0.141,
+                "late_vs_early_return_volatility_ratio": 0.9222,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              }
+            },
+            "volatility": {
+              "recent_20d_return_std_pct": 2.0768,
+              "prior_60d_return_std_pct": 2.8924,
+              "recent_to_prior_volatility_ratio": 0.718
+            },
+            "downside_exhaustion": {
+              "drawdown_from_60d_high_pct": -7.05,
+              "drawdown_from_120d_high_pct": -14.471,
+              "recent_20d_low_vs_prior_60d_low_pct": 10.563
+            },
+            "trend_recovery": {
+              "close_vs_ma20_pct": 1.812,
+              "close_vs_ma60_pct": 5.499,
+              "ma20_vs_prior_ma20_pct": 9.212
+            },
+            "breakout": {
+              "close_vs_prior_60d_high_pct": -7.05
+            },
+            "returns": {
+              "return_20d_pct": 3.253,
+              "return_60d_pct": 10.581,
+              "return_120d_pct": 34.326,
+              "return_250d_pct": 36.465
+            },
+            "interpretation": "Continuous path evidence only; no single path is required, no total score or trade signal is produced. Windows are trading sessions. Missing history remains unavailable, not zero."
+          },
+          "ohlcv_amount_proxy_note": {
+            "avg_amount_20d": 172515596.9,
+            "is_institutional_flow": false
+          }
+        },
+        "main_wave_radar": {
+          "tier": "OBSERVATION_POOL",
+          "signal_reason": "PIT受益证据达到A/B级且存在真实量价前兆",
+          "pit_only_verified": false,
+          "confirmation_gates": {
+            "policy_pit_available": true,
+            "industry_pit_available": true,
+            "policy_industry_chain_consistent": true,
+            "beneficiary_authoritative": true,
+            "financial_five_dimensions_available": false,
+            "institutional_pit_evidence_available": true,
+            "technical_real_ohlcv": true,
+            "ma_bullish_aligned": true,
+            "volume_or_vcp_trigger": true,
+            "no_risk_flags": true
+          },
+          "institutional_research_evidence": {
+            "status": "NOT_AVAILABLE",
+            "pagination_complete": false,
+            "trading_calendar_complete": true,
+            "used_as_confirmation_gate": false,
+            "windows": {},
+            "diagnostic_reason": "PROVIDER_PAGINATION_INCOMPLETE"
+          },
+          "dragon_tiger_session_evidence": {
+            "status": "AVAILABLE",
+            "used_as_confirmation_gate": false,
+            "count_semantics": "RAW_PROVIDER_RECORDS_NOT_VERIFIED_UNIQUE_EVENTS",
+            "windows": {
+              "20": {
+                "raw_record_count": 0,
+                "window_start": "2014-05-28",
+                "status": "AVAILABLE"
+              },
+              "60": {
+                "raw_record_count": 0,
+                "window_start": "2014-03-28",
+                "status": "AVAILABLE"
+              },
+              "120": {
+                "raw_record_count": 0,
+                "window_start": "2013-12-26",
+                "status": "AVAILABLE"
+              },
+              "180": {
+                "raw_record_count": 0,
+                "window_start": "2013-09-26",
+                "status": "AVAILABLE"
+              }
+            }
+          },
+          "reasons": [
+            "真实受益证据=DISCLOSED_ORDER (B_AUTHORITATIVE)",
+            "均线多头排列 (Close > MA20 > MA60 > MA120)",
+            "VCP波动收缩 ([25.15, 21.29, 11.3])",
+            "十大流通股东含9家机构",
+            "十大流通股东内机构合计持股比例较上一期增加2.41个百分点（非日频资金流）",
+            "最近20个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）",
+            "最近60个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）",
+            "最近120个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）",
+            "最近180个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）"
+          ],
+          "unmet_criteria": [
+            "五维点时财务未全部可用"
+          ],
+          "risk_flags": [],
+          "industry_snapshot_date": "2014-05-30",
+          "industry_chain_status": "AVAILABLE",
+          "industry_chain_alignment": "DIRECT_CSRC_INDUSTRY_MATCH",
+          "financial_notice_date": "2014-04-26"
+        },
+        "six_stage_state_machine": {
+          "stage": "WATCH",
+          "technical_stage_before_evidence_gate": "WATCH",
+          "long_base_stage_before_continuation": null,
+          "stage_path": "EVIDENCE_RADAR",
+          "radar_tier": "OBSERVATION_POOL",
+          "radar_confirmation_gates": {
+            "policy_pit_available": true,
+            "industry_pit_available": true,
+            "policy_industry_chain_consistent": true,
+            "beneficiary_authoritative": true,
+            "financial_five_dimensions_available": false,
+            "institutional_pit_evidence_available": true,
+            "technical_real_ohlcv": true,
+            "ma_bullish_aligned": true,
+            "volume_or_vcp_trigger": true,
+            "no_risk_flags": true
+          },
+          "radar_confirmation_valid": false,
+          "evidence_gated": false,
+          "status": "CLASSIFIED",
+          "eligible": true,
+          "asof_date": "2014-06-26",
+          "tradable_bars": 2595,
+          "base_widths_pct": {
+            "base_120d_width_pct": 75.48,
+            "base_250d_width_pct": 89.06,
+            "base_6_to_24m_width_pct": 176.8
+          },
+          "base_width_limits_pct": {
+            "base_120d_width_pct": 35.0,
+            "base_250d_width_pct": 60.0,
+            "base_6_to_24m_width_pct": 80.0
+          },
+          "base_width_gates": {
+            "base_120d_width_pct": false,
+            "base_250d_width_pct": false,
+            "base_6_to_24m_width_pct": false
+          },
+          "long_base_evidence": {
+            "status": "AVAILABLE",
+            "qualified_width_windows": [],
+            "width_window_gates": {
+              "base_120d_width_pct": false,
+              "base_250d_width_pct": false,
+              "base_6_to_24m_width_pct": false
+            },
+            "consolidation_duration_candidates": [
+              {
+                "source": "current",
+                "band": "30pct",
+                "sessions": 75,
+                "range_width_pct": 29.859,
+                "quality_profile": "DESCRIPTIVE_NON_GATING",
+                "low_structure": "STABLE_LOW",
+                "late_low_vs_early_low_pct": 0.141,
+                "volatility_state": "CONTRACTING",
+                "late_vs_early_return_volatility_ratio": 0.9126,
+                "amount_state": "QUIETER",
+                "amount_late_vs_early_ratio": 0.9682,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_state": "QUIETER",
+                "turnover_late_vs_early_ratio": 0.9839,
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              {
+                "source": "prior",
+                "band": "30pct",
+                "sessions": 74,
+                "range_width_pct": 29.859,
+                "quality_profile": "DESCRIPTIVE_NON_GATING",
+                "low_structure": "STABLE_LOW",
+                "late_low_vs_early_low_pct": 0.141,
+                "volatility_state": "CONTRACTING",
+                "late_vs_early_return_volatility_ratio": 0.9222,
+                "amount_state": "QUIETER",
+                "amount_late_vs_early_ratio": 0.9601,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_state": "QUIETER",
+                "turnover_late_vs_early_ratio": 0.9772,
+                "turnover_metrics_status": "AVAILABLE"
+              }
+            ],
+            "qualified_long_duration_candidates": [],
+            "medium_base_candidates_not_long_base": [
+              {
+                "source": "current",
+                "band": "30pct",
+                "sessions": 75,
+                "range_width_pct": 29.859,
+                "quality_profile": "DESCRIPTIVE_NON_GATING",
+                "low_structure": "STABLE_LOW",
+                "late_low_vs_early_low_pct": 0.141,
+                "volatility_state": "CONTRACTING",
+                "late_vs_early_return_volatility_ratio": 0.9126,
+                "amount_state": "QUIETER",
+                "amount_late_vs_early_ratio": 0.9682,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_state": "QUIETER",
+                "turnover_late_vs_early_ratio": 0.9839,
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              {
+                "source": "prior",
+                "band": "30pct",
+                "sessions": 74,
+                "range_width_pct": 29.859,
+                "quality_profile": "DESCRIPTIVE_NON_GATING",
+                "low_structure": "STABLE_LOW",
+                "late_low_vs_early_low_pct": 0.141,
+                "volatility_state": "CONTRACTING",
+                "late_vs_early_return_volatility_ratio": 0.9222,
+                "amount_state": "QUIETER",
+                "amount_late_vs_early_ratio": 0.9601,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_state": "QUIETER",
+                "turnover_late_vs_early_ratio": 0.9772,
+                "turnover_metrics_status": "AVAILABLE"
+              }
+            ],
+            "rule": "250+ real sessions plus at least one independent width window or a measured consolidation lasting >=120 trading sessions; 60-119 session consolidations remain medium-base evidence, not long-base qualification"
+          },
+          "base_valid": false,
+          "signals": {
+            "vcp_contracting": true,
+            "false_breakdown_reclaim": false,
+            "day_volume_ratio_vs_20d": 1.009,
+            "ma_bullish_aligned": true,
+            "position_held": false,
+            "previous_stage": null
+          },
+          "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified.",
+          "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
+          "continuation_path": {
+            "status": "NOT_QUALIFIED",
+            "eligible": false,
+            "asof_date": "2014-06-26",
+            "signals": {
+              "ma_bullish_aligned": true,
+              "pos_in_250d_pct": 69.28,
+              "stock_ret20_pct": 3.25,
+              "stock_ret60_pct": 10.58,
+              "amount_ratio_5_20": 1.123,
+              "consolidation_evidence": [
+                "VCP_CONTRACTION"
+              ]
+            },
+            "reason": "Trend, 250-session position, controlled pullback, or consolidation evidence gate failed.",
+            "threshold_profile": "PROVISIONAL_OBSERVATION_ONLY_NOT_BACKTEST_VALIDATED",
+            "trade_signal": "NONE"
+          },
+          "trade_signal": "NONE"
+        },
+        "forward_execution_simulation": {
+          "status": "SIMULATED",
+          "code": "sh.600584",
+          "signal_date": "2014-06-26",
+          "actual_entry_date": "2014-06-27",
+          "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
+          "t_plus_1_enforced": true,
+          "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
+          "horizons": {
+            "20d": {
+              "status": "SIMULATED",
+              "actual_entry_date": "2014-06-27",
+              "actual_exit_date": "2014-07-25",
+              "entry_raw_open": 8.54,
+              "entry_adj_open": 30.8666,
+              "exit_raw_close": 9.28,
+              "exit_adj_close": 33.5412,
+              "calendar_bars_held": 21,
+              "deferred_exit_days": 0,
+              "stamp_tax_bps": 10.0,
+              "gross_return_pct": 8.67,
+              "net_return_pct": 8.31,
+              "mfe_pct": 23.28,
+              "mae_pct": -2.57,
+              "max_drawdown_pct": -10.92,
+              "exit_note": "normal"
+            },
+            "60d": {
+              "status": "SIMULATED",
+              "actual_entry_date": "2014-06-27",
+              "actual_exit_date": "2014-09-22",
+              "entry_raw_open": 8.54,
+              "entry_adj_open": 30.8666,
+              "exit_raw_close": 10.9,
+              "exit_adj_close": 39.3965,
+              "calendar_bars_held": 61,
+              "deferred_exit_days": 0,
+              "stamp_tax_bps": 10.0,
+              "gross_return_pct": 27.63,
+              "net_return_pct": 27.21,
+              "mfe_pct": 37.43,
+              "mae_pct": -2.57,
+              "max_drawdown_pct": -10.92,
+              "exit_note": "normal"
+            },
+            "120d": {
+              "status": "SIMULATED",
+              "actual_entry_date": "2014-06-27",
+              "actual_exit_date": "2015-01-14",
+              "entry_raw_open": 8.54,
+              "entry_adj_open": 30.8666,
+              "exit_raw_close": 11.88,
+              "exit_adj_close": 42.9386,
+              "calendar_bars_held": 136,
+              "deferred_exit_days": 15,
+              "stamp_tax_bps": 10.0,
+              "gross_return_pct": 39.11,
+              "net_return_pct": 38.65,
+              "mfe_pct": 44.56,
+              "mae_pct": -2.57,
+              "max_drawdown_pct": -14.12,
+              "exit_note": "normal"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
