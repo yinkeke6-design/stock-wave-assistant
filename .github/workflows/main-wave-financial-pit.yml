@@ -13,7 +13,7 @@ on:
       linkage_run_id:
         description: "Successful MAIN-WAVE-LINKAGE-001 run ID"
         required: true
-        default: "49151782676"
+        default: "49253368874"
 
 permissions:
   contents: read
@@ -47,8 +47,8 @@ jobs:
       - name: Download linkage candidate artifact
         uses: actions/download-artifact@v4
         with:
-          name: MAIN-WAVE-LINKAGE-001-${{ inputs.linkage_run_id || '49151782676' }}
-          run-id: ${{ inputs.linkage_run_id || '49151782676' }}
+          name: MAIN-WAVE-LINKAGE-001-${{ inputs.linkage_run_id || '49253368874' }}
+          run-id: ${{ inputs.linkage_run_id || '49253368874' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/linkage
       - name: Collect financial rows for assigned issuer shard
@@ -61,7 +61,8 @@ jobs:
             --output "financial-output/financial-shard-${{ matrix.shard }}.csv.gz" \
             --summary "financial-output/financial-summary-${{ matrix.shard }}.json" \
             --shard-index ${{ matrix.shard }} --shard-count 8 \
-            --start-year 2025 --end-year 2026 --delay 0.25
+            --start-year 2007 --end-year 2026 --delay 0.25 \
+            --checkpoint "financial-output/checkpoint-shard-${{ matrix.shard }}.sqlite"
       - name: Upload financial collection shard
         uses: actions/upload-artifact@v4
         with:
