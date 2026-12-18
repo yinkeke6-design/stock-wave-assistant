@@ -83,6 +83,30 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertIn("100.00", item["numeric_tokens_after_label"])
         self.assertTrue(item["has_parent_company_columns"])
 
+    def test_financial_unit_verification_rejects_parent_company_and_accepts_consolidated_cashflow(self):
+        parent_text = (
+            "母公司现金流量表 单位：万元 项目 本期金额 上期金额 "
+            "经营活动产生的现金流量净额 100.00 80.00"
+        )
+        parent = next(
+            x for x in _find_financial_metric_contexts(parent_text)
+            if x["label"] == "经营活动产生的现金流量净额"
+        )
+        self.assertEqual(parent["section_hint"], "母公司现金流量表")
+        self.assertFalse(parent["unit_hint_verified"])
+
+        consolidated_text = (
+            "合并现金流量表 单位：万元 项目 本期金额 上期金额 "
+            "经营活动产生的现金流量净额 100.00 80.00"
+        )
+        consolidated = next(
+            x for x in _find_financial_metric_contexts(consolidated_text)
+            if x["label"] == "经营活动产生的现金流量净额"
+        )
+        self.assertEqual(consolidated["section_hint"], "合并现金流量表")
+        self.assertTrue(consolidated["unit_hint_verified"])
+        self.assertFalse(consolidated["numeric_column_mapping_verified"])
+
     def test_financial_metric_contexts_keep_original_text_around_statement_labels(self):
         text = "主要会计数据：营业收入 12,345万元；归属于上市公司股东的净利润 1,234万元；经营活动产生的现金流量净额 456万元。"
         contexts = {x["label"]: x["context"] for x in _find_financial_metric_contexts(text)}
