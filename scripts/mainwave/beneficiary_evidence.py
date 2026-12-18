@@ -357,13 +357,13 @@ def _extract_cninfo_pdf_excerpt(
     lines = []
     for ln in raw_text.splitlines():
         line = ln.strip()
-        if not line or line.startswith("****") or re.match(r"^Page\\s+\\d+$", line):
+        if not line or line.startswith("****") or re.match(r"^Page\s+\d+$", line):
             continue
         if any(ns in line for ns in gs_noise):
             continue
         lines.append(line)
-    cleaned = re.sub(r"\\s+", " ", " ".join(lines)).strip()
-    cjk_chars = re.findall(r"[\\u4e00-\\u9fff]", cleaned)
+    cleaned = re.sub(r"\s+", " ", " ".join(lines)).strip()
+    cjk_chars = re.findall(r"[\u4e00-\u9fff]", cleaned)
     cjk_count = len(cjk_chars)
     if cjk_count < 80 or len(set(cjk_chars)) < 25:
         return {
@@ -391,7 +391,7 @@ def _extract_cninfo_pdf_excerpt(
             excerpt = cleaned[start : start + 420]
             break
 
-    period_m = re.search(r"(20\\d{2}\\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)", cleaned[:800])
+    period_m = re.search(r"(20\d{2}\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)", cleaned[:800])
     return {
         "text_extraction_status": "EXTRACTED_TEXT",
         "backend": backend,
