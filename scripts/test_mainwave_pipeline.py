@@ -277,6 +277,10 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             h1["execution_verification_status"],
             "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
         )
+        self.assertEqual(
+            h1["return_interpretation"],
+            "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+        )
 
     # 09b. A locked-down position at the end of available data is unresolved, not force-sold.
     def test_09b_dataset_end_while_limit_down_does_not_backdate_exit(self):
