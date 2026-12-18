@@ -92,7 +92,7 @@
 
 ## 新增的同行相对强度研究
 
-新增 `scripts/mainwave/changdian_policy_event_study.py`，以长电科技、通富微电、华天科技为样本，统一计算：
+新增 `scripts/mainwave/changdian_policy_event_study.py`，以长电科技、通富微电、华天科技、晶方科技为样本，统一计算：
 - 事件前 20/60 交易日收益；
 - 事件日收盘反应；
 - T+1 下一可交易日开盘入场；
