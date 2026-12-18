@@ -23,7 +23,7 @@
 - 新增 PIT 日期回归测试，要求政策发布日期、事件 ID 和案例 as-of 日期一致。
 - 新增独立重跑工作流，复用已有 BaoStock 与行业快照数据，不重新下载 5,568 只证券历史行情。
 
-**旧版 `STAGE1-REAL-CHAIN-REPORT.json` 和 `STAGE2-10CASES-REAL-CHAIN.json` 中长电科技的 2014 案例均使用了错误的 2014-09-24 截点；两份旧报告中的雷达等级、财务指标、机构持股和模拟收益均不得作为 2014-06-26 政策日证据。Stage 1 已有正确截点的独立重跑产物；Stage 2 全量十案例报告仍需重新生成后才能替换旧文件。**
+**旧版 `STAGE1-REAL-CHAIN-REPORT.json` 和 `STAGE2-10CASES-REAL-CHAIN.json` 中长电科技的 2014 案例曾使用错误的 2014-09-24 截点。Stage 1 已在 2026-12-18 用正确的 2014-06-26 截点重新生成并提交到研究分支；当前结果为 B 级受益证据、财务 PARTIAL、雷达 OBSERVATION_POOL、状态 WATCH/EVIDENCE_RADAR。Stage 2 全量十案例报告仍保留旧截点，尚未重跑，不得引用其长电科技案例。**
 
 ## 2013 年年报提供了更强的直接业务证据
 
