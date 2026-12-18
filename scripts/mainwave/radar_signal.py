@@ -32,6 +32,30 @@ def generate_main_wave_signal(
     m_grow = (financials.get("metrics") or {}).get("growth") or {}
     rev_yoy = m_grow.get("revenue_yoy_pct")
     np_yoy = m_grow.get("parent_net_profit_yoy_pct")
+    m_cash = (financials.get("metrics") or {}).get("cash_flow") or {}
+    deduct_yoy = m_grow.get("deduct_net_profit_yoy_pct")
+    deduct_profit = m_prof.get("deduct_parent_net_profit")
+    operating_cash = m_cash.get("net_cash_operate")
+    ocf_yoy = m_cash.get("ocf_yoy_pct")
+    quality_fields = {
+        "revenue_yoy_pct": rev_yoy,
+        "parent_net_profit_yoy_pct": np_yoy,
+        "deduct_parent_net_profit": deduct_profit,
+        "deduct_net_profit_yoy_pct": deduct_yoy,
+        "net_cash_operate": operating_cash,
+        "ocf_yoy_pct": ocf_yoy,
+    }
+    missing_quality_fields = [key for key, value in quality_fields.items() if value is None]
+    financial_quality_flags: List[str] = []
+    if deduct_profit is not None and deduct_profit < 0:
+        financial_quality_flags.append("扣非归母净利润为负")
+    if deduct_yoy is not None and deduct_yoy < 0:
+        financial_quality_flags.append("扣非归母净利润同比恶化")
+    if ocf_yoy is not None and ocf_yoy < 0:
+        financial_quality_flags.append("经营活动现金流同比下降")
+    financial_quality_complete = not missing_quality_fields
+    if missing_quality_fields:
+        unmet.append("核心盈利质量字段不完整：" + "、".join(missing_quality_fields))
     if not fin_ok:
         unmet.append("PIT财务数据缺失")
     else:
@@ -197,6 +221,7 @@ def generate_main_wave_signal(
         "policy_industry_chain_consistent": chain_alignment_ok,
         "beneficiary_authoritative": beneficiary_confirmation_grade,
         "financial_five_dimensions_available": financial_complete,
+        "financial_quality_disclosed": financial_quality_complete,
         "institutional_pit_evidence_available": institutional_pit_available,
         "technical_real_ohlcv": tech_ok,
         "ma_bullish_aligned": bool(technical.get("ma_bullish_aligned")),
@@ -233,6 +258,12 @@ def generate_main_wave_signal(
         "signal_reason": ("PIT受益证据达到A/B级且存在真实量价前兆" if tier in ("OBSERVATION_POOL", "PRE_LAUNCH_RADAR", "MAIN_WAVE_CONFIRMATION") else ("风险条件阻断" if tier == "RISK_WARNING" else "缺少A/B级受益证据或有效技术前兆")),
         "pit_only_verified": all(confirmation_gates.values()),
         "confirmation_gates": confirmation_gates,
+        "financial_quality_assessment": {
+            "status": "AVAILABLE" if financial_quality_complete else "PARTIAL",
+            "required_fields": list(quality_fields.keys()),
+            "missing_fields": missing_quality_fields,
+            "quality_flags": financial_quality_flags,
+        },
         "institutional_research_evidence": research_evidence,
         "dragon_tiger_session_evidence": lhb_session_evidence,
         "reasons": reasons,
