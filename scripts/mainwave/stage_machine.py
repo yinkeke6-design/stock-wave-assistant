@@ -318,6 +318,8 @@ def evaluate_stage(
         "policy_industry_chain_consistent",
         "beneficiary_authoritative",
         "financial_five_dimensions_available",
+        "financial_quality_disclosed",
+        "financial_quality_non_adverse",
         "institutional_pit_evidence_available",
         "technical_real_ohlcv",
         "ma_bullish_aligned",
