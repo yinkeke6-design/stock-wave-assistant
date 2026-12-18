@@ -1,14 +1,16 @@
 import unittest
+from datetime import date, timedelta
 
 from scripts.mainwave.pre_acceleration_audit import build_pre_acceleration_audit
 
 
 class PreAccelerationAuditTests(unittest.TestCase):
-    def test_snapshots_are_exactly_prior_session_offsets_and_outcomes_are_separate(self):
+    def test_snapshots_are_prior_session_offsets_and_outcomes_are_separate(self):
         states = []
+        start = date(2020, 1, 1)
         for i in range(100):
             states.append({
-                "date": f"2020-01-{i + 1:03d}",
+                "date": (start + timedelta(days=i)).isoformat(),
                 "stage": "WATCH" if i < 90 else "TRIGGER",
                 "status": "CLASSIFIED",
                 "base_valid": False,
@@ -18,9 +20,6 @@ class PreAccelerationAuditTests(unittest.TestCase):
             })
         scan = {
             "code": "sh.600584",
-            "scan_start": states[0]["date"],
-            "scan_end": states[-1]["date"],
-            "asof_rule": "date <= asof",
             "daily_states": states,
             "daily_state_summary": {
                 "price_acceleration_candidates_60d_ge_30pct": [{
@@ -41,6 +40,11 @@ class PreAccelerationAuditTests(unittest.TestCase):
         self.assertEqual(episode["pre_event_snapshots"]["20"]["features"]["ret20_pct"], 60.0)
         self.assertNotIn("max_rolling_60d_return_pct",
                          episode["pre_event_snapshots"]["20"]["features"])
+        self.assertAlmostEqual(
+            episode["pre_event_snapshots"]["20"]["forward_close_returns_pct"]["20"],
+            (states[80]["close"] / states[60]["close"] - 1) * 100,
+            places=3,
+        )
 
     def test_insufficient_history_is_explicit_not_filled(self):
         scan = {
@@ -54,13 +58,42 @@ class PreAccelerationAuditTests(unittest.TestCase):
         }
         report = build_pre_acceleration_audit(scan)
         for window in ("20", "40", "60"):
-            self.assertEqual(
-                report["episodes"][0]["pre_event_snapshots"][window]["status"],
-                "INSUFFICIENT_PRIOR_SESSIONS",
-            )
-            self.assertIsNone(
-                report["episodes"][0]["pre_event_snapshots"][window]["features"]
-            )
+            self.assertEqual(report["episodes"][0]["pre_event_snapshots"][window]["status"],
+                             "INSUFFICIENT_PRIOR_SESSIONS")
+            self.assertIsNone(report["episodes"][0]["pre_event_snapshots"][window]["features"])
+
+    def test_controls_are_same_year_and_excluded_near_events_without_outcome_selection(self):
+        start = date(2020, 1, 1)
+        states = []
+        for i in range(500):
+            states.append({
+                "date": (start + timedelta(days=i)).isoformat(),
+                "close": 10.0 + i * 0.02,
+                "stage": None,
+                "base_valid": False,
+            })
+        event_index = 150
+        scan = {
+            "code": "sh.600584",
+            "daily_states": states,
+            "daily_state_summary": {
+                "price_acceleration_candidates_60d_ge_30pct": [{
+                    "candidate_id": 1,
+                    "signal_start_date": states[event_index]["date"],
+                    "signal_end_date": states[event_index + 10]["date"],
+                    "signal_sessions": 5,
+                }]
+            },
+        }
+        report = build_pre_acceleration_audit(scan)
+        controls = report["event_vs_control_comparison"]["20"]["controls_by_event"][0]
+        self.assertEqual(controls["selection_rule"].find("outcome-blind") >= 0, True)
+        for control in controls["control_dates"]:
+            self.assertEqual(control["date"][:4], states[event_index - 20]["date"][:4])
+            control_index = next(i for i, row in enumerate(states) if row["date"] == control["date"])
+            self.assertGreater(abs(control_index - event_index), 120)
+        self.assertLessEqual(len(controls["control_dates"]), 10)
+        self.assertEqual(report["control_design"]["selection_uses_future_outcomes"], False)
 
 
 if __name__ == "__main__":
