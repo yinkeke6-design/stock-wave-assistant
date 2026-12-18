@@ -292,6 +292,59 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertEqual(result["status"], "BASE_NOT_QUALIFIED")
         self.assertFalse(result["base_valid"])
 
+    def test_consolidation_quality_diagnostics_are_descriptive_not_gating(self):
+        row = sample(
+            base_120d_width_pct=80, base_250d_width_pct=95,
+            base_6_to_24m_width_pct=130,
+            technical_path_evidence={
+                "status": "AVAILABLE",
+                "consolidation_duration_sensitivity": {
+                    "20pct": {
+                        "sessions": 80, "range_width_pct": 18.0,
+                        "late_low_vs_early_low_pct": 2.5,
+                        "late_vs_early_return_volatility_ratio": 0.72,
+                        "amount_late_vs_early_ratio": 0.65,
+                        "turnover_late_vs_early_ratio": 1.12,
+                        "amount_metrics_status": "AVAILABLE",
+                        "turnover_metrics_status": "AVAILABLE",
+                    }
+                },
+                "prior_consolidation_duration_sensitivity": {},
+            },
+        )
+
+        result = evaluate_stage(technical=row)
+        candidate = result["long_base_evidence"]["consolidation_duration_candidates"][0]
+
+        self.assertTrue(result["base_valid"])
+        self.assertEqual(candidate["quality_profile"], "DESCRIPTIVE_NON_GATING")
+        self.assertEqual(candidate["low_structure"], "HIGHER_LOW")
+        self.assertEqual(candidate["volatility_state"], "CONTRACTING")
+        self.assertEqual(candidate["amount_state"], "QUIETER")
+        self.assertEqual(candidate["turnover_state"], "NOT_QUIETER")
+
+    def test_missing_consolidation_quality_fields_remain_unknown(self):
+        row = sample(
+            base_120d_width_pct=80, base_250d_width_pct=95,
+            base_6_to_24m_width_pct=130,
+            technical_path_evidence={
+                "status": "AVAILABLE",
+                "consolidation_duration_sensitivity": {
+                    "30pct": {"sessions": 75, "range_width_pct": 28.0}
+                },
+                "prior_consolidation_duration_sensitivity": {},
+            },
+        )
+
+        result = evaluate_stage(technical=row)
+        candidate = result["long_base_evidence"]["consolidation_duration_candidates"][0]
+
+        self.assertTrue(result["base_valid"])
+        self.assertEqual(candidate["low_structure"], "UNKNOWN")
+        self.assertEqual(candidate["volatility_state"], "UNKNOWN")
+        self.assertEqual(candidate["amount_state"], "UNKNOWN")
+        self.assertEqual(candidate["turnover_state"], "UNKNOWN")
+
     def test_duration_evidence_must_match_its_named_band_ceiling(self):
         row = sample(
             base_120d_width_pct=80, base_250d_width_pct=95,
