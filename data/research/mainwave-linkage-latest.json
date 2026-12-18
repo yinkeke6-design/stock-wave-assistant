@@ -1,8 +1,8 @@
 {
   "schema_version": "mainwave-linkage-snapshot-v1",
-  "generated_at_utc": "2026-12-18T02:57:09.873117+00:00",
-  "ci_run_id": "50211253559",
-  "commit": "d349caa29a602474e48a2fa94fe044a532fc060c",
+  "generated_at_utc": "2026-12-18T03:13:59.223298+00:00",
+  "ci_run_id": "50213545457",
+  "commit": "323a53d1b8018a579cb3126a34f480e97a56db4a",
   "branch": "research/vcp-stage2-mainwave-v1",
   "overall_status": "VERIFIED_WITH_EXPLICIT_GAPS",
   "automated_tests": {
@@ -47,8 +47,8 @@
   },
   "six_stage_state_machine_summary": {
     "stage_counts": {
-      "BLOCKED_OR_UNCLASSIFIED": 6,
-      "WATCH": 3,
+      "BLOCKED_OR_UNCLASSIFIED": 5,
+      "WATCH": 4,
       "BASE": 1
     },
     "cases_with_explicit_trade_signal": 0,
@@ -228,9 +228,9 @@
       "code": "sh.600584",
       "event_date": "2014-09-24",
       "chain_status": "COMPLETE",
-      "stage": null,
-      "stage_status": "BASE_NOT_QUALIFIED",
-      "reason": "Long-base structure failed provisional 120/250/6-24 month width gates."
+      "stage": "WATCH",
+      "stage_status": "CONTINUATION_OBSERVATION",
+      "reason": "Independent continuation path qualifies for observation while the provisional long-base width gates remain unqualified; this is monitoring only."
     },
     {
       "company_name": "机器人",
