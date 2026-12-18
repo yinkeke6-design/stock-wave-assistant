@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.scan_mainwave_history import summarize_timeline
+from scripts.scan_mainwave_history import compact_state, summarize_timeline
 
 
 class MainWaveRollingScanTests(unittest.TestCase):
@@ -45,6 +45,27 @@ class MainWaveRollingScanTests(unittest.TestCase):
         self.assertEqual(result["stage_days"], {"NONE": 1})
         self.assertEqual(result["status_days"], {"BLOCKED_DATA_GAP": 1})
         self.assertEqual(result["explicit_trade_signals"], 0)
+
+    def test_structural_exit_is_recorded_but_not_a_trade_signal(self):
+        technical = {
+            "asof_date": "2020-01-06",
+            "status": "COMPUTED_REAL_OHLCV",
+            "tradable_bars_le_asof": 300,
+            "adj_close": 9.0,
+            "ma20": 8.0,
+            "ma60": 10.0,
+            "ma120": 11.0,
+            "stock_ret20_pct": -2.0,
+            "stock_ret60_pct": -5.0,
+            "base_120d_width_pct": 30.0,
+            "base_250d_width_pct": 50.0,
+            "base_6_to_24m_width_pct": 70.0,
+            "ma_bullish_aligned": False,
+        }
+        state = compact_state(technical, {"stage": "BASE", "continuation_path": {}})
+        self.assertTrue(state["structural_exit_observation"])
+        self.assertFalse(state["structural_exit_is_trade_signal"])
+        self.assertEqual(state["trade_signal"], "NONE")
 
 
 if __name__ == "__main__":
