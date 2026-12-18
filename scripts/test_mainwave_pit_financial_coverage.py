@@ -81,6 +81,12 @@ class FinancialDimensionCoverageTests(unittest.TestCase):
             {"label": "应收账款", "unit_hint": "元", "context_score": 5, "numeric_tokens_after_label": ["683,296,737.01", "570,889,796.12"]},
             {"label": "加权平均净资产收益率", "unit_hint": None, "context_score": 5, "numeric_tokens_after_label": ["2.00", "0.84"]},
         ]
+        # This fixture explicitly simulates a layout-aware parser that has
+        # verified the unit scope and table-cell column mapping. Production
+        # flattened-text extraction must leave both flags false.
+        for item in contexts:
+            item["unit_hint_verified"] = item.get("unit_hint") is not None
+            item["numeric_column_mapping_verified"] = True
         table_values = {
             "profit": {"gpMargin": "0.206759", "roeAvg": "0.020058"},
             "growth": {"YOYPNI": "1.412985"},
@@ -137,10 +143,26 @@ class FinancialDimensionCoverageTests(unittest.TestCase):
 
     def test_balance_sheet_pair_uses_consolidated_columns_when_parent_columns_are_present(self):
         values = ["100", "80", "70", "60"]
-        combined = [{"label": "存货", "unit_hint": "元", "context_score": 5, "numeric_tokens_after_label": values, "has_parent_company_columns": True}]
-        standalone = [{"label": "存货", "unit_hint": "元", "context_score": 5, "numeric_tokens_after_label": values, "has_parent_company_columns": False}]
+        combined = [{"label": "存货", "unit_hint": "元", "unit_hint_verified": True,
+                     "numeric_column_mapping_verified": True, "context_score": 5,
+                     "numeric_tokens_after_label": values, "has_parent_company_columns": True}]
+        standalone = [{"label": "存货", "unit_hint": "元", "unit_hint_verified": True,
+                       "numeric_column_mapping_verified": True, "context_score": 5,
+                       "numeric_tokens_after_label": values, "has_parent_company_columns": False}]
         self.assertEqual(_filing_balance_pair(combined, ("存货",)), [100.0, 70.0])
         self.assertEqual(_filing_balance_pair(standalone, ("存货",)), [100.0, 80.0])
+
+    def test_flattened_pdf_values_cannot_upgrade_baostock_cross_verification(self):
+        financials, beneficiary = self._cross_verification_fixture()
+        for item in beneficiary["evidence_records"][0]["financial_metric_contexts"]:
+            item["unit_hint_verified"] = False
+            item["numeric_column_mapping_verified"] = False
+        result = apply_cninfo_pdf_cross_verification(financials, beneficiary, "2014-09-24")
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertFalse(result["baostock_pit_supplement"]["strict_pit_eligible"])
+        audit = result["cninfo_original_filing_cross_verification"]
+        self.assertFalse(audit["all_five_dimensions_verified"])
+        self.assertTrue(all(check["pdf_recalculated_value"] is None for check in audit["checks"]))
 
     def test_original_cninfo_pdf_cross_checks_all_five_baostock_dimensions(self):
         financials, beneficiary = self._cross_verification_fixture()
