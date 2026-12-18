@@ -157,6 +157,13 @@ def main(daily, factors, output):
         (b.fhi120/b.c-1)*100 control_max_up120,
         (b.flo120/b.c-1)*100 control_min_down120,
         b.fn120 control_future_bars120,
+        e.ret20 event_ret20,b.ret20 control_ret20,
+        e.ret60 event_ret60,b.ret60 control_ret60,
+        e.vol20 event_vol20,b.vol20 control_vol20,
+        e.dd60 event_dd60,b.dd60 control_dd60,
+        e.dist120 event_dist120,b.dist120 control_dist120,
+        e.amount_ratio event_amount_ratio,b.amount_ratio control_amount_ratio,
+        e.turn20 event_turn20,b.turn20 control_turn20,
         abs(coalesce(b.ret20,0)-coalesce(e.ret20,0))/20.0
         +abs(coalesce(b.ret60,0)-coalesce(e.ret60,0))/40.0
         +abs(coalesce(b.vol20,0)-coalesce(e.vol20,0))/2.0
@@ -186,10 +193,13 @@ def main(daily, factors, output):
     events=[dict(zip(cols,r)) for r in evrows]
     crows=con.execute("""
       SELECT code,cast(event_date as varchar),cast(control_date as varchar),
-        bar_distance,distance,control_max_up120,control_min_down120,control_future_bars120
+        bar_distance,distance,control_max_up120,control_min_down120,control_future_bars120,
+        event_ret20,control_ret20,event_ret60,control_ret60,event_vol20,control_vol20,
+        event_dd60,control_dd60,event_dist120,control_dist120,
+        event_amount_ratio,control_amount_ratio,event_turn20,control_turn20
       FROM best_control ORDER BY code,event_rn
     """).fetchall()
-    controls_out=[dict(zip(["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120"],r)) for r in crows]
+    controls_out=[dict(zip(["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120","event_ret20","control_ret20","event_ret60","control_ret60","event_vol20","control_vol20","event_dd60","control_dd60","event_dist120","control_dist120","event_amount_ratio","control_amount_ratio","event_turn20","control_turn20"],r)) for r in crows]
     # Merge overlapping forward candidate intervals into exploratory wave episodes.
     bycode={}
     for e in events: bycode.setdefault(e["code"],[]).append(e)
