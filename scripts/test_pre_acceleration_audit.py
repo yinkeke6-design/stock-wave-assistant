@@ -94,6 +94,7 @@ class PreAccelerationAuditTests(unittest.TestCase):
             self.assertEqual(control["date"][:4], states[event_index - 20]["date"][:4])
             control_index = next(i for i, row in enumerate(states) if row["date"] == control["date"])
             self.assertGreater(abs(control_index - event_index), 120)
+            self.assertLess(control_index, event_index - 20, "control date must precede the event snapshot")
         self.assertLessEqual(len(controls["control_dates"]), 10)
         self.assertEqual(report["control_design"]["selection_uses_future_outcomes"], False)
         comparison = report["event_vs_control_comparison"]["20"]
