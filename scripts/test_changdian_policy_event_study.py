@@ -10,7 +10,7 @@ def make_bars(code: str, multiplier: float = 1.0):
     event = date(2014, 6, 26)
     dates = []
     cursor = event
-    while len(dates) < 51:
+    while len(dates) < 50:
         cursor -= timedelta(days=1)
         if cursor.weekday() < 5:
             dates.insert(0, cursor.isoformat())
