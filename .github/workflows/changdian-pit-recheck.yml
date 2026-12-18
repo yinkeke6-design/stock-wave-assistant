@@ -43,7 +43,7 @@ jobs:
 
       - name: Ensure PDF text extraction tools are available
         run: |
-          if ! command -v gs >/dev/null 2>&1 || ! command -v pdftotext >/dev/null 2>&1; then
+          if ! command -v gs >/dev/null 2>&1 || ! command -v pdftotext >/dev/null 2>&1 || ! command -v mutool >/dev/null 2>&1; then
             # The hosted runner may ship a stale Microsoft apt source that returns
             # 403 and aborts every apt update; disable only that unrelated source.
             for source_file in /etc/apt/sources.list.d/*; do
