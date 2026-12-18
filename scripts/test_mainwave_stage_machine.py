@@ -140,7 +140,8 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertFalse(result["radar_confirmation_valid"])
 
     def test_wide_base_is_not_promoted(self):
-        row = sample(base_120d_width_pct=80)
+        row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
+                     base_6_to_24m_width_pct=130)
         result = evaluate_stage(technical=row)
         self.assertIsNone(result["stage"])
         self.assertEqual(result["status"], "BASE_NOT_QUALIFIED")
