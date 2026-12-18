@@ -273,7 +273,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
         )
         self.assertEqual(result["stage"], "WATCH")
         self.assertFalse(result["base_valid"])
-        self.assertEqual(result["stage_path"], "LONG_BASE")
+        self.assertEqual(result["stage_path"], "EVIDENCE_RADAR")
         self.assertEqual(result["continuation_path"]["status"], "BLOCKED_DATA_GAP")
         self.assertEqual(result["trade_signal"], "NONE")
 
