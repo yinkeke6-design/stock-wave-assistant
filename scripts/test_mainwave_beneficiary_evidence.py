@@ -50,6 +50,14 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertIn("加权平均净资产收益率", selected)
         self.assertIn("流动资产合计", selected)
 
+    def test_pdf_text_quality_normalizes_split_labels_and_counts_cjk(self):
+        backend, selected = _select_best_pdf_text([
+            ("ascii_noise", "A" * 5000),
+            ("cjk_filing", "營業 收入 " + "财务报表数据" * 80),
+        ])
+        self.assertEqual(backend, "cjk_filing")
+        self.assertIn("營業", selected)
+
     def test_financial_metric_context_picker_prefers_balance_sheet_table_over_narrative(self):
         text = (
             "公司持续加强存货管理，存货周转效率有所改善。"
