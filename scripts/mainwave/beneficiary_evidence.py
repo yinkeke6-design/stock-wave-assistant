@@ -207,9 +207,9 @@ def _select_best_pdf_text(candidates: List[tuple[str, str]]) -> tuple[str, str]:
     )
     def quality(item: tuple[str, str]) -> tuple[int, int, int]:
         _, text = item
-        compact = re.sub(r"\\s+", "", text)
+        compact = re.sub(r"\s+", "", text)
         label_hits = sum(1 for label in labels if label in compact)
-        cjk_count = len(re.findall(r"[\\u4e00-\\u9fff]", text))
+        cjk_count = len(re.findall(r"[\u4e00-\u9fff]", text))
         return label_hits, cjk_count, len(text)
     return max(candidates, key=quality)
 
