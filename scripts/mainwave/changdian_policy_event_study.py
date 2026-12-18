@@ -49,8 +49,13 @@ def analyze_security_path(
     *,
     event_date: str = EVENT_DATE,
     horizons: tuple[int, ...] = HORIZONS,
+    trading_calendar: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     ordered = sorted(bars, key=lambda x: str(x.get("date") or ""))
+    calendar = sorted(set(trading_calendar or [
+        str(row.get("date") or "")[:10] for row in ordered
+        if str(row.get("date") or "")[:10]
+    ]))
     dates = [str(x.get("date") or "")[:10] for x in ordered]
     if len(dates) != len(set(dates)):
         raise ValueError(f"Duplicate trading dates for {code}")
@@ -88,19 +93,29 @@ def analyze_security_path(
         "event_close": event_close,
         "event_date": event_date,
     }
-    entry_idx = idx + 1
-    entry = tradable[entry_idx] if entry_idx < len(tradable) else None
-    ordered_event_idx = dates.index(event_date)
-    scheduled_t1 = ordered[ordered_event_idx + 1] if ordered_event_idx + 1 < len(ordered) else None
+    calendar_event_idx = calendar.index(event_date) if event_date in calendar else -1
+    scheduled_t1_date = (
+        calendar[calendar_event_idx + 1]
+        if calendar_event_idx >= 0 and calendar_event_idx + 1 < len(calendar) else None
+    )
+    scheduled_t1 = {"date": scheduled_t1_date} if scheduled_t1_date else None
+    entry = next(
+        (
+            row for row in ordered
+            if scheduled_t1_date
+            and str(row.get("date") or "")[:10] >= scheduled_t1_date
+            and str(row.get("tradestatus") or "").strip() == "1"
+            and _number(row, "adj_open") is not None
+        ),
+        None,
+    )
     delayed_sessions = 0
-    if entry and scheduled_t1:
+    if entry and scheduled_t1_date:
         entry_date = str(entry.get("date") or "")[:10]
-        scheduled_date = str(scheduled_t1.get("date") or "")[:10]
-        if entry_date != scheduled_date:
-            delayed_sessions = sum(
-                1 for row in ordered[ordered_event_idx + 1:]
-                if str(row.get("date") or "")[:10] < entry_date
-            )
+        delayed_sessions = sum(
+            1 for day in calendar
+            if scheduled_t1_date <= day < entry_date
+        )
     t1: Dict[str, Any] = {
         "status": "AVAILABLE" if entry else "NO_T1_TRADABLE_BAR",
         "scheduled_t1_date": scheduled_t1.get("date") if scheduled_t1 else None,
@@ -122,30 +137,30 @@ def analyze_security_path(
             "event_close_to_t1_open_gap_pct": _return_pct(event_close, entry_open),
             "horizons": {},
         })
-        entry_order_idx = next(
-            (i for i, row in enumerate(ordered)
-             if str(row.get("date") or "")[:10] == str(entry.get("date") or "")[:10]),
-            None,
+        entry_calendar_idx = (
+            calendar.index(str(entry.get("date") or "")[:10])
+            if str(entry.get("date") or "")[:10] in calendar else -1
         )
         for horizon in horizons:
             scheduled_exit_idx = (
-                entry_order_idx + horizon - 1
-                if entry_order_idx is not None else len(ordered)
+                entry_calendar_idx + horizon - 1
+                if entry_calendar_idx >= 0 else len(calendar)
             )
-            scheduled_exit = (
-                ordered[scheduled_exit_idx]
-                if scheduled_exit_idx < len(ordered) else None
+            scheduled_exit_date = (
+                calendar[scheduled_exit_idx]
+                if scheduled_exit_idx < len(calendar) else None
             )
-            exit_bar = None
-            if scheduled_exit is not None:
-                exit_bar = next(
-                    (
-                        row for row in ordered[scheduled_exit_idx:]
-                        if str(row.get("tradestatus") or "").strip() == "1"
-                        and _number(row, "adj_close") is not None
-                    ),
-                    None,
-                )
+            scheduled_exit = {"date": scheduled_exit_date} if scheduled_exit_date else None
+            exit_bar = next(
+                (
+                    row for row in ordered
+                    if scheduled_exit_date
+                    and str(row.get("date") or "")[:10] >= scheduled_exit_date
+                    and str(row.get("tradestatus") or "").strip() == "1"
+                    and _number(row, "adj_close") is not None
+                ),
+                None,
+            )
             exit_close = _number(exit_bar, "adj_close") if exit_bar else None
             if entry_open is None:
                 status = "ENTRY_OPEN_UNAVAILABLE"
@@ -167,10 +182,26 @@ def analyze_security_path(
             }
     post_close: Dict[str, Any] = {}
     for horizon in (5, 20, 40, 60):
-        out_idx = idx + horizon
-        out_bar = tradable[out_idx] if out_idx < len(tradable) else None
+        target_idx = calendar_event_idx + horizon if calendar_event_idx >= 0 else len(calendar)
+        target_date = calendar[target_idx] if target_idx < len(calendar) else None
+        out_bar = next(
+            (
+                row for row in ordered
+                if target_date
+                and str(row.get("date") or "")[:10] >= target_date
+                and str(row.get("tradestatus") or "").strip() == "1"
+                and _number(row, "adj_close") is not None
+            ),
+            None,
+        )
         post_close[str(horizon)] = {
-            "status": "AVAILABLE" if out_bar else "INSUFFICIENT_FORWARD_HISTORY",
+            "status": (
+                "AVAILABLE_PRICE_PATH_ONLY" if out_bar and target_date
+                and str(out_bar.get("date") or "")[:10] == target_date
+                else "DELAYED_AFTER_SUSPENSION" if out_bar
+                else "INSUFFICIENT_FORWARD_HISTORY"
+            ),
+            "scheduled_date": target_date,
             "date": out_bar.get("date") if out_bar else None,
             "event_close_to_future_close_pct": _return_pct(
                 event_close, _number(out_bar, "adj_close") if out_bar else None
@@ -191,8 +222,17 @@ def build_report(
     *,
     event_date: str = EVENT_DATE,
 ) -> Dict[str, Any]:
+    trading_calendar = sorted({
+        str(row.get("date") or "")[:10]
+        for rows in bars_by_code.values()
+        for row in rows
+        if str(row.get("date") or "")[:10]
+    })
     securities = {
-        code: analyze_security_path(code, name, bars_by_code.get(code, []), event_date=event_date)
+        code: analyze_security_path(
+            code, name, bars_by_code.get(code, []), event_date=event_date,
+            trading_calendar=trading_calendar,
+        )
         for code, name in SECURITIES.items()
     }
     peer_codes = [code for code in SECURITIES if code != "sh.600584"]
@@ -240,7 +280,7 @@ def build_report(
             "public_time_local": "2014-06-26 10:16",
             "description": "工信部正式公布《国家集成电路产业发展推进纲要》",
             "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
-            "asof_rule": "pre-event momentum uses closes through the prior trading session; T+1 execution uses the next tradable session open",
+            "asof_rule": "pre-event momentum uses closes through the prior stock-tradable session; forward horizons are anchored to the shared market trading calendar; delayed suspension exits are explicitly flagged",
         },
         "securities": securities,
         "relative_strength": peer_relative,
@@ -255,6 +295,7 @@ def build_report(
             "rule": "Peer medians with fewer than the minimum peer count remain exploratory and must not be interpreted as stable industry-relative evidence.",
         },
         "limitations": [
+            "The shared trading calendar is the union of dates present in the available study securities; dates absent from every included security cannot be recovered from this event-study input.",
             "Only two directly comparable listed peers are included; peer set is not a complete semiconductor packaging universe.",
             "Price co-movement cannot establish that the policy caused the return.",
             "No contemporaneous order, customer, product-price, capacity-utilization or earnings-surprise evidence is included here.",
