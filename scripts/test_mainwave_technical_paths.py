@@ -61,6 +61,24 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         self.assertEqual(bands["30pct"]["sessions"], 80)
         self.assertNotIn("trade_signal", bands["10pct"])
 
+    def test_partial_amount_or_turnover_does_not_emit_ratio(self):
+        bars = []
+        start = date(2024, 1, 2)
+        for i in range(80):
+            close = 100.0 + (0.2 if i % 2 else -0.2)
+            bars.append({"date": (start + timedelta(days=i)).isoformat(), "tradestatus": "1",
+                         "adj_close": close, "adj_high": close * 1.005,
+                         "adj_low": close * 0.995, "amount": 1000 + i,
+                         "turn": 1.0 + i / 100.0})
+        bars[5]["amount"] = None
+        bars[65]["turn"] = None
+        result = compute_technical_path_evidence(bars, "2024-12-31")
+        band = result["consolidation_duration_sensitivity"]["10pct"]
+        self.assertIsNone(band["amount_late_vs_early_ratio"])
+        self.assertEqual(band["amount_metrics_status"], "NOT_AVAILABLE_INCOMPLETE_OR_INVALID_AMOUNT")
+        self.assertIsNone(band["turnover_late_vs_early_ratio"])
+        self.assertEqual(band["turnover_metrics_status"], "NOT_AVAILABLE_INCOMPLETE_OR_INVALID_TURNOVER")
+
     def test_prior_consolidation_survives_breakout_day(self):
         bars = []
         start = date(2023, 1, 3)
