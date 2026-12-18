@@ -100,10 +100,10 @@ jobs:
           MAINWAVE_CACHE_DIR: /tmp/changdian-pit-cache
         run: |
           set -euo pipefail
-          python scripts/run_mainwave_pipeline.py --stage custom --code sh.600584 --date 2014-06-26 --event-id EVENT-20140626-IC-GUIDELINE --output output/STAGE1-REAL-CHAIN-REPORT.json
+          python scripts/run_mainwave_pipeline.py --stage custom --code sh.600584 --date 2014-06-26 --event-id EVENT-20140626-IC-GUIDELINE --output output/CHANGDIAN-2014-PIT-CASE-REPORT.json
           python - <<'PY'
           import json
-          p=json.load(open("output/STAGE1-REAL-CHAIN-REPORT.json",encoding="utf-8"))
+          p=json.load(open("output/CHANGDIAN-2014-PIT-CASE-REPORT.json",encoding="utf-8"))
           c=next(x for x in p["cases"] if x["code"]=="sh.600584")
           assert c["event_date"]=="2014-06-26", c["event_date"]
           assert c["raw_data_lineage"]["policy_source"]["published_date"]=="2014-06-26"
@@ -141,15 +141,15 @@ jobs:
           TARGET_BRANCH: research/window-integrity-audit-v2
         run: |
           set -euo pipefail
-          cp output/STAGE1-REAL-CHAIN-REPORT.json /tmp/STAGE1-REAL-CHAIN-REPORT.json
+          cp output/CHANGDIAN-2014-PIT-CASE-REPORT.json /tmp/CHANGDIAN-2014-PIT-CASE-REPORT.json
           cp output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
           git fetch origin "refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
           git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
-          cp /tmp/STAGE1-REAL-CHAIN-REPORT.json data/research/STAGE1-REAL-CHAIN-REPORT.json
+          cp /tmp/CHANGDIAN-2014-PIT-CASE-REPORT.json data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json
           cp /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/research/STAGE1-REAL-CHAIN-REPORT.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+          git add data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
           if git diff --cached --quiet; then
             echo "Research outputs are unchanged; no commit required."
           else
@@ -162,7 +162,7 @@ jobs:
         with:
           name: CHANGDIAN-POLICY-PIT-RECHECK-${{ github.run_id }}
           path: |
-            output/STAGE1-REAL-CHAIN-REPORT.json
+            output/CHANGDIAN-2014-PIT-CASE-REPORT.json
             output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
           retention-days: 90
           if-no-files-found: error
