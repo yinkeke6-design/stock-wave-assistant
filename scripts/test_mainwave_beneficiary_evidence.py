@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import unittest
 
-from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _periodic_report_rank, _select_cninfo_fulltext_candidates
+from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _find_order_context_hits, _periodic_report_rank, _select_cninfo_fulltext_candidates
 
 
 class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
@@ -115,6 +115,19 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
             has_profile_kw_match=False,
         )
         self.assertEqual((status, grade), ("DIRECT_BUSINESS", "B_AUTHORITATIVE"))
+
+    def test_project_amount_is_not_misclassified_as_customer_order(self):
+        project_only = _find_order_context_hits(
+            "芯片封装项目金额18010万元，项目已完工。",
+            ["芯片", "封装"],
+        )
+        self.assertEqual(project_only, [])
+        disclosed_order = _find_order_context_hits(
+            "Bumping产销量大幅增加主要系报告期内订单增加，产能利用率提高所致。",
+            ["Bumping", "芯片"],
+        )
+        self.assertEqual(len(disclosed_order), 1)
+        self.assertIn("订单增加", disclosed_order[0]["order_term_hits"])
 
     def test_order_requires_verified_order_context(self):
         status, grade = _classify_beneficiary_evidence(
