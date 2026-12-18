@@ -8,6 +8,9 @@ on:
     branches:
       - research/window-integrity-audit-v2
     paths:
+      - "scripts/mainwave/policy_events.py"
+      - "scripts/test_policy_event_pit_dates.py"
+      - "data/policy-events-history.json"
       - "scripts/mainwave/market_engine.py"
       - "scripts/mainwave/technical_paths.py"
       - "scripts/mainwave/stage_machine.py"
@@ -37,6 +40,10 @@ jobs:
       - name: Compile main-wave feature modules
         run: |
           python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py scripts/mainwave/stage_machine.py scripts/scan_mainwave_history.py scripts/run_mainwave_cross_sectional_pilot.py
+      - name: Run policy event PIT date regression tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_policy_event_pit_dates.py -v
       - name: Run stage-machine regression tests
         env:
           PYTHONPATH: .
