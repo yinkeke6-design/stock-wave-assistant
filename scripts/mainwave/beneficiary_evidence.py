@@ -214,6 +214,37 @@ def _select_best_pdf_text(candidates: List[tuple[str, str]]) -> tuple[str, str]:
     return max(candidates, key=quality)
 
 
+def _clean_pdf_text(raw_text: str) -> str:
+    """Normalize extracted PDF lines without damaging Chinese text or page markers."""
+    gs_noise = (
+        "attempting to load the font using its name.",
+        "Output may be incorrect.",
+        "The page may be incomplete.",
+        "can't process embedded font stream",
+    )
+    lines = []
+    for raw_line in raw_text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("****") or re.match(r"^Page\\s+\\d+$", line):
+            continue
+        if any(noise in line for noise in gs_noise):
+            continue
+        lines.append(line)
+    return re.sub(r"\\s+", " ", " ".join(lines)).strip()
+
+
+def _count_cjk_chars(text: str) -> int:
+    return len(re.findall(r"[\\u4e00-\\u9fff]", text))
+
+
+def _extract_report_period(text: str) -> Optional[str]:
+    match = re.search(
+        r"(20\\d{2}\\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)",
+        text[:800],
+    )
+    return match.group(1) if match else None
+
+
 def _lookup_cninfo_org(digits: str, cache_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     body, meta = http_request_cached(
         "https://www.cninfo.com.cn/new/information/topSearch/query",
@@ -347,25 +378,9 @@ def _extract_cninfo_pdf_excerpt(
                 "body_excerpt": None,
             }
 
-    # Filter out multi-line Ghostscript diagnostic warnings cleanly.
-    gs_noise = (
-        "attempting to load the font using its name.",
-        "Output may be incorrect.",
-        "The page may be incomplete.",
-        "can't process embedded font stream",
-    )
-    lines = []
-    for ln in raw_text.splitlines():
-        line = ln.strip()
-        if not line or line.startswith("****") or re.match(r"^Page\s+\d+$", line):
-            continue
-        if any(ns in line for ns in gs_noise):
-            continue
-        lines.append(line)
-    cleaned = re.sub(r"\s+", " ", " ".join(lines)).strip()
-    cjk_chars = re.findall(r"[\u4e00-\u9fff]", cleaned)
-    cjk_count = len(cjk_chars)
-    if cjk_count < 80 or len(set(cjk_chars)) < 25:
+    cleaned = _clean_pdf_text(raw_text)
+    cjk_count = _count_cjk_chars(cleaned)
+    if cjk_count < 80 or len(set(re.findall(r"[\\u4e00-\\u9fff]", cleaned))) < 25:
         return {
             "text_extraction_status": "FONT_OR_SCAN_UNREADABLE",
             "backend": backend,
@@ -397,7 +412,7 @@ def _extract_cninfo_pdf_excerpt(
         "backend": backend,
         "pdf_bytes": pdf_bytes_len,
         "cjk_chars_extracted": cjk_count,
-        "extracted_report_period": period_m.group(1) if period_m else None,
+        "extracted_report_period": period,
         "body_keyword_hits": body_kw_hits,
         "body_order_term_hits": body_order_term_hits,
         "body_order_context_hits": body_order_context_hits,
