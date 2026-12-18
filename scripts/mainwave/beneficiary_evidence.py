@@ -8,6 +8,7 @@ import re
 import shutil
 import ssl
 import subprocess
+import tempfile
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -264,8 +265,9 @@ def _extract_cninfo_pdf_excerpt(
 
     if raw_text is None:
         pdftotext_bin = shutil.which("pdftotext")
+        mutool_bin = shutil.which("mutool")
         gs_bin = shutil.which("gs")
-        if not pdftotext_bin and not gs_bin:
+        if not pdftotext_bin and not mutool_bin and not gs_bin:
             return {
                 "text_extraction_status": "NO_PDF_TEXT_BACKEND",
                 "backend": None,
@@ -301,6 +303,23 @@ def _extract_cninfo_pdf_excerpt(
                         candidates.append(("pdftotext_layout", proc.stdout.decode("utf-8", errors="ignore")))
                 except Exception:
                     pass
+            if mutool_bin:
+                tmp_pdf = cdir / f"pdf_{key}.source.pdf"
+                try:
+                    tmp_pdf.write_bytes(raw_pdf)
+                    proc = subprocess.run(
+                        [mutool_bin, "draw", "-q", "-F", "txt", "-o", "-", str(tmp_pdf)],
+                        capture_output=True, timeout=timeout,
+                    )
+                    if proc.returncode == 0 and proc.stdout:
+                        candidates.append(("mupdf_text", proc.stdout.decode("utf-8", errors="ignore")))
+                except Exception:
+                    pass
+                finally:
+                    try:
+                        tmp_pdf.unlink(missing_ok=True)
+                    except Exception:
+                        pass
             if gs_bin:
                 try:
                     proc = subprocess.run(
@@ -792,7 +811,7 @@ def trace_beneficiary_evidence(
             "fulltext_extracted_count": extracted_ok,
             "financial_metric_contexts_count": sum(len(x.get("financial_metric_contexts") or []) for x in evidence_records),
             "body_keyword_hits": all_body_hits,
-            "extractor_backends_available": [name for name, binary in (("pdftotext_layout", shutil.which("pdftotext")), ("ghostscript_txtwrite", shutil.which("gs"))) if binary],
+            "extractor_backends_available": [name for name, binary in (("pdftotext_layout", shutil.which("pdftotext")), ("mupdf_text", shutil.which("mutool")), ("ghostscript_txtwrite", shutil.which("gs"))) if binary],
             "extractor_backends_used": sorted({x.get("text_extraction_backend") for x in evidence_records if x.get("text_extraction_backend")}),
         },
         "eastmoney_zygcfx_status": em_biz.get("status"),
