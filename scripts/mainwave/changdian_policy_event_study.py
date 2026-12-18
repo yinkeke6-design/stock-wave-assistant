@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Changdian 2014-06-26 policy event: issuer-vs-peer price-path study.
+
+This is a descriptive event study, not a causal attribution or trading strategy.
+Pre-event features stop at the previous trading close. Forward outcomes are kept
+in a separate section and use the next tradable session's open as a T+1 entry.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from statistics import median
+from typing import Any, Dict, List, Optional
+
+from mainwave.data_standard import DEFAULT_BAOSTOCK_DIR, DEFAULT_CACHE_DIR
+from mainwave.market_engine import build_market_index_and_extract, load_stock_bars
+
+EVENT_DATE = "2014-06-26"
+SECURITIES = {
+    "sh.600584": "长电科技",
+    "sz.002156": "通富微电",
+    "sz.002185": "华天科技",
+}
+HORIZONS = (20, 40, 60)
+
+
+def _number(row: Dict[str, Any], key: str) -> Optional[float]:
+    value = row.get(key)
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if result > 0 else None
+
+
+def _return_pct(start: Optional[float], end: Optional[float]) -> Optional[float]:
+    if start is None or end is None or start <= 0:
+        return None
+    return round((end / start - 1.0) * 100.0, 4)
+
+
+def analyze_security_path(
+    code: str,
+    name: str,
+    bars: List[Dict[str, Any]],
+    *,
+    event_date: str = EVENT_DATE,
+    horizons: tuple[int, ...] = HORIZONS,
+) -> Dict[str, Any]:
+    ordered = sorted(bars, key=lambda x: str(x.get("date") or ""))
+    dates = [str(x.get("date") or "")[:10] for x in ordered]
+    if len(dates) != len(set(dates)):
+        raise ValueError(f"Duplicate trading dates for {code}")
+    tradable = [
+        row for row in ordered
+        if str(row.get("tradestatus", "1")).strip() == "1"
+        and _number(row, "adj_close") is not None
+    ]
+    tdates = [str(x["date"])[:10] for x in tradable]
+    if event_date not in tdates:
+        return {
+            "code": code, "name": name, "status": "EVENT_DATE_NOT_TRADABLE",
+            "event_date": event_date, "tradable_bars": len(tradable),
+        }
+    idx = tdates.index(event_date)
+    event_bar = tradable[idx]
+    prior = tradable[idx - 1] if idx >= 1 else None
+    pre_momentum: Dict[str, Any] = {}
+    for window in (20, 60):
+        base_idx = idx - window
+        base = tradable[base_idx] if base_idx >= 0 else None
+        pre_momentum[str(window)] = {
+            "status": "AVAILABLE" if base and prior else "INSUFFICIENT_HISTORY",
+            "start_date": base.get("date") if base else None,
+            "end_date": prior.get("date") if prior else None,
+            "close_to_close_pct": _return_pct(
+                _number(base, "adj_close") if base else None,
+                _number(prior, "adj_close") if prior else None,
+            ),
+        }
+    event_close = _number(event_bar, "adj_close")
+    prior_close = _number(prior, "adj_close") if prior else None
+    event_day = {
+        "prior_close_to_event_close_pct": _return_pct(prior_close, event_close),
+        "event_close": event_close,
+        "event_date": event_date,
+    }
+    entry_idx = idx + 1
+    entry = tradable[entry_idx] if entry_idx < len(tradable) else None
+    t1: Dict[str, Any] = {"status": "AVAILABLE" if entry else "NO_T1_TRADABLE_BAR"}
+    if entry:
+        entry_open = _number(entry, "adj_open")
+        t1.update({
+            "entry_date": entry.get("date"),
+            "entry_adj_open": entry_open,
+            "event_close_to_t1_open_gap_pct": _return_pct(event_close, entry_open),
+            "horizons": {},
+        })
+        for horizon in horizons:
+            exit_idx = entry_idx + horizon - 1
+            exit_bar = tradable[exit_idx] if exit_idx < len(tradable) else None
+            exit_close = _number(exit_bar, "adj_close") if exit_bar else None
+            t1["horizons"][str(horizon)] = {
+                "status": "AVAILABLE" if exit_bar else "INSUFFICIENT_FORWARD_HISTORY",
+                "exit_date": exit_bar.get("date") if exit_bar else None,
+                "open_to_close_return_pct": _return_pct(entry_open, exit_close),
+            }
+    post_close: Dict[str, Any] = {}
+    for horizon in (5, 20, 40, 60):
+        out_idx = idx + horizon
+        out_bar = tradable[out_idx] if out_idx < len(tradable) else None
+        post_close[str(horizon)] = {
+            "status": "AVAILABLE" if out_bar else "INSUFFICIENT_FORWARD_HISTORY",
+            "date": out_bar.get("date") if out_bar else None,
+            "event_close_to_future_close_pct": _return_pct(
+                event_close, _number(out_bar, "adj_close") if out_bar else None
+            ),
+        }
+    return {
+        "code": code, "name": name, "status": "AVAILABLE",
+        "event_date": event_date, "event_date_index": idx,
+        "pre_event_momentum": pre_momentum,
+        "event_day": event_day,
+        "post_event_close_returns": post_close,
+        "t1_open_execution": t1,
+    }
+
+
+def build_report(
+    bars_by_code: Dict[str, List[Dict[str, Any]]],
+    *,
+    event_date: str = EVENT_DATE,
+) -> Dict[str, Any]:
+    securities = {
+        code: analyze_security_path(code, name, bars_by_code.get(code, []), event_date=event_date)
+        for code, name in SECURITIES.items()
+    }
+    peer_codes = [code for code in SECURITIES if code != "sh.600584"]
+    focal = securities["sh.600584"]
+    peer_relative: Dict[str, Any] = {}
+    for window in ("20", "60"):
+        values = [
+            securities[c].get("pre_event_momentum", {}).get(window, {}).get("close_to_close_pct")
+            for c in peer_codes
+        ]
+        values = [v for v in values if v is not None]
+        focal_value = focal.get("pre_event_momentum", {}).get(window, {}).get("close_to_close_pct")
+        peer_relative[window] = {
+            "changdian_pre_event_return_pct": focal_value,
+            "peer_median_pre_event_return_pct": round(median(values), 4) if values else None,
+            "changdian_minus_peer_median_pct": round(focal_value - median(values), 4)
+            if focal_value is not None and values else None,
+            "peer_count": len(values),
+        }
+    for horizon in ("20", "40", "60"):
+        values = [
+            securities[c].get("t1_open_execution", {}).get("horizons", {}).get(horizon, {}).get("open_to_close_return_pct")
+            for c in peer_codes
+        ]
+        values = [v for v in values if v is not None]
+        focal_value = focal.get("t1_open_execution", {}).get("horizons", {}).get(horizon, {}).get("open_to_close_return_pct")
+        peer_relative[f"t1_{horizon}d"] = {
+            "changdian_return_pct": focal_value,
+            "peer_median_return_pct": round(median(values), 4) if values else None,
+            "excess_vs_peer_median_pct": round(focal_value - median(values), 4)
+            if focal_value is not None and values else None,
+            "peer_count": len(values),
+        }
+    return {
+        "schema_version": "changdian-policy-peer-event-study-v1",
+        "research_only": True,
+        "event": {
+            "event_id": "EVENT-20140626-IC-GUIDELINE",
+            "event_date": event_date,
+            "public_time_local": "2014-06-26 10:16",
+            "description": "工信部正式公布《国家集成电路产业发展推进纲要》",
+            "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+            "asof_rule": "pre-event momentum uses closes through the prior trading session; T+1 execution uses the next tradable session open",
+        },
+        "securities": securities,
+        "relative_strength": peer_relative,
+        "limitations": [
+            "Only two directly comparable listed peers are included; peer set is not a complete semiconductor packaging universe.",
+            "Price co-movement cannot establish that the policy caused the return.",
+            "No contemporaneous order, customer, product-price, capacity-utilization or earnings-surprise evidence is included here.",
+            "Adjusted prices use the causal backAdjustFactor available on each trading date; this study is descriptive and excludes transaction costs.",
+        ],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--event-date", default=EVENT_DATE)
+    parser.add_argument("--baostock-dir", type=Path, default=DEFAULT_BAOSTOCK_DIR)
+    parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    codes = list(SECURITIES)
+    build_market_index_and_extract(codes, baostock_dir=args.baostock_dir, cache_dir=args.cache_dir)
+    bars = {
+        code: load_stock_bars(code, baostock_dir=args.baostock_dir, cache_dir=args.cache_dir)
+        for code in codes
+    }
+    report = build_report(bars, event_date=args.event_date)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "event_date": args.event_date,
+        "status": report["securities"]["sh.600584"]["status"],
+        "relative_strength": report["relative_strength"],
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
