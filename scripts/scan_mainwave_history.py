@@ -44,6 +44,54 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str
     }
 
 
+def detect_price_acceleration_episodes(
+    rows: List[Dict[str, Any]], threshold_pct: float = 30.0, max_gap_sessions: int = 20
+) -> List[Dict[str, Any]]:
+    """Retrospective descriptive clusters of 60-session advances, not launch signals."""
+    qualifying = [
+        i for i, row in enumerate(rows)
+        if isinstance(row.get("ret60_pct"), (int, float))
+        and row["ret60_pct"] >= threshold_pct
+        and isinstance(row.get("close"), (int, float))
+        and row["close"] > 0
+    ]
+    if not qualifying:
+        return []
+    clusters: List[List[int]] = [[qualifying[0]]]
+    for idx in qualifying[1:]:
+        if idx - clusters[-1][-1] <= max_gap_sessions + 1:
+            clusters[-1].append(idx)
+        else:
+            clusters.append([idx])
+
+    episodes = []
+    for number, cluster in enumerate(clusters, start=1):
+        first, last = cluster[0], cluster[-1]
+        segment = rows[first:last + 1]
+        peak_row = max(segment, key=lambda row: row["close"])
+        first_close = rows[first]["close"]
+        peak_gain = (peak_row["close"] / first_close - 1.0) * 100.0
+        episodes.append({
+            "candidate_id": number,
+            "signal_start_date": rows[first]["date"],
+            "signal_end_date": rows[last]["date"],
+            "signal_sessions": len(cluster),
+            "max_rolling_60d_return_pct": round(
+                max(rows[i]["ret60_pct"] for i in cluster), 2
+            ),
+            "first_signal_close": round(first_close, 4),
+            "peak_close_within_signal_cluster": round(peak_row["close"], 4),
+            "peak_date_within_signal_cluster": peak_row["date"],
+            "first_signal_to_cluster_peak_pct": round(peak_gain, 2),
+            "definition": (
+                f"retrospective cluster of daily 60-session close returns >= {threshold_pct:.0f}%, "
+                f"allowing gaps <= {max_gap_sessions} sessions; not an exact launch date, "
+                "not PIT strategy performance, and not a confirmed main-wave label"
+            ),
+        })
+    return episodes
+
+
 def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     stage_days = Counter()
     status_days = Counter()
@@ -105,6 +153,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "state_episode_count": len(episodes),
         "state_episodes": episodes,
         "state_transitions": transitions,
+        "price_acceleration_candidates_60d_ge_30pct": detect_price_acceleration_episodes(rows),
         "explicit_trade_signals": 0,
         "interpretation": (
             "Causal as-of daily classification only. Thresholds are provisional; "
