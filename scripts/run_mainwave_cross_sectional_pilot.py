@@ -536,6 +536,9 @@ def build_same_date_controls(
             "outcomes": horizons,
             "selection_rule": "event snapshots with prior 60-session return >=30% are excluded as already at/after retrospective threshold; remaining event snapshots require prior 60-session return <30%; exact same trading date controls; exclude target stock; control prior 60-session return <30%; nearest absolute prior 60-session return; deterministic code tie-break; no forward outcome used in selection",
         }
+    # Keep the event-level pairs available to the feature comparison stage.
+    # The caller removes this internal payload before writing the public report.
+    summary["_matched_rows"] = paired
     return summary
 
 
@@ -556,7 +559,8 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
 
     # Build exact-date matched controls while daily histories are still in memory.
     same_date_controls = build_same_date_controls(reports)
-    same_date_technical_features = build_same_date_technical_feature_comparison(same_date_controls)
+    matched_rows = same_date_controls.pop("_matched_rows")
+    same_date_technical_features = build_same_date_technical_feature_comparison(matched_rows)
     for report in reports:
         report.pop("daily_observations", None)
 
