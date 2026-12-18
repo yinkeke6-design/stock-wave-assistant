@@ -56,6 +56,7 @@ class CrossSectionalPilotTests(unittest.TestCase):
             stock("sh.600001", 19.0, 5.0),
             stock("sz.000001", 21.0, 7.0),
             stock("sz.000002", 25.0, -3.0),
+            stock("sz.000005", 20.1, None),  # nearest match but no forward data; must not be filtered at selection
             stock("sz.000003", 35.0, 99.0),  # already crossed event threshold: excluded
             {
                 "code": "sz.000004",
@@ -69,9 +70,12 @@ class CrossSectionalPilotTests(unittest.TestCase):
         result = build_same_date_controls(reports, max_controls=2)
         row = result["20"]["outcomes"]["20"]
         self.assertEqual(row["matched_event_snapshots"], 1)
-        self.assertEqual(row["control_forward_median_pct"], 6.0)
+        self.assertEqual(result["20"]["median_controls_per_event"], 2.0)
+        # The nearest selected control has no forward data; only the other control
+        # contributes to this horizon, proving future availability did not select it out.
+        self.assertEqual(row["control_forward_median_pct"], 5.0)
         self.assertEqual(row["event_forward_median_pct"], 12.0)
-        self.assertEqual(row["paired_event_minus_control_median_pct"], 6.0)
+        self.assertEqual(row["paired_event_minus_control_median_pct"], 7.0)
         self.assertIn("exact same trading date", result["20"]["selection_rule"])
 
     def test_event_snapshots_use_only_bars_up_to_snapshot_date(self):
