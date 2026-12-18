@@ -66,7 +66,7 @@ class CrossSectionalPilotTests(unittest.TestCase):
                 }],
             },
         ]
-        result = build_same_date_controls(reports, max_controls=3)
+        result = build_same_date_controls(reports, max_controls=2)
         row = result["20"]["outcomes"]["20"]
         self.assertEqual(row["matched_event_snapshots"], 1)
         self.assertEqual(row["control_forward_median_pct"], 6.0)
