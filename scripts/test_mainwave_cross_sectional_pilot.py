@@ -1,0 +1,53 @@
+import unittest
+from datetime import date, timedelta
+
+from scripts.run_mainwave_cross_sectional_pilot import (
+    audit_stock,
+    select_stratified_codes,
+)
+
+
+class CrossSectionalPilotTests(unittest.TestCase):
+    def test_stratified_sample_spans_code_prefixes_and_keeps_delisted_records(self):
+        records = {
+            "sh.600001": {"ipoDate": "2000-01-01", "status": "1"},
+            "sh.600584": {"ipoDate": "2003-06-03", "status": "0"},
+            "sh.601001": {"ipoDate": "2007-01-01", "status": "1"},
+            "sz.000001": {"ipoDate": "1991-04-03", "status": "1"},
+            "sz.300001": {"ipoDate": "2009-10-30", "status": "1"},
+            "bj.830001": {"ipoDate": "2021-11-15", "status": "1"},
+        }
+        selected = select_stratified_codes(records, limit=4)
+        self.assertEqual(len(selected), 4)
+        self.assertEqual(len(selected), len(set(selected)))
+        self.assertIn("sh.600584", selected)
+        self.assertGreaterEqual(len({code[:6] for code in selected}), 3)
+
+    def test_event_snapshots_use_only_bars_up_to_snapshot_date(self):
+        start = date(2020, 1, 1)
+        bars = []
+        for i in range(180):
+            close = 10.0 * (1.008 ** i)
+            bars.append({
+                "date": (start + timedelta(days=i)).isoformat(),
+                "tradestatus": "1",
+                "adj_close": close,
+                "adj_high": close * 1.01,
+                "adj_low": close * 0.99,
+                "amount": 1000000.0,
+                "turn": 1.0,
+            })
+        report = audit_stock("sh.600584", bars)
+        self.assertEqual(report["event_count"], 1)
+        event = report["events"][0]
+        snapshot = event["pre_event_snapshots"]["20"]
+        self.assertEqual(snapshot["status"], "AVAILABLE")
+        self.assertEqual(snapshot["snapshot_date"], bars[40]["date"])
+        evidence = snapshot["features"]["technical_path_evidence"]
+        self.assertEqual(evidence["asof_date"], bars[40]["date"])
+        self.assertEqual(evidence["sessions_available"], 41)
+        self.assertNotEqual(evidence["asof_date"], event["retrospective_episode_label"]["signal_start_date"])
+
+
+if __name__ == "__main__":
+    unittest.main()
