@@ -232,9 +232,6 @@ def evaluate_stage(
     ):
         # Evidence-led radar can observe shorter real histories; this remains
         # WATCH-only and does not relax the 250-session long-base requirement.
- even when strict
-        # long-base width filters are not yet satisfied. WATCH is monitoring
-        # only and never a trigger or trade instruction.
         stage = "WATCH"
         reason = (
             "Evidence radar identifies a pre-launch/observation candidate; "
