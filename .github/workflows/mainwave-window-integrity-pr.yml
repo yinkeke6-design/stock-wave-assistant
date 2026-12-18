@@ -18,6 +18,8 @@ on:
       - "scripts/mainwave/market_engine.py"
       - "scripts/mainwave/technical_paths.py"
       - "scripts/mainwave/stage_machine.py"
+      - "scripts/mainwave/radar_signal.py"
+      - "scripts/test_mainwave_radar_gates.py"
       - "scripts/scan_mainwave_history.py"
       - "scripts/run_mainwave_cross_sectional_pilot.py"
       - "scripts/test_mainwave_cross_sectional_pilot.py"
@@ -43,7 +45,7 @@ jobs:
           python-version: "3.11"
       - name: Compile main-wave feature modules
         run: |
-          python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py scripts/mainwave/stage_machine.py scripts/mainwave/changdian_policy_event_study.py scripts/scan_mainwave_history.py scripts/run_mainwave_cross_sectional_pilot.py
+          python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py scripts/mainwave/stage_machine.py scripts/mainwave/radar_signal.py scripts/mainwave/changdian_policy_event_study.py scripts/scan_mainwave_history.py scripts/run_mainwave_cross_sectional_pilot.py
       - name: Run policy event PIT date regression tests
         env:
           PYTHONPATH: scripts
@@ -56,6 +58,10 @@ jobs:
         env:
           PYTHONPATH: scripts
         run: python scripts/test_changdian_policy_event_study.py -v
+      - name: Run radar evidence-gate regression tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_mainwave_radar_gates.py -v
       - name: Run stage-machine regression tests
         env:
           PYTHONPATH: .
