@@ -21,6 +21,7 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
             {"title": "关于为先进封装子公司提供担保的公告", "url": "keyword.pdf", "is_periodic": False},
             {"title": "2014年第一季度报告", "url": "q1.pdf", "is_periodic": True},
             {"title": "2013年年度报告", "url": "annual.pdf", "is_periodic": True},
+            {"title": "2013年年度报告摘要", "url": "annual-summary.pdf", "is_periodic": True},
             {"title": "2013年第三季度报告", "url": "q3.pdf", "is_periodic": True},
             {"title": "公开发行公司债券募集说明书", "url": "prospectus.pdf", "is_periodic": True},
         ]
