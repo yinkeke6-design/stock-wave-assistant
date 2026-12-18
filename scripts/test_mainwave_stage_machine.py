@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.mainwave.stage_machine import evaluate_stage
+from scripts.mainwave.stage_machine import evaluate_stage, evaluate_continuation_path
 
 
 def sample(**overrides):
@@ -144,6 +144,33 @@ class MainWaveStageMachineTests(unittest.TestCase):
         result = evaluate_stage(technical=row)
         self.assertIsNone(result["stage"])
         self.assertEqual(result["status"], "BASE_NOT_QUALIFIED")
+
+
+    def test_continuation_observation_is_independent_of_long_base_width(self):
+        row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
+                     base_6_to_24m_width_pct=130, amount_ratio_5_20=0.85)
+        result = evaluate_stage(technical=row)
+        self.assertIsNone(result["stage"])
+        self.assertFalse(result["base_valid"])
+        self.assertEqual(result["continuation_path"]["status"], "OBSERVATION_CANDIDATE")
+        self.assertEqual(result["continuation_path"]["trade_signal"], "NONE")
+
+    def test_continuation_requires_consolidation_and_controlled_momentum(self):
+        row = sample(amount_ratio_5_20=1.10)
+        result = evaluate_continuation_path(technical=row)
+        self.assertFalse(result["eligible"])
+        self.assertEqual(result["status"], "NOT_QUALIFIED")
+        row = sample(amount_ratio_5_20=0.85, stock_ret20_pct=15, stock_ret60_pct=12)
+        result = evaluate_continuation_path(technical=row)
+        self.assertFalse(result["eligible"])
+
+    def test_continuation_is_blocked_by_radar_risk_warning(self):
+        row = sample(amount_ratio_5_20=0.85)
+        result = evaluate_continuation_path(
+            technical=row, radar={"tier": "RISK_WARNING"}
+        )
+        self.assertFalse(result["eligible"])
+        self.assertEqual(result["status"], "BLOCKED_RISK_WARNING")
 
 
 if __name__ == "__main__":
