@@ -1,23 +1,34 @@
 from __future__ import annotations
 
 import unittest
+from datetime import date, timedelta
 
 from mainwave.changdian_policy_event_study import analyze_security_path, build_report
 
 
 def make_bars(code: str, multiplier: float = 1.0):
+    event = date(2014, 6, 26)
+    dates = []
+    cursor = event
+    while len(dates) < 51:
+        cursor -= timedelta(days=1)
+        if cursor.weekday() < 5:
+            dates.insert(0, cursor.isoformat())
+    dates.append(event.isoformat())
+    cursor = event
+    while len(dates) < 100:
+        cursor += timedelta(days=1)
+        if cursor.weekday() < 5:
+            dates.append(cursor.isoformat())
     bars = []
-    for i in range(100):
+    for i, day in enumerate(dates):
         close = (100.0 + i) * multiplier
         bars.append({
-            "date": f"2014-{1 + i // 30:02d}-{1 + i % 28:02d}",
+            "date": day,
             "tradestatus": "1",
             "adj_open": close - 0.5,
             "adj_close": close,
         })
-    # Replace the date at the selected event index with the actual policy date.
-    bars[50]["date"] = "2014-06-26"
-    bars.sort(key=lambda x: x["date"])
     return bars
 
 
