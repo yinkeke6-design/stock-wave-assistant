@@ -19,7 +19,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 concurrency:
   group: changdian-pit-recheck
@@ -133,6 +133,27 @@ jobs:
             --baostock-dir /tmp/baostock-data \
             --cache-dir /tmp/changdian-pit-cache \
             --output output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+
+      - name: Publish corrected research reports to the research branch
+        env:
+          TARGET_BRANCH: research/window-integrity-audit-v2
+        run: |
+          set -euo pipefail
+          cp output/STAGE1-REAL-CHAIN-REPORT.json /tmp/STAGE1-REAL-CHAIN-REPORT.json
+          cp output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+          git fetch origin "$TARGET_BRANCH"
+          git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
+          cp /tmp/STAGE1-REAL-CHAIN-REPORT.json data/research/STAGE1-REAL-CHAIN-REPORT.json
+          cp /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/research/STAGE1-REAL-CHAIN-REPORT.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+          if git diff --cached --quiet; then
+            echo "Research outputs are unchanged; no commit required."
+          else
+            git commit -m "Refresh Changdian 2014 PIT research outputs"
+            git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          fi
 
       - name: Upload corrected Changdian PIT report
         uses: actions/upload-artifact@v4
