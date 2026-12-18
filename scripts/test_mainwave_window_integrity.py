@@ -2,7 +2,7 @@ import unittest
 from datetime import date, timedelta
 
 from scripts.mainwave.market_engine import _compute_vcp_contractions, compute_technical_features
-from scripts.test_pre_acceleration_audit import PreAccelerationAuditTests
+from scripts.test_pre_acceleration_audit import PreAccelerationAuditTests  # shared PR regression coverage
 
 
 def make_bars(count):
