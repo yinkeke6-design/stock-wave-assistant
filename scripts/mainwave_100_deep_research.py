@@ -12,6 +12,21 @@ import duckdb
 
 FEATURES = ("ret20","ret60","vol20","dd60","dist120","amount_ratio","turn20")
 
+def select_cooldown_rows(rows, code_index, rn_index, cooldown=120):
+    """Select first event per ticker, then the next only after N stock-traded bars."""
+    chosen=[]
+    last_code=None
+    last_rn=-10**12
+    for row in rows:
+        code=row[code_index]
+        rn=int(row[rn_index])
+        if code!=last_code or rn-last_rn>=cooldown:
+            chosen.append(row)
+            last_code=code
+            last_rn=rn
+    return chosen
+
+
 def main(daily, factors, output):
     d=str(Path(daily).resolve()).replace("'","''")
     f=str(Path(factors).resolve()).replace("'","''")
@@ -106,12 +121,8 @@ def main(daily, factors, output):
     candidate_cols=[z[0] for z in con.description]
     con.execute("CREATE TEMP TABLE ev AS SELECT * FROM candidates WHERE false")
     insert_sql="INSERT INTO ev VALUES ("+",".join(["?"]*len(candidate_cols))+")"
-    chosen=[]; last_code=None; last_rn=-10**12
     code_i=candidate_cols.index("code"); rn_i=candidate_cols.index("rn")
-    for row in candidate_rows:
-      code=row[code_i]; rn=row[rn_i]
-      if code!=last_code or int(rn)-int(last_rn)>=120:
-        chosen.append(row); last_code=code; last_rn=int(rn)
+    chosen=select_cooldown_rows(candidate_rows,code_i,rn_i,cooldown=120)
     if chosen:
       con.executemany(insert_sql,chosen)
     # Same-security controls: nearby non-trigger sessions, excluding a 120-bar event neighborhood.
