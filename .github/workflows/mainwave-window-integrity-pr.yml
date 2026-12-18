@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
       - research/vcp-stage2-mainwave-v1
+  push:
+    branches:
+      - research/window-integrity-audit-v2
     paths:
       - "scripts/mainwave/market_engine.py"
       - "scripts/mainwave/technical_paths.py"
