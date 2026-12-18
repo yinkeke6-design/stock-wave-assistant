@@ -45,6 +45,14 @@ class TechnicalWindowIntegrityTests(unittest.TestCase):
         self.assertIsNone(result["base_250d_width_pct"])
         self.assertIsNone(result["pos_in_250d_pct"])
 
+    def test_non_positive_high_is_not_valid_window_evidence(self):
+        bars = make_bars(260)
+        bars[-7]["adj_high"] = 0
+        result = compute_technical_features("sh.600584", bars[-1]["date"], bars_override=bars)
+        self.assertIsNone(result["base_120d_width_pct"])
+        self.assertIsNone(result["base_250d_width_pct"])
+        self.assertIsNone(result["pos_in_250d_pct"])
+
     def test_false_breakdown_needs_full_80_session_window_and_complete_lows(self):
         bars = make_bars(79)
         result = compute_technical_features("sh.600584", bars[-1]["date"], bars_override=bars)
