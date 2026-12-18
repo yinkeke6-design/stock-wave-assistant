@@ -47,6 +47,23 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
         bars[51]["tradestatus"] = "0"
         result = analyze_security_path("sh.600584", "长电科技", bars, event_date="2014-06-26")
         self.assertEqual(result["t1_open_execution"]["entry_date"], bars[52]["date"])
+        self.assertEqual(result["t1_open_execution"]["scheduled_t1_date"], bars[51]["date"])
+        self.assertEqual(result["t1_open_execution"]["entry_delay_sessions"], 1)
+        self.assertEqual(result["t1_open_execution"]["status"], "DELAYED_ENTRY_AFTER_SUSPENSION")
+
+    def test_price_path_return_does_not_claim_proven_open_fill(self):
+        bars = make_bars("sh.600584")
+        result = analyze_security_path("sh.600584", "长电科技", bars, event_date="2014-06-26")
+        execution = result["t1_open_execution"]
+        self.assertEqual(
+            execution["fillability_status"],
+            "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        )
+        self.assertEqual(
+            execution["return_interpretation"],
+            "PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+        )
+        self.assertEqual(execution["status"], "AVAILABLE_PRICE_PATH_ONLY")
 
     def test_missing_trade_status_is_not_assumed_tradable(self):
         bars = make_bars("sh.600584")
