@@ -153,13 +153,13 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
             # A unit found far above the current label may belong to another
             # table. Keep the raw hint for audit, but only authorize conversion
             # when it is close to this row and a recognizable table section exists.
-            unit_hint_verified = bool(
-                unit_hint and unit_hint_distance_chars is not None
-                and unit_hint_distance_chars <= 300
-                and section_hint in (
-                    "合并资产负债表", "合并利润表", "合并现金流量表",
-                    "主要会计数据和财务指标", "主要会计数据", "主要财务指标",
-                )
+            # Flattened text has no reliable table boundary or cell geometry.
+            # A nearby consolidated heading is useful context, but cannot prove
+            # that this unit belongs to this exact row. Preserve it as a candidate
+            # and require a structured/layout-aware parser before conversion.
+            unit_hint_verified = False
+            unit_hint_verification_status = (
+                "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY" if unit_hint else "MISSING_UNIT_HINT"
             )
             score = 0
             if any(x in snippet for x in ("本报告期", "本期数", "本期金额", "本报告期末")):
@@ -195,6 +195,7 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
                 "unit_hint": unit_hint,
                 "unit_hint_distance_chars": unit_hint_distance_chars,
                 "unit_hint_verified": unit_hint_verified,
+                "unit_hint_verification_status": unit_hint_verification_status,
                 "section_hint": section_hint,
                 # Flattened PDF text has no reliable x/y cell coordinates.
                 # Numeric order therefore remains unverified even when two
