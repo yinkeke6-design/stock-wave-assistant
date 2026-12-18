@@ -236,13 +236,17 @@
       "changdian_pre_event_return_pct": 1.6867,
       "peer_median_pre_event_return_pct": 3.8772,
       "changdian_minus_peer_median_pct": -2.1905,
-      "peer_count": 2
+      "peer_count": 2,
+      "minimum_peer_count": 3,
+      "comparison_status": "PROVISIONAL_SMALL_PEER_SAMPLE"
     },
     "60": {
       "changdian_pre_event_return_pct": 8.9032,
       "peer_median_pre_event_return_pct": 18.7213,
       "changdian_minus_peer_median_pct": -9.8181,
-      "peer_count": 2
+      "peer_count": 2,
+      "minimum_peer_count": 3,
+      "comparison_status": "PROVISIONAL_SMALL_PEER_SAMPLE"
     },
     "t1_20d": {
       "changdian_return_pct": 7.0258,
@@ -262,6 +266,14 @@
       "excess_vs_peer_median_pct": 21.3248,
       "peer_count": 2
     }
+  },
+  "peer_sample_policy": {
+    "minimum_peer_count_for_stable_comparison": 3,
+    "available_peer_count_by_event_date": 2,
+    "unavailable_peer_codes": [
+      "sz.002156"
+    ],
+    "rule": "Peer medians with fewer than the minimum peer count remain exploratory and must not be interpreted as stable industry-relative evidence."
   },
   "limitations": [
     "Only two directly comparable listed peers are included; peer set is not a complete semiconductor packaging universe.",
