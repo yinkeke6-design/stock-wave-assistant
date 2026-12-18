@@ -5,13 +5,26 @@ from __future__ import annotations
 
 import unittest
 
-from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _periodic_report_rank
+from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _periodic_report_rank, _select_cninfo_fulltext_candidates
 
 
 class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
     def test_financial_statement_reports_rank_ahead_of_prospectus_summaries(self):
         self.assertLess(_periodic_report_rank("2012年第一季度报告全文"), _periodic_report_rank("公开发行2011年公司债券募集说明书摘要"))
         self.assertLess(_periodic_report_rank("2023年年度报告"), _periodic_report_rank("招股说明书"))
+
+    def test_fulltext_selection_inspects_multiple_pit_periodic_reports(self):
+        candidates = [
+            {"title": "关于为先进封装子公司提供担保的公告", "url": "keyword.pdf", "is_periodic": False},
+            {"title": "2014年第一季度报告", "url": "q1.pdf", "is_periodic": True},
+            {"title": "2013年年度报告", "url": "annual.pdf", "is_periodic": True},
+            {"title": "2013年第三季度报告", "url": "q3.pdf", "is_periodic": True},
+            {"title": "公开发行公司债券募集说明书", "url": "prospectus.pdf", "is_periodic": True},
+        ]
+        selected = _select_cninfo_fulltext_candidates(candidates, max_fulltext_pdfs=4)
+        self.assertEqual([x["url"] for x in selected],
+                         ["keyword.pdf", "q1.pdf", "annual.pdf", "q3.pdf"])
+        self.assertEqual(len(_select_cninfo_fulltext_candidates(candidates, max_fulltext_pdfs=2)), 2)
 
     def test_financial_metric_context_picker_prefers_balance_sheet_table_over_narrative(self):
         text = (
