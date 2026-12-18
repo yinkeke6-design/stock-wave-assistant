@@ -76,7 +76,7 @@ class CrossSectionalPilotTests(unittest.TestCase):
         result = build_same_date_controls(reports, max_controls=2)
         row = result["20"]["outcomes"]["20"]
         self.assertEqual(row["matched_event_snapshots"], 1)
-        self.assertEqual(result["20"]["median_controls_per_event"], 2.0)
+        self.assertEqual(result["20"]["controls_per_event"]["median"], 2.0)
         # The nearest selected control has no forward data; only the other control
         # contributes to this horizon, proving future availability did not select it out.
         self.assertEqual(row["control_forward_median_pct"], 5.0)
