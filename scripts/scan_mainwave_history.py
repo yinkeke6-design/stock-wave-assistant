@@ -36,6 +36,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str
         "base_6_24m_width_pct": technical.get("base_6_to_24m_width_pct"),
         "base_width_gates": result.get("base_width_gates"),
         "long_base_evidence": result.get("long_base_evidence"),
+        "technical_path_evidence": technical.get("technical_path_evidence"),
         "technical_path_evidence_status": (technical.get("technical_path_evidence") or {}).get("status"),
         "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
         "structural_exit_observation": held_state.get("stage") == "EXIT",
