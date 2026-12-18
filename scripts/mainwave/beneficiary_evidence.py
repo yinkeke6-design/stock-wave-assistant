@@ -196,6 +196,24 @@ def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
     return contexts
 
 
+def _select_best_pdf_text(candidates: List[tuple[str, str]]) -> tuple[str, str]:
+    """Prefer the extraction that preserves the most financial statement labels, then CJK text."""
+    if not candidates:
+        raise ValueError("No PDF text candidates supplied")
+    labels = (
+        "营业收入", "营业总收入", "营业成本", "归属于上市公司股东的净利润",
+        "加权平均净资产收益率", "经营活动产生的现金流量净额",
+        "存货", "应收账款", "流动资产合计", "流动负债合计", "负债合计",
+    )
+    def quality(item: tuple[str, str]) -> tuple[int, int, int]:
+        _, text = item
+        compact = re.sub(r"\\s+", "", text)
+        label_hits = sum(1 for label in labels if label in compact)
+        cjk_count = len(re.findall(r"[\\u4e00-\\u9fff]", text))
+        return label_hits, cjk_count, len(text)
+    return max(candidates, key=quality)
+
+
 def _lookup_cninfo_org(digits: str, cache_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     body, meta = http_request_cached(
         "https://www.cninfo.com.cn/new/information/topSearch/query",
@@ -223,16 +241,17 @@ def _extract_cninfo_pdf_excerpt(
     max_pdf_bytes: int = 4_500_000,
     timeout: int = 20,
 ) -> Dict[str, Any]:
-    """Download Cninfo PDF and extract genuine text via Ghostscript (cached, zero fabricated text)."""
+    """Extract original CNINFO PDF text using Poppler and Ghostscript, selecting the richer result."""
     cdir = cache_dir or (DEFAULT_CACHE_DIR / "http")
     cdir.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(f"pdf_txt:{pdf_url}".encode("utf-8")).hexdigest()[:24]
+    # Version the cache so previously incomplete Ghostscript-only extractions are retried.
+    key = hashlib.sha256(f"pdf_txt_v2:{pdf_url}".encode("utf-8")).hexdigest()[:24]
     txt_cache = cdir / f"pdf_{key}.txt"
     meta_cache = cdir / f"pdf_{key}.meta.json"
 
     raw_text: Optional[str] = None
     pdf_bytes_len: Optional[int] = None
-    backend = "ghostscript_txtwrite"
+    backend = "unknown"
 
     if txt_cache.exists() and meta_cache.exists():
         try:
@@ -244,10 +263,11 @@ def _extract_cninfo_pdf_excerpt(
             raw_text = None
 
     if raw_text is None:
+        pdftotext_bin = shutil.which("pdftotext")
         gs_bin = shutil.which("gs")
-        if not gs_bin:
+        if not pdftotext_bin and not gs_bin:
             return {
-                "text_extraction_status": "NO_GS_BINARY",
+                "text_extraction_status": "NO_PDF_TEXT_BACKEND",
                 "backend": None,
                 "body_keyword_hits": [],
                 "body_excerpt": None,
@@ -264,34 +284,52 @@ def _extract_cninfo_pdf_excerpt(
             if len(raw_pdf) > max_pdf_bytes:
                 return {
                     "text_extraction_status": "SKIPPED_LARGE_PDF",
-                    "backend": backend,
+                    "backend": None,
                     "pdf_bytes": len(raw_pdf),
                     "body_keyword_hits": [],
                     "body_excerpt": None,
                 }
             pdf_bytes_len = len(raw_pdf)
-            proc = subprocess.run(
-                [gs_bin, "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=txtwrite", "-sOutputFile=-", "-"],
-                input=raw_pdf,
-                capture_output=True,
-                timeout=timeout,
-            )
-            raw_text = proc.stdout.decode("utf-8", errors="ignore")
+            candidates: List[tuple[str, str]] = []
+            if pdftotext_bin:
+                try:
+                    proc = subprocess.run(
+                        [pdftotext_bin, "-layout", "-enc", "UTF-8", "-", "-"],
+                        input=raw_pdf, capture_output=True, timeout=timeout,
+                    )
+                    if proc.returncode == 0 and proc.stdout:
+                        candidates.append(("pdftotext_layout", proc.stdout.decode("utf-8", errors="ignore")))
+                except Exception:
+                    pass
+            if gs_bin:
+                try:
+                    proc = subprocess.run(
+                        [gs_bin, "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=txtwrite", "-sOutputFile=-", "-"],
+                        input=raw_pdf, capture_output=True, timeout=timeout,
+                    )
+                    if proc.stdout:
+                        candidates.append(("ghostscript_txtwrite", proc.stdout.decode("utf-8", errors="ignore")))
+                except Exception:
+                    pass
+            if not candidates:
+                raise RuntimeError("Both pdftotext and Ghostscript failed to extract PDF text")
+            backend, raw_text = _select_best_pdf_text(candidates)
             txt_cache.write_text(raw_text, encoding="utf-8")
             meta_cache.write_text(
-                json.dumps({"pdf_url": pdf_url, "pdf_bytes": pdf_bytes_len, "backend": backend}),
+                json.dumps({"pdf_url": pdf_url, "pdf_bytes": pdf_bytes_len, "backend": backend,
+                            "candidate_backends": [x[0] for x in candidates]}),
                 encoding="utf-8",
             )
         except Exception as exc:
             return {
                 "text_extraction_status": "DOWNLOAD_OR_PARSE_ERROR",
                 "backend": backend,
-                "error": str(exc)[:160],
+                "error": str(exc)[:200],
                 "body_keyword_hits": [],
                 "body_excerpt": None,
             }
 
-    # Filter out multi-line Ghostscript diagnostic warnings cleanly
+    # Filter out multi-line Ghostscript diagnostic warnings cleanly.
     gs_noise = (
         "attempting to load the font using its name.",
         "Output may be incorrect.",
@@ -300,14 +338,14 @@ def _extract_cninfo_pdf_excerpt(
     )
     lines = []
     for ln in raw_text.splitlines():
-        s = ln.strip()
-        if not s or s.startswith("****") or re.match(r"^Page\s+\d+$", s):
+        line = ln.strip()
+        if not line or line.startswith("****") or re.match(r"^Page\\s+\\d+$", line):
             continue
-        if any(ns in s for ns in gs_noise):
+        if any(ns in line for ns in gs_noise):
             continue
-        lines.append(s)
-    cleaned = re.sub(r"\s+", " ", " ".join(lines)).strip()
-    cjk_chars = re.findall(r"[\u4e00-\u9fff]", cleaned)
+        lines.append(line)
+    cleaned = re.sub(r"\\s+", " ", " ".join(lines)).strip()
+    cjk_chars = re.findall(r"[\\u4e00-\\u9fff]", cleaned)
     cjk_count = len(cjk_chars)
     if cjk_count < 80 or len(set(cjk_chars)) < 25:
         return {
@@ -335,7 +373,7 @@ def _extract_cninfo_pdf_excerpt(
             excerpt = cleaned[start : start + 420]
             break
 
-    period_m = re.search(r"(20\d{2}\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)", cleaned[:800])
+    period_m = re.search(r"(20\\d{2}\\s*年(?:度|第一季度|半年度|第三季度|第[一二三]季度)?)", cleaned[:800])
     return {
         "text_extraction_status": "EXTRACTED_TEXT",
         "backend": backend,
@@ -349,7 +387,6 @@ def _extract_cninfo_pdf_excerpt(
         "financial_metric_contexts": financial_metric_contexts,
         "body_excerpt": excerpt,
     }
-
 
 def _fetch_cninfo_announcements_pit(
     code: str,
@@ -663,6 +700,7 @@ def trace_beneficiary_evidence(
                 inspected_titles.append(str(rec.get("title") or ""))
                 pdf_info = _extract_cninfo_pdf_excerpt(url, keywords, cache_dir=cache_dir)
                 rec["text_extraction_status"] = pdf_info.get("text_extraction_status")
+                rec["text_extraction_backend"] = pdf_info.get("backend")
                 metric_contexts = pdf_info.get("financial_metric_contexts") or []
                 if rec.get("is_periodic") and metric_contexts:
                     rec["financial_metric_contexts"] = metric_contexts
@@ -754,7 +792,8 @@ def trace_beneficiary_evidence(
             "fulltext_extracted_count": extracted_ok,
             "financial_metric_contexts_count": sum(len(x.get("financial_metric_contexts") or []) for x in evidence_records),
             "body_keyword_hits": all_body_hits,
-            "extractor_backend": "ghostscript_txtwrite" if shutil.which("gs") else None,
+            "extractor_backends_available": [name for name, binary in (("pdftotext_layout", shutil.which("pdftotext")), ("ghostscript_txtwrite", shutil.which("gs"))) if binary],
+            "extractor_backends_used": sorted({x.get("text_extraction_backend") for x in evidence_records if x.get("text_extraction_backend")}),
         },
         "eastmoney_zygcfx_status": em_biz.get("status"),
         "eastmoney_zygcfx_report_date": em_biz.get("report_date"),
