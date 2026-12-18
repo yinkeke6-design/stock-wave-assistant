@@ -17,7 +17,7 @@ def select_cooldown_rows(rows, code_index, rn_index, cooldown=120):
     chosen=[]
     last_code=None
     last_rn=-10**12
-    for row in rows:
+    for row in sorted(rows,key=lambda r:(r[code_index],int(r[rn_index]))):
         code=row[code_index]
         rn=int(row[rn_index])
         if code!=last_code or rn-last_rn>=cooldown:
