@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-"""Build point-in-time snapshots before retrospective price-acceleration clusters.
-
-The episode dates are outcome labels used only to locate historical windows.
-No post-snapshot values are copied into snapshot features.
-"""
+"""Point-in-time snapshots and outcome-blind time-matched controls."""
 from __future__ import annotations
-
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from statistics import median
+from typing import Any, Dict, List, Optional
 
 WINDOWS = (20, 40, 60)
 FEATURE_KEYS = (
@@ -20,49 +16,105 @@ FEATURE_KEYS = (
     "technical_path_evidence_status", "ma_bullish_aligned",
 )
 
-
-def _first_date(rows: List[Dict[str, Any]], predicate) -> str | None:
+def _first_date(rows: List[Dict[str, Any]], predicate) -> Optional[str]:
     return next((row.get("date") for row in rows if predicate(row)), None)
 
+def _forward_close_returns(states: List[Dict[str, Any]], index: int) -> Dict[str, Optional[float]]:
+    current = states[index].get("close")
+    if not isinstance(current, (int, float)) or current <= 0:
+        return {str(h): None for h in WINDOWS}
+    result = {}
+    for horizon in WINDOWS:
+        future_index = index + horizon
+        future = states[future_index].get("close") if future_index < len(states) else None
+        result[str(horizon)] = (
+            round((future / current - 1.0) * 100.0, 4)
+            if isinstance(future, (int, float)) and future > 0 else None
+        )
+    return result
+
+def _median(values: List[float]) -> Optional[float]:
+    return round(median(values), 4) if values else None
 
 def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
     states = scan.get("daily_states") or []
     summary = scan.get("daily_state_summary") or {}
     episodes = summary.get("price_acceleration_candidates_60d_ge_30pct") or []
     index_by_date = {row.get("date"): i for i, row in enumerate(states) if row.get("date")}
-
+    event_indices = sorted(
+        index_by_date[e["signal_start_date"]]
+        for e in episodes
+        if e.get("signal_start_date") in index_by_date
+    )
+    exclusion_radius = 120
     audited = []
+    cohorts = {str(w): {"event": [], "controls": []} for w in WINDOWS}
+
     for episode in episodes:
         start_date = episode.get("signal_start_date")
         start_idx = index_by_date.get(start_date)
         snapshots = {}
         for window in WINDOWS:
+            key = str(window)
             if start_idx is None or start_idx - window < 0:
-                snapshots[str(window)] = {
-                    "status": "INSUFFICIENT_PRIOR_SESSIONS",
-                    "snapshot_date": None,
-                    "features": None,
-                }
+                snapshots[key] = {"status": "INSUFFICIENT_PRIOR_SESSIONS",
+                                  "snapshot_date": None, "features": None,
+                                  "forward_close_returns_pct": None}
                 continue
-            row = states[start_idx - window]
-            snapshots[str(window)] = {
+            snapshot_index = start_idx - window
+            row = states[snapshot_index]
+            forward = _forward_close_returns(states, snapshot_index)
+            snapshots[key] = {
                 "status": "AVAILABLE",
                 "sessions_before_first_threshold_date": window,
                 "snapshot_date": row.get("date"),
-                "features": {key: row.get(key) for key in FEATURE_KEYS},
+                "features": {field: row.get(field) for field in FEATURE_KEYS},
+                "forward_close_returns_pct": forward,
             }
+            cohorts[key]["event"].append({
+                "candidate_id": episode.get("candidate_id"),
+                "snapshot_date": row.get("date"),
+                "forward_close_returns_pct": forward,
+            })
 
-        # Timeline markers are cut off at the retrospective event date; never
-        # inspect later states when describing what was known by that date.
-        asof_states = states[: start_idx + 1] if start_idx is not None else []
+            # Select controls using calendar year and distance only. Future
+            # returns are computed after selection and never affect selection.
+            year = str(row.get("date") or "")[:4]
+            eligible = []
+            for control_index, control_row in enumerate(states):
+                if control_index + max(WINDOWS) >= len(states):
+                    continue
+                if str(control_row.get("date") or "")[:4] != year:
+                    continue
+                close = control_row.get("close")
+                if not isinstance(close, (int, float)) or close <= 0:
+                    continue
+                if any(abs(control_index - event_index) <= exclusion_radius
+                       for event_index in event_indices):
+                    continue
+                eligible.append((abs(control_index - snapshot_index), control_index))
+            selected = sorted(eligible)[:10]
+            cohorts[key]["controls"].append({
+                "event_candidate_id": episode.get("candidate_id"),
+                "event_snapshot_date": row.get("date"),
+                "selection_rule": "same calendar year; nearest eligible dates; exclude +/-120 sessions around all event starts; outcome-blind",
+                "control_dates": [
+                    {
+                        "date": states[i].get("date"),
+                        "forward_close_returns_pct": _forward_close_returns(states, i),
+                        "features": {field: states[i].get(field) for field in FEATURE_KEYS},
+                    }
+                    for _, i in selected
+                ],
+            })
+
+        asof_states = states[:start_idx + 1] if start_idx is not None else []
         first_candidate = _first_date(
-            asof_states, lambda row: bool((row.get("long_base_evidence") or {}).get(
-                "consolidation_duration_candidates"
-            )) or bool((row.get("long_base_evidence") or {}).get("qualified_width_windows"))
+            asof_states,
+            lambda r: bool((r.get("long_base_evidence") or {}).get("consolidation_duration_candidates"))
+            or bool((r.get("long_base_evidence") or {}).get("qualified_width_windows"))
         )
-        first_qualified = _first_date(
-            asof_states, lambda row: row.get("base_valid") is True
-        )
+        first_qualified = _first_date(asof_states, lambda r: r.get("base_valid") is True)
         audited.append({
             "candidate_id": episode.get("candidate_id"),
             "retrospective_episode_label": {
@@ -77,15 +129,38 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
                 "first_consolidation_candidate_evidence_asof_event": first_candidate,
                 "first_qualified_long_base_asof_event": first_qualified,
             },
-            "interpretation": (
-                "Retrospective event-study sample only. Snapshot features are copied from "
-                "the causal daily state at or before snapshot_date. Episode outcomes are "
-                "kept separate and must never be used as predictor features."
-            ),
+            "interpretation": "Retrospective event study only. Snapshot features are causal as-of values; outcomes are separate.",
         })
 
+    comparison = {}
+    for window, group in cohorts.items():
+        event_values = {
+            h: [r["forward_close_returns_pct"].get(h) for r in group["event"]
+                if r["forward_close_returns_pct"].get(h) is not None]
+            for h in ("20", "40", "60")
+        }
+        control_values = {
+            h: [c["forward_close_returns_pct"].get(h)
+                for batch in group["controls"] for c in batch["control_dates"]
+                if c["forward_close_returns_pct"].get(h) is not None]
+            for h in ("20", "40", "60")
+        }
+        comparison[window] = {
+            "event_snapshot_count": len(group["event"]),
+            "control_dates_count": sum(len(b["control_dates"]) for b in group["controls"]),
+            "outcome_summary": {
+                h: {
+                    "event_median_forward_close_return_pct": _median(event_values[h]),
+                    "control_median_forward_close_return_pct": _median(control_values[h]),
+                    "event_positive_rate_pct": round(sum(v > 0 for v in event_values[h]) / len(event_values[h]) * 100, 2) if event_values[h] else None,
+                    "control_positive_rate_pct": round(sum(v > 0 for v in control_values[h]) / len(control_values[h]) * 100, 2) if control_values[h] else None,
+                } for h in ("20", "40", "60")
+            },
+            "controls_by_event": group["controls"],
+        }
+
     return {
-        "schema_version": "mainwave-pre-acceleration-audit-v1",
+        "schema_version": "mainwave-pre-acceleration-audit-v2",
         "research_only": True,
         "code": scan.get("code"),
         "source_scan_start": scan.get("scan_start"),
@@ -94,15 +169,22 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
         "episode_count": len(audited),
         "snapshot_windows_sessions": list(WINDOWS),
         "episodes": audited,
+        "event_vs_control_comparison": comparison,
+        "control_design": {
+            "method": "same-calendar-year nearest-date controls",
+            "max_controls_per_event_snapshot": 10,
+            "exclude_within_sessions_of_any_event_start": exclusion_radius,
+            "selection_uses_future_outcomes": False,
+            "matching_status": "TIME_MATCHED_DESCRIPTIVE_NOT_COVARIATE_MATCHED",
+        },
         "limitations": [
             "Acceleration clusters are retrospective labels, not exact launch dates.",
-            "This is a single-stock descriptive audit, not a predictive validation.",
-            "No matched control dates or cross-sectional base rates are included.",
+            "Single-stock descriptive event study, not predictive validation.",
+            "Controls are time-matched only, not covariate or market-regime matched.",
             "Policy, industry, fundamental, institutional-flow and LHB inputs were not supplied.",
-            "No trade fills, costs, slippage, drawdown or profitability are measured.",
+            "Close-to-close outcomes are not trade fills and exclude costs, slippage and drawdown.",
         ],
     }
-
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -113,15 +195,11 @@ def main() -> None:
     report = build_pre_acceleration_audit(scan)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-                      encoding="utf-8")
-    print(json.dumps({
-        "code": report["code"],
-        "episode_count": report["episode_count"],
-        "windows": report["snapshot_windows_sessions"],
-        "research_only": report["research_only"],
-    }, ensure_ascii=False))
-
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps({"code": report["code"], "episode_count": report["episode_count"],
+                      "windows": report["snapshot_windows_sessions"],
+                      "control_counts": {k: v["control_dates_count"] for k, v in report["event_vs_control_comparison"].items()}},
+                     ensure_ascii=False))
 
 if __name__ == "__main__":
     main()
