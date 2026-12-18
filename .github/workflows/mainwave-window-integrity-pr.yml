@@ -15,6 +15,8 @@ on:
       - "scripts/test_mainwave_technical_paths.py"
       - "scripts/test_mainwave_window_integrity.py"
       - "scripts/test_mainwave_stage_machine.py"
+      - "scripts/mainwave/pre_acceleration_audit.py"
+      - "scripts/test_pre_acceleration_audit.py"
       - ".github/workflows/mainwave-window-integrity-pr.yml"
 
 permissions:
@@ -44,6 +46,10 @@ jobs:
         env:
           PYTHONPATH: .
         run: python scripts/test_mainwave_window_integrity.py -v
+      - name: Run pre-acceleration audit regression tests
+        env:
+          PYTHONPATH: .
+        run: python scripts/test_pre_acceleration_audit.py -v
       - name: Verify test discovery
         env:
           PYTHONPATH: .
