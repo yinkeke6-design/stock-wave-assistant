@@ -50,6 +50,12 @@ jobs:
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
 
+      - name: Test historical episode segmentation
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py
+          python -m unittest scripts.test_scan_mainwave_history -v
+
       - name: Run Changdian and recent-IPO rolling path audit
         env:
           PYTHONPATH: scripts
