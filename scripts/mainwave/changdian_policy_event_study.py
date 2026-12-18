@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date, timedelta
 from pathlib import Path
 from statistics import median
 from typing import Any, Dict, List, Optional
 
 from mainwave.data_standard import DEFAULT_BAOSTOCK_DIR, DEFAULT_CACHE_DIR
 from mainwave.market_engine import build_market_index_and_extract, load_stock_bars
+from mainwave.trading_calendar import query_baostock_trade_calendar
 
 EVENT_DATE = "2014-06-26"
 SECURITIES = {
@@ -220,13 +222,18 @@ def build_report(
     bars_by_code: Dict[str, List[Dict[str, Any]]],
     *,
     event_date: str = EVENT_DATE,
+    trading_calendar: Optional[List[str]] = None,
+    calendar_source: str = "STUDY_SECURITY_DATE_UNION_UNVERIFIED",
 ) -> Dict[str, Any]:
-    trading_calendar = sorted({
-        str(row.get("date") or "")[:10]
-        for rows in bars_by_code.values()
-        for row in rows
-        if str(row.get("date") or "")[:10]
-    })
+    if trading_calendar is None:
+        trading_calendar = sorted({
+            str(row.get("date") or "")[:10]
+            for rows in bars_by_code.values()
+            for row in rows
+            if str(row.get("date") or "")[:10]
+        })
+    else:
+        trading_calendar = sorted(set(str(day)[:10] for day in trading_calendar))
     securities = {
         code: analyze_security_path(
             code, name, bars_by_code.get(code, []), event_date=event_date,
@@ -283,6 +290,20 @@ def build_report(
         },
         "securities": securities,
         "relative_strength": peer_relative,
+        "trading_calendar": {
+            "source": calendar_source,
+            "session_count": len(trading_calendar),
+            "coverage_status": (
+                "VERIFIED_COMPLETE" if calendar_source == "BaoStock query_trade_dates"
+                else "UNVERIFIED_SECURITY_DATE_UNION"
+            ),
+        },
+        "event_time_identification": {
+            "public_time_local": "2014-06-26 10:16",
+            "daily_ohlc_can_isolate_post_publication_move": False,
+            "status": "INTRADAY_DATA_REQUIRED_TO_IDENTIFY_POST_10_16_REACTION",
+            "note": "Event-day close return spans the full session and cannot isolate the price move after the 10:16 publication time.",
+        },
         "peer_sample_policy": {
             "minimum_peer_count_for_stable_comparison": MIN_PEERS_FOR_STABLE_COMPARISON,
             "available_peer_count_by_event_date": sum(
@@ -297,6 +318,7 @@ def build_report(
             "The shared trading calendar is the union of dates present in the available study securities; dates absent from every included security cannot be recovered from this event-study input.",
             "Only two directly comparable listed peers are included; peer set is not a complete semiconductor packaging universe.",
             "Price co-movement cannot establish that the policy caused the return.",
+            "The event-day close-to-close move cannot isolate the post-10:16 announcement reaction without intraday quotes/trades.",
             "No contemporaneous order, customer, product-price, capacity-utilization or earnings-surprise evidence is included here.",
             "Adjusted prices use the causal backAdjustFactor available on each trading date; this study is descriptive and excludes transaction costs.",
         ],
@@ -316,7 +338,20 @@ def main() -> int:
         code: load_stock_bars(code, baostock_dir=args.baostock_dir, cache_dir=args.cache_dir)
         for code in codes
     }
-    report = build_report(bars, event_date=args.event_date)
+    event = date.fromisoformat(args.event_date)
+    calendar_start = (event - timedelta(days=500)).isoformat()
+    calendar_end = (event + timedelta(days=500)).isoformat()
+    calendar_result = query_baostock_trade_calendar(calendar_start, calendar_end)
+    if calendar_result.get("status") == "AVAILABLE" and calendar_result.get("coverage_complete"):
+        calendar_days = calendar_result.get("trading_sessions", [])
+        calendar_source = "BaoStock query_trade_dates"
+    else:
+        calendar_days = None
+        calendar_source = "STUDY_SECURITY_DATE_UNION_UNVERIFIED"
+    report = build_report(
+        bars, event_date=args.event_date,
+        trading_calendar=calendar_days, calendar_source=calendar_source,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
