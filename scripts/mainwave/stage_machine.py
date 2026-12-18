@@ -252,7 +252,8 @@ def evaluate_stage(
     # separate observation routes. A failed long-base width gate must not
     # erase a valid continuation observation, but it must remain visible in
     # the audit fields and must never become a trigger/trade instruction.
-    long_base_stage = stage
+    # Keep the long-base result distinct from an evidence-radar-only WATCH.
+    long_base_stage = stage if base_valid else None
     continuation_path = evaluate_continuation_path(technical=technical, radar=radar)
     stage_path = (
         "LONG_BASE" if base_valid and stage is not None
