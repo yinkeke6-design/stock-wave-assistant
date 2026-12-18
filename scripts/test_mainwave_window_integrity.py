@@ -62,6 +62,13 @@ class TechnicalWindowIntegrityTests(unittest.TestCase):
         result = compute_technical_features("sh.600584", bars[-1]["date"], bars_override=bars)
         self.assertFalse(result["false_breakdown_reclaim"])
 
+    def test_vcp_segment_with_zero_high_is_unavailable(self):
+        bars = make_bars(120)
+        bars[-3]["adj_high"] = 0
+        result = _compute_vcp_contractions(bars)
+        self.assertEqual(result["status"], "NOT_AVAILABLE")
+        self.assertFalse(result["vcp_contracting"])
+
     def test_vcp_segment_with_missing_high_low_is_unavailable(self):
         bars = make_bars(120)
         bars[-3]["adj_low"] = None
