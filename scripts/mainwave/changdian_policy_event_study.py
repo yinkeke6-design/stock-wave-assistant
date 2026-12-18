@@ -56,7 +56,7 @@ def analyze_security_path(
         raise ValueError(f"Duplicate trading dates for {code}")
     tradable = [
         row for row in ordered
-        if str(row.get("tradestatus", "1")).strip() == "1"
+        if str(row.get("tradestatus") or "").strip() == "1"
         and _number(row, "adj_close") is not None
     ]
     tdates = [str(x["date"])[:10] for x in tradable]
@@ -94,6 +94,7 @@ def analyze_security_path(
     if entry:
         entry_open = _number(entry, "adj_open")
         t1.update({
+            "status": "AVAILABLE" if entry_open is not None else "ENTRY_OPEN_UNAVAILABLE",
             "entry_date": entry.get("date"),
             "entry_adj_open": entry_open,
             "event_close_to_t1_open_gap_pct": _return_pct(event_close, entry_open),
@@ -103,8 +104,16 @@ def analyze_security_path(
             exit_idx = entry_idx + horizon - 1
             exit_bar = tradable[exit_idx] if exit_idx < len(tradable) else None
             exit_close = _number(exit_bar, "adj_close") if exit_bar else None
+            if entry_open is None:
+                status = "ENTRY_OPEN_UNAVAILABLE"
+            elif exit_bar is None:
+                status = "INSUFFICIENT_FORWARD_HISTORY"
+            elif exit_close is None:
+                status = "EXIT_CLOSE_UNAVAILABLE"
+            else:
+                status = "AVAILABLE"
             t1["horizons"][str(horizon)] = {
-                "status": "AVAILABLE" if exit_bar else "INSUFFICIENT_FORWARD_HISTORY",
+                "status": status,
                 "exit_date": exit_bar.get("date") if exit_bar else None,
                 "open_to_close_return_pct": _return_pct(entry_open, exit_close),
             }
