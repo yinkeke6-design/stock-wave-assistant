@@ -47,6 +47,9 @@ def summarize_scan(report: Dict[str, Any]) -> Dict[str, Any]:
         "first_long_base_evidence": first_long_base.get("date") if first_long_base else None,
         "continuation_observation_days": summary["continuation_observation_days"],
         "explicit_trade_signals": summary["explicit_trade_signals"],
+        "price_acceleration_candidates_60d_ge_30pct": summary.get(
+            "price_acceleration_candidates_60d_ge_30pct", []
+        ),
     }
 
 
