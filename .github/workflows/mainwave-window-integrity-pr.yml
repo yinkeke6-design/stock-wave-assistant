@@ -12,6 +12,8 @@ on:
       - "scripts/test_policy_event_pit_dates.py"
       - "scripts/mainwave/changdian_policy_event_study.py"
       - "scripts/test_changdian_policy_event_study.py"
+      - "scripts/mainwave/beneficiary_evidence.py"
+      - "scripts/test_mainwave_beneficiary_evidence.py"
       - "data/policy-events-history.json"
       - "scripts/mainwave/market_engine.py"
       - "scripts/mainwave/technical_paths.py"
@@ -46,6 +48,10 @@ jobs:
         env:
           PYTHONPATH: scripts
         run: python scripts/test_policy_event_pit_dates.py -v
+      - name: Run beneficiary evidence extraction tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_mainwave_beneficiary_evidence.py -v
       - name: Run Changdian peer event study tests
         env:
           PYTHONPATH: scripts
