@@ -61,13 +61,13 @@
 - 案例状态：`INCOMPLETE_CORE_GAP`，不是完整证据链。
 - 政策层：`AVAILABLE`。
 - PIT 行业层：`AVAILABLE`。
-- 公司受益证据：`PRODUCT_TECH_RELATED (C_PARTIAL)`，尚未达到直接业务/订单的强证据等级。
+- 首轮只提取两份文件时，公司受益证据为 `PRODUCT_TECH_RELATED (C_PARTIAL)`；扩展为四份 PIT 文件后，读取到 2013 年年报的产品产销量和订单/产能利用率证据，升级为 `DISCLOSED_ORDER (B_AUTHORITATIVE)`。
 - 财务层：`PARTIAL`。
 - 机构资金层：`AVAILABLE`；独立机构调研层：`NOT_AVAILABLE`。
 - 技术行情层：`COMPUTED_REAL_OHLCV`。
-- 雷达：`NO_SIGNAL`；六阶段状态：`BASE_NOT_QUALIFIED`。
+- 首轮两文件提取时雷达为 `NO_SIGNAL`；四文件提取后雷达升级为 `OBSERVATION_POOL`，六阶段状态为 `WATCH / EVIDENCE_RADAR`。
 
-按 2014-06-26 收盘后信息，模拟最早下一交易日 2014-06-27 开盘进入，后续结果为：
+四文件提取后的证据链仍为 `INCOMPLETE_CORE_GAP`，因为五维财务交叉核验尚未全部通过。按 2014-06-26 收盘后信息，模拟最早下一交易日 2014-06-27 开盘进入，后续结果为：
 - 20 交易日：净收益 +8.31%，MFE +23.28%，MAE -2.57%，最大回撤 -10.92%。
 - 60 交易日：净收益 +27.21%，MFE +37.43%，MAE -2.57%，最大回撤 -10.92%。
 - 120 交易日：净收益 +38.65%，MFE +44.56%，MAE -2.57%，最大回撤 -14.12%。
