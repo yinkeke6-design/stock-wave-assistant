@@ -13,7 +13,7 @@ FEATURE_KEYS = (
     "continuation_eligible", "close", "ma20", "ma60", "ret20_pct",
     "ret60_pct", "pos250_pct", "base120_width_pct", "base250_width_pct",
     "base_6_24m_width_pct", "base_width_gates", "long_base_evidence",
-    "technical_path_evidence_status", "ma_bullish_aligned",
+    "technical_path_evidence_status", "technical_path_evidence", "ma_bullish_aligned",
 )
 
 def _first_date(rows: List[Dict[str, Any]], predicate) -> Optional[str]:
