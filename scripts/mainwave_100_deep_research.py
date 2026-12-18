@@ -40,6 +40,150 @@ def _median(values):
     return vals[n//2] if n%2 else (vals[n//2-1]+vals[n//2])/2
 
 
+def _quantile(values, q):
+    vals=sorted(float(v) for v in values if v is not None)
+    if not vals:
+        return None
+    pos=(len(vals)-1)*q
+    low=int(pos); high=min(low+1,len(vals)-1)
+    return vals[low]+(vals[high]-vals[low])*(pos-low)
+
+
+def _bootstrap_mean_ci(values, *, seed=20261218, reps=10000):
+    """Percentile CI resampling securities (clusters), never individual events."""
+    vals=[float(v) for v in values if v is not None]
+    if not vals:
+        return {"lower_95":None,"median":None,"upper_95":None,"replicates":0}
+    import random
+    rng=random.Random(seed)
+    n=len(vals)
+    means=[]
+    for _ in range(reps):
+        means.append(sum(vals[rng.randrange(n)] for _ in range(n))/n)
+    means.sort()
+    return {
+        "lower_95":means[int(0.025*reps)],
+        "median":means[int(0.5*reps)],
+        "upper_95":means[min(reps-1,int(0.975*reps))],
+        "replicates":reps,
+        "resampling_unit":"security/ticker",
+        "seed":seed,
+    }
+
+
+def security_cluster_diagnostics(events, *, seed=20261218, bootstrap_reps=10000):
+    """Equal-security and first-event sensitivity; future extrema remain non-tradable labels."""
+    by_code={}
+    for event in events:
+        by_code.setdefault(event["code"],[]).append(event)
+    per_security=[]
+    for code, rows in sorted(by_code.items()):
+        rows=sorted(rows,key=lambda x:(x["signal_date"],int(x.get("rn") or 0)))
+        valid=[x for x in rows if x.get("future_bars120")==120
+               and x.get("future_max_up120_pct") is not None]
+        if not valid:
+            per_security.append({
+                "code":code,"candidate_event_count":len(rows),"complete_120bar_event_count":0,
+                "median_future_max_up120_pct":None,"mean_future_max_up120_pct":None,
+                "hit_ge_50_pct":None,"hit_ge_100_pct":None,"first_complete_event_date":None,
+                "first_complete_event_future_max_up120_pct":None,
+            })
+            continue
+        outcomes=[float(x["future_max_up120_pct"]) for x in valid]
+        first=valid[0]
+        per_security.append({
+            "code":code,
+            "candidate_event_count":len(rows),
+            "complete_120bar_event_count":len(valid),
+            "median_future_max_up120_pct":_median(outcomes),
+            "mean_future_max_up120_pct":_mean(outcomes),
+            "hit_ge_50_pct":sum(x>=50 for x in outcomes)/len(outcomes)*100.0,
+            "hit_ge_100_pct":sum(x>=100 for x in outcomes)/len(outcomes)*100.0,
+            "first_complete_event_date":first["signal_date"],
+            "first_complete_event_future_max_up120_pct":float(first["future_max_up120_pct"]),
+        })
+
+    complete=[x for x in per_security if x["complete_120bar_event_count"]>0]
+    stock_medians=[x["median_future_max_up120_pct"] for x in complete]
+    stock_means=[x["mean_future_max_up120_pct"] for x in complete]
+    stock_hit50=[x["hit_ge_50_pct"] for x in complete]
+    stock_hit100=[x["hit_ge_100_pct"] for x in complete]
+    first_values=[x["first_complete_event_future_max_up120_pct"] for x in complete]
+    first_hit50=[100.0 if x>=50 else 0.0 for x in first_values]
+    first_hit100=[100.0 if x>=100 else 0.0 for x in first_values]
+
+    counts=sorted((len(rows) for rows in by_code.values()),reverse=True)
+    total=len(events)
+    concentration={}
+    for n in (1,5,10,20):
+        concentration[f"top_{n}_security_event_share_pct"]=(
+            sum(counts[:n])/total*100.0 if total else None
+        )
+        concentration[f"top_{n}_security_event_count"]=sum(counts[:n])
+
+    by_year={}
+    for event in events:
+        year=str(event["signal_date"])[:4]
+        item=by_year.setdefault(year,{"candidate_events":0,"securities":set(),"complete_120bar_events":0})
+        item["candidate_events"]+=1
+        item["securities"].add(event["code"])
+        if event.get("future_bars120")==120:
+            item["complete_120bar_events"]+=1
+    by_year={year:{
+        "candidate_events":v["candidate_events"],
+        "securities":len(v["securities"]),
+        "complete_120bar_events":v["complete_120bar_events"],
+    } for year,v in sorted(by_year.items())}
+
+    return {
+        "sampling_unit":"security/ticker",
+        "candidate_events":total,
+        "securities_with_candidates":len(by_code),
+        "complete_120bar_events":sum(x["complete_120bar_event_count"] for x in per_security),
+        "securities_with_complete_120bar_events":len(complete),
+        "events_per_security":{
+            "median":_median(counts),
+            "p25":_quantile(counts,0.25),
+            "p75":_quantile(counts,0.75),
+            "max":max(counts) if counts else 0,
+        },
+        "event_concentration":concentration,
+        "security_equal_weighted":{
+            "mean_of_security_event_medians_pct":_mean(stock_medians),
+            "median_of_security_event_medians_pct":_median(stock_medians),
+            "mean_of_security_event_means_pct":_mean(stock_means),
+            "mean_security_hit_ge_50_pct":_mean(stock_hit50),
+            "median_security_hit_ge_50_pct":_median(stock_hit50),
+            "mean_security_hit_ge_100_pct":_mean(stock_hit100),
+            "median_security_hit_ge_100_pct":_median(stock_hit100),
+            "cluster_bootstrap_95_ci":{
+                "mean_security_event_median_pct":_bootstrap_mean_ci(stock_medians,seed=seed,reps=bootstrap_reps),
+                "mean_security_hit_ge_50_pct":_bootstrap_mean_ci(stock_hit50,seed=seed+1,reps=bootstrap_reps),
+                "mean_security_hit_ge_100_pct":_bootstrap_mean_ci(stock_hit100,seed=seed+2,reps=bootstrap_reps),
+            },
+        },
+        "first_complete_event_per_security":{
+            "n":len(first_values),
+            "median_future_max_up120_pct":_median(first_values),
+            "mean_future_max_up120_pct":_mean(first_values),
+            "hit_ge_50_pct":_mean(first_hit50),
+            "hit_ge_100_pct":_mean(first_hit100),
+            "cluster_bootstrap_95_ci":{
+                "hit_ge_50_pct":_bootstrap_mean_ci(first_hit50,seed=seed+3,reps=bootstrap_reps),
+                "hit_ge_100_pct":_bootstrap_mean_ci(first_hit100,seed=seed+4,reps=bootstrap_reps),
+            },
+        },
+        "by_signal_year":by_year,
+        "per_security":per_security,
+        "limitations":[
+            "The source sample remains the deterministic hash-selected 100-security exploration sample, not an industry/era/market-regime stratified sample.",
+            "Equal-security summaries and ticker-cluster bootstrap reduce repeated-event dominance but do not remove sample-selection bias or establish causality.",
+            "Future maximum adjusted close is an exploratory path label, not an executable return, win rate, or trading outcome.",
+            "First-event sensitivity selects the earliest event with a complete 120-trading-bar future window; it is not a prospective live-trading test.",
+        ],
+    }
+
+
 def match_quality_diagnostics(events, controls):
     """Describe overlap, balance, match distance and paired outcomes; never certify causality."""
     by_event={(e["code"],e["signal_date"]):e for e in events}
@@ -424,8 +568,10 @@ def main(daily, factors, output):
       "median_matched_event_future_max_up120_pct":_median([e["future_max_up120_pct"] for e in matched_events if e["future_bars120"]==120]),
       "median_matched_control_future_max_up120_pct":_median([c["control_future_max_up120_pct"] for c in controls_out if c["control_future_bars120"]==120])
     }
+    cluster_diagnostics=security_cluster_diagnostics(events,seed=20261218,bootstrap_reps=10000)
     report={
       "status":"exploratory_deepened_100_security_study_not_strategy_not_causal",
+      "security_cluster_diagnostics":cluster_diagnostics,
       "method":{
         "sample":"same deterministic hash-selected 100 codes from pinned BaoStock daily dataset",
         "price_adjustment":"ASOF LEFT JOIN same-code back-adjust factor by dividendOperateDate <= bar date; fallback factor 1.0 retained and must be audited",
