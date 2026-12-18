@@ -215,7 +215,9 @@ def _metric(evidence: Dict[str, Any], section: str, key: str) -> Optional[float]
     return _number(((evidence.get(section) or {}).get(key)))
 
 
-def summarize_pilot(stock_reports: List[Dict[str, Any]]) -> Dict[str, Any]:
+def summarize_pilot(
+    stock_reports: List[Dict[str, Any]], pre_threshold_only: bool = False
+) -> Dict[str, Any]:
     summary: Dict[str, Any] = {}
     for window in WINDOWS:
         snapshots = []
@@ -223,6 +225,12 @@ def summarize_pilot(stock_reports: List[Dict[str, Any]]) -> Dict[str, Any]:
             for event in stock.get("events", []):
                 snap = (event.get("pre_event_snapshots") or {}).get(str(window)) or {}
                 if snap.get("status") == "AVAILABLE":
+                    if pre_threshold_only:
+                        prior_ret = _number(
+                            ((snap.get("features") or {}).get("snapshot_ret60_pct"))
+                        )
+                        if prior_ret is None or prior_ret >= 30.0:
+                            continue
                     snapshots.append(snap)
         evidence = [
             (snap.get("features") or {}).get("technical_path_evidence") or {}
@@ -466,6 +474,9 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
         },
         "stock_reports": reports,
         "aggregate_pre_event_snapshots": summarize_pilot(reports),
+        "aggregate_strictly_pre_threshold_snapshots": summarize_pilot(
+            reports, pre_threshold_only=True
+        ),
         "same_date_matched_control_analysis": same_date_controls,
         "limitations": [
             "Stratified pilot sample only; not the complete 5,568-security universe.",
