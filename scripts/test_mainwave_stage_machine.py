@@ -231,9 +231,10 @@ class MainWaveStageMachineTests(unittest.TestCase):
                          "prior_consolidation_duration_sensitivity": {},
                      })
         result = evaluate_stage(technical=row)
-        self.assertTrue(result["base_valid"])
+        self.assertFalse(result["base_valid"])
         self.assertEqual(result["long_base_evidence"]["consolidation_duration_candidates"][0]["band"],
                          "15pct")
+        self.assertEqual(len(result["long_base_evidence"]["medium_base_candidates_not_long_base"]), 1)
         self.assertEqual(result["stage"], "TREND")
 
     def test_missing_width_windows_are_unknown_not_global_blockers(self):
@@ -247,7 +248,8 @@ class MainWaveStageMachineTests(unittest.TestCase):
                          "prior_consolidation_duration_sensitivity": {},
                      })
         result = evaluate_stage(technical=row)
-        self.assertTrue(result["base_valid"])
+        self.assertFalse(result["base_valid"])
+        self.assertEqual(len(result["long_base_evidence"]["medium_base_candidates_not_long_base"]), 1)
         self.assertIsNone(result["base_width_gates"]["base_120d_width_pct"])
         self.assertEqual(result["stage"], "TREND")
 
@@ -316,7 +318,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
         result = evaluate_stage(technical=row)
         candidate = result["long_base_evidence"]["consolidation_duration_candidates"][0]
 
-        self.assertTrue(result["base_valid"])
+        self.assertFalse(result["base_valid"])
         self.assertEqual(candidate["quality_profile"], "DESCRIPTIVE_NON_GATING")
         self.assertEqual(candidate["low_structure"], "HIGHER_LOW")
         self.assertEqual(candidate["volatility_state"], "CONTRACTING")
@@ -339,7 +341,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
         result = evaluate_stage(technical=row)
         candidate = result["long_base_evidence"]["consolidation_duration_candidates"][0]
 
-        self.assertTrue(result["base_valid"])
+        self.assertFalse(result["base_valid"])
         self.assertEqual(candidate["low_structure"], "UNKNOWN")
         self.assertEqual(candidate["volatility_state"], "UNKNOWN")
         self.assertEqual(candidate["amount_state"], "UNKNOWN")
@@ -362,6 +364,26 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertFalse(result["base_valid"])
         self.assertEqual(result["long_base_evidence"]["consolidation_duration_candidates"], [])
         self.assertIsNone(result["stage"])
+
+
+    def test_long_base_duration_requires_at_least_120_trading_sessions(self):
+        row = sample(
+            base_120d_width_pct=80, base_250d_width_pct=95,
+            base_6_to_24m_width_pct=130,
+            technical_path_evidence={
+                "status": "AVAILABLE",
+                "consolidation_duration_sensitivity": {
+                    "20pct": {"sessions": 120, "range_width_pct": 18.0}
+                },
+                "prior_consolidation_duration_sensitivity": {},
+            },
+        )
+        result = evaluate_stage(technical=row)
+        self.assertTrue(result["base_valid"])
+        self.assertEqual(
+            result["long_base_evidence"]["qualified_long_duration_candidates"][0]["sessions"],
+            120,
+        )
 
 
 if __name__ == "__main__":
