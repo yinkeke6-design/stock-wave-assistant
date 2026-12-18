@@ -254,7 +254,10 @@ def evaluate_stage(
     # the audit fields and must never become a trigger/trade instruction.
     long_base_stage = stage
     continuation_path = evaluate_continuation_path(technical=technical, radar=radar)
-    stage_path = "LONG_BASE" if stage is not None else "NONE"
+    stage_path = (
+        "LONG_BASE" if base_valid and stage is not None
+        else ("EVIDENCE_RADAR" if stage is not None else "NONE")
+    )
     if stage is None and continuation_path.get("eligible") is True:
         stage = "WATCH"
         stage_path = "CONTINUATION"
