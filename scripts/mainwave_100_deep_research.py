@@ -83,7 +83,7 @@ def match_quality_diagnostics(events, controls):
     event_up=[e.get("future_max_up120_pct") for _,e in matched
               if e.get("future_bars120")==120 and e.get("future_max_up120_pct") is not None]
     control_up=[c.get("control_future_max_up120_pct") for c,e in matched
-                if e.get("control_future_bars120")==120 and e.get("control_future_max_up120_pct") is not None
+                if c.get("control_future_bars120")==120 and c.get("control_future_max_up120_pct") is not None
                 and e.get("future_bars120")==120 and e.get("future_max_up120_pct") is not None]
     paired_delta=[float(e["future_max_up120_pct"])-float(c["control_future_max_up120_pct"])
                   for c,e in matched if e.get("future_bars120")==120
