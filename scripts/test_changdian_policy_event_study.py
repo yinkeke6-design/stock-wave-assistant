@@ -76,6 +76,21 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
         self.assertEqual(horizon["exit_date"], bars[56]["date"])
         self.assertEqual(horizon["status"], "DELAYED_EXIT_AFTER_SUSPENSION")
 
+    def test_missing_stock_bar_uses_shared_market_calendar_for_t1_delay(self):
+        bars = make_bars("sh.600584")
+        market_calendar = [row["date"] for row in bars]
+        scheduled_t1 = bars[51]["date"]
+        del bars[51]  # A suspended/missing stock bar is still a market session.
+        result = analyze_security_path(
+            "sh.600584", "长电科技", bars,
+            event_date="2014-06-26", trading_calendar=market_calendar,
+        )
+        execution = result["t1_open_execution"]
+        self.assertEqual(execution["scheduled_t1_date"], scheduled_t1)
+        self.assertEqual(execution["entry_date"], bars[51]["date"])
+        self.assertEqual(execution["entry_delay_sessions"], 1)
+        self.assertEqual(execution["status"], "DELAYED_ENTRY_AFTER_SUSPENSION")
+
     def test_missing_trade_status_is_not_assumed_tradable(self):
         bars = make_bars("sh.600584")
         for row in bars:
