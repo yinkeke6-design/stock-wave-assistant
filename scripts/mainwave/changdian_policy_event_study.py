@@ -24,6 +24,7 @@ SECURITIES = {
     "sh.603005": "晶方科技",
 }
 HORIZONS = (20, 40, 60)
+MIN_PEERS_FOR_STABLE_COMPARISON = 3
 
 
 def _number(row: Dict[str, Any], key: str) -> Optional[float]:
@@ -153,6 +154,11 @@ def build_report(
             "changdian_minus_peer_median_pct": round(focal_value - median(values), 4)
             if focal_value is not None and values else None,
             "peer_count": len(values),
+            "minimum_peer_count": MIN_PEERS_FOR_STABLE_COMPARISON,
+            "comparison_status": (
+                "COMPARABLE_SAMPLE" if len(values) >= MIN_PEERS_FOR_STABLE_COMPARISON
+                else "PROVISIONAL_SMALL_PEER_SAMPLE"
+            ),
         }
     for horizon in ("20", "40", "60"):
         values = [
@@ -181,6 +187,16 @@ def build_report(
         },
         "securities": securities,
         "relative_strength": peer_relative,
+        "peer_sample_policy": {
+            "minimum_peer_count_for_stable_comparison": MIN_PEERS_FOR_STABLE_COMPARISON,
+            "available_peer_count_by_event_date": sum(
+                1 for code in peer_codes if securities[code].get("status") == "AVAILABLE"
+            ),
+            "unavailable_peer_codes": [
+                code for code in peer_codes if securities[code].get("status") != "AVAILABLE"
+            ],
+            "rule": "Peer medians with fewer than the minimum peer count remain exploratory and must not be interpreted as stable industry-relative evidence.",
+        },
         "limitations": [
             "Only two directly comparable listed peers are included; peer set is not a complete semiconductor packaging universe.",
             "Price co-movement cannot establish that the policy caused the return.",
