@@ -59,6 +59,32 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
         self.assertEqual(report["schema_version"], "changdian-policy-peer-event-study-v1")
         self.assertEqual(report["relative_strength"]["20"]["peer_count"], 3)
         self.assertEqual(report["securities"]["sh.600584"]["status"], "AVAILABLE")
+        self.assertEqual(
+            report["relative_strength"]["20"]["comparison_status"],
+            "COMPARABLE_SAMPLE",
+        )
+        self.assertEqual(
+            report["peer_sample_policy"]["available_peer_count_by_event_date"],
+            3,
+        )
+
+    def test_two_available_peers_are_explicitly_provisional(self):
+        data = {
+            "sh.600584": make_bars("sh.600584", 1.0),
+            "sz.002185": make_bars("sz.002185", 0.9),
+            "sh.603005": make_bars("sh.603005", 1.2),
+            # Missing bars simulate a peer with no usable event-date trading record.
+        }
+        report = build_report(data, event_date="2014-06-26")
+        self.assertEqual(report["relative_strength"]["20"]["peer_count"], 2)
+        self.assertEqual(
+            report["relative_strength"]["20"]["comparison_status"],
+            "PROVISIONAL_SMALL_PEER_SAMPLE",
+        )
+        self.assertEqual(
+            report["peer_sample_policy"]["unavailable_peer_codes"],
+            ["sz.002156"],
+        )
 
 
 if __name__ == "__main__":
