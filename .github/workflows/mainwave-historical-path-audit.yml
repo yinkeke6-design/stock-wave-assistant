@@ -6,6 +6,8 @@ on:
       - research/window-integrity-audit-v2
     paths:
       - "scripts/run_mainwave_path_audit.py"
+      - "scripts/run_mainwave_cross_sectional_pilot.py"
+      - "scripts/test_mainwave_cross_sectional_pilot.py"
       - "scripts/test_mainwave_path_audit.py"
       - "scripts/scan_mainwave_history.py"
       - "scripts/mainwave/pre_acceleration_audit.py"
@@ -57,8 +59,8 @@ jobs:
       - name: Test historical episode segmentation
         run: |
           set -euo pipefail
-          python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py
-          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit -v
+          python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py scripts/run_mainwave_cross_sectional_pilot.py
+          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit scripts.test_mainwave_cross_sectional_pilot -v
 
       - name: Run Changdian and recent-IPO rolling path audit
         env:
@@ -75,6 +77,17 @@ jobs:
           python scripts/mainwave/pre_acceleration_audit.py \
             --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \
             --output output/mainwave-path-audit/CHANGDIAN-PRE-ACCELERATION-AUDIT.json
+
+      - name: Run stratified cross-sectional pre-acceleration pilot
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          MAINWAVE_CACHE_DIR: /tmp/mainwave-path-audit-cache
+        run: |
+          set -euo pipefail
+          python scripts/run_mainwave_cross_sectional_pilot.py \
+            --limit 120 \
+            --output output/mainwave-path-audit/CROSS-SECTIONAL-PRE-ACCELERATION-PILOT.json
 
       - name: Upload causal rolling audit reports
         uses: actions/upload-artifact@v4
