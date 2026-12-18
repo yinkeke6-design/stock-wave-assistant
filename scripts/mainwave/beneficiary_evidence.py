@@ -412,7 +412,7 @@ def _extract_cninfo_pdf_excerpt(
         "backend": backend,
         "pdf_bytes": pdf_bytes_len,
         "cjk_chars_extracted": cjk_count,
-        "extracted_report_period": period,
+        "extracted_report_period": period_m.group(1) if period_m else None,
         "body_keyword_hits": body_kw_hits,
         "body_order_term_hits": body_order_term_hits,
         "body_order_context_hits": body_order_context_hits,
