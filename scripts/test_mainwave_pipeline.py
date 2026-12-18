@@ -34,7 +34,7 @@ from mainwave.market_engine import (
 )
 from mainwave.pit_financials import filter_pit_financial_rows, query_pit_financials, summarize_pit_audit, strict_pit_baostock_metrics
 from mainwave.pit_industry import query_pit_industry
-from mainwave.policy_events import verify_policy_source
+from mainwave.policy_events import SEED_VERIFIED_POLICIES, verify_policy_source
 from mainwave.radar_signal import generate_main_wave_signal
 from mainwave.stage_machine import count_explicit_trade_signals, evaluate_stage
 from run_mainwave_pipeline import _classify_case_honesty
@@ -59,6 +59,17 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
         for tier in ("RISK_WARNING", "MAIN_WAVE_CONFIRMATION", "OBSERVATION_POOL", "PRE_LAUNCH_RADAR", "NO_SIGNAL"):
             result = _classify_case_honesty(**base, radar={"tier": tier})
             self.assertTrue(result["full_8layer_complete"], tier)
+
+    def test_changdian_2014_policy_publication_is_not_confused_with_later_fund_signing(self):
+        policy = next(
+            item for item in SEED_VERIFIED_POLICIES
+            if item.get("event_id") == "EVENT-20140626-IC-GUIDELINE"
+        )
+        self.assertEqual(policy["published_date"], "2014-06-26")
+        self.assertEqual(policy["event_occurred_date"], "2014-06-26")
+        self.assertNotEqual(policy["event_occurred_date"], "2014-09-24")
+        self.assertIn("2014-09-24", policy["pit_note"])
+        self.assertIn("2014-10-14", policy["pit_note"])
 
     # 1. PIT Future Isolation (Fault Injection: future policy & future financial NOTICE_DATE)
     def test_01_pit_future_isolation_blocks_future_policy_and_financial(self):
