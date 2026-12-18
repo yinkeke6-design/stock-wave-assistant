@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""End-to-end real-data Main-Wave Linkage Pipeline (Stage 1 / Stage 2 / Custom Case)."""
+"""End-to-end real-data Main-Wave Linkage Pipeline (Stage 1 / Stage 2 / Custom Case).
+
+Historical policy case dates are the public-information as-of dates, not later signing dates.
+"""
 
 from __future__ import annotations
 
