@@ -344,6 +344,18 @@ def evaluate_stage(
                 "beneficiary, financial, institutional or market evidence gates are not all confirmed."
             )
             evidence_gated = True
+        elif radar_confirmation_valid and stage is None:
+            # A fully verified policy/industry/company/financial/institutional
+            # catalyst plus a real technical precursor deserves a watch state
+            # even when the long-base and continuation geometries do not qualify.
+            # This is not a trigger and never emits a trade instruction.
+            stage = "WATCH"
+            stage_path = "CATALYST_REPRICING"
+            reason = (
+                "Complete PIT catalyst evidence and technical precursor qualify for "
+                "a catalyst-repricing watch; long-base/continuation geometry is not "
+                "qualified, so this remains observation-only."
+            )
 
     return {
         "stage": stage,
