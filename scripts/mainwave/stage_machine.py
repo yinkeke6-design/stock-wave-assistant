@@ -217,17 +217,27 @@ def evaluate_stage(
                     "turnover_metrics_status": band.get("turnover_metrics_status"),
                 })
     qualified_widths = [key for key, passed in width_gates.items() if passed is True]
-    # A single independently valid window OR a sustained multi-band consolidation
-    # can establish a base observation. This does not confirm a launch or a trade.
+    # Keep 60-119 session consolidations as useful medium-base evidence, but
+    # do not mislabel them as long bases. The long-base duration path requires
+    # at least 120 actual trading sessions (roughly six trading months).
+    qualified_long_duration_candidates = [
+        item for item in duration_candidates if item["sessions"] >= 120
+    ]
+    # A single independently valid width window OR a sustained >=120-session
+    # measured consolidation can establish a long-base observation.
     base_valid = bool(
-        bars >= 250 and (qualified_widths or duration_candidates)
+        bars >= 250 and (qualified_widths or qualified_long_duration_candidates)
     )
     long_base_evidence = {
         "status": "AVAILABLE" if qualified_widths or duration_candidates else "NO_QUALIFYING_BASE_EVIDENCE",
         "qualified_width_windows": qualified_widths,
         "width_window_gates": width_gates,
         "consolidation_duration_candidates": duration_candidates,
-        "rule": "250+ real sessions plus at least one independent width window or a 60+ session measured consolidation; no simultaneous 120/250/6-24m requirement",
+        "qualified_long_duration_candidates": qualified_long_duration_candidates,
+        "medium_base_candidates_not_long_base": [
+            item for item in duration_candidates if item["sessions"] < 120
+        ],
+        "rule": "250+ real sessions plus at least one independent width window or a measured consolidation lasting >=120 trading sessions; 60-119 session consolidations remain medium-base evidence, not long-base qualification",
     }
 
     ret20 = _number(technical.get("stock_ret20_pct"))
