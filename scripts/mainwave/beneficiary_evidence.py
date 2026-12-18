@@ -80,7 +80,12 @@ def _select_cninfo_fulltext_candidates(
     keyword_filings = [x for x in candidate_anns if not x.get("is_periodic") and x.get("url")]
     periodic_filings = [x for x in candidate_anns if x.get("is_periodic") and x.get("url")]
     # Stable sort retains the API's newest-first publication order within a report class.
-    periodic_filings.sort(key=lambda x: _periodic_report_rank(x.get("title", "")))
+    periodic_filings.sort(
+        key=lambda x: (
+            _periodic_report_rank(x.get("title", "")),
+            1 if "摘要" in str(x.get("title") or "") else 0,
+        )
+    )
     selected: List[Dict[str, Any]] = []
     seen_urls = set()
     for item in keyword_filings[:1] + periodic_filings:
