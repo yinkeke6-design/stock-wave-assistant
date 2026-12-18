@@ -34,3 +34,7 @@ jobs:
         env:
           PYTHONPATH: .
         run: python scripts/test_mainwave_window_integrity.py -v
+      - name: Verify test discovery
+        env:
+          PYTHONPATH: .
+        run: python -m unittest scripts.test_mainwave_window_integrity -v
