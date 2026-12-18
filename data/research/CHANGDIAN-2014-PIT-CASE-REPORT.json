@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-18T17:10:24.778588+00:00",
+  "generated_at_utc": "2026-12-18T17:14:21.367004+00:00",
   "stage": "custom",
   "data_dictionary": {
     "stock_code": {
@@ -304,7 +304,7 @@
               "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
               "event_occurred_date": "2014-06-26",
               "published_date": "2014-06-26",
-              "captured_at_utc": "2026-12-18T17:08:45.122307+00:00",
+              "captured_at_utc": "2026-12-18T17:12:54.096708+00:00",
               "source_org": "中央网信办/工信部/国务院",
               "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
               "final_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
@@ -332,7 +332,7 @@
                   "published_date": "2014-06-25",
                   "source_org": "共产党员网/国务院文件发布",
                   "html_title": "国务院印发《国家集成电路产业发展推进纲要》 设立投资基金 做强“中国芯”_共产党员网",
-                  "fetched_at_utc": "2026-12-18T17:08:47.060161+00:00"
+                  "fetched_at_utc": "2026-12-18T17:12:56.265725+00:00"
                 }
               ],
               "confidence_level": "A_VERIFIED"
@@ -4754,7 +4754,7 @@
             "policy_industry_chain_consistent": true,
             "beneficiary_authoritative": true,
             "financial_five_dimensions_available": true,
-            "financial_quality_disclosed": false,
+            "financial_quality_disclosed": true,
             "financial_quality_non_adverse": false,
             "institutional_pit_evidence_available": true,
             "technical_real_ohlcv": true,
@@ -4762,8 +4762,17 @@
             "volume_or_vcp_trigger": true,
             "no_risk_flags": true
           },
+          "derived_financial_quality": {
+            "revenue_yoy_pct": 16.52982197116355,
+            "parent_net_profit_yoy_pct": 19.8585,
+            "deduct_parent_net_profit": -6048414.03,
+            "deduct_net_profit_yoy_pct": null,
+            "deduct_net_profit_yoy_pct_status": "NOT_APPLICABLE",
+            "net_cash_operate": 42401800.0,
+            "ocf_yoy_pct": -54.784580063618805
+          },
           "financial_quality_assessment": {
-            "status": "PARTIAL",
+            "status": "ADVERSE",
             "confirmation_eligible": false,
             "required_fields": [
               "revenue_yoy_pct",
@@ -4773,11 +4782,10 @@
               "net_cash_operate",
               "ocf_yoy_pct"
             ],
-            "missing_fields": [
-              "deduct_parent_net_profit",
+            "missing_fields": [],
+            "not_applicable_fields": [
               "deduct_net_profit_yoy_pct"
             ],
-            "not_applicable_fields": [],
             "source": {
               "type": "CNINFO_ORIGINAL_PIT_FILING_TEXT",
               "title": "2014年第一季度报告",
@@ -4786,6 +4794,7 @@
               "report_period": "2014 年第一季度"
             },
             "quality_flags": [
+              "扣非归母净利润为负",
               "经营活动现金流同比下降"
             ]
           },
@@ -4837,7 +4846,7 @@
             "最近180个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）"
           ],
           "unmet_criteria": [
-            "核心盈利质量字段不完整：deduct_parent_net_profit、deduct_net_profit_yoy_pct"
+            "核心盈利质量存在不利信号，暂不允许主升浪确认：扣非归母净利润为负、经营活动现金流同比下降"
           ],
           "risk_flags": [],
           "industry_snapshot_date": "2014-05-30",
@@ -4857,7 +4866,7 @@
             "policy_industry_chain_consistent": true,
             "beneficiary_authoritative": true,
             "financial_five_dimensions_available": true,
-            "financial_quality_disclosed": false,
+            "financial_quality_disclosed": true,
             "financial_quality_non_adverse": false,
             "institutional_pit_evidence_available": true,
             "technical_real_ohlcv": true,
