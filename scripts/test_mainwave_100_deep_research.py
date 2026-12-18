@@ -50,6 +50,7 @@ class MatchQualityDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["match_rate_pct"],100.0)
         self.assertEqual(result["paired_120bar_future_max_up"]["n"],2)
         self.assertEqual(result["paired_120bar_future_max_up"]["paired_delta_median_percentage_points"],13.5)
+        self.assertEqual(result["paired_120bar_future_max_up"]["matched_control_median_pct"],6.5)
         self.assertIn("ret20",result["feature_balance"])
         self.assertFalse(result["feature_balance"]["ret20"]["common_support_overlap"])
 
