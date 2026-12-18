@@ -54,8 +54,11 @@ def generate_main_wave_signal(
     if ocf_yoy is not None and ocf_yoy < 0:
         financial_quality_flags.append("经营活动现金流同比下降")
     financial_quality_complete = not missing_quality_fields
+    financial_quality_non_adverse = financial_quality_complete and not financial_quality_flags
     if missing_quality_fields:
         unmet.append("核心盈利质量字段不完整：" + "、".join(missing_quality_fields))
+    if financial_quality_complete and financial_quality_flags:
+        unmet.append("核心盈利质量存在不利信号，暂不允许主升浪确认：" + "、".join(financial_quality_flags))
     if not fin_ok:
         unmet.append("PIT财务数据缺失")
     else:
@@ -222,6 +225,7 @@ def generate_main_wave_signal(
         "beneficiary_authoritative": beneficiary_confirmation_grade,
         "financial_five_dimensions_available": financial_complete,
         "financial_quality_disclosed": financial_quality_complete,
+        "financial_quality_non_adverse": financial_quality_non_adverse,
         "institutional_pit_evidence_available": institutional_pit_available,
         "technical_real_ohlcv": tech_ok,
         "ma_bullish_aligned": bool(technical.get("ma_bullish_aligned")),
@@ -259,7 +263,8 @@ def generate_main_wave_signal(
         "pit_only_verified": all(confirmation_gates.values()),
         "confirmation_gates": confirmation_gates,
         "financial_quality_assessment": {
-            "status": "AVAILABLE" if financial_quality_complete else "PARTIAL",
+            "status": ("PARTIAL" if not financial_quality_complete else ("ADVERSE" if financial_quality_flags else "AVAILABLE")),
+            "confirmation_eligible": financial_quality_non_adverse,
             "required_fields": list(quality_fields.keys()),
             "missing_fields": missing_quality_fields,
             "quality_flags": financial_quality_flags,
