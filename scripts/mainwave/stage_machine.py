@@ -1,6 +1,6 @@
 """Six-stage Main-Wave state machine with explicit data and base-structure gates.
 
-Thresholds are provisional screening rules, not a validated trading strategy.
+Confirmed PIT catalyst repricing has its own observation-only path when long-base geometry fails.\nThresholds are provisional screening rules, not a validated trading strategy.
 This module emits observation states only and never emits buy/sell instructions.
 """
 from __future__ import annotations
