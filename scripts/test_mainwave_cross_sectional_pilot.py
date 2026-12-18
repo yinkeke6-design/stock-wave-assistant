@@ -46,7 +46,13 @@ class CrossSectionalPilotTests(unittest.TestCase):
                         "snapshot_date": date,
                         "features": {"snapshot_ret60_pct": 20.0},
                         "forward_close_returns_pct": {"20": 12.0, "40": 18.0, "60": 25.0},
-                    }
+                    },
+                    "40": {
+                        "status": "AVAILABLE",
+                        "snapshot_date": date,
+                        "features": {"snapshot_ret60_pct": 35.0},
+                        "forward_close_returns_pct": {"20": 20.0, "40": 30.0, "60": 40.0},
+                    },
                 },
             }],
             "daily_observations": [],
@@ -77,6 +83,9 @@ class CrossSectionalPilotTests(unittest.TestCase):
         self.assertEqual(row["event_forward_median_pct"], 12.0)
         self.assertEqual(row["paired_event_minus_control_median_pct"], 7.0)
         self.assertIn("exact same trading date", result["20"]["selection_rule"])
+        self.assertEqual(result["40"]["snapshot_eligibility"]["available"], 1)
+        self.assertEqual(result["40"]["snapshot_eligibility"]["already_at_or_above_event_threshold"], 1)
+        self.assertEqual(result["40"]["matched_event_snapshots"], 0)
 
     def test_event_snapshots_use_only_bars_up_to_snapshot_date(self):
         start = date(2020, 1, 1)
