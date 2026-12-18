@@ -119,6 +119,9 @@ def main(daily, factors, output):
       CREATE TEMP TABLE controls AS
       SELECT e.code,e.d event_date,e.rn event_rn,b.d control_date,b.rn control_rn,
         abs(b.rn-e.rn) bar_distance,
+        (b.fhi120/b.c-1)*100 control_max_up120,
+        (b.flo120/b.c-1)*100 control_min_down120,
+        b.fn120 control_future_bars120,
         abs(coalesce(b.ret20,0)-coalesce(e.ret20,0))/20.0
         +abs(coalesce(b.ret60,0)-coalesce(e.ret60,0))/40.0
         +abs(coalesce(b.vol20,0)-coalesce(e.vol20,0))/2.0
@@ -148,7 +151,7 @@ def main(daily, factors, output):
     events=[dict(zip(cols,r)) for r in evrows]
     crows=con.execute("""
       SELECT code,cast(event_date as varchar),cast(control_date as varchar),
-        bar_distance,distance
+        bar_distance,distance,control_max_up120,control_min_down120,control_future_bars120
       FROM best_control ORDER BY code,event_rn
     """).fetchall()
     controls_out=[dict(zip(["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120"],r)) for r in crows]
