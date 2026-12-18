@@ -19,6 +19,8 @@ on:
       - "scripts/publish_mainwave_snapshot.py"
       - "scripts/mainwave/**"
       - "scripts/test_mainwave_stage_machine.py"
+      - "scripts/scan_mainwave_history.py"
+      - "scripts/research_mainwave_swing.py"
       - "scripts/run_mainwave_pipeline.py"
       - "scripts/run_full_chain_pipeline.py"
       - "scripts/test_mainwave_pipeline.py"
@@ -179,6 +181,8 @@ jobs:
           # Full causal as-of daily state history for Changdian; observation labels only.
           PYTHONPATH=scripts python3 -m py_compile scripts/scan_mainwave_history.py scripts/test_mainwave_history_scan.py
           PYTHONPATH=scripts python3 scripts/scan_mainwave_history.py --code sh.600584 --output output/CHANGDIAN-HISTORICAL-ROLLING-SCAN.json
+          PYTHONPATH=scripts python3 -m py_compile scripts/research_mainwave_swing.py
+          PYTHONPATH=scripts python3 scripts/research_mainwave_swing.py --code sh.600584 --scan output/CHANGDIAN-HISTORICAL-ROLLING-SCAN.json --output output/CHANGDIAN-SWING-ENTRY-EXIT-DIAGNOSTIC.json
           PYTHONPATH=scripts:. python3 scripts/test_mainwave_history_scan.py -v
           PYTHONPATH=. python3 scripts/test_mainwave_pipeline.py -v
           PYTHONPATH=scripts python3 scripts/test_mainwave_radar_gates.py -v
