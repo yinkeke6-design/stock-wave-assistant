@@ -110,6 +110,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
             "policy_pit_available", "industry_pit_available",
             "policy_industry_chain_consistent", "beneficiary_authoritative",
             "financial_five_dimensions_available",
+            "financial_quality_disclosed", "financial_quality_non_adverse",
             "institutional_pit_evidence_available", "technical_real_ohlcv",
             "ma_bullish_aligned", "volume_or_vcp_trigger", "no_risk_flags",
         )
@@ -122,11 +123,33 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertEqual(result["stage"], "TREND")
         self.assertTrue(result["radar_confirmation_valid"])
 
+    def test_confirmation_is_blocked_by_adverse_financial_quality_at_final_boundary(self):
+        keys = (
+            "policy_pit_available", "industry_pit_available",
+            "policy_industry_chain_consistent", "beneficiary_authoritative",
+            "financial_five_dimensions_available", "financial_quality_disclosed",
+            "financial_quality_non_adverse", "institutional_pit_evidence_available",
+            "technical_real_ohlcv", "ma_bullish_aligned",
+            "volume_or_vcp_trigger", "no_risk_flags",
+        )
+        gates = {key: True for key in keys}
+        gates["financial_quality_non_adverse"] = False
+        radar = {
+            "tier": "MAIN_WAVE_CONFIRMATION",
+            "pit_only_verified": True,
+            "confirmation_gates": gates,
+        }
+        result = evaluate_stage(technical=sample(), radar=radar)
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertFalse(result["radar_confirmation_valid"])
+        self.assertEqual(result["status"], "EVIDENCE_GATED_DOWNGRADE")
+
     def test_confirmation_without_pit_verification_is_not_trusted(self):
         keys = (
             "policy_pit_available", "industry_pit_available",
             "policy_industry_chain_consistent", "beneficiary_authoritative",
             "financial_five_dimensions_available",
+            "financial_quality_disclosed", "financial_quality_non_adverse",
             "institutional_pit_evidence_available", "technical_real_ohlcv",
             "ma_bullish_aligned", "volume_or_vcp_trigger", "no_risk_flags",
         )
@@ -165,6 +188,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
             "policy_pit_available", "industry_pit_available",
             "policy_industry_chain_consistent", "beneficiary_authoritative",
             "financial_five_dimensions_available",
+            "financial_quality_disclosed", "financial_quality_non_adverse",
             "institutional_pit_evidence_available", "technical_real_ohlcv",
             "ma_bullish_aligned", "volume_or_vcp_trigger", "no_risk_flags",
         )
@@ -187,6 +211,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
             "policy_pit_available", "industry_pit_available",
             "policy_industry_chain_consistent", "beneficiary_authoritative",
             "financial_five_dimensions_available",
+            "financial_quality_disclosed", "financial_quality_non_adverse",
             "institutional_pit_evidence_available", "technical_real_ohlcv",
             "ma_bullish_aligned", "volume_or_vcp_trigger", "no_risk_flags",
         )
