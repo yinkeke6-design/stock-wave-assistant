@@ -5,6 +5,8 @@ from datetime import date, timedelta
 
 from mainwave.changdian_policy_event_study import analyze_security_path, build_report
 
+# Event-study tests use trading-session indices, never calendar-day offsets.
+
 
 def make_bars(code: str, multiplier: float = 1.0):
     event = date(2014, 6, 26)
