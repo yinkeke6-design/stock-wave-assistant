@@ -122,20 +122,46 @@ def analyze_security_path(
             "event_close_to_t1_open_gap_pct": _return_pct(event_close, entry_open),
             "horizons": {},
         })
+        entry_order_idx = next(
+            (i for i, row in enumerate(ordered)
+             if str(row.get("date") or "")[:10] == str(entry.get("date") or "")[:10]),
+            None,
+        )
         for horizon in horizons:
-            exit_idx = entry_idx + horizon - 1
-            exit_bar = tradable[exit_idx] if exit_idx < len(tradable) else None
+            scheduled_exit_idx = (
+                entry_order_idx + horizon - 1
+                if entry_order_idx is not None else len(ordered)
+            )
+            scheduled_exit = (
+                ordered[scheduled_exit_idx]
+                if scheduled_exit_idx < len(ordered) else None
+            )
+            exit_bar = None
+            if scheduled_exit is not None:
+                exit_bar = next(
+                    (
+                        row for row in ordered[scheduled_exit_idx:]
+                        if str(row.get("tradestatus") or "").strip() == "1"
+                        and _number(row, "adj_close") is not None
+                    ),
+                    None,
+                )
             exit_close = _number(exit_bar, "adj_close") if exit_bar else None
             if entry_open is None:
                 status = "ENTRY_OPEN_UNAVAILABLE"
-            elif exit_bar is None:
+            elif scheduled_exit is None:
                 status = "INSUFFICIENT_FORWARD_HISTORY"
+            elif exit_bar is None:
+                status = "NO_TRADABLE_EXIT_AFTER_HORIZON"
             elif exit_close is None:
                 status = "EXIT_CLOSE_UNAVAILABLE"
+            elif str(exit_bar.get("date") or "")[:10] != str(scheduled_exit.get("date") or "")[:10]:
+                status = "DELAYED_EXIT_AFTER_SUSPENSION"
             else:
-                status = "AVAILABLE"
+                status = "AVAILABLE_PRICE_PATH_ONLY"
             t1["horizons"][str(horizon)] = {
                 "status": status,
+                "scheduled_exit_date": scheduled_exit.get("date") if scheduled_exit else None,
                 "exit_date": exit_bar.get("date") if exit_bar else None,
                 "open_to_close_return_pct": _return_pct(entry_open, exit_close),
             }
