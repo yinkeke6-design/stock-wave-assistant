@@ -245,7 +245,7 @@ def _extract_cninfo_pdf_excerpt(
     cdir = cache_dir or (DEFAULT_CACHE_DIR / "http")
     cdir.mkdir(parents=True, exist_ok=True)
     # Version the cache so previously incomplete Ghostscript-only extractions are retried.
-    key = hashlib.sha256(f"pdf_txt_v2:{pdf_url}".encode("utf-8")).hexdigest()[:24]
+    key = hashlib.sha256(f"pdf_txt_v3:{pdf_url}".encode("utf-8")).hexdigest()[:24]
     txt_cache = cdir / f"pdf_{key}.txt"
     meta_cache = cdir / f"pdf_{key}.meta.json"
 
