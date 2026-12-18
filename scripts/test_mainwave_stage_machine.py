@@ -150,10 +150,44 @@ class MainWaveStageMachineTests(unittest.TestCase):
         row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
                      base_6_to_24m_width_pct=130, amount_ratio_5_20=0.85)
         result = evaluate_stage(technical=row)
-        self.assertIsNone(result["stage"])
+        self.assertEqual(result["stage"], "WATCH")
         self.assertFalse(result["base_valid"])
+        self.assertIsNone(result["long_base_stage_before_continuation"])
+        self.assertEqual(result["stage_path"], "CONTINUATION")
+        self.assertEqual(result["status"], "CONTINUATION_OBSERVATION")
         self.assertEqual(result["continuation_path"]["status"], "OBSERVATION_CANDIDATE")
         self.assertEqual(result["continuation_path"]["trade_signal"], "NONE")
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_confirmed_radar_can_be_observed_on_continuation_path_without_trigger(self):
+        keys = (
+            "policy_pit_available", "industry_pit_available",
+            "policy_industry_chain_consistent", "beneficiary_authoritative",
+            "financial_five_dimensions_available",
+            "institutional_pit_evidence_available", "technical_real_ohlcv",
+            "ma_bullish_aligned", "volume_or_vcp_trigger", "no_risk_flags",
+        )
+        row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
+                     base_6_to_24m_width_pct=130, amount_ratio_5_20=0.85)
+        radar = {
+            "tier": "MAIN_WAVE_CONFIRMATION",
+            "pit_only_verified": True,
+            "confirmation_gates": {key: True for key in keys},
+        }
+        result = evaluate_stage(technical=row, radar=radar)
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertTrue(result["radar_confirmation_valid"])
+        self.assertEqual(result["stage_path"], "CONTINUATION")
+        self.assertEqual(result["status"], "CONTINUATION_OBSERVATION")
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_risk_warning_still_blocks_continuation_watch(self):
+        row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
+                     base_6_to_24m_width_pct=130, amount_ratio_5_20=0.85)
+        result = evaluate_stage(technical=row, radar={"tier": "RISK_WARNING"})
+        self.assertIsNone(result["stage"])
+        self.assertEqual(result["status"], "BLOCKED_EVIDENCE_RISK")
+        self.assertEqual(result["continuation_path"]["status"], "BLOCKED_RISK_WARNING")
 
     def test_continuation_requires_consolidation_and_controlled_momentum(self):
         row = sample(amount_ratio_5_20=1.10)
