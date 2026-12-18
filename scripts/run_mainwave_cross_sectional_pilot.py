@@ -542,6 +542,84 @@ def build_same_date_controls(
     return summary
 
 
+
+def summarize_stock_balanced_matched_outcomes(
+    matched: Dict[str, List[Dict[str, Any]]]
+) -> Dict[str, Any]:
+    """Give each event stock and each control stock equal weight.
+
+    Within each stock, repeated event/control appearances are reduced to a
+    median first. The paired difference is also reduced within event stock.
+    """
+    result: Dict[str, Any] = {}
+    for window, rows in matched.items():
+        event_by_horizon: Dict[str, Dict[str, List[float]]] = {
+            str(h): defaultdict(list) for h in OUTCOME_HORIZONS
+        }
+        control_by_horizon: Dict[str, Dict[str, List[float]]] = {
+            str(h): defaultdict(list) for h in OUTCOME_HORIZONS
+        }
+        paired_diff_by_horizon: Dict[str, Dict[str, List[float]]] = {
+            str(h): defaultdict(list) for h in OUTCOME_HORIZONS
+        }
+        for row in rows:
+            event_code = str(row.get("event_code") or "")
+            if not event_code:
+                continue
+            for horizon in OUTCOME_HORIZONS:
+                key = str(horizon)
+                event_value = _number(
+                    (row.get("event_forward_returns_pct") or {}).get(key)
+                )
+                control_values = []
+                for control in row.get("controls") or []:
+                    control_code = str(control.get("code") or "")
+                    value = _number(
+                        (control.get("forward_close_returns_pct") or {}).get(key)
+                    )
+                    if control_code and value is not None:
+                        control_by_horizon[key][control_code].append(value)
+                        control_values.append(value)
+                if event_value is not None:
+                    event_by_horizon[key][event_code].append(event_value)
+                    if control_values:
+                        paired_diff_by_horizon[key][event_code].append(
+                            event_value - median(control_values)
+                        )
+
+        horizon_result = {}
+        for horizon in map(str, OUTCOME_HORIZONS):
+            def stock_summary(by_stock: Dict[str, List[float]]) -> Dict[str, Any]:
+                stock_medians = {
+                    code: median(values) for code, values in by_stock.items() if values
+                }
+                values = list(stock_medians.values())
+                return {
+                    "stocks": len(values),
+                    "median_of_stock_medians": round(median(values), 4) if values else None,
+                    "positive_stock_rate_pct": round(
+                        sum(value > 0 for value in values) / len(values) * 100.0, 2
+                    ) if values else None,
+                }
+
+            horizon_result[horizon] = {
+                "event_stocks_equal_weight": stock_summary(event_by_horizon[horizon]),
+                "control_stocks_equal_weight": stock_summary(control_by_horizon[horizon]),
+                "paired_event_minus_control_equal_weight": stock_summary(
+                    paired_diff_by_horizon[horizon]
+                ),
+            }
+        result[window] = {
+            "matched_event_snapshots": len(rows),
+            "outcomes": horizon_result,
+            "aggregation_rule": (
+                "Median repeated observations within each stock first, then equal-weight "
+                "stocks; paired differences are first reduced within event stock."
+            ),
+        }
+    return result
+
+
 def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
     master = load_securities_master(DEFAULT_BAOSTOCK_DIR)
     if master.get("status") != "AVAILABLE":
@@ -583,6 +661,7 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
             reports, pre_threshold_only=True
         ),
         "same_date_matched_control_analysis": same_date_controls,
+        "same_date_matched_control_stock_balanced_analysis": summarize_stock_balanced_matched_outcomes(matched_rows),
         "same_date_matched_technical_feature_comparison": same_date_technical_features,
         "limitations": [
             "Stratified pilot sample only; not the complete 5,568-security universe.",
