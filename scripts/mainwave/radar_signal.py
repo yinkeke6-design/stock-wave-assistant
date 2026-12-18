@@ -360,6 +360,15 @@ def generate_main_wave_signal(
         "signal_reason": ("PIT受益证据达到A/B级且存在真实量价前兆" if tier in ("OBSERVATION_POOL", "PRE_LAUNCH_RADAR", "MAIN_WAVE_CONFIRMATION") else ("风险条件阻断" if tier == "RISK_WARNING" else "缺少A/B级受益证据或有效技术前兆")),
         "pit_only_verified": all(confirmation_gates.values()),
         "confirmation_gates": confirmation_gates,
+        "derived_financial_quality": {
+            "revenue_yoy_pct": rev_yoy,
+            "parent_net_profit_yoy_pct": np_yoy,
+            "deduct_parent_net_profit": deduct_profit,
+            "deduct_net_profit_yoy_pct": deduct_yoy,
+            "deduct_net_profit_yoy_pct_status": filing_quality.get("deduct_net_profit_yoy_pct_status"),
+            "net_cash_operate": operating_cash,
+            "ocf_yoy_pct": ocf_yoy,
+        },
         "financial_quality_assessment": {
             "status": ("PARTIAL" if not financial_quality_complete else ("ADVERSE" if financial_quality_flags else "AVAILABLE")),
             "confirmation_eligible": financial_quality_non_adverse,
