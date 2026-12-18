@@ -96,8 +96,8 @@ jobs:
             "event_date":c["event_date"],
             "entry_date":c["raw_data_lineage"]["forward_simulation_source"]["actual_entry_date"],
             "chain_status":c["overall_chain_status"],
-            "radar_tier":c["modules"]["radar"]["tier"],
-            "horizons":c["modules"]["forward_simulation"]["horizons"]
+            "radar_tier":c["modules"]["main_wave_radar"]["tier"],
+            "horizons":c["modules"]["forward_execution_simulation"]["horizons"]
           },ensure_ascii=False,indent=2))
           PY
 
