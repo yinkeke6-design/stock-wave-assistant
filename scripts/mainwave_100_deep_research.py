@@ -153,37 +153,33 @@ def main(daily, factors, output):
     con.execute("""
       CREATE TEMP TABLE controls AS
       SELECT e.code,e.d event_date,e.rn event_rn,b.d control_date,b.rn control_rn,
-        abs(b.rn-e.rn) bar_distance,
+        e.rn-b.rn bar_distance,
         (b.fhi120/b.c-1)*100 control_max_up120,
         (b.flo120/b.c-1)*100 control_min_down120,
         b.fn120 control_future_bars120,
-        e.ret20 event_ret20,b.ret20 control_ret20,
-        e.ret60 event_ret60,b.ret60 control_ret60,
-        e.vol20 event_vol20,b.vol20 control_vol20,
-        e.dd60 event_dd60,b.dd60 control_dd60,
-        e.dist120 event_dist120,b.dist120 control_dist120,
-        e.amount_ratio event_amount_ratio,b.amount_ratio control_amount_ratio,
-        e.turn20 event_turn20,b.turn20 control_turn20,
-        abs(coalesce(b.ret20,0)-coalesce(e.ret20,0))/20.0
-        +abs(coalesce(b.ret60,0)-coalesce(e.ret60,0))/40.0
-        +abs(coalesce(b.vol20,0)-coalesce(e.vol20,0))/2.0
-        +abs(coalesce(b.dd60,0)-coalesce(e.dd60,0))/25.0
-        +abs(coalesce(b.dist120,0)-coalesce(e.dist120,0))/35.0
-        +abs(coalesce(b.amount_ratio,1)-coalesce(e.amount_ratio,1))/1.0
-        +abs(coalesce(b.turn20,0)-coalesce(e.turn20,0))/5.0 distance
-      FROM ev e JOIN x b ON b.code=e.code AND abs(b.rn-e.rn) between 121 and 252
+        ep.ret20 event_ret20,bp.ret20 control_ret20,
+        ep.ret60 event_ret60,bp.ret60 control_ret60,
+        ep.vol20 event_vol20,bp.vol20 control_vol20,
+        ep.dd60 event_dd60,bp.dd60 control_dd60,
+        ep.dist120 event_dist120,bp.dist120 control_dist120,
+        ep.amount_ratio event_amount_ratio,bp.amount_ratio control_amount_ratio,
+        ep.turn20 event_turn20,bp.turn20 control_turn20,
+        abs(coalesce(bp.ret20,0)-coalesce(ep.ret20,0))/20.0
+        +abs(coalesce(bp.ret60,0)-coalesce(ep.ret60,0))/40.0
+        +abs(coalesce(bp.vol20,0)-coalesce(ep.vol20,0))/2.0
+        +abs(coalesce(bp.dd60,0)-coalesce(ep.dd60,0))/25.0
+        +abs(coalesce(bp.amount_ratio,1)-coalesce(ep.amount_ratio,1))/1.0
+        +abs(coalesce(bp.turn20,0)-coalesce(ep.turn20,0))/5.0
+        +abs(coalesce(bp.dist120,0)-coalesce(ep.dist120,0))/35.0 distance
+      FROM ev e
+      JOIN x ep ON ep.code=e.code AND ep.rn=e.rn-1
+      JOIN x b ON b.code=e.code AND b.rn BETWEEN e.rn-252 AND e.rn-121
+      JOIN x bp ON bp.code=b.code AND bp.rn=b.rn-1
       WHERE b.rn>120 AND coalesce(b.st,'') NOT IN ('1','TRUE','T','Y','YES')
         AND NOT EXISTS (SELECT 1 FROM ev z WHERE z.code=b.code AND abs(z.rn-b.rn)<=120)
-        AND b.ret20 IS NOT NULL AND b.ret60 IS NOT NULL AND b.vol20 IS NOT NULL
+        AND bp.ret20 IS NOT NULL AND bp.ret60 IS NOT NULL AND bp.vol20 IS NOT NULL
     """)
-    con.execute("""
-      CREATE TEMP TABLE best_control AS
-      SELECT * EXCLUDE(rk) FROM (
-        SELECT *,row_number() over(partition by code,event_rn order by distance,bar_distance,control_date) rk
-        FROM controls
-      ) WHERE rk=1
-    """)
-    evrows=con.execute("""
+ows=con.execute("""
       SELECT code,cast(d as varchar) signal_date,rn,trigger_type,c signal_close,
         ret20,ret60,vol20,dd60,dist120,amount_ratio,turn20,distance_to_120d_high_pct,
         fn60,fn120,max_up60,min_down60,max_up120,min_down120
@@ -236,7 +232,7 @@ def main(daily, factors, output):
         "predictors":"all technical features use data through candidate/control session close only",
         "trigger_types":"BREAK_120_HIGH or BREAK_60_HIGH_MA_AMOUNT; the 60-day family requires MA20>MA60 and 5-session average amount >=1.2x 20-session average",
         "forward_path":"future maximum/minimum adjusted close over next 60/120 stock-traded bars; path drawdown proxy is future minimum vs entry, not peak-to-trough max drawdown",
-        "controls":"one nearest same-security non-trigger date within +/-121 to +/-252 stock-traded bars, matched on seven pre-session technical features using fixed transparent scaling; not causal matching and no sector/market-state matching",
+        "controls":"one nearest earlier same-security non-trigger date 121-252 stock-traded bars before each event; both event and control matching features are frozen at the session BEFORE their respective signal dates; control outcomes start after the control date; fixed transparent scaling, not causal matching and no sector/market-state matching",
         "episodes":"raw trigger sessions retained in count; selected events use a 120-stock-traded-bar cooldown; overlapping 120-bar forward windows merged into exploratory clusters, not definitive start/end labels",
         "news_fundamentals":"not available in this batch; no policy/order/earnings attribution is inferred"
       },
@@ -246,7 +242,7 @@ def main(daily, factors, output):
         "back-adjust factor semantics follow the existing market_engine causal rule (latest dividOperateDate <= session); missing factors fall back to 1.0 and are counted",
         "adjusted-close max/min path labels are not executable returns",
         "future minimum from entry is not peak-to-trough maximum drawdown",
-        "control dates are same-security proximity controls, not fully propensity-matched causal controls",
+        "control dates are earlier same-security proximity controls, not fully propensity-matched causal controls; matching features use the prior session and outcomes start after the pseudo-signal date",
         "120-session high breakout and 60-session high + MA20>MA60 + amount confirmation are distinct; selected event dates use a transparent 120-stock-traded-bar cooldown",
         "no PIT news, filings, industry supply-demand, earnings expectation baseline or institutional-flow evidence included",
         "no trading costs, fill rules, T+1, limit-up/down, suspensions beyond stock-traded bars, delisting liquidation or portfolio simulation"
