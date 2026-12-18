@@ -175,6 +175,7 @@ def audit_stock(code: str, raw_bars: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "features": {
                     "technical_path_evidence": evidence,
                     "snapshot_close": rows[snapshot_index]["close"],
+                    "snapshot_ret60_pct": rows[snapshot_index]["ret60_pct"],
                 },
                 "forward_close_returns_pct": {
                     str(h): _forward_return(bars, snapshot_index, h)
@@ -187,6 +188,17 @@ def audit_stock(code: str, raw_bars: List[Dict[str, Any]]) -> Dict[str, Any]:
             "pre_event_snapshots": snapshots,
         })
 
+    daily_observations = []
+    for index, row in enumerate(rows):
+        daily_observations.append({
+            "date": row["date"],
+            "ret60_pct": row["ret60_pct"],
+            "forward_close_returns_pct": {
+                str(h): _forward_return(bars, index, h)
+                for h in OUTCOME_HORIZONS
+            },
+        })
+
     return {
         "code": code,
         "tradable_sessions": len(bars),
@@ -194,6 +206,8 @@ def audit_stock(code: str, raw_bars: List[Dict[str, Any]]) -> Dict[str, Any]:
         "scan_end": bars[-1].get("date") if bars else None,
         "event_count": len(event_records),
         "events": event_records,
+        # Internal-only cross-sectional matching input; removed before JSON output.
+        "daily_observations": daily_observations,
     }
 
 
@@ -285,6 +299,108 @@ def summarize_pilot(stock_reports: List[Dict[str, Any]]) -> Dict[str, Any]:
     return summary
 
 
+def build_same_date_controls(
+    stock_reports: List[Dict[str, Any]], max_controls: int = 3
+) -> Dict[str, Any]:
+    """Outcome-blind same-session controls matched on prior 60-session return.
+
+    A control must have an observation on the exact event snapshot date, a valid
+    prior 60-session return below the 30% event threshold, and sufficient history.
+    Selection uses only the prior return distance and deterministic code ordering;
+    forward returns are read only after controls have been selected.
+    """
+    by_date: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for stock in stock_reports:
+        for obs in stock.get("daily_observations", []):
+            if obs.get("ret60_pct") is not None:
+                by_date[obs["date"]].append({
+                    "code": stock["code"],
+                    "ret60_pct": obs["ret60_pct"],
+                    "forward_close_returns_pct": obs.get("forward_close_returns_pct", {}),
+                })
+
+    paired: Dict[str, List[Dict[str, Any]]] = {str(w): [] for w in WINDOWS}
+    for stock in stock_reports:
+        for event in stock.get("events", []):
+            for window in WINDOWS:
+                snap = (event.get("pre_event_snapshots") or {}).get(str(window)) or {}
+                if snap.get("status") != "AVAILABLE":
+                    continue
+                date = snap.get("snapshot_date")
+                target_ret = _number(
+                    ((snap.get("features") or {}).get("snapshot_ret60_pct"))
+                )
+                if not date or target_ret is None:
+                    continue
+                eligible = [
+                    candidate for candidate in by_date.get(date, [])
+                    if candidate["code"] != stock["code"]
+                    and candidate["ret60_pct"] < 30.0
+                    and any(
+                        candidate["forward_close_returns_pct"].get(str(h)) is not None
+                        for h in OUTCOME_HORIZONS
+                    )
+                ]
+                eligible.sort(key=lambda item: (
+                    abs(item["ret60_pct"] - target_ret), item["code"]
+                ))
+                chosen = eligible[:max_controls]
+                if not chosen:
+                    continue
+                paired[str(window)].append({
+                    "event_code": stock["code"],
+                    "event_candidate_id": event.get("candidate_id"),
+                    "snapshot_date": date,
+                    "event_prior_ret60_pct": target_ret,
+                    "event_forward_returns_pct": snap.get("forward_close_returns_pct") or {},
+                    "controls": [
+                        {
+                            "code": item["code"],
+                            "prior_ret60_pct": item["ret60_pct"],
+                            "forward_close_returns_pct": item["forward_close_returns_pct"],
+                        }
+                        for item in chosen
+                    ],
+                })
+
+    summary = {}
+    for window, rows in paired.items():
+        horizons = {}
+        for horizon in OUTCOME_HORIZONS:
+            event_values, control_values, paired_diffs = [], [], []
+            event_positive, control_positive = 0, 0
+            for row in rows:
+                event_value = _number((row.get("event_forward_returns_pct") or {}).get(str(horizon)))
+                control_values_for_pair = [
+                    _number((c.get("forward_close_returns_pct") or {}).get(str(horizon)))
+                    for c in row["controls"]
+                ]
+                control_values_for_pair = [v for v in control_values_for_pair if v is not None]
+                if event_value is None or not control_values_for_pair:
+                    continue
+                control_median = median(control_values_for_pair)
+                event_values.append(event_value)
+                control_values.append(control_median)
+                paired_diffs.append(event_value - control_median)
+                event_positive += event_value > 0
+                control_positive += control_median > 0
+            horizons[str(horizon)] = {
+                "matched_event_snapshots": len(event_values),
+                "event_forward_median_pct": round(median(event_values), 4) if event_values else None,
+                "control_forward_median_pct": round(median(control_values), 4) if control_values else None,
+                "paired_event_minus_control_median_pct": round(median(paired_diffs), 4) if paired_diffs else None,
+                "event_positive_rate_pct": round(event_positive / len(event_values) * 100, 2) if event_values else None,
+                "control_positive_rate_pct": round(control_positive / len(control_values) * 100, 2) if control_values else None,
+            }
+        summary[window] = {
+            "matched_event_snapshots": len(rows),
+            "median_controls_per_event": round(median([len(r["controls"]) for r in rows]), 2) if rows else 0,
+            "outcomes": horizons,
+            "selection_rule": "exact same trading date; exclude target stock; control prior 60-session return <30%; nearest absolute prior 60-session return; deterministic code tie-break; no forward outcome used in selection",
+        }
+    return summary
+
+
 def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
     master = load_securities_master(DEFAULT_BAOSTOCK_DIR)
     if master.get("status") != "AVAILABLE":
@@ -299,6 +415,11 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
     for code in codes:
         bars = load_stock_bars(code, baostock_dir=DEFAULT_BAOSTOCK_DIR, cache_dir=DEFAULT_CACHE_DIR)
         reports.append(audit_stock(code, bars))
+
+    # Build exact-date matched controls while daily histories are still in memory.
+    same_date_controls = build_same_date_controls(reports)
+    for report in reports:
+        report.pop("daily_observations", None)
 
     result = {
         "schema_version": "mainwave-cross-sectional-event-pilot-v1",
@@ -315,10 +436,12 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
         },
         "stock_reports": reports,
         "aggregate_pre_event_snapshots": summarize_pilot(reports),
+        "same_date_matched_control_analysis": same_date_controls,
         "limitations": [
             "Stratified pilot sample only; not the complete 5,568-security universe.",
             "Acceleration episodes are retrospective 60-session return clusters, not exact launch dates.",
-            "No cross-sectional control cohort or market-regime/covariate matching in this pilot.",
+            "Same-date controls are matched only on prior 60-session return; no industry, market-cap or volatility matching yet.",
+            "Same-date control comparisons are observational and may contain repeated control stocks across event snapshots.",
             "Snapshot technical features use only bars available on or before each snapshot date.",
             "Forward outcomes are close-to-close labels, not T+1 fills; no costs, slippage, drawdown or delisting liquidation simulation.",
             "Policy, industry supply-demand, company fundamentals, institutional flow and LHB evidence are not included.",
