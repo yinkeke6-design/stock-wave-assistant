@@ -22,7 +22,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: changdian-pit-recheck
+  group: changdian-pit-recheck-v2
   cancel-in-progress: false
 
 jobs:
