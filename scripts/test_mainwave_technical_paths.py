@@ -44,6 +44,29 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         self.assertIn("trend_recovery", result)
         self.assertIn("breakout", result)
 
+    def test_consolidation_duration_uses_trading_sessions_and_multiple_bands(self):
+        bars = []
+        for i in range(80):
+            close = 100.0 + (0.5 if i % 2 else -0.5)
+            bars.append({"date": f"2022-01-{i+1:02d}", "tradestatus": "1",
+                         "adj_close": close, "adj_high": close * 1.005,
+                         "adj_low": close * 0.995, "amount": 1000 + i,
+                         "turn": 1.0 + i / 100.0})
+        result = compute_technical_path_evidence(bars, "2022-04-01")
+        bands = result["consolidation_duration_sensitivity"]
+        self.assertEqual(set(bands), {"10pct", "15pct", "20pct", "30pct"})
+        self.assertEqual(bands["10pct"]["sessions"], 80)
+        self.assertEqual(bands["30pct"]["sessions"], 80)
+        self.assertNotIn("trade_signal", bands["10pct"])
+
+    def test_consolidation_duration_is_point_in_time(self):
+        bars = make_bars(80)
+        base = compute_technical_path_evidence(bars, bars[-1]["date"])
+        future = dict(bars[-1]); future["date"] = "2035-01-01"
+        future["adj_high"] = 10000; future["adj_low"] = 1
+        actual = compute_technical_path_evidence(bars + [future], bars[-1]["date"])
+        self.assertEqual(base["consolidation_duration_sensitivity"], actual["consolidation_duration_sensitivity"])
+
     def test_future_only_or_missing_history_is_not_available(self):
         result = compute_technical_path_evidence(make_bars(20), "2000-01-01")
         self.assertEqual(result["status"], "NOT_AVAILABLE")
