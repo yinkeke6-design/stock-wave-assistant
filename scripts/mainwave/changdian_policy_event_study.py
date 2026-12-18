@@ -90,12 +90,34 @@ def analyze_security_path(
     }
     entry_idx = idx + 1
     entry = tradable[entry_idx] if entry_idx < len(tradable) else None
-    t1: Dict[str, Any] = {"status": "AVAILABLE" if entry else "NO_T1_TRADABLE_BAR"}
+    ordered_event_idx = dates.index(event_date)
+    scheduled_t1 = ordered[ordered_event_idx + 1] if ordered_event_idx + 1 < len(ordered) else None
+    delayed_sessions = 0
+    if entry and scheduled_t1:
+        entry_date = str(entry.get("date") or "")[:10]
+        scheduled_date = str(scheduled_t1.get("date") or "")[:10]
+        if entry_date != scheduled_date:
+            delayed_sessions = sum(
+                1 for row in ordered[ordered_event_idx + 1:]
+                if str(row.get("date") or "")[:10] < entry_date
+            )
+    t1: Dict[str, Any] = {
+        "status": "AVAILABLE" if entry else "NO_T1_TRADABLE_BAR",
+        "scheduled_t1_date": scheduled_t1.get("date") if scheduled_t1 else None,
+        "fillability_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        "return_interpretation": "PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+    }
     if entry:
         entry_open = _number(entry, "adj_open")
+        delayed = bool(delayed_sessions)
         t1.update({
-            "status": "AVAILABLE" if entry_open is not None else "ENTRY_OPEN_UNAVAILABLE",
+            "status": (
+                "ENTRY_OPEN_UNAVAILABLE" if entry_open is None
+                else "DELAYED_ENTRY_AFTER_SUSPENSION" if delayed
+                else "AVAILABLE_PRICE_PATH_ONLY"
+            ),
             "entry_date": entry.get("date"),
+            "entry_delay_sessions": delayed_sessions,
             "entry_adj_open": entry_open,
             "event_close_to_t1_open_gap_pct": _return_pct(event_close, entry_open),
             "horizons": {},
