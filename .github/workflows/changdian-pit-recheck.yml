@@ -141,7 +141,7 @@ jobs:
           set -euo pipefail
           cp output/STAGE1-REAL-CHAIN-REPORT.json /tmp/STAGE1-REAL-CHAIN-REPORT.json
           cp output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
-          git fetch origin "$TARGET_BRANCH"
+          git fetch origin "refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
           git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
           cp /tmp/STAGE1-REAL-CHAIN-REPORT.json data/research/STAGE1-REAL-CHAIN-REPORT.json
           cp /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
