@@ -35,11 +35,6 @@ def make_bars(code: str, multiplier: float = 1.0):
 class ChangdianPolicyEventStudyTests(unittest.TestCase):
     def test_t1_entry_and_horizon_are_trading_session_based(self):
         bars = make_bars("sh.600584")
-        # Ensure a monotonic, unique session calendar around the event.
-        for i, row in enumerate(bars):
-            row["date"] = f"2014-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}"
-        bars[50]["date"] = "2014-06-26"
-        bars.sort(key=lambda x: x["date"])
         result = analyze_security_path("sh.600584", "长电科技", bars, event_date="2014-06-26")
         self.assertEqual(result["status"], "AVAILABLE")
         self.assertEqual(result["t1_open_execution"]["entry_date"], bars[51]["date"])
@@ -61,11 +56,6 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
             "sz.002156": make_bars("sz.002156", 1.1),
             "sz.002185": make_bars("sz.002185", 0.9),
         }
-        for rows in data.values():
-            for i, row in enumerate(rows):
-                row["date"] = f"2014-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}"
-            rows[50]["date"] = "2014-06-26"
-            rows.sort(key=lambda x: x["date"])
         report = build_report(data, event_date="2014-06-26")
         self.assertEqual(report["schema_version"], "changdian-policy-peer-event-study-v1")
         self.assertEqual(report["relative_strength"]["20"]["peer_count"], 2)
