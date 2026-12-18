@@ -4,6 +4,7 @@ on:
     branches: [research/vcp-stage2-mainwave-v1]
     paths:
       - "scripts/mainwave_100_deep_research.py"
+      - "scripts/test_mainwave_100_deep_research.py"
       - ".github/workflows/mainwave-100-deep-overnight.yml"
   workflow_dispatch:
     inputs:
@@ -48,7 +49,8 @@ jobs:
       - name: Compile and execute deep research batch
         run: |
           set -euo pipefail
-          python -m py_compile scripts/mainwave_100_deep_research.py
+          python -m py_compile scripts/mainwave_100_deep_research.py scripts/test_mainwave_100_deep_research.py
+          python -m unittest scripts.test_mainwave_100_deep_research -v
           python scripts/mainwave_100_deep_research.py \
             --daily /tmp/baostock/daily_all.csv.gz \
             --factors /tmp/baostock/adjust_factors_all.csv.gz \
