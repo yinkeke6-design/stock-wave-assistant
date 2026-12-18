@@ -72,6 +72,28 @@ def _periodic_report_rank(title: str) -> int:
     return 1
 
 
+def _select_cninfo_fulltext_candidates(
+    candidate_anns: List[Dict[str, Any]], max_fulltext_pdfs: int = 4
+) -> List[Dict[str, Any]]:
+    """Select one keyword filing plus several newest periodic reports for issuer-specific PIT review."""
+    limit = max(1, int(max_fulltext_pdfs))
+    keyword_filings = [x for x in candidate_anns if not x.get("is_periodic") and x.get("url")]
+    periodic_filings = [x for x in candidate_anns if x.get("is_periodic") and x.get("url")]
+    # Stable sort retains the API's newest-first publication order within a report class.
+    periodic_filings.sort(key=lambda x: _periodic_report_rank(x.get("title", "")))
+    selected: List[Dict[str, Any]] = []
+    seen_urls = set()
+    for item in keyword_filings[:1] + periodic_filings:
+        url = item.get("url")
+        if not url or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        selected.append(item)
+        if len(selected) >= limit:
+            break
+    return selected
+
+
 def _find_financial_metric_contexts(text: str) -> List[Dict[str, Any]]:
     """Select auditable filing-table contexts, retaining units and raw numeric tokens."""
     if not text:
@@ -522,6 +544,7 @@ def trace_beneficiary_evidence(
     *,
     max_disclosed_report_date: Optional[str] = None,
     inspect_fulltext: bool = True,
+    max_fulltext_pdfs: int = 4,
     cache_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Trace genuine PIT beneficiary evidence from Cninfo filings (with real PDF text extraction) + Eastmoney zygcfx."""
@@ -610,20 +633,18 @@ def trace_beneficiary_evidence(
     # Extract actual PDF text on up to 2 key filings (prioritize keyword/order filings + latest summary/periodic report)
     inspected_fulltext = 0
     extracted_ok = 0
+    inspected_titles: List[str] = []
     all_body_hits: List[str] = []
     if inspect_fulltext and candidate_anns:
-        kw_filings = [c for c in candidate_anns if not c.get("is_periodic") and c.get("url")]
-        periodic_filings = [c for c in candidate_anns if c.get("is_periodic") and c.get("url")]
-        # Prefer summaries or quarterly/half-year reports when inspecting periodic filings (faster & clean text)
-        # Stable sort keeps the newest publication first within the same rank.
-        # Quarterly/annual financial statements outrank prospectus summaries for this pass.
-        periodic_filings.sort(key=lambda x: _periodic_report_rank(x["title"]))
-        to_inspect = (kw_filings[:1] + periodic_filings[:1]) or candidate_anns[:1]
+        # Inspect one topic-specific filing plus multiple latest periodic reports.
+        # This avoids letting a single unreadable PDF hide the issuer's earlier annual/quarterly evidence.
+        to_inspect = _select_cninfo_fulltext_candidates(candidate_anns, max_fulltext_pdfs)
         to_inspect_urls = {x["url"] for x in to_inspect if x.get("url")}
         for rec in candidate_anns:
             url = rec.get("url")
-            if url and url in to_inspect_urls and inspected_fulltext < 2:
+            if url and url in to_inspect_urls and inspected_fulltext < max(1, int(max_fulltext_pdfs)):
                 inspected_fulltext += 1
+                inspected_titles.append(str(rec.get("title") or ""))
                 pdf_info = _extract_cninfo_pdf_excerpt(url, keywords, cache_dir=cache_dir)
                 rec["text_extraction_status"] = pdf_info.get("text_extraction_status")
                 metric_contexts = pdf_info.get("financial_metric_contexts") or []
@@ -709,6 +730,10 @@ def trace_beneficiary_evidence(
         "cninfo_announcements_pit_count": cninfo.get("count", 0),
         "content_extraction_summary": {
             "announcements_inspected_fulltext": inspected_fulltext,
+            "fulltext_pdf_limit": max(1, int(max_fulltext_pdfs)),
+            "candidate_announcement_count": len(candidate_anns),
+            "candidate_periodic_report_count": sum(1 for x in candidate_anns if x.get("is_periodic")),
+            "inspected_titles": inspected_titles,
             "fulltext_extracted_count": extracted_ok,
             "financial_metric_contexts_count": sum(len(x.get("financial_metric_contexts") or []) for x in evidence_records),
             "body_keyword_hits": all_body_hits,
