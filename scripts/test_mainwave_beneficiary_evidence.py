@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import unittest
 
-from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _find_order_context_hits, _periodic_report_rank, _select_cninfo_fulltext_candidates, _select_best_pdf_text
+from mainwave.beneficiary_evidence import _classify_beneficiary_evidence, _find_financial_metric_contexts, _find_order_context_hits, _periodic_report_rank, _select_cninfo_fulltext_candidates, _select_best_pdf_text, _clean_pdf_text, _count_cjk_chars, _extract_report_period
 
 
 class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
@@ -57,6 +57,16 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         ])
         self.assertEqual(backend, "cjk_filing")
         self.assertIn("營業", selected)
+
+    def test_pdf_cleanup_counts_real_chinese_and_extracts_report_period(self):
+        raw = "Page 1\\n2014 年第一季度报告\\n营业收入 100.00\\n" + "长电科技半导体封装测试" * 20
+        cleaned = _clean_pdf_text(raw)
+        self.assertNotIn("Page 1", cleaned)
+        self.assertGreaterEqual(_count_cjk_chars(cleaned), 80)
+        self.assertEqual(_extract_report_period(cleaned), "2014 年第一季度")
+
+    def test_pdf_cleanup_does_not_count_ascii_digits_as_chinese(self):
+        self.assertEqual(_count_cjk_chars("2014 123456 \\u4e00"), 0)
 
     def test_financial_metric_context_picker_prefers_balance_sheet_table_over_narrative(self):
         text = (
