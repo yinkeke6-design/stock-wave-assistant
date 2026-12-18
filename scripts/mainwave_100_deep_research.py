@@ -164,13 +164,13 @@ def main(daily, factors, output):
         ep.dist120 event_dist120,bp.dist120 control_dist120,
         ep.amount_ratio event_amount_ratio,bp.amount_ratio control_amount_ratio,
         ep.turn20 event_turn20,bp.turn20 control_turn20,
-        abs(coalesce(bp.ret20,0)-coalesce(ep.ret20,0))/20.0
-        +abs(coalesce(bp.ret60,0)-coalesce(ep.ret60,0))/40.0
-        +abs(coalesce(bp.vol20,0)-coalesce(ep.vol20,0))/2.0
-        +abs(coalesce(bp.dd60,0)-coalesce(ep.dd60,0))/25.0
-        +abs(coalesce(bp.amount_ratio,1)-coalesce(ep.amount_ratio,1))/1.0
-        +abs(coalesce(bp.turn20,0)-coalesce(ep.turn20,0))/5.0
-        +abs(coalesce(bp.dist120,0)-coalesce(ep.dist120,0))/35.0 distance
+        abs(bp.ret20-ep.ret20)/20.0
+        +abs(bp.ret60-ep.ret60)/40.0
+        +abs(bp.vol20-ep.vol20)/2.0
+        +abs(bp.dd60-ep.dd60)/25.0
+        +abs(bp.amount_ratio-ep.amount_ratio)/1.0
+        +abs(bp.turn20-ep.turn20)/5.0
+        +abs(bp.dist120-ep.dist120)/35.0 distance
       FROM ev e
       JOIN x ep ON ep.code=e.code AND ep.rn=e.rn-1
       JOIN x b ON b.code=e.code AND b.rn BETWEEN e.rn-252 AND e.rn-121
@@ -179,7 +179,7 @@ def main(daily, factors, output):
         AND NOT EXISTS (SELECT 1 FROM ev z WHERE z.code=b.code AND abs(z.rn-b.rn)<=120)
         AND bp.ret20 IS NOT NULL AND bp.ret60 IS NOT NULL AND bp.vol20 IS NOT NULL
     """)
-ows=con.execute("""
+    evrows=con.execute("""
       SELECT code,cast(d as varchar) signal_date,rn,trigger_type,c signal_close,
         ret20,ret60,vol20,dd60,dist120,amount_ratio,turn20,distance_to_120d_high_pct,
         fn60,fn120,max_up60,min_down60,max_up120,min_down120
@@ -187,6 +187,30 @@ ows=con.execute("""
     """).fetchall()
     cols=["code","signal_date","rn","trigger_type","signal_close","ret20","ret60","vol20","dd60","dist120","amount_ratio","turn20","distance_to_120d_high_pct","future_bars60","future_bars120","future_max_up60_pct","future_min_down60_pct","future_max_up120_pct","future_min_down120_pct"]
     events=[dict(zip(cols,r)) for r in evrows]
+    # Require all seven pre-signal features on both sides. Missing values are
+    # not imputed to zero: incomplete pairs are excluded and counted.
+    control_candidate_count=con.execute("SELECT count(*) FROM controls").fetchone()[0]
+    con.execute("""
+      CREATE TEMP TABLE eligible_controls AS
+      SELECT * FROM controls
+      WHERE event_ret20 IS NOT NULL AND control_ret20 IS NOT NULL
+        AND event_ret60 IS NOT NULL AND control_ret60 IS NOT NULL
+        AND event_vol20 IS NOT NULL AND control_vol20 IS NOT NULL
+        AND event_dd60 IS NOT NULL AND control_dd60 IS NOT NULL
+        AND event_dist120 IS NOT NULL AND control_dist120 IS NOT NULL
+        AND event_amount_ratio IS NOT NULL AND control_amount_ratio IS NOT NULL
+        AND event_turn20 IS NOT NULL AND control_turn20 IS NOT NULL
+    """)
+    eligible_control_count=con.execute("SELECT count(*) FROM eligible_controls").fetchone()[0]
+    con.execute("""
+      CREATE TEMP TABLE best_control AS
+      SELECT * EXCLUDE(match_rank) FROM (
+        SELECT *,row_number() OVER(
+          PARTITION BY code,event_rn ORDER BY distance,control_rn DESC
+        ) match_rank
+        FROM eligible_controls
+      ) WHERE match_rank=1
+    """)
     crows=con.execute("""
       SELECT code,cast(event_date as varchar),cast(control_date as varchar),
         bar_distance,distance,control_max_up120,control_min_down120,control_future_bars120,
@@ -195,7 +219,8 @@ ows=con.execute("""
         event_amount_ratio,control_amount_ratio,event_turn20,control_turn20
       FROM best_control ORDER BY code,event_rn
     """).fetchall()
-    controls_out=[dict(zip(["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120","event_ret20","control_ret20","event_ret60","control_ret60","event_vol20","control_vol20","event_dd60","control_dd60","event_dist120","control_dist120","event_amount_ratio","control_amount_ratio","event_turn20","control_turn20"],r)) for r in crows]
+    control_cols=["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120","event_ret20","control_ret20","event_ret60","control_ret60","event_vol20","control_vol20","event_dd60","control_dd60","event_dist120","control_dist120","event_amount_ratio","control_amount_ratio","event_turn20","control_turn20"]
+    controls_out=[dict(zip(control_cols,r)) for r in crows]
     # Merge overlapping forward candidate intervals into exploratory wave episodes.
     bycode={}
     for e in events: bycode.setdefault(e["code"],[]).append(e)
@@ -216,7 +241,7 @@ ows=con.execute("""
       "sampled_securities":100,"securities_with_candidates":len(bycode),
       "raw_trigger_sessions":raw_candidate_count,"candidate_events_after_120_bar_cooldown":len(events),
       "independent_forward_clusters":len(episodes),
-      "matched_controls":len(controls_out),
+      "matched_controls":len(controls_out),\n      "control_candidate_rows":control_candidate_count,\n      "eligible_complete_feature_pairs":eligible_control_count,\n      "events_without_eligible_control":len(events)-len(controls_out),
       "events_with_complete_60_bar_path":sum(e["future_bars60"]==60 for e in events),
       "events_with_complete_120_bar_path":sum(e["future_bars120"]==120 for e in events),
       "events_future_max_up_120_ge_50pct":sum((e["future_max_up120_pct"] or -1e9)>=50 for e in events if e["future_bars120"]==120),
