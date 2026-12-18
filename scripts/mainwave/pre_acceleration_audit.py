@@ -82,6 +82,9 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
             year = str(row.get("date") or "")[:4]
             eligible = []
             for control_index, control_row in enumerate(states):
+                # Controls must precede the event snapshot; later dates can belong to a different market regime.
+                if control_index >= snapshot_index:
+                    continue
                 if control_index + max(WINDOWS) >= len(states):
                     continue
                 if str(control_row.get("date") or "")[:4] != year:
@@ -97,7 +100,7 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
             cohorts[key]["controls"].append({
                 "event_candidate_id": episode.get("candidate_id"),
                 "event_snapshot_date": row.get("date"),
-                "selection_rule": "same calendar year; nearest eligible dates; exclude +/-120 sessions around all event starts; outcome-blind",
+                "selection_rule": "same calendar year; nearest eligible dates strictly before event snapshot; exclude +/-120 sessions around all event starts; outcome-blind",
                 "control_dates": [
                     {
                         "date": states[i].get("date"),
@@ -193,7 +196,7 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
         "episodes": audited,
         "event_vs_control_comparison": comparison,
         "control_design": {
-            "method": "same-calendar-year nearest-date controls; comparisons restricted to events with controls; pooled controls deduplicated by date",
+            "method": "same-calendar-year nearest prior-date controls; comparisons restricted to events with controls; pooled controls deduplicated by date",
             "max_controls_per_event_snapshot": 10,
             "exclude_within_sessions_of_any_event_start": exclusion_radius,
             "comparison_uses_only_matched_event_snapshots": True,
