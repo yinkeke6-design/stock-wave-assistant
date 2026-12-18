@@ -6,6 +6,8 @@ from scripts.run_mainwave_cross_sectional_pilot import (
     build_same_date_controls,
     select_stratified_codes,
     summarize_pilot,
+    summarize_feature_vectors,
+    technical_feature_vector,
 )
 
 
@@ -93,6 +95,25 @@ class CrossSectionalPilotTests(unittest.TestCase):
         self.assertEqual(full["40"]["event_snapshots_available"], 1)
         self.assertEqual(pre_threshold["20"]["event_snapshots_available"], 1)
         self.assertEqual(pre_threshold["40"]["event_snapshots_available"], 0)
+
+    def test_feature_vector_summary_keeps_missing_values_out_of_denominator(self):
+        evidence = {
+            "volatility": {"recent_to_prior_volatility_ratio": 0.8},
+            "downside_exhaustion": {"recent_20d_low_vs_prior_60d_low_pct": 2.0},
+            "trend_recovery": {"close_vs_ma20_pct": 1.0},
+            "breakout": {"close_vs_prior_60d_high_pct": -3.0},
+            "consolidation_duration_sensitivity": {
+                "20pct": {"sessions": 80, "amount_late_vs_early_ratio": 0.7, "turnover_late_vs_early_ratio": None},
+                "30pct": {"sessions": 40, "amount_late_vs_early_ratio": 0.2, "turnover_late_vs_early_ratio": 0.2},
+            },
+        }
+        vector = technical_feature_vector(evidence)
+        self.assertEqual(vector["amount_late_vs_early_ratio"], 0.7)
+        self.assertIsNone(vector["turnover_late_vs_early_ratio"])
+        summary = summarize_feature_vectors([vector, {"volatility_ratio": None}])
+        self.assertEqual(summary["volatility_ratio"]["available"], 1)
+        self.assertEqual(summary["volatility_ratio"]["favorable_rate_pct"], 100.0)
+        self.assertEqual(summary["amount_late_vs_early_ratio"]["available"], 1)
 
     def test_event_snapshots_use_only_bars_up_to_snapshot_date(self):
         start = date(2020, 1, 1)
