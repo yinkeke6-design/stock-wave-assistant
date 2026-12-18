@@ -305,6 +305,80 @@ def main(daily, factors, output):
     """).fetchall()
     control_cols=["code","event_date","control_date","trading_bar_distance","scaled_feature_distance","event_future_max_up120_pct","event_future_min_down120_pct","event_future_bars120","control_future_max_up120_pct","control_future_min_down120_pct","control_future_bars120","event_ret20","control_ret20","event_ret60","control_ret60","event_vol20","control_vol20","event_dd60","control_dd60","event_dist120","control_dist120","event_amount_ratio","control_amount_ratio","event_turn20","control_turn20"]
     controls_out=[dict(zip(control_cols,r)) for r in crows]
+
+    # Sensitivity control window: 253-504 stock-traded bars before the event.
+    # This is deliberately reported separately because the longer time gap can
+    # introduce market-regime drift; it must not be pooled silently with nearer controls.
+    con.execute("""
+      CREATE TEMP TABLE controls_long AS
+      SELECT e.code,e.d event_date,e.rn event_rn,b.d control_date,b.rn control_rn,
+        e.rn-b.rn bar_distance,
+        e.max_up120 event_future_max_up120,e.min_down120 event_future_min_down120,
+        e.fn120 event_future_bars120,
+        (b.fhi120/b.c-1)*100 control_max_up120,
+        (b.flo120/b.c-1)*100 control_min_down120,
+        b.fn120 control_future_bars120,
+        ep.ret20 event_ret20,bp.ret20 control_ret20,
+        ep.ret60 event_ret60,bp.ret60 control_ret60,
+        ep.vol20 event_vol20,bp.vol20 control_vol20,
+        ep.dd60 event_dd60,bp.dd60 control_dd60,
+        ep.dist120 event_dist120,bp.dist120 control_dist120,
+        ep.amount_ratio event_amount_ratio,bp.amount_ratio control_amount_ratio,
+        ep.turn20 event_turn20,bp.turn20 control_turn20,
+        abs(bp.ret20-ep.ret20)/20.0
+        +abs(bp.ret60-ep.ret60)/40.0
+        +abs(bp.vol20-ep.vol20)/2.0
+        +abs(bp.dd60-ep.dd60)/25.0
+        +abs(bp.amount_ratio-ep.amount_ratio)/1.0
+        +abs(bp.turn20-ep.turn20)/5.0
+        +abs(bp.dist120-ep.dist120)/35.0 distance
+      FROM ev e
+      JOIN x ep ON ep.code=e.code AND ep.rn=e.rn-1
+      JOIN x b ON b.code=e.code AND b.rn BETWEEN e.rn-504 AND e.rn-253
+      JOIN x bp ON bp.code=b.code AND bp.rn=b.rn-1
+      WHERE b.rn>120 AND coalesce(b.st,'') NOT IN ('1','TRUE','T','Y','YES')
+        AND NOT EXISTS (SELECT 1 FROM ev z WHERE z.code=b.code AND abs(z.rn-b.rn)<=120)
+        AND bp.ret20 IS NOT NULL AND bp.ret60 IS NOT NULL AND bp.vol20 IS NOT NULL
+    """)
+    con.execute("""
+      CREATE TEMP TABLE eligible_controls_long AS
+      SELECT * FROM controls_long
+      WHERE event_ret20 IS NOT NULL AND control_ret20 IS NOT NULL
+        AND event_ret60 IS NOT NULL AND control_ret60 IS NOT NULL
+        AND event_vol20 IS NOT NULL AND control_vol20 IS NOT NULL
+        AND event_dd60 IS NOT NULL AND control_dd60 IS NOT NULL
+        AND event_dist120 IS NOT NULL AND control_dist120 IS NOT NULL
+        AND event_amount_ratio IS NOT NULL AND control_amount_ratio IS NOT NULL
+        AND event_turn20 IS NOT NULL AND control_turn20 IS NOT NULL
+    """)
+    con.execute("""
+      CREATE TEMP TABLE best_control_long AS
+      SELECT * EXCLUDE(match_rank) FROM (
+        SELECT *,row_number() OVER(
+          PARTITION BY code,event_rn ORDER BY distance,control_rn DESC
+        ) match_rank
+        FROM eligible_controls_long
+      ) WHERE match_rank=1
+    """)
+    long_candidate_count=con.execute("SELECT count(*) FROM controls_long").fetchone()[0]
+    long_eligible_count=con.execute("SELECT count(*) FROM eligible_controls_long").fetchone()[0]
+    long_candidate_event_count=con.execute(
+      "SELECT count(DISTINCT code || '|' || cast(event_rn AS varchar)) FROM controls_long"
+    ).fetchone()[0]
+    long_eligible_event_count=con.execute(
+      "SELECT count(DISTINCT code || '|' || cast(event_rn AS varchar)) FROM eligible_controls_long"
+    ).fetchone()[0]
+    long_rows=con.execute("""
+      SELECT code,cast(event_date as varchar),cast(control_date as varchar),
+        bar_distance,distance,event_future_max_up120,event_future_min_down120,event_future_bars120,
+        control_max_up120,control_min_down120,control_future_bars120,
+        event_ret20,control_ret20,event_ret60,control_ret60,event_vol20,control_vol20,
+        event_dd60,control_dd60,event_dist120,control_dist120,
+        event_amount_ratio,control_amount_ratio,event_turn20,control_turn20
+      FROM best_control_long ORDER BY code,event_rn
+    """).fetchall()
+    long_controls_out=[dict(zip(control_cols,r)) for r in long_rows]
+    long_match_diagnostics=match_quality_diagnostics(events,long_controls_out)
     # Merge overlapping forward candidate intervals into exploratory wave episodes.
     bycode={}
     for e in events: bycode.setdefault(e["code"],[]).append(e)
@@ -336,6 +410,12 @@ def main(daily, factors, output):
       "events_with_any_control_candidate":event_candidate_count,
       "events_with_any_eligible_control":eligible_event_count,
       "events_without_any_eligible_control":len(events)-eligible_event_count,
+      "long_lookback_253_504_control_candidate_rows":long_candidate_count,
+      "long_lookback_253_504_eligible_feature_pairs":long_eligible_count,
+      "long_lookback_253_504_events_with_any_candidate":long_candidate_event_count,
+      "long_lookback_253_504_events_with_any_eligible_control":long_eligible_event_count,
+      "long_lookback_253_504_matched_controls":len(long_controls_out),
+      "long_lookback_253_504_events_without_candidate":len(events)-long_candidate_event_count,
       "events_with_complete_60_bar_path":sum(e["future_bars60"]==60 for e in events),
       "events_with_complete_120_bar_path":sum(e["future_bars120"]==120 for e in events),
       "events_future_max_up_120_ge_50pct":sum((e["future_max_up120_pct"] or -1e9)>=50 for e in events if e["future_bars120"]==120),
@@ -362,14 +442,17 @@ def main(daily, factors, output):
         "back-adjust factor semantics follow the existing market_engine causal rule (latest dividOperateDate <= session); missing factors fall back to 1.0 and are counted",
         "adjusted-close max/min path labels are not executable returns",
         "future minimum from entry is not peak-to-trough maximum drawdown",
-        "control dates are earlier same-security proximity controls, not fully propensity-matched causal controls; matching features use the prior session and outcomes start after the pseudo-signal date",
+        "control dates are earlier same-security proximity controls, not fully propensity-matched causal controls; primary controls use 121-252 stock-traded bars of lookback, with a separately reported 253-504-bar sensitivity; matching features use the prior session and outcomes start after the pseudo-signal date",
         "120-session high breakout and 60-session high + MA20>MA60 + amount confirmation are distinct; selected event dates use a transparent 120-stock-traded-bar cooldown",
         "no PIT news, filings, industry supply-demand, earnings expectation baseline or institutional-flow evidence included",
         "no trading costs, fill rules, T+1, limit-up/down, suspensions beyond stock-traded bars, delisting liquidation or portfolio simulation"
       ],
       "data_quality":{"valid_tradable_bars":factor_total_bar_count,"bars_missing_back_adjust_factor":factor_missing_bar_count,"raw_sample_ohlc_inconsistent_rows":raw_ohlc_invalid_count,"back_adjust_factor_missing_rate_pct":round(factor_missing_bar_count/factor_total_bar_count*100,4) if factor_total_bar_count else None},
       "summary":summary,"match_diagnostics":match_diagnostics,
-      "events":events,"matched_controls":controls_out,"candidate_clusters":episodes
+      "long_lookback_253_504_match_diagnostics":long_match_diagnostics,
+      "events":events,"matched_controls":controls_out,
+      "long_lookback_253_504_matched_controls":long_controls_out,
+      "candidate_clusters":episodes
     }
     Path(output).parent.mkdir(parents=True,exist_ok=True)
     Path(output).write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
