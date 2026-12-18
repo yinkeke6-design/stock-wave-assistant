@@ -16,8 +16,13 @@ def base_inputs():
         "financials": {
             "status": "AVAILABLE",
             "metrics": {
-                "profitability": {"notice_date": "2024-04-28"},
-                "growth": {"revenue_yoy_pct": 18.0, "parent_net_profit_yoy_pct": 22.0},
+                "profitability": {"notice_date": "2024-04-28", "deduct_parent_net_profit": 1200000.0},
+                "growth": {
+                    "revenue_yoy_pct": 18.0,
+                    "parent_net_profit_yoy_pct": 22.0,
+                    "deduct_net_profit_yoy_pct": 25.0,
+                },
+                "cash_flow": {"net_cash_operate": 5000000.0, "ocf_yoy_pct": 16.0},
             },
         },
         "institutional_flow": {
@@ -47,6 +52,28 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertTrue(all(got["confirmation_gates"].values()))
         self.assertIs(got["pit_only_verified"], True)
+
+    def test_missing_core_financial_quality_fields_blocks_confirmation(self):
+        args = base_inputs()
+        args["financials"]["metrics"]["profitability"].pop("deduct_parent_net_profit")
+        args["financials"]["metrics"]["growth"].pop("deduct_net_profit_yoy_pct")
+        args["financials"]["metrics"]["cash_flow"] = {"net_cash_operate": None}
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["financial_quality_disclosed"])
+        self.assertEqual(got["financial_quality_assessment"]["status"], "PARTIAL")
+        self.assertIn("deduct_parent_net_profit", got["financial_quality_assessment"]["missing_fields"])
+
+    def test_negative_deducted_profit_and_cashflow_are_visible_quality_flags(self):
+        args = base_inputs()
+        args["financials"]["metrics"]["profitability"]["deduct_parent_net_profit"] = -6048414.03
+        args["financials"]["metrics"]["growth"]["deduct_net_profit_yoy_pct"] = -297.6
+        args["financials"]["metrics"]["cash_flow"]["ocf_yoy_pct"] = -54.78
+        got = generate_main_wave_signal(**args)
+        flags = got["financial_quality_assessment"]["quality_flags"]
+        self.assertIn("扣非归母净利润为负", flags)
+        self.assertIn("扣非归母净利润同比恶化", flags)
+        self.assertIn("经营活动现金流同比下降", flags)
 
     def test_missing_institutional_pit_evidence_blocks_confirmation(self):
         args = base_inputs()
