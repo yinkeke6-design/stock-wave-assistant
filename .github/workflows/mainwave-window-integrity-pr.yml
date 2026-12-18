@@ -12,6 +12,7 @@ on:
       - "scripts/mainwave/technical_paths.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/scan_mainwave_history.py"
+      - "scripts/test_scan_mainwave_history.py"
       - "scripts/test_mainwave_technical_paths.py"
       - "scripts/test_mainwave_window_integrity.py"
       - "scripts/test_mainwave_stage_machine.py"
@@ -46,6 +47,10 @@ jobs:
         env:
           PYTHONPATH: .
         run: python scripts/test_mainwave_window_integrity.py -v
+      - name: Run historical scan compaction regression tests
+        env:
+          PYTHONPATH: .
+        run: python scripts/test_scan_mainwave_history.py -v
       - name: Run pre-acceleration audit regression tests
         env:
           PYTHONPATH: .
