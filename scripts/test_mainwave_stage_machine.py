@@ -258,6 +258,57 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertFalse(result["base_valid"])
         self.assertIsNone(result["stage"])
 
+    def test_250_session_gate_does_not_block_short_history_radar_watch(self):
+        row = sample(
+            tradable_bars_le_asof=100,
+            ma120=None,
+            base_120d_width_pct=None,
+            base_250d_width_pct=None,
+            base_6_to_24m_width_pct=None,
+            pos_in_250d_pct=None,
+        )
+        result = evaluate_stage(
+            technical=row,
+            radar={"tier": "PRE_LAUNCH_RADAR", "confirmation_gates": {}},
+        )
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertFalse(result["base_valid"])
+        self.assertEqual(result["stage_path"], "LONG_BASE")
+        self.assertEqual(result["continuation_path"]["status"], "BLOCKED_DATA_GAP")
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_short_history_without_radar_is_not_misreported_as_data_gap(self):
+        row = sample(
+            tradable_bars_le_asof=100,
+            ma120=None,
+            base_120d_width_pct=None,
+            base_250d_width_pct=None,
+            base_6_to_24m_width_pct=None,
+            pos_in_250d_pct=None,
+        )
+        result = evaluate_stage(technical=row)
+        self.assertIsNone(result["stage"])
+        self.assertEqual(result["status"], "BASE_NOT_QUALIFIED")
+        self.assertFalse(result["base_valid"])
+
+    def test_duration_evidence_must_match_its_named_band_ceiling(self):
+        row = sample(
+            base_120d_width_pct=80, base_250d_width_pct=95,
+            base_6_to_24m_width_pct=130,
+            technical_path_evidence={
+                "status": "AVAILABLE",
+                "consolidation_duration_sensitivity": {
+                    "15pct": {"sessions": 85, "range_width_pct": 19.0},
+                    "30pct": {"sessions": 90, "range_width_pct": 31.0},
+                },
+                "prior_consolidation_duration_sensitivity": {},
+            },
+        )
+        result = evaluate_stage(technical=row)
+        self.assertFalse(result["base_valid"])
+        self.assertEqual(result["long_base_evidence"]["consolidation_duration_candidates"], [])
+        self.assertIsNone(result["stage"])
+
 
 if __name__ == "__main__":
     unittest.main()
