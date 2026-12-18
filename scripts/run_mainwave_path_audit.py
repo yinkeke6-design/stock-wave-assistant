@@ -33,8 +33,16 @@ def summarize_scan(report: Dict[str, Any]) -> Dict[str, Any]:
     first_evidence_watch = next(
         (row for row in states if row.get("stage_path") == "EVIDENCE_RADAR"), None
     )
-    first_long_base = next(
-        (row for row in states if (row.get("long_base_evidence") or {}).get("status") == "AVAILABLE"), None
+    first_consolidation_candidate = next(
+        (
+            row for row in states
+            if (row.get("long_base_evidence") or {}).get("consolidation_duration_candidates")
+            or (row.get("long_base_evidence") or {}).get("qualified_width_windows")
+        ),
+        None,
+    )
+    first_qualified_long_base = next(
+        (row for row in states if row.get("base_valid") is True), None
     )
     return {
         "code": report["code"],
@@ -43,8 +51,19 @@ def summarize_scan(report: Dict[str, Any]) -> Dict[str, Any]:
         "sessions_scanned": summary["sessions_scanned"],
         "stage_days": summary["stage_days"],
         "status_days": summary["status_days"],
+        # This rolling audit deliberately supplies no policy/industry/beneficiary/
+        # financial/institutional radar object. A missing radar WATCH is therefore
+        # NOT evidence that the real evidence radar failed to detect a candidate.
+        "radar_input_status": "NOT_SUPPLIED_TECHNICAL_ONLY_AUDIT",
         "first_evidence_radar_watch": first_evidence_watch.get("date") if first_evidence_watch else None,
-        "first_long_base_evidence": first_long_base.get("date") if first_long_base else None,
+        # Separate a measured consolidation candidate from an actually qualified
+        # 250-session long base. The former alone is not a qualified base.
+        "first_consolidation_candidate_evidence": (
+            first_consolidation_candidate.get("date") if first_consolidation_candidate else None
+        ),
+        "first_qualified_long_base": (
+            first_qualified_long_base.get("date") if first_qualified_long_base else None
+        ),
         "continuation_observation_days": summary["continuation_observation_days"],
         "explicit_trade_signals": summary["explicit_trade_signals"],
         "price_acceleration_candidates_60d_ge_30pct": summary.get(
