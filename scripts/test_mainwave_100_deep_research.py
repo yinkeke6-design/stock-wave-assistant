@@ -24,7 +24,7 @@ class CooldownSelectionTests(unittest.TestCase):
     def test_different_ticker_resets_cooldown(self):
         rows=[("A",500),("B",10),("A",619),("A",620)]
         selected=select_cooldown_rows(rows,0,1,120)
-        self.assertEqual(selected,[("A",500),("B",10),("A",620)])
+        self.assertEqual(selected,[("A",500),("A",620),("B",10)])
 
     def test_empty_rows(self):
         self.assertEqual(select_cooldown_rows([],0,1,120),[])
