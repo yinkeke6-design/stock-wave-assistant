@@ -6,6 +6,7 @@ on:
       - research/window-integrity-audit-v2
     paths:
       - "scripts/run_mainwave_path_audit.py"
+      - "scripts/test_mainwave_path_audit.py"
       - "scripts/scan_mainwave_history.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/mainwave/technical_paths.py"
@@ -54,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py
-          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history -v
+          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit -v
 
       - name: Run Changdian and recent-IPO rolling path audit
         env:
