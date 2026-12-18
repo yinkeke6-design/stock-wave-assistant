@@ -101,5 +101,54 @@ class PreAccelerationAuditTests(unittest.TestCase):
         self.assertIn("paired_event_minus_peer_control_median_pct", comparison)
 
 
+    def test_pooled_controls_are_deduplicated_when_events_share_the_same_peer_dates(self):
+        start = date(2020, 1, 1)
+        states = [
+            {
+                "date": (start + timedelta(days=i)).isoformat(),
+                "close": 10.0 + i * 0.01,
+                "stage": None,
+                "base_valid": False,
+            }
+            for i in range(300)
+        ]
+        scan = {
+            "code": "sh.600584",
+            "daily_states": states,
+            "daily_state_summary": {
+                "price_acceleration_candidates_60d_ge_30pct": [
+                    {
+                        "candidate_id": 1,
+                        "signal_start_date": states[150]["date"],
+                        "signal_end_date": states[155]["date"],
+                        "signal_sessions": 4,
+                    },
+                    {
+                        "candidate_id": 2,
+                        "signal_start_date": states[190]["date"],
+                        "signal_end_date": states[195]["date"],
+                        "signal_sessions": 4,
+                    },
+                ]
+            },
+        }
+
+        report = build_pre_acceleration_audit(scan)
+        comparison = report["event_vs_control_comparison"]["20"]
+
+        self.assertEqual(comparison["matched_event_snapshot_count"], 2)
+        self.assertEqual(comparison["control_observation_count_with_repeats"], 20)
+        self.assertEqual(comparison["unique_control_dates_count"], 10)
+        self.assertEqual(comparison["repeated_control_observations"], 10)
+        self.assertEqual(len(comparison["controls_by_event"]), 2)
+        first_dates = {
+            row["date"] for row in comparison["controls_by_event"][0]["control_dates"]
+        }
+        second_dates = {
+            row["date"] for row in comparison["controls_by_event"][1]["control_dates"]
+        }
+        self.assertEqual(first_dates, second_dates)
+
+
 if __name__ == "__main__":
     unittest.main()
