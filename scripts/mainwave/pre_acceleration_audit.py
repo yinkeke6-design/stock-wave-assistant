@@ -134,33 +134,55 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
 
     comparison = {}
     for window, group in cohorts.items():
+        matched_ids = {b["event_candidate_id"] for b in group["controls"] if b["control_dates"]}
+        matched_events = [r for r in group["event"] if r["candidate_id"] in matched_ids]
         event_values = {
-            h: [r["forward_close_returns_pct"].get(h) for r in group["event"]
+            h: [r["forward_close_returns_pct"].get(h) for r in matched_events
                 if r["forward_close_returns_pct"].get(h) is not None]
             for h in ("20", "40", "60")
         }
+        control_observations = [c for batch in group["controls"] for c in batch["control_dates"]]
+        unique_controls = {c["date"]: c for c in control_observations}
         control_values = {
-            h: [c["forward_close_returns_pct"].get(h)
-                for batch in group["controls"] for c in batch["control_dates"]
+            h: [c["forward_close_returns_pct"].get(h) for c in unique_controls.values()
                 if c["forward_close_returns_pct"].get(h) is not None]
             for h in ("20", "40", "60")
         }
+        paired_differences = {}
+        for h in ("20", "40", "60"):
+            differences = []
+            event_by_id = {r["candidate_id"]: r for r in matched_events}
+            for batch in group["controls"]:
+                event = event_by_id.get(batch["event_candidate_id"])
+                if not event:
+                    continue
+                event_return = event["forward_close_returns_pct"].get(h)
+                peer_returns = [c["forward_close_returns_pct"].get(h) for c in batch["control_dates"]
+                                if c["forward_close_returns_pct"].get(h) is not None]
+                if event_return is not None and peer_returns:
+                    differences.append(event_return - median(peer_returns))
+            paired_differences[h] = _median(differences)
         comparison[window] = {
-            "event_snapshot_count": len(group["event"]),
-            "control_dates_count": sum(len(b["control_dates"]) for b in group["controls"]),
+            "event_snapshot_count_total": len(group["event"]),
+            "matched_event_snapshot_count": len(matched_events),
+            "unmatched_event_snapshot_count": len(group["event"]) - len(matched_events),
+            "control_observation_count_with_repeats": len(control_observations),
+            "unique_control_dates_count": len(unique_controls),
+            "repeated_control_observations": len(control_observations) - len(unique_controls),
+            "paired_event_minus_peer_control_median_pct": paired_differences,
             "outcome_summary": {
                 h: {
-                    "event_median_forward_close_return_pct": _median(event_values[h]),
-                    "control_median_forward_close_return_pct": _median(control_values[h]),
-                    "event_positive_rate_pct": round(sum(v > 0 for v in event_values[h]) / len(event_values[h]) * 100, 2) if event_values[h] else None,
-                    "control_positive_rate_pct": round(sum(v > 0 for v in control_values[h]) / len(control_values[h]) * 100, 2) if control_values[h] else None,
+                    "event_median_forward_close_return_pct_matched_only": _median(event_values[h]),
+                    "control_median_forward_close_return_pct_unique_dates": _median(control_values[h]),
+                    "event_positive_rate_pct_matched_only": round(sum(v > 0 for v in event_values[h]) / len(event_values[h]) * 100, 2) if event_values[h] else None,
+                    "control_positive_rate_pct_unique_dates": round(sum(v > 0 for v in control_values[h]) / len(control_values[h]) * 100, 2) if control_values[h] else None,
                 } for h in ("20", "40", "60")
             },
             "controls_by_event": group["controls"],
         }
 
     return {
-        "schema_version": "mainwave-pre-acceleration-audit-v2",
+        "schema_version": "mainwave-pre-acceleration-audit-v3",
         "research_only": True,
         "code": scan.get("code"),
         "source_scan_start": scan.get("scan_start"),
@@ -171,15 +193,18 @@ def build_pre_acceleration_audit(scan: Dict[str, Any]) -> Dict[str, Any]:
         "episodes": audited,
         "event_vs_control_comparison": comparison,
         "control_design": {
-            "method": "same-calendar-year nearest-date controls",
+            "method": "same-calendar-year nearest-date controls; comparisons restricted to events with controls; pooled controls deduplicated by date",
             "max_controls_per_event_snapshot": 10,
             "exclude_within_sessions_of_any_event_start": exclusion_radius,
+            "comparison_uses_only_matched_event_snapshots": True,
+            "pooled_control_dates_deduplicated": True,
             "selection_uses_future_outcomes": False,
             "matching_status": "TIME_MATCHED_DESCRIPTIVE_NOT_COVARIATE_MATCHED",
         },
         "limitations": [
             "Acceleration clusters are retrospective labels, not exact launch dates.",
             "Single-stock descriptive event study, not predictive validation.",
+            "Events without eligible controls are excluded from matched event-versus-control outcome summaries and counted separately.",
             "Controls are time-matched only, not covariate or market-regime matched.",
             "Policy, industry, fundamental, institutional-flow and LHB inputs were not supplied.",
             "Close-to-close outcomes are not trade fills and exclude costs, slippage and drawdown.",
