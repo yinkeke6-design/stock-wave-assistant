@@ -127,6 +127,7 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         args = base_inputs()
         args["policy"]["asof_date"] = "2014-06-26"
         args["financials"]["metrics"]["profitability"]["notice_date"] = "2014-08-28"
+        args["financials"]["metrics"]["growth"]["revenue_yoy_pct"] = None
         args["beneficiary"]["evidence_records"] = [{
             "text_extraction_status": "EXTRACTED_TEXT",
             "published_date": "2014-08-28",
