@@ -58,7 +58,7 @@ def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, as
         if pos < 0:
             continue
         tail = compact[pos + len(phrase):]
-        found = __import__("re").match(r"([+-]?\\d[\\d,]*(?:\\.\\d+)?)\\s+([+-]?\\d[\\d,]*(?:\\.\\d+)?)\\s*(不适用|[-+]?\\d+(?:\\.\\d+)?%?)?", tail)
+        found = __import__("re").match(r"([+-]?\d[\d,]*(?:\.\d+)?)\s+([+-]?\d[\d,]*(?:\.\d+)?)\s*(不适用|[-+]?\d+(?:\.\d+)?%?)?", tail)
         if not found:
             continue
         try:
