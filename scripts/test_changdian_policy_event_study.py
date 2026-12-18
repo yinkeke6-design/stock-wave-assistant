@@ -48,6 +48,24 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
         result = analyze_security_path("sh.600584", "长电科技", bars, event_date="2014-06-26")
         self.assertEqual(result["t1_open_execution"]["entry_date"], bars[52]["date"])
 
+    def test_missing_trade_status_is_not_assumed_tradable(self):
+        bars = make_bars("sh.600584")
+        for row in bars:
+            row.pop("tradestatus", None)
+        result = analyze_security_path("sh.600584", "长电科技", bars, event_date="2014-06-26")
+        self.assertEqual(result["status"], "EVENT_DATE_NOT_TRADABLE")
+
+    def test_missing_t1_open_does_not_report_available_execution(self):
+        bars = make_bars("sh.600584")
+        bars[51]["adj_open"] = None
+        result = analyze_security_path("sh.600584", "长电科技", bars, event_date="2014-06-26")
+        self.assertEqual(result["t1_open_execution"]["status"], "ENTRY_OPEN_UNAVAILABLE")
+        self.assertIsNone(result["t1_open_execution"]["horizons"]["20"]["open_to_close_return_pct"])
+        self.assertEqual(
+            result["t1_open_execution"]["horizons"]["20"]["status"],
+            "ENTRY_OPEN_UNAVAILABLE",
+        )
+
     def test_report_marks_peer_relative_comparison(self):
         data = {
             "sh.600584": make_bars("sh.600584", 1.0),
