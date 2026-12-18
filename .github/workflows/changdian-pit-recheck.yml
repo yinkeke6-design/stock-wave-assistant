@@ -10,6 +10,8 @@ on:
       - "scripts/test_changdian_policy_event_study.py"
       - "scripts/mainwave/beneficiary_evidence.py"
       - "scripts/test_mainwave_beneficiary_evidence.py"
+      - "scripts/mainwave/stage_machine.py"
+      - "scripts/test_mainwave_stage_machine.py"
       - "scripts/mainwave/policy_events.py"
       - "scripts/test_policy_event_pit_dates.py"
       - "data/policy-events-history.json"
@@ -51,10 +53,11 @@ jobs:
         env:
           PYTHONPATH: scripts
         run: |
-          python -m py_compile scripts/run_mainwave_pipeline.py scripts/mainwave/policy_events.py scripts/mainwave/beneficiary_evidence.py scripts/mainwave/changdian_policy_event_study.py
+          python -m py_compile scripts/run_mainwave_pipeline.py scripts/mainwave/policy_events.py scripts/mainwave/beneficiary_evidence.py scripts/mainwave/stage_machine.py scripts/mainwave/changdian_policy_event_study.py
           python scripts/test_policy_event_pit_dates.py -v
           python scripts/test_changdian_policy_event_study.py -v
           python scripts/test_mainwave_beneficiary_evidence.py -v
+          python scripts/test_mainwave_stage_machine.py -v
 
       - name: Download preserved full BaoStock dataset
         uses: actions/download-artifact@v4
@@ -103,6 +106,10 @@ jobs:
             "entry_date":c["raw_data_lineage"]["forward_simulation_source"]["actual_entry_date"],
             "chain_status":c["overall_chain_status"],
             "radar_tier":c["modules"]["main_wave_radar"]["tier"],
+            "stage":c["modules"]["six_stage_state_machine"]["stage"],
+            "stage_path":c["modules"]["six_stage_state_machine"]["stage_path"],
+            "base_valid":c["modules"]["six_stage_state_machine"]["base_valid"],
+            "confirmation_gates":c["modules"]["main_wave_radar"]["confirmation_gates"],
             "horizons":c["modules"]["forward_execution_simulation"]["horizons"]
           },ensure_ascii=False,indent=2))
           PY
