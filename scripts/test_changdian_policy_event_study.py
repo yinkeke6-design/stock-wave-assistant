@@ -68,7 +68,9 @@ class ChangdianPolicyEventStudyTests(unittest.TestCase):
     def test_holding_horizon_uses_exchange_sessions_and_flags_delayed_exit(self):
         bars = make_bars("sh.600584")
         bars[55]["tradestatus"] = "0"
-        result = analyze_security_path("sh.600584", "长电科技", bars, event_date="2014-06-26")
+        result = analyze_security_path(
+            "sh.600584", "长电科技", bars, event_date="2014-06-26", horizons=(5,)
+        )
         horizon = result["t1_open_execution"]["horizons"]["5"]
         self.assertEqual(horizon["scheduled_exit_date"], bars[55]["date"])
         self.assertEqual(horizon["exit_date"], bars[56]["date"])
