@@ -27,6 +27,78 @@ def _number(value: Any) -> Optional[float]:
         return None
 
 
+def evaluate_continuation_path(*, technical: Dict[str, Any], radar: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Independent observation-only path for an established uptrend's consolidation/reclaim."""
+    bars = int(technical.get("tradable_bars_le_asof") or 0)
+    close = _number(technical.get("adj_close"))
+    ma20 = _number(technical.get("ma20"))
+    ma60 = _number(technical.get("ma60"))
+    ma120 = _number(technical.get("ma120"))
+    ret20 = _number(technical.get("stock_ret20_pct"))
+    ret60 = _number(technical.get("stock_ret60_pct"))
+    pos250 = _number(technical.get("pos_in_250d_pct"))
+    amount_ratio = _number(technical.get("amount_ratio_5_20"))
+    vcp = bool((technical.get("vcp") or {}).get("vcp_contracting"))
+    false_reclaim = bool(technical.get("false_breakdown_reclaim"))
+    risk_block = (radar or {}).get("tier") == "RISK_WARNING"
+    consolidation_evidence = []
+    if vcp:
+        consolidation_evidence.append("VCP_CONTRACTION")
+    if false_reclaim:
+        consolidation_evidence.append("FALSE_BREAKDOWN_RECLAIM")
+    if amount_ratio is not None and amount_ratio <= 0.90:
+        consolidation_evidence.append("QUIET_VOLUME_CONSOLIDATION")
+
+    data_ok = (
+        technical.get("status") == "COMPUTED_REAL_OHLCV"
+        and bars >= 250
+        and None not in (close, ma20, ma60, ma120, ret20, ret60, pos250)
+    )
+    bullish_structure = bool(
+        data_ok and technical.get("ma_bullish_aligned") is True
+        and close > ma20 > ma60 > ma120
+    )
+    trend_position = bool(pos250 is not None and pos250 >= 70.0)
+    trend_momentum = bool(ret60 is not None and ret60 > 0 and ret20 is not None
+                          and ret20 >= -5.0 and ret20 < ret60)
+    eligible = bool(
+        data_ok and not risk_block and bullish_structure and trend_position
+        and trend_momentum and consolidation_evidence
+    )
+    if not data_ok:
+        status = "BLOCKED_DATA_GAP"
+        reason = "Real OHLCV history or required trend fields are insufficient."
+    elif risk_block:
+        status = "BLOCKED_RISK_WARNING"
+        reason = "Radar risk warning blocks continuation observation."
+    elif eligible:
+        status = "OBSERVATION_CANDIDATE"
+        reason = (
+            "Established bullish trend with positive 60-session momentum, "
+            "a controlled 20-session pause/pullback, and independent consolidation evidence; "
+            "long-base width limits are intentionally not applied."
+        )
+    else:
+        status = "NOT_QUALIFIED"
+        reason = "Trend, 250-session position, controlled pullback, or consolidation evidence gate failed."
+    return {
+        "status": status,
+        "eligible": eligible,
+        "asof_date": technical.get("asof_date"),
+        "signals": {
+            "ma_bullish_aligned": bool(technical.get("ma_bullish_aligned")),
+            "pos_in_250d_pct": pos250,
+            "stock_ret20_pct": ret20,
+            "stock_ret60_pct": ret60,
+            "amount_ratio_5_20": amount_ratio,
+            "consolidation_evidence": consolidation_evidence,
+        },
+        "reason": reason,
+        "threshold_profile": "PROVISIONAL_OBSERVATION_ONLY_NOT_BACKTEST_VALIDATED",
+        "trade_signal": "NONE",
+    }
+
+
 def count_explicit_trade_signals(cases: list[dict]) -> int:
     """Count only non-empty, non-NONE trade signals in case modules."""
     count = 0
@@ -71,6 +143,7 @@ def evaluate_stage(
             "missing_fields": missing,
             "reason": "Insufficient real point-in-time OHLCV history; no stage is assigned.",
             "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
+            "continuation_path": evaluate_continuation_path(technical=technical, radar=radar),
             "trade_signal": "NONE",
         }
 
@@ -191,5 +264,6 @@ def evaluate_stage(
         },
         "reason": reason,
         "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
+        "continuation_path": evaluate_continuation_path(technical=technical, radar=radar),
         "trade_signal": "NONE",
     }
