@@ -199,6 +199,22 @@ def evaluate_stage(
         stage = "BASE"
         reason = "Qualified long base; waiting for a verified precursor."
 
+    # The long-base path and the established-trend continuation path are
+    # separate observation routes. A failed long-base width gate must not
+    # erase a valid continuation observation, but it must remain visible in
+    # the audit fields and must never become a trigger/trade instruction.
+    long_base_stage = stage
+    continuation_path = evaluate_continuation_path(technical=technical, radar=radar)
+    stage_path = "LONG_BASE" if stage is not None else "NONE"
+    if stage is None and continuation_path.get("eligible") is True:
+        stage = "WATCH"
+        stage_path = "CONTINUATION"
+        reason = (
+            "Independent continuation path qualifies for observation while "
+            "the provisional long-base width gates remain unqualified; "
+            "this is monitoring only."
+        )
+
     technical_stage = stage
     evidence_gated = False
     radar_tier = (radar or {}).get("tier")
@@ -239,13 +255,19 @@ def evaluate_stage(
     return {
         "stage": stage,
         "technical_stage_before_evidence_gate": technical_stage,
+        "long_base_stage_before_continuation": long_base_stage,
+        "stage_path": stage_path,
         "radar_tier": radar_tier,
         "radar_confirmation_gates": radar_gates,
         "radar_confirmation_valid": radar_confirmation_valid if radar is not None else None,
         "evidence_gated": evidence_gated,
         "status": (
             "BLOCKED_EVIDENCE_RISK" if radar is not None and radar_tier == "RISK_WARNING" and not position_held
-            else ("EVIDENCE_GATED_DOWNGRADE" if evidence_gated else ("CLASSIFIED" if stage else "BASE_NOT_QUALIFIED"))
+            else (
+                "EVIDENCE_GATED_DOWNGRADE" if evidence_gated
+                else ("CONTINUATION_OBSERVATION" if stage_path == "CONTINUATION"
+                      else ("CLASSIFIED" if stage else "BASE_NOT_QUALIFIED"))
+            )
         ),
         "eligible": stage in STAGES,
         "asof_date": technical.get("asof_date"),
@@ -264,6 +286,6 @@ def evaluate_stage(
         },
         "reason": reason,
         "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
-        "continuation_path": evaluate_continuation_path(technical=technical, radar=radar),
+        "continuation_path": continuation_path,
         "trade_signal": "NONE",
     }
