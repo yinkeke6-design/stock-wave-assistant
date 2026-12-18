@@ -36,12 +36,19 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
             "营业收入 营业成本 归属于上市公司股东的净利润 "
             "加权平均净资产收益率 经营活动产生的现金流量净额 " + "封装测试" * 20
         )
+        mupdf_text = (
+            "营业收入 营业成本 归属于上市公司股东的净利润 "
+            "加权平均净资产收益率 经营活动产生的现金流量净额 "
+            "存货 应收账款 流动资产合计 流动负债合计 " + "封装测试" * 30
+        )
         backend, selected = _select_best_pdf_text([
             ("ghostscript_txtwrite", ghostscript_text),
             ("pdftotext_layout", poppler_text),
+            ("mupdf_text", mupdf_text),
         ])
-        self.assertEqual(backend, "pdftotext_layout")
+        self.assertEqual(backend, "mupdf_text")
         self.assertIn("加权平均净资产收益率", selected)
+        self.assertIn("流动资产合计", selected)
 
     def test_financial_metric_context_picker_prefers_balance_sheet_table_over_narrative(self):
         text = (
