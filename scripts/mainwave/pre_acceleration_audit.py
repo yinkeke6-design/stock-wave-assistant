@@ -223,7 +223,7 @@ def main() -> None:
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps({"code": report["code"], "episode_count": report["episode_count"],
                       "windows": report["snapshot_windows_sessions"],
-                      "control_counts": {k: v["control_dates_count"] for k, v in report["event_vs_control_comparison"].items()}},
+                      "control_counts": {k: {"matched_events": v["matched_event_snapshot_count"], "unique_control_dates": v["unique_control_dates_count"], "unmatched_events": v["unmatched_event_snapshot_count"]} for k, v in report["event_vs_control_comparison"].items()}},
                      ensure_ascii=False))
 
 if __name__ == "__main__":
