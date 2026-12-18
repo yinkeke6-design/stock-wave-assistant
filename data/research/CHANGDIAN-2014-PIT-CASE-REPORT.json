@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-18T17:02:44.881490+00:00",
+  "generated_at_utc": "2026-12-18T17:10:24.778588+00:00",
   "stage": "custom",
   "data_dictionary": {
     "stock_code": {
@@ -304,7 +304,7 @@
               "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
               "event_occurred_date": "2014-06-26",
               "published_date": "2014-06-26",
-              "captured_at_utc": "2026-12-18T17:00:53.523256+00:00",
+              "captured_at_utc": "2026-12-18T17:08:45.122307+00:00",
               "source_org": "中央网信办/工信部/国务院",
               "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
               "final_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
@@ -332,7 +332,7 @@
                   "published_date": "2014-06-25",
                   "source_org": "共产党员网/国务院文件发布",
                   "html_title": "国务院印发《国家集成电路产业发展推进纲要》 设立投资基金 做强“中国芯”_共产党员网",
-                  "fetched_at_utc": "2026-12-18T17:00:55.902953+00:00"
+                  "fetched_at_utc": "2026-12-18T17:08:47.060161+00:00"
                 }
               ],
               "confidence_level": "A_VERIFIED"
@@ -4774,13 +4774,20 @@
               "ocf_yoy_pct"
             ],
             "missing_fields": [
-              "revenue_yoy_pct",
               "deduct_parent_net_profit",
-              "deduct_net_profit_yoy_pct",
-              "net_cash_operate",
-              "ocf_yoy_pct"
+              "deduct_net_profit_yoy_pct"
             ],
-            "quality_flags": []
+            "not_applicable_fields": [],
+            "source": {
+              "type": "CNINFO_ORIGINAL_PIT_FILING_TEXT",
+              "title": "2014年第一季度报告",
+              "published_date": "2014-04-26",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF",
+              "report_period": "2014 年第一季度"
+            },
+            "quality_flags": [
+              "经营活动现金流同比下降"
+            ]
           },
           "institutional_research_evidence": {
             "status": "NOT_AVAILABLE",
@@ -4819,7 +4826,7 @@
           },
           "reasons": [
             "真实受益证据=DISCLOSED_ORDER (B_AUTHORITATIVE)",
-            "PIT业绩增长(营收YoY=None%, 净利YoY=19.8585%)",
+            "PIT业绩增长(营收YoY=16.52982197116355%, 净利YoY=19.8585%)",
             "均线多头排列 (Close > MA20 > MA60 > MA120)",
             "VCP波动收缩 ([25.15, 21.29, 11.3])",
             "十大流通股东含9家机构",
@@ -4830,7 +4837,7 @@
             "最近180个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）"
           ],
           "unmet_criteria": [
-            "核心盈利质量字段不完整：revenue_yoy_pct、deduct_parent_net_profit、deduct_net_profit_yoy_pct、net_cash_operate、ocf_yoy_pct"
+            "核心盈利质量字段不完整：deduct_parent_net_profit、deduct_net_profit_yoy_pct"
           ],
           "risk_flags": [],
           "industry_snapshot_date": "2014-05-30",
