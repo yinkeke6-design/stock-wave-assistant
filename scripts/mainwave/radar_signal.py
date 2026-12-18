@@ -4,6 +4,86 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 
+def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, asof_date: Any) -> Dict[str, Any]:
+    """Extract only explicitly disclosed quality fields from the matching PIT CNINFO filing."""
+    if not notice_date or not asof_date or str(notice_date) > str(asof_date):
+        return {}
+    filing = next((
+        row for row in (beneficiary.get("evidence_records") or [])
+        if row.get("text_extraction_status") == "EXTRACTED_TEXT"
+        and row.get("published_date") == str(notice_date)
+        and row.get("published_date") <= str(asof_date)
+        and row.get("financial_metric_contexts")
+    ), None)
+    if not filing:
+        return {}
+    contexts = filing.get("financial_metric_contexts") or []
+
+    def numbers(item: Dict[str, Any]) -> List[float]:
+        values = []
+        for raw in item.get("numeric_tokens_after_label") or []:
+            try:
+                values.append(float(str(raw).replace(",", "").replace("%", "").strip()))
+            except (TypeError, ValueError):
+                continue
+        return values
+
+    def best(labels: tuple[str, ...]) -> Dict[str, Any] | None:
+        rows = [x for x in contexts if x.get("label") in labels]
+        return max(rows, key=lambda x: int(x.get("context_score", 0) or 0)) if rows else None
+
+    result: Dict[str, Any] = {}
+    revenue = best(("营业收入", "营业总收入"))
+    rev_values = numbers(revenue) if revenue else []
+    if len(rev_values) >= 2 and rev_values[1] != 0:
+        result["revenue_yoy_pct"] = (rev_values[0] / rev_values[1] - 1.0) * 100.0
+
+    cash = best(("经营活动产生的现金流量净额",))
+    cash_values = numbers(cash) if cash else []
+    if cash_values:
+        unit = str((cash or {}).get("unit_hint") or "")
+        scale = 10000.0 if "万元" in unit else (1000000.0 if "百万元" in unit else (1.0 if "元" in unit else None))
+        if scale is not None:
+            result["net_cash_operate"] = cash_values[0] * scale
+        if len(cash_values) >= 2 and cash_values[1] != 0:
+            result["ocf_yoy_pct"] = (cash_values[0] / cash_values[1] - 1.0) * 100.0
+
+    # The net-profit context contains the comparative summary table. Match the
+    # explicit扣非 row rather than treating nearby net-profit values as扣非 values.
+    for item in contexts:
+        raw_context = str(item.get("context") or "")
+        compact = "".join(raw_context.split())
+        phrase = "归属于上市公司股东的扣除非经常性损益的净利润"
+        pos = compact.find(phrase)
+        if pos < 0:
+            continue
+        tail = compact[pos + len(phrase):]
+        found = __import__("re").match(r"([+-]?\\d[\\d,]*(?:\\.\\d+)?)\\s+([+-]?\\d[\\d,]*(?:\\.\\d+)?)\\s*(不适用|[-+]?\\d+(?:\\.\\d+)?%?)?", tail)
+        if not found:
+            continue
+        try:
+            result["deduct_parent_net_profit"] = float(found.group(1).replace(",", ""))
+        except ValueError:
+            pass
+        if found.group(3) == "不适用":
+            result["deduct_net_profit_yoy_pct_status"] = "NOT_APPLICABLE"
+        elif found.group(3):
+            try:
+                result["deduct_net_profit_yoy_pct"] = float(found.group(3).replace("%", ""))
+            except ValueError:
+                pass
+        break
+    if result:
+        result["source"] = {
+            "type": "CNINFO_ORIGINAL_PIT_FILING_TEXT",
+            "title": filing.get("title"),
+            "published_date": filing.get("published_date"),
+            "url": filing.get("url"),
+            "report_period": filing.get("extracted_report_period"),
+        }
+    return result
+
+
 def generate_main_wave_signal(
     *,
     policy: Dict[str, Any],
@@ -37,6 +117,16 @@ def generate_main_wave_signal(
     deduct_profit = m_prof.get("deduct_parent_net_profit")
     operating_cash = m_cash.get("net_cash_operate")
     ocf_yoy = m_cash.get("ocf_yoy_pct")
+    filing_quality = _pit_filing_quality_fields(
+        beneficiary,
+        m_prof.get("notice_date"),
+        (policy.get("asof_date") or (policy.get("verified_policies") or [{}])[0].get("published_date")),
+    )
+    rev_yoy = rev_yoy if rev_yoy is not None else filing_quality.get("revenue_yoy_pct")
+    deduct_profit = deduct_profit if deduct_profit is not None else filing_quality.get("deduct_parent_net_profit")
+    deduct_yoy = deduct_yoy if deduct_yoy is not None else filing_quality.get("deduct_net_profit_yoy_pct")
+    operating_cash = operating_cash if operating_cash is not None else filing_quality.get("net_cash_operate")
+    ocf_yoy = ocf_yoy if ocf_yoy is not None else filing_quality.get("ocf_yoy_pct")
     quality_fields = {
         "revenue_yoy_pct": rev_yoy,
         "parent_net_profit_yoy_pct": np_yoy,
@@ -45,7 +135,15 @@ def generate_main_wave_signal(
         "net_cash_operate": operating_cash,
         "ocf_yoy_pct": ocf_yoy,
     }
-    missing_quality_fields = [key for key, value in quality_fields.items() if value is None]
+    explicit_na_fields = [
+        key for key in ("deduct_net_profit_yoy_pct",)
+        if quality_fields.get(key) is None
+        and filing_quality.get(key + "_status") == "NOT_APPLICABLE"
+    ]
+    missing_quality_fields = [
+        key for key, value in quality_fields.items()
+        if value is None and key not in explicit_na_fields
+    ]
     financial_quality_flags: List[str] = []
     if deduct_profit is not None and deduct_profit < 0:
         financial_quality_flags.append("扣非归母净利润为负")
@@ -267,6 +365,8 @@ def generate_main_wave_signal(
             "confirmation_eligible": financial_quality_non_adverse,
             "required_fields": list(quality_fields.keys()),
             "missing_fields": missing_quality_fields,
+            "not_applicable_fields": explicit_na_fields,
+            "source": filing_quality.get("source"),
             "quality_flags": financial_quality_flags,
         },
         "institutional_research_evidence": research_evidence,
