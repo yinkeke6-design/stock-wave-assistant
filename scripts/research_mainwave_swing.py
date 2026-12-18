@@ -1,28 +1,17 @@
 #!/usr/bin/env python3
 """Diagnostic audit of WATCH entries and structural exit observations.
 
-This is deliberately not a deployable trading strategy: WATCH is an observation
-label, and exit observations are not converted into fills. Forward outcomes use
-the existing T+1 A-share execution simulator and remain descriptive labels.
+Not a deployable strategy: WATCH is an observation label and exit observations
+are not converted into fills. Forward outcomes are descriptive T+1 simulations.
 """
 from __future__ import annotations
 
 import argparse
 import json
-from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List
 
-from mainwave.market_engine import (
-    compute_technical_features,
-    load_stock_bars,
-    simulate_forward_execution,
-)
-from mainwave.stage_machine import evaluate_stage
-
-
-def _is_watch(row: Dict[str, Any]) -> bool:
-    return row.get("stage") == "WATCH" and row.get("stage_path") == "CONTINUATION"
+from mainwave.market_engine import load_stock_bars, simulate_forward_execution
 
 
 def audit(code: str, scan_path: Path, output_path: Path) -> Dict[str, Any]:
@@ -36,14 +25,13 @@ def audit(code: str, scan_path: Path, output_path: Path) -> Dict[str, Any]:
         if b.get("tradestatus") == "1" and (b.get("adj_close") or 0) > 0
     ]
     date_index = {d: i for i, d in enumerate(tradable_dates)}
+    row_by_date = {r["date"]: r for r in rows}
 
     episodes = [
         e for e in scan["daily_state_summary"]["state_episodes"]
         if e.get("stage") == "WATCH" and e.get("stage_path") == "CONTINUATION"
     ]
-    watch_starts = [e["start_date"] for e in episodes]
     episode_results: List[Dict[str, Any]] = []
-    exit_counts: Counter[str] = Counter()
 
     for episode in episodes:
         start = episode["start_date"]
@@ -51,23 +39,14 @@ def audit(code: str, scan_path: Path, output_path: Path) -> Dict[str, Any]:
             code, start, horizons=(20, 60, 120), bars_override=bars
         )
         entry_date = execution.get("actual_entry_date")
-        first_exit_date = None
-        exit_reason = None
+        first_exit = next(
+            (r for r in rows if entry_date and r["date"] > entry_date
+             and r.get("structural_exit_observation")),
+            None,
+        )
         exit_lag = None
-        if entry_date and entry_date in date_index:
-            entry_i = date_index[entry_date]
-            for asof in tradable_dates[entry_i + 1:]:
-                technical = compute_technical_features(
-                    code, asof, bars_override=bars
-                )
-                held_state = evaluate_stage(
-                    technical=technical, position_held=True
-                )
-                if held_state.get("stage") == "EXIT":
-                    first_exit_date = asof
-                    exit_reason = held_state.get("reason")
-                    exit_lag = date_index[asof] - entry_i
-                    break
+        if first_exit and entry_date in date_index and first_exit["date"] in date_index:
+            exit_lag = date_index[first_exit["date"]] - date_index[entry_date]
 
         horizon_summary = {}
         for horizon, result in (execution.get("horizons") or {}).items():
@@ -93,9 +72,9 @@ def audit(code: str, scan_path: Path, output_path: Path) -> Dict[str, Any]:
             "actual_entry_date": entry_date,
             "entry_skipped_bars": execution.get("entry_skipped_bars"),
             "forward_horizons": horizon_summary,
-            "first_structural_exit_observation_date": first_exit_date,
+            "first_structural_exit_observation_date": first_exit["date"] if first_exit else None,
             "sessions_from_entry_to_exit_observation": exit_lag,
-            "exit_observation_reason": exit_reason,
+            "exit_observation_reason": first_exit.get("structural_exit_reason") if first_exit else None,
             "exit_observation_is_executable_fill": False,
         })
 
@@ -107,11 +86,12 @@ def audit(code: str, scan_path: Path, output_path: Path) -> Dict[str, Any]:
             if e["forward_horizons"].get(horizon, {}).get("status") == "SIMULATED"
             and isinstance(e["forward_horizons"].get(horizon, {}).get("net_return_pct"), (int, float))
         ]
+        ordered = sorted(values)
         aggregate[horizon] = {
             "simulated_count": len(values),
             "positive_count": sum(v > 0 for v in values),
             "positive_fraction": round(sum(v > 0 for v in values) / len(values), 4) if values else None,
-            "median_net_return_pct": round(sorted(values)[len(values)//2], 2) if values else None,
+            "median_net_return_pct": round((ordered[(len(ordered)-1)//2] + ordered[len(ordered)//2]) / 2, 2) if values else None,
             "mean_net_return_pct": round(sum(values) / len(values), 2) if values else None,
         }
 
@@ -123,7 +103,7 @@ def audit(code: str, scan_path: Path, output_path: Path) -> Dict[str, Any]:
         "source_scan": str(scan_path),
         "entry_definition": "first session of each existing WATCH/CONTINUATION episode; observation label only",
         "entry_execution": "existing T+1 simulator, next tradable open, locked limit-up skip, costs and historical stamp tax",
-        "exit_definition": "first post-entry as-of session where evaluate_stage(position_held=True) emits EXIT",
+        "exit_definition": "first post-entry as-of session where held-position structural exit observation is true",
         "exit_execution": "NOT SIMULATED; exit date is a close-known observation, not a fill",
         "episode_count": len(episodes),
         "episodes_with_structural_exit_observation": len(exits),
@@ -140,10 +120,7 @@ def audit(code: str, scan_path: Path, output_path: Path) -> Dict[str, Any]:
         ],
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
+    output_path.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return report
 
 
