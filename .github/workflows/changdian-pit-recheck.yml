@@ -1,0 +1,110 @@
+name: Changdian 2014 Policy PIT Recheck
+
+on:
+  push:
+    branches:
+      - research/window-integrity-audit-v2
+    paths:
+      - "scripts/run_mainwave_pipeline.py"
+      - "scripts/mainwave/policy_events.py"
+      - "scripts/test_policy_event_pit_dates.py"
+      - "data/policy-events-history.json"
+      - ".github/workflows/changdian-pit-recheck.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: changdian-pit-recheck
+  cancel-in-progress: false
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pipeline dependencies
+        run: python -m pip install --disable-pip-version-check baostock numpy
+
+      - name: Ensure Ghostscript is available
+        run: |
+          if ! command -v gs >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ghostscript
+          fi
+          gs --version
+
+      - name: Run PIT date regression tests
+        env:
+          PYTHONPATH: scripts
+        run: |
+          python -m py_compile scripts/run_mainwave_pipeline.py scripts/mainwave/policy_events.py
+          python scripts/test_policy_event_pit_dates.py -v
+
+      - name: Download preserved full BaoStock dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: 48123450347
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+
+      - name: Download preserved PIT industry snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: 48382524277
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-industry
+
+      - name: Verify reused source data
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          test -s /tmp/baostock-data/securities.csv
+          find /tmp/baostock-industry -name '*.csv.gz' -print -quit | grep -q .
+          gzip -t /tmp/baostock-data/daily_all.csv.gz
+
+      - name: Rebuild Stage 1 using the actual policy publication date
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards
+          MAINWAVE_CACHE_DIR: /tmp/changdian-pit-cache
+        run: |
+          set -euo pipefail
+          python scripts/run_mainwave_pipeline.py --stage 1 --output output/STAGE1-REAL-CHAIN-REPORT.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/STAGE1-REAL-CHAIN-REPORT.json",encoding="utf-8"))
+          c=next(x for x in p["cases"] if x["code"]=="sh.600584")
+          assert c["event_date"]=="2014-06-26", c["event_date"]
+          assert c["raw_data_lineage"]["policy_source"]["published_date"]=="2014-06-26"
+          assert c["raw_data_lineage"]["forward_simulation_source"]["actual_entry_date"]=="2014-06-27"
+          print(json.dumps({
+            "case_id":c["case_id"],
+            "event_date":c["event_date"],
+            "entry_date":c["raw_data_lineage"]["forward_simulation_source"]["actual_entry_date"],
+            "chain_status":c["overall_chain_status"],
+            "radar_tier":c["modules"]["radar"]["tier"],
+            "horizons":c["modules"]["forward_simulation"]["horizons"]
+          },ensure_ascii=False,indent=2))
+          PY
+
+      - name: Upload corrected Changdian PIT report
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHANGDIAN-POLICY-PIT-RECHECK-${{ github.run_id }}
+          path: output/STAGE1-REAL-CHAIN-REPORT.json
+          retention-days: 90
+          if-no-files-found: error
