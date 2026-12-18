@@ -2,8 +2,9 @@
 """Changdian 2014-06-26 policy event: issuer-vs-peer price-path study.
 
 This is a descriptive event study, not a causal attribution or trading strategy.
-Pre-event features stop at the previous trading close. Forward outcomes are kept
-in a separate section and use the next tradable session's open as a T+1 entry.
+Pre-event features stop at the previous stock-tradable close. Forward horizons are
+anchored to the exchange calendar; a suspended T+1 session delays entry and is
+reported explicitly. Daily OHLC cannot prove an executable auction/limit-queue fill.
 """
 from __future__ import annotations
 
