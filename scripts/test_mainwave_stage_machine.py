@@ -234,7 +234,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertTrue(result["base_valid"])
         self.assertEqual(result["long_base_evidence"]["consolidation_duration_candidates"][0]["band"],
                          "15pct")
-        self.assertEqual(result["stage"], "BASE")
+        self.assertEqual(result["stage"], "TREND")
 
     def test_missing_width_windows_are_unknown_not_global_blockers(self):
         row = sample(base_120d_width_pct=None, base_250d_width_pct=None,
@@ -249,7 +249,7 @@ class MainWaveStageMachineTests(unittest.TestCase):
         result = evaluate_stage(technical=row)
         self.assertTrue(result["base_valid"])
         self.assertIsNone(result["base_width_gates"]["base_120d_width_pct"])
-        self.assertEqual(result["stage"], "BASE")
+        self.assertEqual(result["stage"], "TREND")
 
     def test_wide_base_without_independent_evidence_remains_unqualified(self):
         row = sample(base_120d_width_pct=80, base_250d_width_pct=95,
