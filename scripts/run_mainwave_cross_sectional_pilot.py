@@ -294,7 +294,7 @@ def summarize_pilot(stock_reports: List[Dict[str, Any]]) -> Dict[str, Any]:
                 }
                 for h, values in outcomes.items()
             },
-            "interpretation": "Retrospective event-cohort description only; no control cohort, no predictive claim, no trade fills.",
+            "interpretation": "Descriptive statistics for all retrospective event snapshots, including snapshots already at/after the 30% threshold; not a pre-event prediction test and not a trade simulation.",
         }
     return summary
 
@@ -406,10 +406,25 @@ def build_same_date_controls(
                 "event_positive_rate_pct": round(event_positive / len(event_values) * 100, 2) if event_values else None,
                 "control_positive_rate_pct": round(control_positive / len(control_values) * 100, 2) if control_values else None,
             }
+        control_uses = [
+            (control["code"], row["snapshot_date"])
+            for row in rows
+            for control in row["controls"]
+        ]
+        unique_control_stock_dates = set(control_uses)
+        control_counts = [len(row["controls"]) for row in rows]
         summary[window] = {
             "snapshot_eligibility": snapshot_counts[window],
             "matched_event_snapshots": len(rows),
-            "median_controls_per_event": round(median([len(r["controls"]) for r in rows]), 2) if rows else 0,
+            "matched_events_with_three_controls": sum(count >= 3 for count in control_counts),
+            "controls_per_event": {
+                "min": min(control_counts) if control_counts else 0,
+                "median": round(median(control_counts), 2) if control_counts else 0,
+                "max": max(control_counts) if control_counts else 0,
+            },
+            "unique_control_stock_count": len({code for code, _ in control_uses}),
+            "unique_control_stock_date_pairs": len(unique_control_stock_dates),
+            "reused_control_stock_date_uses": len(control_uses) - len(unique_control_stock_dates),
             "outcomes": horizons,
             "selection_rule": "event snapshots with prior 60-session return >=30% are excluded as already at/after retrospective threshold; remaining event snapshots require prior 60-session return <30%; exact same trading date controls; exclude target stock; control prior 60-session return <30%; nearest absolute prior 60-session return; deterministic code tie-break; no forward outcome used in selection",
         }
