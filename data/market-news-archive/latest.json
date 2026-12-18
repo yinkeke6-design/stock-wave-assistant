@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-17T19-30Z",
-  "captured_at_utc": "2026-12-17T19:30:24.125941+00:00",
+  "snapshot_id": "2026-12-18T06-14Z",
+  "captured_at_utc": "2026-12-18T06:14:23.805236+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 60
+      "count": 53
     },
     "policy": {
       "ok": true,
@@ -13,9 +13,9 @@
     },
     "limitup": {
       "ok": true,
-      "count": 56,
-      "limit_up_count": 48,
-      "limit_down_count": 8
+      "count": 55,
+      "limit_up_count": 45,
+      "limit_down_count": 10
     },
     "movers": {
       "ok": false,
@@ -29,8 +29,9 @@
       "count": 100
     },
     "boards_concept": {
-      "ok": true,
-      "count": 100
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"type\":\"concept\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get HTTP 502\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
     },
     "flow": {
       "ok": false,
@@ -48,29 +49,31 @@
     },
     "changes": {
       "ok": true,
-      "count": 200
+      "count": 198
     },
     "themes": {
-      "ok": true,
-      "count": 9,
-      "requested_codes": 33
+      "ok": false,
+      "count": 0,
+      "error": "The read operation timed out",
+      "requested_codes": 35
     },
     "announcements": {
       "ok": true,
       "count": 21,
-      "requested_codes": 33,
+      "requested_codes": 35,
       "sentiment_counts": {
-        "positive": 1,
-        "negative": 15,
+        "positive": 4,
+        "negative": 12,
         "mixed": 0,
         "unclear": 5
       },
       "event_category_counts": {
-        "其他待核实": 12,
-        "债务流动性": 3,
-        "并购股权": 3,
+        "其他待核实": 8,
+        "债务流动性": 4,
+        "股东资本运作": 5,
         "监管诉讼": 2,
-        "股东资本运作": 1
+        "并购股权": 1,
+        "业绩财务": 1
       }
     }
   }
