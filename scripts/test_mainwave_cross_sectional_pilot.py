@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from scripts.run_mainwave_cross_sectional_pilot import (
     audit_stock,
+    build_same_date_controls,
     select_stratified_codes,
 )
 
@@ -22,6 +23,56 @@ class CrossSectionalPilotTests(unittest.TestCase):
         self.assertEqual(len(selected), len(set(selected)))
         self.assertIn("sh.600584", selected)
         self.assertGreaterEqual(len({code[:6] for code in selected}), 3)
+
+    def test_same_date_controls_are_prior_return_matched_and_outcome_blind(self):
+        date = "2024-01-10"
+        def stock(code, ret60, future20):
+            return {
+                "code": code,
+                "events": [],
+                "daily_observations": [{
+                    "date": date,
+                    "ret60_pct": ret60,
+                    "forward_close_returns_pct": {"20": future20, "40": future20, "60": future20},
+                }],
+            }
+        target = {
+            "code": "sh.600584",
+            "events": [{
+                "candidate_id": 1,
+                "pre_event_snapshots": {
+                    "20": {
+                        "status": "AVAILABLE",
+                        "snapshot_date": date,
+                        "features": {"snapshot_ret60_pct": 20.0},
+                        "forward_close_returns_pct": {"20": 12.0, "40": 18.0, "60": 25.0},
+                    }
+                },
+            }],
+            "daily_observations": [],
+        }
+        reports = [
+            target,
+            stock("sh.600001", 19.0, 5.0),
+            stock("sz.000001", 21.0, 7.0),
+            stock("sz.000002", 25.0, -3.0),
+            stock("sz.000003", 35.0, 99.0),  # already crossed event threshold: excluded
+            {
+                "code": "sz.000004",
+                "events": [],
+                "daily_observations": [{
+                    "date": "2024-01-11", "ret60_pct": 20.1,
+                    "forward_close_returns_pct": {"20": 100.0},
+                }],
+            },
+        ]
+        result = build_same_date_controls(reports, max_controls=3)
+        row = result["20"]["outcomes"]["20"]
+        self.assertEqual(row["matched_event_snapshots"], 1)
+        self.assertEqual(row["control_forward_median_pct"], 6.0)
+        self.assertEqual(row["event_forward_median_pct"], 12.0)
+        self.assertEqual(row["paired_event_minus_control_median_pct"], 6.0)
+        self.assertIn("exact same trading date", result["20"]["selection_rule"])
 
     def test_event_snapshots_use_only_bars_up_to_snapshot_date(self):
         start = date(2020, 1, 1)
