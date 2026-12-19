@@ -535,8 +535,8 @@
       "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE"
     },
     {
-      "event_id": "CD-20150325-ORDERS-CAPACITY-UTILIZATION",
-      "event_type": "order_activity_increased",
+      "event_id": "CD-20150325-CUSTOMER-DEMAND-INCREASED",
+      "event_type": "customer_demand_increased",
       "first_public_date": "2015-03-26",
       "occurred_date": "2014-12-31",
       "pit_verified": true,
@@ -544,9 +544,9 @@
       "evidence_grade": "B",
       "source_url": "https://static.cninfo.com.cn/finalpage/2015-03-25/1200737926.PDF",
       "business_line": "semiconductor_packaging_and_testing",
-      "commercial_stage": "commercial_ramp",
-      "evidence_quote": "年报称市场客户端需求旺盛、营收增加；高端产品快速成长并规模化量产，先进封装比重提高。",
-      "limitations": "年报总结2014报告期情况；订单旺盛与收入增长有披露，但不代表所有产品线均有同等增长。",
+      "commercial_stage": "reported_customer_demand",
+      "evidence_quote": "2014年报称半导体行业景气度较高、市场客户端需求旺盛，营收增加；未在该处披露客户订单余额或新增合同金额。",
+      "limitations": "公司披露客户需求旺盛，不等于订单数量、合同金额或未来收入已确认；不与2015年一季度预告中的“客户订单充盈”混为一谈。",
       "published_date": "2015-03-25",
       "first_eligible_session": "2015-03-26",
       "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE"
