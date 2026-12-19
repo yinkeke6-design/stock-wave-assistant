@@ -16,6 +16,33 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     continuation = result.get("continuation_path") or {}
     held_state = evaluate_stage(technical=technical, position_held=True)
     lifecycle_status = lifecycle.get("status") if isinstance(lifecycle, dict) else "NOT_ESTABLISHED"
+    technical_stage = result.get("stage")
+    if lifecycle_status in ("BREAKOUT_CONFIRMED", "PULLBACK_RETEST", "BREAKOUT_RECLAIMED") and technical_stage is None:
+        integration_status = "LIFECYCLE_BREAKOUT_TECHNICAL_STAGE_UNQUALIFIED"
+        integration_reason = (
+            "The persisted base lifecycle has advanced, but the independent six-stage classifier "
+            "has no qualified stage on this date. Preserve both facts; do not promote the lifecycle "
+            "to a buy signal or erase its pre-breakout base evidence."
+        )
+    elif lifecycle_status == "BASE_WATCH" and technical_stage is None:
+        integration_status = "BASE_OBSERVATION_TECHNICAL_STAGE_UNQUALIFIED"
+        integration_reason = "A qualified base is being tracked by the lifecycle; the independent technical stage is not qualified."
+    elif technical_stage is not None and lifecycle_status not in ("NOT_ESTABLISHED", "BLOCKED_DATA_GAP"):
+        integration_status = "BOTH_PATHS_OBSERVABLE"
+        integration_reason = "Lifecycle and technical stage are both available; their evidence remains separately auditable."
+    else:
+        integration_status = "INDEPENDENT_PATHS"
+        integration_reason = "The lifecycle and technical stage are independent observations and are not forcibly reconciled."
+    path_integration = {
+        "status": integration_status,
+        "lifecycle_status": lifecycle_status,
+        "technical_stage": technical_stage,
+        "technical_status": result.get("status"),
+        "base_valid_current_window": result.get("base_valid"),
+        "observation_only": True,
+        "trade_signal": "NONE",
+        "reason": integration_reason,
+    }
     return {
         "date": technical.get("asof_date"),
         "stage": result.get("stage"),
@@ -31,6 +58,8 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "mainwave_path_breakout_date": lifecycle.get("breakout_date") if isinstance(lifecycle, dict) else None,
         "mainwave_path_observation_only": True,
         "mainwave_path_trade_signal": "NONE",
+        "path_integration": path_integration,
+        "path_integration_status": integration_status,
         "continuation_status": continuation.get("status"),
         "continuation_eligible": bool(continuation.get("eligible")),
         "trade_signal": "NONE",
@@ -118,7 +147,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         status_days[status] += 1
         if stage != "NONE":
             first_seen.setdefault(stage, row["date"])
-        key = (stage, status, row.get("stage_path"), row.get("continuation_status"))
+        key = (stage, status, row.get("stage_path"), row.get("continuation_status"), row.get("path_integration_status"))
         if key != prior_key:
             if current_episode is not None:
                 current_episode["end_date"] = previous_date
@@ -128,6 +157,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "status": status,
                 "stage_path": row.get("stage_path"),
                 "continuation_status": row.get("continuation_status"),
+                "path_integration_status": row.get("path_integration_status"),
                 "start_date": row["date"],
                 "end_date": row["date"],
                 "sessions": 0,
@@ -136,9 +166,11 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
                 transitions.append({
                     "date": row["date"],
                     "from": {"stage": prior_key[0], "status": prior_key[1],
-                             "stage_path": prior_key[2], "continuation_status": prior_key[3]},
+                             "stage_path": prior_key[2], "continuation_status": prior_key[3],
+                             "path_integration_status": prior_key[4]},
                     "to": {"stage": key[0], "status": key[1],
-                           "stage_path": key[2], "continuation_status": key[3]},
+                           "stage_path": key[2], "continuation_status": key[3],
+                           "path_integration_status": key[4]},
                 })
             prior_key = key
         current_episode["end_date"] = row["date"]
