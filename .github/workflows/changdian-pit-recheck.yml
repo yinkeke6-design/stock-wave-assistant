@@ -74,7 +74,7 @@ jobs:
         run: |
           python -m py_compile scripts/mainwave/technical_paths.py scripts/run_mainwave_pipeline.py scripts/mainwave/policy_events.py scripts/mainwave/beneficiary_evidence.py scripts/mainwave/stage_machine.py scripts/mainwave/radar_signal.py scripts/mainwave/pit_financials.py scripts/mainwave/baostock_financial_pit.py scripts/mainwave/changdian_policy_event_study.py
           python scripts/test_policy_event_pit_dates.py -v
-          python scripts/test_mainwave_technical_paths.py -v
+          PYTHONPATH=. python scripts/test_mainwave_technical_paths.py -v
           python scripts/test_changdian_policy_event_study.py -v
           python scripts/test_mainwave_beneficiary_evidence.py -v
           python scripts/test_mainwave_radar_gates.py -v
