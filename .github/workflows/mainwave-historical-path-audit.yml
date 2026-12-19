@@ -23,6 +23,8 @@ on:
       - "scripts/mainwave/kline_wave_causal_windows.py"
       - "scripts/mainwave/batch_wave_catalyst_audit.py"
       - "scripts/mainwave/export_changdian_ohlcv.py"
+      - "scripts/mainwave/early_repricing.py"
+      - "scripts/test_early_repricing.py"
       - ".github/workflows/mainwave-historical-path-audit.yml"
 
 permissions:
@@ -67,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py scripts/run_mainwave_cross_sectional_pilot.py scripts/mainwave/stock_balanced_audit.py scripts/mainwave/retrospective_episodes.py scripts/mainwave/kline_wave_causal_windows.py
-          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit scripts.test_mainwave_cross_sectional_pilot scripts.test_stock_balanced_audit scripts.test_retrospective_episodes -v
+          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit scripts.test_mainwave_cross_sectional_pilot scripts.test_stock_balanced_audit scripts.test_retrospective_episodes scripts.test_early_repricing -v
 
       - name: Run Changdian and recent-IPO rolling path audit
         env:
