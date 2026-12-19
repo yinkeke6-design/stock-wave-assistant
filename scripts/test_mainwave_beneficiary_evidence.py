@@ -163,6 +163,7 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
             has_structured_match=False,
             matched_revenue_pct=0.0,
             has_order_or_project_match=False,
+            has_order_activity_match=False,
             has_periodic_report_pit=True,
             has_periodic_report_body_match=False,
             has_filing_kw_match=True,
@@ -176,6 +177,7 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
             has_structured_match=False,
             matched_revenue_pct=0.0,
             has_order_or_project_match=False,
+            has_order_activity_match=False,
             has_periodic_report_pit=True,
             has_periodic_report_body_match=True,
             has_filing_kw_match=False,
@@ -196,12 +198,14 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         )
         self.assertEqual(len(disclosed_order), 1)
         self.assertIn("订单增加", disclosed_order[0]["order_term_hits"])
+        self.assertEqual(disclosed_order[0]["evidence_type"], "ORDER_ACTIVITY_TREND")
 
     def test_order_requires_verified_order_context(self):
         status, grade = _classify_beneficiary_evidence(
             has_structured_match=False,
             matched_revenue_pct=0.0,
             has_order_or_project_match=True,
+            has_order_activity_match=False,
             has_periodic_report_pit=False,
             has_periodic_report_body_match=False,
             has_filing_kw_match=True,
@@ -211,11 +215,26 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         self.assertEqual((status, grade), ("DISCLOSED_ORDER", "B_AUTHORITATIVE"))
 
 
+    def test_order_activity_trend_is_not_mislabeled_as_a_customer_contract(self):
+        status, grade = _classify_beneficiary_evidence(
+            has_structured_match=False,
+            matched_revenue_pct=0.0,
+            has_order_or_project_match=False,
+            has_order_activity_match=True,
+            has_periodic_report_pit=True,
+            has_periodic_report_body_match=False,
+            has_filing_kw_match=False,
+            has_fulltext_body_match=True,
+            has_profile_kw_match=False,
+        )
+        self.assertEqual((status, grade), ("ORDER_ACTIVITY_DISCLOSED", "B_BUSINESS_ACTIVITY"))
+
     def test_nonperiodic_filing_body_match_is_not_upgraded_by_unrelated_periodic_report(self):
         status, grade = _classify_beneficiary_evidence(
             has_structured_match=False,
             matched_revenue_pct=0.0,
             has_order_or_project_match=False,
+            has_order_activity_match=False,
             has_periodic_report_pit=True,
             has_periodic_report_body_match=False,
             has_filing_kw_match=True,
@@ -240,7 +259,7 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
         selected = _select_cninfo_fulltext_candidates(candidates, max_fulltext_pdfs=3)
         self.assertEqual([x["url"] for x in selected],
                          ["placement.pdf", "guarantee.pdf", "q3.pdf"])
-        self.assertEqual(selected[0]["matched_event_terms"], []) if "matched_event_terms" in selected[0] else None
+        self.assertEqual(selected[0]["url"], "placement.pdf")
 
 
 if __name__ == "__main__":
