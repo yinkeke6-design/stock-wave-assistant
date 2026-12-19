@@ -467,9 +467,16 @@ def evaluate_stage(
     elif base_valid and ma_bull and pos250 is not None and pos250 >= 80 and (ret20 or 0) > 0 and (ret60 or 0) > 0:
         stage = "TREND"
         reason = "Bullish moving-average alignment and positive 20/60-session returns near the 250-session range high."
-    elif base_valid and (vcp or false_reclaim) and day_vol >= 1.2 and ma20 > ma60:
+    # A range-only VCP can be mechanically narrow while the stock is still
+    # far below its 250-session range high. Require price-location confirmation
+    # for the VCP route; a causal false-breakdown reclaim remains an independent
+    # alternative. This preserves early 2014/2023 near-high observations while
+    # demoting the 2017 low-position false trigger to WATCH.
+    vcp_trigger_position_gate = bool(pos250 is not None and pos250 >= 70.0)
+    vcp_trigger_confirmed = bool(vcp and vcp_trigger_position_gate)
+    elif base_valid and (vcp_trigger_confirmed or false_reclaim) and day_vol >= 1.2 and ma20 > ma60:
         stage = "TRIGGER"
-        reason = "Qualified long base plus contraction/reclaim, volume expansion and improving moving-average structure."
+        reason = "Qualified base plus volume confirmation and either near-high VCP structure or a causal false-breakdown reclaim."
     elif base_valid and (vcp or false_reclaim or day_vol >= 1.2):
         stage = "WATCH"
         reason = "Qualified long base with an early structural or volume precursor; no trigger confirmation."
