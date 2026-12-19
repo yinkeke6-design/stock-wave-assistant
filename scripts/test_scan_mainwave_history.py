@@ -163,16 +163,16 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         rows = [
             {"date": f"2026-01-{i:02d}", "stage": stage, "trade_signal": "NONE"}
             for i, stage in enumerate(
-                ["WATCH", "TRIGGER", "TRIGGER", "WATCH", "TRIGGER", None, "TRIGGER", None],
+                ["WATCH", "TRIGGER", "TRIGGER", None, "TRIGGER", None, None, "TRIGGER"],
                 start=1,
             )
         ]
         from scripts.scan_mainwave_history import summarize_launch_observations
         result = summarize_launch_observations(rows)
-        self.assertEqual(result["technical_trigger_cluster_count"], 2)
+        self.assertEqual(result["technical_trigger_cluster_count"], 3)
         self.assertEqual(result["technical_trigger_clusters"][0]["dates"],
-                         ["2026-01-02", "2026-01-03", "2026-01-05"])
-        self.assertEqual(result["technical_trigger_clusters"][1]["dates"], ["2026-01-07"])
+                         ["2026-01-02", "2026-01-03"])
+        self.assertEqual(result["technical_trigger_clusters"][1]["dates"], ["2026-01-05"])\n        self.assertEqual(result["technical_trigger_clusters"][2]["dates"], ["2026-01-08"])
         self.assertIsNone(result["confirmed_mainwave_launch_points"])
         self.assertEqual(result["explicit_trade_signals"], 0)
 
