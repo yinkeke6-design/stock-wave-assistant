@@ -15,6 +15,7 @@ from mainwave.stage_machine import advance_base_lifecycle, evaluate_stage
 def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     continuation = result.get("continuation_path") or {}
     held_state = evaluate_stage(technical=technical, position_held=True)
+    lifecycle_status = lifecycle.get("status") if isinstance(lifecycle, dict) else "NOT_ESTABLISHED"
     return {
         "date": technical.get("asof_date"),
         "stage": result.get("stage"),
@@ -23,6 +24,13 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "long_base_stage_before_continuation": result.get("long_base_stage_before_continuation"),
         "base_valid": result.get("base_valid"),
         "base_lifecycle": lifecycle,
+        # Explicit overlay keeps the historical lifecycle visible alongside
+        # the independent technical stage; it never promotes a trade signal.
+        "mainwave_path_status": lifecycle_status,
+        "mainwave_path_anchor_date": lifecycle.get("base_anchor_date") if isinstance(lifecycle, dict) else None,
+        "mainwave_path_breakout_date": lifecycle.get("breakout_date") if isinstance(lifecycle, dict) else None,
+        "mainwave_path_observation_only": True,
+        "mainwave_path_trade_signal": "NONE",
         "continuation_status": continuation.get("status"),
         "continuation_eligible": bool(continuation.get("eligible")),
         "trade_signal": "NONE",
