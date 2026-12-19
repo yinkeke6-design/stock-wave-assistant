@@ -33,7 +33,7 @@ def evaluate_unified_mainwave_observation(
     counter_evidence_count = int(repricing.get("counter_evidence_count") or 0)
 
     strong_confluence = (
-        tier == "多类证据共振观察" and score >= 4.5 and group_count >= 3
+        tier == "多类证据共振观察" and score >= 5.5 and group_count >= 5
     )
     driver_backed = bool(qualified_types)
     technical_observation_present = technical_stage in ("WATCH", "TREND", "TRIGGER")
