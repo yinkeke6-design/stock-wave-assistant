@@ -97,6 +97,53 @@ class CrossSectionalPilotTests(unittest.TestCase):
         self.assertEqual(pre_threshold["20"]["event_snapshots_available"], 1)
         self.assertEqual(pre_threshold["40"]["event_snapshots_available"], 0)
 
+    def test_same_date_controls_use_multidimensional_pit_distance_not_future_returns(self):
+        date = "2024-01-10"
+        target = {
+            "code": "sh.600584",
+            "events": [{
+                "candidate_id": 1,
+                "pre_event_snapshots": {
+                    "20": {
+                        "status": "AVAILABLE",
+                        "snapshot_date": date,
+                        "features": {
+                            "snapshot_ret60_pct": 20.0,
+                            "snapshot_ret20_pct": 5.0,
+                            "snapshot_volatility60_pct": 2.0,
+                            "snapshot_listing_age_days": 2000,
+                        },
+                        "forward_close_returns_pct": {"20": 10.0},
+                    }
+                },
+            }],
+            "daily_observations": [],
+        }
+        def control(code, ret60, ret20, vol60, age, future):
+            return {
+                "code": code, "events": [],
+                "daily_observations": [{
+                    "date": date, "ret60_pct": ret60, "ret20_pct": ret20,
+                    "volatility60_pct": vol60, "listing_age_days": age,
+                    "forward_close_returns_pct": {"20": future},
+                }],
+            }
+        reports = [
+            target,
+            # Slightly closer on 60d return only, but far away on other PIT features.
+            control("sz.000001", 20.1, 30.0, 5.0, 2000, 999.0),
+            # Slightly farther on 60d return, but close on 20d return/volatility.
+            control("sz.000002", 21.0, 5.0, 2.0, 2000, -50.0),
+            control("sz.000003", 29.0, 5.0, 2.0, 2000, 500.0),
+        ]
+        result = build_same_date_controls(reports, max_controls=1)
+        pair = result["_matched_rows"]["20"][0]
+        self.assertEqual(pair["controls"][0]["code"], "sz.000002")
+        self.assertEqual(pair["controls"][0]["matching_dimensions"], 4)
+        self.assertIn("realized volatility", result["20"]["selection_rule"])
+        # Forward outcomes do not determine matching: the chosen control has a loss.
+        self.assertEqual(result["20"]["outcomes"]["20"]["control_forward_median_pct"], -50.0)
+
     def test_feature_vector_summary_keeps_missing_values_out_of_denominator(self):
         evidence = {
             "volatility": {"recent_to_prior_volatility_ratio": 0.8},
