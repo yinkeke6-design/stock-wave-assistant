@@ -245,14 +245,23 @@ def advance_base_lifecycle(
         if prev_status == "PULLBACK_RETEST" and breakout_level is not None and close > breakout_level:
             state["status"] = "BREAKOUT_RECLAIMED"
             reason = "Price reclaimed the persisted breakout level after a controlled retest."
-        elif prev_status in ("BASE_WATCH", "PULLBACK_RETEST") and (
+        elif prev_status == "BASE_WATCH" and (
             close > base_high * (1.0 + breakout_buffer_pct / 100.0)
             and ma20 is not None and ma60 is not None and ma20 > ma60
         ):
             state["status"] = "BREAKOUT_CONFIRMED"
             state["breakout_date"] = asof
-            state["breakout_level"] = close
+            # Persist the actual base-ceiling threshold, not the breakout
+            # day's closing price. A later close below this threshold is a
+            # retest, not a second breakout; reclaim must clear this level.
+            state["breakout_level"] = base_high * (1.0 + breakout_buffer_pct / 100.0)
             reason = "Close cleared the persisted base ceiling with improving 20/60-session structure."
+        elif prev_status == "PULLBACK_RETEST":
+            # Once a breakout has pulled back, do not re-confirm it merely
+            # because price remains above the older base ceiling. Preserve
+            # the original breakout date/level until the level is reclaimed.
+            state["status"] = "PULLBACK_RETEST"
+            reason = "Retest remains active; the original breakout threshold has not yet been reclaimed."
         elif prev_status in ("BREAKOUT_CONFIRMED", "PULLBACK_RETEST") and breakout_level is not None and (
             close <= breakout_level and close >= breakout_level * (1.0 - retest_tolerance_pct / 100.0)
         ):
