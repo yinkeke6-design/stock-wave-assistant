@@ -651,14 +651,27 @@ def evaluate_dynamic_base_candidates(
                 recent_to_prior_volatility_ratio=vol_ratio)
 
         reclaim = technical.get("false_breakdown_reclaim")
-        reclaim_date = str((reclaim or {}).get("confirmed_asof_date") or "")[:10] if isinstance(reclaim, dict) else ""
-        reclaim_valid = (
-            isinstance(reclaim, dict) and reclaim.get("confirmed") is True
-            and bool(reclaim_date) and reclaim_date <= asof
-        )
+        # The current market_engine emits a causal boolean calculated from bars
+        # through this exact as-of session. Accept that established schema and
+        # stamp the snapshot date; richer event objects remain supported.
+        if isinstance(reclaim, dict):
+            reclaim_date = str(reclaim.get("confirmed_asof_date") or "")[:10]
+            reclaim_valid = (
+                reclaim.get("confirmed") is True and bool(reclaim_date)
+                and reclaim_date <= asof
+            )
+            reclaim_unavailable = False
+        elif isinstance(reclaim, bool):
+            reclaim_date = asof if reclaim else ""
+            reclaim_valid = reclaim is True
+            reclaim_unavailable = False
+        else:
+            reclaim_date = ""
+            reclaim_valid = False
+            reclaim_unavailable = reclaim is None
         put("FALSE_BREAK_RECLAIM", "CANDIDATE" if reclaim_valid else
-            ("UNAVAILABLE" if reclaim is None else "NOT_OBSERVED"),
-            "Only a reclaim explicitly confirmed on or before this as-of date is eligible.",
+            ("UNAVAILABLE" if reclaim_unavailable else "NOT_OBSERVED"),
+            "Uses the causal market_engine reclaim flag computed only from bars through this as-of date.",
             confirmation_date=reclaim_date or None)
 
     events = []
