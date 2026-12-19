@@ -66,6 +66,8 @@ def summarize_scan(report: Dict[str, Any]) -> Dict[str, Any]:
         ),
         "continuation_observation_days": summary["continuation_observation_days"],
         "mainwave_type_input_status": summary.get("mainwave_type_input_status"),
+        "mainwave_driver_candidate_days": summary.get("mainwave_driver_candidate_days", {}),
+        "mainwave_driver_candidate_first_dates": summary.get("mainwave_driver_candidate_first_dates", {}),
         "mainwave_type_observation_days": summary.get("mainwave_type_observation_days", {}),
         "mainwave_type_first_observed_dates": summary.get("mainwave_type_first_observed_dates", {}),
         "compound_mainwave_observation_days": summary.get("compound_mainwave_observation_days", 0),
