@@ -11,11 +11,11 @@ from typing import Any
 TYPE_EVENTS = {
     "TECHNICAL_BREAKTHROUGH": {
         "technology_breakthrough", "prototype_completed",
-        "customer_qualification_passed", "design_win",
+        "customer_qualification_passed", "product_reliability_qualified", "design_win",
         "customer_sample_started", "mass_production_started",
     },
     "EARNINGS_ACCELERATION": {
-        "order_confirmed", "repeat_order", "revenue_growth",
+        "order_confirmed", "order_activity_increased", "repeat_order", "revenue_growth",
         "profit_growth", "margin_improvement",
         "operating_cashflow_improved", "capacity_utilization_improved",
     },
