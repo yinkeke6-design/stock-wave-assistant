@@ -93,13 +93,14 @@ def classify_mainwave_types(
     ops = company_operating_confirmation or {}
     industry = industry_confirmation or {}
 
-    # Each driver has its own gate. A single announcement is not enough to
-    # claim a realized driver; the required corroborating evidence is explicit.
-    qualified = {
+    # Separate causal driver candidates from a price-confirmed main-wave type.
+    # No shared base-shape gate is imposed, but every confirmed wave must show
+    # market recognition in price action.
+    price_confirmed = tech.get("price_trend_confirmed") is True
+    driver_candidates = {
         "TECHNICAL_BREAKTHROUGH": bool(
             types["TECHNICAL_BREAKTHROUGH"]
             and (ops.get("customer_or_production_validation") is True)
-            and (tech.get("price_trend_confirmed") is True)
         ),
         "EARNINGS_ACCELERATION": bool(
             types["EARNINGS_ACCELERATION"]
@@ -116,6 +117,10 @@ def classify_mainwave_types(
             and (ops.get("asset_contribution_or_synergy_verified") is True)
         ),
     }
+    qualified = {
+        name: candidate and price_confirmed
+        for name, candidate in driver_candidates.items()
+    }
     active = [name for name, passed in qualified.items() if passed]
     compound = len(active) >= 2
     if compound:
@@ -129,18 +134,21 @@ def classify_mainwave_types(
         "schema_version": "mainwave-multi-type-v1",
         "asof_date": str(asof_date)[:10],
         "mainwave_type": label,
+        "driver_candidates": [name for name, passed in driver_candidates.items() if passed],
         "qualified_types": active,
         "compound": compound,
         "type_evidence_counts": {name: len(rows) for name, rows in types.items()},
         "type_evidence": types,
         "qualification_gates": qualified,
+        "driver_candidate_gates": driver_candidates,
         "excluded_events": excluded,
         "technical_confirmation": {
             "price_trend_confirmed": tech.get("price_trend_confirmed") is True,
         },
         "interpretation": (
             "Four independent causal paths plus compound classification. "
-            "A type is qualified only when its own corroborating gates pass; "
+            "A causal driver candidate is distinct from a price-confirmed main-wave type; "
+            "every qualified type requires price trend confirmation but no fixed base shape; "
             "this is not a probability or trading signal."
         ),
         "trade_signal": "NONE",
