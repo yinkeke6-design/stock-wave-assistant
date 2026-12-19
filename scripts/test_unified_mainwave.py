@@ -66,12 +66,24 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(result["candidate"])
         self.assertEqual(result["status"], "INITIAL_REPRICING_OBSERVATION")
 
+    def test_weak_confluence_with_watch_stage_is_not_candidate(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2013-11-28", technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 4.6,
+                "evidence_group_count": 4, "verified_pit_event_count": 0,
+            },
+            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+        )
+        self.assertFalse(result["candidate"])
+        self.assertEqual(result["status"], "NO_UNIFIED_CANDIDATE")
+
     def test_counter_evidence_is_preserved_as_risk_review(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2024-01-10", technical_stage="WATCH",
             early_repricing_observation={
-                "tier": "多类证据共振观察", "evidence_score": 5.0,
-                "evidence_group_count": 4, "counter_evidence_count": 1,
+                "tier": "多类证据共振观察", "evidence_score": 5.6,
+                "evidence_group_count": 5, "counter_evidence_count": 1,
             },
             mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
         )
