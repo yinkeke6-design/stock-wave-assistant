@@ -628,7 +628,7 @@ def build_same_date_controls(
             "unique_control_stock_date_pairs": len(unique_control_stock_dates),
             "reused_control_stock_date_uses": len(control_uses) - len(unique_control_stock_dates),
             "outcomes": horizons,
-            "selection_rule": "same exact trading date; exclude target stock and controls already at/above the 30% prior-60-session retrospective threshold; rank controls by robust-scaled distance on prior 60-session return, prior 20-session return, prior 60-session realized volatility and log listing age where available; missing dimensions are omitted rather than imputed; deterministic code tie-break; no forward outcome used in selection",
+            "selection_rule": "exact same trading date; exclude target stock and controls already at/above the 30% prior-60-session retrospective threshold; rank controls by robust-scaled distance on prior 60-session return, prior 20-session return, prior 60-session realized volatility and log listing age where available; missing dimensions are omitted rather than imputed; deterministic code tie-break; no forward outcome used in selection",
         }
     # Keep the event-level pairs available to the feature comparison stage.
     # The caller removes this internal payload before writing the public report.
