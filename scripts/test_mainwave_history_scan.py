@@ -1,6 +1,9 @@
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 
-from scripts.scan_mainwave_history import compact_state, summarize_timeline
+from scripts.scan_mainwave_history import compact_state, summarize_timeline, run_scan
 
 
 class MainWaveRollingScanTests(unittest.TestCase):
@@ -130,6 +133,45 @@ class MainWaveRollingScanTests(unittest.TestCase):
         self.assertEqual(path["status"], "CANDIDATE")
         self.assertEqual([x["source_id"] for x in path["evidence"]["qualifying_events"]],
                          ["verified-pre-asof"])
+
+
+    def test_run_scan_passes_only_matching_asof_pit_events(self):
+        bars = [{"date": "2020-01-02", "tradestatus": "1", "adj_close": 10.0}]
+        technical = {
+            "asof_date": "2020-01-02", "status": "COMPUTED_REAL_OHLCV",
+            "technical_path_evidence": {"status": "NOT_AVAILABLE"},
+            "false_breakdown_reclaim": None,
+        }
+        events = {
+            "2020-01-02": [{
+                "first_public_date": "2019-12-20", "pit_verified": True,
+                "beneficiary_verified": True, "event_type": "CAPACITY_EXPANSION",
+                "source_id": "issuer-filing-20191220",
+            }],
+            "2020-01-03": [{
+                "first_public_date": "2020-01-03", "pit_verified": True,
+                "beneficiary_verified": True, "event_type": "FUTURE_FOR_NEXT_DAY",
+                "source_id": "must-not-carry-back",
+            }],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "scan.json"
+            with patch("scripts.scan_mainwave_history.load_stock_bars", return_value=bars), \
+                 patch("scripts.scan_mainwave_history.compute_technical_features", return_value=technical), \
+                 patch("scripts.scan_mainwave_history.evaluate_stage",
+                       side_effect=[{"base_valid": False, "stage": None, "continuation_path": {}},
+                                    {"stage": None, "continuation_path": {}}]), \
+                 patch("scripts.scan_mainwave_history.advance_base_lifecycle",
+                       return_value={"state": None, "status": "NOT_ESTABLISHED"}):
+                report = run_scan("sh.600584", output,
+                                  fundamental_events_by_date=events)
+        dynamic = report["daily_states"][0]["dynamic_base_candidates"]
+        path = dynamic["paths"]["FUNDAMENTAL_REVALUATION"]
+        self.assertEqual(path["status"], "CANDIDATE")
+        self.assertEqual(path["evidence"]["qualifying_events"][0]["source_id"],
+                         "issuer-filing-20191220")
+        self.assertNotIn("must-not-carry-back",
+                         [x["source_id"] for x in path["evidence"]["qualifying_events"]])
 
 
 if __name__ == "__main__":
