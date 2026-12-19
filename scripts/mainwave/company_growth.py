@@ -9,8 +9,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-PILLARS = ("technology", "customer", "production", "financial", "industry")
-SUPPORT_ONLY = {"financing", "capex", "acquisition", "policy"}
+PILLARS = ("technology", "customer", "production", "financial", "industry", "asset")
+SUPPORT_ONLY = {"financing", "capex", "acquisition", "policy", "acquisition_completed", "asset_injection_completed", "business_transformation_executed", "control_change_completed", "material_asset_restructuring_completed"}
 NEGATIVE_TYPES = {
     "customer_validation_failed", "order_cancelled", "production_delay",
     "profit_quality_deteriorated", "operating_cashflow_declined",
@@ -39,7 +39,12 @@ EVENT_PILLAR = {
     "margin_improvement": "financial",
     "operating_cashflow_improved": "financial",
     "industry_demand_recovery": "industry",
+    "industry_supply_tightening": "industry",
+    "industry_price_recovery": "industry",
+    "industry_inventory_decline": "industry",
     "industry_share_gain": "industry",
+    "asset_contribution_verified": "asset",
+    "synergy_realized": "asset",
 }
 MATURITY = {
     "technology_breakthrough": 1,
