@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.mainwave.stage_machine import evaluate_stage, evaluate_continuation_path
+from scripts.mainwave.stage_machine import evaluate_stage, evaluate_continuation_path, advance_base_lifecycle
 
 
 def sample(**overrides):
@@ -443,6 +443,68 @@ class MainWaveStageMachineTests(unittest.TestCase):
             result["long_base_evidence"]["qualified_long_duration_candidates"][0]["sessions"],
             120,
         )
+
+
+    def test_lifecycle_preserves_base_anchor_after_range_expansion(self):
+        first = advance_base_lifecycle(technical={
+            "status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-06",
+            "adj_close": 23.46, "base_valid": True,
+            "base_range_high": 25.10, "base_range_low": 21.80,
+            "base_width_pct": 14.95,
+        })
+        self.assertEqual(first["status"], "BASE_WATCH")
+        next_bar = advance_base_lifecycle(
+            previous_state=first["state"],
+            technical={
+                "status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-27",
+                "adj_close": 26.25, "ma20": 23.6, "ma60": 22.8,
+                "base_valid": False,
+            },
+        )
+        self.assertEqual(next_bar["status"], "BREAKOUT_CONFIRMED")
+        self.assertEqual(next_bar["base_anchor_date"], "2014-01-06")
+        self.assertEqual(next_bar["breakout_date"], "2014-01-27")
+        self.assertAlmostEqual(next_bar["state"]["base_high"], 25.10)
+        self.assertEqual(next_bar["trade_signal"], "NONE")
+
+    def test_lifecycle_requires_explicit_base_bounds_and_real_data(self):
+        missing = advance_base_lifecycle(technical={
+            "status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-06",
+            "adj_close": 23.46, "base_valid": True,
+        })
+        self.assertEqual(missing["status"], "NO_BASE_ANCHOR")
+        blocked = advance_base_lifecycle(technical={
+            "status": "NOT_AVAILABLE", "asof_date": "2014-01-06",
+        })
+        self.assertEqual(blocked["status"], "BLOCKED_DATA_GAP")
+
+    def test_lifecycle_invalidates_only_after_floor_buffer_break(self):
+        first = advance_base_lifecycle(technical={
+            "status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-06",
+            "adj_close": 23.46, "base_valid": True,
+            "base_range_high": 25.10, "base_range_low": 21.80,
+        })
+        broken = advance_base_lifecycle(
+            previous_state=first["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV",
+                       "asof_date": "2014-01-07", "adj_close": 21.0},
+        )
+        self.assertEqual(broken["status"], "INVALIDATED")
+
+    def test_lifecycle_expiry_uses_trading_bar_count_not_calendar_days(self):
+        first = advance_base_lifecycle(technical={
+            "status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-06",
+            "adj_close": 23.46, "base_valid": True,
+            "base_range_high": 25.10, "base_range_low": 21.80,
+        })
+        state = dict(first["state"])
+        state["sessions_since_anchor"] = 120
+        expired = advance_base_lifecycle(
+            previous_state=state,
+            technical={"status": "COMPUTED_REAL_OHLCV",
+                       "asof_date": "2014-07-01", "adj_close": 24.0},
+        )
+        self.assertEqual(expired["status"], "EXPIRED")
 
 
 if __name__ == "__main__":
