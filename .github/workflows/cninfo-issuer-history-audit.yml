@@ -1,6 +1,12 @@
 name: CNINFO issuer historical metadata audit
 
 on:
+  push:
+    branches: [research/window-integrity-audit-v2]
+    paths:
+      - "scripts/audit_cninfo_issuer_history.py"
+      - "scripts/test_audit_cninfo_issuer_history.py"
+      - ".github/workflows/cninfo-issuer-history-audit.yml"
   workflow_dispatch:
     inputs:
       code:
