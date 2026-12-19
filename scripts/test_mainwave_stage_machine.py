@@ -535,5 +535,34 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertEqual(reclaim["trade_signal"], "NONE")
 
 
+    def test_terminal_lifecycle_restarts_only_for_materially_distinct_new_base(self):
+        old = {
+            "status": "INVALIDATED",
+            "base_start_date": "2013-01-01",
+            "base_anchor_date": "2013-06-01",
+            "base_high": 30.0,
+            "base_low": 20.0,
+            "sessions_since_anchor": 130,
+            "last_asof_date": "2013-12-31",
+        }
+        same_range = advance_base_lifecycle(
+            previous_state=old,
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-02",
+                       "adj_close": 23.0, "base_valid": True,
+                       "base_range_high": 29.5, "base_range_low": 20.5,
+                       "base_start_date": "2013-07-01"},
+        )
+        self.assertEqual(same_range["status"], "INVALIDATED")
+        new_range = advance_base_lifecycle(
+            previous_state=old,
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-03",
+                       "adj_close": 21.0, "base_valid": True,
+                       "base_range_high": 27.0, "base_range_low": 17.0,
+                       "base_start_date": "2013-08-01"},
+        )
+        self.assertEqual(new_range["status"], "BASE_WATCH")
+        self.assertEqual(new_range["state"]["base_start_date"], "2013-08-01")
+
+
 if __name__ == "__main__":
     unittest.main()
