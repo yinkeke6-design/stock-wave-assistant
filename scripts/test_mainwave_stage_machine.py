@@ -507,5 +507,33 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertEqual(expired["status"], "EXPIRED")
 
 
+    def test_lifecycle_tracks_breakout_retest_and_reclaim(self):
+        anchored = advance_base_lifecycle(technical={
+            "status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-06",
+            "adj_close": 23.46, "base_valid": True,
+            "base_range_high": 25.10, "base_range_low": 21.80,
+        })
+        breakout = advance_base_lifecycle(
+            previous_state=anchored["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-27",
+                       "adj_close": 26.25, "ma20": 23.6, "ma60": 22.8},
+        )
+        retest = advance_base_lifecycle(
+            previous_state=breakout["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-28",
+                       "adj_close": 25.5},
+        )
+        reclaim = advance_base_lifecycle(
+            previous_state=retest["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-29",
+                       "adj_close": 26.4},
+        )
+        self.assertEqual(breakout["status"], "BREAKOUT_CONFIRMED")
+        self.assertEqual(retest["status"], "PULLBACK_RETEST")
+        self.assertEqual(reclaim["status"], "BREAKOUT_RECLAIMED")
+        self.assertEqual(reclaim["state"]["base_anchor_date"], "2014-01-06")
+        self.assertEqual(reclaim["trade_signal"], "NONE")
+
+
 if __name__ == "__main__":
     unittest.main()
