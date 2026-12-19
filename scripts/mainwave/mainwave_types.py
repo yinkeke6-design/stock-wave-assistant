@@ -1,0 +1,147 @@
+"""Multi-path main-wave taxonomy: four independent drivers plus compound waves.
+
+This classifies verified PIT business/industry evidence together with separate
+price confirmation. It is an observation label, never a trade signal.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+TYPE_EVENTS = {
+    "TECHNICAL_BREAKTHROUGH": {
+        "technology_breakthrough", "prototype_completed",
+        "customer_qualification_passed", "design_win",
+        "customer_sample_started", "mass_production_started",
+    },
+    "EARNINGS_ACCELERATION": {
+        "order_confirmed", "repeat_order", "revenue_growth",
+        "profit_growth", "margin_improvement",
+        "operating_cashflow_improved", "capacity_utilization_improved",
+    },
+    "INDUSTRY_CYCLE": {
+        "industry_demand_recovery", "industry_supply_tightening",
+        "industry_price_recovery", "industry_inventory_decline",
+        "industry_share_gain",
+    },
+    "ASSET_REPRICING": {
+        "acquisition_completed", "asset_injection_completed",
+        "business_transformation_executed", "control_change_completed",
+        "material_asset_restructuring_completed",
+    },
+}
+PIT_REQUIRED = ("pit_verified", "beneficiary_verified", "source_url", "evidence_grade")
+
+
+def _day(value: Any):
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def classify_mainwave_types(
+    *,
+    asof_date: str,
+    events: list | None,
+    technical_confirmation: dict | None = None,
+    company_operating_confirmation: dict | None = None,
+    industry_confirmation: dict | None = None,
+) -> dict:
+    """Classify one as-of snapshot from normalized, verified evidence.
+
+    The caller supplies only evidence inside its chosen lookback window.
+    Every event is independently PIT-gated here as a second line of defense.
+    """
+    asof = _day(asof_date)
+    accepted, excluded = [], []
+    for event in events or []:
+        if not isinstance(event, dict):
+            excluded.append({"reason": "INVALID_EVENT"})
+            continue
+        public_day = _day(event.get("first_public_date"))
+        reason = None
+        if asof is None or public_day is None:
+            reason = "MISSING_ASOF_OR_PUBLIC_DATE"
+        elif public_day > asof:
+            reason = "NOT_PUBLIC_ASOF"
+        elif any(event.get(key) is not True for key in PIT_REQUIRED[:2]):
+            reason = "PIT_OR_BENEFICIARY_NOT_VERIFIED"
+        elif not event.get("source_url"):
+            reason = "SOURCE_URL_MISSING"
+        elif event.get("evidence_grade") not in ("A", "B"):
+            reason = "EVIDENCE_GRADE_BELOW_B"
+        if reason:
+            excluded.append({"event_id": event.get("event_id"), "reason": reason})
+        else:
+            accepted.append(event)
+
+    types = {name: [] for name in TYPE_EVENTS}
+    for event in accepted:
+        event_type = str(event.get("event_type") or "")
+        for wave_type, event_types in TYPE_EVENTS.items():
+            if event_type in event_types:
+                types[wave_type].append({
+                    "event_id": event.get("event_id"),
+                    "event_type": event_type,
+                    "first_public_date": str(event.get("first_public_date"))[:10],
+                    "evidence_grade": event.get("evidence_grade"),
+                    "source_url": event.get("source_url"),
+                })
+
+    tech = technical_confirmation or {}
+    ops = company_operating_confirmation or {}
+    industry = industry_confirmation or {}
+
+    # Each driver has its own gate. A single announcement is not enough to
+    # claim a realized driver; the required corroborating evidence is explicit.
+    qualified = {
+        "TECHNICAL_BREAKTHROUGH": bool(
+            types["TECHNICAL_BREAKTHROUGH"]
+            and (ops.get("customer_or_production_validation") is True)
+            and (tech.get("price_trend_confirmed") is True)
+        ),
+        "EARNINGS_ACCELERATION": bool(
+            types["EARNINGS_ACCELERATION"]
+            and (ops.get("orders_or_production_confirmed") is True)
+            and (ops.get("earnings_acceleration_confirmed") is True)
+        ),
+        "INDUSTRY_CYCLE": bool(
+            types["INDUSTRY_CYCLE"]
+            and (industry.get("company_exposure_verified") is True)
+            and (industry.get("supply_demand_improving") is True)
+        ),
+        "ASSET_REPRICING": bool(
+            types["ASSET_REPRICING"]
+            and (ops.get("asset_contribution_or_synergy_verified") is True)
+        ),
+    }
+    active = [name for name, passed in qualified.items() if passed]
+    compound = len(active) >= 2
+    if compound:
+        label = "COMPOUND_MAIN_WAVE"
+    elif active:
+        label = active[0]
+    else:
+        label = "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE"
+
+    return {
+        "schema_version": "mainwave-multi-type-v1",
+        "asof_date": str(asof_date)[:10],
+        "mainwave_type": label,
+        "qualified_types": active,
+        "compound": compound,
+        "type_evidence_counts": {name: len(rows) for name, rows in types.items()},
+        "type_evidence": types,
+        "qualification_gates": qualified,
+        "excluded_events": excluded,
+        "technical_confirmation": {
+            "price_trend_confirmed": tech.get("price_trend_confirmed") is True,
+        },
+        "interpretation": (
+            "Four independent causal paths plus compound classification. "
+            "A type is qualified only when its own corroborating gates pass; "
+            "this is not a probability or trading signal."
+        ),
+        "trade_signal": "NONE",
+    }
