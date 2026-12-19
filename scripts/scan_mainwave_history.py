@@ -232,7 +232,8 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def run_scan(code: str, output: Path, start_date: Optional[str] = None,
-             end_date: Optional[str] = None) -> Dict[str, Any]:
+             end_date: Optional[str] = None,
+             fundamental_events_by_date: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Dict[str, Any]:
     bars = load_stock_bars(code)
     if not bars:
         raise RuntimeError(f"No validated OHLCV bars found for {code}")
@@ -278,7 +279,12 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
             previous_state=lifecycle_state,
         )
         lifecycle_state = lifecycle.get("state")
-        states.append(compact_state(technical, result, lifecycle))
+        # Only externally supplied, date-keyed PIT events are passed to the
+        # candidate layer. Missing dates remain unavailable; no event is carried
+        # forward from a later snapshot.
+        asof_events = (fundamental_events_by_date or {}).get(asof)
+        states.append(compact_state(technical, result, lifecycle,
+                                     fundamental_events=asof_events))
 
     report = {
         "schema_version": "mainwave-daily-rolling-scan-v2",
@@ -304,8 +310,20 @@ def main() -> None:
     parser.add_argument("--start-date")
     parser.add_argument("--end-date")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--fundamental-events-json",
+                        help="Optional JSON object keyed by as-of date; each value is a list of PIT-verified issuer events.")
     args = parser.parse_args()
-    report = run_scan(args.code, Path(args.output), args.start_date, args.end_date)
+    events_by_date = None
+    if args.fundamental_events_json:
+        with open(args.fundamental_events_json, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        if not isinstance(payload, dict) or any(
+            not isinstance(k, str) or not isinstance(v, list) for k, v in payload.items()
+        ):
+            raise ValueError("fundamental-events-json must be an object mapping YYYY-MM-DD to event lists")
+        events_by_date = payload
+    report = run_scan(args.code, Path(args.output), args.start_date, args.end_date,
+                      fundamental_events_by_date=events_by_date)
     summary = report["daily_state_summary"]
     print(json.dumps({
         "code": report["code"], "scan_start": report["scan_start"],
