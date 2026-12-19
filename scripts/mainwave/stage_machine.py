@@ -110,6 +110,126 @@ def count_explicit_trade_signals(cases: list[dict]) -> int:
     return count
 
 
+
+def advance_base_lifecycle(
+    *,
+    technical: Dict[str, Any],
+    previous_state: Optional[Dict[str, Any]] = None,
+    max_age_sessions: int = 120,
+    breakout_buffer_pct: float = 0.5,
+    invalidation_buffer_pct: float = 3.0,
+    retest_tolerance_pct: float = 5.0,
+) -> Dict[str, Any]:
+    """Advance a persisted base through time using only the current as-of bar.
+
+    Caller must feed one real, tradable bar at a time in trading-session order.
+    The state is observation metadata, not a buy/sell signal. A previously
+    qualified base remains anchored after price expansion; current-day width
+    is not re-used to erase its historical evidence.
+    """
+    asof = technical.get("asof_date")
+    close = _number(technical.get("adj_close"))
+    high = _number(technical.get("base_range_high"))
+    low = _number(technical.get("base_range_low"))
+    if technical.get("status") != "COMPUTED_REAL_OHLCV" or close is None or not asof:
+        return {
+            "status": "BLOCKED_DATA_GAP",
+            "state": previous_state,
+            "asof_date": asof,
+            "trade_signal": "NONE",
+            "reason": "A real as-of close and date are required to advance lifecycle state.",
+        }
+
+    prev = dict(previous_state or {})
+    prev_status = prev.get("status")
+    if not prev:
+        if technical.get("base_valid") is not True or high is None or low is None or high < low:
+            return {
+                "status": "NO_BASE_ANCHOR",
+                "state": None,
+                "asof_date": asof,
+                "trade_signal": "NONE",
+                "reason": "A base can be anchored only when the current as-of evidence explicitly qualifies it and supplies valid range bounds.",
+            }
+        state = {
+            "status": "BASE_WATCH",
+            "base_start_date": technical.get("base_start_date") or asof,
+            "base_anchor_date": asof,
+            "base_high": high,
+            "base_low": low,
+            "base_width_pct": _number(technical.get("base_width_pct")),
+            "sessions_since_anchor": 0,
+            "last_asof_date": asof,
+            "breakout_date": None,
+            "breakout_level": None,
+        }
+        return {
+            "status": state["status"], "state": state, "asof_date": asof,
+            "trade_signal": "NONE",
+            "reason": "Qualified base evidence anchored; subsequent bars will carry this anchor forward.",
+        }
+
+    # Terminal states stay terminal until a new, independently qualified base
+    # is explicitly supplied by the caller as a fresh lifecycle.
+    if prev_status in ("INVALIDATED", "EXPIRED"):
+        return {
+            "status": prev_status, "state": prev, "asof_date": asof,
+            "trade_signal": "NONE",
+            "reason": "Previous base lifecycle is terminal; a new base must be independently qualified.",
+        }
+
+    base_high = _number(prev.get("base_high"))
+    base_low = _number(prev.get("base_low"))
+    if base_high is None or base_low is None or base_high < base_low:
+        return {
+            "status": "BLOCKED_STATE_GAP", "state": prev, "asof_date": asof,
+            "trade_signal": "NONE",
+            "reason": "Persisted base anchor is malformed; refusing to reconstruct it from future bars.",
+        }
+
+    age = int(prev.get("sessions_since_anchor") or 0) + 1
+    state = dict(prev)
+    state["sessions_since_anchor"] = age
+    state["last_asof_date"] = asof
+    if close < base_low * (1.0 - invalidation_buffer_pct / 100.0):
+        state["status"] = "INVALIDATED"
+        reason = "Close broke below the persisted base floor beyond the configured invalidation buffer."
+    elif age > max_age_sessions:
+        state["status"] = "EXPIRED"
+        reason = "Persisted base exceeded its maximum trading-session lifetime."
+    else:
+        breakout_level = _number(state.get("breakout_level"))
+        ma20 = _number(technical.get("ma20"))
+        ma60 = _number(technical.get("ma60"))
+        if prev_status in ("BASE_WATCH", "PULLBACK_RETEST") and (
+            close > base_high * (1.0 + breakout_buffer_pct / 100.0)
+            and ma20 is not None and ma60 is not None and ma20 > ma60
+        ):
+            state["status"] = "BREAKOUT_CONFIRMED"
+            state["breakout_date"] = asof
+            state["breakout_level"] = close
+            reason = "Close cleared the persisted base ceiling with improving 20/60-session structure."
+        elif prev_status in ("BREAKOUT_CONFIRMED", "PULLBACK_RETEST") and breakout_level is not None and (
+            close <= breakout_level and close >= breakout_level * (1.0 - retest_tolerance_pct / 100.0)
+        ):
+            state["status"] = "PULLBACK_RETEST"
+            reason = "Price pulled back toward the persisted breakout level without violating the base invalidation floor."
+        elif prev_status == "PULLBACK_RETEST" and breakout_level is not None and close > breakout_level:
+            state["status"] = "BREAKOUT_RECLAIMED"
+            reason = "Price reclaimed the persisted breakout level after a controlled retest."
+        else:
+            state["status"] = prev_status or "BASE_WATCH"
+            reason = "Persisted base anchor retained; current-day range expansion does not erase prior base evidence."
+
+    return {
+        "status": state["status"], "state": state, "asof_date": asof,
+        "trade_signal": "NONE", "reason": reason,
+        "lifecycle_age_trading_sessions": age,
+        "base_anchor_date": state.get("base_anchor_date"),
+        "breakout_date": state.get("breakout_date"),
+    }
+
+
 def evaluate_stage(
     *,
     technical: Dict[str, Any],
