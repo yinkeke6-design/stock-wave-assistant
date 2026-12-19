@@ -96,8 +96,8 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
         self.assertIn("EARNINGS_ACCELERATION", result["qualified_types"])
 
     def test_short_term_debt_and_equity_dilution_are_not_project_growth(self):
-        events = [e for day, rows in self.events_by_date.items() if day <= "2014-06-23" for e in rows]
-        growth = evaluate_company_growth(asof_date="2014-06-23", events=events)
+        events = [e for day, rows in self.events_by_date.items() if day <= "2014-06-25" for e in rows]
+        growth = evaluate_company_growth(asof_date="2014-06-25", events=events)
         self.assertTrue(any(e["event_type"] == "dilution_risk" for e in growth["risk_events"]))
         self.assertEqual(len(growth["supporting_capital_and_policy_events"]), 2)
         self.assertFalse(growth["value_repricing_candidate"])
