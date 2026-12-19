@@ -57,11 +57,11 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     }
     company_operating_confirmation = {
         "customer_or_production_validation": bool(event_types & {
-            "customer_qualification_passed", "design_win", "order_confirmed",
+            "customer_qualification_passed", "product_reliability_qualified", "design_win", "order_confirmed", "order_activity_increased",
             "repeat_order", "mass_production_started",
         }),
         "orders_or_production_confirmed": bool(event_types & {
-            "order_confirmed", "repeat_order", "mass_production_started",
+            "order_confirmed", "order_activity_increased", "repeat_order", "mass_production_started",
         }),
         "earnings_acceleration_confirmed": bool(
             event_types & {"revenue_growth", "profit_growth"}
