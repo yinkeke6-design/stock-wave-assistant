@@ -34,6 +34,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     event_types = {
         str(event.get("event_type") or "")
         for event in (fundamental_events or []) if isinstance(event, dict)
+        and bool(str(event.get("first_public_date") or "")[:10])
         and str(event.get("first_public_date") or "")[:10] <= asof_date
         and event.get("pit_verified") is True
         and event.get("beneficiary_verified") is True
@@ -72,7 +73,12 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     industry_confirmation = {
         "company_exposure_verified": any(
             isinstance(event, dict) and event.get("company_exposure_verified") is True
+            and bool(str(event.get("first_public_date") or "")[:10])
+            and str(event.get("first_public_date") or "")[:10] <= asof_date
+            and event.get("pit_verified") is True
             and event.get("beneficiary_verified") is True
+            and event.get("evidence_grade") in ("A", "B")
+            and bool(event.get("source_url"))
             for event in (fundamental_events or [])
         ),
         "supply_demand_improving": bool(event_types & {
