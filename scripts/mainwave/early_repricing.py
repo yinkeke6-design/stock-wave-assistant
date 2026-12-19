@@ -93,7 +93,7 @@ def evaluate_early_repricing(*, asof_date: str,
 
     # Explicit allowlists prevent negative disclosures from being scored as catalysts.
     event_groups = {
-        "技术进展": ({"technology_breakthrough", "prototype_completed", "customer_sample_started", "customer_qualification_passed", "product_reliability_qualified", "design_win"}, 1.5),
+        "技术进展": ({"technology_breakthrough", "prototype_completed", "customer_sample_started", "product_reliability_qualified"}, 1.5),
         "客户认证": ({"customer_qualification_passed", "design_win", "new_customer_added"}, 2.0),
         "订单交付": ({"order_activity_increased", "order_confirmed", "repeat_order", "customer_demand_increased"}, 2.5),
         "量产兑现": ({"mass_production_started", "capacity_ramp", "capacity_utilization_improved"}, 2.5),
