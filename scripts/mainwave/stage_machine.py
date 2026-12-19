@@ -142,6 +142,15 @@ def advance_base_lifecycle(
 
     prev = dict(previous_state or {})
     prev_status = prev.get("status")
+    previous_asof = str(prev.get("last_asof_date") or "")
+    if previous_asof and str(asof) <= previous_asof:
+        return {
+            "status": "BLOCKED_NON_MONOTONIC_ASOF",
+            "state": prev,
+            "asof_date": asof,
+            "trade_signal": "NONE",
+            "reason": "The incoming trading-session date is not later than the persisted lifecycle date; refusing to double-count or rewind state.",
+        }
     if not prev:
         if technical.get("base_valid") is not True or high is None or low is None or high < low:
             return {
