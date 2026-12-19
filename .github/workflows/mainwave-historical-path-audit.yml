@@ -26,8 +26,10 @@ on:
       - "scripts/mainwave/early_repricing.py"
       - "scripts/test_early_repricing.py"
       - "scripts/test_flexible_base_observation.py"
-      - "scripts/mainwave/company_growth.py"
-      - "scripts/test_company_growth.py"\n      - "scripts/mainwave/mainwave_types.py"\n      - "scripts/test_mainwave_types.py"
+      - "scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py"
+      - "scripts/test_company_growth.py"
+      - "scripts/mainwave/mainwave_types.py"
+      - "scripts/test_mainwave_types.py"
       - ".github/workflows/mainwave-historical-path-audit.yml"
 
 permissions:
