@@ -12,7 +12,7 @@ from mainwave.market_engine import compute_technical_features, load_stock_bars
 from mainwave.retrospective_episodes import detect_price_verified_wave_candidates
 from mainwave.early_repricing import evaluate_early_repricing
 from mainwave.company_growth import evaluate_company_growth
-from mainwave.mainwave_types import classify_mainwave_types, earnings_acceleration_is_current
+from mainwave.mainwave_types import classify_mainwave_types, earnings_acceleration_is_current, split_current_driver_events
 from mainwave.stage_machine import advance_base_lifecycle, evaluate_stage, evaluate_dynamic_base_candidates
 
 
@@ -34,9 +34,10 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     # Company history retains all verified events, but current causal drivers
     # use a bounded 252-trading-session evidence window supplied by run_scan.
     causal_events = driver_events if driver_events is not None else fundamental_events
+    current_driver_events, stale_driver_evidence = split_current_driver_events(causal_events)
     event_types = {
         str(event.get("event_type") or "")
-        for event in (causal_events or []) if isinstance(event, dict)
+        for event in (current_driver_events or []) if isinstance(event, dict)
         and bool(str(event.get("first_public_date") or "")[:10])
         and str(event.get("first_public_date") or "")[:10] <= asof_date
         and event.get("pit_verified") is True
@@ -66,7 +67,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "orders_or_production_confirmed": bool(event_types & {
             "order_confirmed", "order_activity_increased", "repeat_order", "mass_production_started",
         }),
-        "earnings_acceleration_confirmed": earnings_acceleration_is_current(causal_events),
+        "earnings_acceleration_confirmed": earnings_acceleration_is_current(current_driver_events),
         "asset_contribution_or_synergy_verified": bool(event_types & {
             "asset_contribution_verified", "synergy_realized",
         }),
@@ -80,7 +81,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
             and event.get("beneficiary_verified") is True
             and event.get("evidence_grade") in ("A", "B")
             and bool(event.get("source_url"))
-            for event in (causal_events or [])
+            for event in (current_driver_events or [])
         ),
         "supply_demand_improving": bool(event_types & {
             "industry_demand_recovery", "industry_supply_tightening",
@@ -89,7 +90,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     }
     mainwave_type_classification = classify_mainwave_types(
         asof_date=asof_date,
-        events=causal_events,
+        events=current_driver_events,
         technical_confirmation=technical_confirmation,
         company_operating_confirmation=company_operating_confirmation,
         industry_confirmation=industry_confirmation,
@@ -182,6 +183,8 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "early_repricing_observation": early_repricing,
         "company_growth_observation": company_growth,
         "mainwave_type_classification": mainwave_type_classification,
+        "mainwave_stale_driver_evidence": stale_driver_evidence,
+        "mainwave_current_driver_event_count": len(current_driver_events or []),
         "mainwave_type": mainwave_type_classification.get("mainwave_type"),
         "mainwave_type_input_status": ("PIT_EVENT_ROWS_PRESENT_ASOF" if fundamental_events else "PIT_EVENT_REGISTRY_LOADED_NO_EVENTS_ASOF" if fundamental_events is not None else "NOT_SUPPLIED"),
         "mainwave_driver_candidates": mainwave_type_classification.get("driver_candidates", []),
@@ -502,12 +505,19 @@ def select_driver_events(events: Optional[List[Dict[str, Any]]], session_index: 
     if events is None:
         return None
     lookback_start = max(0, current_index - lookback_sessions + 1)
-    return [
-        event for event in events
-        if isinstance(event, dict)
-        and str(event.get("first_public_date") or "")[:10] in session_index
-        and lookback_start <= session_index[str(event.get("first_public_date"))[:10]] <= current_index
-    ]
+    selected = []
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        event_date = str(event.get("first_public_date") or "")[:10]
+        if event_date not in session_index:
+            continue
+        event_index = session_index[event_date]
+        if lookback_start <= event_index <= current_index:
+            row = dict(event)
+            row["_age_sessions"] = current_index - event_index
+            selected.append(row)
+    return selected
 
 
 def run_scan(code: str, output: Path, start_date: Optional[str] = None,
