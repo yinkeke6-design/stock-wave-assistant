@@ -87,6 +87,15 @@ jobs:
               assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH"}
               assert target["company_growth_observation"]["financial_quality_current"] is False
               assert target["trade_signal"]=="NONE"
+              # Historical trajectory must not be confused with a live driver.
+              old=rows["2017-03-24"]
+              assert old["company_growth_historical_trajectory"]["growth_stage"]=="GROWTH_ACCELERATION"
+              assert old["company_growth_current_evidence_count"]==0
+              assert old["company_growth_current_observation"]["growth_stage"]=="INSUFFICIENT_VERIFIED_GROWTH_EVIDENCE"
+              # A contemporaneous realization remains visible in the current view.
+              realized=rows["2015-03-26"]
+              assert realized["company_growth_current_observation"]["growth_stage"]=="GROWTH_REALIZATION"
+              assert realized["company_growth_current_evidence_count"]>0
               summary=report["daily_state_summary"]
               print(json.dumps({
                 "lookback_sessions":report["driver_lookback_sessions"],
@@ -101,6 +110,10 @@ jobs:
                 "2014_04_18_growth_stage":target["company_growth_observation"]["growth_stage"],
                 "2014_04_18_financial_quality_current":target["company_growth_observation"]["financial_quality_current"],
                 "2014_04_18_price_confirmed_types":target["mainwave_qualified_types"],
+                "2017_03_24_historical_growth":old["company_growth_historical_trajectory"]["growth_stage"],
+                "2017_03_24_current_growth":old["company_growth_current_observation"]["growth_stage"],
+                "2017_03_24_current_evidence_count":old["company_growth_current_evidence_count"],
+                "2015_03_26_current_growth":realized["company_growth_current_observation"]["growth_stage"],
               },ensure_ascii=False))
           PY
 
