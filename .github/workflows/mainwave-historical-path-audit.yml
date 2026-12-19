@@ -32,6 +32,8 @@ on:
       - "scripts/test_company_growth.py"
       - "scripts/mainwave/mainwave_types.py"
       - "scripts/test_mainwave_types.py"
+      - "scripts/test_changdian_growth_event_registry.py"
+      - "data/research/changdian-pit-growth-events-v1.json"
       - ".github/workflows/mainwave-historical-path-audit.yml"
 
 permissions:
@@ -76,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py scripts/run_mainwave_cross_sectional_pilot.py scripts/mainwave/stock_balanced_audit.py scripts/mainwave/retrospective_episodes.py scripts/mainwave/kline_wave_causal_windows.py scripts/mainwave/early_repricing.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py
-          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit scripts.test_mainwave_cross_sectional_pilot scripts.test_stock_balanced_audit scripts.test_retrospective_episodes scripts.test_early_repricing scripts.test_flexible_base_observation scripts.test_company_growth scripts.test_mainwave_types -v
+          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit scripts.test_mainwave_cross_sectional_pilot scripts.test_stock_balanced_audit scripts.test_retrospective_episodes scripts.test_early_repricing scripts.test_flexible_base_observation scripts.test_company_growth scripts.test_mainwave_types scripts.test_changdian_growth_event_registry -v
 
       - name: Run Changdian and recent-IPO rolling path audit
         env:
@@ -89,7 +91,8 @@ jobs:
           python scripts/run_mainwave_path_audit.py \
             --output-dir output/mainwave-path-audit \
             --recent-universe 30 \
-            --recent-scan-limit 8
+            --recent-scan-limit 8 \\
+            --fundamental-events-json data/research/changdian-pit-growth-events-v1.json
           python - <<'PY'
           import json
           p="output/mainwave-path-audit/sh-600584-rolling-scan.json"
@@ -112,6 +115,8 @@ jobs:
             assert row.get("trade_signal")=="NONE", (day,row.get("trade_signal"))
           assert rows["2014-01-27"]["base_lifecycle"]["breakout_date"]=="2014-01-27"
           assert rows["2014-02-07"]["base_lifecycle"]["breakout_date"]=="2014-01-27"
+          assert report.get("changdian_growth_event_input_status")=="PIT_EVENT_REGISTRY_SUPPLIED"
+          assert rows["2014-04-17"]["company_growth_observation"]["growth_stage"]=="GROWTH_REALIZATION"
           print(json.dumps({
             "anchor_date":"2013-11-08",
             "jan06":rows["2014-01-06"]["base_lifecycle"]["status"],
