@@ -432,15 +432,20 @@ def _compute_vcp_contractions(bars_adj: List[Dict[str, Any]]) -> Dict[str, Any]:
     ]
 
     segments = []
-    for sl in slices:
+    atr_pct_segments = []
+    return_vol_segments = []
+    for segment_index, sl in enumerate(slices):
         highs = [b.get("adj_high") for b in sl]
         lows = [b.get("adj_low") for b in sl]
+        closes = [b.get("adj_close") for b in sl]
         if any(v is None or v <= 0 for v in highs + lows):
             return {
                 "status": "NOT_AVAILABLE",
                 "reason": "INCOMPLETE_HIGH_LOW_DATA_IN_VCP_SEGMENT",
                 "vcp_stages": 0,
                 "contraction_ranges_pct": [],
+                "atr_pct_by_segment": [],
+                "return_volatility_pct_by_segment": [],
                 "vcp_contracting": False,
                 "last_contraction_pct": None,
                 "segment_length_sessions": segment_length,
@@ -450,16 +455,64 @@ def _compute_vcp_contractions(bars_adj: List[Dict[str, Any]]) -> Dict[str, Any]:
         depth = round((hi - lo) / hi * 100.0, 2)
         segments.append(depth)
 
+        # Independent diagnostics: ATR% captures intrasegment true range,
+        # while close-to-close return volatility captures realized movement.
+        # These are diagnostics only; they do not silently alter the VCP gate.
+        true_ranges = []
+        returns = []
+        first_global_index = segment_index * segment_length + (len(bars_adj) - segment_length * segment_count)
+        previous_close = None
+        if first_global_index > 0:
+            previous_close = bars_adj[first_global_index - 1].get("adj_close")
+        for bar in sl:
+            high, low, close = bar.get("adj_high"), bar.get("adj_low"), bar.get("adj_close")
+            if high is not None and low is not None and close is not None and close > 0:
+                tr_candidates = [high - low]
+                if previous_close is not None and previous_close > 0:
+                    tr_candidates.extend([abs(high - previous_close), abs(low - previous_close)])
+                true_ranges.append(max(tr_candidates))
+                if previous_close is not None and previous_close > 0:
+                    returns.append(math.log(close / previous_close))
+                previous_close = close
+            else:
+                previous_close = None
+        mean_close = statistics.mean([v for v in closes if v is not None and v > 0]) if any(v is not None and v > 0 for v in closes) else None
+        atr_pct_segments.append(round(statistics.mean(true_ranges) / mean_close * 100.0, 4) if true_ranges and mean_close else None)
+        return_vol_segments.append(round(statistics.pstdev(returns) * 100.0, 4) if len(returns) >= 2 else None)
+
     contracting = len(segments) >= 2 and all(
         segments[i] > segments[i + 1] for i in range(len(segments) - 1)
     )
     stages = len(segments) if contracting else (1 if segments else 0)
+    atr_available = all(v is not None for v in atr_pct_segments)
+    atr_contracting = atr_available and len(atr_pct_segments) >= 2 and all(
+        atr_pct_segments[i] > atr_pct_segments[i + 1]
+        for i in range(len(atr_pct_segments) - 1)
+    )
+    return_vol_available = all(v is not None for v in return_vol_segments)
+    return_vol_contracting = return_vol_available and len(return_vol_segments) >= 2 and all(
+        return_vol_segments[i] > return_vol_segments[i + 1]
+        for i in range(len(return_vol_segments) - 1)
+    )
     return {
         "status": "AVAILABLE",
         "vcp_stages": stages,
         "contraction_ranges_pct": segments,
         "vcp_contracting": contracting,
         "last_contraction_pct": segments[-1] if segments else None,
+        "atr_pct_by_segment": atr_pct_segments,
+        "atr_contracting": atr_contracting if atr_available else None,
+        "return_volatility_pct_by_segment": return_vol_segments,
+        "return_volatility_contracting": return_vol_contracting if return_vol_available else None,
+        "vcp_measurement_disagreement": (
+            "RANGE_ONLY_CONTRACTION"
+            if contracting and atr_available and not atr_contracting
+            else "ATR_ONLY_CONTRACTION"
+            if atr_contracting and not contracting
+            else "CONSISTENT"
+            if atr_available and contracting == atr_contracting
+            else "INSUFFICIENT_DIAGNOSTICS"
+        ),
         "segment_length_sessions": segment_length,
         "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE",
     }
