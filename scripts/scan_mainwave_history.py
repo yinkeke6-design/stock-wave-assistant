@@ -18,23 +18,23 @@ from mainwave.stage_machine import advance_base_lifecycle, evaluate_stage, evalu
 
 def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: Optional[Dict[str, Any]] = None, fundamental_events: Optional[List[Dict[str, Any]]] = None, driver_events: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     continuation = result.get("continuation_path") or {}
-    dynamic_base_candidates = evaluate_dynamic_base_candidates(
-        technical=technical, fundamental_events=fundamental_events
-    )
-    early_repricing = evaluate_early_repricing(
-        asof_date=str(technical.get("asof_date") or ""),
-        technical_path_evidence=technical.get("technical_path_evidence"),
-        dynamic_base_candidates=dynamic_base_candidates,
-        fundamental_events=fundamental_events,
-    )
     asof_date = str(technical.get("asof_date") or "")
     company_growth = evaluate_company_growth(
         asof_date=asof_date, events=fundamental_events
     )
-    # Company history retains all verified events, but current causal drivers
-    # use a bounded 252-trading-session evidence window supplied by run_scan.
+    # The historical trajectory uses all known events; all live radar and
+    # driver paths must use only the bounded, non-stale PIT evidence window.
     causal_events = driver_events if driver_events is not None else fundamental_events
     current_driver_events, stale_driver_evidence = split_current_driver_events(causal_events)
+    dynamic_base_candidates = evaluate_dynamic_base_candidates(
+        technical=technical, fundamental_events=current_driver_events
+    )
+    early_repricing = evaluate_early_repricing(
+        asof_date=asof_date,
+        technical_path_evidence=technical.get("technical_path_evidence"),
+        dynamic_base_candidates=dynamic_base_candidates,
+        fundamental_events=current_driver_events,
+    )
     # Keep the all-history trajectory for longitudinal company research, but
     # calculate a separate as-of observation from currently active PIT drivers.
     # This prevents old milestones from masquerading as today's growth catalyst.
