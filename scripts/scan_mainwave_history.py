@@ -19,6 +19,12 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     dynamic_base_candidates = evaluate_dynamic_base_candidates(
         technical=technical, fundamental_events=fundamental_events
     )
+    early_repricing = evaluate_early_repricing(
+        asof_date=str(technical.get("asof_date") or ""),
+        technical_path_evidence=technical.get("technical_path_evidence"),
+        dynamic_base_candidates=dynamic_base_candidates,
+        fundamental_events=fundamental_events,
+    )
     held_state = evaluate_stage(technical=technical, position_held=True)
     lifecycle_status = lifecycle.get("status") if isinstance(lifecycle, dict) else "NOT_ESTABLISHED"
     technical_stage = result.get("stage")
@@ -103,7 +109,8 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "technical_path_evidence_status": (technical.get("technical_path_evidence") or {}).get("status"),
         # Parallel dynamic-base hypotheses are persisted per as-of session.
         # They remain observation-only and do not alter the legacy base gate.
-        "dynamic_base_candidates": dynamic_base_candidates,\n        "early_repricing_observation": early_repricing,
+        "dynamic_base_candidates": dynamic_base_candidates,
+        "early_repricing_observation": early_repricing,\n        "early_repricing_observation": early_repricing,
         "dynamic_base_candidate_paths": dynamic_base_candidates.get("candidate_paths", []),
         "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
         "structural_exit_observation": held_state.get("stage") == "EXIT",
