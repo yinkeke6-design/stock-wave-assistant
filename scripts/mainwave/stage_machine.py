@@ -411,6 +411,26 @@ def evaluate_stage(
     base_valid = bool(
         bars >= 250 and (qualified_widths or qualified_long_duration_candidates)
     )
+    # Flexible base hypotheses are a separate observation route, not a way to
+    # silently relabel a medium correction as a qualified long base. They can
+    # open WATCH, but never TRIGGER/TREND or a trade signal by themselves.
+    tech_path = technical.get("technical_path_evidence") or {}
+    tech_downside = tech_path.get("downside_exhaustion") or {}
+    tech_volatility = tech_path.get("volatility") or {}
+    low_lift = _number(tech_downside.get("recent_20d_low_vs_prior_60d_low_pct"))
+    vol_ratio = _number(tech_volatility.get("recent_to_prior_volatility_ratio"))
+    medium_consolidation = any(
+        item["sessions"] >= 60 for item in duration_candidates
+    )
+    flexible_structure_evidence = {
+        "中期整理": medium_consolidation,
+        "低点抬高": low_lift is not None and low_lift > 0,
+        "波动收敛": vol_ratio is not None and vol_ratio < 1.0,
+        "假跌破后收复": false_reclaim if "false_reclaim" in locals() else bool(technical.get("false_breakdown_reclaim")),
+    }
+    flexible_base_valid = bool(
+        bars >= 60 and any(flexible_structure_evidence.values())
+    )
     long_base_evidence = {
         "status": "AVAILABLE" if qualified_widths or duration_candidates else "NO_QUALIFYING_BASE_EVIDENCE",
         "qualified_width_windows": qualified_widths,
@@ -450,6 +470,18 @@ def evaluate_stage(
     elif base_valid and (vcp or false_reclaim or day_vol >= 1.2):
         stage = "WATCH"
         reason = "Qualified long base with an early structural or volume precursor; no trigger confirmation."
+    elif flexible_base_valid and (
+        (low_lift is not None and low_lift > 0)
+        or (vol_ratio is not None and vol_ratio < 1.0)
+        or bool(technical.get("false_breakdown_reclaim"))
+        or (ret20 is not None and ret20 > 0 and close > ma20)
+    ):
+        stage = "WATCH"
+        reason = (
+            "Flexible-base observation: medium-term consolidation, rising-low, "
+            "volatility-contraction or reclaim evidence is present. Long-base "
+            "requirements are not met; this route cannot emit TRIGGER or a trade signal."
+        )
     elif (
         radar is not None
         and radar.get("tier") in ("PRE_LAUNCH_RADAR", "OBSERVATION_POOL")
@@ -480,7 +512,8 @@ def evaluate_stage(
     continuation_path = evaluate_continuation_path(technical=technical, radar=radar)
     stage_path = (
         "LONG_BASE" if base_valid and stage is not None
-        else ("EVIDENCE_RADAR" if stage is not None else "NONE")
+        else ("FLEXIBLE_BASE" if flexible_base_valid and stage == "WATCH"
+              else ("EVIDENCE_RADAR" if stage is not None else "NONE"))
     )
     if stage is None and continuation_path.get("eligible") is True:
         stage = "WATCH"
@@ -567,6 +600,9 @@ def evaluate_stage(
         "base_width_gates": width_gates,
         "long_base_evidence": long_base_evidence,
         "base_valid": base_valid,
+        "legacy_long_base_valid": base_valid,
+        "flexible_base_valid": flexible_base_valid,
+        "flexible_base_evidence": flexible_structure_evidence,
         "signals": {
             "vcp_contracting": vcp,
             "false_breakdown_reclaim": false_reclaim,
