@@ -247,7 +247,8 @@ def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
         "maximum_milestone_maturity": max_maturity,
         "financial_quality_current": financial_quality_current,
         "latest_financial_quality_risk_date": latest_quality_risk.isoformat() if latest_quality_risk else None,
-        "latest_positive_financial_evidence_date": latest_positive_financial.isoformat() if latest_positive_financial else None,\n        "latest_financial_evidence_type": latest_financial_evidence_type,
+        "latest_positive_financial_evidence_date": latest_positive_financial.isoformat() if latest_positive_financial else None,
+        "latest_financial_evidence_type": latest_financial_evidence_type,
         "value_repricing_candidate": repricing_readiness,
         "interpretation": (
             "Company-growth state from A/B-grade PIT-verified evidence only. "
