@@ -135,11 +135,40 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--scan", required=True)
     p.add_argument("--output", required=True)
+    p.add_argument("--ohlcv", default=None)
     p.add_argument("--min-advance-pct", type=float, default=40.0)
     p.add_argument("--reversal-pct", type=float, default=20.0)
     a = p.parse_args()
     scan = json.loads(Path(a.scan).read_text(encoding="utf-8"))
     report = build_report(scan, a.min_advance_pct, a.reversal_pct)
+    if a.ohlcv:
+        ohlcv = json.loads(Path(a.ohlcv).read_text(encoding="utf-8"))
+        bars = {x["date"]: x for x in ohlcv.get("bars", [])}
+        for wave in report["waves"]:
+            wave["anchor_candle"] = bars.get(wave["anchor_date"])
+            wave["peak_candle"] = bars.get(wave["peak_date"])
+            ai = next(i for i, row in enumerate(scan["daily_states"]) if row["date"] == wave["anchor_date"])
+            pi = next(i for i, row in enumerate(scan["daily_states"]) if row["date"] == wave["peak_date"])
+            prior = [bars.get(scan["daily_states"][i]["date"]) for i in range(max(0, ai-60), ai)]
+            first20 = [bars.get(scan["daily_states"][i]["date"]) for i in range(ai, min(len(scan["daily_states"]), ai+20))]
+            peak20 = [bars.get(scan["daily_states"][i]["date"]) for i in range(pi, min(len(scan["daily_states"]), pi+20))]
+            def avg_volume(items):
+                vals = [float(x["volume"]) for x in items if x and x.get("volume") is not None]
+                return round(sum(vals)/len(vals), 2) if vals else None
+            pre20 = avg_volume(prior[-20:])
+            prior60 = avg_volume(prior)
+            launch20 = avg_volume(first20)
+            postpeak20 = avg_volume(peak20)
+            wave["volume_context"] = {
+                "pre_anchor_avg_volume_20s": pre20,
+                "pre_anchor_avg_volume_60s": prior60,
+                "first_20_sessions_avg_volume": launch20,
+                "peak_after_20_sessions_avg_volume": postpeak20,
+                "first20_vs_pre20_volume_ratio": round(launch20/pre20, 3) if pre20 else None,
+                "first20_vs_pre60_volume_ratio": round(launch20/prior60, 3) if prior60 else None
+            }
+        report["ohlcv_source"] = ohlcv.get("source")
+        report["ohlcv_bar_count"] = ohlcv.get("bar_count")
     Path(a.output).parent.mkdir(parents=True, exist_ok=True)
     Path(a.output).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({"candidate_wave_count": report["candidate_wave_count"],
