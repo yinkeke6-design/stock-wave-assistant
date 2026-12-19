@@ -76,6 +76,37 @@ jobs:
             --output-dir output/mainwave-path-audit \
             --recent-universe 30 \
             --recent-scan-limit 8
+          python - <<'PY'
+          import json
+          p="output/mainwave-path-audit/sh-600584-rolling-scan.json"
+          report=json.load(open(p,encoding="utf-8"))
+          rows={x["date"]:x for x in report["daily_states"]}
+          expected={
+            "2013-11-08":"BASE_WATCH",
+            "2014-01-06":"BASE_WATCH",
+            "2014-01-27":"BREAKOUT_CONFIRMED",
+            "2014-01-28":"PULLBACK_RETEST",
+            "2014-01-29":"PULLBACK_RETEST",
+            "2014-01-30":"PULLBACK_RETEST",
+            "2014-02-07":"BREAKOUT_RECLAIMED",
+          }
+          for day,status in expected.items():
+            row=rows[day]
+            life=row["base_lifecycle"]
+            assert life["status"]==status, (day,life["status"],status)
+            assert life.get("base_anchor_date")=="2013-11-08", (day,life.get("base_anchor_date"))
+            assert row.get("trade_signal")=="NONE", (day,row.get("trade_signal"))
+          assert rows["2014-01-27"]["base_lifecycle"]["breakout_date"]=="2014-01-27"
+          assert rows["2014-02-07"]["base_lifecycle"]["breakout_date"]=="2014-01-27"
+          print(json.dumps({
+            "anchor_date":"2013-11-08",
+            "jan06":rows["2014-01-06"]["base_lifecycle"]["status"],
+            "breakout_date":rows["2014-01-27"]["base_lifecycle"]["breakout_date"],
+            "retest_path":{d:rows[d]["base_lifecycle"]["status"] for d in ("2014-01-28","2014-01-29","2014-01-30")},
+            "reclaim_date":"2014-02-07",
+            "trade_signals":"NONE",
+          },ensure_ascii=False,indent=2))
+          PY
           python scripts/mainwave/pre_acceleration_audit.py \
             --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \
             --output output/mainwave-path-audit/CHANGDIAN-PRE-ACCELERATION-AUDIT.json
