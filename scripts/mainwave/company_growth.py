@@ -1,0 +1,188 @@
+"""Point-in-time company-growth trajectory engine for main-wave research.
+
+This is a normalized evidence engine, not a headline keyword classifier and not
+a trading signal. It deliberately separates technology, customer, production,
+financial and capital events. Financing/capex alone cannot establish growth.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+PILLARS = ("technology", "customer", "production", "financial", "industry")
+SUPPORT_ONLY = {"financing", "capex", "acquisition", "policy"}
+NEGATIVE_TYPES = {
+    "customer_validation_failed", "order_cancelled", "production_delay",
+    "capacity_underutilized", "customer_loss", "guidance_cut",
+    "profit_decline", "impairment", "project_suspended",
+}
+
+# Explicit normalized event types. Unknown types are retained as unclassified;
+# free-text titles are never allowed to promote an event into a growth milestone.
+EVENT_PILLAR = {
+    "technology_breakthrough": "technology",
+    "prototype_completed": "technology",
+    "customer_sample_started": "technology",
+    "customer_qualification_passed": "customer",
+    "design_win": "customer",
+    "new_customer_added": "customer",
+    "order_confirmed": "customer",
+    "repeat_order": "customer",
+    "mass_production_started": "production",
+    "capacity_ramp": "production",
+    "capacity_utilization_improved": "production",
+    "revenue_growth": "financial",
+    "profit_growth": "financial",
+    "margin_improvement": "financial",
+    "operating_cashflow_improved": "financial",
+    "industry_demand_recovery": "industry",
+    "industry_share_gain": "industry",
+}
+MATURITY = {
+    "technology_breakthrough": 1,
+    "prototype_completed": 1,
+    "customer_sample_started": 2,
+    "customer_qualification_passed": 2,
+    "design_win": 2,
+    "new_customer_added": 2,
+    "order_confirmed": 3,
+    "repeat_order": 4,
+    "mass_production_started": 3,
+    "capacity_ramp": 4,
+    "capacity_utilization_improved": 4,
+    "revenue_growth": 4,
+    "profit_growth": 4,
+    "margin_improvement": 4,
+    "operating_cashflow_improved": 4,
+    "industry_demand_recovery": 1,
+    "industry_share_gain": 3,
+}
+
+
+def _as_date(value: Any):
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _verified_asof_events(events: list | None, asof_date: str):
+    asof = _as_date(asof_date)
+    accepted, excluded = [], []
+    for event in events or []:
+        if not isinstance(event, dict):
+            excluded.append({"reason": "INVALID_EVENT"})
+            continue
+        public_date = _as_date(event.get("first_public_date"))
+        reason = None
+        if not asof or not public_date:
+            reason = "MISSING_ASOF_OR_PUBLIC_DATE"
+        elif public_date > asof:
+            reason = "NOT_PUBLIC_ASOF"
+        elif event.get("pit_verified") is not True:
+            reason = "PIT_NOT_VERIFIED"
+        elif event.get("beneficiary_verified") is not True:
+            reason = "COMPANY_BENEFIT_NOT_VERIFIED"
+        elif not event.get("source_url"):
+            reason = "SOURCE_URL_MISSING"
+        elif event.get("evidence_grade") not in ("A", "B"):
+            reason = "EVIDENCE_GRADE_BELOW_B"
+        if reason:
+            excluded.append({
+                "event_id": event.get("event_id"),
+                "event_type": event.get("event_type"),
+                "reason": reason,
+            })
+            continue
+        accepted.append(event)
+    return accepted, excluded
+
+
+def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
+    """Evaluate verified growth milestones known by asof_date.
+
+    The output is a research state, not a probability or buy/sell instruction.
+    Financing, capex, M&A and policy events are supporting context only.
+    """
+    accepted, excluded = _verified_asof_events(events, asof_date)
+    by_pillar = {pillar: [] for pillar in PILLARS}
+    support, risks, unclassified = [], [], []
+
+    for event in accepted:
+        event_type = str(event.get("event_type") or "")
+        row = {
+            "event_id": event.get("event_id"),
+            "event_type": event_type,
+            "first_public_date": str(event.get("first_public_date"))[:10],
+            "occurred_date": event.get("occurred_date"),
+            "evidence_grade": event.get("evidence_grade"),
+            "source_url": event.get("source_url"),
+            "business_line": event.get("business_line"),
+            "commercial_stage": event.get("commercial_stage"),
+        }
+        if event_type in NEGATIVE_TYPES or event.get("direction") == "negative":
+            risks.append(row)
+        elif event_type in SUPPORT_ONLY:
+            support.append(row)
+        elif event_type in EVENT_PILLAR:
+            row["maturity"] = MATURITY[event_type]
+            by_pillar[EVENT_PILLAR[event_type]].append(row)
+        else:
+            unclassified.append(row)
+
+    active_pillars = [key for key, rows in by_pillar.items() if rows]
+    max_maturity = max(
+        (row["maturity"] for rows in by_pillar.values() for row in rows),
+        default=0,
+    )
+    has_customer_commercial = any(
+        row["event_type"] in {"order_confirmed", "repeat_order", "design_win"}
+        for row in by_pillar["customer"]
+    )
+    has_production = bool(by_pillar["production"])
+    has_financial = bool(by_pillar["financial"])
+    has_technology_or_customer = bool(by_pillar["technology"] or by_pillar["customer"])
+
+    if risks and not (has_customer_commercial or has_production or has_financial):
+        stage = "STALLED_OR_AT_RISK"
+    elif has_financial and (has_production or has_customer_commercial):
+        stage = "GROWTH_REALIZATION"
+    elif has_customer_commercial and (has_production or has_financial):
+        stage = "GROWTH_ACCELERATION"
+    elif has_technology_or_customer:
+        stage = "GROWTH_VALIDATION"
+    elif by_pillar["industry"]:
+        stage = "GROWTH_POTENTIAL"
+    else:
+        stage = "INSUFFICIENT_VERIFIED_GROWTH_EVIDENCE"
+
+    # A valuation-repricing candidate needs independent business evidence and
+    # commercial/financial progression. Capital announcements alone never pass.
+    repricing_readiness = bool(
+        len(active_pillars) >= 2
+        and (has_customer_commercial or has_production)
+        and (has_financial or max_maturity >= 4)
+        and not (risks and not has_financial)
+    )
+
+    return {
+        "schema_version": "company-growth-trajectory-v1",
+        "asof_date": str(asof_date)[:10],
+        "status": "AVAILABLE" if accepted else "INSUFFICIENT_VERIFIED_EVIDENCE",
+        "growth_stage": stage,
+        "active_growth_pillars": active_pillars,
+        "pillar_event_counts": {key: len(rows) for key, rows in by_pillar.items()},
+        "pillar_evidence": by_pillar,
+        "supporting_capital_and_policy_events": support,
+        "risk_events": risks,
+        "unclassified_verified_events": unclassified,
+        "excluded_events": excluded,
+        "maximum_milestone_maturity": max_maturity,
+        "value_repricing_candidate": repricing_readiness,
+        "interpretation": (
+            "Company-growth state from A/B-grade PIT-verified evidence only. "
+            "Financing, capex, M&A and policy are context, not proof of commercial "
+            "success. This is not a valuation estimate, probability or trade signal."
+        ),
+        "trade_signal": "NONE",
+    }
