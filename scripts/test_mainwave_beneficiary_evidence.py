@@ -226,5 +226,22 @@ class BeneficiaryEvidenceClassificationTests(unittest.TestCase):
 
 
 
+    def test_selects_material_financing_and_project_notices_without_policy_keyword(self):
+        candidates = [
+            {"title": "关于公司非公开发行A股股票预案的公告",
+             "url": "placement.pdf", "is_periodic": False,
+             "is_material_event": True, "published_date": "2013-11-28"},
+            {"title": "关于为先进封装子公司提供担保的公告",
+             "url": "guarantee.pdf", "is_periodic": False,
+             "is_material_event": False, "published_date": "2013-10-30"},
+            {"title": "2013年第三季度报告", "url": "q3.pdf", "is_periodic": True},
+            {"title": "2013年半年度报告", "url": "h1.pdf", "is_periodic": True},
+        ]
+        selected = _select_cninfo_fulltext_candidates(candidates, max_fulltext_pdfs=3)
+        self.assertEqual([x["url"] for x in selected],
+                         ["placement.pdf", "guarantee.pdf", "q3.pdf"])
+        self.assertEqual(selected[0]["matched_event_terms"], []) if "matched_event_terms" in selected[0] else None
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
