@@ -32,6 +32,12 @@ class MainWaveTypeTests(unittest.TestCase):
             ev("rev", "profit_growth", "2014-04-18"),
         ]))
 
+    def test_later_earnings_guidance_can_restore_earnings_candidate(self):
+        self.assertTrue(earnings_acceleration_is_current([
+            ev("risk", "profit_quality_deteriorated", "2014-04-28"),
+            ev("guidance", "earnings_guidance_raised", "2014-07-03"),
+        ]))
+
     def test_risk_without_positive_earnings_blocks_candidate(self):
         self.assertFalse(earnings_acceleration_is_current([
             ev("risk", "profit_decline", "2014-04-28"),
