@@ -91,7 +91,7 @@ jobs:
           python scripts/run_mainwave_path_audit.py \
             --output-dir output/mainwave-path-audit \
             --recent-universe 30 \
-            --recent-scan-limit 8 \\
+            --recent-scan-limit 8 \
             --fundamental-events-json data/research/changdian-pit-growth-events-v1.json
           python - <<'PY'
           import json
