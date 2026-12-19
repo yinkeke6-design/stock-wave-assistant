@@ -7,7 +7,7 @@
     "public_time_local": "2014-06-26 10:16",
     "description": "工信部正式公布《国家集成电路产业发展推进纲要》",
     "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
-    "asof_rule": "pre-event momentum uses closes through the prior stock-tradable session; forward horizons are anchored to the shared market trading calendar; delayed suspension exits are explicitly flagged"
+    "asof_rule": "pre-event momentum uses closes through the prior stock-tradable session; forward horizons use the shared market calendar and count the entry session plus H subsequent sessions; delayed suspension exits are explicitly flagged"
   },
   "securities": {
     "sh.600584": {
@@ -73,21 +73,21 @@
         "horizons": {
           "20": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-07-24",
-            "exit_date": "2014-07-24",
-            "open_to_close_return_pct": 7.0258
+            "scheduled_exit_date": "2014-07-25",
+            "exit_date": "2014-07-25",
+            "open_to_close_return_pct": 8.6651
           },
           "40": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-08-21",
-            "exit_date": "2014-08-21",
-            "open_to_close_return_pct": 28.2201
+            "scheduled_exit_date": "2014-08-22",
+            "exit_date": "2014-08-22",
+            "open_to_close_return_pct": 29.3911
           },
           "60": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-09-19",
-            "exit_date": "2014-09-19",
-            "open_to_close_return_pct": 29.8595
+            "scheduled_exit_date": "2014-09-22",
+            "exit_date": "2014-09-22",
+            "open_to_close_return_pct": 27.6347
           }
         }
       }
@@ -162,21 +162,21 @@
         "horizons": {
           "20": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-07-24",
-            "exit_date": "2014-07-24",
-            "open_to_close_return_pct": 2.0276
+            "scheduled_exit_date": "2014-07-25",
+            "exit_date": "2014-07-25",
+            "open_to_close_return_pct": 3.2258
           },
           "40": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-08-21",
-            "exit_date": "2014-08-21",
-            "open_to_close_return_pct": 14.7465
+            "scheduled_exit_date": "2014-08-22",
+            "exit_date": "2014-08-22",
+            "open_to_close_return_pct": 17.8802
           },
           "60": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-09-19",
-            "exit_date": "2014-09-19",
-            "open_to_close_return_pct": 12.4424
+            "scheduled_exit_date": "2014-09-22",
+            "exit_date": "2014-09-22",
+            "open_to_close_return_pct": 9.4009
           }
         }
       }
@@ -244,21 +244,21 @@
         "horizons": {
           "20": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-07-24",
-            "exit_date": "2014-07-24",
-            "open_to_close_return_pct": -11.9286
+            "scheduled_exit_date": "2014-07-25",
+            "exit_date": "2014-07-25",
+            "open_to_close_return_pct": -11.7619
           },
           "40": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-08-21",
-            "exit_date": "2014-08-21",
-            "open_to_close_return_pct": -5.0952
+            "scheduled_exit_date": "2014-08-22",
+            "exit_date": "2014-08-22",
+            "open_to_close_return_pct": -4.5
           },
           "60": {
             "status": "AVAILABLE_PRICE_PATH_ONLY",
-            "scheduled_exit_date": "2014-09-19",
-            "exit_date": "2014-09-19",
-            "open_to_close_return_pct": 14.9286
+            "scheduled_exit_date": "2014-09-22",
+            "exit_date": "2014-09-22",
+            "open_to_close_return_pct": 13.5476
           }
         }
       }
@@ -282,21 +282,21 @@
       "comparison_status": "PROVISIONAL_SMALL_PEER_SAMPLE"
     },
     "t1_20d": {
-      "changdian_return_pct": 7.0258,
-      "peer_median_return_pct": -4.9505,
-      "excess_vs_peer_median_pct": 11.9763,
+      "changdian_return_pct": 8.6651,
+      "peer_median_return_pct": -4.2681,
+      "excess_vs_peer_median_pct": 12.9332,
       "peer_count": 2
     },
     "t1_40d": {
-      "changdian_return_pct": 28.2201,
-      "peer_median_return_pct": 4.8256,
-      "excess_vs_peer_median_pct": 23.3944,
+      "changdian_return_pct": 29.3911,
+      "peer_median_return_pct": 6.6901,
+      "excess_vs_peer_median_pct": 22.701,
       "peer_count": 2
     },
     "t1_60d": {
-      "changdian_return_pct": 29.8595,
-      "peer_median_return_pct": 13.6855,
-      "excess_vs_peer_median_pct": 16.174,
+      "changdian_return_pct": 27.6347,
+      "peer_median_return_pct": 11.4742,
+      "excess_vs_peer_median_pct": 16.1604,
       "peer_count": 2
     }
   },

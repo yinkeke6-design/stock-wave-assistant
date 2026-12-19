@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-18T17:45:34.902872+00:00",
+  "generated_at_utc": "2026-12-19T02:43:05.686747+00:00",
   "stage": "custom",
   "data_dictionary": {
     "stock_code": {
@@ -306,7 +306,7 @@
               "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
               "event_occurred_date": "2014-06-26",
               "published_date": "2014-06-26",
-              "captured_at_utc": "2026-12-18T17:43:51.166199+00:00",
+              "captured_at_utc": "2026-12-19T02:41:39.075207+00:00",
               "source_org": "中央网信办/工信部/国务院",
               "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
               "final_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
@@ -334,7 +334,7 @@
                   "published_date": "2014-06-25",
                   "source_org": "共产党员网/国务院文件发布",
                   "html_title": "国务院印发《国家集成电路产业发展推进纲要》 设立投资基金 做强“中国芯”_共产党员网",
-                  "fetched_at_utc": "2026-12-18T17:43:53.227853+00:00"
+                  "fetched_at_utc": "2026-12-19T02:41:40.944483+00:00"
                 }
               ],
               "confidence_level": "A_VERIFIED"
@@ -5584,6 +5584,14 @@
         },
         "forward_execution_simulation": {
           "status": "SIMULATED",
+          "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+          "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+          "execution_limitations": [
+            "No opening-auction order queue or priority data",
+            "No intraday limit-up/limit-down lock and reopening sequence",
+            "No order-book depth, traded volume-at-price, or fill confirmation",
+            "Daily OHLC limit-lock heuristics cannot prove executable fills"
+          ],
           "code": "sh.600584",
           "signal_date": "2014-06-26",
           "actual_entry_date": "2014-06-27",
@@ -5595,6 +5603,8 @@
           "horizons": {
             "20d": {
               "status": "SIMULATED",
+              "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+              "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
               "actual_entry_date": "2014-06-27",
               "actual_exit_date": "2014-07-25",
               "entry_raw_open": 8.54,
@@ -5613,6 +5623,8 @@
             },
             "60d": {
               "status": "SIMULATED",
+              "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+              "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
               "actual_entry_date": "2014-06-27",
               "actual_exit_date": "2014-09-22",
               "entry_raw_open": 8.54,
@@ -5631,6 +5643,8 @@
             },
             "120d": {
               "status": "SIMULATED",
+              "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+              "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
               "actual_entry_date": "2014-06-27",
               "actual_exit_date": "2015-01-14",
               "entry_raw_open": 8.54,
