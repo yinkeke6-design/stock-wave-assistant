@@ -79,7 +79,11 @@ def _select_cninfo_fulltext_candidates(
     limit = max(1, int(max_fulltext_pdfs))
     keyword_filings = [x for x in candidate_anns if not x.get("is_periodic") and x.get("url")]
     periodic_filings = [x for x in candidate_anns if x.get("is_periodic") and x.get("url")]
-    # Stable sort retains the API's newest-first publication order within a report class.
+    # The API is newest-first. Keep several material corporate-action filings
+    # in addition to keyword hits, while preserving the periodic-report slots.
+    event_filings = [x for x in keyword_filings if x.get("is_material_event")]
+    non_event_keyword_filings = [x for x in keyword_filings if not x.get("is_material_event")]
+    event_filings.sort(key=lambda x: x.get("published_date", ""), reverse=True)
     periodic_filings.sort(
         key=lambda x: (
             _periodic_report_rank(x.get("title", "")),
@@ -88,7 +92,8 @@ def _select_cninfo_fulltext_candidates(
     )
     selected: List[Dict[str, Any]] = []
     seen_urls = set()
-    for item in keyword_filings[:1] + periodic_filings:
+    priority_filings = event_filings[:4] + non_event_keyword_filings[:1]
+    for item in priority_filings + periodic_filings:
         url = item.get("url")
         if not url or url in seen_urls:
             continue
@@ -723,19 +728,30 @@ def trace_beneficiary_evidence(
                 "is_periodic": True,
                 "url": ann["url"],
             })
-        elif kw_hits:
-            has_filing_kw_match = True
-            if is_order:
-                has_order_or_project_match = True
-            candidate_anns.append({
-                "source": "cninfo_hisAnnouncement",
-                "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
-                "published_date": ann["published_date"],
-                "title": title,
-                "is_periodic": False,
-                "matched_keywords": kw_hits,
-                "url": ann["url"],
-            })
+        else:
+            # Retrieve material financing, investment and cooperation notices
+            # even when their title does not contain the policy keyword. These
+            # are timeline evidence candidates, not proof of customer orders.
+            event_terms = (
+                "非公开发行", "定向增发", "发行股票", "募集资金", "配套融资",
+                "重大合同", "战略合作", "合资", "增资", "收购", "资产重组",
+                "项目投资", "扩产", "产能", "中标", "订单", "框架协议",
+            )
+            event_hits = [term for term in event_terms if term in title]
+            if kw_hits:
+                has_filing_kw_match = True
+            if kw_hits or event_hits:
+                candidate_anns.append({
+                    "source": "cninfo_hisAnnouncement",
+                    "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+                    "published_date": ann["published_date"],
+                    "title": title,
+                    "is_periodic": False,
+                    "matched_keywords": kw_hits,
+                    "matched_event_terms": event_hits,
+                    "is_material_event": bool(event_hits),
+                    "url": ann["url"],
+                })
 
     candidate_announcement_count = len(candidate_anns)
     candidate_periodic_report_count = sum(1 for x in candidate_anns if x.get("is_periodic"))
