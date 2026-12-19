@@ -147,7 +147,7 @@ jobs:
           PYTHONPATH: scripts
         run: |
           set -euo pipefail
-          python scripts/research_mainwave_guard_sensitivity.py \\
+          python scripts/research_mainwave_guard_sensitivity.py \
             --input-dir output \\
             --output output/CHANGDIAN-GUARD-SENSITIVITY.json
           python - <<'PY'
