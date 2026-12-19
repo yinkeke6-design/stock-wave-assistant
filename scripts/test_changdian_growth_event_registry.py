@@ -66,7 +66,7 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
             e["event_type"] == "profit_quality_deteriorated"
             for e in growth["risk_events"]
         ))
-        self.assertIn("revenue", growth["active_growth_pillars"])
+        self.assertIn("financial", growth["active_growth_pillars"])
 
 
 if __name__ == "__main__":
