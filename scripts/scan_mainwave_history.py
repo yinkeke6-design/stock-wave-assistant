@@ -204,6 +204,13 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
             technical_stage=result.get("stage"),
             early_repricing_observation=early_repricing,
             mainwave_type_classification=mainwave_type_classification,
+            technical_context={
+                "ret20_pct": technical.get("stock_ret20_pct"),
+                "ret60_pct": technical.get("stock_ret60_pct"),
+                "ma20": technical.get("ma20"),
+                "ma60": technical.get("ma60"),
+                "pos250_pct": technical.get("pos_in_250d_pct"),
+            },
         ),
         # Financial precursor is a shadow observation only; it never promotes a driver candidate or trade signal.
         "earnings_precursor_observation": earnings_precursor_observation,
