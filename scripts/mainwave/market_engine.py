@@ -402,21 +402,36 @@ def load_market_breadth_on_date(asof_date: str, cache_dir: Path = DEFAULT_CACHE_
 
 
 def _compute_vcp_contractions(bars_adj: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Compute real multi-stage volatility contraction amplitudes over recent 90-120 trading bars."""
-    window = bars_adj[-120:] if len(bars_adj) >= 60 else bars_adj
-    if len(window) < 30:
-        return {"vcp_stages": 0, "contraction_ranges_pct": [], "vcp_contracting": False, "last_contraction_pct": None}
+    """Measure contraction using equal-length, consecutive 15-session ranges.
 
-    # Split into up to 3 progressive sub-windows (120->40, 40->15, last 15) to measure contraction depth cleanly
-    # Actually use overlapping/sequential recent segments: [-90:-45], [-45:-15], [-15:]
+    Comparing 45-, 30- and 15-session high/low ranges is mechanically biased:
+    shorter samples tend to have narrower extrema even when per-session
+    volatility is unchanged. Use equal-length blocks so a shrinking range is
+    not manufactured by shrinking the observation window.
+    """
+    segment_length = 15
+    required_sessions = segment_length * 2
+    if len(bars_adj) < required_sessions:
+        return {
+            "status": "NOT_AVAILABLE",
+            "reason": "INSUFFICIENT_HISTORY_FOR_TWO_EQUAL_VCP_SEGMENTS",
+            "vcp_stages": 0,
+            "contraction_ranges_pct": [],
+            "vcp_contracting": False,
+            "last_contraction_pct": None,
+            "segment_length_sessions": segment_length,
+            "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE",
+        }
+
+    # Keep the most recent 2 or 3 complete equal-length blocks.
+    segment_count = 3 if len(bars_adj) >= segment_length * 3 else 2
+    window = bars_adj[-(segment_length * segment_count):]
+    slices = [
+        window[i * segment_length:(i + 1) * segment_length]
+        for i in range(segment_count)
+    ]
+
     segments = []
-    if len(window) >= 90:
-        slices = [window[-90:-45], window[-45:-15], window[-15:]]
-    elif len(window) >= 45:
-        slices = [window[-45:-15], window[-15:]]
-    else:
-        slices = [window[:-10], window[-10:]]
-
     for sl in slices:
         highs = [b.get("adj_high") for b in sl]
         lows = [b.get("adj_low") for b in sl]
@@ -428,12 +443,16 @@ def _compute_vcp_contractions(bars_adj: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "contraction_ranges_pct": [],
                 "vcp_contracting": False,
                 "last_contraction_pct": None,
+                "segment_length_sessions": segment_length,
+                "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE",
             }
         hi, lo = max(highs), min(lows)
         depth = round((hi - lo) / hi * 100.0, 2)
         segments.append(depth)
 
-    contracting = len(segments) >= 2 and all(segments[i] > segments[i + 1] for i in range(len(segments) - 1))
+    contracting = len(segments) >= 2 and all(
+        segments[i] > segments[i + 1] for i in range(len(segments) - 1)
+    )
     stages = len(segments) if contracting else (1 if segments else 0)
     return {
         "status": "AVAILABLE",
@@ -441,6 +460,8 @@ def _compute_vcp_contractions(bars_adj: List[Dict[str, Any]]) -> Dict[str, Any]:
         "contraction_ranges_pct": segments,
         "vcp_contracting": contracting,
         "last_contraction_pct": segments[-1] if segments else None,
+        "segment_length_sessions": segment_length,
+        "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE",
     }
 
 
