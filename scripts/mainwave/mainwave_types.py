@@ -31,6 +31,42 @@ TYPE_EVENTS = {
     },
 }
 PIT_REQUIRED = ("pit_verified", "beneficiary_verified", "source_url", "evidence_grade")
+EARNINGS_RISK_TYPES = {
+    "profit_quality_deteriorated", "operating_cashflow_declined",
+    "profit_decline", "guidance_cut", "impairment",
+}
+
+
+def earnings_acceleration_is_current(events: list | None) -> bool:
+    """Require positive earnings evidence to be newer than every disclosed risk.
+
+    Same-day positive and negative disclosures are treated conservatively as
+    unresolved; a later verified positive disclosure can restore the candidate.
+    """
+    positives = [
+        _day(event.get("first_public_date"))
+        for event in events or []
+        if isinstance(event, dict)
+        and event.get("event_type") in {"revenue_growth", "profit_growth"}
+    ]
+    risks = [
+        _day(event.get("first_public_date"))
+        for event in events or []
+        if isinstance(event, dict)
+        and (
+            event.get("event_type") in EARNINGS_RISK_TYPES
+            or event.get("direction") == "negative"
+            and event.get("event_type") in {
+                "revenue_growth", "profit_growth", "margin_improvement",
+                "operating_cashflow_improved",
+            }
+        )
+    ]
+    positives = [day for day in positives if day is not None]
+    risks = [day for day in risks if day is not None]
+    if not positives:
+        return False
+    return not risks or max(positives) > max(risks)
 
 
 def _day(value: Any):
