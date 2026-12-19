@@ -18,6 +18,7 @@ TYPE_EVENTS = {
         "order_confirmed", "order_activity_increased", "repeat_order", "revenue_growth",
         "profit_growth", "margin_improvement",
         "operating_cashflow_improved", "capacity_utilization_improved",
+        "earnings_guidance_raised", "deducted_profit_recovery",
     },
     "INDUSTRY_CYCLE": {
         "industry_demand_recovery", "industry_supply_tightening",
