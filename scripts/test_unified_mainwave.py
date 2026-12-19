@@ -24,6 +24,20 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(result["launch_point_confirmed"])
         self.assertEqual(result["trade_signal"], "NONE")
 
+    def test_repricing_confluence_without_technical_observation_is_not_candidate(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2013-01-30", technical_stage="NONE",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 4.6,
+                "evidence_group_count": 4, "verified_pit_event_count": 0,
+            },
+            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+        )
+        self.assertFalse(result["candidate"])
+        self.assertEqual(
+            result["status"], "REPRICING_CONFLUENCE_AWAITING_TECHNICAL_OBSERVATION"
+        )
+
     def test_verified_type_requires_repricing_observation_too(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2024-01-10", technical_stage="TRIGGER",
