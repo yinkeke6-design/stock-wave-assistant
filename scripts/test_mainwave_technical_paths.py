@@ -29,6 +29,16 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         self.assertEqual(actual["sessions_available"], baseline["sessions_available"])
         self.assertEqual(actual["returns"], baseline["returns"])
 
+    def test_missing_or_unknown_trade_status_rows_are_excluded(self):
+        bars = make_bars(100)
+        baseline = compute_technical_path_evidence(bars, bars[-1]["date"])
+        bars[10].pop("tradestatus")
+        bars[20]["tradestatus"] = ""
+        bars[30]["tradestatus"] = "0"
+        bars[40]["tradestatus"] = "unknown"
+        result = compute_technical_path_evidence(bars, bars[-1]["date"])
+        self.assertEqual(result["sessions_available"], baseline["sessions_available"] - 4)
+
     def test_longer_windows_are_reported_as_trading_sessions(self):
         result = compute_technical_path_evidence(make_bars(150), "2030-01-01")
         self.assertTrue(result["consolidation_windows"]["60d"]["available"])
