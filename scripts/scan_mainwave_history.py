@@ -35,6 +35,12 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     # use a bounded 252-trading-session evidence window supplied by run_scan.
     causal_events = driver_events if driver_events is not None else fundamental_events
     current_driver_events, stale_driver_evidence = split_current_driver_events(causal_events)
+    # Keep the all-history trajectory for longitudinal company research, but
+    # calculate a separate as-of observation from currently active PIT drivers.
+    # This prevents old milestones from masquerading as today's growth catalyst.
+    current_company_growth = evaluate_company_growth(
+        asof_date=asof_date, events=current_driver_events
+    )
     event_types = {
         str(event.get("event_type") or "")
         for event in (current_driver_events or []) if isinstance(event, dict)
@@ -181,7 +187,11 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         # They remain observation-only and do not alter the legacy base gate.
         "dynamic_base_candidates": dynamic_base_candidates,
         "early_repricing_observation": early_repricing,
+        # Backward-compatible cumulative trajectory; not a current catalyst label.
         "company_growth_observation": company_growth,
+        "company_growth_historical_trajectory": company_growth,
+        "company_growth_current_observation": current_company_growth,
+        "company_growth_current_evidence_count": len(current_driver_events or []),
         "mainwave_type_classification": mainwave_type_classification,
         "mainwave_stale_driver_evidence": stale_driver_evidence,
         "mainwave_current_driver_event_count": len(current_driver_events or []),
