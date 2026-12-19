@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-19T05-55Z",
-  "captured_at_utc": "2026-12-19T05:55:28.119153+00:00",
+  "snapshot_id": "2026-12-19T18-59Z",
+  "captured_at_utc": "2026-12-19T18:59:40.419099+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 60
+      "count": 54
     },
     "policy": {
       "ok": true,
@@ -51,9 +51,8 @@
       "count": 200
     },
     "themes": {
-      "ok": false,
-      "count": 0,
-      "error": "The read operation timed out",
+      "ok": true,
+      "count": 5,
       "requested_codes": 37
     },
     "announcements": {
