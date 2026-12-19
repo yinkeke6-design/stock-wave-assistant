@@ -22,6 +22,7 @@ on:
       - "scripts/test_retrospective_episodes.py"
       - "scripts/mainwave/kline_wave_causal_windows.py"
       - "scripts/mainwave/batch_wave_catalyst_audit.py"
+      - "scripts/mainwave/export_changdian_ohlcv.py"
       - ".github/workflows/mainwave-historical-path-audit.yml"
 
 permissions:
@@ -132,10 +133,13 @@ jobs:
       - name: Segment Changdian K-line waves and export causal windows
         run: |
           set -euo pipefail
+          python -m py_compile scripts/mainwave/export_changdian_ohlcv.py
+          python scripts/mainwave/export_changdian_ohlcv.py --output output/mainwave-path-audit/CHANGDIAN-OHLCV.json
           python -m py_compile scripts/mainwave/kline_wave_causal_windows.py
           python scripts/mainwave/kline_wave_causal_windows.py \\
             --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
-            --output output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json
+            --output output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json \\
+            --ohlcv output/mainwave-path-audit/CHANGDIAN-OHLCV.json
           python -m py_compile scripts/mainwave/batch_wave_catalyst_audit.py
           python scripts/mainwave/batch_wave_catalyst_audit.py \\
             --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
