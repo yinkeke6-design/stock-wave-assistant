@@ -580,3 +580,113 @@ def evaluate_stage(
         "continuation_path": continuation_path,
         "trade_signal": "NONE",
     }
+
+def evaluate_dynamic_base_candidates(
+    *,
+    technical: Dict[str, Any],
+    fundamental_events: Optional[list] = None,
+) -> Dict[str, Any]:
+    """Return parallel, observation-only base hypotheses without relaxing legacy gates.
+
+    All evidence must be available as of technical.asof_date. Fundamental events
+    require an explicit first_public_date and verified PIT provenance. This
+    function intentionally does not create a trade signal or a single winner.
+    """
+    asof = str(technical.get("asof_date") or "")[:10]
+    evidence = technical.get("technical_path_evidence") or {}
+    available = technical.get("status") == "COMPUTED_REAL_OHLCV" and bool(asof)
+    paths: Dict[str, Dict[str, Any]] = {}
+
+    def put(name: str, status: str, reason: str, **metrics: Any) -> None:
+        paths[name] = {
+            "status": status,
+            "asof_date": asof or None,
+            "reason": reason,
+            "evidence": metrics,
+            "trade_signal": "NONE",
+        }
+
+    if not available or evidence.get("status") != "AVAILABLE":
+        for name in ("BOX_BASE", "RISING_LOWS", "VOLATILITY_CONTRACTION",
+                     "FALSE_BREAK_RECLAIM"):
+            put(name, "UNAVAILABLE", "Causal technical history/evidence is unavailable.")
+    else:
+        duration_sets = [
+            evidence.get("consolidation_duration_sensitivity") or {},
+            evidence.get("prior_consolidation_duration_sensitivity") or {},
+        ]
+        box_candidates = []
+        for source, duration_set in zip(("current", "prior"), duration_sets):
+            for band_name, item in duration_set.items():
+                sessions = item.get("sessions")
+                width = _number(item.get("range_width_pct"))
+                try:
+                    band = float(str(band_name).removesuffix("pct"))
+                except (TypeError, ValueError):
+                    continue
+                if isinstance(sessions, int) and sessions >= 60 and width is not None and width <= band:
+                    box_candidates.append({"source": source, "sessions": sessions,
+                                           "range_width_pct": width, "band_pct": band})
+        put("BOX_BASE", "CANDIDATE" if box_candidates else "NOT_OBSERVED",
+            "At least 60 actual trading sessions within a measured price range; descriptive candidate only.",
+            candidates=box_candidates)
+
+        low_change = _number((evidence.get("downside_exhaustion") or {}).get(
+            "recent_20d_low_vs_prior_60d_low_pct"))
+        if low_change is None:
+            put("RISING_LOWS", "UNAVAILABLE", "Insufficient causal low-price history.")
+        else:
+            put("RISING_LOWS", "CANDIDATE" if low_change > 0 else "NOT_OBSERVED",
+                "Recent 20-session low compared with prior 60-session low; not a pivot-confirmed pattern.",
+                recent_vs_prior_low_pct=low_change)
+
+        vol = evidence.get("volatility") or {}
+        vol_ratio = _number(vol.get("recent_to_prior_volatility_ratio"))
+        if vol_ratio is None:
+            put("VOLATILITY_CONTRACTION", "UNAVAILABLE",
+                "Comparable recent/prior return-volatility windows are unavailable.")
+        else:
+            put("VOLATILITY_CONTRACTION", "CANDIDATE" if vol_ratio < 1 else "NOT_OBSERVED",
+                "Recent 20-session return volatility compared with preceding 60 sessions.",
+                recent_to_prior_volatility_ratio=vol_ratio)
+
+        reclaim = technical.get("false_breakdown_reclaim")
+        reclaim_date = str((reclaim or {}).get("confirmed_asof_date") or "")[:10] if isinstance(reclaim, dict) else ""
+        reclaim_valid = (
+            isinstance(reclaim, dict) and reclaim.get("confirmed") is True
+            and bool(reclaim_date) and reclaim_date <= asof
+        )
+        put("FALSE_BREAK_RECLAIM", "CANDIDATE" if reclaim_valid else
+            ("UNAVAILABLE" if reclaim is None else "NOT_OBSERVED"),
+            "Only a reclaim explicitly confirmed on or before this as-of date is eligible.",
+            confirmation_date=reclaim_date or None)
+
+    events = []
+    for event in fundamental_events or []:
+        if not isinstance(event, dict):
+            continue
+        public_date = str(event.get("first_public_date") or "")[:10]
+        if (public_date and asof and public_date <= asof
+                and event.get("pit_verified") is True
+                and event.get("beneficiary_verified") is True):
+            events.append({
+                "first_public_date": public_date,
+                "event_type": event.get("event_type"),
+                "source_id": event.get("source_id"),
+            })
+    put("FUNDAMENTAL_REVALUATION", "CANDIDATE" if events else
+        ("UNAVAILABLE" if fundamental_events is None else "NOT_OBSERVED"),
+        "Requires PIT-verified public disclosure and separately verified company-benefit linkage.",
+        qualifying_events=events)
+
+    candidates = [name for name, item in paths.items() if item["status"] == "CANDIDATE"]
+    return {
+        "status": "AVAILABLE" if available else "BLOCKED_DATA_GAP",
+        "asof_date": asof or None,
+        "candidate_paths": candidates,
+        "paths": paths,
+        "legacy_base_gate_unchanged": True,
+        "trade_signal": "NONE",
+        "interpretation": "Parallel research hypotheses only; candidate count is not a score, ranking, or trading instruction.",
+    }
+
