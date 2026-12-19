@@ -48,7 +48,7 @@ def earnings_acceleration_is_current(events: list | None) -> bool:
         _day(event.get("first_public_date"))
         for event in events or []
         if isinstance(event, dict)
-        and event.get("event_type") in {"revenue_growth", "profit_growth"}
+        and event.get("event_type") in {"revenue_growth", "profit_growth", "earnings_guidance_raised", "deducted_profit_recovery"}
     ]
     risks = [
         _day(event.get("first_public_date"))
