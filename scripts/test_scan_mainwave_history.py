@@ -86,5 +86,26 @@ class MainWaveCompactStateTests(unittest.TestCase):
         self.assertEqual(state["path_integration"]["trade_signal"], "NONE")
 
 
+    def test_marks_technical_trigger_before_lifecycle_breakout(self):
+        lifecycle = {
+            "status": "BASE_WATCH",
+            "base_anchor_date": "2013-11-08",
+            "trade_signal": "NONE",
+        }
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={
+            "stage": "TRIGGER", "status": "CLASSIFIED", "base_valid": True,
+        }):
+            state = compact_state(
+                {"asof_date": "2014-01-23"},
+                {"stage": "TRIGGER", "status": "CLASSIFIED", "base_valid": True},
+                lifecycle,
+            )
+        self.assertEqual(state["path_integration_status"], "PRE_BREAKOUT_TECHNICAL_TRIGGER")
+        self.assertEqual(state["path_integration"]["lifecycle_status"], "BASE_WATCH")
+        self.assertEqual(state["path_integration"]["technical_stage"], "TRIGGER")
+        self.assertTrue(state["path_integration"]["observation_only"])
+        self.assertEqual(state["path_integration"]["trade_signal"], "NONE")
+
+
 if __name__ == "__main__":
     unittest.main()
