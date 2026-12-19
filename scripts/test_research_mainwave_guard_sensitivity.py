@@ -16,4 +16,13 @@ class GuardSweepTests(unittest.TestCase):
         cfg={"ext_ret20":50,"ext_ret60":80,"ext_pos250":80,"weak_ret20_max":5,"weak_ret60_min":20,"cooldown":0}
         out=scenario([row,dict(row,date="d2",close=11)],report,cfg)
         self.assertEqual(out["candidate_days"],2)
-if __name__=="__main__":unittest.main()
+
+    def test_cooldown_suppresses_immediate_candidate_revival(self):
+        cfg={"ext_ret20":50,"ext_ret60":80,"ext_pos250":80,"weak_ret20_max":5,"weak_ret60_min":20,"cooldown":3}
+        rows=[]
+        for date in ("d1","d2","d3","d4","d5","d6"):
+            rows.append({"date":date,"close":10,"unified_mainwave_observation":{"candidate":True,"technical_context_asof":{"ret20_pct":2,"ret60_pct":3,"pos250_pct":40,"ma20":11,"ma60":10}}})
+        rows[1]["unified_mainwave_observation"]["technical_context_asof"].update({"ret20_pct":60,"ret60_pct":90,"pos250_pct":90})
+        out=scenario(rows,{"daily_state_summary":{"price_verified_wave_candidates":[]}},cfg)
+        self.assertEqual(out["candidate_days"],3)
+\nif __name__=="__main__":unittest.main()
