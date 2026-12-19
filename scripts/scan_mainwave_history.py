@@ -422,9 +422,26 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def select_driver_events(events: Optional[List[Dict[str, Any]]], session_index: Dict[str, int],
+                         current_index: int, lookback_sessions: int = 252) -> Optional[List[Dict[str, Any]]]:
+    \"\"\"Select only PIT events inside an inclusive trading-session lookback.\"\"\"
+    if lookback_sessions < 1:
+        raise ValueError(\"driver lookback sessions must be >= 1\")
+    if events is None:
+        return None
+    lookback_start = max(0, current_index - lookback_sessions + 1)
+    return [
+        event for event in events
+        if isinstance(event, dict)
+        and str(event.get(\"first_public_date\") or \"\")[:10] in session_index
+        and lookback_start <= session_index[str(event.get(\"first_public_date\"))[:10]] <= current_index
+    ]
+
+
 def run_scan(code: str, output: Path, start_date: Optional[str] = None,
              end_date: Optional[str] = None,
-             fundamental_events_by_date: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Dict[str, Any]:
+             fundamental_events_by_date: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+             driver_lookback_sessions: int = 252) -> Dict[str, Any]:
     bars = load_stock_bars(code)
     if not bars:
         raise RuntimeError(f"No validated OHLCV bars found for {code}")
@@ -481,13 +498,9 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
             for event in day_events
         ] if fundamental_events_by_date is not None else None
         current_index = session_index[asof]
-        lookback_start = max(0, current_index - 251)
-        driver_events = [
-            event for event in (asof_events or [])
-            if isinstance(event, dict)
-            and str(event.get("first_public_date") or "")[:10] in session_index
-            and lookback_start <= session_index[str(event.get("first_public_date"))[:10]] <= current_index
-        ] if asof_events is not None else None
+        driver_events = select_driver_events(
+            asof_events, session_index, current_index, driver_lookback_sessions
+        )
         states.append(compact_state(
             technical, result, lifecycle,
             fundamental_events=asof_events,
@@ -503,6 +516,7 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
         "scan_start": scan_dates[0],
         "scan_end": scan_dates[-1],
         "bars_loaded": len(bars),
+        "driver_lookback_sessions": driver_lookback_sessions,
         "daily_state_summary": summarize_timeline(states),
         "daily_states": states,
     }
@@ -517,6 +531,8 @@ def main() -> None:
     parser.add_argument("--code", default="sh.600584")
     parser.add_argument("--start-date")
     parser.add_argument("--end-date")
+    parser.add_argument("--driver-lookback-sessions", type=int, default=252,
+                        help="Inclusive PIT evidence window in trading sessions (default: 252).")
     parser.add_argument("--output", required=True)
     parser.add_argument("--fundamental-events-json",
                         help="Optional JSON object keyed by as-of date; each value is a list of PIT-verified issuer events.")
@@ -531,7 +547,8 @@ def main() -> None:
             raise ValueError("fundamental-events-json must be an object mapping YYYY-MM-DD to event lists")
         events_by_date = payload
     report = run_scan(args.code, Path(args.output), args.start_date, args.end_date,
-                      fundamental_events_by_date=events_by_date)
+                      fundamental_events_by_date=events_by_date,
+                      driver_lookback_sessions=args.driver_lookback_sessions)
     summary = report["daily_state_summary"]
     print(json.dumps({
         "code": report["code"], "scan_start": report["scan_start"],
