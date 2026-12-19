@@ -88,6 +88,16 @@ class MainWaveTypeTests(unittest.TestCase):
         self.assertEqual({x["event_id"] for x in result["stale_driver_evidence"]},
                          {"old-order", "old-profit"})
 
+    def test_old_financing_and_acquisition_announcements_expire_as_live_catalysts(self):
+        current, stale = split_current_driver_events([
+            ev("old-financing", "financing", "2019-01-01", _age_sessions=127),
+            ev("old-capex", "capex", "2019-01-01", _age_sessions=253),
+            ev("old-ma", "acquisition", "2019-01-01", _age_sessions=253),
+            ev("old-policy", "policy", "2019-01-01", _age_sessions=127),
+        ])
+        self.assertEqual(current, [])
+        self.assertEqual({x["event_id"] for x in stale},
+                         {"old-financing", "old-capex", "old-ma", "old-policy"})
     def test_technical_breakthrough_requires_commercial_and_price_confirmation(self):
         result = classify_mainwave_types(
             asof_date="2020-12-31",
