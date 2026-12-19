@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mainwave-historical-path-audit
+  group: changdian-wave-causal-audit
   cancel-in-progress: false
 
 jobs:
