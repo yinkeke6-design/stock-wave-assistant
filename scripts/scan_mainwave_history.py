@@ -293,11 +293,33 @@ def audit_trigger_forward_paths(
         start_close = rows[start_index].get("close")
         if not isinstance(start_close, (int, float)) or start_close <= 0:
             continue
+        trigger_row = rows[start_index]
+        qualified_types = trigger_row.get("mainwave_qualified_types") or []
+        driver_candidates = trigger_row.get("mainwave_driver_candidates") or []
+        if qualified_types:
+            same_day_driver_status = "SAME_DAY_GROWTH_DRIVER_QUALIFIED"
+        elif driver_candidates:
+            same_day_driver_status = "SAME_DAY_GROWTH_DRIVER_CANDIDATE_ONLY"
+        else:
+            same_day_driver_status = "UNCONFIRMED_NO_SAME_DAY_GROWTH_DRIVER"
         item: Dict[str, Any] = {
             "trigger_date": trigger_date,
             "trigger_end_date": cluster.get("last_date"),
             "trigger_sessions": cluster.get("signal_sessions"),
             "classification": "EX_POST_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_OR_RETURN_TEST",
+            "same_day_driver_context": {
+                "status": same_day_driver_status,
+                "mainwave_type": trigger_row.get("mainwave_type"),
+                "qualified_types": qualified_types,
+                "driver_candidates": driver_candidates,
+                "path_integration_status": trigger_row.get("path_integration_status"),
+                "asof_only": True,
+                "future_events_used": False,
+                "interpretation": (
+                    "Same-day PIT growth evidence is recorded independently of the technical trigger; "
+                    "absence of a qualified driver does not erase the technical observation."
+                ),
+            },
             "horizons": {},
         }
         for horizon in horizons:
