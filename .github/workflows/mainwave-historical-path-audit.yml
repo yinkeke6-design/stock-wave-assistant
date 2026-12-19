@@ -116,9 +116,9 @@ jobs:
           assert rows["2014-01-27"]["base_lifecycle"]["breakout_date"]=="2014-01-27"
           assert rows["2014-02-07"]["base_lifecycle"]["breakout_date"]=="2014-01-27"
           assert report.get("changdian_growth_event_input_status")=="PIT_EVENT_REGISTRY_SUPPLIED"
-          assert rows["2014-04-17"]["company_growth_observation"]["growth_stage"]=="GROWTH_REALIZATION"
-          assert set(rows["2014-04-17"]["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH","EARNINGS_ACCELERATION"}
-          assert rows["2014-04-17"]["trade_signal"]=="NONE"
+          assert rows["2014-04-18"]["company_growth_observation"]["growth_stage"]=="GROWTH_REALIZATION"
+          assert set(rows["2014-04-18"]["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH","EARNINGS_ACCELERATION"}
+          assert rows["2014-04-18"]["trade_signal"]=="NONE"
           print(json.dumps({
             "anchor_date":"2013-11-08",
             "jan06":rows["2014-01-06"]["base_lifecycle"]["status"],
