@@ -1,6 +1,6 @@
 import unittest
 
-from mainwave.mainwave_types import classify_mainwave_types, earnings_acceleration_is_current
+from mainwave.mainwave_types import classify_mainwave_types, earnings_acceleration_is_current, split_current_driver_events
 
 
 def ev(event_id, event_type, day="2020-01-01", **kw):
@@ -42,6 +42,20 @@ class MainWaveTypeTests(unittest.TestCase):
         self.assertFalse(earnings_acceleration_is_current([
             ev("risk", "profit_decline", "2014-04-28"),
         ]))
+
+    def test_event_specific_refresh_cadence_preserves_history_but_expires_current_role(self):
+        current, stale = split_current_driver_events([
+            ev("old-order", "order_activity_increased", "2019-01-01", _age_sessions=127),
+            ev("old-profit", "profit_growth", "2019-01-01", _age_sessions=253),
+            ev("tech-proof", "product_reliability_qualified", "2019-01-01", _age_sessions=400),
+        ])
+        self.assertEqual([row["event_id"] for row in current], ["tech-proof"])
+        self.assertEqual({row["event_id"] for row in stale}, {"old-order", "old-profit"})
+        self.assertEqual(
+            {row["event_id"]: row["refresh_after_sessions"] for row in stale},
+            {"old-order": 126, "old-profit": 252},
+        )
+        self.assertTrue(all(row["status"] == "HISTORICAL_MILESTONE_REQUIRES_REFRESH" for row in stale))
     def test_technical_breakthrough_requires_commercial_and_price_confirmation(self):
         result = classify_mainwave_types(
             asof_date="2020-12-31",
