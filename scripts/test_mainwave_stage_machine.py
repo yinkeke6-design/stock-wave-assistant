@@ -573,5 +573,38 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertEqual(new_range["state"]["base_start_date"], "2013-08-01")
 
 
+    def test_lifecycle_marks_deep_breakout_failure_without_confusing_base_floor(self):
+        anchored = advance_base_lifecycle(technical={
+            "status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-06",
+            "adj_close": 23.46, "base_valid": True,
+            "base_range_high": 25.10, "base_range_low": 21.80,
+        })
+        breakout = advance_base_lifecycle(
+            previous_state=anchored["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-27",
+                       "adj_close": 26.25, "ma20": 23.6, "ma60": 22.8},
+        )
+        failed = advance_base_lifecycle(
+            previous_state=breakout["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-28",
+                       "adj_close": 24.80},
+        )
+        self.assertEqual(failed["status"], "BREAKOUT_FAILED")
+        self.assertEqual(failed["state"]["breakout_date"], "2014-01-27")
+        self.assertEqual(failed["state"]["breakout_level"], 26.25)
+        self.assertEqual(failed["trade_signal"], "NONE")
+
+        still_failed = advance_base_lifecycle(
+            previous_state=failed["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-29",
+                       "adj_close": 25.00, "base_valid": True,
+                       "base_range_high": 25.10, "base_range_low": 21.80,
+                       "base_start_date": "2013-10-01"},
+        )
+        self.assertEqual(still_failed["status"], "BREAKOUT_FAILED")
+        self.assertEqual(still_failed["state"]["base_anchor_date"], "2014-01-06")
+        self.assertEqual(still_failed["trade_signal"], "NONE")
+
+
 if __name__ == "__main__":
     unittest.main()
