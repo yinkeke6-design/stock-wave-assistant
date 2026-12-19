@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-19T03:48:02.573952+00:00",
+  "generated_at_utc": "2026-12-19T05:57:04.248559+00:00",
   "stage": "custom",
   "data_dictionary": {
     "stock_code": {
@@ -107,13 +107,13 @@
       "layer_statuses": {
         "layer1_policy_news": "AVAILABLE",
         "layer2_pit_industry": "AVAILABLE",
-        "layer3_beneficiary_evidence": "DISCLOSED_ORDER (B_AUTHORITATIVE)",
+        "layer3_beneficiary_evidence": "ORDER_ACTIVITY_DISCLOSED (B_BUSINESS_ACTIVITY)",
         "layer4_pit_financials": "PARTIAL",
         "layer5_institutional_flow": "AVAILABLE",
         "layer5b_institutional_research": "NOT_AVAILABLE",
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
-        "layer7_radar_signal": "OBSERVATION_POOL",
-        "layer7_six_stage_machine": "WATCH",
+        "layer7_radar_signal": "NO_SIGNAL",
+        "layer7_six_stage_machine": "BASE_NOT_QUALIFIED",
         "layer8_forward_simulation": "SIMULATED"
       },
       "raw_data_lineage": {
@@ -309,7 +309,7 @@
               "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
               "event_occurred_date": "2014-06-26",
               "published_date": "2014-06-26",
-              "captured_at_utc": "2026-12-19T03:46:48.115794+00:00",
+              "captured_at_utc": "2026-12-19T05:55:22.547677+00:00",
               "source_org": "中央网信办/工信部/国务院",
               "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
               "final_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
@@ -337,7 +337,7 @@
                   "published_date": "2014-06-25",
                   "source_org": "共产党员网/国务院文件发布",
                   "html_title": "国务院印发《国家集成电路产业发展推进纲要》 设立投资基金 做强“中国芯”_共产党员网",
-                  "fetched_at_utc": "2026-12-19T03:46:49.924395+00:00"
+                  "fetched_at_utc": "2026-12-19T05:55:24.191537+00:00"
                 }
               ],
               "confidence_level": "A_VERIFIED"
@@ -595,8 +595,8 @@
           "code": "sh.600584",
           "company_name": "长电科技",
           "asof_date": "2014-06-26",
-          "beneficiary_status": "DISCLOSED_ORDER",
-          "confidence_level": "B_AUTHORITATIVE",
+          "beneficiary_status": "ORDER_ACTIVITY_DISCLOSED",
+          "confidence_level": "B_BUSINESS_ACTIVITY",
           "matched_revenue_ratio_pct": null,
           "cninfo_announcements_pit_count": 115,
           "content_extraction_summary": {
@@ -1542,14 +1542,16 @@
                   ]
                 }
               ],
-              "order_body_verified": true,
+              "order_body_verified": false,
+              "order_activity_body_verified": true,
               "order_body_context_hits": [
                 {
                   "context": "(2) 以实物销售为主的公司产品收入影响因素分析 项目 生产量 销售量 本期数 上年同期 同比 本期数 上年同期 同比 芯片封测 （亿颗） 316.85 291.31 8.77% 326.55 288.81 13.07% WL-CSP (亿颗） 17.97 14.01 28.26% 17.43 13.84 25.94% Bumping (万片次) 68.8 43.02 59.92% 67.42 42.38 59.08% 芯片 （万片） 73.69 70.69 4.24% 72.32 68.94 4.90% Bumping 产销量大幅增加主要系报告期内订单增加，产能利用率提高所致",
                   "keyword_hits": [
                     "芯片"
                   ],
-                  "order_term_hits": "订单增加"
+                  "order_term_hits": "订单增加",
+                  "evidence_type": "ORDER_ACTIVITY_TREND"
                 }
               ],
               "order_body_term_hits": [
@@ -1858,14 +1860,16 @@
                   ]
                 }
               ],
-              "order_body_verified": true,
+              "order_body_verified": false,
+              "order_activity_body_verified": true,
               "order_body_context_hits": [
                 {
                   "context": "(2) 以实物销售为主的公司产品收入影响因素分析 项目 生产量 销售量 本期数 上年同期 同比 本期数 上年同期 同比 芯片封测 （亿颗） 316.85 291.31 8.77% 326.55 288.81 13.07% WL-CSP (亿颗） 17.97 14.01 28.26% 17.43 13.84 25.94% Bumping (万片次) 68.8 43.02 59.92% 67.42 42.38 59.08% 芯片 （万片） 73.69 70.69 4.24% 72.32 68.94 4.90% Bumping 产销量大幅增加主要系报告期内订单增加，产能利用率提高所致",
                   "keyword_hits": [
                     "芯片"
                   ],
-                  "order_term_hits": "订单增加"
+                  "order_term_hits": "订单增加",
+                  "evidence_type": "ORDER_ACTIVITY_TREND"
                 }
               ],
               "order_body_term_hits": [
@@ -3234,12 +3238,27 @@
             "status": "AVAILABLE",
             "vcp_stages": 3,
             "contraction_ranges_pct": [
-              25.15,
               21.29,
+              17.04,
               11.3
             ],
             "vcp_contracting": true,
-            "last_contraction_pct": 11.3
+            "last_contraction_pct": 11.3,
+            "atr_pct_by_segment": [
+              4.9104,
+              4.4033,
+              4.0367
+            ],
+            "atr_contracting": true,
+            "return_volatility_pct_by_segment": [
+              3.0196,
+              2.8609,
+              2.0512
+            ],
+            "return_volatility_contracting": true,
+            "vcp_measurement_disagreement": "CONSISTENT",
+            "segment_length_sessions": 15,
+            "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE"
           },
           "false_breakdown_reclaim": false,
           "pre_breakout_unusual_activity": false,
@@ -3430,14 +3449,14 @@
           }
         },
         "main_wave_radar": {
-          "tier": "OBSERVATION_POOL",
-          "signal_reason": "PIT受益证据达到A/B级且存在真实量价前兆",
+          "tier": "NO_SIGNAL",
+          "signal_reason": "缺少A/B级受益证据或有效技术前兆",
           "pit_only_verified": false,
           "confirmation_gates": {
             "policy_pit_available": true,
             "industry_pit_available": true,
             "policy_industry_chain_consistent": true,
-            "beneficiary_authoritative": true,
+            "beneficiary_authoritative": false,
             "financial_five_dimensions_available": false,
             "financial_quality_disclosed": false,
             "financial_quality_non_adverse": false,
@@ -3528,9 +3547,8 @@
             }
           },
           "reasons": [
-            "真实受益证据=DISCLOSED_ORDER (B_AUTHORITATIVE)",
             "均线多头排列 (Close > MA20 > MA60 > MA120)",
-            "VCP波动收缩 ([25.15, 21.29, 11.3])",
+            "VCP波动收缩 ([21.29, 17.04, 11.3])",
             "十大流通股东含9家机构",
             "十大流通股东内机构合计持股比例较上一期增加2.41个百分点（非日频资金流）",
             "最近20个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）",
@@ -3539,6 +3557,7 @@
             "最近180个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）"
           ],
           "unmet_criteria": [
+            "真实受益未充分核验 (ORDER_ACTIVITY_DISCLOSED)",
             "核心盈利质量字段不完整：revenue_yoy_pct、parent_net_profit_yoy_pct、deduct_parent_net_profit、net_cash_operate、ocf_yoy_pct",
             "五维点时财务未全部可用"
           ],
@@ -3549,16 +3568,16 @@
           "financial_notice_date": "2014-04-26"
         },
         "six_stage_state_machine": {
-          "stage": "WATCH",
-          "technical_stage_before_evidence_gate": "WATCH",
+          "stage": null,
+          "technical_stage_before_evidence_gate": null,
           "long_base_stage_before_continuation": null,
-          "stage_path": "EVIDENCE_RADAR",
-          "radar_tier": "OBSERVATION_POOL",
+          "stage_path": "NONE",
+          "radar_tier": "NO_SIGNAL",
           "radar_confirmation_gates": {
             "policy_pit_available": true,
             "industry_pit_available": true,
             "policy_industry_chain_consistent": true,
-            "beneficiary_authoritative": true,
+            "beneficiary_authoritative": false,
             "financial_five_dimensions_available": false,
             "financial_quality_disclosed": false,
             "financial_quality_non_adverse": false,
@@ -3570,8 +3589,8 @@
           },
           "radar_confirmation_valid": false,
           "evidence_gated": false,
-          "status": "CLASSIFIED",
-          "eligible": true,
+          "status": "BASE_NOT_QUALIFIED",
+          "eligible": false,
           "asof_date": "2014-06-26",
           "tradable_bars": 2595,
           "base_widths_pct": {
@@ -3681,7 +3700,7 @@
             "position_held": false,
             "previous_stage": null
           },
-          "reason": "Evidence radar identifies a pre-launch/observation candidate; retain it for monitoring while long-base geometry remains unqualified.",
+          "reason": "Long-base observation not qualified: requires 250 real sessions and at least one valid independent width window or measured consolidation.",
           "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
           "continuation_path": {
             "status": "NOT_QUALIFIED",
