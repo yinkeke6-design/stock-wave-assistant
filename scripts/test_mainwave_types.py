@@ -56,6 +56,38 @@ class MainWaveTypeTests(unittest.TestCase):
             {"old-order": 126, "old-profit": 252},
         )
         self.assertTrue(all(row["status"] == "HISTORICAL_MILESTONE_REQUIRES_REFRESH" for row in stale))
+    def test_stale_negative_risk_is_retained_but_does_not_block_current_earnings(self):
+        result = classify_mainwave_types(
+            asof_date="2020-12-31",
+            events=[
+                ev("old-risk", "profit_quality_deteriorated", "2019-01-01", _age_sessions=253),
+                ev("new-order", "order_confirmed", "2020-10-01", _age_sessions=60),
+                ev("new-profit", "profit_growth", "2020-10-01", _age_sessions=60),
+            ],
+            technical_confirmation={"price_trend_confirmed": True},
+            company_operating_confirmation={
+                "orders_or_production_confirmed": True,
+                "earnings_acceleration_confirmed": True,
+            },
+        )
+        self.assertEqual(result["mainwave_type"], "EARNINGS_ACCELERATION")
+        self.assertEqual([x["event_id"] for x in result["stale_driver_evidence"]], ["old-risk"])
+
+    def test_stale_positive_driver_cannot_be_used_by_direct_classifier_call(self):
+        result = classify_mainwave_types(
+            asof_date="2020-12-31",
+            events=[ev("old-order", "order_confirmed", "2019-01-01", _age_sessions=127),
+                    ev("old-profit", "profit_growth", "2019-01-01", _age_sessions=253)],
+            technical_confirmation={"price_trend_confirmed": True},
+            company_operating_confirmation={
+                "orders_or_production_confirmed": True,
+                "earnings_acceleration_confirmed": True,
+            },
+        )
+        self.assertEqual(result["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE")
+        self.assertEqual({x["event_id"] for x in result["stale_driver_evidence"]},
+                         {"old-order", "old-profit"})
+
     def test_technical_breakthrough_requires_commercial_and_price_confirmation(self):
         result = classify_mainwave_types(
             asof_date="2020-12-31",
