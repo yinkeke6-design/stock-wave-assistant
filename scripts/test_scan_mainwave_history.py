@@ -58,7 +58,7 @@ class MainWaveCompactStateTests(unittest.TestCase):
     def test_compact_state_includes_persisted_lifecycle_without_buy_signal(self):
         lifecycle = {
             "status": "BREAKOUT_CONFIRMED",
-            "base_anchor_date": "2014-01-06",
+            "base_anchor_date": "2013-11-08",
             "breakout_date": "2014-01-27",
             "trade_signal": "NONE",
         }
@@ -66,6 +66,11 @@ class MainWaveCompactStateTests(unittest.TestCase):
             state = compact_state({"asof_date": "2014-01-27"}, {}, lifecycle)
         self.assertEqual(state["base_lifecycle"], lifecycle)
         self.assertEqual(state["base_lifecycle"]["trade_signal"], "NONE")
+        self.assertEqual(state["mainwave_path_status"], "BREAKOUT_CONFIRMED")
+        self.assertEqual(state["mainwave_path_anchor_date"], "2013-11-08")
+        self.assertEqual(state["mainwave_path_breakout_date"], "2014-01-27")
+        self.assertTrue(state["mainwave_path_observation_only"])
+        self.assertEqual(state["mainwave_path_trade_signal"], "NONE")
 
 
 if __name__ == "__main__":
