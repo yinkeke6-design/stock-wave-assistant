@@ -183,6 +183,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "mainwave_type_classification": mainwave_type_classification,
         "mainwave_type": mainwave_type_classification.get("mainwave_type"),
         "mainwave_type_input_status": ("PIT_EVENTS_SUPPLIED" if fundamental_events is not None else "NOT_SUPPLIED"),
+        "mainwave_driver_candidates": mainwave_type_classification.get("driver_candidates", []),
         "mainwave_qualified_types": mainwave_type_classification.get("qualified_types", []),
         "mainwave_compound": mainwave_type_classification.get("compound", False),
         "dynamic_base_candidate_paths": dynamic_base_candidates.get("candidate_paths", []),
@@ -375,6 +376,16 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         for name in type_names
     }
     compound_days = sum(1 for row in rows if row.get("mainwave_compound") is True)
+    driver_candidate_days = {
+        name: sum(1 for row in rows
+                 if name in (row.get("mainwave_driver_candidates") or []))
+        for name in type_names
+    }
+    first_driver_candidate_dates = {
+        name: next((row["date"] for row in rows
+                    if name in (row.get("mainwave_driver_candidates") or [])), None)
+        for name in type_names
+    }
     return {
         "sessions_scanned": len(rows),
         "stage_days": dict(sorted(stage_days.items())),
@@ -385,6 +396,8 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             (r["date"] for r in rows if r.get("continuation_eligible")), None
         ),
         "structural_exit_observation_days": exit_days,
+        "mainwave_driver_candidate_days": driver_candidate_days,
+        "mainwave_driver_candidate_first_dates": first_driver_candidate_dates,
         "mainwave_type_observation_days": type_days,
         "mainwave_type_input_status": ("PIT_EVENTS_SUPPLIED" if any(row.get("mainwave_type_input_status") == "PIT_EVENTS_SUPPLIED" for row in rows) else "NOT_SUPPLIED"),
         "mainwave_type_first_observed_dates": first_type_dates,
