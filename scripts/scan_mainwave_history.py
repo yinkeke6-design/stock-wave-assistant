@@ -194,8 +194,8 @@ def detect_observation_signal_clusters(
 
 def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Separate ex-ante observations, lifecycle milestones and hindsight labels."""
-    trigger = detect_observation_signal_clusters(rows, "TRIGGER", max_gap_sessions=1)
-    watch = detect_observation_signal_clusters(rows, "WATCH", max_gap_sessions=1)
+    trigger = detect_observation_signal_clusters(rows, "TRIGGER", max_gap_sessions=0)
+    watch = detect_observation_signal_clusters(rows, "WATCH", max_gap_sessions=0)
     lifecycle_first_dates: Dict[str, List[str]] = {}
     previous = None
     for row in rows:
