@@ -13,6 +13,21 @@ from scripts.run_mainwave_cross_sectional_pilot import (
 
 
 class CrossSectionalPilotTests(unittest.TestCase):
+    def test_missing_trade_status_rows_are_excluded_not_assumed_tradable(self):
+        bars = []
+        start = date(2024, 1, 1)
+        for i in range(65):
+            row = {
+                "date": (start + timedelta(days=i)).isoformat(),
+                "tradestatus": "1",
+                "adj_close": 10.0 + i * 0.01,
+            }
+            bars.append(row)
+        bars[30].pop("tradestatus")
+        report = audit_stock("sh.600584", bars)
+        self.assertEqual(report["tradable_sessions"], 64)
+        self.assertNotIn(bars[30]["date"], [x["date"] for x in report["daily_observations"]])
+
     def test_stratified_sample_spans_code_prefixes_and_keeps_delisted_records(self):
         records = {
             "sh.600001": {"ipoDate": "2000-01-01", "status": "1"},
