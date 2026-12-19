@@ -65,6 +65,7 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
         self.assertEqual(result["mainwave_type"], "TECHNICAL_BREAKTHROUGH")
         self.assertFalse(growth["financial_quality_current"])
         self.assertFalse(growth["value_repricing_candidate"])
+        self.assertFalse(result["earnings_evidence_current"])
         self.assertEqual(result["trade_signal"], "NONE")
 
     def test_2014_q1_quality_risk_is_retained_not_hidden_by_revenue_growth(self):
