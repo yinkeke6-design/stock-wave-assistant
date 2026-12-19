@@ -128,6 +128,14 @@ jobs:
             --input output/mainwave-path-audit/CROSS-SECTIONAL-PRE-ACCELERATION-PILOT.json \
             --output output/mainwave-path-audit/STOCK-BALANCED-PRE-ACCELERATION-AUDIT.json
 
+      - name: Segment Changdian K-line waves and export causal windows
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/mainwave/kline_wave_causal_windows.py
+          python scripts/mainwave/kline_wave_causal_windows.py \\
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
+            --output output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json
+
       - name: Upload causal rolling audit reports
         uses: actions/upload-artifact@v4
         with:
