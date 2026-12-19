@@ -39,10 +39,14 @@ def _find_order_context_hits(text: str, keywords: List[str]) -> List[Dict[str, A
         if any(term in sentence for term in risk_context):
             continue
         if keyword_hits and term_hits:
+            contract_terms = [term for term in term_hits if term != "订单增加"]
             hits.append({
                 "context": sentence[:360],
                 "keyword_hits": keyword_hits,
                 "order_term_hits": "、".join(term_hits),
+                # "订单增加" is an operating trend disclosed by management,
+                # not evidence of a newly signed customer contract or award.
+                "evidence_type": "CUSTOMER_CONTRACT_OR_AWARD" if contract_terms else "ORDER_ACTIVITY_TREND",
             })
     return hits
 
@@ -627,7 +631,8 @@ def _classify_beneficiary_evidence(
     has_structured_match: bool,
     matched_revenue_pct: float,
     has_order_or_project_match: bool,
-    has_periodic_report_pit: bool,
+    has_order_activity_match: bool = False,
+    has_periodic_report_pit: bool = False,
     has_periodic_report_body_match: bool,
     has_filing_kw_match: bool,
     has_fulltext_body_match: bool,
@@ -638,6 +643,8 @@ def _classify_beneficiary_evidence(
         return "DIRECT_BUSINESS", "A_VERIFIED"
     if has_order_or_project_match:
         return "DISCLOSED_ORDER", "B_AUTHORITATIVE"
+    if has_order_activity_match:
+        return "ORDER_ACTIVITY_DISCLOSED", "B_BUSINESS_ACTIVITY"
     # A filing title is only a retrieval hint. Direct-business evidence needs
     # structured PIT revenue data or an actual keyword hit in a dated report body.
     if has_structured_match or has_periodic_report_body_match:
@@ -682,6 +689,7 @@ def trace_beneficiary_evidence(
     matched_revenue_pct = 0.0
     has_structured_match = False
     has_order_or_project_match = False
+    has_order_activity_match = False
     has_periodic_report_pit = False
     has_periodic_report_body_match = False
     has_filing_kw_match = False
@@ -807,8 +815,16 @@ def trace_beneficiary_evidence(
                     if order_context_hits is None:
                         order_context_hits = _find_order_context_hits(body, keywords)
                     if order_context_hits:
-                        has_order_or_project_match = True
-                        rec["order_body_verified"] = True
+                        contract_hits = [hit for hit in order_context_hits
+                                         if hit.get("evidence_type") == "CUSTOMER_CONTRACT_OR_AWARD"]
+                        activity_hits = [hit for hit in order_context_hits
+                                         if hit.get("evidence_type") == "ORDER_ACTIVITY_TREND"]
+                        if contract_hits:
+                            has_order_or_project_match = True
+                        if activity_hits:
+                            has_order_activity_match = True
+                        rec["order_body_verified"] = bool(contract_hits)
+                        rec["order_activity_body_verified"] = bool(activity_hits)
                         rec["order_body_context_hits"] = order_context_hits
                         rec["order_body_term_hits"] = sorted({
                             term for hit in order_context_hits
@@ -841,6 +857,7 @@ def trace_beneficiary_evidence(
         has_structured_match=has_structured_match,
         matched_revenue_pct=matched_revenue_pct,
         has_order_or_project_match=has_order_or_project_match,
+        has_order_activity_match=has_order_activity_match,
         has_periodic_report_pit=has_periodic_report_pit,
         has_periodic_report_body_match=has_periodic_report_body_match,
         has_filing_kw_match=has_filing_kw_match,
