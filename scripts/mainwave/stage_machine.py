@@ -173,7 +173,7 @@ def advance_base_lifecycle(
     # qualified 120-session base is structurally distinct from the old range.
     # This prevents a terminal state from blocking every future cycle while
     # also preventing the same rolling window from being re-anchored daily.
-    if prev_status in ("INVALIDATED", "EXPIRED"):
+    if prev_status in ("INVALIDATED", "EXPIRED", "BREAKOUT_FAILED"):
         new_high = high
         new_low = low
         old_high = _number(prev.get("base_high"))
@@ -266,6 +266,11 @@ def advance_base_lifecycle(
         ):
             state["status"] = "PULLBACK_RETEST"
             reason = "Price pulled back toward the persisted breakout level without violating the base invalidation floor."
+        elif prev_status in ("BREAKOUT_CONFIRMED", "PULLBACK_RETEST") and breakout_level is not None and (
+            close < breakout_level * (1.0 - retest_tolerance_pct / 100.0)
+        ):
+            state["status"] = "BREAKOUT_FAILED"
+            reason = "Price fell beyond the configured retest tolerance; the prior breakout is no longer treated as active, although the original base floor has not been invalidated."
         else:
             state["status"] = prev_status or "BASE_WATCH"
             reason = "Persisted base anchor retained; current-day range expansion does not erase prior base evidence."
