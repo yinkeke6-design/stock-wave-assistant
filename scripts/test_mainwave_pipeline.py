@@ -727,6 +727,7 @@ class VCPMeasurementTests(unittest.TestCase):
                 bars.append({
                     "adj_high": center + half_width,
                     "adj_low": center - half_width,
+                    "adj_close": center,
                 })
         return bars
 
@@ -762,6 +763,17 @@ class VCPMeasurementTests(unittest.TestCase):
             result["contraction_ranges_pct"][1],
             result["contraction_ranges_pct"][2],
         )
+
+    def test_atr_diagnostics_are_reported_separately_from_range_gate(self):
+        bars = self._bars_for_blocks([
+            (100.0, 6.0), (100.0, 4.0), (100.0, 2.0),
+        ])
+        result = _compute_vcp_contractions(bars)
+        self.assertTrue(result["vcp_contracting"])
+        self.assertTrue(result["atr_contracting"])
+        self.assertEqual(len(result["atr_pct_by_segment"]), 3)
+        self.assertEqual(len(result["return_volatility_pct_by_segment"]), 3)
+        self.assertEqual(result["vcp_measurement_disagreement"], "CONSISTENT")
 
     def test_incomplete_high_low_data_does_not_create_contraction(self):
         bars = self._bars_for_blocks([(100.0, 2.0), (105.0, 1.0), (110.0, 0.5)])
