@@ -81,6 +81,8 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
         events = [e for day, rows in self.events_by_date.items() if day <= "2014-07-03" for e in rows]
         growth = evaluate_company_growth(asof_date="2014-07-03", events=events)
         self.assertTrue(growth["financial_quality_current"])
+        self.assertEqual(growth["growth_stage"], "GROWTH_ACCELERATION")
+        self.assertEqual(growth["latest_financial_evidence_type"], "earnings_guidance_raised")
         self.assertEqual(growth["latest_financial_quality_risk_date"], "2014-04-28")
         self.assertEqual(growth["latest_positive_financial_evidence_date"], "2014-07-03")
         result = classify_mainwave_types(
