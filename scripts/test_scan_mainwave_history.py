@@ -157,5 +157,35 @@ class MainWaveCompactStateTests(unittest.TestCase):
         self.assertIsNone(state["radar_confirmation_gates"])
 
 
-if __name__ == "__main__":
+
+class MainWaveLaunchObservationTests(unittest.TestCase):
+    def test_merges_repeated_trigger_days_into_one_candidate_cluster(self):
+        rows = [
+            {"date": f"2026-01-{i:02d}", "stage": stage, "trade_signal": "NONE"}
+            for i, stage in enumerate(
+                ["WATCH", "TRIGGER", "TRIGGER", "WATCH", "TRIGGER", None, "TRIGGER", None],
+                start=1,
+            )
+        ]
+        from scripts.scan_mainwave_history import summarize_launch_observations
+        result = summarize_launch_observations(rows)
+        self.assertEqual(result["technical_trigger_cluster_count"], 2)
+        self.assertEqual(result["technical_trigger_clusters"][0]["dates"],
+                         ["2026-01-02", "2026-01-03", "2026-01-05"])
+        self.assertEqual(result["technical_trigger_clusters"][1]["dates"], ["2026-01-07"])
+        self.assertIsNone(result["confirmed_mainwave_launch_points"])
+        self.assertEqual(result["explicit_trade_signals"], 0)
+
+    def test_hindsight_acceleration_is_not_added_to_trigger_count(self):
+        rows = [
+            {"date": f"2026-02-{i:02d}", "stage": None, "ret60_pct": 35.0,
+             "close": 10.0 + i, "trade_signal": "NONE"}
+            for i in range(1, 4)
+        ]
+        from scripts.scan_mainwave_history import summarize_launch_observations
+        result = summarize_launch_observations(rows)
+        self.assertEqual(result["technical_trigger_cluster_count"], 0)
+        self.assertGreaterEqual(result["retrospective_acceleration_episode_count"], 1)
+
+\nif __name__ == "__main__":
     unittest.main()
