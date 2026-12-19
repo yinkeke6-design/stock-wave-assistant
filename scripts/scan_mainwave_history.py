@@ -399,7 +399,8 @@ def main() -> None:
         "continuation_observation_days": summary["continuation_observation_days"],
         "structural_exit_observation_days": summary["structural_exit_observation_days"],
         "state_transitions": len(summary["state_transitions"]),
-        "explicit_trade_signals": summary["explicit_trade_signals"],\n        "launch_observation_audit": summary["launch_observation_audit"],
+        "explicit_trade_signals": summary["explicit_trade_signals"],
+        "launch_observation_audit": summary["launch_observation_audit"],
     }, ensure_ascii=False))
 
 
