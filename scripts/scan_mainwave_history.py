@@ -11,6 +11,8 @@ from typing import Any, Dict, List, Optional
 from mainwave.market_engine import compute_technical_features, load_stock_bars
 from mainwave.retrospective_episodes import detect_price_verified_wave_candidates
 from mainwave.early_repricing import evaluate_early_repricing
+from mainwave.company_growth import evaluate_company_growth
+from mainwave.mainwave_types import classify_mainwave_types
 from mainwave.stage_machine import advance_base_lifecycle, evaluate_stage, evaluate_dynamic_base_candidates
 
 
@@ -24,6 +26,66 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         technical_path_evidence=technical.get("technical_path_evidence"),
         dynamic_base_candidates=dynamic_base_candidates,
         fundamental_events=fundamental_events,
+    )
+    asof_date = str(technical.get("asof_date") or "")
+    company_growth = evaluate_company_growth(
+        asof_date=asof_date, events=fundamental_events
+    )
+    event_types = {
+        str(event.get("event_type") or "")
+        for event in (fundamental_events or []) if isinstance(event, dict)
+        and str(event.get("first_public_date") or "")[:10] <= asof_date
+        and event.get("pit_verified") is True
+        and event.get("beneficiary_verified") is True
+        and event.get("evidence_grade") in ("A", "B")
+        and bool(event.get("source_url"))
+    }
+    # Four causal paths run on every daily snapshot. No shared base-shape gate:
+    # each path needs its own PIT event evidence and corroboration.
+    ret20 = technical.get("stock_ret20_pct")
+    ret60 = technical.get("stock_ret60_pct")
+    ma20 = technical.get("ma20")
+    close = technical.get("adj_close")
+    technical_confirmation = {
+        "price_trend_confirmed": bool(
+            isinstance(ret20, (int, float)) and ret20 > 0
+            and isinstance(ret60, (int, float)) and ret60 > 0
+            and isinstance(ma20, (int, float)) and isinstance(close, (int, float))
+            and close > ma20
+        )
+    }
+    company_operating_confirmation = {
+        "customer_or_production_validation": bool(event_types & {
+            "customer_qualification_passed", "design_win", "order_confirmed",
+            "repeat_order", "mass_production_started",
+        }),
+        "orders_or_production_confirmed": bool(event_types & {
+            "order_confirmed", "repeat_order", "mass_production_started",
+        }),
+        "earnings_acceleration_confirmed": bool(
+            event_types & {"revenue_growth", "profit_growth"}
+        ),
+        "asset_contribution_or_synergy_verified": bool(event_types & {
+            "asset_contribution_verified", "synergy_realized",
+        }),
+    }
+    industry_confirmation = {
+        "company_exposure_verified": any(
+            isinstance(event, dict) and event.get("company_exposure_verified") is True
+            and event.get("beneficiary_verified") is True
+            for event in (fundamental_events or [])
+        ),
+        "supply_demand_improving": bool(event_types & {
+            "industry_demand_recovery", "industry_supply_tightening",
+            "industry_price_recovery", "industry_inventory_decline",
+        }),
+    }
+    mainwave_type_classification = classify_mainwave_types(
+        asof_date=asof_date,
+        events=fundamental_events,
+        technical_confirmation=technical_confirmation,
+        company_operating_confirmation=company_operating_confirmation,
+        industry_confirmation=industry_confirmation,
     )
     held_state = evaluate_stage(technical=technical, position_held=True)
     lifecycle_status = lifecycle.get("status") if isinstance(lifecycle, dict) else "NOT_ESTABLISHED"
@@ -111,6 +173,11 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         # They remain observation-only and do not alter the legacy base gate.
         "dynamic_base_candidates": dynamic_base_candidates,
         "early_repricing_observation": early_repricing,
+        "company_growth_observation": company_growth,
+        "mainwave_type_classification": mainwave_type_classification,
+        "mainwave_type": mainwave_type_classification.get("mainwave_type"),
+        "mainwave_qualified_types": mainwave_type_classification.get("qualified_types", []),
+        "mainwave_compound": mainwave_type_classification.get("compound", False),
         "dynamic_base_candidate_paths": dynamic_base_candidates.get("candidate_paths", []),
         "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
         "structural_exit_observation": held_state.get("stage") == "EXIT",
