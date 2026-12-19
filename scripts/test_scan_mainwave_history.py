@@ -188,5 +188,66 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         self.assertEqual(result["technical_trigger_cluster_count"], 0)
         self.assertGreaterEqual(result["retrospective_acceleration_episode_count"], 1)
 
+    def test_daily_scan_wires_growth_engine_and_compound_type_classifier(self):
+        events = [
+            {
+                "event_id": "order-1", "event_type": "order_confirmed",
+                "first_public_date": "2020-01-02", "pit_verified": True,
+                "beneficiary_verified": True, "source_url": "https://example.com/order",
+                "evidence_grade": "A",
+            },
+            {
+                "event_id": "profit-1", "event_type": "profit_growth",
+                "first_public_date": "2020-01-03", "pit_verified": True,
+                "beneficiary_verified": True, "source_url": "https://example.com/profit",
+                "evidence_grade": "A",
+            },
+            {
+                "event_id": "cycle-1", "event_type": "industry_demand_recovery",
+                "first_public_date": "2020-01-04", "pit_verified": True,
+                "beneficiary_verified": True, "company_exposure_verified": True,
+                "source_url": "https://example.com/industry", "evidence_grade": "B",
+            },
+        ]
+        technical = {
+            "asof_date": "2020-01-10", "stock_ret20_pct": 8.0,
+            "stock_ret60_pct": 12.0, "adj_close": 12.0, "ma20": 11.0,
+        }
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(technical, {}, fundamental_events=events)
+        self.assertEqual(state["mainwave_type"], "COMPOUND_MAIN_WAVE")
+        self.assertEqual(
+            set(state["mainwave_qualified_types"]),
+            {"EARNINGS_ACCELERATION", "INDUSTRY_CYCLE"},
+        )
+        self.assertTrue(state["mainwave_compound"])
+        self.assertEqual(
+            state["company_growth_observation"]["growth_stage"],
+            "GROWTH_ACCELERATION",
+        )
+        self.assertEqual(state["trade_signal"], "NONE")
+
+    def test_daily_scan_excludes_future_catalysts_from_type_classification(self):
+        future_event = {
+            "event_id": "future-profit", "event_type": "profit_growth",
+            "first_public_date": "2020-01-11", "pit_verified": True,
+            "beneficiary_verified": True, "source_url": "https://example.com/future",
+            "evidence_grade": "A",
+        }
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2020-01-10", "stock_ret20_pct": 8.0,
+                 "stock_ret60_pct": 12.0, "adj_close": 12.0, "ma20": 11.0},
+                {}, fundamental_events=[future_event],
+            )
+        self.assertEqual(
+            state["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE"
+        )
+        self.assertEqual(
+            state["mainwave_type_classification"]["excluded_events"][0]["reason"],
+            "NOT_PUBLIC_ASOF",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
