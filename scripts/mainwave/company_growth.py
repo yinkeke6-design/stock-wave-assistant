@@ -13,7 +13,7 @@ PILLARS = ("technology", "customer", "production", "financial", "industry", "ass
 SUPPORT_ONLY = {"financing", "capex", "acquisition", "policy", "acquisition_completed", "asset_injection_completed", "business_transformation_executed", "control_change_completed", "material_asset_restructuring_completed"}
 NEGATIVE_TYPES = {
     "customer_validation_failed", "order_cancelled", "production_delay",
-    "profit_quality_deteriorated", "operating_cashflow_declined",
+    "profit_quality_deteriorated", "operating_cashflow_declined", "dilution_risk",
     "capacity_underutilized", "customer_loss", "guidance_cut",
     "profit_decline", "impairment", "project_suspended",
 }
@@ -36,6 +36,7 @@ EVENT_PILLAR = {
     "capacity_utilization_improved": "production",
     "revenue_growth": "financial",
     "profit_growth": "financial",
+    "earnings_guidance_raised": "financial",
     "deducted_profit_recovery": "financial",
     "margin_improvement": "financial",
     "operating_cashflow_improved": "financial",
@@ -63,6 +64,7 @@ MATURITY = {
     "capacity_utilization_improved": 4,
     "revenue_growth": 4,
     "profit_growth": 4,
+    "earnings_guidance_raised": 3,
     "deducted_profit_recovery": 4,
     "margin_improvement": 4,
     "operating_cashflow_improved": 4,
@@ -158,9 +160,40 @@ def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
     )
     has_production = bool(by_pillar["production"])
     has_financial = bool(by_pillar["financial"])
+    # Earnings-quality risks are not cleared by revenue growth alone. A later
+    # disclosed profit recovery / guidance upgrade can refresh the financial
+    # leg, but same-day positive and negative disclosures remain unresolved.
+    quality_risk_types = {
+        "profit_quality_deteriorated", "operating_cashflow_declined",
+        "profit_decline", "guidance_cut", "impairment",
+    }
+    quality_risk_dates = [
+        _as_date(row.get("first_public_date"))
+        for row in risks if row.get("event_type") in quality_risk_types
+    ]
+    positive_financial_dates = [
+        _as_date(row.get("first_public_date"))
+        for row in by_pillar["financial"]
+        if row.get("event_type") in {
+            "profit_growth", "deducted_profit_recovery",
+            "earnings_guidance_raised", "margin_improvement",
+        }
+    ]
+    latest_quality_risk = max((d for d in quality_risk_dates if d), default=None)
+    latest_positive_financial = max((d for d in positive_financial_dates if d), default=None)
+    financial_quality_current = (
+        latest_quality_risk is None
+        or (latest_positive_financial is not None and latest_positive_financial > latest_quality_risk)
+    )
     has_technology_or_customer = bool(by_pillar["technology"] or by_pillar["customer"])
 
-    if risks and not (has_customer_commercial or has_production or has_financial):
+    if latest_quality_risk is not None and not financial_quality_current:
+        stage = (
+            "GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK"
+            if has_technology_or_customer or has_production
+            else "STALLED_OR_AT_RISK"
+        )
+    elif risks and not (has_customer_commercial or has_production or has_financial):
         stage = "STALLED_OR_AT_RISK"
     elif has_financial and (has_production or has_customer_commercial):
         stage = "GROWTH_REALIZATION"
@@ -179,7 +212,7 @@ def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
         len(active_pillars) >= 2
         and (has_customer_commercial or has_production)
         and (has_financial or max_maturity >= 4)
-        and not (risks and not has_financial)
+        and financial_quality_current
     )
 
     return {
@@ -195,6 +228,9 @@ def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
         "unclassified_verified_events": unclassified,
         "excluded_events": excluded,
         "maximum_milestone_maturity": max_maturity,
+        "financial_quality_current": financial_quality_current,
+        "latest_financial_quality_risk_date": latest_quality_risk.isoformat() if latest_quality_risk else None,
+        "latest_positive_financial_evidence_date": latest_positive_financial.isoformat() if latest_positive_financial else None,
         "value_repricing_candidate": repricing_readiness,
         "interpretation": (
             "Company-growth state from A/B-grade PIT-verified evidence only. "
