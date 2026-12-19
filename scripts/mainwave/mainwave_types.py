@@ -87,6 +87,14 @@ MAX_ACTIVE_AGE_SESSIONS = {
     "profit_decline": 252,
     "guidance_cut": 126,
     "impairment": 252,
+    # Operational/capital risks are historical facts, not permanent live blockers.
+    "customer_validation_failed": 126,
+    "order_cancelled": 126,
+    "production_delay": 126,
+    "dilution_risk": 252,
+    "capacity_underutilized": 126,
+    "customer_loss": 252,
+    "project_suspended": 252,
 }
 
 
