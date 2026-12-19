@@ -26,6 +26,7 @@ from mainwave.data_standard import (
 )
 from mainwave.institutional_flow import filter_freeholders_pit, filter_holdernum_pit, filter_lhb_pit
 from mainwave.market_engine import (
+    _compute_vcp_contractions,
     _limit_threshold_pct,
     _is_limit_up_locked,
     _is_limit_down_locked,
@@ -715,6 +716,59 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
             for _ in range(10)
         ]
         self.assertEqual(count_explicit_trade_signals(cases), 0)
+
+
+class VCPMeasurementTests(unittest.TestCase):
+    @staticmethod
+    def _bars_for_blocks(blocks):
+        bars = []
+        for center, half_width in blocks:
+            for _ in range(15):
+                bars.append({
+                    "adj_high": center + half_width,
+                    "adj_low": center - half_width,
+                })
+        return bars
+
+    def test_equal_volatility_blocks_do_not_become_vcp_from_shorter_windows(self):
+        # The former 45/30/15 split saw a rising price level and shrinking
+        # aggregate ranges, falsely labeling contraction despite identical
+        # range percentage in each equal 15-session block.
+        bars = self._bars_for_blocks([
+            (100.0, 1.0), (105.0, 1.05), (110.0, 1.1),
+            (115.0, 1.15), (120.0, 1.2), (125.0, 1.25),
+        ])
+        result = _compute_vcp_contractions(bars)
+        self.assertFalse(result["vcp_contracting"])
+        self.assertEqual(result["segment_length_sessions"], 15)
+        self.assertEqual(len(result["contraction_ranges_pct"]), 3)
+        self.assertEqual(
+            result["measurement_method"],
+            "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE",
+        )
+
+    def test_true_progressive_equal_window_contraction_is_detected(self):
+        bars = self._bars_for_blocks([
+            (100.0, 6.0), (110.0, 4.4), (120.0, 2.4),
+        ])
+        result = _compute_vcp_contractions(bars)
+        self.assertTrue(result["vcp_contracting"])
+        self.assertEqual(result["vcp_stages"], 3)
+        self.assertGreater(
+            result["contraction_ranges_pct"][0],
+            result["contraction_ranges_pct"][1],
+        )
+        self.assertGreater(
+            result["contraction_ranges_pct"][1],
+            result["contraction_ranges_pct"][2],
+        )
+
+    def test_incomplete_high_low_data_does_not_create_contraction(self):
+        bars = self._bars_for_blocks([(100.0, 2.0), (105.0, 1.0), (110.0, 0.5)])
+        bars[-1]["adj_high"] = None
+        result = _compute_vcp_contractions(bars)
+        self.assertEqual(result["status"], "NOT_AVAILABLE")
+        self.assertFalse(result["vcp_contracting"])
 
 
 if __name__ == "__main__":
