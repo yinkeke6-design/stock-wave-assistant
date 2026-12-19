@@ -288,7 +288,8 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "state_episode_count": len(episodes),
         "state_episodes": episodes,
         "state_transitions": transitions,
-        "price_acceleration_candidates_60d_ge_30pct": detect_price_acceleration_episodes(rows),\n        "launch_observation_audit": summarize_launch_observations(rows),
+        "price_acceleration_candidates_60d_ge_30pct": detect_price_acceleration_episodes(rows),
+        "launch_observation_audit": summarize_launch_observations(rows),
         "explicit_trade_signals": 0,
         "interpretation": (
             "Causal as-of daily classification only. Thresholds are provisional; "
