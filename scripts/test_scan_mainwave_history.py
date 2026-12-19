@@ -360,6 +360,38 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
 
 
 
+    def test_support_only_acquisition_and_stale_dilution_risk_are_not_growth_evidence(self):
+        events = [
+            {
+                "event_id": "recent-ma-approval", "event_type": "acquisition",
+                "first_public_date": "2017-03-03", "_age_sessions": 15,
+                "pit_verified": True, "beneficiary_verified": True,
+                "source_url": "https://example.com/ma", "evidence_grade": "B",
+            },
+            {
+                "event_id": "old-dilution-risk", "event_type": "dilution_risk",
+                "first_public_date": "2014-06-23", "_age_sessions": 600,
+                "pit_verified": True, "beneficiary_verified": True,
+                "source_url": "https://example.com/risk", "evidence_grade": "B",
+            },
+        ]
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2017-03-24"}, {},
+                fundamental_events=events, driver_events=events,
+            )
+        self.assertEqual(state["company_growth_current_evidence_count"], 0)
+        self.assertEqual(state["mainwave_current_driver_event_count"], 1)
+        self.assertEqual(
+            state["company_growth_current_observation"]["growth_stage"],
+            "INSUFFICIENT_VERIFIED_GROWTH_EVIDENCE",
+        )
+        self.assertEqual(
+            [row["event_id"] for row in state["mainwave_stale_driver_evidence"]],
+            ["old-dilution-risk"],
+        )
+
+
 class DriverEvidenceWindowTests(unittest.TestCase):
     def test_window_is_inclusive_and_uses_trading_session_indices(self):
         session_index = {f"2020-01-{i:02d}": i for i in range(1, 32)}
