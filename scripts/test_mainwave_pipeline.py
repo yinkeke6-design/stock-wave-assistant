@@ -27,6 +27,8 @@ from mainwave.data_standard import (
 from mainwave.institutional_flow import filter_freeholders_pit, filter_holdernum_pit, filter_lhb_pit
 from mainwave.market_engine import (
     _limit_threshold_pct,
+    _is_limit_up_locked,
+    _is_limit_down_locked,
     causal_back_factor,
     compute_technical_features,
     load_market_breadth_on_date,
@@ -41,6 +43,16 @@ from run_mainwave_pipeline import _classify_case_honesty
 
 
 class MainWaveRealAcceptanceTests(unittest.TestCase):
+    def test_missing_trade_status_is_not_assumed_tradable_in_limit_lock_checks(self):
+        row = {"open": 10.0, "high": 11.0, "low": 9.0, "pctChg": 10.0, "isST": "0", "date": "2024-01-02"}
+        self.assertFalse(_is_limit_up_locked(row, "sh.600000"))
+        self.assertFalse(_is_limit_down_locked(row, "sh.600000"))
+
+    def test_explicit_trade_status_still_allows_limit_lock_detection(self):
+        up = {"open": 11.0, "high": 11.0, "low": 11.0, "pctChg": 10.0, "isST": "0", "tradestatus": "1", "date": "2024-01-02"}
+        down = {"open": 9.0, "high": 9.0, "low": 9.0, "pctChg": -10.0, "isST": "0", "tradestatus": "1", "date": "2024-01-02"}
+        self.assertTrue(_is_limit_up_locked(up, "sh.600000"))
+        self.assertTrue(_is_limit_down_locked(down, "sh.600000"))
     # Layer 7 must be computed for an eight-layer chain to be complete.
     # A negative radar result is still a valid computation; a missing result is not.
     def test_00_missing_radar_result_blocks_eight_layer_completeness(self):
