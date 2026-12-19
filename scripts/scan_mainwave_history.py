@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from mainwave.market_engine import compute_technical_features, load_stock_bars
-from mainwave.stage_machine import evaluate_stage
+from mainwave.stage_machine import advance_base_lifecycle, evaluate_stage
 
 
-def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     continuation = result.get("continuation_path") or {}
     held_state = evaluate_stage(technical=technical, position_held=True)
     return {
@@ -22,6 +22,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str
         "stage_path": result.get("stage_path"),
         "long_base_stage_before_continuation": result.get("long_base_stage_before_continuation"),
         "base_valid": result.get("base_valid"),
+        "base_lifecycle": lifecycle,
         "continuation_status": continuation.get("status"),
         "continuation_eligible": bool(continuation.get("eligible")),
         "trade_signal": "NONE",
@@ -175,10 +176,41 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
         raise RuntimeError("No tradable sessions in requested scan range")
 
     states: List[Dict[str, Any]] = []
+    lifecycle_state: Optional[Dict[str, Any]] = None
     for asof in scan_dates:
         technical = compute_technical_features(code, asof, bars_override=bars)
         result = evaluate_stage(technical=technical)
-        states.append(compact_state(technical, result))
+
+        # Persist the qualified base across daily snapshots. The anchor range is
+        # measured only from the trailing 120 tradable sessions available at
+        # this as-of date; no future bar is permitted into the anchor.
+        causal_bars = [
+            row for row in bars
+            if row.get("date", "") <= asof
+            and str(row.get("tradestatus") or "").strip() == "1"
+            and row.get("adj_close") is not None
+        ]
+        anchor_window = causal_bars[-120:]
+        base_highs = [row.get("adj_high") for row in anchor_window]
+        base_lows = [row.get("adj_low") for row in anchor_window]
+        if (
+            result.get("base_valid") is True
+            and len(anchor_window) == 120
+            and all(isinstance(v, (int, float)) and v > 0 for v in base_highs + base_lows)
+        ):
+            technical["base_range_high"] = max(base_highs)
+            technical["base_range_low"] = min(base_lows)
+            technical["base_width_pct"] = (
+                (technical["base_range_high"] / technical["base_range_low"] - 1.0) * 100.0
+            )
+            technical["base_start_date"] = anchor_window[0].get("date")
+
+        lifecycle = advance_base_lifecycle(
+            technical=technical,
+            previous_state=lifecycle_state,
+        )
+        lifecycle_state = lifecycle.get("state")
+        states.append(compact_state(technical, result, lifecycle))
 
     report = {
         "schema_version": "mainwave-daily-rolling-scan-v2",
