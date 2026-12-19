@@ -606,5 +606,27 @@ class MainWaveStageMachineTests(unittest.TestCase):
         self.assertEqual(still_failed["trade_signal"], "NONE")
 
 
+    def test_lifecycle_rejects_duplicate_and_out_of_order_asof_dates(self):
+        anchored = advance_base_lifecycle(technical={
+            "status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-06",
+            "adj_close": 23.46, "base_valid": True,
+            "base_range_high": 25.10, "base_range_low": 21.80,
+        })
+        duplicate = advance_base_lifecycle(
+            previous_state=anchored["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-06",
+                       "adj_close": 23.80},
+        )
+        rewind = advance_base_lifecycle(
+            previous_state=anchored["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-03",
+                       "adj_close": 23.80},
+        )
+        for result in (duplicate, rewind):
+            self.assertEqual(result["status"], "BLOCKED_NON_MONOTONIC_ASOF")
+            self.assertEqual(result["state"], anchored["state"])
+            self.assertEqual(result["trade_signal"], "NONE")
+
+
 if __name__ == "__main__":
     unittest.main()
