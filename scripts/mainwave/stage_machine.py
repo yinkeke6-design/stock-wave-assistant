@@ -169,14 +169,39 @@ def advance_base_lifecycle(
             "reason": "Qualified base evidence anchored; subsequent bars will carry this anchor forward.",
         }
 
-    # Terminal states stay terminal until a new, independently qualified base
-    # is explicitly supplied by the caller as a fresh lifecycle.
+    # A terminal lifecycle may restart only when a later, independently
+    # qualified 120-session base is structurally distinct from the old range.
+    # This prevents a terminal state from blocking every future cycle while
+    # also preventing the same rolling window from being re-anchored daily.
     if prev_status in ("INVALIDATED", "EXPIRED"):
-        return {
-            "status": prev_status, "state": prev, "asof_date": asof,
-            "trade_signal": "NONE",
-            "reason": "Previous base lifecycle is terminal; a new base must be independently qualified.",
-        }
+        new_high = high
+        new_low = low
+        old_high = _number(prev.get("base_high"))
+        old_low = _number(prev.get("base_low"))
+        old_anchor = str(prev.get("base_anchor_date") or "")
+        new_start = str(technical.get("base_start_date") or "")
+        distinct_lower_base = (
+            new_high is not None and old_high is not None
+            and new_high < old_high * 0.95
+        )
+        distinct_higher_base = (
+            new_low is not None and old_low is not None
+            and new_low > old_low * 1.05
+        )
+        if (
+            technical.get("base_valid") is True
+            and new_high is not None and new_low is not None and new_high >= new_low
+            and new_start > old_anchor
+            and (distinct_lower_base or distinct_higher_base)
+        ):
+            prev = {}
+            prev_status = None
+        else:
+            return {
+                "status": prev_status, "state": prev, "asof_date": asof,
+                "trade_signal": "NONE",
+                "reason": "Previous base lifecycle remains terminal; a new lifecycle requires a later, materially distinct qualified base.",
+            }
 
     base_high = _number(prev.get("base_high"))
     base_low = _number(prev.get("base_low"))
