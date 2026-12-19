@@ -12,6 +12,7 @@ from mainwave.market_engine import compute_technical_features, load_stock_bars
 from mainwave.retrospective_episodes import detect_price_verified_wave_candidates
 from mainwave.early_repricing import evaluate_early_repricing
 from mainwave.company_growth import evaluate_company_growth
+from mainwave.earnings_precursor import evaluate_earnings_precursor_observation
 from mainwave.mainwave_types import classify_mainwave_types, earnings_acceleration_is_current, split_current_driver_events
 from mainwave.stage_machine import advance_base_lifecycle, evaluate_stage, evaluate_dynamic_base_candidates
 
@@ -94,6 +95,9 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
             "industry_price_recovery", "industry_inventory_decline",
         }),
     }
+    earnings_precursor_observation = evaluate_earnings_precursor_observation(
+        asof_date=asof_date, events=current_driver_events
+    )
     mainwave_type_classification = classify_mainwave_types(
         asof_date=asof_date,
         events=current_driver_events,
@@ -194,6 +198,8 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "company_growth_current_evidence_count": sum((current_company_growth.get("pillar_event_counts") or {}).values()),
         "company_growth_current_evidence_definition": "Current commercial/operating growth milestones across technology, customer, production, financial, industry and asset pillars; excludes support-only capital/policy/M&A and risk events.",
         "mainwave_type_classification": mainwave_type_classification,
+        # Financial precursor is a shadow observation only; it never promotes a driver candidate or trade signal.
+        "earnings_precursor_observation": earnings_precursor_observation,
         "mainwave_stale_driver_evidence": stale_driver_evidence,
         "mainwave_current_driver_event_count": len(current_driver_events or []),
         "mainwave_type": mainwave_type_classification.get("mainwave_type"),
