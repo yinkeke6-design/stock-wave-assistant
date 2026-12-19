@@ -68,5 +68,69 @@ class MainWaveRollingScanTests(unittest.TestCase):
         self.assertEqual(state["trade_signal"], "NONE")
 
 
+    def test_compact_state_persists_parallel_dynamic_base_paths(self):
+        technical = {
+            "asof_date": "2020-01-06",
+            "status": "COMPUTED_REAL_OHLCV",
+            "tradable_bars_le_asof": 300,
+            "adj_close": 9.0, "ma20": 8.0, "ma60": 10.0, "ma120": 11.0,
+            "stock_ret20_pct": -2.0, "stock_ret60_pct": -5.0,
+            "base_120d_width_pct": 30.0, "base_250d_width_pct": 50.0,
+            "base_6_to_24m_width_pct": 70.0, "ma_bullish_aligned": False,
+            "technical_path_evidence": {
+                "status": "AVAILABLE",
+                "consolidation_duration_sensitivity": {
+                    "10pct": {"sessions": 75, "range_width_pct": 9.5},
+                    "15pct": {"sessions": 80, "range_width_pct": 12.0},
+                },
+                "prior_consolidation_duration_sensitivity": {},
+                "downside_exhaustion": {
+                    "recent_20d_low_vs_prior_60d_low_pct": 2.0
+                },
+                "volatility": {"recent_to_prior_volatility_ratio": 0.8},
+            },
+            "false_breakdown_reclaim": None,
+        }
+        state = compact_state(technical, {"stage": None, "continuation_path": {}})
+        dynamic = state["dynamic_base_candidates"]
+        self.assertEqual(dynamic["status"], "AVAILABLE")
+        self.assertIn("BOX_BASE", dynamic["candidate_paths"])
+        self.assertIn("RISING_LOWS", dynamic["candidate_paths"])
+        self.assertIn("VOLATILITY_CONTRACTION", dynamic["candidate_paths"])
+        self.assertEqual(dynamic["paths"]["FALSE_BREAK_RECLAIM"]["status"], "UNAVAILABLE")
+        self.assertEqual(dynamic["paths"]["FUNDAMENTAL_REVALUATION"]["status"], "UNAVAILABLE")
+        self.assertTrue(dynamic["legacy_base_gate_unchanged"])
+        self.assertEqual(dynamic["trade_signal"], "NONE")
+        self.assertEqual(state["trade_signal"], "NONE")
+
+    def test_compact_state_applies_fundamental_pit_cutoff(self):
+        technical = {
+            "asof_date": "2014-01-06", "status": "COMPUTED_REAL_OHLCV",
+            "tradable_bars_le_asof": 300, "adj_close": 10.0,
+            "ma20": 10.0, "ma60": 10.0, "ma120": 10.0,
+            "stock_ret20_pct": 0.0, "stock_ret60_pct": 0.0,
+            "base_120d_width_pct": 30.0, "base_250d_width_pct": 50.0,
+            "base_6_to_24m_width_pct": 70.0, "ma_bullish_aligned": False,
+            "technical_path_evidence": {"status": "NOT_AVAILABLE"},
+        }
+        events = [
+            {"first_public_date": "2013-12-07", "pit_verified": True,
+             "beneficiary_verified": True, "event_type": "CAPACITY_EXPANSION",
+             "source_id": "verified-pre-asof"},
+            {"first_public_date": "2014-04-17", "pit_verified": True,
+             "beneficiary_verified": True, "event_type": "ANNUAL_REPORT",
+             "source_id": "future-report"},
+            {"first_public_date": "2013-12-07", "pit_verified": False,
+             "beneficiary_verified": True, "event_type": "UNVERIFIED",
+             "source_id": "unverified"},
+        ]
+        state = compact_state(technical, {"stage": None, "continuation_path": {}},
+                              fundamental_events=events)
+        path = state["dynamic_base_candidates"]["paths"]["FUNDAMENTAL_REVALUATION"]
+        self.assertEqual(path["status"], "CANDIDATE")
+        self.assertEqual([x["source_id"] for x in path["evidence"]["qualifying_events"]],
+                         ["verified-pre-asof"])
+
+
 if __name__ == "__main__":
     unittest.main()
