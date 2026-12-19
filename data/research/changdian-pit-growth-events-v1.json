@@ -34,7 +34,7 @@
     },
     {
       "event_id": "CD-20131030-ADJUSTED-PROFIT-RECOVERY",
-      "event_type": "profit_quality_deteriorated",
+      "event_type": "deducted_profit_recovery",
       "first_public_date": "2013-10-30",
       "occurred_date": "2013-09-30",
       "pit_verified": true,
@@ -43,12 +43,11 @@
       "source_url": "https://static.cninfo.com.cn/finalpage/2013-10-30/63213209.PDF",
       "business_line": "semiconductor_packaging_and_testing",
       "commercial_stage": "financial_disclosure",
-      "direction": "negative",
       "metric_name": "deducted_parent_profit_9m_yuan",
       "metric_value": 21723473.83,
       "comparison_value": -82687063.76,
       "evidence_quote": "2013年1-9月归母扣非净利润21,723,473.83元，上年同期为-82,687,063.76元。",
-      "limitations": "扣非由亏转盈是改善，但不能与归母净利润同比增长混为一谈；事件类型需单独解释。"
+      "limitations": "扣非归母净利润由上年同期亏损转为盈利，属于改善；但归母净利润整体同比仅增长1.73%，仍不能单独视为强业绩拐点。"
     }
   ],
   "2014-04-17": [
