@@ -353,6 +353,21 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     continuation_days = sum(1 for row in rows if row.get("continuation_eligible"))
     exit_days = sum(1 for row in rows if row.get("structural_exit_observation"))
+    type_names = (
+        "TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION",
+        "INDUSTRY_CYCLE", "ASSET_REPRICING",
+    )
+    type_days = {
+        name: sum(1 for row in rows
+                 if name in (row.get("mainwave_qualified_types") or []))
+        for name in type_names
+    }
+    first_type_dates = {
+        name: next((row["date"] for row in rows
+                    if name in (row.get("mainwave_qualified_types") or [])), None)
+        for name in type_names
+    }
+    compound_days = sum(1 for row in rows if row.get("mainwave_compound") is True)
     return {
         "sessions_scanned": len(rows),
         "stage_days": dict(sorted(stage_days.items())),
@@ -363,6 +378,13 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             (r["date"] for r in rows if r.get("continuation_eligible")), None
         ),
         "structural_exit_observation_days": exit_days,
+        "mainwave_type_observation_days": type_days,
+        "mainwave_type_first_observed_dates": first_type_dates,
+        "compound_mainwave_observation_days": compound_days,
+        "mainwave_type_summary_interpretation": (
+            "Counts are PIT daily observation sessions, not independent launches, "
+            "confirmed profitable waves, or trade signals."
+        ),
         "state_episode_count": len(episodes),
         "state_episodes": episodes,
         "state_transitions": transitions,
