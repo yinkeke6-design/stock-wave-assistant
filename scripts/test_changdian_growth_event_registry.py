@@ -62,7 +62,7 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
         events = [e for day, rows in self.events_by_date.items() if day <= "2025-04-10" for e in rows]
         growth = evaluate_company_growth(asof_date="2025-04-10", events=events)
         self.assertTrue(any(e["event_id"] == "CD-20250409-RESULTS-FLASH-PRELIMINARY"
-                            for e in growth["unclassified_events"]))
+                            for e in growth["unclassified_verified_events"]))
         self.assertFalse(any(e["event_id"] == "CD-20250409-RESULTS-FLASH-PRELIMINARY"
                              for e in growth["pillar_evidence"]["financial"]))
 
