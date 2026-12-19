@@ -40,7 +40,7 @@ def _limit_threshold_pct(code: str, is_st: str, trade_date: str = "") -> float:
 
 
 def _is_limit_up_locked(row: Dict[str, Any], code: str) -> bool:
-    if str(row.get("tradestatus", "1")).strip() != "1":
+    if str(row.get("tradestatus") or "").strip() != "1":
         return False
     o, h, l, pct = row.get("open"), row.get("high"), row.get("low"), row.get("pctChg")
     if o is None or h is None or l is None or pct is None:
@@ -50,7 +50,7 @@ def _is_limit_up_locked(row: Dict[str, Any], code: str) -> bool:
 
 
 def _is_limit_down_locked(row: Dict[str, Any], code: str) -> bool:
-    if str(row.get("tradestatus", "1")).strip() != "1":
+    if str(row.get("tradestatus") or "").strip() != "1":
         return False
     o, h, l, pct = row.get("open"), row.get("high"), row.get("low"), row.get("pctChg")
     if o is None or h is None or l is None or pct is None:
