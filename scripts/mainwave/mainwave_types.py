@@ -41,6 +41,12 @@ EARNINGS_RISK_TYPES = {
 # These are conservative revalidation intervals for an event to support a
 # CURRENT driver candidate. Historical evidence is retained separately.
 MAX_ACTIVE_AGE_SESSIONS = {
+    # Supporting events also expire as live catalysts unless refreshed by a
+    # later project/transaction milestone; they remain in the historical ledger.
+    "financing": 126,
+    "capex": 252,
+    "acquisition": 252,
+    "policy": 126,
     "technology_breakthrough": 504,
     "prototype_completed": 252,
     "customer_sample_started": 126,
