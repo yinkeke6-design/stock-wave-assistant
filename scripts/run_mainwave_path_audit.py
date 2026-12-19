@@ -65,6 +65,10 @@ def summarize_scan(report: Dict[str, Any]) -> Dict[str, Any]:
             first_qualified_long_base.get("date") if first_qualified_long_base else None
         ),
         "continuation_observation_days": summary["continuation_observation_days"],
+        "mainwave_type_input_status": summary.get("mainwave_type_input_status"),
+        "mainwave_type_observation_days": summary.get("mainwave_type_observation_days", {}),
+        "mainwave_type_first_observed_dates": summary.get("mainwave_type_first_observed_dates", {}),
+        "compound_mainwave_observation_days": summary.get("compound_mainwave_observation_days", 0),
         "explicit_trade_signals": summary["explicit_trade_signals"],
         "price_acceleration_candidates_60d_ge_30pct": summary.get(
             "price_acceleration_candidates_60d_ge_30pct", []
