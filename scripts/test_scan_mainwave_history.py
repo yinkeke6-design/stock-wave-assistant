@@ -106,6 +106,36 @@ class MainWaveCompactStateTests(unittest.TestCase):
         self.assertTrue(state["path_integration"]["observation_only"])
         self.assertEqual(state["path_integration"]["trade_signal"], "NONE")
 
+    def test_preserves_exact_trigger_gates_and_reason_for_next_session_audit(self):
+        signals = {
+            "vcp_contracting": True,
+            "false_breakdown_reclaim": False,
+            "day_volume_ratio_vs_20d": 1.35,
+            "ma_bullish_aligned": True,
+        }
+        result = {
+            "stage": "TRIGGER",
+            "technical_stage_before_evidence_gate": "TRIGGER",
+            "status": "CLASSIFIED",
+            "base_valid": True,
+            "signals": signals,
+            "reason": "Qualified long base plus contraction/reclaim, volume expansion and improving moving-average structure.",
+            "evidence_gated": False,
+            "radar_confirmation_gates": None,
+            "radar_confirmation_valid": None,
+        }
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2014-01-23"},
+                result,
+                {"status": "BASE_WATCH", "trade_signal": "NONE"},
+            )
+        self.assertEqual(state["technical_stage_signals"], signals)
+        self.assertEqual(state["technical_stage_reason"], result["reason"])
+        self.assertEqual(state["technical_stage_before_evidence_gate"], "TRIGGER")
+        self.assertFalse(state["technical_stage_evidence_gated"])
+        self.assertIsNone(state["radar_confirmation_gates"])
+
 
 if __name__ == "__main__":
     unittest.main()
