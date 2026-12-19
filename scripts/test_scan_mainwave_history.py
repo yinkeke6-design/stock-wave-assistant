@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from scripts.scan_mainwave_history import compact_state, detect_price_acceleration_episodes
+from scripts.scan_mainwave_history import compact_state, detect_price_acceleration_episodes, select_driver_events
 
 
 class MainWaveAccelerationEpisodeTests(unittest.TestCase):
@@ -276,6 +276,54 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         self.assertFalse(
             state["mainwave_type_classification"]["qualification_gates"]["TECHNICAL_BREAKTHROUGH"]
         )
+
+
+
+class DriverEvidenceWindowTests(unittest.TestCase):
+    def test_window_is_inclusive_and_uses_trading_session_indices(self):
+        session_index = {f"2020-01-{i:02d}": i for i in range(1, 32)}
+        # Explicit synthetic trading-session index avoids treating calendar days as sessions.
+        session_index = {f"S{i}": i for i in range(600)}
+        events = [
+            {"event_id": "inside-oldest", "first_public_date": "S49"},
+            {"event_id": "outside", "first_public_date": "S48"},
+            {"event_id": "asof", "first_public_date": "S300"},
+            {"event_id": "future", "first_public_date": "S301"},
+            {"event_id": "not-session", "first_public_date": "2020-01-01"},
+        ]
+        selected = select_driver_events(events, session_index, 300, 252)
+        self.assertEqual(
+            [event["event_id"] for event in selected],
+            ["inside-oldest", "asof"],
+        )
+
+    def test_compares_126_252_and_504_session_windows(self):
+        session_index = {f"S{i}": i for i in range(600)}
+        events = [
+            {"event_id": "e95", "first_public_date": "S95"},
+            {"event_id": "e200", "first_public_date": "S200"},
+            {"event_id": "e250", "first_public_date": "S250"},
+            {"event_id": "e300", "first_public_date": "S300"},
+        ]
+        self.assertEqual(
+            [e["event_id"] for e in select_driver_events(events, session_index, 300, 126)],
+            ["e200", "e250", "e300"],
+        )
+        self.assertEqual(
+            [e["event_id"] for e in select_driver_events(events, session_index, 300, 252)],
+            ["e95", "e200", "e250", "e300"],
+        )
+        self.assertEqual(
+            [e["event_id"] for e in select_driver_events(events, session_index, 300, 504)],
+            ["e95", "e200", "e250", "e300"],
+        )
+
+    def test_rejects_zero_or_negative_lookback(self):
+        with self.assertRaises(ValueError):
+            select_driver_events([], {"S0": 0}, 0, 0)
+
+    def test_preserves_missing_event_registry_as_none(self):
+        self.assertIsNone(select_driver_events(None, {"S0": 0}, 0, 252))
 
 
 if __name__ == "__main__":
