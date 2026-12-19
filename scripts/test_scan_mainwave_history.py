@@ -223,7 +223,7 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         self.assertTrue(state["mainwave_compound"])
         self.assertEqual(
             state["company_growth_observation"]["growth_stage"],
-            "GROWTH_ACCELERATION",
+            "GROWTH_REALIZATION",
         )
         self.assertEqual(state["trade_signal"], "NONE")
 
