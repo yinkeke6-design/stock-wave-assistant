@@ -17,6 +17,8 @@ on:
       - "scripts/test_unified_mainwave.py"
       - "scripts/audit_unified_mainwave_outcomes.py"
       - "scripts/test_audit_unified_mainwave_outcomes.py"
+      - "scripts/research_mainwave_guard_sensitivity.py"
+      - "scripts/test_research_mainwave_guard_sensitivity.py"
       - "scripts/test_retrospective_candidate_timeline.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/test_mainwave_stage_machine.py"
@@ -40,7 +42,7 @@ concurrency:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,8 +70,8 @@ jobs:
           test -s /tmp/baostock-data/securities.csv
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
-          python -m py_compile scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
-          python -m unittest scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
+          python -m py_compile scripts/research_mainwave_guard_sensitivity.py scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
+          python -m unittest scripts.test_research_mainwave_guard_sensitivity scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
 
       - name: Replay Changdian snapshots across 126/252/504-session evidence windows
         env:
@@ -139,6 +141,23 @@ jobs:
               --input "output/CHANGDIAN-FOUR-TYPE-REPLAY-${window}.json" \
               --output "output/CHANGDIAN-UNIFIED-OUTCOME-AUDIT-${window}.json"
           done
+
+      - name: Sweep PIT technical guards and post-exhaustion cooldowns
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          python scripts/research_mainwave_guard_sensitivity.py \\
+            --input-dir output \\
+            --output output/CHANGDIAN-GUARD-SENSITIVITY.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-GUARD-SENSITIVITY.json",encoding="utf-8"))
+          assert p["research_only"] is True
+          assert p["candidate_generation_modified"] is False
+          assert p["scenario_count"] == 45
+          print(json.dumps({"scenario_count":p["scenario_count"],"windows":p["windows"]},ensure_ascii=False))
+          PY
 
       - name: Upload Changdian multi-window replays
         if: always()
