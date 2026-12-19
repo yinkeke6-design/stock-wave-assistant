@@ -426,7 +426,7 @@ def evaluate_stage(
         "中期整理": medium_consolidation,
         "低点抬高": low_lift is not None and low_lift > 0,
         "波动收敛": vol_ratio is not None and vol_ratio < 1.0,
-        "假跌破后收复": false_reclaim if "false_reclaim" in locals() else bool(technical.get("false_breakdown_reclaim")),
+        "假跌破后收复": bool(technical.get("false_breakdown_reclaim")),
     }
     flexible_base_valid = bool(
         bars >= 60 and any(flexible_structure_evidence.values())
