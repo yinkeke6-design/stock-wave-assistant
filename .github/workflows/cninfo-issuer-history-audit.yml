@@ -1,0 +1,66 @@
+name: CNINFO issuer historical metadata audit
+
+on:
+  push:
+    branches: [research/window-integrity-audit-v2]
+    paths:
+      - "scripts/audit_cninfo_issuer_history.py"
+      - "scripts/test_audit_cninfo_issuer_history.py"
+      - ".github/workflows/cninfo-issuer-history-audit.yml"
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "Six-digit A-share code"
+        required: true
+        default: "600584"
+      start:
+        description: "Inclusive publication-date start"
+        required: true
+        default: "2012-01-01"
+      end:
+        description: "Inclusive publication-date end"
+        required: true
+        default: "2014-01-06"
+      max_pages:
+        description: "Safety cap; cap hit is reported as TRUNCATED"
+        required: true
+        default: "100"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and run offline pagination tests
+        run: |
+          python -m py_compile scripts/audit_cninfo_issuer_history.py scripts/test_audit_cninfo_issuer_history.py
+          PYTHONPATH=scripts python scripts/test_audit_cninfo_issuer_history.py -v
+      - name: Export issuer announcement metadata
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            CODE="${{ inputs.code }}" START="${{ inputs.start }}" END="${{ inputs.end }}" MAX_PAGES="${{ inputs.max_pages }}"
+          else
+            CODE="600584" START="2012-01-01" END="2014-01-06" MAX_PAGES="100"
+          fi
+          python scripts/audit_cninfo_issuer_history.py \
+            --code "$CODE" --start "$START" --end "$END" \
+            --max-pages "$MAX_PAGES" --output output/CNINFO-ISSUER-METADATA.json
+      - name: Upload metadata audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CNINFO-ISSUER-METADATA-${{ github.run_id }}
+          path: |
+            output/CNINFO-ISSUER-METADATA.json
+            output/CNINFO-ISSUER-METADATA.csv
+          if-no-files-found: warn
+          retention-days: 90

@@ -1,0 +1,172 @@
+name: Main-Wave Historical Path Audit
+
+on:
+  push:
+    branches:
+      - research/window-integrity-audit-v2
+    paths:
+      - "scripts/run_mainwave_path_audit.py"
+      - "scripts/run_mainwave_cross_sectional_pilot.py"
+      - "scripts/test_mainwave_cross_sectional_pilot.py"
+      - "scripts/test_mainwave_path_audit.py"
+      - "scripts/scan_mainwave_history.py"
+      - "scripts/mainwave/pre_acceleration_audit.py"
+      - "scripts/mainwave/stock_balanced_audit.py"
+      - "scripts/test_stock_balanced_audit.py"
+      - "scripts/test_pre_acceleration_audit.py"
+      - "scripts/test_scan_mainwave_history.py"
+      - "scripts/mainwave/stage_machine.py"
+      - "scripts/mainwave/technical_paths.py"
+      - "scripts/mainwave/market_engine.py"
+      - "scripts/mainwave/retrospective_episodes.py"
+      - "scripts/test_retrospective_episodes.py"
+      - "scripts/mainwave/kline_wave_causal_windows.py"
+      - "scripts/mainwave/batch_wave_catalyst_audit.py"
+      - "scripts/mainwave/export_changdian_ohlcv.py"
+      - "scripts/mainwave/early_repricing.py"
+      - "scripts/test_early_repricing.py"
+      - "scripts/test_flexible_base_observation.py"
+      - "scripts/mainwave/company_growth.py"
+      - "scripts/mainwave/mainwave_types.py"
+      - "scripts/mainwave/mainwave_types.py"
+      - "scripts/test_company_growth.py"
+      - "scripts/mainwave/mainwave_types.py"
+      - "scripts/test_mainwave_types.py"
+      - "scripts/test_changdian_growth_event_registry.py"
+      - "data/research/changdian-pit-growth-events-v1.json"
+      - ".github/workflows/mainwave-historical-path-audit.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: changdian-wave-causal-audit
+  cancel-in-progress: false
+
+jobs:
+  reuse-preserved-dataset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Reuse the existing full BaoStock dataset (no recollection)
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: 48123450347
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+
+      - name: Verify preserved inputs
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          test -s /tmp/baostock-data/securities.csv
+          gzip -t /tmp/baostock-data/daily_all.csv.gz
+          gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
+
+      - name: Test historical episode segmentation
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py scripts/run_mainwave_cross_sectional_pilot.py scripts/mainwave/stock_balanced_audit.py scripts/mainwave/retrospective_episodes.py scripts/mainwave/kline_wave_causal_windows.py scripts/mainwave/early_repricing.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py
+          PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit scripts.test_mainwave_cross_sectional_pilot scripts.test_stock_balanced_audit scripts.test_retrospective_episodes scripts.test_early_repricing scripts.test_flexible_base_observation scripts.test_company_growth scripts.test_mainwave_types scripts.test_changdian_growth_event_registry -v
+
+      - name: Run Changdian and recent-IPO rolling path audit
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          MAINWAVE_CACHE_DIR: /tmp/mainwave-path-audit-cache
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/run_mainwave_path_audit.py scripts/scan_mainwave_history.py scripts/mainwave/retrospective_episodes.py scripts/mainwave/early_repricing.py
+          python scripts/run_mainwave_path_audit.py \
+            --output-dir output/mainwave-path-audit \
+            --recent-universe 30 \
+            --recent-scan-limit 8 \
+            --fundamental-events-json data/research/changdian-pit-growth-events-v1.json
+          python - <<'PY'
+          import json
+          p="output/mainwave-path-audit/sh-600584-rolling-scan.json"
+          report=json.load(open(p,encoding="utf-8"))
+          rows={x["date"]:x for x in report["daily_states"]}
+          expected={
+            "2013-11-08":"BASE_WATCH",
+            "2014-01-06":"BASE_WATCH",
+            "2014-01-27":"BREAKOUT_CONFIRMED",
+            "2014-01-28":"PULLBACK_RETEST",
+            "2014-01-29":"PULLBACK_RETEST",
+            "2014-01-30":"PULLBACK_RETEST",
+            "2014-02-07":"BREAKOUT_RECLAIMED",
+          }
+          for day,status in expected.items():
+            row=rows[day]
+            life=row["base_lifecycle"]
+            assert life["status"]==status, (day,life["status"],status)
+            assert life.get("base_anchor_date")=="2013-11-08", (day,life.get("base_anchor_date"))
+            assert row.get("trade_signal")=="NONE", (day,row.get("trade_signal"))
+          assert rows["2014-01-27"]["base_lifecycle"]["breakout_date"]=="2014-01-27"
+          assert rows["2014-02-07"]["base_lifecycle"]["breakout_date"]=="2014-01-27"
+          assert report.get("changdian_growth_event_input_status")=="PIT_EVENT_REGISTRY_SUPPLIED"
+          assert rows["2014-04-18"]["company_growth_observation"]["growth_stage"]=="GROWTH_REALIZATION"
+          assert set(rows["2014-04-18"]["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH","EARNINGS_ACCELERATION"}
+          assert rows["2014-04-18"]["trade_signal"]=="NONE"
+          print(json.dumps({
+            "anchor_date":"2013-11-08",
+            "jan06":rows["2014-01-06"]["base_lifecycle"]["status"],
+            "breakout_date":rows["2014-01-27"]["base_lifecycle"]["breakout_date"],
+            "retest_path":{d:rows[d]["base_lifecycle"]["status"] for d in ("2014-01-28","2014-01-29","2014-01-30")},
+            "reclaim_date":"2014-02-07",
+            "trade_signals":"NONE",
+          },ensure_ascii=False,indent=2))
+          PY
+          python scripts/mainwave/pre_acceleration_audit.py \
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \
+            --output output/mainwave-path-audit/CHANGDIAN-PRE-ACCELERATION-AUDIT.json
+
+      - name: Run stratified cross-sectional pre-acceleration pilot
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          MAINWAVE_CACHE_DIR: /tmp/mainwave-path-audit-cache
+        run: |
+          set -euo pipefail
+          python scripts/run_mainwave_cross_sectional_pilot.py \
+            --limit 120 \
+            --output output/mainwave-path-audit/CROSS-SECTIONAL-PRE-ACCELERATION-PILOT.json
+          python scripts/mainwave/stock_balanced_audit.py \
+            --input output/mainwave-path-audit/CROSS-SECTIONAL-PRE-ACCELERATION-PILOT.json \
+            --output output/mainwave-path-audit/STOCK-BALANCED-PRE-ACCELERATION-AUDIT.json
+
+      - name: Segment Changdian K-line waves and export causal windows
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/mainwave/export_changdian_ohlcv.py
+          python scripts/mainwave/export_changdian_ohlcv.py --output output/mainwave-path-audit/CHANGDIAN-OHLCV.json
+          python -m py_compile scripts/mainwave/kline_wave_causal_windows.py
+          python scripts/mainwave/kline_wave_causal_windows.py \
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \
+            --output output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json \
+            --ohlcv output/mainwave-path-audit/CHANGDIAN-OHLCV.json
+          python -m py_compile scripts/mainwave/batch_wave_catalyst_audit.py
+          python scripts/mainwave/batch_wave_catalyst_audit.py \
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \
+            --waves output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json \
+            --output output/mainwave-path-audit/CHANGDIAN-WAVE-CNINFO-HEADLINES.json \
+            --max-pages 120 --delay 0.2
+
+      - name: Upload causal rolling audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAINWAVE-HISTORICAL-PATH-AUDIT-${{ github.run_id }}
+          path: output/mainwave-path-audit/
+          retention-days: 90
+          if-no-files-found: error

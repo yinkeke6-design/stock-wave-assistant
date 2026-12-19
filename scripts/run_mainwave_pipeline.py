@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""End-to-end real-data Main-Wave Linkage Pipeline (Stage 1 / Stage 2 / Custom Case)."""
+"""End-to-end real-data Main-Wave Linkage Pipeline (Stage 1 / Stage 2 / Custom Case).
+
+Historical policy case dates are the public-information as-of dates, not later signing dates.
+"""
 
 from __future__ import annotations
 
@@ -41,9 +44,9 @@ STAGE1_CASES: List[Dict[str, str]] = [
     {
         "case_id": "STAGE1-CASE-01",
         "code": "sh.600584",
-        "event_date": "2014-09-24",
-        "event_id": "EVENT-20140924-IC-FUND",
-        "notes": "国家集成电路产业投资基金设立及推进纲要落地",
+        "event_date": "2014-06-26",
+        "event_id": "EVENT-20140626-IC-GUIDELINE",
+        "notes": "2014-06-26已公开的国家集成电路产业发展推进纲要；以公开日为研究截点",
     },
     {
         "case_id": "STAGE1-CASE-02",
@@ -56,7 +59,7 @@ STAGE1_CASES: List[Dict[str, str]] = [
 
 STAGE2_CASES: List[Dict[str, str]] = [
     {"case_id": "CASE-01", "code": "sz.002594", "event_date": "2012-07-09", "event_id": "EVENT-20120709-NEV-PLAN", "notes": "新能源汽车规划-比亚迪"},
-    {"case_id": "CASE-02", "code": "sh.600584", "event_date": "2014-09-24", "event_id": "EVENT-20140924-IC-FUND", "notes": "国家集成电路大基金-长电科技"},
+    {"case_id": "CASE-02", "code": "sh.600584", "event_date": "2014-06-26", "event_id": "EVENT-20140626-IC-GUIDELINE", "notes": "2014-06-26集成电路推进纲要-长电科技；按政策公开日截取PIT信息"},
     {"case_id": "CASE-03", "code": "sz.300024", "event_date": "2015-05-19", "event_id": "EVENT-20150519-MIC2025", "notes": "中国制造2025-机器人"},
     {"case_id": "CASE-04", "code": "sh.600276", "event_date": "2015-08-19", "event_id": "EVENT-20150819-PHARMA-REFORM", "notes": "药品审评审批改革-恒瑞医药"},
     {"case_id": "CASE-05", "code": "sz.000401", "event_date": "2017-04-01", "event_id": "EVENT-20170401-XIONGAN", "notes": "雄安新区设立-冀东水泥"},

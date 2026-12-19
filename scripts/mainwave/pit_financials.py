@@ -261,6 +261,12 @@ def _filing_balance_pair(contexts: List[Dict[str, Any]], labels: tuple[str, ...]
 
 def _filing_money_values(contexts: List[Dict[str, Any]], labels: tuple[str, ...]) -> List[float]:
     item = _filing_context_item(contexts, labels)
+    # Cross-verification is a trust boundary: never use flattened PDF tokens
+    # unless both the table unit scope and numeric column mapping are verified.
+    if not item or item.get("unit_hint_verified") is not True:
+        return []
+    if item.get("numeric_column_mapping_verified") is not True:
+        return []
     scale = _filing_unit_scale(item)
     numbers = _filing_context_numbers(item)
     if scale is None:
@@ -269,7 +275,10 @@ def _filing_money_values(contexts: List[Dict[str, Any]], labels: tuple[str, ...]
 
 
 def _filing_raw_values(contexts: List[Dict[str, Any]], labels: tuple[str, ...]) -> List[float]:
-    return _filing_context_numbers(_filing_context_item(contexts, labels))
+    item = _filing_context_item(contexts, labels)
+    if not item or item.get("numeric_column_mapping_verified") is not True:
+        return []
+    return _filing_context_numbers(item)
 
 
 def _filing_period_matches(period: str, report_date: str) -> bool:

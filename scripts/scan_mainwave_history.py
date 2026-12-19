@@ -9,12 +9,126 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from mainwave.market_engine import compute_technical_features, load_stock_bars
-from mainwave.stage_machine import evaluate_stage
+from mainwave.retrospective_episodes import detect_price_verified_wave_candidates
+from mainwave.early_repricing import evaluate_early_repricing
+from mainwave.company_growth import evaluate_company_growth
+from mainwave.mainwave_types import classify_mainwave_types
+from mainwave.stage_machine import advance_base_lifecycle, evaluate_stage, evaluate_dynamic_base_candidates
 
 
-def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: Optional[Dict[str, Any]] = None, fundamental_events: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     continuation = result.get("continuation_path") or {}
+    dynamic_base_candidates = evaluate_dynamic_base_candidates(
+        technical=technical, fundamental_events=fundamental_events
+    )
+    early_repricing = evaluate_early_repricing(
+        asof_date=str(technical.get("asof_date") or ""),
+        technical_path_evidence=technical.get("technical_path_evidence"),
+        dynamic_base_candidates=dynamic_base_candidates,
+        fundamental_events=fundamental_events,
+    )
+    asof_date = str(technical.get("asof_date") or "")
+    company_growth = evaluate_company_growth(
+        asof_date=asof_date, events=fundamental_events
+    )
+    event_types = {
+        str(event.get("event_type") or "")
+        for event in (fundamental_events or []) if isinstance(event, dict)
+        and bool(str(event.get("first_public_date") or "")[:10])
+        and str(event.get("first_public_date") or "")[:10] <= asof_date
+        and event.get("pit_verified") is True
+        and event.get("beneficiary_verified") is True
+        and event.get("evidence_grade") in ("A", "B")
+        and bool(event.get("source_url"))
+    }
+    # Four causal paths run on every daily snapshot. No shared base-shape gate:
+    # each path needs its own PIT event evidence and corroboration.
+    ret20 = technical.get("stock_ret20_pct")
+    ret60 = technical.get("stock_ret60_pct")
+    ma20 = technical.get("ma20")
+    close = technical.get("adj_close")
+    technical_confirmation = {
+        "price_trend_confirmed": bool(
+            isinstance(ret20, (int, float)) and ret20 > 0
+            and isinstance(ret60, (int, float)) and ret60 > 0
+            and isinstance(ma20, (int, float)) and isinstance(close, (int, float))
+            and close > ma20
+        )
+    }
+    company_operating_confirmation = {
+        "customer_or_production_validation": bool(event_types & {
+            "customer_qualification_passed", "product_reliability_qualified", "design_win", "order_confirmed", "order_activity_increased",
+            "repeat_order", "mass_production_started",
+        }),
+        "orders_or_production_confirmed": bool(event_types & {
+            "order_confirmed", "order_activity_increased", "repeat_order", "mass_production_started",
+        }),
+        "earnings_acceleration_confirmed": bool(
+            event_types & {"revenue_growth", "profit_growth"}
+        ),
+        "asset_contribution_or_synergy_verified": bool(event_types & {
+            "asset_contribution_verified", "synergy_realized",
+        }),
+    }
+    industry_confirmation = {
+        "company_exposure_verified": any(
+            isinstance(event, dict) and event.get("company_exposure_verified") is True
+            and bool(str(event.get("first_public_date") or "")[:10])
+            and str(event.get("first_public_date") or "")[:10] <= asof_date
+            and event.get("pit_verified") is True
+            and event.get("beneficiary_verified") is True
+            and event.get("evidence_grade") in ("A", "B")
+            and bool(event.get("source_url"))
+            for event in (fundamental_events or [])
+        ),
+        "supply_demand_improving": bool(event_types & {
+            "industry_demand_recovery", "industry_supply_tightening",
+            "industry_price_recovery", "industry_inventory_decline",
+        }),
+    }
+    mainwave_type_classification = classify_mainwave_types(
+        asof_date=asof_date,
+        events=fundamental_events,
+        technical_confirmation=technical_confirmation,
+        company_operating_confirmation=company_operating_confirmation,
+        industry_confirmation=industry_confirmation,
+    )
     held_state = evaluate_stage(technical=technical, position_held=True)
+    lifecycle_status = lifecycle.get("status") if isinstance(lifecycle, dict) else "NOT_ESTABLISHED"
+    technical_stage = result.get("stage")
+    if lifecycle_status == "BASE_WATCH" and technical_stage == "TRIGGER":
+        integration_status = "PRE_BREAKOUT_TECHNICAL_TRIGGER"
+        integration_reason = (
+            "The technical classifier entered TRIGGER while the persisted base lifecycle "
+            "remains in BASE_WATCH. This is a pre-breakout observation, not proof of future "
+            "acceleration and not a trade signal; retain the exact as-of date for lead-time tests."
+        )
+    elif lifecycle_status in ("BREAKOUT_CONFIRMED", "PULLBACK_RETEST", "BREAKOUT_RECLAIMED") and technical_stage is None:
+        integration_status = "LIFECYCLE_BREAKOUT_TECHNICAL_STAGE_UNQUALIFIED"
+        integration_reason = (
+            "The persisted base lifecycle has advanced, but the independent six-stage classifier "
+            "has no qualified stage on this date. Preserve both facts; do not promote the lifecycle "
+            "to a buy signal or erase its pre-breakout base evidence."
+        )
+    elif lifecycle_status == "BASE_WATCH" and technical_stage is None:
+        integration_status = "BASE_OBSERVATION_TECHNICAL_STAGE_UNQUALIFIED"
+        integration_reason = "A qualified base is being tracked by the lifecycle; the independent technical stage is not qualified."
+    elif technical_stage is not None and lifecycle_status not in ("NOT_ESTABLISHED", "BLOCKED_DATA_GAP"):
+        integration_status = "BOTH_PATHS_OBSERVABLE"
+        integration_reason = "Lifecycle and technical stage are both available; their evidence remains separately auditable."
+    else:
+        integration_status = "INDEPENDENT_PATHS"
+        integration_reason = "The lifecycle and technical stage are independent observations and are not forcibly reconciled."
+    path_integration = {
+        "status": integration_status,
+        "lifecycle_status": lifecycle_status,
+        "technical_stage": technical_stage,
+        "technical_status": result.get("status"),
+        "base_valid_current_window": result.get("base_valid"),
+        "observation_only": True,
+        "trade_signal": "NONE",
+        "reason": integration_reason,
+    }
     return {
         "date": technical.get("asof_date"),
         "stage": result.get("stage"),
@@ -22,6 +136,16 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str
         "stage_path": result.get("stage_path"),
         "long_base_stage_before_continuation": result.get("long_base_stage_before_continuation"),
         "base_valid": result.get("base_valid"),
+        "base_lifecycle": lifecycle,
+        # Explicit overlay keeps the historical lifecycle visible alongside
+        # the independent technical stage; it never promotes a trade signal.
+        "mainwave_path_status": lifecycle_status,
+        "mainwave_path_anchor_date": lifecycle.get("base_anchor_date") if isinstance(lifecycle, dict) else None,
+        "mainwave_path_breakout_date": lifecycle.get("breakout_date") if isinstance(lifecycle, dict) else None,
+        "mainwave_path_observation_only": True,
+        "mainwave_path_trade_signal": "NONE",
+        "path_integration": path_integration,
+        "path_integration_status": integration_status,
         "continuation_status": continuation.get("status"),
         "continuation_eligible": bool(continuation.get("eligible")),
         "trade_signal": "NONE",
@@ -34,10 +158,155 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any]) -> Dict[str
         "base120_width_pct": technical.get("base_120d_width_pct"),
         "base250_width_pct": technical.get("base_250d_width_pct"),
         "base_6_24m_width_pct": technical.get("base_6_to_24m_width_pct"),
+        "base_width_gates": result.get("base_width_gates"),
+        "long_base_evidence": result.get("long_base_evidence"),
+        # Preserve the exact classifier inputs/decision at each as-of date.
+        # Without these fields, a historical TRIGGER cannot be audited for
+        # persistence or for the specific gate that failed on the next session.
+        "technical_stage_before_evidence_gate": result.get("technical_stage_before_evidence_gate"),
+        "technical_stage_signals": result.get("signals"),
+        "technical_stage_reason": result.get("reason"),
+        "technical_stage_evidence_gated": result.get("evidence_gated"),
+        "radar_confirmation_gates": result.get("radar_confirmation_gates"),
+        "radar_confirmation_valid": result.get("radar_confirmation_valid"),
+        # Keep the exact VCP range/ATR/realized-volatility diagnostics in each
+        # causal daily snapshot; otherwise the new measurement cannot be audited
+        # against historical triggers or compared across the same as-of dates.
+        "vcp_measurement": technical.get("vcp"),
+        "technical_path_evidence": technical.get("technical_path_evidence"),
+        "technical_path_evidence_status": (technical.get("technical_path_evidence") or {}).get("status"),
+        # Parallel dynamic-base hypotheses are persisted per as-of session.
+        # They remain observation-only and do not alter the legacy base gate.
+        "dynamic_base_candidates": dynamic_base_candidates,
+        "early_repricing_observation": early_repricing,
+        "company_growth_observation": company_growth,
+        "mainwave_type_classification": mainwave_type_classification,
+        "mainwave_type": mainwave_type_classification.get("mainwave_type"),
+        "mainwave_type_input_status": ("PIT_EVENT_ROWS_PRESENT_ASOF" if fundamental_events else "PIT_EVENT_REGISTRY_LOADED_NO_EVENTS_ASOF" if fundamental_events is not None else "NOT_SUPPLIED"),
+        "mainwave_driver_candidates": mainwave_type_classification.get("driver_candidates", []),
+        "mainwave_qualified_types": mainwave_type_classification.get("qualified_types", []),
+        "mainwave_compound": mainwave_type_classification.get("compound", False),
+        "dynamic_base_candidate_paths": dynamic_base_candidates.get("candidate_paths", []),
         "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
         "structural_exit_observation": held_state.get("stage") == "EXIT",
         "structural_exit_reason": held_state.get("reason") if held_state.get("stage") == "EXIT" else None,
         "structural_exit_is_trade_signal": False,
+    }
+
+
+def detect_price_acceleration_episodes(
+    rows: List[Dict[str, Any]], threshold_pct: float = 30.0, max_gap_sessions: int = 20
+) -> List[Dict[str, Any]]:
+    """Retrospective descriptive clusters of 60-session advances, not launch signals."""
+    qualifying = [
+        i for i, row in enumerate(rows)
+        if isinstance(row.get("ret60_pct"), (int, float))
+        and row["ret60_pct"] >= threshold_pct
+        and isinstance(row.get("close"), (int, float))
+        and row["close"] > 0
+    ]
+    if not qualifying:
+        return []
+    clusters: List[List[int]] = [[qualifying[0]]]
+    for idx in qualifying[1:]:
+        if idx - clusters[-1][-1] <= max_gap_sessions + 1:
+            clusters[-1].append(idx)
+        else:
+            clusters.append([idx])
+
+    episodes = []
+    for number, cluster in enumerate(clusters, start=1):
+        first, last = cluster[0], cluster[-1]
+        segment = rows[first:last + 1]
+        peak_row = max(segment, key=lambda row: row["close"])
+        first_close = rows[first]["close"]
+        peak_gain = (peak_row["close"] / first_close - 1.0) * 100.0
+        episodes.append({
+            "candidate_id": number,
+            "signal_start_date": rows[first]["date"],
+            "signal_end_date": rows[last]["date"],
+            "signal_sessions": len(cluster),
+            "max_rolling_60d_return_pct": round(
+                max(rows[i]["ret60_pct"] for i in cluster), 2
+            ),
+            "first_signal_close": round(first_close, 4),
+            "peak_close_within_signal_cluster": round(peak_row["close"], 4),
+            "peak_date_within_signal_cluster": peak_row["date"],
+            "first_signal_to_cluster_peak_pct": round(peak_gain, 2),
+            "definition": (
+                f"retrospective cluster of daily 60-session close returns >= {threshold_pct:.0f}%, "
+                f"allowing gaps <= {max_gap_sessions} sessions; not an exact launch date, "
+                "not PIT strategy performance, and not a confirmed main-wave label"
+            ),
+        })
+    return episodes
+
+
+def detect_observation_signal_clusters(
+    rows: List[Dict[str, Any]], stage_name: str, max_gap_sessions: int = 1
+) -> List[Dict[str, Any]]:
+    """Group repeated daily stage labels into one PIT observation cluster.
+
+    A cluster is a single model episode, not a count of successful rallies.
+    Only the named stage on its own as-of date is used; no forward return enters
+    the grouping rule.
+    """
+    hits = [i for i, row in enumerate(rows) if row.get("stage") == stage_name]
+    if not hits:
+        return []
+    groups: List[List[int]] = [[hits[0]]]
+    for idx in hits[1:]:
+        if idx - groups[-1][-1] <= max_gap_sessions + 1:
+            groups[-1].append(idx)
+        else:
+            groups.append([idx])
+    result = []
+    for number, group in enumerate(groups, start=1):
+        first, last = rows[group[0]], rows[group[-1]]
+        result.append({
+            "candidate_id": number,
+            "stage": stage_name,
+            "first_date": first["date"],
+            "last_date": last["date"],
+            "signal_sessions": len(group),
+            "calendar_span_sessions": group[-1] - group[0] + 1,
+            "dates": [rows[i]["date"] for i in group],
+            "classification": "PIT_OBSERVATION_ONLY_NOT_CONFIRMED_MAINWAVE",
+        })
+    return result
+
+
+def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Separate ex-ante observations, lifecycle milestones and hindsight labels."""
+    trigger = detect_observation_signal_clusters(rows, "TRIGGER", max_gap_sessions=0)
+    watch = detect_observation_signal_clusters(rows, "WATCH", max_gap_sessions=0)
+    lifecycle_first_dates: Dict[str, List[str]] = {}
+    previous = None
+    for row in rows:
+        status = ((row.get("base_lifecycle") or {}).get("status")
+                  or row.get("mainwave_path_status") or "UNKNOWN")
+        if status != previous and status not in ("UNKNOWN", "NOT_ESTABLISHED", "BASE_WATCH"):
+            lifecycle_first_dates.setdefault(status, []).append(row["date"])
+        previous = status
+    return {
+        "technical_trigger_cluster_count": len(trigger),
+        "technical_trigger_clusters": trigger,
+        "watch_cluster_count": len(watch),
+        "watch_clusters": watch,
+        "lifecycle_milestone_counts": {k: len(v) for k, v in lifecycle_first_dates.items()},
+        "lifecycle_milestone_dates": lifecycle_first_dates,
+        "retrospective_acceleration_episode_count": len(detect_price_acceleration_episodes(rows)),
+        "price_verified_wave_candidate_count": len(detect_price_verified_wave_candidates(rows)),
+        "price_verified_wave_candidates": detect_price_verified_wave_candidates(rows),
+        "counting_rule": (
+            "TRIGGER/WATCH clusters are grouped only by adjacent as-of trading sessions "
+            "(allowing one intervening non-hit session). Lifecycle milestones are separate "
+            "state transitions. Retrospective acceleration episodes are never counted as "
+            "ex-ante launch signals."
+        ),
+        "confirmed_mainwave_launch_points": None,
+        "confirmed_mainwave_count_status": "NOT_ESTABLISHED_BY_OBSERVATION_CLASSIFIER",
+        "explicit_trade_signals": sum(1 for row in rows if row.get("trade_signal") not in (None, "NONE")),
     }
 
 
@@ -57,7 +326,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         status_days[status] += 1
         if stage != "NONE":
             first_seen.setdefault(stage, row["date"])
-        key = (stage, status, row.get("stage_path"), row.get("continuation_status"))
+        key = (stage, status, row.get("stage_path"), row.get("continuation_status"), row.get("path_integration_status"))
         if key != prior_key:
             if current_episode is not None:
                 current_episode["end_date"] = previous_date
@@ -67,6 +336,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "status": status,
                 "stage_path": row.get("stage_path"),
                 "continuation_status": row.get("continuation_status"),
+                "path_integration_status": row.get("path_integration_status"),
                 "start_date": row["date"],
                 "end_date": row["date"],
                 "sessions": 0,
@@ -75,9 +345,11 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
                 transitions.append({
                     "date": row["date"],
                     "from": {"stage": prior_key[0], "status": prior_key[1],
-                             "stage_path": prior_key[2], "continuation_status": prior_key[3]},
+                             "stage_path": prior_key[2], "continuation_status": prior_key[3],
+                             "path_integration_status": prior_key[4]},
                     "to": {"stage": key[0], "status": key[1],
-                           "stage_path": key[2], "continuation_status": key[3]},
+                           "stage_path": key[2], "continuation_status": key[3],
+                           "path_integration_status": key[4]},
                 })
             prior_key = key
         current_episode["end_date"] = row["date"]
@@ -89,6 +361,31 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     continuation_days = sum(1 for row in rows if row.get("continuation_eligible"))
     exit_days = sum(1 for row in rows if row.get("structural_exit_observation"))
+    type_names = (
+        "TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION",
+        "INDUSTRY_CYCLE", "ASSET_REPRICING",
+    )
+    type_days = {
+        name: sum(1 for row in rows
+                 if name in (row.get("mainwave_qualified_types") or []))
+        for name in type_names
+    }
+    first_type_dates = {
+        name: next((row["date"] for row in rows
+                    if name in (row.get("mainwave_qualified_types") or [])), None)
+        for name in type_names
+    }
+    compound_days = sum(1 for row in rows if row.get("mainwave_compound") is True)
+    driver_candidate_days = {
+        name: sum(1 for row in rows
+                 if name in (row.get("mainwave_driver_candidates") or []))
+        for name in type_names
+    }
+    first_driver_candidate_dates = {
+        name: next((row["date"] for row in rows
+                    if name in (row.get("mainwave_driver_candidates") or [])), None)
+        for name in type_names
+    }
     return {
         "sessions_scanned": len(rows),
         "stage_days": dict(sorted(stage_days.items())),
@@ -99,9 +396,23 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             (r["date"] for r in rows if r.get("continuation_eligible")), None
         ),
         "structural_exit_observation_days": exit_days,
+        "mainwave_driver_candidate_days": driver_candidate_days,
+        "mainwave_driver_candidate_first_dates": first_driver_candidate_dates,
+        "mainwave_type_observation_days": type_days,
+        "mainwave_type_input_status": ("PIT_EVENT_REGISTRY_SUPPLIED" if any(row.get("mainwave_type_input_status") in ("PIT_EVENT_ROWS_PRESENT_ASOF", "PIT_EVENT_REGISTRY_LOADED_NO_EVENTS_ASOF") for row in rows) else "NOT_SUPPLIED"),
+        "mainwave_type_first_observed_dates": first_type_dates,
+        "compound_mainwave_observation_days": compound_days,
+        "mainwave_type_summary_interpretation": (
+            "Counts are PIT daily observation sessions, not independent launches, "
+            "confirmed profitable waves, or trade signals."
+        ),
         "state_episode_count": len(episodes),
         "state_episodes": episodes,
         "state_transitions": transitions,
+        "price_acceleration_candidates_60d_ge_30pct": detect_price_acceleration_episodes(rows),
+        "launch_observation_audit": summarize_launch_observations(rows),
+        "price_verified_wave_candidate_count": len(detect_price_verified_wave_candidates(rows)),
+        "price_verified_wave_candidates": detect_price_verified_wave_candidates(rows),
         "explicit_trade_signals": 0,
         "interpretation": (
             "Causal as-of daily classification only. Thresholds are provisional; "
@@ -111,7 +422,8 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def run_scan(code: str, output: Path, start_date: Optional[str] = None,
-             end_date: Optional[str] = None) -> Dict[str, Any]:
+             end_date: Optional[str] = None,
+             fundamental_events_by_date: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Dict[str, Any]:
     bars = load_stock_bars(code)
     if not bars:
         raise RuntimeError(f"No validated OHLCV bars found for {code}")
@@ -122,10 +434,52 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
         raise RuntimeError("No tradable sessions in requested scan range")
 
     states: List[Dict[str, Any]] = []
+    lifecycle_state: Optional[Dict[str, Any]] = None
     for asof in scan_dates:
         technical = compute_technical_features(code, asof, bars_override=bars)
         result = evaluate_stage(technical=technical)
-        states.append(compact_state(technical, result))
+        technical["base_valid"] = result.get("base_valid") is True
+
+        # Persist the qualified base across daily snapshots. The anchor range is
+        # measured only from the trailing 120 tradable sessions available at
+        # this as-of date; no future bar is permitted into the anchor.
+        causal_bars = [
+            row for row in bars
+            if row.get("date", "") <= asof
+            and str(row.get("tradestatus") or "").strip() == "1"
+            and row.get("adj_close") is not None
+        ]
+        anchor_window = causal_bars[-120:]
+        base_highs = [row.get("adj_high") for row in anchor_window]
+        base_lows = [row.get("adj_low") for row in anchor_window]
+        if (
+            result.get("base_valid") is True
+            and len(anchor_window) == 120
+            and all(isinstance(v, (int, float)) and v > 0 for v in base_highs + base_lows)
+        ):
+            technical["base_range_high"] = max(base_highs)
+            technical["base_range_low"] = min(base_lows)
+            technical["base_width_pct"] = (
+                (technical["base_range_high"] / technical["base_range_low"] - 1.0) * 100.0
+            )
+            technical["base_start_date"] = anchor_window[0].get("date")
+
+        lifecycle = advance_base_lifecycle(
+            technical=technical,
+            previous_state=lifecycle_state,
+        )
+        lifecycle_state = lifecycle.get("state")
+        # Only externally supplied, date-keyed PIT events are passed to the
+        # candidate layer. Missing dates remain unavailable; no event is carried
+        # forward from a later snapshot.
+        asof_events = [
+            event
+            for event_date, day_events in (fundamental_events_by_date or {}).items()
+            if str(event_date)[:10] <= asof
+            for event in day_events
+        ] if fundamental_events_by_date is not None else None
+        states.append(compact_state(technical, result, lifecycle,
+                                     fundamental_events=asof_events))
 
     report = {
         "schema_version": "mainwave-daily-rolling-scan-v2",
@@ -151,8 +505,20 @@ def main() -> None:
     parser.add_argument("--start-date")
     parser.add_argument("--end-date")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--fundamental-events-json",
+                        help="Optional JSON object keyed by as-of date; each value is a list of PIT-verified issuer events.")
     args = parser.parse_args()
-    report = run_scan(args.code, Path(args.output), args.start_date, args.end_date)
+    events_by_date = None
+    if args.fundamental_events_json:
+        with open(args.fundamental_events_json, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        if not isinstance(payload, dict) or any(
+            not isinstance(k, str) or not isinstance(v, list) for k, v in payload.items()
+        ):
+            raise ValueError("fundamental-events-json must be an object mapping YYYY-MM-DD to event lists")
+        events_by_date = payload
+    report = run_scan(args.code, Path(args.output), args.start_date, args.end_date,
+                      fundamental_events_by_date=events_by_date)
     summary = report["daily_state_summary"]
     print(json.dumps({
         "code": report["code"], "scan_start": report["scan_start"],
@@ -162,6 +528,7 @@ def main() -> None:
         "structural_exit_observation_days": summary["structural_exit_observation_days"],
         "state_transitions": len(summary["state_transitions"]),
         "explicit_trade_signals": summary["explicit_trade_signals"],
+        "launch_observation_audit": summary["launch_observation_audit"],
     }, ensure_ascii=False))
 
 

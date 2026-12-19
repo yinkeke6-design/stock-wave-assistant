@@ -1,0 +1,233 @@
+name: Changdian 2014 Policy PIT Recheck
+
+on:
+  push:
+    branches:
+      - research/window-integrity-audit-v2
+    paths:
+      - "scripts/run_mainwave_pipeline.py"
+      - "scripts/mainwave/market_engine.py"
+      - "scripts/mainwave/technical_paths.py"
+      - "scripts/test_mainwave_technical_paths.py"
+      - "scripts/test_mainwave_pipeline.py"
+      - "scripts/test_mainwave_cross_sectional_pilot.py"
+      - "scripts/mainwave/changdian_policy_event_study.py"
+      - "scripts/test_changdian_policy_event_study.py"
+      - "scripts/mainwave/beneficiary_evidence.py"
+      - "scripts/test_mainwave_beneficiary_evidence.py"
+      - "scripts/mainwave/stage_machine.py"
+      - "scripts/test_mainwave_stage_machine.py"
+      - "scripts/mainwave/radar_signal.py"
+      - "scripts/test_mainwave_radar_gates.py"
+      - "scripts/mainwave/pit_financials.py"
+      - "scripts/mainwave/baostock_financial_pit.py"
+      - "scripts/test_mainwave_pit_financial_coverage.py"
+      - "scripts/mainwave/policy_events.py"
+      - "scripts/test_policy_event_pit_dates.py"
+      - "data/policy-events-history.json"
+      - ".github/workflows/changdian-pit-recheck.yml"
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: changdian-pit-recheck-v3
+  cancel-in-progress: false
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pipeline dependencies
+        run: python -m pip install --disable-pip-version-check baostock numpy
+
+      - name: Ensure PDF text extraction tools are available
+        run: |
+          if ! command -v gs >/dev/null 2>&1 || ! command -v pdftotext >/dev/null 2>&1 || ! command -v mutool >/dev/null 2>&1; then
+            # The hosted runner may ship a stale Microsoft apt source that returns
+            # 403 and aborts every apt update; disable only that unrelated source.
+            for source_file in /etc/apt/sources.list.d/*; do
+              if [ -f "$source_file" ] && grep -q "packages.microsoft.com" "$source_file"; then
+                sudo mv "$source_file" "$source_file.disabled"
+              fi
+            done
+            sudo apt-get update
+            sudo apt-get install -y ghostscript poppler-utils mupdf-tools
+          fi
+          gs --version
+          pdftotext -v 2>&1 | head -1
+          mutool -v
+
+      - name: Run PIT date regression tests
+        env:
+          PYTHONPATH: scripts
+        run: |
+          python -m py_compile scripts/mainwave/technical_paths.py scripts/run_mainwave_pipeline.py scripts/mainwave/policy_events.py scripts/mainwave/beneficiary_evidence.py scripts/mainwave/stage_machine.py scripts/mainwave/radar_signal.py scripts/mainwave/pit_financials.py scripts/mainwave/baostock_financial_pit.py scripts/mainwave/changdian_policy_event_study.py
+          python scripts/test_policy_event_pit_dates.py -v
+          PYTHONPATH=. python scripts/test_mainwave_technical_paths.py -v
+          python scripts/test_changdian_policy_event_study.py -v
+          python scripts/test_mainwave_beneficiary_evidence.py -v
+          python scripts/test_mainwave_radar_gates.py -v
+          python scripts/test_mainwave_pit_financial_coverage.py -v
+          PYTHONPATH=. python scripts/test_mainwave_stage_machine.py -v
+          python scripts/test_mainwave_pipeline.py -v
+
+      - name: Download preserved full BaoStock dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: 48123450347
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+
+      - name: Download preserved PIT industry snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-industry-history
+          run-id: 48382524277
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-industry
+
+      - name: Verify reused source data
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          test -s /tmp/baostock-data/securities.csv
+          find /tmp/baostock-industry -name '*.csv.gz' -print -quit | grep -q .
+          gzip -t /tmp/baostock-data/daily_all.csv.gz
+
+      - name: Rebuild the Changdian case using the actual policy publication date
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards
+          MAINWAVE_CACHE_DIR: /tmp/changdian-pit-cache
+        run: |
+          set -euo pipefail
+          python scripts/run_mainwave_pipeline.py --stage custom --code sh.600584 --date 2014-06-26 --event-id EVENT-20140626-IC-GUIDELINE --output output/CHANGDIAN-2014-PIT-CASE-REPORT.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-2014-PIT-CASE-REPORT.json",encoding="utf-8"))
+          c=next(x for x in p["cases"] if x["code"]=="sh.600584")
+          assert c["event_date"]=="2014-06-26", c["event_date"]
+          assert c["raw_data_lineage"]["policy_source"]["published_date"]=="2014-06-26"
+          assert c["raw_data_lineage"]["forward_simulation_source"]["actual_entry_date"]=="2014-06-27"
+          print(json.dumps({
+            "case_id":c["case_id"],
+            "event_date":c["event_date"],
+            "entry_date":c["raw_data_lineage"]["forward_simulation_source"]["actual_entry_date"],
+            "chain_status":c["overall_chain_status"],
+            "radar_tier":c["modules"]["main_wave_radar"]["tier"],
+            "stage":c["modules"]["six_stage_state_machine"]["stage"],
+            "stage_path":c["modules"]["six_stage_state_machine"]["stage_path"],
+            "base_valid":c["modules"]["six_stage_state_machine"]["base_valid"],
+            "confirmation_gates":c["modules"]["main_wave_radar"]["confirmation_gates"],
+            "horizons":c["modules"]["forward_execution_simulation"]["horizons"]
+          },ensure_ascii=False,indent=2))
+          PY
+
+      - name: Build Changdian point-in-time snapshots before the 2014 breakout
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards
+          MAINWAVE_CACHE_DIR: /tmp/changdian-pit-cache
+        run: |
+          set -euo pipefail
+          for ASOF in 2014-01-06 2014-01-27; do
+            python scripts/run_mainwave_pipeline.py --stage custom --code sh.600584 --date "$ASOF" --output "output/CHANGDIAN-${ASOF}-PIT-SNAPSHOT.json"
+            python - "$ASOF" "output/CHANGDIAN-${ASOF}-PIT-SNAPSHOT.json" <<'PY'
+          import json,sys
+          asof,path=sys.argv[1],sys.argv[2]
+          report=json.load(open(path,encoding="utf-8"))
+          case=next(x for x in report["cases"] if x["code"]=="sh.600584")
+          assert case["event_date"]==asof, (case["event_date"],asof)
+          evidence=case["modules"]["beneficiary_evidence"]
+          assert evidence["asof_date"]==asof, (evidence["asof_date"],asof)
+          future=[x for x in evidence.get("evidence_records",[]) if x.get("published_date") and x["published_date"]>asof]
+          assert not future, future
+          print(json.dumps({
+            "asof_date":asof,
+            "beneficiary_status":evidence["beneficiary_status"],
+            "confidence_level":evidence["confidence_level"],
+            "matched_revenue_ratio_pct":evidence.get("matched_revenue_ratio_pct"),
+            "evidence_records":[{"published_date":x.get("published_date"),"title":x.get("title"),"grade":x.get("evidence_grade"),"order_body_verified":x.get("order_body_verified",False)} for x in evidence.get("evidence_records",[])],
+            "stage":case["modules"]["six_stage_state_machine"].get("stage"),
+            "radar_tier":case["modules"]["main_wave_radar"].get("tier")
+          },ensure_ascii=False,indent=2))
+          PY
+          done
+
+      - name: Compare Changdian with listed packaging peers around policy release
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          MAINWAVE_CACHE_DIR: /tmp/changdian-pit-cache
+        run: |
+          set -euo pipefail
+          python scripts/mainwave/changdian_policy_event_study.py \
+            --event-date 2014-06-26 \
+            --baostock-dir /tmp/baostock-data \
+            --cache-dir /tmp/changdian-pit-cache \
+            --output output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+
+      - name: Publish corrected research reports to the research branch
+        continue-on-error: true
+        env:
+          TARGET_BRANCH: research/window-integrity-audit-v2
+        run: |
+          set -euo pipefail
+          cp output/CHANGDIAN-2014-PIT-CASE-REPORT.json /tmp/CHANGDIAN-2014-PIT-CASE-REPORT.json
+          cp output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+          git fetch origin "refs/heads/$TARGET_BRANCH:refs/remotes/origin/$TARGET_BRANCH"
+          BRANCH_HEAD="$(git rev-parse "refs/remotes/origin/$TARGET_BRANCH")"
+          if [ "$BRANCH_HEAD" != "$GITHUB_SHA" ]; then
+            CHANGED_PATHS="$(git diff --name-only "$GITHUB_SHA" "$BRANCH_HEAD")"
+            HAS_NON_REPORT_CHANGE=0
+            while IFS= read -r changed_path; do
+              case "$changed_path" in
+                ""|data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json|data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json) ;;
+                *) HAS_NON_REPORT_CHANGE=1; echo "Changed after run: $changed_path" ;;
+              esac
+            done <<< "$CHANGED_PATHS"
+            if [ "$HAS_NON_REPORT_CHANGE" -eq 1 ]; then
+              echo "Skipping stale research output because code/workflow files changed after run SHA $GITHUB_SHA."
+              exit 0
+            fi
+            echo "Branch advanced only because of prior generated Changdian reports; replacing them with this run's outputs."
+          fi
+          git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
+          cp /tmp/CHANGDIAN-2014-PIT-CASE-REPORT.json data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json
+          cp /tmp/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/research/CHANGDIAN-2014-PIT-CASE-REPORT.json data/research/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+          if git diff --cached --quiet; then
+            echo "Research outputs are unchanged; no commit required."
+          else
+            git commit -m "Refresh Changdian 2014 PIT research outputs"
+            git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          fi
+
+      - name: Upload corrected Changdian PIT report
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHANGDIAN-POLICY-PIT-RECHECK-${{ github.run_id }}
+          path: |
+            output/CHANGDIAN-2014-PIT-CASE-REPORT.json
+            output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+            output/CHANGDIAN-2014-01-06-PIT-SNAPSHOT.json
+            output/CHANGDIAN-2014-01-27-PIT-SNAPSHOT.json
+          retention-days: 90
+          if-no-files-found: error

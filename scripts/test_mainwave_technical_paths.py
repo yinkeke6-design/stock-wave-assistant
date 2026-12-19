@@ -29,6 +29,16 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         self.assertEqual(actual["sessions_available"], baseline["sessions_available"])
         self.assertEqual(actual["returns"], baseline["returns"])
 
+    def test_missing_or_unknown_trade_status_rows_are_excluded(self):
+        bars = make_bars(100)
+        baseline = compute_technical_path_evidence(bars, bars[-1]["date"])
+        bars[10].pop("tradestatus")
+        bars[20]["tradestatus"] = ""
+        bars[30]["tradestatus"] = "0"
+        bars[40]["tradestatus"] = "unknown"
+        result = compute_technical_path_evidence(bars, bars[-1]["date"])
+        self.assertEqual(result["sessions_available"], baseline["sessions_available"] - 4)
+
     def test_longer_windows_are_reported_as_trading_sessions(self):
         result = compute_technical_path_evidence(make_bars(150), "2030-01-01")
         self.assertTrue(result["consolidation_windows"]["60d"]["available"])
@@ -60,6 +70,24 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         self.assertEqual(bands["10pct"]["sessions"], 80)
         self.assertEqual(bands["30pct"]["sessions"], 80)
         self.assertNotIn("trade_signal", bands["10pct"])
+
+    def test_partial_amount_or_turnover_does_not_emit_ratio(self):
+        bars = []
+        start = date(2024, 1, 2)
+        for i in range(80):
+            close = 100.0 + (0.2 if i % 2 else -0.2)
+            bars.append({"date": (start + timedelta(days=i)).isoformat(), "tradestatus": "1",
+                         "adj_close": close, "adj_high": close * 1.005,
+                         "adj_low": close * 0.995, "amount": 1000 + i,
+                         "turn": 1.0 + i / 100.0})
+        bars[5]["amount"] = None
+        bars[65]["turn"] = None
+        result = compute_technical_path_evidence(bars, "2024-12-31")
+        band = result["consolidation_duration_sensitivity"]["10pct"]
+        self.assertIsNone(band["amount_late_vs_early_ratio"])
+        self.assertEqual(band["amount_metrics_status"], "NOT_AVAILABLE_INCOMPLETE_OR_INVALID_AMOUNT")
+        self.assertIsNone(band["turnover_late_vs_early_ratio"])
+        self.assertEqual(band["turnover_metrics_status"], "NOT_AVAILABLE_INCOMPLETE_OR_INVALID_TURNOVER")
 
     def test_prior_consolidation_survives_breakout_day(self):
         bars = []
@@ -98,13 +126,29 @@ class TechnicalPathEvidenceTests(unittest.TestCase):
         self.assertIsNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
         self.assertIsNone(result["downside_exhaustion"]["drawdown_from_120d_high_pct"])
 
-    def test_trailing_drawdown_uses_remaining_valid_highs(self):
+    def test_windows_with_partial_high_low_data_are_unavailable(self):
+        bars = make_bars(250)
+        bars[-10]["adj_high"] = None
+        result = compute_technical_path_evidence(bars, "2030-01-01")
+        self.assertFalse(result["consolidation_windows"]["250d"]["available"])
+        self.assertIsNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
+        self.assertIsNone(result["downside_exhaustion"]["drawdown_from_120d_high_pct"])
+
+    def test_low_structure_and_breakout_require_complete_windows(self):
+        bars = make_bars(100)
+        bars[-5]["adj_low"] = None
+        bars[-2]["adj_high"] = None
+        result = compute_technical_path_evidence(bars, "2030-01-01")
+        self.assertIsNone(result["downside_exhaustion"]["recent_20d_low_vs_prior_60d_low_pct"])
+        self.assertIsNone(result["breakout"]["close_vs_prior_60d_high_pct"])
+
+    def test_trailing_drawdown_is_unavailable_when_window_highs_are_incomplete(self):
         bars = make_bars(150)
         for row in bars[-60:]:
             row["adj_high"] = None
         bars[-1]["adj_high"] = 140.0
         result = compute_technical_path_evidence(bars, "2030-01-01")
-        self.assertIsNotNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
+        self.assertIsNone(result["downside_exhaustion"]["drawdown_from_60d_high_pct"])
 
 
 if __name__ == "__main__":

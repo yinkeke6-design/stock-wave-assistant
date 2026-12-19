@@ -4,14 +4,35 @@ on:
   pull_request:
     branches:
       - research/vcp-stage2-mainwave-v1
+  push:
+    branches:
+      - research/window-integrity-audit-v2
     paths:
+      - "scripts/mainwave/policy_events.py"
+      - "scripts/test_policy_event_pit_dates.py"
+      - "scripts/mainwave/changdian_policy_event_study.py"
+      - "scripts/test_changdian_policy_event_study.py"
+      - "scripts/mainwave/beneficiary_evidence.py"
+      - "scripts/test_mainwave_beneficiary_evidence.py"
+      - "data/policy-events-history.json"
       - "scripts/mainwave/market_engine.py"
+      - "scripts/test_mainwave_pipeline.py"
       - "scripts/mainwave/technical_paths.py"
       - "scripts/mainwave/stage_machine.py"
+      - "scripts/mainwave/radar_signal.py"
+      - "scripts/test_mainwave_radar_gates.py"
+      - "scripts/mainwave/pit_financials.py"
+      - "scripts/mainwave/baostock_financial_pit.py"
+      - "scripts/test_mainwave_pit_financial_coverage.py"
       - "scripts/scan_mainwave_history.py"
-      - "scripts/test_mainwave_stage_machine.py"
+      - "scripts/run_mainwave_cross_sectional_pilot.py"
+      - "scripts/test_mainwave_cross_sectional_pilot.py"
+      - "scripts/test_scan_mainwave_history.py"
       - "scripts/test_mainwave_technical_paths.py"
       - "scripts/test_mainwave_window_integrity.py"
+      - "scripts/test_mainwave_stage_machine.py"
+      - "scripts/mainwave/pre_acceleration_audit.py"
+      - "scripts/test_pre_acceleration_audit.py"
       - ".github/workflows/mainwave-window-integrity-pr.yml"
 
 permissions:
@@ -28,11 +49,35 @@ jobs:
           python-version: "3.11"
       - name: Compile main-wave feature modules
         run: |
-          python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py scripts/mainwave/stage_machine.py scripts/scan_mainwave_history.py
+          python -m py_compile scripts/mainwave/market_engine.py scripts/mainwave/technical_paths.py scripts/mainwave/stage_machine.py scripts/mainwave/radar_signal.py scripts/mainwave/pit_financials.py scripts/mainwave/baostock_financial_pit.py scripts/mainwave/changdian_policy_event_study.py scripts/scan_mainwave_history.py scripts/run_mainwave_cross_sectional_pilot.py
+      - name: Run policy event PIT date regression tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_policy_event_pit_dates.py -v
+      - name: Run beneficiary evidence extraction tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_mainwave_beneficiary_evidence.py -v
+      - name: Run Changdian peer event study tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_changdian_policy_event_study.py -v
+      - name: Run radar evidence-gate regression tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_mainwave_radar_gates.py -v
+      - name: Run PIT financial cross-verification tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_mainwave_pit_financial_coverage.py -v
       - name: Run stage-machine regression tests
         env:
           PYTHONPATH: .
         run: python scripts/test_mainwave_stage_machine.py -v
+      - name: Run main-wave pipeline and execution regression tests
+        env:
+          PYTHONPATH: scripts
+        run: python scripts/test_mainwave_pipeline.py -v
       - name: Run technical-path regression tests
         env:
           PYTHONPATH: .
@@ -41,6 +86,18 @@ jobs:
         env:
           PYTHONPATH: .
         run: python scripts/test_mainwave_window_integrity.py -v
+      - name: Run historical scan compaction regression tests
+        env:
+          PYTHONPATH: .
+        run: python scripts/test_scan_mainwave_history.py -v
+      - name: Run pre-acceleration audit regression tests
+        env:
+          PYTHONPATH: .
+        run: python scripts/test_pre_acceleration_audit.py -v
+      - name: Run cross-sectional pilot unit tests
+        env:
+          PYTHONPATH: .:scripts
+        run: python scripts/test_mainwave_cross_sectional_pilot.py -v
       - name: Verify test discovery
         env:
           PYTHONPATH: .

@@ -1,0 +1,330 @@
+{
+  "schema_version": "changdian-policy-peer-event-study-v1",
+  "research_only": true,
+  "event": {
+    "event_id": "EVENT-20140626-IC-GUIDELINE",
+    "event_date": "2014-06-26",
+    "public_time_local": "2014-06-26 10:16",
+    "description": "工信部正式公布《国家集成电路产业发展推进纲要》",
+    "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+    "asof_rule": "pre-event momentum uses closes through the prior stock-tradable session; forward horizons use the shared market calendar and count the entry session plus H subsequent sessions; delayed suspension exits are explicitly flagged"
+  },
+  "securities": {
+    "sh.600584": {
+      "code": "sh.600584",
+      "name": "长电科技",
+      "status": "AVAILABLE",
+      "event_date": "2014-06-26",
+      "event_date_index": 2594,
+      "pre_event_momentum": {
+        "20": {
+          "status": "AVAILABLE",
+          "start_date": "2014-05-28",
+          "end_date": "2014-06-25",
+          "close_to_close_pct": 1.6867
+        },
+        "60": {
+          "status": "AVAILABLE",
+          "start_date": "2014-03-28",
+          "end_date": "2014-06-25",
+          "close_to_close_pct": 8.9032
+        }
+      },
+      "event_day": {
+        "prior_close_to_event_close_pct": 1.5403,
+        "event_close": 30.938891230000003,
+        "event_date": "2014-06-26"
+      },
+      "post_event_close_returns": {
+        "5": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-07-03",
+          "date": "2014-07-03",
+          "event_close_to_future_close_pct": 18.1075
+        },
+        "20": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-07-24",
+          "date": "2014-07-24",
+          "event_close_to_future_close_pct": 6.7757
+        },
+        "40": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-08-21",
+          "date": "2014-08-21",
+          "event_close_to_future_close_pct": 27.9206
+        },
+        "60": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-09-19",
+          "date": "2014-09-19",
+          "event_close_to_future_close_pct": 29.5561
+        }
+      },
+      "t1_open_execution": {
+        "status": "AVAILABLE_PRICE_PATH_ONLY",
+        "scheduled_t1_date": "2014-06-27",
+        "fillability_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        "return_interpretation": "PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+        "entry_date": "2014-06-27",
+        "entry_delay_sessions": 0,
+        "entry_adj_open": 30.866608779999996,
+        "event_close_to_t1_open_gap_pct": -0.2336,
+        "horizons": {
+          "20": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-07-25",
+            "exit_date": "2014-07-25",
+            "open_to_close_return_pct": 8.6651
+          },
+          "40": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-08-22",
+            "exit_date": "2014-08-22",
+            "open_to_close_return_pct": 29.3911
+          },
+          "60": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-09-22",
+            "exit_date": "2014-09-22",
+            "open_to_close_return_pct": 27.6347
+          }
+        }
+      }
+    },
+    "sz.002156": {
+      "code": "sz.002156",
+      "name": "通富微电",
+      "status": "EVENT_DATE_NOT_TRADABLE",
+      "event_date": "2014-06-26",
+      "tradable_bars": 4581
+    },
+    "sz.002185": {
+      "code": "sz.002185",
+      "name": "华天科技",
+      "status": "AVAILABLE",
+      "event_date": "2014-06-26",
+      "event_date_index": 1590,
+      "pre_event_momentum": {
+        "20": {
+          "status": "AVAILABLE",
+          "start_date": "2014-05-28",
+          "end_date": "2014-06-25",
+          "close_to_close_pct": 8.3146
+        },
+        "60": {
+          "status": "AVAILABLE",
+          "start_date": "2014-03-28",
+          "end_date": "2014-06-25",
+          "close_to_close_pct": 15.7648
+        }
+      },
+      "event_day": {
+        "prior_close_to_event_close_pct": 0.4591,
+        "event_close": 38.53934448,
+        "event_date": "2014-06-26"
+      },
+      "post_event_close_returns": {
+        "5": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-07-03",
+          "date": "2014-07-03",
+          "event_close_to_future_close_pct": 8.958
+        },
+        "20": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-07-24",
+          "date": "2014-07-24",
+          "event_close_to_future_close_pct": 1.1883
+        },
+        "40": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-08-21",
+          "date": "2014-08-21",
+          "event_close_to_future_close_pct": 13.8026
+        },
+        "60": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-09-19",
+          "date": "2014-09-19",
+          "event_close_to_future_close_pct": 11.5174
+        }
+      },
+      "t1_open_execution": {
+        "status": "AVAILABLE_PRICE_PATH_ONLY",
+        "scheduled_t1_date": "2014-06-27",
+        "fillability_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        "return_interpretation": "PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+        "entry_date": "2014-06-27",
+        "entry_delay_sessions": 0,
+        "entry_adj_open": 38.222293199999996,
+        "event_close_to_t1_open_gap_pct": -0.8227,
+        "horizons": {
+          "20": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-07-25",
+            "exit_date": "2014-07-25",
+            "open_to_close_return_pct": 3.2258
+          },
+          "40": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-08-22",
+            "exit_date": "2014-08-22",
+            "open_to_close_return_pct": 17.8802
+          },
+          "60": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-09-22",
+            "exit_date": "2014-09-22",
+            "open_to_close_return_pct": 9.4009
+          }
+        }
+      }
+    },
+    "sh.603005": {
+      "code": "sh.603005",
+      "name": "晶方科技",
+      "status": "AVAILABLE",
+      "event_date": "2014-06-26",
+      "event_date_index": 94,
+      "pre_event_momentum": {
+        "20": {
+          "status": "AVAILABLE",
+          "start_date": "2014-05-28",
+          "end_date": "2014-06-25",
+          "close_to_close_pct": -0.5602
+        },
+        "60": {
+          "status": "AVAILABLE",
+          "start_date": "2014-03-28",
+          "end_date": "2014-06-25",
+          "close_to_close_pct": 21.6777
+        }
+      },
+      "event_day": {
+        "prior_close_to_event_close_pct": 7.7593,
+        "event_close": 42.24655264,
+        "event_date": "2014-06-26"
+      },
+      "post_event_close_returns": {
+        "5": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-07-03",
+          "date": "2014-07-03",
+          "event_close_to_future_close_pct": -2.8042
+        },
+        "20": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-07-24",
+          "date": "2014-07-24",
+          "event_close_to_future_close_pct": -12.096
+        },
+        "40": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-08-21",
+          "date": "2014-08-21",
+          "event_close_to_future_close_pct": -5.2757
+        },
+        "60": {
+          "status": "AVAILABLE_PRICE_PATH_ONLY",
+          "scheduled_date": "2014-09-19",
+          "date": "2014-09-19",
+          "event_close_to_future_close_pct": 14.7101
+        }
+      },
+      "t1_open_execution": {
+        "status": "AVAILABLE_PRICE_PATH_ONLY",
+        "scheduled_t1_date": "2014-06-27",
+        "fillability_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        "return_interpretation": "PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+        "entry_date": "2014-06-27",
+        "entry_delay_sessions": 0,
+        "entry_adj_open": 42.166236,
+        "event_close_to_t1_open_gap_pct": -0.1901,
+        "horizons": {
+          "20": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-07-25",
+            "exit_date": "2014-07-25",
+            "open_to_close_return_pct": -11.7619
+          },
+          "40": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-08-22",
+            "exit_date": "2014-08-22",
+            "open_to_close_return_pct": -4.5
+          },
+          "60": {
+            "status": "AVAILABLE_PRICE_PATH_ONLY",
+            "scheduled_exit_date": "2014-09-22",
+            "exit_date": "2014-09-22",
+            "open_to_close_return_pct": 13.5476
+          }
+        }
+      }
+    }
+  },
+  "relative_strength": {
+    "20": {
+      "changdian_pre_event_return_pct": 1.6867,
+      "peer_median_pre_event_return_pct": 3.8772,
+      "changdian_minus_peer_median_pct": -2.1905,
+      "peer_count": 2,
+      "minimum_peer_count": 3,
+      "comparison_status": "PROVISIONAL_SMALL_PEER_SAMPLE"
+    },
+    "60": {
+      "changdian_pre_event_return_pct": 8.9032,
+      "peer_median_pre_event_return_pct": 18.7213,
+      "changdian_minus_peer_median_pct": -9.8181,
+      "peer_count": 2,
+      "minimum_peer_count": 3,
+      "comparison_status": "PROVISIONAL_SMALL_PEER_SAMPLE"
+    },
+    "t1_20d": {
+      "changdian_return_pct": 8.6651,
+      "peer_median_return_pct": -4.2681,
+      "excess_vs_peer_median_pct": 12.9332,
+      "peer_count": 2
+    },
+    "t1_40d": {
+      "changdian_return_pct": 29.3911,
+      "peer_median_return_pct": 6.6901,
+      "excess_vs_peer_median_pct": 22.701,
+      "peer_count": 2
+    },
+    "t1_60d": {
+      "changdian_return_pct": 27.6347,
+      "peer_median_return_pct": 11.4742,
+      "excess_vs_peer_median_pct": 16.1604,
+      "peer_count": 2
+    }
+  },
+  "trading_calendar": {
+    "source": "BaoStock query_trade_dates",
+    "session_count": 662,
+    "coverage_status": "VERIFIED_COMPLETE"
+  },
+  "event_time_identification": {
+    "public_time_local": "2014-06-26 10:16",
+    "daily_ohlc_can_isolate_post_publication_move": false,
+    "status": "INTRADAY_DATA_REQUIRED_TO_IDENTIFY_POST_10_16_REACTION",
+    "note": "Event-day close return spans the full session and cannot isolate the price move after the 10:16 publication time."
+  },
+  "peer_sample_policy": {
+    "minimum_peer_count_for_stable_comparison": 3,
+    "available_peer_count_by_event_date": 2,
+    "unavailable_peer_codes": [
+      "sz.002156"
+    ],
+    "rule": "Peer medians with fewer than the minimum peer count remain exploratory and must not be interpreted as stable industry-relative evidence."
+  },
+  "limitations": [
+    "The shared trading calendar is the union of dates present in the available study securities; dates absent from every included security cannot be recovered from this event-study input.",
+    "Only two directly comparable listed peers are included; peer set is not a complete semiconductor packaging universe.",
+    "Price co-movement cannot establish that the policy caused the return.",
+    "The event-day close-to-close move cannot isolate the post-10:16 announcement reaction without intraday quotes/trades.",
+    "No contemporaneous order, customer, product-price, capacity-utilization or earnings-surprise evidence is included here.",
+    "Adjusted prices use the causal backAdjustFactor available on each trading date; this study is descriptive and excludes transaction costs."
+  ]
+}

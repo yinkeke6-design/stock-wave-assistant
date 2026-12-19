@@ -16,8 +16,13 @@ def base_inputs():
         "financials": {
             "status": "AVAILABLE",
             "metrics": {
-                "profitability": {"notice_date": "2024-04-28"},
-                "growth": {"revenue_yoy_pct": 18.0, "parent_net_profit_yoy_pct": 22.0},
+                "profitability": {"notice_date": "2024-04-28", "deduct_parent_net_profit": 1200000.0},
+                "growth": {
+                    "revenue_yoy_pct": 18.0,
+                    "parent_net_profit_yoy_pct": 22.0,
+                    "deduct_net_profit_yoy_pct": 25.0,
+                },
+                "cash_flow": {"net_cash_operate": 5000000.0, "ocf_yoy_pct": 16.0},
             },
         },
         "institutional_flow": {
@@ -47,6 +52,100 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         self.assertEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertTrue(all(got["confirmation_gates"].values()))
         self.assertIs(got["pit_only_verified"], True)
+
+    def test_missing_core_financial_quality_fields_blocks_confirmation(self):
+        args = base_inputs()
+        args["financials"]["metrics"]["profitability"].pop("deduct_parent_net_profit")
+        args["financials"]["metrics"]["growth"].pop("deduct_net_profit_yoy_pct")
+        args["financials"]["metrics"]["cash_flow"] = {"net_cash_operate": None}
+        got = generate_main_wave_signal(**args)
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+        self.assertFalse(got["confirmation_gates"]["financial_quality_disclosed"])
+        self.assertEqual(got["financial_quality_assessment"]["status"], "PARTIAL")
+        self.assertIn("deduct_parent_net_profit", got["financial_quality_assessment"]["missing_fields"])
+
+    def test_negative_deducted_profit_and_cashflow_are_visible_quality_flags(self):
+        args = base_inputs()
+        args["financials"]["metrics"]["profitability"]["deduct_parent_net_profit"] = -6048414.03
+        args["financials"]["metrics"]["growth"]["deduct_net_profit_yoy_pct"] = -297.6
+        args["financials"]["metrics"]["cash_flow"]["ocf_yoy_pct"] = -54.78
+        got = generate_main_wave_signal(**args)
+        flags = got["financial_quality_assessment"]["quality_flags"]
+        self.assertIn("扣非归母净利润为负", flags)
+        self.assertIn("扣非归母净利润同比恶化", flags)
+        self.assertIn("经营活动现金流同比下降", flags)
+        self.assertEqual(got["financial_quality_assessment"]["status"], "ADVERSE")
+        self.assertFalse(got["financial_quality_assessment"]["confirmation_eligible"])
+        self.assertFalse(got["confirmation_gates"]["financial_quality_non_adverse"])
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+
+    def test_original_pit_filing_quality_fields_are_extracted_without_future_leakage(self):
+        args = base_inputs()
+        args["policy"]["asof_date"] = "2014-06-26"
+        args["financials"]["metrics"]["profitability"] = {
+            "notice_date": "2014-04-26",
+            "deduct_parent_net_profit": None,
+        }
+        args["financials"]["metrics"]["growth"] = {
+            "parent_net_profit_yoy_pct": 19.86,
+            "revenue_yoy_pct": None,
+            "deduct_net_profit_yoy_pct": None,
+        }
+        args["financials"]["metrics"]["cash_flow"] = {
+            "net_cash_operate": None,
+            "ocf_yoy_pct": None,
+        }
+        args["beneficiary"]["evidence_records"] = [{
+            "text_extraction_status": "EXTRACTED_TEXT",
+            "published_date": "2014-04-26",
+            "title": "2014年第一季度报告",
+            "url": "https://example.invalid/q1.pdf",
+            "extracted_report_period": "2014年第一季度",
+            "financial_metric_contexts": [
+                {"label": "营业收入", "context_score": 10, "unit_hint": "元",
+                 "numeric_column_mapping_verified": False,
+                 "numeric_tokens_after_label": ["1,309,474,827.49", "1,123,725,073.41"]},
+                {"label": "经营活动产生的现金流量净额", "context_score": 11, "unit_hint": "万元",
+                 "unit_hint_verified": True, "numeric_column_mapping_verified": False,
+                 "numeric_tokens_after_label": ["4,240.18", "9,377.73"]},
+                {"label": "归属于上市公司股东的净利润", "context_score": 9,
+                 "context": "归属于上市公司股东 的扣除非经常性损益 的净利润 -6,048,414.03 -1,520,948.22 不适用"},
+            ],
+        }]
+        got = generate_main_wave_signal(**args)
+        quality = got["financial_quality_assessment"]
+        self.assertEqual(quality["not_applicable_fields"], ["deduct_net_profit_yoy_pct"])
+        self.assertIn("revenue_yoy_pct", quality["missing_fields"])
+        self.assertIn("ocf_yoy_pct", quality["missing_fields"])
+        self.assertEqual(got["derived_financial_quality"]["revenue_yoy_pct_status"], "UNVERIFIED_COLUMN_MAPPING")
+        self.assertEqual(got["derived_financial_quality"]["ocf_yoy_pct_status"], "UNVERIFIED_COLUMN_MAPPING")
+        self.assertIsNone(got["derived_financial_quality"]["deduct_parent_net_profit"])
+        self.assertAlmostEqual(got["derived_financial_quality"]["deduct_parent_net_profit_candidate"], -6048414.03, places=2)
+        self.assertEqual(got["derived_financial_quality"]["deduct_parent_net_profit_status"], "UNVERIFIED_COLUMN_MAPPING")
+        self.assertIsNone(got["derived_financial_quality"]["net_cash_operate"])
+        self.assertAlmostEqual(got["derived_financial_quality"]["net_cash_operate_candidate"], 4240.18, places=2)
+        self.assertEqual(got["derived_financial_quality"]["net_cash_operate_status"], "UNVERIFIED_COLUMN_MAPPING")
+        self.assertIn("deduct_parent_net_profit", quality["missing_fields"])
+        self.assertIn("net_cash_operate", quality["missing_fields"])
+        self.assertFalse(got["confirmation_gates"]["financial_quality_disclosed"])
+        self.assertFalse(got["confirmation_gates"]["financial_quality_non_adverse"])
+        self.assertNotEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
+
+    def test_post_asof_filing_cannot_supply_financial_quality(self):
+        args = base_inputs()
+        args["policy"]["asof_date"] = "2014-06-26"
+        args["financials"]["metrics"]["profitability"]["notice_date"] = "2014-08-28"
+        args["financials"]["metrics"]["growth"]["revenue_yoy_pct"] = None
+        args["beneficiary"]["evidence_records"] = [{
+            "text_extraction_status": "EXTRACTED_TEXT",
+            "published_date": "2014-08-28",
+            "financial_metric_contexts": [
+                {"label": "营业收入", "context_score": 10, "unit_hint": "元",
+                 "numeric_tokens_after_label": ["999", "100"]},
+            ],
+        }]
+        got = generate_main_wave_signal(**args)
+        self.assertIn("revenue_yoy_pct", got["financial_quality_assessment"]["missing_fields"])
 
     def test_missing_institutional_pit_evidence_blocks_confirmation(self):
         args = base_inputs()
@@ -274,6 +373,47 @@ class MainWaveRadarEvidenceGateTests(unittest.TestCase):
         got = generate_main_wave_signal(**args)
         self.assertEqual(got["tier"], "MAIN_WAVE_CONFIRMATION")
         self.assertTrue(got["confirmation_gates"]["policy_industry_chain_consistent"])
+
+
+    def test_original_filing_parser_handles_accounting_parentheses_and_all_supported_units(self):
+        cases = [
+            ("千元", ["(42.4)", "100.0"], -42400.0),
+            ("亿元", ["0.25", "0.10"], 25000000.0),
+            ("百万元", ["4.24", "9.37"], 4240000.0),
+            ("万元", ["4240.18", "9377.73"], 42401800.0),
+            ("元", ["42401800", "93777300"], 42401800.0),
+        ]
+        for unit, tokens, expected in cases:
+            with self.subTest(unit=unit):
+                args = base_inputs()
+                args["policy"]["asof_date"] = "2014-06-26"
+                args["financials"]["metrics"]["profitability"]["notice_date"] = "2014-04-26"
+                args["financials"]["metrics"]["cash_flow"] = {
+                    "net_cash_operate": None, "ocf_yoy_pct": None,
+                }
+                args["beneficiary"]["evidence_records"] = [{
+                    "text_extraction_status": "EXTRACTED_TEXT",
+                    "published_date": "2014-04-26",
+                    "financial_metric_contexts": [{
+                        "label": "经营活动产生的现金流量净额",
+                        "context_score": 10,
+                        "unit_hint": unit,
+                        "unit_hint_verified": True,
+                        "numeric_column_mapping_verified": False,
+                        "numeric_tokens_after_label": tokens,
+                    }],
+                }]
+                got = generate_main_wave_signal(**args)
+                self.assertIsNone(got["derived_financial_quality"]["net_cash_operate"])
+                self.assertAlmostEqual(
+                    got["derived_financial_quality"]["net_cash_operate_candidate"],
+                    float(tokens[0].replace(",", "").replace("(", "-").replace(")", "")),
+                    places=2,
+                )
+                self.assertEqual(
+                    got["derived_financial_quality"]["net_cash_operate_status"],
+                    "UNVERIFIED_COLUMN_MAPPING",
+                )
 
 
 if __name__ == "__main__":

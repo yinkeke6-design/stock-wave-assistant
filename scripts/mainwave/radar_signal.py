@@ -4,6 +4,119 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 
+def _pit_filing_quality_fields(beneficiary: Dict[str, Any], notice_date: Any, asof_date: Any) -> Dict[str, Any]:
+    """Extract only explicitly disclosed quality fields from the matching PIT CNINFO filing."""
+    if not notice_date or not asof_date or str(notice_date) > str(asof_date):
+        return {}
+    filing = next((
+        row for row in (beneficiary.get("evidence_records") or [])
+        if row.get("text_extraction_status") == "EXTRACTED_TEXT"
+        and row.get("published_date") == str(notice_date)
+        and row.get("published_date") <= str(asof_date)
+        and row.get("financial_metric_contexts")
+    ), None)
+    if not filing:
+        return {}
+    contexts = filing.get("financial_metric_contexts") or []
+
+    def numbers(item: Dict[str, Any]) -> List[float]:
+        values = []
+        for raw in item.get("numeric_tokens_after_label") or []:
+            try:
+                token = str(raw).replace(",", "").replace("%", "").strip()
+                # Chinese listed-company statements frequently encode negative
+                # amounts in accounting parentheses, e.g. (6,048.41).
+                accounting_negative = token.startswith("(") and token.endswith(")")
+                if accounting_negative:
+                    token = token[1:-1].strip()
+                value = float(token)
+                values.append(-abs(value) if accounting_negative else value)
+            except (TypeError, ValueError):
+                continue
+        return values
+
+    def best(labels: tuple[str, ...]) -> Dict[str, Any] | None:
+        rows = [x for x in contexts if x.get("label") in labels]
+        return max(rows, key=lambda x: int(x.get("context_score", 0) or 0)) if rows else None
+
+    result: Dict[str, Any] = {}
+    revenue = best(("营业收入", "营业总收入"))
+    rev_values = numbers(revenue) if revenue else []
+    # Text-only PDF extraction does not preserve table-cell coordinates. The
+    # first two numbers after a label cannot safely be assumed to be current
+    # period and prior-year period (or even the same consolidated statement).
+    if revenue and len(rev_values) >= 2:
+        if revenue.get("numeric_column_mapping_verified") is True and rev_values[1] != 0:
+            result["revenue_yoy_pct"] = (rev_values[0] / rev_values[1] - 1.0) * 100.0
+        else:
+            result["revenue_yoy_pct_status"] = "UNVERIFIED_COLUMN_MAPPING"
+
+    cash = best(("经营活动产生的现金流量净额",))
+    cash_values = numbers(cash) if cash else []
+    if cash_values:
+        unit = str((cash or {}).get("unit_hint") or "")
+        scale = (
+            100000000.0 if "亿元" in unit
+            else (1000000.0 if "百万元" in unit
+                  else (10000.0 if "万元" in unit
+                        else (1000.0 if "千元" in unit
+                              else (1.0 if unit == "元" else None))))
+        )
+        if scale is not None and cash.get("unit_hint_verified") is True and cash.get("numeric_column_mapping_verified") is True:
+            result["net_cash_operate"] = cash_values[0] * scale
+        elif scale is not None and cash.get("unit_hint_verified") is not True:
+            result["net_cash_operate_candidate"] = cash_values[0]
+            result["net_cash_operate_status"] = "UNVERIFIED_UNIT_SCOPE"
+        elif scale is not None:
+            result["net_cash_operate_candidate"] = cash_values[0]
+            result["net_cash_operate_status"] = "UNVERIFIED_COLUMN_MAPPING"
+        if len(cash_values) >= 2:
+            if cash.get("numeric_column_mapping_verified") is True and cash_values[1] != 0:
+                result["ocf_yoy_pct"] = (cash_values[0] / cash_values[1] - 1.0) * 100.0
+            else:
+                result["ocf_yoy_pct_status"] = "UNVERIFIED_COLUMN_MAPPING"
+
+    # The net-profit context contains the comparative summary table. Match the
+    # explicit扣非 row rather than treating nearby net-profit values as扣非 values.
+    for item in contexts:
+        raw_context = str(item.get("context") or "")
+        compact = "".join(raw_context.split())
+        phrase = "归属于上市公司股东的扣除非经常性损益的净利润"
+        pos = compact.find(phrase)
+        if pos < 0:
+            continue
+        tail = compact[pos + len(phrase):]
+        found = __import__("re").match(r"([+-]?\d[\d,]*(?:\.\d+)?)\s*([+-]?\d[\d,]*(?:\.\d+)?)\s*(不适用|[-+]?\d+(?:\.\d+)?%?)?", tail)
+        if not found:
+            continue
+        try:
+            deduct_candidate = float(found.group(1).replace(",", ""))
+            if item.get("numeric_column_mapping_verified") is True:
+                result["deduct_parent_net_profit"] = deduct_candidate
+            else:
+                result["deduct_parent_net_profit_candidate"] = deduct_candidate
+                result["deduct_parent_net_profit_status"] = "UNVERIFIED_COLUMN_MAPPING"
+        except ValueError:
+            pass
+        if found.group(3) == "不适用":
+            result["deduct_net_profit_yoy_pct_status"] = "NOT_APPLICABLE"
+        elif found.group(3):
+            try:
+                result["deduct_net_profit_yoy_pct"] = float(found.group(3).replace("%", ""))
+            except ValueError:
+                pass
+        break
+    if result:
+        result["source"] = {
+            "type": "CNINFO_ORIGINAL_PIT_FILING_TEXT",
+            "title": filing.get("title"),
+            "published_date": filing.get("published_date"),
+            "url": filing.get("url"),
+            "report_period": filing.get("extracted_report_period"),
+        }
+    return result
+
+
 def generate_main_wave_signal(
     *,
     policy: Dict[str, Any],
@@ -32,6 +145,51 @@ def generate_main_wave_signal(
     m_grow = (financials.get("metrics") or {}).get("growth") or {}
     rev_yoy = m_grow.get("revenue_yoy_pct")
     np_yoy = m_grow.get("parent_net_profit_yoy_pct")
+    m_cash = (financials.get("metrics") or {}).get("cash_flow") or {}
+    deduct_yoy = m_grow.get("deduct_net_profit_yoy_pct")
+    deduct_profit = m_prof.get("deduct_parent_net_profit")
+    operating_cash = m_cash.get("net_cash_operate")
+    ocf_yoy = m_cash.get("ocf_yoy_pct")
+    filing_quality = _pit_filing_quality_fields(
+        beneficiary,
+        m_prof.get("notice_date"),
+        (policy.get("asof_date") or (policy.get("verified_policies") or [{}])[0].get("published_date")),
+    )
+    rev_yoy = rev_yoy if rev_yoy is not None else filing_quality.get("revenue_yoy_pct")
+    deduct_profit = deduct_profit if deduct_profit is not None else filing_quality.get("deduct_parent_net_profit")
+    deduct_yoy = deduct_yoy if deduct_yoy is not None else filing_quality.get("deduct_net_profit_yoy_pct")
+    operating_cash = operating_cash if operating_cash is not None else filing_quality.get("net_cash_operate")
+    ocf_yoy = ocf_yoy if ocf_yoy is not None else filing_quality.get("ocf_yoy_pct")
+    quality_fields = {
+        "revenue_yoy_pct": rev_yoy,
+        "parent_net_profit_yoy_pct": np_yoy,
+        "deduct_parent_net_profit": deduct_profit,
+        "deduct_net_profit_yoy_pct": deduct_yoy,
+        "net_cash_operate": operating_cash,
+        "ocf_yoy_pct": ocf_yoy,
+    }
+    explicit_na_fields = [
+        key for key in ("deduct_net_profit_yoy_pct",)
+        if quality_fields.get(key) is None
+        and filing_quality.get(key + "_status") == "NOT_APPLICABLE"
+    ]
+    missing_quality_fields = [
+        key for key, value in quality_fields.items()
+        if value is None and key not in explicit_na_fields
+    ]
+    financial_quality_flags: List[str] = []
+    if deduct_profit is not None and deduct_profit < 0:
+        financial_quality_flags.append("扣非归母净利润为负")
+    if deduct_yoy is not None and deduct_yoy < 0:
+        financial_quality_flags.append("扣非归母净利润同比恶化")
+    if ocf_yoy is not None and ocf_yoy < 0:
+        financial_quality_flags.append("经营活动现金流同比下降")
+    financial_quality_complete = not missing_quality_fields
+    financial_quality_non_adverse = financial_quality_complete and not financial_quality_flags
+    if missing_quality_fields:
+        unmet.append("核心盈利质量字段不完整：" + "、".join(missing_quality_fields))
+    if financial_quality_complete and financial_quality_flags:
+        unmet.append("核心盈利质量存在不利信号，暂不允许主升浪确认：" + "、".join(financial_quality_flags))
     if not fin_ok:
         unmet.append("PIT财务数据缺失")
     else:
@@ -197,6 +355,8 @@ def generate_main_wave_signal(
         "policy_industry_chain_consistent": chain_alignment_ok,
         "beneficiary_authoritative": beneficiary_confirmation_grade,
         "financial_five_dimensions_available": financial_complete,
+        "financial_quality_disclosed": financial_quality_complete,
+        "financial_quality_non_adverse": financial_quality_non_adverse,
         "institutional_pit_evidence_available": institutional_pit_available,
         "technical_real_ohlcv": tech_ok,
         "ma_bullish_aligned": bool(technical.get("ma_bullish_aligned")),
@@ -233,6 +393,30 @@ def generate_main_wave_signal(
         "signal_reason": ("PIT受益证据达到A/B级且存在真实量价前兆" if tier in ("OBSERVATION_POOL", "PRE_LAUNCH_RADAR", "MAIN_WAVE_CONFIRMATION") else ("风险条件阻断" if tier == "RISK_WARNING" else "缺少A/B级受益证据或有效技术前兆")),
         "pit_only_verified": all(confirmation_gates.values()),
         "confirmation_gates": confirmation_gates,
+        "derived_financial_quality": {
+            "revenue_yoy_pct": rev_yoy,
+            "revenue_yoy_pct_status": filing_quality.get("revenue_yoy_pct_status"),
+            "parent_net_profit_yoy_pct": np_yoy,
+            "deduct_parent_net_profit": deduct_profit,
+            "deduct_parent_net_profit_candidate": filing_quality.get("deduct_parent_net_profit_candidate"),
+            "deduct_parent_net_profit_status": filing_quality.get("deduct_parent_net_profit_status"),
+            "deduct_net_profit_yoy_pct": deduct_yoy,
+            "deduct_net_profit_yoy_pct_status": filing_quality.get("deduct_net_profit_yoy_pct_status"),
+            "net_cash_operate": operating_cash,
+            "net_cash_operate_candidate": filing_quality.get("net_cash_operate_candidate"),
+            "net_cash_operate_status": filing_quality.get("net_cash_operate_status"),
+            "ocf_yoy_pct": ocf_yoy,
+            "ocf_yoy_pct_status": filing_quality.get("ocf_yoy_pct_status"),
+        },
+        "financial_quality_assessment": {
+            "status": ("PARTIAL" if not financial_quality_complete else ("ADVERSE" if financial_quality_flags else "AVAILABLE")),
+            "confirmation_eligible": financial_quality_non_adverse,
+            "required_fields": list(quality_fields.keys()),
+            "missing_fields": missing_quality_fields,
+            "not_applicable_fields": explicit_na_fields,
+            "source": filing_quality.get("source"),
+            "quality_flags": financial_quality_flags,
+        },
         "institutional_research_evidence": research_evidence,
         "dragon_tiger_session_evidence": lhb_session_evidence,
         "reasons": reasons,

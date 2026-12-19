@@ -1,0 +1,3818 @@
+{
+  "schema_version": "2.0.0-real-pit",
+  "generated_at_utc": "2026-12-19T10:19:42.476565+00:00",
+  "stage": "custom",
+  "data_dictionary": {
+    "stock_code": {
+      "format": "exchange.6digits (sh.600584 / sz.002594 / bj.xxxxxx)",
+      "role": "primary_security_id"
+    },
+    "industry_code": {
+      "format": "CSRC PIT taxonomy string",
+      "role": "point_in_time_industry_id"
+    },
+    "event_id": {
+      "format": "EVENT-YYYYMMDD-SLUG",
+      "role": "policy_or_industry_event_id"
+    },
+    "trade_date": {
+      "format": "YYYY-MM-DD",
+      "role": "market_trading_day"
+    },
+    "announcement_date": {
+      "format": "YYYY-MM-DD",
+      "role": "public_disclosure_date_for_PIT_guard"
+    },
+    "source_id": {
+      "format": "provider_endpoint_slug",
+      "role": "upstream_data_provenance"
+    },
+    "acquisition_time": {
+      "format": "ISO-8601 UTC",
+      "role": "collection_timestamp"
+    },
+    "effective_time": {
+      "format": "YYYY-MM-DD",
+      "role": "business_effective_or_report_date"
+    },
+    "confidence_level": {
+      "format": "A_VERIFIED / B_AUTHORITATIVE / C_PARTIAL / UNVERIFIED / NOT_AVAILABLE",
+      "role": "verification_grade"
+    },
+    "data_version": {
+      "format": "semver",
+      "role": "pipeline_schema_version"
+    }
+  },
+  "dataset_audit": {
+    "securities_master": {
+      "status": "AVAILABLE",
+      "path": "/tmp/baostock-data/securities.csv",
+      "total_securities": 5568,
+      "active_count": 5224,
+      "delisted_or_inactive_count": 344,
+      "missing_ipo_date_count": 0,
+      "manifest_quality_status": "partial_bse_coverage",
+      "bse_coverage_note": "BSE historical delisted coverage incomplete in upstream BaoStock"
+    },
+    "market_index_prime": {
+      "status": "PARTIAL",
+      "target_extraction_status": "AVAILABLE",
+      "market_breadth_status": "PARTIAL",
+      "market_breadth_reason": "historical_universe_and_trading_calendar_coverage_not_yet_verified",
+      "from_cache": false,
+      "total_rows_scanned": 18767277,
+      "stocks_requested": 40,
+      "stocks_already_cached": 0,
+      "stocks_newly_extracted": 40,
+      "stocks_extracted": 40,
+      "stocks_total_cached_in_dir": 40,
+      "breadth_days_computed": 8781,
+      "breadth_date_min": "1990-12-19",
+      "breadth_date_max": "2026-12-09",
+      "breadth_max_active_stocks": 5221,
+      "breadth_latest_date_active_stocks": 262,
+      "breadth_path": "/tmp/changdian-pit-cache/market_breadth_daily.csv"
+    }
+  },
+  "linkage_honesty_summary": {
+    "total_cases": 1,
+    "full_8layer_complete_cases": 0,
+    "partial_or_gap_cases": 1,
+    "case_status_breakdown": {
+      "INCOMPLETE_CORE_GAP": 1
+    },
+    "partial_never_counted_complete": true
+  },
+  "cases": [
+    {
+      "case_id": "CUSTOM-01",
+      "code": "sh.600584",
+      "company_name": "长电科技",
+      "event_date": "2014-06-26",
+      "event_id": "EVENT-20140626-IC-GUIDELINE",
+      "notes": null,
+      "overall_chain_status": "INCOMPLETE_CORE_GAP",
+      "full_8layer_complete": false,
+      "honesty_audit": {
+        "overall_chain_status": "INCOMPLETE_CORE_GAP",
+        "full_8layer_complete": false,
+        "core_layers_pit_verified": false,
+        "partial_layers": [
+          "layer4_pit_financials"
+        ],
+        "unverified_or_unavailable_layers": [],
+        "honesty_rule_note": "PARTIAL layers (such as layer5_institutional_flow or C_PARTIAL beneficiary) NEVER count toward full_8layer_complete."
+      },
+      "layer_statuses": {
+        "layer1_policy_news": "AVAILABLE",
+        "layer2_pit_industry": "AVAILABLE",
+        "layer3_beneficiary_evidence": "ORDER_ACTIVITY_DISCLOSED (B_BUSINESS_ACTIVITY)",
+        "layer4_pit_financials": "PARTIAL",
+        "layer5_institutional_flow": "AVAILABLE",
+        "layer5b_institutional_research": "NOT_AVAILABLE",
+        "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
+        "layer7_radar_signal": "NO_SIGNAL",
+        "layer7_six_stage_machine": "WATCH",
+        "layer8_forward_simulation": "SIMULATED"
+      },
+      "raw_data_lineage": {
+        "policy_source": {
+          "event_id": "EVENT-20140626-IC-GUIDELINE",
+          "published_date": "2014-06-26",
+          "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+          "http_status": 200
+        },
+        "industry_source": {
+          "snapshot_date": "2014-05-30",
+          "industry_code": "C39计算机、通信和其他电子设备制造业",
+          "snapshot_file": null
+        },
+        "beneficiary_sources": {
+          "cninfo_announcements_pit_count": 115,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 12,
+            "fulltext_pdf_limit": 12,
+            "candidate_announcement_count": 17,
+            "candidate_periodic_report_count": 9,
+            "candidate_keyword_filing_count": 8,
+            "inspected_titles": [
+              "关于非公开发行股票摊薄即期回报的风险提示公告",
+              "2014年第一季度报告",
+              "2013年年度报告",
+              "2013年年度报告摘要",
+              "2013年度非公开发行A股股票预案",
+              "前次募集资金使用情况鉴证报告",
+              "募集资金管理制度（2013年11月）",
+              "关于为控股子公司江阴长电先进封装有限公司增加1.8亿元信用担保的公告",
+              "2013年第三季度报告",
+              "2013年半年度报告",
+              "2013年第一季度报告",
+              "2012年年度报告"
+            ],
+            "fulltext_extracted_count": 11,
+            "financial_metric_contexts_count": 96,
+            "body_keyword_hits": [
+              "集成电路",
+              "芯片",
+              "封装",
+              "测试",
+              "半导体",
+              "电子设备",
+              "晶圆"
+            ],
+            "extractor_backends_available": [
+              "pdftotext_layout",
+              "mupdf_text",
+              "ghostscript_txtwrite"
+            ],
+            "extractor_backends_used": [
+              "ghostscript_txtwrite",
+              "mupdf_text"
+            ]
+          },
+          "eastmoney_zygcfx_report_date": "2013-12-31",
+          "top_evidence_urls": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-06-20",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-06-20/64155611.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-04-26",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-04-17",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-17/63856239.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "published_date": "2014-04-17",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-17/63856230.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT"
+            }
+          ]
+        },
+        "financial_sources": {
+          "eastmoney_tables": {
+            "main_indicators": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "restatement_after_asof_warning": true
+            },
+            "income": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "restatement_after_asof_warning": true
+            },
+            "balance": {
+              "report_date": "2013-12-31",
+              "notice_date": "2014-04-17",
+              "update_date": "2015-03-25",
+              "restatement_after_asof_warning": true
+            },
+            "cash_flow": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "restatement_after_asof_warning": true
+            }
+          },
+          "baostock_pit_supplement": {
+            "status": "PARTIAL",
+            "tables": {
+              "profit": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              },
+              "growth": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              },
+              "operation": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              },
+              "balance": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              },
+              "cash_flow": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5
+              }
+            }
+          }
+        },
+        "institutional_sources": {
+          "status": "AVAILABLE",
+          "top10_report_date": "2014-03-31",
+          "top10_notice_date": "2014-04-26",
+          "holdernum_notice_date": "2014-04-17",
+          "lhb_events_le_asof": null
+        },
+        "institutional_research_sources": {
+          "provider": "Eastmoney Data Center RPT_ORG_SURVEY",
+          "provider_role": "STRUCTURED_DISCOVERY_FEED_OFFICIAL_ANNOUNCEMENT_CROSSCHECK_REQUIRED",
+          "status": "NOT_AVAILABLE",
+          "raw_rows_scanned": 0,
+          "pit_rows_accepted": 0,
+          "latest_publish_date": null,
+          "pagination_complete": false,
+          "activity_grouping_confidence": "PROVISIONAL_PROVIDER_ROW_GRAIN_NOT_YET_VERIFIED",
+          "official_cninfo_crosscheck": "NOT_YET_PERFORMED",
+          "source_url": "https://www.cninfo.com.cn/"
+        },
+        "market_ohlcv_source": {
+          "daily_gz": "/tmp/baostock-data/daily_all.csv.gz",
+          "cached_stock_csv": "/tmp/changdian-pit-cache/stocks/sh.600584.csv",
+          "latest_trade_date": "2014-06-26",
+          "tradable_bars_le_asof": 2595,
+          "breadth_trade_date": "2014-06-26"
+        },
+        "forward_simulation_source": {
+          "actual_entry_date": "2014-06-27",
+          "horizon_exits": {
+            "20d": "2014-07-25",
+            "60d": "2014-09-22",
+            "120d": "2015-01-14"
+          }
+        }
+      },
+      "modules": {
+        "policy_events": {
+          "status": "AVAILABLE",
+          "asof_date": "2014-06-26",
+          "verified_policy_count": 1,
+          "verified_policies": [
+            {
+              "status": "AVAILABLE",
+              "event_id": "EVENT-20140626-IC-GUIDELINE",
+              "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
+              "event_occurred_date": "2014-06-26",
+              "published_date": "2014-06-26",
+              "captured_at_utc": "2026-12-19T10:18:06.930534+00:00",
+              "source_org": "中央网信办/工信部/国务院",
+              "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+              "final_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+              "http_status": 200,
+              "html_title": "工信部正式公布《国家集成电路产业发展推进纲要》_中央网络安全和信息化委员会办公室",
+              "text_excerpt": "工信部正式公布《国家集成电路产业发展推进纲要》_中央网络安全和信息化委员会办公室 设为首页 加入收藏 手机版 繁体 搜索 首 页 时政要闻 网信政务 互动服务 热点专题 当前位置： 首页 > 正文 首页 时政要闻 网信政务 互动服务 热点专题 工信部正式公布《国家集成电路产业发展推进纲要》 2014年06月26日 10:16 来源： 工业和信息化部网站 【打印】 【纠错】 经国务院同意，现将《国家集成电路产业发展推进纲要》公布如下： 国家集成电路产业发展推进纲要 集成电路产业是信息技术产业的核心，是支撑经济社会发展和保障国家安全的战略性、基础性和先导性产业，当前和今后一段时期是我国集成电路产业发展的重要战略机遇期和攻坚期，为加快推进我国集成电路产业发展，特制定本纲要。 一、现状与形势 近年来，在市场拉动和政策支持下，我国集成电路产业快速发展，整体实力显著提升，集成电路设计、制造能力与国际先进水平差距不断缩小，封装测试技术逐步接近国际先进水平，部分关键装备和材料被国内外生产线采用，涌现出一批具备一定国际竞争力的骨干企业，产业集聚效应日趋明显。但是，集成电路产业仍然存在芯片制造企业融资难、持续创新能力薄弱、产业发展与市场需求脱节、产业链各环节缺乏协同、适应产业特点的政策环境不完善等突出问题，产业发展水平与先进国家（地区）相比依然存在较大差距，集成电路产品大量依赖进口，难以对构建国家产业核心竞争力、保障信息安全等形成有力支撑。 当前，全球集成电路产业正进入重大调整变革期。一方面，全球市场格局加快调整，投资规模迅速攀升，市场份额加速向优势企业集中。另一方面，移动智能终端及芯片呈爆发式增长，云计算、物联网、大数据等新业态快速发展，集成电路技术演进出现新趋势；我国拥有全球规模最大的集成电路市场，市场需求将继续保持快速增长。新形势下，我国集成电路产业发展既面临巨大的挑战，也迎来难得的机遇",
+              "policy_keywords": [
+                "集成电路",
+                "芯片",
+                "封装",
+                "测试",
+                "半导体",
+                "晶圆",
+                "电子设备"
+              ],
+              "target_sectors": [
+                "集成电路",
+                "半导体封装测试",
+                "半导体设备材料"
+              ],
+              "pit_note": "本条仅表示2014-06-25/26公开的推进纲要。2014-09-24发起人协议签署是另一事件，其公开报道在2014-10-14至15日；未取得该签署事件的原始公开链接前，不得把它并入本条或在2014-09-24时点视为已公开。",
+              "secondary_sources_pit": [
+                {
+                  "url": "https://news.12371.cn/2014/06/25/ARTI1403639890744133.shtml",
+                  "published_date": "2014-06-25",
+                  "source_org": "共产党员网/国务院文件发布",
+                  "html_title": "国务院印发《国家集成电路产业发展推进纲要》 设立投资基金 做强“中国芯”_共产党员网",
+                  "fetched_at_utc": "2026-12-19T10:18:08.365526+00:00"
+                }
+              ],
+              "confidence_level": "A_VERIFIED"
+            }
+          ],
+          "archive_news_files_scanned": 19,
+          "archive_news_items_pit": 0,
+          "archive_news_sample": [],
+          "blocked_future_items_count": 0,
+          "coverage_note": "Registry contains 22 PIT-dated official policy URLs (2012-2026); 1 visible <= 2014-06-26. Daily market-news-archive snapshots cover Dec 2026 onward; historical pre-2026 announcements come from Cninfo & Eastmoney announcement APIs."
+        },
+        "pit_industry": {
+          "status": "AVAILABLE",
+          "code": "sh.600584",
+          "code_name": "长电科技",
+          "asof_date": "2014-06-26",
+          "snapshot_date": "2014-05-30",
+          "updateDate": "2014-05-26",
+          "lag_days_from_snapshot": 27,
+          "industry_code": "C39计算机、通信和其他电子设备制造业",
+          "taxonomy": "证监会行业分类",
+          "resolution": "monthly_snapshot_not_daily",
+          "pit_peer_count": 213,
+          "pit_peer_codes": [
+            "sh.600060",
+            "sh.600076",
+            "sh.600083",
+            "sh.600100",
+            "sh.600118",
+            "sh.600130",
+            "sh.600151",
+            "sh.600171",
+            "sh.600183",
+            "sh.600198",
+            "sh.600234",
+            "sh.600237",
+            "sh.600271",
+            "sh.600288",
+            "sh.600330",
+            "sh.600345",
+            "sh.600353",
+            "sh.600355",
+            "sh.600360",
+            "sh.600363",
+            "sh.600366",
+            "sh.600401",
+            "sh.600405",
+            "sh.600435",
+            "sh.600460",
+            "sh.600485",
+            "sh.600498",
+            "sh.600525",
+            "sh.600562",
+            "sh.600563",
+            "sh.600584",
+            "sh.600601",
+            "sh.600602",
+            "sh.600667",
+            "sh.600680",
+            "sh.600703",
+            "sh.600707",
+            "sh.600775",
+            "sh.600776",
+            "sh.600799",
+            "sh.600800",
+            "sh.600839",
+            "sh.600870",
+            "sh.600888",
+            "sh.600980",
+            "sh.600990",
+            "sh.601231",
+            "sh.603005",
+            "sz.000016",
+            "sz.000020",
+            "sz.000021",
+            "sz.000032",
+            "sz.000035",
+            "sz.000050",
+            "sz.000063",
+            "sz.000066",
+            "sz.000068",
+            "sz.000100",
+            "sz.000413",
+            "sz.000536",
+            "sz.000547",
+            "sz.000561",
+            "sz.000586",
+            "sz.000621",
+            "sz.000636",
+            "sz.000725",
+            "sz.000727",
+            "sz.000733",
+            "sz.000748",
+            "sz.000801",
+            "sz.000823",
+            "sz.000938",
+            "sz.000970",
+            "sz.000977",
+            "sz.000988",
+            "sz.002017",
+            "sz.002025",
+            "sz.002027",
+            "sz.002045",
+            "sz.002049",
+            "sz.002052",
+            "sz.002055",
+            "sz.002079",
+            "sz.002089",
+            "sz.002104",
+            "sz.002106",
+            "sz.002115",
+            "sz.002119",
+            "sz.002130",
+            "sz.002134",
+            "sz.002137",
+            "sz.002138",
+            "sz.002141",
+            "sz.002151",
+            "sz.002156",
+            "sz.002161",
+            "sz.002179",
+            "sz.002185",
+            "sz.002188",
+            "sz.002189",
+            "sz.002194",
+            "sz.002199",
+            "sz.002214",
+            "sz.002218",
+            "sz.002222",
+            "sz.002231",
+            "sz.002236",
+            "sz.002241",
+            "sz.002273",
+            "sz.002281",
+            "sz.002288",
+            "sz.002289",
+            "sz.002296",
+            "sz.002308",
+            "sz.002312",
+            "sz.002313",
+            "sz.002351",
+            "sz.002362",
+            "sz.002369",
+            "sz.002371",
+            "sz.002376",
+            "sz.002383",
+            "sz.002388",
+            "sz.002389",
+            "sz.002396",
+            "sz.002402",
+            "sz.002414",
+            "sz.002415",
+            "sz.002417",
+            "sz.002426",
+            "sz.002429",
+            "sz.002436",
+            "sz.002446",
+            "sz.002449",
+            "sz.002456",
+            "sz.002463",
+            "sz.002465",
+            "sz.002475",
+            "sz.002484",
+            "sz.002504",
+            "sz.002506",
+            "sz.002512",
+            "sz.002519",
+            "sz.002528",
+            "sz.002577",
+            "sz.002579",
+            "sz.002583",
+            "sz.002587",
+            "sz.002600",
+            "sz.002618",
+            "sz.002635",
+            "sz.002636",
+            "sz.002654",
+            "sz.002655",
+            "sz.002660",
+            "sz.002681",
+            "sz.300028",
+            "sz.300038",
+            "sz.300042",
+            "sz.300046",
+            "sz.300053",
+            "sz.300065",
+            "sz.300076",
+            "sz.300077",
+            "sz.300078",
+            "sz.300079",
+            "sz.300083",
+            "sz.300088",
+            "sz.300098",
+            "sz.300101",
+            "sz.300102",
+            "sz.300111",
+            "sz.300114",
+            "sz.300115",
+            "sz.300118",
+            "sz.300127",
+            "sz.300128",
+            "sz.300131",
+            "sz.300134",
+            "sz.300136",
+            "sz.300139",
+            "sz.300155",
+            "sz.300162",
+            "sz.300177",
+            "sz.300205",
+            "sz.300211",
+            "sz.300213",
+            "sz.300219",
+            "sz.300220",
+            "sz.300223",
+            "sz.300227",
+            "sz.300232",
+            "sz.300241",
+            "sz.300250",
+            "sz.300256",
+            "sz.300269",
+            "sz.300270",
+            "sz.300282",
+            "sz.300292",
+            "sz.300296",
+            "sz.300301",
+            "sz.300303",
+            "sz.300319",
+            "sz.300322",
+            "sz.300323",
+            "sz.300327",
+            "sz.300331",
+            "sz.300340",
+            "sz.300346",
+            "sz.300351",
+            "sz.300353",
+            "sz.300367",
+            "sz.300373"
+          ],
+          "snapshots_available_le_asof": 90,
+          "future_rows_blocked": 151
+        },
+        "industry_chain": {
+          "status": "AVAILABLE",
+          "event_id": "EVENT-20140626-IC-GUIDELINE",
+          "pit_industry": "C39计算机、通信和其他电子设备制造业",
+          "snapshot_date": "2014-05-30",
+          "matched_keywords": [
+            "电子设备"
+          ],
+          "chain_alignment": "DIRECT_CSRC_INDUSTRY_MATCH",
+          "pit_peer_count": 213,
+          "note": "历史时点证监会行业[C39计算机、通信和其他电子设备制造业]直接命中政策关键词['电子设备']。"
+        },
+        "beneficiary_evidence": {
+          "code": "sh.600584",
+          "company_name": "长电科技",
+          "asof_date": "2014-06-26",
+          "beneficiary_status": "ORDER_ACTIVITY_DISCLOSED",
+          "confidence_level": "B_BUSINESS_ACTIVITY",
+          "matched_revenue_ratio_pct": null,
+          "cninfo_announcements_pit_count": 115,
+          "content_extraction_summary": {
+            "announcements_inspected_fulltext": 12,
+            "fulltext_pdf_limit": 12,
+            "candidate_announcement_count": 17,
+            "candidate_periodic_report_count": 9,
+            "candidate_keyword_filing_count": 8,
+            "inspected_titles": [
+              "关于非公开发行股票摊薄即期回报的风险提示公告",
+              "2014年第一季度报告",
+              "2013年年度报告",
+              "2013年年度报告摘要",
+              "2013年度非公开发行A股股票预案",
+              "前次募集资金使用情况鉴证报告",
+              "募集资金管理制度（2013年11月）",
+              "关于为控股子公司江阴长电先进封装有限公司增加1.8亿元信用担保的公告",
+              "2013年第三季度报告",
+              "2013年半年度报告",
+              "2013年第一季度报告",
+              "2012年年度报告"
+            ],
+            "fulltext_extracted_count": 11,
+            "financial_metric_contexts_count": 96,
+            "body_keyword_hits": [
+              "集成电路",
+              "芯片",
+              "封装",
+              "测试",
+              "半导体",
+              "电子设备",
+              "晶圆"
+            ],
+            "extractor_backends_available": [
+              "pdftotext_layout",
+              "mupdf_text",
+              "ghostscript_txtwrite"
+            ],
+            "extractor_backends_used": [
+              "ghostscript_txtwrite",
+              "mupdf_text"
+            ]
+          },
+          "eastmoney_zygcfx_status": "PIT_UNVERIFIED",
+          "eastmoney_zygcfx_report_date": "2013-12-31",
+          "eastmoney_zygcfx_gap_reason": null,
+          "evidence_records": [
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "C_FILING_KEYWORD_CONTEXT_PIT",
+              "published_date": "2014-06-20",
+              "title": "关于非公开发行股票摊薄即期回报的风险提示公告",
+              "matched_keywords": [],
+              "matched_event_terms": [
+                "非公开发行",
+                "发行股票"
+              ],
+              "is_material_event": true,
+              "url": "https://static.cninfo.com.cn/finalpage/2014-06-20/64155611.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "ghostscript_txtwrite",
+              "extracted_report_period": "2013 年",
+              "body_excerpt": "集资金投资项目围绕公司主营业务，公司董事会已对本次非公开发行 募集资金投资项目可行性进行严格科学论证。该项目符合国家产业政策和公司长 期发展战略需求，在当前国内集成电路市场快速发展的背景下，本次募集资金投 资项目产品具有良好的市场前景和较强的盈利能力，公司将合理安排项目的投资 建设，凭借公司在技术研发、生产人员、销售渠道、产品生产和品质控制方面的 优势，在技术研发、人员配备、销售渠道及品质控制等方面全方位保证本次募投 项目的顺利实施及效益的实现，以便充分把握国内集成电路封装测试行业发展机 遇，提高募集资金使用效率，提升公司整体盈利能力。 （三）加大研发投入和技术创新，进一步提升公司核心竞争力 目前公司已掌握多项国际前沿技术，拥有一大批自主知识产权的专利技术， 形成了以TSV、SiP、圆片级三维再布线封装工艺、铜凸点互连（Copper Pillar Bumping）、高密度FCBGA、50μ m以下超薄芯片三维立体堆叠、MEMS多",
+              "body_keyword_hits": [
+                "集成电路",
+                "芯片",
+                "封装",
+                "测试",
+                "半导体"
+              ]
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "C_FILING_KEYWORD_CONTEXT_PIT",
+              "published_date": "2014-04-26",
+              "title": "2014年第一季度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "mupdf_text",
+              "financial_metric_contexts": [
+                {
+                  "label": "营业收入",
+                  "context": ".53 6,242,783,886.35 法定代表人：王新潮 主管会计工作负责人：王元甫 会计机构负责人：徐静芳 600584 江苏长电科技股份有限公司2014 年第一季度报告 12 合并利润表 2014 年1—3 月 单位:元 币种:人民币 项目 本期金额 上期金额 一、营业总收入 1,309,474,827.49 1,123,725,073.41 其中：营业收入 1,309,474,827.49 1,123,725,073.41 利息收入 已赚保费 手续费及佣金收入 二、营业总成本 1,297,740,323.88 1,114,868,435.87 其中：营业成本 1,056,880,816.58 894,637,293.62 利息支出 手续费及佣金支出 退保金 赔付支出净额 提取保险合同准备金净额 保单红利支出 分保费用 营业税金及附加 1,253,538.90 1,291,705.34 销售费用 16,378,221.92 16,200,798.83 管理费用 165,623,998.93 159,088,558.19 财务费用 57,518,086.96 43,852,039.35 资产减值损失 85,660.59 -201,959.46 加：公允价值变动收益（损失 以“－”号填列） -2,269,3",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 66,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 10,
+                  "numeric_tokens_after_label": [
+                    "1,309,474,827.49",
+                    "1,123,725,073.41",
+                    "1,297,740,323.88",
+                    "1,114,868,435.87",
+                    "1,056,880,816.58",
+                    "894,637,293.62",
+                    "1,253,538.90",
+                    "1,291,705.34",
+                    "16,378,221.92",
+                    "16,200,798.83",
+                    "165"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业总收入",
+                  "context": "188,944.34 负债和所有者权益 （或股东权益）总计 6,615,459,056.53 6,242,783,886.35 法定代表人：王新潮 主管会计工作负责人：王元甫 会计机构负责人：徐静芳 600584 江苏长电科技股份有限公司2014 年第一季度报告 12 合并利润表 2014 年1—3 月 单位:元 币种:人民币 项目 本期金额 上期金额 一、营业总收入 1,309,474,827.49 1,123,725,073.41 其中：营业收入 1,309,474,827.49 1,123,725,073.41 利息收入 已赚保费 手续费及佣金收入 二、营业总成本 1,297,740,323.88 1,114,868,435.87 其中：营业成本 1,056,880,816.58 894,637,293.62 利息支出 手续费及佣金支出 退保金 赔付支出净额 提取保险合同准备金净额 保单红利支出 分保费用 营业税金及附加 1,253,538.90 1,291,705.34 销售费用 16,378,221.92 16,200,798.83 管理费用 165,623,998.93 159,088,558.19 财务费用 57,518,086.96 43,852,039.35 资产减值损失 85,660.59 -",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 23,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 10,
+                  "numeric_tokens_after_label": [
+                    "1,309,474,827.49",
+                    "1,123,725,073.41",
+                    "1,309,474,827.49",
+                    "1,123,725,073.41",
+                    "1,297,740,323.88",
+                    "1,114,868,435.87",
+                    "1,056,880,816.58",
+                    "894,637,293.62",
+                    "1,253,538.90",
+                    "1,291,705.34"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业成本",
+                  "context": "年1—3 月 单位:元 币种:人民币 项目 本期金额 上期金额 一、营业总收入 1,309,474,827.49 1,123,725,073.41 其中：营业收入 1,309,474,827.49 1,123,725,073.41 利息收入 已赚保费 手续费及佣金收入 二、营业总成本 1,297,740,323.88 1,114,868,435.87 其中：营业成本 1,056,880,816.58 894,637,293.62 利息支出 手续费及佣金支出 退保金 赔付支出净额 提取保险合同准备金净额 保单红利支出 分保费用 营业税金及附加 1,253,538.90 1,291,705.34 销售费用 16,378,221.92 16,200,798.83 管理费用 165,623,998.93 159,088,558.19 财务费用 57,518,086.96 43,852,039.35 资产减值损失 85,660.59 -201,959.46 加：公允价值变动收益（损失 以“－”号填列） -2,269,346.96 投资收益（损失以“－”号 填列） -231,079.79 448,026.45 其中：对联营企业和合营 企业的投资收益 汇兑收益（损失以“－”号填 列） 三、营业利润（亏损以“－”号填 列） 1",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 169,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 10,
+                  "numeric_tokens_after_label": [
+                    "1,056,880,816.58",
+                    "894,637,293.62",
+                    "1,253,538.90",
+                    "1,291,705.34",
+                    "16,378,221.92",
+                    "16,200,798.83",
+                    "165,623,998.93",
+                    "159,088,558.19",
+                    "57,518,086.96",
+                    "43,852,039.35",
+                    "85,660.59",
+                    "-201,959.46"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "归属于上市公司股东的净利润",
+                  "context": " 0.085 年初至报告期末 （1－3 月） 上年初至上年报告期 末 （1－3 月） 比上年同期增减(%) 经营活动产生的现金 流量净额 42,401,828.02 93,777,263.95 -54.78 年初至报告期末 上年初至上年报告期 末 比上年同期增减(%) 营业收入 1,309,474,827.49 1,123,725,073.41 16.53 归属于上市公司股东 的净利润 1,362,745.35 1,136,961.76 19.86 归属于上市公司股东 的扣除非经常性损益 的净利润 -6,048,414.03 -1,520,948.22 不适用 加权平均净资产收益 率（％） 0.0560 0.0469 增加0.0091 个百分点 基本每股收益（元/股） 0.0016 0.0013 23.08 稀释每股收益（元/股） 0.0016 0.0013 23.08 600584 江苏长电科技股份有限公司2014 年第一季度报告 4 扣除非经常性损益项目和金额： 单位：元 币种:人民币 项目 本期金额 （1－3 月） 非流动资产处置损益 -24,579.28 计入当期损益的政府补助，但与公司正 常经营业务密切相关，符合国家政策规 定、按照一定标准定额或定量持续享受 的政府补助除外 8,467,553.41 除上述各项之外的其他",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 307,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "1,362,745.35",
+                    "1,136,961.76",
+                    "19.86",
+                    "-6,048,414.03",
+                    "-1,520,948.22",
+                    "0.0560",
+                    "0.0469",
+                    "0.0091",
+                    "0.0016",
+                    "0.0013",
+                    "23.08",
+                    "0.0016"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "归属于上市公司股东的净利",
+                  "context": " 0.085 年初至报告期末 （1－3 月） 上年初至上年报告期 末 （1－3 月） 比上年同期增减(%) 经营活动产生的现金 流量净额 42,401,828.02 93,777,263.95 -54.78 年初至报告期末 上年初至上年报告期 末 比上年同期增减(%) 营业收入 1,309,474,827.49 1,123,725,073.41 16.53 归属于上市公司股东 的净利润 1,362,745.35 1,136,961.76 19.86 归属于上市公司股东 的扣除非经常性损益 的净利润 -6,048,414.03 -1,520,948.22 不适用 加权平均净资产收益 率（％） 0.0560 0.0469 增加0.0091 个百分点 基本每股收益（元/股） 0.0016 0.0013 23.08 稀释每股收益（元/股） 0.0016 0.0013 23.08 600584 江苏长电科技股份有限公司2014 年第一季度报告 4 扣除非经常性损益项目和金额： 单位：元 币种:人民币 项目 本期金额 （1－3 月） 非流动资产处置损益 -24,579.28 计入当期损益的政府补助，但与公司正 常经营业务密切相关，符合国家政策规 定、按照一定标准定额或定量持续享受 的政府补助除外 8,467,553.41 除上述各项之外的其",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 307,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "1,362,745.35",
+                    "1,136,961.76",
+                    "19.86",
+                    "-6,048,414.03",
+                    "-1,520,948.22",
+                    "0.0560",
+                    "0.0469",
+                    "0.0091",
+                    "0.0016",
+                    "0.0013",
+                    "23.08",
+                    "0.0016"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "经营活动产生的现金流量净额",
+                  "context": "85.20 31.16% 主要系贷款规模增加 所致 投资收益 -23.11 44.80 不适用 主要系参股公司亏损 所致 营业外收入 846.76 596.62 41.93% 主要系计入当期损益 的政府补助增加所致 利润总额 1,958.71 1,269.91 54.24% 主要系控股子公司利 润增加 现金流量表项目 本期数 上年同期数 变动幅度 变动原因 经营活动产生的现 金流量净额 4,240.18 9,377.73 -54.78% 主要系职工薪酬及税 费支付增加所致 投资活动产生的现 金流量净额 -11,336.71 -29,537.45 不适用 主要系设备款支付减 少所致 600584 江苏长电科技股份有限公司2014 年第一季度报告 7 3.2 重要事项进展情况及其影响和解决方案的分析说明 √适用 □不适用 1、公司于2013 年11 月27 日召开的第五届第十次临时董事会审议通过了公 司拟非公开发行A 股股票的相关事项，并经2013 年12 月24 日召开的2013 年 第三次临时股东大会批准。截止报告披露日，申报材料已报中国证券监督委员会 审核。 2、根据本公司2013 年10 月21 日第五届董事会第八次会议决议，公司拟以 霞客分公司的厂房土地与江苏格朗瑞科技有限公司、DARCET PET LED 共同出 资组建江",
+                  "unit_hint": "万元",
+                  "unit_hint_distance_chars": 651,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 11,
+                  "numeric_tokens_after_label": [
+                    "4,240.18",
+                    "9,377.73",
+                    "-54.78%",
+                    "-11,336.71",
+                    "-29,537.45",
+                    "600584",
+                    "2014",
+                    "7",
+                    "3.2",
+                    "1",
+                    "2013",
+                    "11"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "总资产",
+                  "context": "王元甫 会计机构负责人（会计主管人员）姓名 徐静芳 公司负责人王新潮、主管会计工作负责人王元甫及会计机构负责人（会计主管人员）徐静芳保 证季度报告中财务报表的真实、准确、完整。 1.4 公司第一季度报告中的财务报表未经审计 二、 公司主要财务数据和股东变化 2.1 主要财务数据 单位:元 币种:人民币 本报告期末 上年度末 本报告期末比上年度 末增减(%) 总资产 8,079,080,950.78 7,582,526,631.92 6.55 归属于上市公司股东 的净资产 2,434,422,258.65 2,432,351,596.24 0.085 年初至报告期末 （1－3 月） 上年初至上年报告期 末 （1－3 月） 比上年同期增减(%) 经营活动产生的现金 流量净额 42,401,828.02 93,777,263.95 -54.78 年初至报告期末 上年初至上年报告期 末 比上年同期增减(%) 营业收入 1,309,474,827.49 1,123,725,073.41 16.53 归属于上市公司股东 的净利润 1,362,745.35 1,136,961.76 19.86 归属于上市公司股东 的扣除非经常性损益 的净利润 -6,048,414.03 -1,520,948.22 不适用 加权平均净资产收",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 36,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "8,079,080,950.78",
+                    "7,582,526,631.92",
+                    "6.55",
+                    "2,434,422,258.65",
+                    "2,432,351,596.24",
+                    "0.085",
+                    "1",
+                    "3",
+                    "1",
+                    "3",
+                    "42,401,828.02",
+                    "93,777,263.95"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "负债合计",
+                  "context": "动负债： 长期借款 1,190,327,928.00 746,436,378.00 应付债券 长期应付款 65,851,185.06 22,754,336.24 专项应付款 预计负债 递延所得税负债 其他非流动负债 234,681,082.10 235,736,949.16 非流动负债合计 1,490,860,195.16 1,004,927,663.40 负债合计 5,429,257,029.14 4,942,630,188.58 所有者权益（或股东权 益）： 实收资本（或股本） 853,133,610.00 853,133,610.00 资本公积 954,855,135.02 954,855,135.02 减：库存股 专项储备 盈余公积 85,656,825.98 85,656,825.98 一般风险准备 未分配利润 544,119,325.10 542,756,579.75 外币报表折算差额 -3,342,637.45 -4,050,554.51 归属于母公司所有者 权益合计 2,434,422,258.65 2,432,351,596.24 少数股东权益 215,401,662.99 207,544,847.10 所有者权益合计 2,649,823,921.64 2,639,896,443.34 负债和",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 1450,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "5,429,257,029.14",
+                    "4,942,630,188.58",
+                    "853,133,610.00",
+                    "853,133,610.00",
+                    "954,855,135.02",
+                    "954,855,135.02",
+                    "85,656,825.98",
+                    "85,656,825.98",
+                    "544,119,325.10",
+                    "542,756,579.75",
+                    "-3,342,637.45",
+                    "-4,050,554.51"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "流动资产合计",
+                  "context": "5.56 570,889,796.12 预付款项 53,550,354.72 46,657,171.53 应收保费 应收分保账款 应收分保合同准备金 应收利息 应收股利 其他应收款 17,205,354.43 9,463,633.04 买入返售金融资产 存货 700,093,128.42 628,375,387.93 一年内到期的非流动 资产 其他流动资产 流动资产合计 3,087,820,307.15 2,476,319,853.63 非流动资产： 发放委托贷款及垫款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 60,518,170.30 60,518,170.30 投资性房地产 固定资产 3,913,970,580.78 4,058,815,848.06 在建工程 576,793,935.41 541,292,564.62 工程物资 固定资产清理 生产性生物资产 油气资产 无形资产 218,775,283.62 221,869,206.16 开发支出 商誉 长期待摊费用 202,150,356.19 204,658,671.82 递延所得税资产 19,052,317.33 19,052,317.33 其他非流动资产 非流动资产合计 4,991,260,643.63 5,106,206,778.2",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 313,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "3,087,820,307.15",
+                    "2,476,319,853.63",
+                    "60,518,170.30",
+                    "60,518,170.30",
+                    "3,913,970,580.78",
+                    "4,058,815,848.06",
+                    "576,793,935.41",
+                    "541,292,564.62",
+                    "218,775,283.62",
+                    "221,869,206.16"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "流动负债合计",
+                  "context": "息 17,345,679.81 28,542,694.74 应付股利 其他应付款 26,743,305.82 26,386,628.55 应付分保账款 保险合同准备金 代理买卖证券款 代理承销证券款 一年内到期的非流动 负债 186,246,690.58 192,198,240.58 其他流动负债 300,000,000.00 600,000,000.00 流动负债合计 3,938,396,833.98 3,937,702,525.18 非流动负债： 长期借款 1,190,327,928.00 746,436,378.00 应付债券 长期应付款 65,851,185.06 22,754,336.24 专项应付款 预计负债 递延所得税负债 其他非流动负债 234,681,082.10 235,736,949.16 非流动负债合计 1,490,860,195.16 1,004,927,663.40 负债合计 5,429,257,029.14 4,942,630,188.58 所有者权益（或股东权 益）： 实收资本（或股本） 853,133,610.00 853,133,610.00 资本公积 954,855,135.02 954,855,135.02 减：库存股 专项储备 盈余公积 85,656,825.98 85,6",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 1227,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "3,938,396,833.98",
+                    "3,937,702,525.18",
+                    "1,190,327,928.00",
+                    "746,436,378.00",
+                    "65,851,185.06",
+                    "22,754,336.24",
+                    "234,681,082.10",
+                    "235,736,949.16",
+                    "1,490,860,195.16",
+                    "1,004,927,663.40",
+                    "5,429,257,029.14",
+                    "4,942,630,188.58"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "加权平均净资产收益率",
+                  "context": "年初至报告期末 上年初至上年报告期 末 比上年同期增减(%) 营业收入 1,309,474,827.49 1,123,725,073.41 16.53 归属于上市公司股东 的净利润 1,362,745.35 1,136,961.76 19.86 归属于上市公司股东 的扣除非经常性损益 的净利润 -6,048,414.03 -1,520,948.22 不适用 加权平均净资产收益 率（％） 0.0560 0.0469 增加0.0091 个百分点 基本每股收益（元/股） 0.0016 0.0013 23.08 稀释每股收益（元/股） 0.0016 0.0013 23.08 600584 江苏长电科技股份有限公司2014 年第一季度报告 4 扣除非经常性损益项目和金额： 单位：元 币种:人民币 项目 本期金额 （1－3 月） 非流动资产处置损益 -24,579.28 计入当期损益的政府补助，但与公司正 常经营业务密切相关，符合国家政策规 定、按照一定标准定额或定量持续享受 的政府补助除外 8,467,553.41 除上述各项之外的其他营业外收入和 支出 -359,304.02 所得税影响额 -299,515.40 少数股东权益影响额（税后） -372,995.33 合计 7,411,159.38 2.2 截至报告期末的股东总数、前十",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 411,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "0.0560",
+                    "0.0469",
+                    "0.0091",
+                    "0.0016",
+                    "0.0013",
+                    "23.08",
+                    "0.0016",
+                    "0.0013",
+                    "23.08",
+                    "600584",
+                    "2014",
+                    "4"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "基本每股收益",
+                  "context": "12,699,106.84 减：所得税费用 8,047,532.70 4,413,595.88 五、净利润（净亏损以“－”号填 列） 11,539,561.23 8,285,510.96 归属于母公司所有者的净利 润 1,362,745.35 1,136,961.76 少数股东损益 10,176,815.88 7,148,549.20 六、每股收益： （一）基本每股收益 0.0016 0.0013 （二）稀释每股收益 0.0016 0.0013 七、其他综合收益 八、综合收益总额 归属于母公司所有者的综合 收益总额 归属于少数股东的综合收益 总额 法定代表人：王新潮 主管会计工作负责人：王元甫 会计机构负责人：徐静芳 600584 江苏长电科技股份有限公司2014 年第一季度报告 13 母公司利润表 2014 年1—3 月 单位:元 币种:人民币 项目 本期金额 上期金额 一、营业收入 872,365,738.86 842,562,054.86 减：营业成本 740,782,867.35 709,874,582.28 营业税金及附加 29,436.26 522,691.01 销售费用 10,648,531.34 11,535,716.88 管理费用 101,931,167.82 96,107,624.77 财务费用",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 891,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 8,
+                  "numeric_tokens_after_label": [
+                    "0.0016",
+                    "0.0013",
+                    "0.0016",
+                    "0.0013",
+                    "600584",
+                    "2014",
+                    "13",
+                    "2014",
+                    "1",
+                    "3",
+                    "872,365,738.86",
+                    "842,562,054.86"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "存货",
+                  "context": "资产 应收票据 495,928,539.10 351,682,750.59 应收账款 610,617,245.56 570,889,796.12 预付款项 53,550,354.72 46,657,171.53 应收保费 应收分保账款 应收分保合同准备金 应收利息 应收股利 其他应收款 17,205,354.43 9,463,633.04 买入返售金融资产 存货 700,093,128.42 628,375,387.93 一年内到期的非流动 资产 其他流动资产 流动资产合计 3,087,820,307.15 2,476,319,853.63 非流动资产： 发放委托贷款及垫款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 60,518,170.30 60,518,170.30 投资性房地产 固定资产 3,913,970,580.78 4,058,815,848.06 在建工程 576,793,935.41 541,292,564.62 工程物资 固定资产清理 生产性生物资产 油气资产 无形资产 218,775,283.62 221,869,206.16 开发支出 商誉 长期待摊费用 202,150,356.19 204,658,671.82 递延所得税资产 19,052,317.33 19,05",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 260,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 14,
+                  "numeric_tokens_after_label": [
+                    "700,093,128.42",
+                    "628,375,387.93",
+                    "3,087,820,307.15",
+                    "2,476,319,853.63",
+                    "60,518,170.30",
+                    "60,518,170.30",
+                    "3,913,970,580.78",
+                    "4,058,815,848.06",
+                    "576,793,935.41",
+                    "541,292,564.62"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "应收账款",
+                  "context": "4 年第一季度报告 8 四、 附录 合并资产负债表 2014 年3 月31 日 编制单位:江苏长电科技股份有限公司 单位:元 币种:人民币 项目 期末余额 年初余额 流动资产： 货币资金 1,210,425,684.92 869,251,114.42 结算备付金 拆出资金 交易性金融资产 应收票据 495,928,539.10 351,682,750.59 应收账款 610,617,245.56 570,889,796.12 预付款项 53,550,354.72 46,657,171.53 应收保费 应收分保账款 应收分保合同准备金 应收利息 应收股利 其他应收款 17,205,354.43 9,463,633.04 买入返售金融资产 存货 700,093,128.42 628,375,387.93 一年内到期的非流动 资产 其他流动资产 流动资产合计 3,087,820,307.15 2,476,319,853.63 非流动资产： 发放委托贷款及垫款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 60,518,170.30 60,518,170.30 投资性房地产 固定资产 3,913,970,580.78 4,058,815,848.06 在建工程 576,793,935.41 541,292",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 118,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 14,
+                  "numeric_tokens_after_label": [
+                    "610,617,245.56",
+                    "570,889,796.12",
+                    "53,550,354.72",
+                    "46,657,171.53",
+                    "17,205,354.43",
+                    "9,463,633.04",
+                    "700,093,128.42",
+                    "628,375,387.93",
+                    "3,087,820,307.15",
+                    "2,476,319,853.63"
+                  ],
+                  "has_parent_company_columns": false
+                }
+              ],
+              "extracted_report_period": "2014 年第一季度",
+              "body_excerpt": "0,000 万元人民币，本公司占 股为40.62%，该公司尚在设立中。 3、根据本公司2014 年2 月19 日第五届董事会第十三次会议决议，公司拟 与中芯国际集成电路制造有限公司组建合资公司，注册资本拟定为5,000 万美元， 本公司占股为49%；同时为其设立先进后段倒装封装测试的全资子公司，注册资 本拟定为2 亿元人民币。两个新设公司尚在设立中。 3.3 公司及持股5%以上的股东承诺事项履行情况 √适用 □不适用 承诺背景 承诺方 承诺主要内容 履行 情况 与首次公开发 行相关的承诺 第一大股东江苏新潮科技集 团有限公司 关于避免同业竞争的 相关承诺 严格 履行 与公司再融资 相关的承诺 实际控制人王新潮先生/第一 大股东江苏新潮科技集团有 限公司 关于避免同业竞争的 相关承诺 严格 履行 3.4 预测年初至下一报告期期末的累计净利润可能为亏损或者与上年同期相比 发生重大变动的警示及原因说明 □适用 √不适用 江苏长电科技股",
+              "body_keyword_hits": [
+                "集成电路",
+                "封装",
+                "测试"
+              ]
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_BUSINESS_CONTEXT_PIT",
+              "published_date": "2014-04-17",
+              "title": "2013年年度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-17/63856239.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "mupdf_text",
+              "financial_metric_contexts": [
+                {
+                  "label": "营业收入",
+                  "context": "并着手IT 落地的准备。 公司2014 年获得江苏省质量管理优秀奖。基板封装产品得到客户好评，连续多 个季度保持零投诉，良率和交期均达到和超过了国际同行的先进水平。圆片级封装 产品第二次获得国际知名客户TI 全球最佳供应商奖。 (二) 主营业务分析 1、 利润表及现金流量表相关科目变动分析表 单位：元 币种:人民币 科目 本期数 上年同期数 变动比例（%） 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 营业成本 4,091,724,190.38 3,804,287,428.95 7.56 销售费用 82,778,960.79 67,027,594.94 23.50 管理费用 674,905,048.54 539,285,731.77 25.15 财务费用 176,261,399.20 157,255,118.32 12.09 经营活动产生的现金流量净额 810,322,250.02 506,252,315.42 60.06 投资活动产生的现金流量净额 -1,144,526,295.77 -1,019,524,499.70 不适用 筹资活动产生的现金流量净额 396,660,725.74 548,003,492.71 -27.62 研发支出 314,307,907.06",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 29,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 11,
+                  "numeric_tokens_after_label": [
+                    "5,102,060,114.85",
+                    "4,436,159,748.06",
+                    "15.01",
+                    "4,091,724,190.38",
+                    "3,804,287,428.95",
+                    "7.56",
+                    "82,778,960.79",
+                    "67,027,594.94",
+                    "23.50",
+                    "674,905,048.54",
+                    "539,285,731.77",
+                    "25.15"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业总收入",
+                  "context": "194,199,583.43 负债和所有者权 益（或股东权益）总计 6,242,783,886.35 6,151,328,104.62 法定代表人：王新潮 主管会计工作负责人：王元甫 会计机构负责人：徐静芳 江苏长电科技股份有限公司 2013 年年度报告 49 合并利润表 2013 年1—12 月 单位:元 币种:人民币 项目 附注 本期金额 上期金额 一、营业总收入 5,102,060,114.85 4,436,159,748.06 其中：营业收入 5-32 5,102,060,114.85 4,436,159,748.06 利息收入 已赚保费 手续费及佣金收入 二、营业总成本 5,036,173,035.60 4,588,070,415.55 其中：营业成本 5-32 4,091,724,190.38 3,804,287,428.95 利息支出 手续费及佣金支出 退保金 赔付支出净额 提取保险合同准备金净 额 保单红利支出 分保费用 营业税金及附加 5-33 6,592,714.50 7,538,780.13 销售费用 5-34 82,778,960.79 67,027,594.94 管理费用 5-35 674,905,048.54 539,285,731.77 财务费用 5-36 176,261,399.2",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 26,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 10,
+                  "numeric_tokens_after_label": [
+                    "5,102,060,114.85",
+                    "4,436,159,748.06",
+                    "5",
+                    "-32",
+                    "5,102,060,114.85",
+                    "4,436,159,748.06",
+                    "5,036,173,035.60",
+                    "4,588,070,415.55",
+                    "5",
+                    "-32",
+                    "4,091,724,190.38",
+                    "3,804,287,428.95"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业成本",
+                  "context": "评，连续多 个季度保持零投诉，良率和交期均达到和超过了国际同行的先进水平。圆片级封装 产品第二次获得国际知名客户TI 全球最佳供应商奖。 (二) 主营业务分析 1、 利润表及现金流量表相关科目变动分析表 单位：元 币种:人民币 科目 本期数 上年同期数 变动比例（%） 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 营业成本 4,091,724,190.38 3,804,287,428.95 7.56 销售费用 82,778,960.79 67,027,594.94 23.50 管理费用 674,905,048.54 539,285,731.77 25.15 财务费用 176,261,399.20 157,255,118.32 12.09 经营活动产生的现金流量净额 810,322,250.02 506,252,315.42 60.06 投资活动产生的现金流量净额 -1,144,526,295.77 -1,019,524,499.70 不适用 筹资活动产生的现金流量净额 396,660,725.74 548,003,492.71 -27.62 研发支出 314,307,907.06 221,956,401.01 41.61 资产减值损失 3,910,722.19 12,",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 74,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 11,
+                  "numeric_tokens_after_label": [
+                    "4,091,724,190.38",
+                    "3,804,287,428.95",
+                    "7.56",
+                    "82,778,960.79",
+                    "67,027,594.94",
+                    "23.50",
+                    "674,905,048.54",
+                    "539,285,731.77",
+                    "25.15",
+                    "176,261,399.20",
+                    "157,255,118.32",
+                    "12.09"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "归属于上市公司股东的净利润",
+                  "context": "013 年年度报告 9 第三节 会计数据和财务指标摘要 一、 报告期末公司近三年主要会计数据和财务指标 (一) 主要会计数据 单位：元 币种：人民币 主要会计数据 2013 年 2012 年 本期比上年 同期增减 (%) 2011 年 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 3,762,432,529.90 归属于上市公司股东的 净利润 11,122,225.59 10,410,043.11 6.84 67,317,066.50 归属于上市公司股东的 扣除非经常性损益的净 利润 -478,819.74 -173,041,082.16 不适用 -37,726,673.19 经营活动产生的现金流 量净额 810,322,250.02 506,252,315.42 60.06 484,593,336.14 2013 年末 2012 年末 本期末比上 年同期末增 减(%) 2011 年末 归属于上市公司股东的 净资产 2,432,351,596.24 2,422,767,315.59 0.40 2,412,360,505.29 总资产 7,582,526,631.92 7,010,379,259.33 8.16 6,016,483,247.51 (二) 主要财务数据 主要财务指标 2013",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 113,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "主要会计数据",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 7,
+                  "numeric_tokens_after_label": [
+                    "11,122,225.59",
+                    "10,410,043.11",
+                    "6.84",
+                    "67,317,066.50",
+                    "-478,819.74",
+                    "-173,041,082.16",
+                    "-37,726,673.19",
+                    "810,322,250.02",
+                    "506,252,315.42",
+                    "60.06",
+                    "484,593,336.14",
+                    "2013"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "归属于上市公司股东的净利",
+                  "context": "013 年年度报告 9 第三节 会计数据和财务指标摘要 一、 报告期末公司近三年主要会计数据和财务指标 (一) 主要会计数据 单位：元 币种：人民币 主要会计数据 2013 年 2012 年 本期比上年 同期增减 (%) 2011 年 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 3,762,432,529.90 归属于上市公司股东的 净利润 11,122,225.59 10,410,043.11 6.84 67,317,066.50 归属于上市公司股东的 扣除非经常性损益的净 利润 -478,819.74 -173,041,082.16 不适用 -37,726,673.19 经营活动产生的现金流 量净额 810,322,250.02 506,252,315.42 60.06 484,593,336.14 2013 年末 2012 年末 本期末比上 年同期末增 减(%) 2011 年末 归属于上市公司股东的 净资产 2,432,351,596.24 2,422,767,315.59 0.40 2,412,360,505.29 总资产 7,582,526,631.92 7,010,379,259.33 8.16 6,016,483,247.51 (二) 主要财务数据 主要财务指标 201",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 113,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "主要会计数据",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 5,
+                  "numeric_tokens_after_label": [
+                    "11,122,225.59",
+                    "10,410,043.11",
+                    "6.84",
+                    "67,317,066.50",
+                    "-478,819.74",
+                    "-173,041,082.16",
+                    "-37,726,673.19",
+                    "810,322,250.02",
+                    "506,252,315.42",
+                    "60.06",
+                    "484,593,336.14",
+                    "2013"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "经营活动产生的现金流量净额",
+                  "context": "期研发支出比上年同期上升41.61%，主要是公司加大新产品、新工艺如 FC 封装、MIS 材料、WL-LED、 TSV/FC 等研发力度所致。 2、本期研发支出中已包含国家项目6,632.63 万元。 江苏长电科技股份有限公司 2013 年年度报告 15 6、 现金流 单位:万元 币种:人民币 现金流量表项目 2013 年 2012 年 变动幅度 变动原因 经营活动产生的现 金流量净额 81,032.23 50,625.23 60.06% 主要系销售收入增 加、票据结算增加所 致 投资活动产生的现 金流量净额 -114,452.63 -101,952.45 不适用 主要系固定资产增 加所致 筹资活动产生的现 金流量净额 39,666.07 54,800.35 -27.62% 主要系质押保证金 增加所致 (三) 行业、产品或地区经营情况分析 1、 主营业务分行业、分产品情况 单位:元 币种:人民币 主营业务分行业情况 分行业 营业收入 营业成本 毛利率 （％） 营业收入 比上年增 减(%) 营业成本 比上年增 减(%) 毛利率比 上年增减 （%） 电子元器 件 5,080,761,741.81 4,077,143,194.10 19.75 14.94 7.39 增加5.63 个百分点 主营业务分产品情况 分产品 营业收入 营业成本 ",
+                  "unit_hint": "万元",
+                  "unit_hint_distance_chars": 40,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 8,
+                  "numeric_tokens_after_label": [
+                    "81,032.23",
+                    "50,625.23",
+                    "60.06%",
+                    "-114,452.63",
+                    "-101,952.45",
+                    "39,666.07",
+                    "54,800.35",
+                    "-27.62%",
+                    "1"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "资产总额",
+                  "context": "权 比例（%） 一、联营企业 国富瑞数据系统有限 公司 有限公司 北京市 付诚 计算机软 硬件及网 络等技术 开发 19,863 19.99 19.99 华进半导体封装先导 技术研发中心有限公 司 有限公司 无锡市 叶甜春 半导体封 装共性先 导技术开 发 10,000 20.00 20.00 表2 单位：万元 被投资单位名称 关联关系 组织机构 代码 期末资产 总额 期末负债 总额 期末净资产 总额 本期营业 收入总额 本期 净利润 一、联营企业 国富瑞数据系统有 限公司 重大影响 75670132-5 29,342.66 11,995.01 17,347.64 12,872.09 157.96 华进半导体封装先 导技术研发中心有 限公司 重大影响 05515812-0 20,075.53 14,293.27 5,782,25 33.87 -1,615.55 江苏长电科技股份有限公司 2013 年年度报告 84 （3）本公司的投资变现及投资收益汇回没有重大限制。 8、固定资产 （1）固定资产情况： 项目 期初账面余额 本期增加 本期减少 期末账面余额 一、账面原值合计： 6,804,734,451.17 770,869,341.69 112,886,864.52 7,462,716,928.34 其中：房屋建筑",
+                  "unit_hint": "万元",
+                  "unit_hint_distance_chars": 24,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 3,
+                  "numeric_tokens_after_label": [
+                    "75670132",
+                    "-5",
+                    "29,342.66",
+                    "11,995.01",
+                    "17,347.64",
+                    "12,872.09",
+                    "157.96",
+                    "05515812",
+                    "-0",
+                    "20,075.53",
+                    "14,293.27",
+                    "5,782,25"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "总资产",
+                  "context": "9 经营活动产生的现金流 量净额 810,322,250.02 506,252,315.42 60.06 484,593,336.14 2013 年末 2012 年末 本期末比上 年同期末增 减(%) 2011 年末 归属于上市公司股东的 净资产 2,432,351,596.24 2,422,767,315.59 0.40 2,412,360,505.29 总资产 7,582,526,631.92 7,010,379,259.33 8.16 6,016,483,247.51 (二) 主要财务数据 主要财务指标 2013 年 2012 年 本期比上年同 期增减(%) 2011 年 基本每股收益（元／股） 0.01 0.01 0 0.08 稀释每股收益（元／股） 0.01 0.01 0 0.08 扣除非经常性损益后的基 本每股收益（元／股） -0.0006 -0.20 不适用 -0.04 加权平均净资产收益率（%） 0.46 0.43 增加0.03 个百 分点 2.80 扣除非经常性损益后的加 权平均净资产收益率（%） -0.02 -7.16 不适用 -1.57 江苏长电科技股份有限公司 2013 年年度报告 10 二、 非经常性损益项目和金额 单位：元 币种：人民币 非经常性损益项目 2013 年金额 2012",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 425,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "主要会计数据",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 5,
+                  "numeric_tokens_after_label": [
+                    "7,582,526,631.92",
+                    "7,010,379,259.33",
+                    "8.16",
+                    "6,016,483,247.51",
+                    "2013",
+                    "2012",
+                    "2011",
+                    "0.01",
+                    "0.01",
+                    "0",
+                    "0.08",
+                    "0.01"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "负债合计",
+                  "context": "5 746,436,378.00 375,123,000.00 应付债券 长期应付款 5-26 22,754,336.24 专项应付款 预计负债 递延所得税负债 5-12 773,267.32 其他非流动负债 5-27 235,736,949.16 197,569,134.51 非流动负债合计 1,004,927,663.40 573,465,401.83 负债合计 4,942,630,188.58 4,414,821,018.09 所有者权益（或股东权 益）： 实收资本（或股本）5-28 853,133,610.00 853,133,610.00 资本公积 5-29 954,855,135.02 954,855,135.02 减：库存股 专项储备 盈余公积 5-30 85,656,825.98 85,656,825.98 一般风险准备 未分配利润 5-31 542,756,579.75 531,634,354.16 外币报表折算差额 -4,050,554.51 -2,512,609.57 归属于母公司所有 者权益合计 2,432,351,596.24 2,422,767,315.59 少数股东权益 207,544,847.10 172,790,925.65 所有者权益合 计 2,639,896,443.34 ",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 1577,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "4,942,630,188.58",
+                    "4,414,821,018.09",
+                    "5",
+                    "-28",
+                    "853,133,610.00",
+                    "853,133,610.00",
+                    "5",
+                    "-29",
+                    "954,855,135.02",
+                    "954,855,135.02",
+                    "5",
+                    "-30"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "流动资产合计",
+                  "context": ",246.39 预付款项 5-4 46,657,171.53 44,629,091.47 应收保费 应收分保账款 应收分保合同准备 金 应收利息 应收股利 其他应收款 5-5 9,463,633.04 2,122,151.50 买入返售金融资产 存货 5-6 628,375,387.93 590,889,339.83 一年内到期的非流 动资产 其他流动资产 流动资产合计 2,476,319,853.63 2,206,807,752.38 非流动资产： 发放委托贷款及垫 款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 5-7 60,518,170.30 62,274,474.31 投资性房地产 固定资产 5-8 4,058,815,848.06 3,891,442,571.43 在建工程 5-9 541,292,564.62 384,104,172.05 工程物资 固定资产清理 生产性生物资产 油气资产 无形资产 5-10 221,869,206.16 229,704,215.52 开发支出 商誉 长期待摊费用 5-11 204,658,671.82 216,844,131.11 递延所得税资产 5-12 19,052,317.33 19,201,942.53 其他非流动资产 非流动资产合计 5,10",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 338,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "2,476,319,853.63",
+                    "2,206,807,752.38",
+                    "5",
+                    "-7",
+                    "60,518,170.30",
+                    "62,274,474.31",
+                    "5",
+                    "-8",
+                    "4,058,815,848.06",
+                    "3,891,442,571.43",
+                    "5",
+                    "-9"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "流动负债合计",
+                  "context": " 24,856,566.46 应付股利 其他应付款 5-22 26,386,628.55 22,037,640.27 应付分保账款 保险合同准备金 代理买卖证券款 代理承销证券款 一年内到期的非流 动负债 5-23 192,198,240.58 524,877,000.00 其他流动负债 5-24 600,000,000.00 400,000,000.00 流动负债合计 3,937,702,525.18 3,841,355,616.26 非流动负债： 长期借款 5-25 746,436,378.00 375,123,000.00 应付债券 长期应付款 5-26 22,754,336.24 专项应付款 预计负债 递延所得税负债 5-12 773,267.32 其他非流动负债 5-27 235,736,949.16 197,569,134.51 非流动负债合计 1,004,927,663.40 573,465,401.83 负债合计 4,942,630,188.58 4,414,821,018.09 所有者权益（或股东权 益）： 实收资本（或股本）5-28 853,133,610.00 853,133,610.00 资本公积 5-29 954,855,135.02 954,855,135.02 减：库存股 专项储备 盈",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 1341,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "3,937,702,525.18",
+                    "3,841,355,616.26",
+                    "5",
+                    "-25",
+                    "746,436,378.00",
+                    "375,123,000.00",
+                    "5",
+                    "-26",
+                    "22,754,336.24",
+                    "5",
+                    "-12",
+                    "773,267.32"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "加权平均净资产收益率",
+                  "context": "他符合非经常性损益定义的损益项目 -- 所得税影响额 2,602,922.70 少数股东权益影响额（税后） 3,241,098.73 合计 11,601,045.33 江苏长电科技股份有限公司 2013 年年度报告 124 2、根据《公开发行证券的公司信息披露编报规则第15 号》计算的本报告期内净资产收益 率、每股收益的财务数据如下： 会计期间 报告期利润 加权平均 净资产收益率 （%） 每股收益 基本 每股收益 稀释 每股收益 2013 年度 归属于公司普通股股东的净利润 0.46 0.01 0.01 扣除非经常性损益后归属于公司普通股股东的净利 润 -0.02 -0.0006 -0.0006 2012 年度 归属于公司普通股股东的净利润 0.43 0.01 0.01 扣除非经常性损益后归属于公司普通股股东的净利 润 -7.16 -0.20 -0.20 计算过程： 相关数据 本期数 归属于母公司的净利润 ① 1,112.22 非经常性损益 1,160.10 扣除非经常性损益后归属于母公司的净利润 ② -47.88 期末净资产 ③ 243,235.16 加权平均净资产 ④ 242,755.94 当期发行在外的普通股加权平均数 ⑤ 85,313.36 考虑稀释性潜在普通股的普通股加权平均数 ⑥ 85,313.36 净资产收益率",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 850,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 6,
+                  "numeric_tokens_after_label": [
+                    "2013",
+                    "0.46",
+                    "0.01",
+                    "0.01",
+                    "-0.02",
+                    "-0.0006",
+                    "-0.0006",
+                    "2012",
+                    "0.43",
+                    "0.01",
+                    "0.01",
+                    "-7.16"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "基本每股收益",
+                  "context": ".61 减：所得税费用 5-42 29,703,391.96 21,348,640.86 五、净利润（净亏损以“－”号填 列） 48,806,445.06 39,270,407.75 归属于母公司所有者的净利润 11,122,225.59 10,410,043.11 少数股东损益 37,684,219.47 28,860,364.64 六、每股收益： （一）基本每股收益 0.01 0.01 （二）稀释每股收益 0.01 0.01 七、其他综合收益 -1,391,642.96 -8,913.81 八、综合收益总额 47,414,802.10 39,261,493.94 归属于母公司所有者的综合收 益总额 9,584,280.65 10,406,810.30 归属于少数股东的综合收益总 额 37,830,521.45 28,854,683.64 法定代表人：王新潮 主管会计工作负责人：王元甫 会计机构负责人：徐静芳 江苏长电科技股份有限公司 2013 年年度报告 50 母公司利润表 2013 年1—12 月 单位:元 币种:人民币 项目 附注 本期金额 上期金额 一、营业收入 11-4 3,763,685,405.73 3,479,164,530.76 减：营业成本 11-4 3,178,014,559.56 3,10",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 1026,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 8,
+                  "numeric_tokens_after_label": [
+                    "0.01",
+                    "0.01",
+                    "0.01",
+                    "0.01",
+                    "-1,391,642.96",
+                    "-8,913.81",
+                    "47,414,802.10",
+                    "39,261,493.94",
+                    "9,584,280.65",
+                    "10,406,810.30",
+                    "37,830,521.45",
+                    "28,854,683.64"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "存货",
+                  "context": "682,750.59 380,686,245.27 应收账款 5-3 570,889,796.12 493,181,246.39 预付款项 5-4 46,657,171.53 44,629,091.47 应收保费 应收分保账款 应收分保合同准备 金 应收利息 应收股利 其他应收款 5-5 9,463,633.04 2,122,151.50 买入返售金融资产 存货 5-6 628,375,387.93 590,889,339.83 一年内到期的非流 动资产 其他流动资产 流动资产合计 2,476,319,853.63 2,206,807,752.38 非流动资产： 发放委托贷款及垫 款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 5-7 60,518,170.30 62,274,474.31 投资性房地产 固定资产 5-8 4,058,815,848.06 3,891,442,571.43 在建工程 5-9 541,292,564.62 384,104,172.05 工程物资 固定资产清理 生产性生物资产 油气资产 无形资产 5-10 221,869,206.16 229,704,215.52 开发支出 商誉 长期待摊费用 5-11 204,658,671.82 216,844,131.11 ",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 281,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 14,
+                  "numeric_tokens_after_label": [
+                    "5",
+                    "-6",
+                    "628,375,387.93",
+                    "590,889,339.83",
+                    "2,476,319,853.63",
+                    "2,206,807,752.38",
+                    "5",
+                    "-7",
+                    "60,518,170.30",
+                    "62,274,474.31",
+                    "5",
+                    "-8"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "应收账款",
+                  "context": "二、 财务报表 合并资产负债表 2013 年12 月31 日 编制单位:江苏长电科技股份有限公司 单位:元 币种:人民币 项目 附注 期末余额 年初余额 流动资产： 货币资金 5-1 869,251,114.42 695,299,677.92 结算备付金 拆出资金 交易性金融资产 应收票据 5-2 351,682,750.59 380,686,245.27 应收账款 5-3 570,889,796.12 493,181,246.39 预付款项 5-4 46,657,171.53 44,629,091.47 应收保费 应收分保账款 应收分保合同准备 金 应收利息 应收股利 其他应收款 5-5 9,463,633.04 2,122,151.50 买入返售金融资产 存货 5-6 628,375,387.93 590,889,339.83 一年内到期的非流 动资产 其他流动资产 流动资产合计 2,476,319,853.63 2,206,807,752.38 非流动资产： 发放委托贷款及垫 款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 5-7 60,518,170.30 62,274,474.31 投资性房地产 固定资产 5-8 4,058,815,848.06 3,891,442,571.43 在建",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 127,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 14,
+                  "numeric_tokens_after_label": [
+                    "5",
+                    "-3",
+                    "570,889,796.12",
+                    "493,181,246.39",
+                    "5",
+                    "-4",
+                    "46,657,171.53",
+                    "44,629,091.47",
+                    "5",
+                    "-5",
+                    "9,463,633.04",
+                    "2,122,151.50"
+                  ],
+                  "has_parent_company_columns": false
+                }
+              ],
+              "extracted_report_period": "2013 年",
+              "body_excerpt": "潮集团控制 会计师事务所 指 江苏公证天业会计师事务所 （特殊普通合伙） 报告期 指 2013 年度 公司章程 指 江苏长电科技股份有限公司章 程 封装 指 将集成电路或分立器件芯片装 入特制的管壳或用特等材料将 其包容起来，保护芯片免受外 界影响而能稳定可靠地工作； 同时通过封装的不同形式，可 以方便地装配（焊接）于各类 整机 IC、集成电路、芯片 指 集成电路（Integrated Circuit, 简称IC，俗称芯片）是一种微 型电子器件或部件。采用一定 江苏长电科技股份有限公司 2013 年年度报告 5 的工艺，把一个电路中所需的 晶体管、二极管、电阻、电容 和电感等元件及布线互连一 起，制作在一小块或几小块半 导体晶片或介质基片上，然后 封装在一个管壳内，成为具有 所需电路功能的微型结构。 分立器件、TR 指 只具备单一功能的电路，包括 电容、电阻、晶体管和熔断丝 等 IDM 指 从事集成电路设计、芯片制造、 封装测试",
+              "body_keyword_hits": [
+                "集成电路",
+                "芯片",
+                "封装",
+                "测试",
+                "半导体",
+                "电子设备"
+              ],
+              "business_context_hits": [
+                {
+                  "context": "七、 其他有关资料 公司聘请的会计师事务所名称（境 内） 名称 江苏公证天业会计师事务 所（特殊普通合伙） 办公地址 江苏省无锡市开发区旺庄 路生活区 签字会计师姓名 秦志军 季军 江苏长电科技股份有限公司 2013 年年度报告 9 第三节 会计数据和财务指标摘要 一、 报告期末公司近三年主要会计数据和财务指标 (一) 主要会计数据 单位：元 币种：人民币 主要会计数据 2013 年 2012 年 本期比上年 同期增减 (%) 2011 年 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 3,762,432,529.90 归属于上市公司股东的 净利润 11,122,225.59 10,410,043.11 6.84 67,317,066.50 归属于上市公司股东的 扣除",
+                  "keyword_hits": [
+                    "测试",
+                    "半导体"
+                  ],
+                  "business_anchor_hits": [
+                    "营业收入"
+                  ]
+                },
+                {
+                  "context": "(2) 以实物销售为主的公司产品收入影响因素分析 项目 生产量 销售量 本期数 上年同期 同比 本期数 上年同期 同比 芯片封测 （亿颗） 316.85 291.31 8.77% 326.55 288.81 13.07% WL-CSP (亿颗） 17.97 14.01 28.26% 17.43 13.84 25.94% Bumping (万片次) 68.8 43.02 59.92% 67.42 42.38 59.08% 芯片 （万片） 73.69 70.69 4.24% 72.32 68.94 4.90% Bumping 产销量大幅增加主要系报告期内订单增加，产能利用率提高所致",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "business_anchor_hits": [
+                    "产品收入",
+                    "产能"
+                  ]
+                },
+                {
+                  "context": "3、 成本 (1) 成本分析表 单位:元 币种:人民币 分行业情况 分行业 成本构成 项目 本期金额 本期占总 成本比例 (%) 上年同期金额 上年同期 占总成本 比例(%) 本期金额 较上年同 期变动比 例(%) 电子元器 件 4,077,143,194.10 100 3,796,524,946.29 100 7.39 分产品情况 分产品 成本构成 项目 本期金额 本期占总 成本比例 (%) 上年同期金额 上年同期 占总成本 比例(%) 本期金额 较上年同 期变动比 例(%) 芯片封测 （见下表） 3,884,475,184.52 95.27 3,595,594,880.63 94.71 8.03 芯片销售 （见下表） 192,668,009.58 4.73 200,930,065.66 5.29 -4.11",
+                  "keyword_hits": [
+                    "芯片",
+                    "封装"
+                  ],
+                  "business_anchor_hits": [
+                    "分产品",
+                    "营业收入"
+                  ]
+                },
+                {
+                  "context": "江苏长电科技股份有限公司 2013 年年度报告 15 6、 现金流 单位:万元 币种:人民币 现金流量表项目 2013 年 2012 年 变动幅度 变动原因 经营活动产生的现 金流量净额 81,032.23 50,625.23 60.06% 主要系销售收入增 加、票据结算增加所 致 投资活动产生的现 金流量净额 -114,452.63 -101,952.45 不适用 主要系固定资产增 加所致 筹资活动产生的现 金流量净额 39,666.07 54,800.35 -27.62% 主要系质押保证金 增加所致 (三) 行业、产品或地区经营情况分析 1、 主营业务分行业、分产品情况 单位:元 币种:人民币 主营业务分行业情况 分行业 营业收入 营业成本 毛利率 （％） 营业收入 比上年增 减(%) 营业成本 比上年增 ",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "business_anchor_hits": [
+                    "主营业务",
+                    "分产品",
+                    "营业收入"
+                  ]
+                },
+                {
+                  "context": "5、圆片级先进封装从技术到产能已具有较强的国际竞争能力",
+                  "keyword_hits": [
+                    "封装"
+                  ],
+                  "business_anchor_hits": [
+                    "产能"
+                  ]
+                },
+                {
+                  "context": "32、营业收入 （1）营业收入 项目 本期发生额 上期发生额 主营业务收入 5,080,761,741.81 4,420,533,497.18 其他业务收入 21,298,373.04 15,626,250.88 营业成本 4,091,724,190.38 3,804,287,428.95 （2）主营业务收入(分行业) 行业名称 本期发生额 上期发生额 营业收入 营业成本 营业收入 营业成本 电子元器件 5,080,761,741.81 4,077,143,194.10 4,420,533,497.18 3,796,524,946.29 合计 5,080,761,741.81 4,077,143,194.10 4,420,533,497.18 3,796,524,946.29 （3）主营业务收入(分产品) 行业",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "business_anchor_hits": [
+                    "主营业务",
+                    "业务收入",
+                    "分产品",
+                    "营业收入"
+                  ]
+                }
+              ],
+              "order_body_verified": false,
+              "order_activity_body_verified": true,
+              "order_body_context_hits": [
+                {
+                  "context": "(2) 以实物销售为主的公司产品收入影响因素分析 项目 生产量 销售量 本期数 上年同期 同比 本期数 上年同期 同比 芯片封测 （亿颗） 316.85 291.31 8.77% 326.55 288.81 13.07% WL-CSP (亿颗） 17.97 14.01 28.26% 17.43 13.84 25.94% Bumping (万片次) 68.8 43.02 59.92% 67.42 42.38 59.08% 芯片 （万片） 73.69 70.69 4.24% 72.32 68.94 4.90% Bumping 产销量大幅增加主要系报告期内订单增加，产能利用率提高所致",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "order_term_hits": "订单增加",
+                  "evidence_type": "ORDER_ACTIVITY_TREND"
+                }
+              ],
+              "order_body_term_hits": [
+                "订单增加"
+              ]
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_BUSINESS_CONTEXT_PIT",
+              "published_date": "2014-04-17",
+              "title": "2013年年度报告摘要",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-17/63856230.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "mupdf_text",
+              "financial_metric_contexts": [
+                {
+                  "label": "营业收入",
+                  "context": "着手IT 落地的准 备。 公司2014 年获得江苏省质量管理优秀奖。基板封装产品得到客户好评，连 续多个季度保持零投诉，良率和交期均达到和超过了国际同行的先进水平。圆片 级封装产品第二次获得国际知名客户TI 全球最佳供应商奖。 (二) 主营业务分析 1、 利润表及现金流量表相关科目变动分析表 单位：元 币种:人民币 科目 本期数 上年同期数 变动比例（%） 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 营业成本 4,091,724,190.38 3,804,287,428.95 7.56 销售费用 82,778,960.79 67,027,594.94 23.50 管理费用 674,905,048.54 539,285,731.77 25.15 财务费用 176,261,399.20 157,255,118.32 12.09 经营活动产生的现金流量净额 810,322,250.02 506,252,315.42 60.06 投资活动产生的现金流量净额 -1,144,526,295.77 -1,019,524,499.70 不适用 筹资活动产生的现金流量净额 396,660,725.74 548,003,492.71 -27.62 研发支出 314,307,907.06",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 29,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 11,
+                  "numeric_tokens_after_label": [
+                    "5,102,060,114.85",
+                    "4,436,159,748.06",
+                    "15.01",
+                    "4,091,724,190.38",
+                    "3,804,287,428.95",
+                    "7.56",
+                    "82,778,960.79",
+                    "67,027,594.94",
+                    "23.50",
+                    "674,905,048.54",
+                    "539,285,731.77",
+                    "25.15"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业总收入",
+                  "context": "装产品的升级扩能；设立MIS 新型封装材料 专业公司，推动MIS 的产业化运作；推动高像素摄像模组国内应用市场的开发， 尽快做大做强高端摄像头模组板块；学习行业先进管理经验，不断提升自身的管 理能力和水平，为建成技术先进、管理成熟、客户满意、业绩优良国际一流的封 测企业奠定基础，为下一轮的可持续发展全面作好准备。 (三)经营计划 预计2014 年度公司将实现营业总收入60 亿元，营业总成本将控制在 58.5 亿元左右。该生产经营目标并不代表公司对2014 年度的盈利预测，能否实 现取决于市场状况变化、公司经营等多种因素，存在不确定性。 （四）、因维持当前业务并完成在建投资项目公司所需的资金需求 1、2014 年公司资本支出计划 1.1 汽车用功率驱动混合集成电路技改扩能项目，项目总投资为5,380 万元， 资金来源为企业自筹，具体详见公司第五届第十四次董事会决议公告。 1.2、对位于江阴城东厂南区新建厂房一期进行第一期净化装修，预计本期 装修费为16,000 万元，资金来源为企业自筹，具体详见公司第五届第十四次董 事会决议公告。 1.3、本年度预计新增投资8.4 亿元，拟通过募集资金实施。公司将根据市 场需求情况提前用银行贷款启动，募集资金到位后，置换部分银行贷款。 2、2014 年公司研发支出计划 预计2014",
+                  "unit_hint": null,
+                  "unit_hint_distance_chars": null,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "MISSING_UNIT_HINT",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 1,
+                  "numeric_tokens_after_label": [
+                    "60",
+                    "58.5",
+                    "2014",
+                    "1",
+                    "2014",
+                    "1.1",
+                    "5,380",
+                    "1.2",
+                    "16,000"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业成本",
+                  "context": "评，连 续多个季度保持零投诉，良率和交期均达到和超过了国际同行的先进水平。圆片 级封装产品第二次获得国际知名客户TI 全球最佳供应商奖。 (二) 主营业务分析 1、 利润表及现金流量表相关科目变动分析表 单位：元 币种:人民币 科目 本期数 上年同期数 变动比例（%） 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 营业成本 4,091,724,190.38 3,804,287,428.95 7.56 销售费用 82,778,960.79 67,027,594.94 23.50 管理费用 674,905,048.54 539,285,731.77 25.15 财务费用 176,261,399.20 157,255,118.32 12.09 经营活动产生的现金流量净额 810,322,250.02 506,252,315.42 60.06 投资活动产生的现金流量净额 -1,144,526,295.77 -1,019,524,499.70 不适用 筹资活动产生的现金流量净额 396,660,725.74 548,003,492.71 -27.62 研发支出 314,307,907.06 221,956,401.01 41.61 资产减值损失 3,910,722.19 12,",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 74,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 11,
+                  "numeric_tokens_after_label": [
+                    "4,091,724,190.38",
+                    "3,804,287,428.95",
+                    "7.56",
+                    "82,778,960.79",
+                    "67,027,594.94",
+                    "23.50",
+                    "674,905,048.54",
+                    "539,285,731.77",
+                    "25.15",
+                    "176,261,399.20",
+                    "157,255,118.32",
+                    "12.09"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "归属于上市公司股东的净利润",
+                  "context": "2,351,596.24 2,422,767,315.59 0.40 2,412,360,505.29 经营活动产生的现金 流量净额 810,322,250.02 506,252,315.42 60.06 484,593,336.14 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 3,762,432,529.90 归属于上市公司股东 的净利润 11,122,225.59 10,410,043.11 6.84 67,317,066.50 归属于上市公司股东 的扣除非经常性损益 的净利润 -478,819.74 -173,041,082.16 不适用 -37,726,673.19 加权平均净资产收益 率（%） 0.46 0.43 增加0.03 个百分点 2.80 基本每股收益（元／ 股） 0.01 0.01 0 0.08 稀释每股收益（元／ 股） 0.01 0.01 0 0.08 江苏长电科技股份有限公司 2013 年年度报告摘要 2 2.2 前10 名股东持股情况表 单位：股 报告期股东总数 124,087 年度报告披露日前第5 个交易日末股东总数 113,802 前10 名股东持股情况 股东名称 股东性质 持股比例 (%) 持股总数 持有有限 售条件股 份数量 质押或冻结的股份数 量 江",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 316,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 3,
+                  "numeric_tokens_after_label": [
+                    "11,122,225.59",
+                    "10,410,043.11",
+                    "6.84",
+                    "67,317,066.50",
+                    "-478,819.74",
+                    "-173,041,082.16",
+                    "-37,726,673.19",
+                    "0.46",
+                    "0.43",
+                    "0.03",
+                    "2.80",
+                    "0.01"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "归属于上市公司股东的净利",
+                  "context": "2,351,596.24 2,422,767,315.59 0.40 2,412,360,505.29 经营活动产生的现金 流量净额 810,322,250.02 506,252,315.42 60.06 484,593,336.14 营业收入 5,102,060,114.85 4,436,159,748.06 15.01 3,762,432,529.90 归属于上市公司股东 的净利润 11,122,225.59 10,410,043.11 6.84 67,317,066.50 归属于上市公司股东 的扣除非经常性损益 的净利润 -478,819.74 -173,041,082.16 不适用 -37,726,673.19 加权平均净资产收益 率（%） 0.46 0.43 增加0.03 个百分点 2.80 基本每股收益（元／ 股） 0.01 0.01 0 0.08 稀释每股收益（元／ 股） 0.01 0.01 0 0.08 江苏长电科技股份有限公司 2013 年年度报告摘要 2 2.2 前10 名股东持股情况表 单位：股 报告期股东总数 124,087 年度报告披露日前第5 个交易日末股东总数 113,802 前10 名股东持股情况 股东名称 股东性质 持股比例 (%) 持股总数 持有有限 售条件股 份数量 质押或冻结的股份数 量 ",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 316,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 3,
+                  "numeric_tokens_after_label": [
+                    "11,122,225.59",
+                    "10,410,043.11",
+                    "6.84",
+                    "67,317,066.50",
+                    "-478,819.74",
+                    "-173,041,082.16",
+                    "-37,726,673.19",
+                    "0.46",
+                    "0.43",
+                    "0.03",
+                    "2.80",
+                    "0.01"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "经营活动产生的现金流量净额",
+                  "context": "业收入比例（%） 6.16 (2) 情况说明 1、报告期研发支出比上年同期上升41.61%，主要是公司加大新产品、新工 艺如FC 封装、MIS 材料、WL-LED、 TSV/FC 等研发力度所致。 2、本期研发支出中已包含国家项目6,632.63 万元。 6、 现金流 单位:万元 币种:人民币 现金流量表项目 2013 年 2012 年 变动幅度 变动原因 经营活动产生的现 金流量净额 81,032.23 50,625.23 60.06% 主要系销售收入增 加、票据结算增加 所致 投资活动产生的现 金流量净额 -114,452.63 -101,952.45 不适用 主要系固定资产增 加所致 筹资活动产生的现 金流量净额 39,666.07 54,800.35 -27.62% 主要系质押保证金 增加所致 (三) 行业、产品或地区经营情况分析 1、 主营业务分行业、分产品情况 江苏长电科技股份有限公司 2013 年年度报告摘要 8 单位:元 币种:人民币 主营业务分行业情况 分行业 营业收入 营业成本 毛利率 （％） 营业收 入比上 年增减 (%) 营业成 本比上 年增减 (%) 毛利率 比上年 增减（%） 电子元 器件 5,080,761,741.81 4,077,143,194.10 19.75 14.94 7.39 增加5.63",
+                  "unit_hint": "万元",
+                  "unit_hint_distance_chars": 40,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 8,
+                  "numeric_tokens_after_label": [
+                    "81,032.23",
+                    "50,625.23",
+                    "60.06%",
+                    "-114,452.63",
+                    "-101,952.45",
+                    "39,666.07",
+                    "54,800.35",
+                    "-27.62%",
+                    "1",
+                    "2013",
+                    "8"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "总资产",
+                  "context": "0 -4.11 增加4.08 个百分 点 2、 主营业务分地区情况 单位:元 币种:人民币 地区 营业收入 营业收入比上年增减（％） 境内销售 2,141,867,531.31 25.14 境外销售 2,938,894,210.50 8.49 (四) 资产、负债情况分析 1、 资产负债情况分析表 单位:万元 币种：人民币 项目名称 本期期末数 本期期末数占 总资产的比例 （%） 上期期末数 上期期末数 占总资产的 比例（%） 本期期末金 额较上期期 末变动比例 （%） 货币资金 86,925.11 11.46 69,529.97 9.92 25.02 其他应收款 946.36 0.12 212.22 0.03 345.95 在建工程 54,129.26 7.14 38,410.42 5.48 40.92 应付票据 44,509.00 5.87 30,749.50 4.39 44.75 应付职工薪 酬 8,087.73 1.07 6,314.04 0.90 28.09 一年内到期 的非流动负 19,219.82 2.53 52,487.70 7.49 -63.38 江苏长电科技股份有限公司 2013 年年度报告摘要 9 债 其他流动负 债 60,000.00 7.91 40,000.00 5.71 50 长期借",
+                  "unit_hint": "万元",
+                  "unit_hint_distance_chars": 26,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 5,
+                  "numeric_tokens_after_label": [
+                    "86,925.11",
+                    "11.46",
+                    "69,529.97",
+                    "9.92",
+                    "25.02",
+                    "946.36",
+                    "0.12",
+                    "212.22",
+                    "0.03",
+                    "345.95",
+                    "54,129.26",
+                    "7.14"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "加权平均净资产收益率",
+                  "context": "14.85 4,436,159,748.06 15.01 3,762,432,529.90 归属于上市公司股东 的净利润 11,122,225.59 10,410,043.11 6.84 67,317,066.50 归属于上市公司股东 的扣除非经常性损益 的净利润 -478,819.74 -173,041,082.16 不适用 -37,726,673.19 加权平均净资产收益 率（%） 0.46 0.43 增加0.03 个百分点 2.80 基本每股收益（元／ 股） 0.01 0.01 0 0.08 稀释每股收益（元／ 股） 0.01 0.01 0 0.08 江苏长电科技股份有限公司 2013 年年度报告摘要 2 2.2 前10 名股东持股情况表 单位：股 报告期股东总数 124,087 年度报告披露日前第5 个交易日末股东总数 113,802 前10 名股东持股情况 股东名称 股东性质 持股比例 (%) 持股总数 持有有限 售条件股 份数量 质押或冻结的股份数 量 江苏新潮科技集团 有限公司 境内非国 有法人 16.28 138,927,411 质押 65,000,000 泰康人寿保险股份 有限公司－分红－ 个人分红－019L －FH002 沪 未知 2.18 18,602,587 中国建设银行－银 华核心价值优选股 票型证",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 450,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 3,
+                  "numeric_tokens_after_label": [
+                    "0.46",
+                    "0.43",
+                    "0.03",
+                    "2.80",
+                    "0.01",
+                    "0.01",
+                    "0",
+                    "0.08",
+                    "0.01",
+                    "0.01",
+                    "0",
+                    "0.08"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "基本每股收益",
+                  "context": ".90 归属于上市公司股东 的净利润 11,122,225.59 10,410,043.11 6.84 67,317,066.50 归属于上市公司股东 的扣除非经常性损益 的净利润 -478,819.74 -173,041,082.16 不适用 -37,726,673.19 加权平均净资产收益 率（%） 0.46 0.43 增加0.03 个百分点 2.80 基本每股收益（元／ 股） 0.01 0.01 0 0.08 稀释每股收益（元／ 股） 0.01 0.01 0 0.08 江苏长电科技股份有限公司 2013 年年度报告摘要 2 2.2 前10 名股东持股情况表 单位：股 报告期股东总数 124,087 年度报告披露日前第5 个交易日末股东总数 113,802 前10 名股东持股情况 股东名称 股东性质 持股比例 (%) 持股总数 持有有限 售条件股 份数量 质押或冻结的股份数 量 江苏新潮科技集团 有限公司 境内非国 有法人 16.28 138,927,411 质押 65,000,000 泰康人寿保险股份 有限公司－分红－ 个人分红－019L －FH002 沪 未知 2.18 18,602,587 中国建设银行－银 华核心价值优选股 票型证券投资基金 未知 1.92 16,343,767 中国银行－银华优 质增长",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 492,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 3,
+                  "numeric_tokens_after_label": [
+                    "0.01",
+                    "0.01",
+                    "0",
+                    "0.08",
+                    "0.01",
+                    "0.01",
+                    "0",
+                    "0.08",
+                    "2013",
+                    "2",
+                    "2.2",
+                    "10"
+                  ],
+                  "has_parent_company_columns": false
+                }
+              ],
+              "extracted_report_period": "2013 年",
+              "body_excerpt": "要系长期流动资金借款及项目贷款增加所致。 (五) 核心竞争力分析 1、根据美国市场调研机构Gartner 公司最新发布的调查结果，长电科技2013 年已进入世界集成电路封测行业第六名，是企业规模唯一进入世界封测行业排名 前十的中国大陆封测企业。 2、公司基板类高端集成电路封测的生产技术能力及规模在行业中处于领先 地位。以封装移动基带和平板电脑应用处理器芯片为主的FBGA 生产规模国内 遥遥领先；铜线、合金线使用率达95%以上； 12″40nm low-k 芯片BGA 封装 已率先在国内规模化量产；射频PA 模块的生产规模进入世界前三； FC on L/F、 FCLGA 均已规模化量产，FCBGA 已通过可靠性验证，初步形成了Bumping 到 Flip Chip 一条龙封装服务能力；具有国际先进水平的3D3 轴地磁传感器MEMS 封装稳定量产。 3、高像素影像传感器规模化量产，平均良率高于国际业界同类产品。500 万像素自动对焦",
+              "body_keyword_hits": [
+                "集成电路",
+                "芯片",
+                "封装",
+                "测试",
+                "半导体",
+                "电子设备"
+              ],
+              "business_context_hits": [
+                {
+                  "context": "(2) 以实物销售为主的公司产品收入影响因素分析 项目 生产量 销售量 本期数 上年同期 同比 本期数 上年同期 同比 芯片封测 （亿颗） 316.85 291.31 8.77% 326.55 288.81 13.07% WL-CSP (亿颗） 17.97 14.01 28.26% 17.43 13.84 25.94% Bumping (万片次) 68.8 43.02 59.92% 67.42 42.38 59.08% 芯片 （万片） 73.69 70.69 4.24% 72.32 68.94 4.90% Bumping 产销量大幅增加主要系报告期内订单增加，产能利用率提高所致",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "business_anchor_hits": [
+                    "产品收入",
+                    "产能"
+                  ]
+                },
+                {
+                  "context": "江苏长电科技股份有限公司 2013 年年度报告摘要 6 3、 成本 (1) 成本分析表 单位:元 币种：人民币 分行业情况 分行业 成本构成 项目 本期金额 本期占 总成本 比例(%) 上年同期金额 上年同 期占总 成本比 例(%) 本期金 额较上 年同期 变动比 例(%) 电子元器件 4,077,143,194.10 100 3,796,524,946.29 100 7.39 分产品情况 分产品 成本构成 项目 本期金额 本期占 总成本 比例(%) 上年同期金额 上年同 期占总 成本比 例(%) 本期金 额较上 年同期 变动比 例(%) 芯片封测 （见下表）3,884,475,184.52 95.27 3,595,594,880.63 94.71 8.03 芯片销售 （见下表） 192,668,009.58 ",
+                  "keyword_hits": [
+                    "芯片",
+                    "封装"
+                  ],
+                  "business_anchor_hits": [
+                    "分产品",
+                    "营业收入"
+                  ]
+                },
+                {
+                  "context": "6、 现金流 单位:万元 币种:人民币 现金流量表项目 2013 年 2012 年 变动幅度 变动原因 经营活动产生的现 金流量净额 81,032.23 50,625.23 60.06% 主要系销售收入增 加、票据结算增加 所致 投资活动产生的现 金流量净额 -114,452.63 -101,952.45 不适用 主要系固定资产增 加所致 筹资活动产生的现 金流量净额 39,666.07 54,800.35 -27.62% 主要系质押保证金 增加所致 (三) 行业、产品或地区经营情况分析 1、 主营业务分行业、分产品情况 江苏长电科技股份有限公司 2013 年年度报告摘要 8 单位:元 币种:人民币 主营业务分行业情况 分行业 营业收入 营业成本 毛利率 （％） 营业收 入比上 年增减 (%) 营业成 本比上 ",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "business_anchor_hits": [
+                    "主营业务",
+                    "分产品",
+                    "营业收入"
+                  ]
+                },
+                {
+                  "context": "5、圆片级先进封装从技术到产能已具有较强的国际竞争能力",
+                  "keyword_hits": [
+                    "封装"
+                  ],
+                  "business_anchor_hits": [
+                    "产能"
+                  ]
+                }
+              ],
+              "order_body_verified": false,
+              "order_activity_body_verified": true,
+              "order_body_context_hits": [
+                {
+                  "context": "(2) 以实物销售为主的公司产品收入影响因素分析 项目 生产量 销售量 本期数 上年同期 同比 本期数 上年同期 同比 芯片封测 （亿颗） 316.85 291.31 8.77% 326.55 288.81 13.07% WL-CSP (亿颗） 17.97 14.01 28.26% 17.43 13.84 25.94% Bumping (万片次) 68.8 43.02 59.92% 67.42 42.38 59.08% 芯片 （万片） 73.69 70.69 4.24% 72.32 68.94 4.90% Bumping 产销量大幅增加主要系报告期内订单增加，产能利用率提高所致",
+                  "keyword_hits": [
+                    "芯片"
+                  ],
+                  "order_term_hits": "订单增加",
+                  "evidence_type": "ORDER_ACTIVITY_TREND"
+                }
+              ],
+              "order_body_term_hits": [
+                "订单增加"
+              ]
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "C_FILING_KEYWORD_CONTEXT_PIT",
+              "published_date": "2013-12-07",
+              "title": "2013年度非公开发行A股股票预案",
+              "matched_keywords": [],
+              "matched_event_terms": [
+                "非公开发行"
+              ],
+              "is_material_event": true,
+              "url": "https://static.cninfo.com.cn/finalpage/2013-12-07/63348496.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "ghostscript_txtwrite",
+              "body_excerpt": "用 后募集资金净额不超过120,000万元，将按照轻重缓急顺序全部投入以下项目： 单位：万元 项目名称 总投资额 募集资金拟投入金额 年产9.5亿块FC（倒装）集成电路封装测试项目 84,080 84,080 补充流动资金 -- 35,920 合计 -- 120,000 募集资金到位后，如扣除发行费用后的实际募集资金净额低于募集资金拟投 入金额，不足部分公司将通过自筹资金解决。在本次非公开发行募集资金到位之 前，公司将根据项目需要以自筹资金先行投入，在募集资金到位之后予以置换。 7、根据有关法律法规的规定，本次非公开发行股票方案尚需公司股东大会 审议通过并报中国证监会核准。 8、本次非公开发行完成后，公司控股股东及实际控制人不会发生变化。本 次非公开发行完成后，公司股权分布将发生变化，但不会导致公司不具备上市条 件。 9、根据中国证监会《关于进一步落实上市公司现金分红有关事项的通知》、 《上市公司监管指引第3号——上市公司现金分",
+              "body_keyword_hits": [
+                "集成电路",
+                "芯片",
+                "封装",
+                "测试",
+                "半导体",
+                "晶圆",
+                "电子设备"
+              ]
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-11-28",
+              "title": "前次募集资金使用情况鉴证报告",
+              "matched_keywords": [],
+              "matched_event_terms": [
+                "募集资金"
+              ],
+              "is_material_event": true,
+              "url": "https://static.cninfo.com.cn/finalpage/2013-11-28/63310301.PDF",
+              "text_extraction_status": "FONT_OR_SCAN_UNREADABLE",
+              "text_extraction_backend": "mupdf_text"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-11-28",
+              "title": "募集资金管理制度（2013年11月）",
+              "matched_keywords": [],
+              "matched_event_terms": [
+                "募集资金"
+              ],
+              "is_material_event": true,
+              "url": "https://static.cninfo.com.cn/finalpage/2013-11-28/63310300.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "ghostscript_txtwrite",
+              "extracted_report_period": "2013年",
+              "body_excerpt": "的； 3、超过募集资金投资计划的完成期限且募集资金投入金额未达到相关计划金 额50%的； 4、募投项目出现其他异常情形的。 第十一条 公司募集资金原则上应当用于主营业务。公司使用募集资金不得有 如下行为： （一）除金融类企业外，募投项目为持有交易性金融资产和可供出售的金融资 产、借予他人、委托理财等财务性投资，直接或者间接投资于以买卖有价证券为主 要业务的公司； （二）通过质押、委托贷款或其他方式变相改变募集资金用途； （三）将募集资金直接或者间接提供给控股股东、实际控制人等关联人使用， 为关联人利用募投项目获取不正当利益提供便利； （四）违反募集资金管理规定的其他行为。 3 第十二条 公司以自筹资金预先投入募投项目的，可以在募集资金到账后6个 月内，以募集资金置换自筹资金。 置换事项应当经公司董事会审议通过，会计师事务所出具鉴证报告，并由独立 董事、监事会、保荐机构发表明确同意意见。公司应当在董事会会议后2个交易日 内报告上海",
+              "body_keyword_hits": []
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-11-28",
+              "title": "2013年度非公开发行A股股票预案",
+              "matched_keywords": [],
+              "matched_event_terms": [
+                "非公开发行"
+              ],
+              "is_material_event": true,
+              "url": "https://static.cninfo.com.cn/finalpage/2013-11-28/63310296.PDF"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-11-28",
+              "title": "前次募集资金使用情况的专项报告",
+              "matched_keywords": [],
+              "matched_event_terms": [
+                "募集资金"
+              ],
+              "is_material_event": true,
+              "url": "https://static.cninfo.com.cn/finalpage/2013-11-28/63310293.PDF"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-11-28",
+              "title": "2013年度非公开发行A股股票募集资金使用的可行性分析报告",
+              "matched_keywords": [],
+              "matched_event_terms": [
+                "非公开发行",
+                "募集资金"
+              ],
+              "is_material_event": true,
+              "url": "https://static.cninfo.com.cn/finalpage/2013-11-28/63310289.PDF"
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "C_FILING_KEYWORD_CONTEXT_PIT",
+              "published_date": "2013-10-30",
+              "title": "关于为控股子公司江阴长电先进封装有限公司增加1.8亿元信用担保的公告",
+              "matched_keywords": [
+                "封装"
+              ],
+              "matched_event_terms": [],
+              "is_material_event": false,
+              "url": "https://static.cninfo.com.cn/finalpage/2013-10-30/63213169.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "ghostscript_txtwrite",
+              "extracted_report_period": "2013年",
+              "body_excerpt": "有限公司增加1.8亿元信用担保的议案》。 二、担保对象简介 江阴长电先进封装有限公司为本公司直接控股75%的中外合资企业，注册资 本2,600万美元，主营半导体芯片凸块及封装测试产品。 - 1 - 2013 年 1-9 月实现营业收入64,281.63万元；营业利润5,135.94万元。公司 净资产4.4亿元，总资产6.8亿元，资产负债率35.48%。 三、担保协议的主要内容 本年度担保事项除已根据相关董事会、股东会审议通过而签订的协议外，尚 未签订具体担保协议，公司将根据子公司的申请，视资金需求予以安排。 四、董事会意见 本公司现有担保均为向下属控股子公司或全资子公司提供的担保，该等担保 均是为支持各下属公司的生产经营发展，公司对该等公司的偿还能力有充分的了 解，财务风险处于可控范围内。 五、对外担保累计金额及逾期担保的数量 截止2013年9月末，本公司为控股子公司担保总额为22,400万元，无对外 担保。 本公司无逾期担保。",
+              "body_keyword_hits": [
+                "芯片",
+                "封装",
+                "测试",
+                "半导体"
+              ]
+            },
+            {
+              "source": "cninfo_hisAnnouncement",
+              "evidence_grade": "B_FILING_ANNOUNCEMENT_PIT",
+              "published_date": "2013-10-30",
+              "title": "2013年第三季度报告",
+              "url": "https://static.cninfo.com.cn/finalpage/2013-10-30/63213209.PDF",
+              "text_extraction_status": "EXTRACTED_TEXT",
+              "text_extraction_backend": "ghostscript_txtwrite",
+              "financial_metric_contexts": [
+                {
+                  "label": "营业收入",
+                  "context": " 王新潮 主管会计工作负责人:王元甫 会计机构负责人:徐静芳 12 600584 江苏长电科技股份有限公司2013年第三季度报告 母公司利润表 编制单位: 江苏长电科技股份有限公司 单位：元 币种：人民币 审计类型：未经审计 项目 本期金额 上期金额 年初至报告期期末 上年年初至报告期 （7－9月） （7－9月） 金额（1-9月） 期末金额（1-9月） 一、营业收入 1,010,356,766.39 935,983,539.72 2,893,541,032.13 2,466,421,380.90 减：营业成本 847,334,974.96 821,175,955.29 2,428,758,311.95 2,171,563,292.87 营业税金 56,747.4 958,323.69 971,021.02 2,365,077.68 及附加 销售费用 12,395,280.86 11,181,301.12 37,266,523.50 29,514,660.24 管理费用 119,739,002.45 91,193,002.70 322,596,223.91 250,893,603.11 财务费用 41,257,598.74 39,194,954.96 124,954,023.90 109,676,350.10 资",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 85,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "母公司利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 10,
+                  "numeric_tokens_after_label": [
+                    "1,010,356,766.39",
+                    "935,983,539.72",
+                    "2,893,541,032.13",
+                    "2,466,421,380.90",
+                    "847,334,974.96",
+                    "821,175,955.29",
+                    "2,428,758,311.95",
+                    "2,171,563,292.87",
+                    "56,747.4",
+                    "958,323.69",
+                    "971,021.02",
+                    "2,365,077.68"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业总收入",
+                  "context": "潮 主管会计工作负责人:王元甫 会计机构负责人:徐静芳 10 600584 江苏长电科技股份有限公司2013年第三季度报告 4.2 合并利润表 编制单位: 江苏长电科技股份有限公司 单位：元 币种：人民币 审计类型：未经审计 本期金额 上期金额 年初至报告期期末 上年年初至报告期 项目 （7－9月） （7－9月） 金额（1-9月） 期末金额（1-9月） 一、营业总收入 1,338,236,983 1,145,072,503.77 3,826,778,276.35 3,194,046,088.09 其中：营业收 1,338,236,983 1,145,072,503.77 3,826,778,276.35 3,194,046,088.09 入 利息 收入 已赚 保费 手续 费及佣金收入 二、营业总成本 1,325,402,030.84 1,169,204,871.93 3,759,539,336.12 3,249,035,932.87 其中：营业成 1,078,119,110.84 974,377,572.88 3,063,872,831.15 2,702,233,081.48 本 利息 支出 手续 费及佣金支出 退保 金 赔付 支出净额 提取 保险合同准备金 净额 保单 红利支出 分保 费用 营业 1,456,8",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 85,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 10,
+                  "numeric_tokens_after_label": [
+                    "1,338,236,983",
+                    "1,145,072,503.77",
+                    "3,826,778,276.35",
+                    "3,194,046,088.09",
+                    "1,338,236,983",
+                    "1,145,072,503.77",
+                    "3,826,778,276.35",
+                    "3,194,046,088.09",
+                    "1,325,402,030.84",
+                    "1,169,204,871.93",
+                    "3,759,539,336.12",
+                    "3,249,035,932.87"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "营业成本",
+                  "context": "制单位: 江苏长电科技股份有限公司 单位：元 币种：人民币 审计类型：未经审计 项目 本期金额 上期金额 年初至报告期期末 上年年初至报告期 （7－9月） （7－9月） 金额（1-9月） 期末金额（1-9月） 一、营业收入 1,010,356,766.39 935,983,539.72 2,893,541,032.13 2,466,421,380.90 减：营业成本 847,334,974.96 821,175,955.29 2,428,758,311.95 2,171,563,292.87 营业税金 56,747.4 958,323.69 971,021.02 2,365,077.68 及附加 销售费用 12,395,280.86 11,181,301.12 37,266,523.50 29,514,660.24 管理费用 119,739,002.45 91,193,002.70 322,596,223.91 250,893,603.11 财务费用 41,257,598.74 39,194,954.96 124,954,023.90 109,676,350.10 资产减值 4,687,102.43 1,579,204.19 损失 加：公允价值变 动收益（损失以“－” -11,234,436.31 -22,67",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 158,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "母公司利润表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 10,
+                  "numeric_tokens_after_label": [
+                    "847,334,974.96",
+                    "821,175,955.29",
+                    "2,428,758,311.95",
+                    "2,171,563,292.87",
+                    "56,747.4",
+                    "958,323.69",
+                    "971,021.02",
+                    "2,365,077.68",
+                    "12,395,280.86",
+                    "11,181,301.12",
+                    "37,266,523.50",
+                    "29,514,660.24"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "归属于上市公司股东的净利润",
+                  "context": "末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 经营活动产生的现金流量净额 350,996,571.06 484,137,735.42 -27.50 年初至报告期末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 营业收入 3,826,778,276.35 3,194,046,088.09 19.81 归属于上市公司股东的净利润 10,582,149.31 10,402,123.95 1.73 归属于上市公司股东的扣除非 21,723,473.83 -82,687,063.76 不适用 经常性损益的净利润 增加0.01个百 加权平均净资产收益率（％） 0.44 0.43 分点 基本每股收益（元/股） 0.0124 0.0122 1.64 稀释每股收益（元/股） 0.0124 0.0122 1.64 自行添加财务指标 不适用 自行添加财务指标 不适用 3 600584 江苏长电科技股份有限公司2013年第三季度报告 扣除非经常性损益项目和金额： 单位：元 币种:人民币 本期金额 年初至报告期末金额 项目 （7－9月） （1－9月） 非流动资产处置损益 -3,239,436.11 -3,047,670.88 计入当期损益的政府补助，但与公司 正常经营业务密切相关，符合国家政 6",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 318,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "10,582,149.31",
+                    "10,402,123.95",
+                    "1.73",
+                    "21,723,473.83",
+                    "-82,687,063.76",
+                    "0.01",
+                    "0.44",
+                    "0.43",
+                    "0.0124",
+                    "0.0122",
+                    "1.64",
+                    "0.0124"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "归属于上市公司股东的净利",
+                  "context": "末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 经营活动产生的现金流量净额 350,996,571.06 484,137,735.42 -27.50 年初至报告期末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 营业收入 3,826,778,276.35 3,194,046,088.09 19.81 归属于上市公司股东的净利润 10,582,149.31 10,402,123.95 1.73 归属于上市公司股东的扣除非 21,723,473.83 -82,687,063.76 不适用 经常性损益的净利润 增加0.01个百 加权平均净资产收益率（％） 0.44 0.43 分点 基本每股收益（元/股） 0.0124 0.0122 1.64 稀释每股收益（元/股） 0.0124 0.0122 1.64 自行添加财务指标 不适用 自行添加财务指标 不适用 3 600584 江苏长电科技股份有限公司2013年第三季度报告 扣除非经常性损益项目和金额： 单位：元 币种:人民币 本期金额 年初至报告期末金额 项目 （7－9月） （1－9月） 非流动资产处置损益 -3,239,436.11 -3,047,670.88 计入当期损益的政府补助，但与公司 正常经营业务密切相关，符合国家政 ",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 318,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "10,582,149.31",
+                    "10,402,123.95",
+                    "1.73",
+                    "21,723,473.83",
+                    "-82,687,063.76",
+                    "0.01",
+                    "0.44",
+                    "0.43",
+                    "0.0124",
+                    "0.0122",
+                    "1.64",
+                    "0.0124"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "经营活动产生的现金流量净额",
+                  "context": "位:元 币种:人民币 本报告期末比上 本报告期末 上年度末 年度末增减(%) 总资产 7,645,560,163.45 7,010,379,259.33 9.06 归属于上市公司股东的净资产 2,433,138,883.37 2,422,767,315.59 0.43 年初至报告期末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 经营活动产生的现金流量净额 350,996,571.06 484,137,735.42 -27.50 年初至报告期末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 营业收入 3,826,778,276.35 3,194,046,088.09 19.81 归属于上市公司股东的净利润 10,582,149.31 10,402,123.95 1.73 归属于上市公司股东的扣除非 21,723,473.83 -82,687,063.76 不适用 经常性损益的净利润 增加0.01个百 加权平均净资产收益率（％） 0.44 0.43 分点 基本每股收益（元/股） 0.0124 0.0122 1.64 稀释每股收益（元/股） 0.0124 0.0122 1.64 自行添加财务指标 不适用 自行添加财务指标 不适用 3 600584 江苏长电科技股份有限公司201",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 177,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "350,996,571.06",
+                    "484,137,735.42",
+                    "-27.50",
+                    "1",
+                    "9",
+                    "1",
+                    "9",
+                    "3,826,778,276.35",
+                    "3,194,046,088.09",
+                    "19.81",
+                    "10,582,149.31",
+                    "10,402,123.95"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "总资产",
+                  "context": "元甫 会计机构负责人（会计主管人员）姓名 徐静芳 公司负责人王新潮、主管会计工作负责人王元甫及会计机构负责人（会计主管人员）徐静 芳保证季度报告中财务报表的真实、准确、完整。 1.4 公司第三季度报告中的财务报表未经审计。 二、 公司主要财务数据和股东变化 2.1 主要财务数据 单位:元 币种:人民币 本报告期末比上 本报告期末 上年度末 年度末增减(%) 总资产 7,645,560,163.45 7,010,379,259.33 9.06 归属于上市公司股东的净资产 2,433,138,883.37 2,422,767,315.59 0.43 年初至报告期末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 经营活动产生的现金流量净额 350,996,571.06 484,137,735.42 -27.50 年初至报告期末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 营业收入 3,826,778,276.35 3,194,046,088.09 19.81 归属于上市公司股东的净利润 10,582,149.31 10,402,123.95 1.73 归属于上市公司股东的扣除非 21,723,473.83 -82,687,063.76 不适用 经常性损益的净",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 36,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "7,645,560,163.45",
+                    "7,010,379,259.33",
+                    "9.06",
+                    "2,433,138,883.37",
+                    "2,422,767,315.59",
+                    "0.43",
+                    "1",
+                    "9",
+                    "1",
+                    "9",
+                    "350,996,571.06",
+                    "484,137,735.42"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "负债合计",
+                  "context": "债： 长期借款 441,090,800.00 375,123,000.00 应付债券 长期应付款 43,246,192.23 专项应付款 预计负债 递延所得税负债 773,267.32 773,267.32 其他非流动负债 236,439,416.90 197,569,134.51 非流动负债合计 721,549,676.45 573,465,401.83 负债合计 5,013,961,763.80 4,414,821,018.09 所有者权益（或股东权益）： 实收资本（或股本） 853,133,610.00 853,133,610.00 资本公积 954,855,135.02 954,855,135.02 减：库存股 专项储备 盈余公积 85,656,825.98 85,656,825.98 一般风险准备 未分配利润 542,216,503.47 531,634,354.16 外币报表折算差额 -2,723,191.10 -2,512,609.57 归属于母公司所有者权益合计 2,433,138,883.37 2,422,767,315.59 少数股东权益 198,459,516.28 172,790,925.65 所有者权益合计 2,631,598,399.65 2,595,558,241.24 负债和所有",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 1481,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "5,013,961,763.80",
+                    "4,414,821,018.09",
+                    "853,133,610.00",
+                    "853,133,610.00",
+                    "954,855,135.02",
+                    "954,855,135.02",
+                    "85,656,825.98",
+                    "85,656,825.98",
+                    "542,216,503.47",
+                    "531,634,354.16",
+                    "-2,723,191.10",
+                    "-2,512,609.57"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "流动资产合计",
+                  "context": "83.83 493,181,246.39 预付款项 43,992,815.19 44,629,091.47 应收保费 应收分保账款 应收分保合同准备金 应收利息 应收股利 其他应收款 10,739,227.87 2,122,151.50 买入返售金融资产 存货 640,922,523.31 590,889,339.83 一年内到期的非流动资产 其他流动资产 流动资产合计 2,692,181,518.52 2,206,807,752.38 非流动资产： 发放委托贷款及垫款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 60,122,911.37 62,274,474.31 投资性房地产 固定资产 3,814,648,245.57 3,891,442,571.43 在建工程 616,412,083.64 384,104,172.05 工程物资 固定资产清理 生产性生物资产 油气资产 无形资产 224,472,156.01 229,704,215.52 开发支出 商誉 长期待摊费用 217,166,382.58 216,844,131.11 递延所得税资产 20,556,865.76 19,201,942.53 其他非流动资产 非流动资产合计 4,953,378,644.93 4,803,571,506.9",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 320,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "2,692,181,518.52",
+                    "2,206,807,752.38",
+                    "60,122,911.37",
+                    "62,274,474.31",
+                    "3,814,648,245.57",
+                    "3,891,442,571.43",
+                    "616,412,083.64",
+                    "384,104,172.05",
+                    "224,472,156.01",
+                    "229,704,215.52"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "流动负债合计",
+                  "context": "利息 15,228,041.19 24,856,566.46 应付股利 其他应付款 30,702,364.85 22,037,640.27 应付分保账款 保险合同准备金 代理买卖证券款 代理承销证券款 一年内到期的非流动负债 651,351,100.00 524,877,000.00 其他流动负债 300,000,000.00 400,000,000.00 流动负债合计 4,292,412,087.35 3,841,355,616.26 非流动负债： 长期借款 441,090,800.00 375,123,000.00 应付债券 长期应付款 43,246,192.23 专项应付款 预计负债 递延所得税负债 773,267.32 773,267.32 其他非流动负债 236,439,416.90 197,569,134.51 非流动负债合计 721,549,676.45 573,465,401.83 负债合计 5,013,961,763.80 4,414,821,018.09 所有者权益（或股东权益）： 实收资本（或股本） 853,133,610.00 853,133,610.00 资本公积 954,855,135.02 954,855,135.02 减：库存股 专项储备 盈余公积 85,656,825.98 85,",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 1256,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 9,
+                  "numeric_tokens_after_label": [
+                    "4,292,412,087.35",
+                    "3,841,355,616.26",
+                    "441,090,800.00",
+                    "375,123,000.00",
+                    "43,246,192.23",
+                    "773,267.32",
+                    "773,267.32",
+                    "236,439,416.90",
+                    "197,569,134.51",
+                    "721,549,676.45",
+                    "573,465,401.83",
+                    "5,013,961,763.80"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "加权平均净资产收益率",
+                  "context": "期增减 （1－9月） （1－9月） (%) 营业收入 3,826,778,276.35 3,194,046,088.09 19.81 归属于上市公司股东的净利润 10,582,149.31 10,402,123.95 1.73 归属于上市公司股东的扣除非 21,723,473.83 -82,687,063.76 不适用 经常性损益的净利润 增加0.01个百 加权平均净资产收益率（％） 0.44 0.43 分点 基本每股收益（元/股） 0.0124 0.0122 1.64 稀释每股收益（元/股） 0.0124 0.0122 1.64 自行添加财务指标 不适用 自行添加财务指标 不适用 3 600584 江苏长电科技股份有限公司2013年第三季度报告 扣除非经常性损益项目和金额： 单位：元 币种:人民币 本期金额 年初至报告期末金额 项目 （7－9月） （1－9月） 非流动资产处置损益 -3,239,436.11 -3,047,670.88 计入当期损益的政府补助，但与公司 正常经营业务密切相关，符合国家政 6,239,205.09 17,719,669.61 策规定、按照一定标准定额或定量持 续享受的政府补助除外 除同公司正常经营业务相关的有效 套期保值业务外，持有交易性金融资 产、交易性金融负债产生的公允价值 -11,23",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 431,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 6,
+                  "numeric_tokens_after_label": [
+                    "0.44",
+                    "0.43",
+                    "0.0124",
+                    "0.0122",
+                    "1.64",
+                    "0.0124",
+                    "0.0122",
+                    "1.64",
+                    "3",
+                    "600584",
+                    "2013",
+                    "7"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "基本每股收益",
+                  "context": "3,826,778,276.35 3,194,046,088.09 19.81 归属于上市公司股东的净利润 10,582,149.31 10,402,123.95 1.73 归属于上市公司股东的扣除非 21,723,473.83 -82,687,063.76 不适用 经常性损益的净利润 增加0.01个百 加权平均净资产收益率（％） 0.44 0.43 分点 基本每股收益（元/股） 0.0124 0.0122 1.64 稀释每股收益（元/股） 0.0124 0.0122 1.64 自行添加财务指标 不适用 自行添加财务指标 不适用 3 600584 江苏长电科技股份有限公司2013年第三季度报告 扣除非经常性损益项目和金额： 单位：元 币种:人民币 本期金额 年初至报告期末金额 项目 （7－9月） （1－9月） 非流动资产处置损益 -3,239,436.11 -3,047,670.88 计入当期损益的政府补助，但与公司 正常经营业务密切相关，符合国家政 6,239,205.09 17,719,669.61 策规定、按照一定标准定额或定量持 续享受的政府补助除外 除同公司正常经营业务相关的有效 套期保值业务外，持有交易性金融资 产、交易性金融负债产生的公允价值 -11,234,436.31 -22,672,686.72",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 458,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": null,
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 6,
+                  "numeric_tokens_after_label": [
+                    "0.0124",
+                    "0.0122",
+                    "1.64",
+                    "0.0124",
+                    "0.0122",
+                    "1.64",
+                    "3",
+                    "600584",
+                    "2013",
+                    "7",
+                    "9",
+                    "1"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "存货",
+                  "context": "资产 应收票据 399,712,021.74 380,686,245.27 应收账款 676,177,083.83 493,181,246.39 预付款项 43,992,815.19 44,629,091.47 应收保费 应收分保账款 应收分保合同准备金 应收利息 应收股利 其他应收款 10,739,227.87 2,122,151.50 买入返售金融资产 存货 640,922,523.31 590,889,339.83 一年内到期的非流动资产 其他流动资产 流动资产合计 2,692,181,518.52 2,206,807,752.38 非流动资产： 发放委托贷款及垫款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 60,122,911.37 62,274,474.31 投资性房地产 固定资产 3,814,648,245.57 3,891,442,571.43 在建工程 616,412,083.64 384,104,172.05 工程物资 固定资产清理 生产性生物资产 油气资产 无形资产 224,472,156.01 229,704,215.52 开发支出 商誉 长期待摊费用 217,166,382.58 216,844,131.11 递延所得税资产 20,556,865.76 19,201",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 268,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 14,
+                  "numeric_tokens_after_label": [
+                    "640,922,523.31",
+                    "590,889,339.83",
+                    "2,692,181,518.52",
+                    "2,206,807,752.38",
+                    "60,122,911.37",
+                    "62,274,474.31",
+                    "3,814,648,245.57",
+                    "3,891,442,571.43",
+                    "616,412,083.64",
+                    "384,104,172.05"
+                  ],
+                  "has_parent_company_columns": false
+                },
+                {
+                  "label": "应收账款",
+                  "context": " 四、 附录 4.1 合并资产负债表 2013 年9月30日 编制单位: 江苏长电科技股份有限公司 单位：元 币种：人民币 审计类型：未经审计 项目 期末余额 年初余额 流动资产： 货币资金 920,637,846.58 695,299,677.92 结算备付金 拆出资金 交易性金融资产 应收票据 399,712,021.74 380,686,245.27 应收账款 676,177,083.83 493,181,246.39 预付款项 43,992,815.19 44,629,091.47 应收保费 应收分保账款 应收分保合同准备金 应收利息 应收股利 其他应收款 10,739,227.87 2,122,151.50 买入返售金融资产 存货 640,922,523.31 590,889,339.83 一年内到期的非流动资产 其他流动资产 流动资产合计 2,692,181,518.52 2,206,807,752.38 非流动资产： 发放委托贷款及垫款 可供出售金融资产 持有至到期投资 长期应收款 长期股权投资 60,122,911.37 62,274,474.31 投资性房地产 固定资产 3,814,648,245.57 3,891,442,571.43 在建工程 616,412,083.64 384,104,",
+                  "unit_hint": "元",
+                  "unit_hint_distance_chars": 126,
+                  "unit_hint_verified": false,
+                  "unit_hint_verification_status": "UNVERIFIED_FLAT_TEXT_NO_TABLE_BOUNDARY",
+                  "section_hint": "合并资产负债表",
+                  "numeric_column_mapping_verified": false,
+                  "numeric_column_mapping_status": "UNVERIFIED_PDF_TEXT_ORDER",
+                  "context_score": 14,
+                  "numeric_tokens_after_label": [
+                    "676,177,083.83",
+                    "493,181,246.39",
+                    "43,992,815.19",
+                    "44,629,091.47",
+                    "10,739,227.87",
+                    "2,122,151.50",
+                    "640,922,523.31",
+                    "590,889,339.83",
+                    "2,692,181,518.52",
+                    "2,206,807,752.38"
+                  ],
+                  "has_parent_company_columns": false
+                }
+              ],
+              "extracted_report_period": "2013年第三季度",
+              "body_excerpt": "0,996,571.06 484,137,735.42 -27.50 年初至报告期末 上年初至上年报告期末 比上年同期增减 （1－9月） （1－9月） (%) 营业收入 3,826,778,276.35 3,194,046,088.09 19.81 归属于上市公司股东的净利润 10,582,149.31 10,402,123.95 1.73 归属于上市公司股东的扣除非 21,723,473.83 -82,687,063.76 不适用 经常性损益的净利润 增加0.01个百 加权平均净资产收益率（％） 0.44 0.43 分点 基本每股收益（元/股） 0.0124 0.0122 1.64 稀释每股收益（元/股） 0.0124 0.0122 1.64 自行添加财务指标 不适用 自行添加财务指标 不适用 3 600584 江苏长电科技股份有限公司2013年第三季度报告 扣除非经常性损益项目和金额： 单位：元 币种:人民币 本期金额 年初",
+              "body_keyword_hits": []
+            }
+          ]
+        },
+        "pit_financials": {
+          "status": "PARTIAL",
+          "code": "sh.600584",
+          "asof_date": "2014-06-26",
+          "available_dimensions": [],
+          "missing_dimensions": [
+            "profitability",
+            "growth",
+            "operation",
+            "balance_sheet",
+            "cash_flow"
+          ],
+          "five_dimensions_complete": false,
+          "tables_meta": {
+            "main_indicators": {
+              "status": "PIT_UNVERIFIED",
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
+              "future_notice_blocked": 0,
+              "future_report_blocked": 0,
+              "missing_notice_blocked": 0,
+              "missing_report_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 369,
+              "restatement_risk_note": "NOTICE_DATE (2014-04-26) <= asof (2014-06-26), but Eastmoney UPDATE_DATE is 2015-04-30 (+369d). The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+            },
+            "income": {
+              "status": "PIT_UNVERIFIED",
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
+              "future_notice_blocked": 0,
+              "future_report_blocked": 0,
+              "missing_notice_blocked": 0,
+              "missing_report_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 369,
+              "restatement_risk_note": "NOTICE_DATE (2014-04-26) <= asof (2014-06-26), but Eastmoney UPDATE_DATE is 2015-04-30 (+369d). The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+            },
+            "balance": {
+              "status": "PIT_UNVERIFIED",
+              "report_date": "2013-12-31",
+              "notice_date": "2014-04-17",
+              "update_date": "2015-03-25",
+              "datatype": "年报",
+              "rows_scanned": 12,
+              "future_notice_blocked": 0,
+              "future_report_blocked": 0,
+              "missing_notice_blocked": 0,
+              "missing_report_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 342,
+              "restatement_risk_note": "NOTICE_DATE (2014-04-17) <= asof (2014-06-26), but Eastmoney UPDATE_DATE is 2015-03-25 (+342d). The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+            },
+            "cash_flow": {
+              "status": "PIT_UNVERIFIED",
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "update_date": "2015-04-30",
+              "datatype": "一季报",
+              "rows_scanned": 12,
+              "future_notice_blocked": 0,
+              "future_report_blocked": 0,
+              "missing_notice_blocked": 0,
+              "missing_report_blocked": 0,
+              "restatement_after_asof_warning": true,
+              "lag_notice_to_update_days": 369,
+              "restatement_risk_note": "NOTICE_DATE (2014-04-26) <= asof (2014-06-26), but Eastmoney UPDATE_DATE is 2015-04-30 (+369d). The vendor row was updated after the simulated date; the entire statement table is quarantined from strict PIT metrics."
+            }
+          },
+          "pit_audit": {
+            "all_notice_dates_le_asof": true,
+            "total_rows_scanned": 48,
+            "total_future_notice_blocked": 0,
+            "total_future_report_blocked": 0,
+            "total_missing_notice_blocked": 0,
+            "total_missing_report_blocked": 0,
+            "total_post_asof_update_blocked": 14,
+            "restatement_warnings_count": 4
+          },
+          "report_period_alignment": {
+            "status": "NO_COMMON_REPORT_PERIOD",
+            "common_report_date": null,
+            "tables_aligned": []
+          },
+          "restatement_warnings": [
+            "main_indicators",
+            "income",
+            "balance",
+            "cash_flow"
+          ],
+          "baostock_pit_supplement": {
+            "status": "PARTIAL",
+            "source": "BaoStock_PIT_financial_ratio_APIs",
+            "asof_date": "2014-06-26",
+            "point_in_time_rule": "pubDate <= asof_date AND statDate <= asof_date; latest statDate then pubDate",
+            "strict_pit_eligible": false,
+            "version_fidelity": "UNVERIFIED",
+            "version_fidelity_reason": "At least one required financial-dimension ratio did not reconcile to the original CNINFO filing PDF; all BaoStock values remain excluded from strict metrics.",
+            "tables": {
+              "profit": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "roeAvg": "0.000560",
+                  "npMargin": "0.008812",
+                  "gpMargin": "0.192897",
+                  "netProfit": "11539561.230000",
+                  "epsTTM": "0.013302",
+                  "MBRevenue": "",
+                  "totalShare": "853133610.00",
+                  "liqaShare": "853133610.00"
+                },
+                "errors": []
+              },
+              "growth": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "YOYEquity": "0.004287",
+                  "YOYAsset": "0.128940",
+                  "YOYNI": "0.392740",
+                  "YOYEPSBasic": "0.230769",
+                  "YOYPNI": "0.198585"
+                },
+                "errors": []
+              },
+              "operation": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "NRTurnRatio": "2.216618",
+                  "NRTurnDays": "40.602397",
+                  "INVTurnRatio": "1.591127",
+                  "INVTurnDays": "56.563694",
+                  "CATurnRatio": "0.470684",
+                  "AssetTurnRatio": "0.167221"
+                },
+                "errors": []
+              },
+              "balance": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "currentRatio": "0.784030",
+                  "quickRatio": "0.606269",
+                  "cashRatio": "0.307340",
+                  "YOYLiability": "0.192621",
+                  "liabilityToAsset": "0.672014",
+                  "assetToEquity": "3.048912"
+                },
+                "errors": []
+              },
+              "cash_flow": {
+                "status": "AVAILABLE",
+                "report_date": "2014-03-31",
+                "notice_date": "2014-04-26",
+                "rows_pit_available": 5,
+                "values": {
+                  "code": "sh.600584",
+                  "pubDate": "2014-04-26",
+                  "statDate": "2014-03-31",
+                  "CAToAsset": "0.382199",
+                  "NCAToAsset": "0.617801",
+                  "tangibleAssetToAsset": "0.246865",
+                  "ebitToInterest": "1.340538",
+                  "CFOToOR": "0.032381",
+                  "CFOToNP": "3.674475",
+                  "CFOToGr": "0.032381"
+                },
+                "errors": []
+              }
+            },
+            "limitations": [
+              "BaoStock endpoints provide ratio/selected profit fields, not complete raw income, balance-sheet or cash-flow statements.",
+              "Returned values are not eligible for strict PIT strategy metrics until original-version preservation is independently demonstrated.",
+              "Missing absolute statement values remain unavailable; this supplement never upgrades full financial completeness."
+            ],
+            "table_count": 5,
+            "all_five_ratio_tables_available": true,
+            "mapped_metrics": {
+              "roe_weighted_pct": 0.056,
+              "gross_margin_pct": 19.2897,
+              "parent_net_profit_yoy_pct": 19.8585,
+              "inventory_turnover": 1.591127,
+              "ar_turnover": 2.216618,
+              "total_asset_turnover": 0.167221,
+              "debt_to_asset_pct": 67.2014,
+              "current_ratio": 0.78403,
+              "quick_ratio": 0.606269,
+              "cash_ratio": 0.30734,
+              "ocf_to_revenue": 0.032381
+            },
+            "cross_source_audit": {
+              "status": "NOT_VERIFIED",
+              "method": "Compare selected BaoStock ratios with ratios independently recalculated from the original CNINFO filing PDF.",
+              "asof_date": "2014-06-26",
+              "checks": [
+                {
+                  "metric": "gross_margin_pct",
+                  "dimension": "profitability",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 19.2897,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                },
+                {
+                  "metric": "roe_weighted_pct",
+                  "dimension": "profitability",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 0.056,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                },
+                {
+                  "metric": "parent_net_profit_yoy_pct",
+                  "dimension": "growth",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 19.8585,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                },
+                {
+                  "metric": "inventory_turnover",
+                  "dimension": "operation",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 1.591127,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                },
+                {
+                  "metric": "ar_turnover",
+                  "dimension": "operation",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 2.216618,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                },
+                {
+                  "metric": "total_asset_turnover",
+                  "dimension": "operation",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 0.167221,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                },
+                {
+                  "metric": "current_ratio",
+                  "dimension": "balance_sheet",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 0.78403,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                },
+                {
+                  "metric": "debt_to_asset_pct",
+                  "dimension": "balance_sheet",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 67.2014,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                },
+                {
+                  "metric": "ocf_to_revenue",
+                  "dimension": "cash_flow",
+                  "pdf_recalculated_value": null,
+                  "provider_value": 0.032381,
+                  "absolute_difference": null,
+                  "tolerance": null,
+                  "matched": false,
+                  "reason": "missing original filing value or provider ratio"
+                }
+              ],
+              "verified_dimensions": [],
+              "required_dimensions": [
+                "profitability",
+                "growth",
+                "operation",
+                "balance_sheet",
+                "cash_flow"
+              ],
+              "all_five_dimensions_verified": false,
+              "filing_title": "2014年第一季度报告",
+              "filing_published_date": "2014-04-26",
+              "report_date": "2014-03-31",
+              "filing_url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF"
+            }
+          },
+          "metrics": {
+            "profitability": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "operate_income": null,
+              "parent_net_profit": null,
+              "deduct_parent_net_profit": null,
+              "roe_weighted_pct": null,
+              "gross_margin_pct": null,
+              "basic_eps": null
+            },
+            "growth": {
+              "revenue_yoy_pct": null,
+              "parent_net_profit_yoy_pct": null,
+              "deduct_net_profit_yoy_pct": null,
+              "single_quarter_rev_yoy_pct": null,
+              "single_quarter_deduct_profit_yoy_pct": null,
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26"
+            },
+            "operation": {
+              "inventory_turnover": null,
+              "ar_turnover": null,
+              "total_asset_turnover": null,
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26"
+            },
+            "balance_sheet": {
+              "report_date": "2013-12-31",
+              "notice_date": "2014-04-17",
+              "total_assets": null,
+              "total_liabilities": null,
+              "total_parent_equity": null,
+              "monetary_funds": null,
+              "inventory": null,
+              "cip": null,
+              "debt_to_asset_pct": null,
+              "current_ratio": null
+            },
+            "cash_flow": {
+              "report_date": "2014-03-31",
+              "notice_date": "2014-04-26",
+              "net_cash_operate": null,
+              "capex_construct_long_asset": null,
+              "ocf_to_revenue": null,
+              "fcff_back": null,
+              "end_cce": null
+            }
+          },
+          "source": "eastmoney_datacenter_5dim_pit",
+          "cninfo_original_filing_cross_verification": {
+            "status": "NOT_VERIFIED",
+            "method": "Compare selected BaoStock ratios with ratios independently recalculated from the original CNINFO filing PDF.",
+            "asof_date": "2014-06-26",
+            "checks": [
+              {
+                "metric": "gross_margin_pct",
+                "dimension": "profitability",
+                "pdf_recalculated_value": null,
+                "provider_value": 19.2897,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              },
+              {
+                "metric": "roe_weighted_pct",
+                "dimension": "profitability",
+                "pdf_recalculated_value": null,
+                "provider_value": 0.056,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              },
+              {
+                "metric": "parent_net_profit_yoy_pct",
+                "dimension": "growth",
+                "pdf_recalculated_value": null,
+                "provider_value": 19.8585,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              },
+              {
+                "metric": "inventory_turnover",
+                "dimension": "operation",
+                "pdf_recalculated_value": null,
+                "provider_value": 1.591127,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              },
+              {
+                "metric": "ar_turnover",
+                "dimension": "operation",
+                "pdf_recalculated_value": null,
+                "provider_value": 2.216618,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              },
+              {
+                "metric": "total_asset_turnover",
+                "dimension": "operation",
+                "pdf_recalculated_value": null,
+                "provider_value": 0.167221,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              },
+              {
+                "metric": "current_ratio",
+                "dimension": "balance_sheet",
+                "pdf_recalculated_value": null,
+                "provider_value": 0.78403,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              },
+              {
+                "metric": "debt_to_asset_pct",
+                "dimension": "balance_sheet",
+                "pdf_recalculated_value": null,
+                "provider_value": 67.2014,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              },
+              {
+                "metric": "ocf_to_revenue",
+                "dimension": "cash_flow",
+                "pdf_recalculated_value": null,
+                "provider_value": 0.032381,
+                "absolute_difference": null,
+                "tolerance": null,
+                "matched": false,
+                "reason": "missing original filing value or provider ratio"
+              }
+            ],
+            "verified_dimensions": [],
+            "required_dimensions": [
+              "profitability",
+              "growth",
+              "operation",
+              "balance_sheet",
+              "cash_flow"
+            ],
+            "all_five_dimensions_verified": false,
+            "filing_title": "2014年第一季度报告",
+            "filing_published_date": "2014-04-26",
+            "report_date": "2014-03-31",
+            "filing_url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF"
+          }
+        },
+        "institutional_flow": {
+          "status": "AVAILABLE",
+          "core_pit_evidence_status": "AVAILABLE",
+          "core_pit_evidence_basis": [
+            "PIT_TOP10_FREEHOLDERS",
+            "PIT_SHAREHOLDER_CONCENTRATION"
+          ],
+          "lhb_query_completeness": "COMPLETE",
+          "coverage_status": "PARTIAL_OPTIONAL_FEEDS_UNAVAILABLE",
+          "coverage_note": "AVAILABLE means verified issuer-level PIT holdings/concentration evidence exists; it does not imply complete all-fund, Northbound, or Level-2 flow coverage.",
+          "code": "sh.600584",
+          "asof_date": "2014-06-26",
+          "top10_freeholders_pit": {
+            "status": "AVAILABLE",
+            "report_date": "2014-03-31",
+            "notice_date": "2014-04-26",
+            "rows_scanned": 40,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
+            "top10_total_count": 10,
+            "institutional_count": 9,
+            "institutional_hold_ratio_pct": 13.4278,
+            "prev_report_date": "2013-12-31",
+            "prev_institutional_count": 9,
+            "prev_institutional_hold_ratio_pct": 11.0148,
+            "institutional_hold_ratio_change_pct_points": 2.413,
+            "newly_appeared_top10_institutional_holders": [
+              "中国农业银行-富国天瑞强势地区精选混合型开放式证券投资基金",
+              "中国农业银行-景顺长城资源垄断股票型证券投资基金",
+              "中国建设银行-华夏红利混合型开放式证券投资基金",
+              "中国建设银行股份有限公司-兴全社会责任股票型证券投资基金",
+              "中国银行-嘉实主题精选混合型证券投资基金",
+              "中国银行-大成财富管理2020生命周期证券投资基金",
+              "交通银行-汉兴证券投资基金"
+            ],
+            "no_longer_top10_institutional_holders": [
+              "中国人寿保险(集团)公司-传统-普通保险产品",
+              "中国工商银行-同益证券投资基金",
+              "中国工商银行股份有限公司-广发行业领先股票型证券投资基金",
+              "中国建设银行-银华核心价值优选股票型证券投资基金",
+              "天弘基金-工商银行-天弘成长2号资产管理计划",
+              "泰康人寿保险股份有限公司-传统-普通保险产品-019L-CT001沪",
+              "泰康人寿保险股份有限公司-投连-优选成长"
+            ],
+            "increased_institutional_holders": [
+              {
+                "name": "中国银行-银华优质增长股票型证券投资基金",
+                "hold_ratio_change_pct_points": 0.6125
+              },
+              {
+                "name": "泰康人寿保险股份有限公司-分红-个人分红-019L-FH002沪",
+                "hold_ratio_change_pct_points": 0.1264
+              }
+            ],
+            "decreased_institutional_holders": [],
+            "institutional_holders": [
+              {
+                "rank": 2,
+                "name": "交通银行-汉兴证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 2.4615,
+                "hold_num": 21000000.0,
+                "change": null
+              },
+              {
+                "rank": 3,
+                "name": "泰康人寿保险股份有限公司-分红-个人分红-019L-FH002沪",
+                "type": "保险产品",
+                "hold_ratio_pct": 2.3069,
+                "hold_num": 19681032.0,
+                "change": null
+              },
+              {
+                "rank": 4,
+                "name": "中国银行-银华优质增长股票型证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 2.0191,
+                "hold_num": 17225240.0,
+                "change": null
+              },
+              {
+                "rank": 5,
+                "name": "中国建设银行-华夏红利混合型开放式证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 1.4077,
+                "hold_num": 12009245.0,
+                "change": null
+              },
+              {
+                "rank": 6,
+                "name": "中国农业银行-景顺长城资源垄断股票型证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 1.3493,
+                "hold_num": 11511285.0,
+                "change": null
+              },
+              {
+                "rank": 7,
+                "name": "中国银行-嘉实主题精选混合型证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 1.2602,
+                "hold_num": 10751242.0,
+                "change": null
+              },
+              {
+                "rank": 8,
+                "name": "中国建设银行股份有限公司-兴全社会责任股票型证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 1.0878,
+                "hold_num": 9280000.0,
+                "change": null
+              },
+              {
+                "rank": 9,
+                "name": "中国农业银行-富国天瑞强势地区精选混合型开放式证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 0.7852,
+                "hold_num": 6698714.0,
+                "change": null
+              },
+              {
+                "rank": 10,
+                "name": "中国银行-大成财富管理2020生命周期证券投资基金",
+                "type": "证券投资基金",
+                "hold_ratio_pct": 0.7501,
+                "hold_num": 6399465.0,
+                "change": null
+              }
+            ]
+          },
+          "shareholder_concentration_pit": {
+            "status": "AVAILABLE",
+            "report_date": "2014-04-10",
+            "notice_date": "2014-04-17",
+            "rows_scanned": 12,
+            "future_notice_blocked": 0,
+            "future_end_blocked": 0,
+            "missing_notice_blocked": 0,
+            "holder_total_num": 113802,
+            "holder_qoq_chg_pct": -0.1465,
+            "hold_focus": "非常分散",
+            "avg_free_shares": 7496.0
+          },
+          "dragon_tiger_list_pit": {
+            "status": "AVAILABLE",
+            "rows_scanned": 31,
+            "future_trade_date_blocked": 20,
+            "same_day_trade_date_blocked": 0,
+            "missing_date_blocked": 0,
+            "raw_provider_record_count_le_asof": 11,
+            "distinct_lhb_trade_dates_le_asof": 10,
+            "lookback_window_type": "CALENDAR_DAYS_DIAGNOSTIC_ONLY",
+            "lookback_days": 180,
+            "raw_provider_record_count_last_180_calendar_days": 1,
+            "distinct_lhb_trade_dates_last_180_calendar_days": 1,
+            "reason_category_raw_record_counts_last_180_calendar_days": {
+              "PRICE_DECREASE_DEVIATION": 1
+            },
+            "reason_classification_semantics": "PROVIDER_TEXT_KEYWORD_CLASSIFICATION_NOT_EXCHANGE_CANONICAL_REASON_CODE",
+            "independent_listing_event_count": null,
+            "positive_net_buy_days_last_180_calendar_days": null,
+            "daily_net_buy_amount_last_180_calendar_days": null,
+            "daily_net_flow_aggregation_status": "UNVERIFIED_ROW_GRAIN_NO_AGGREGATION",
+            "latest_trade_date": "2014-01-10",
+            "latest_records": [
+              {
+                "trade_date": "2014-01-10",
+                "explain": "1家机构卖出，成功率38.66%",
+                "explanation": "有价格涨跌幅限制的日收盘价格跌幅偏离值达到7%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "1家机构卖出，成功率38.66% 有价格涨跌幅限制的日收盘价格跌幅偏离值达到7%的前三只证券",
+                  "categories": [
+                    "PRICE_DECREASE_DEVIATION"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 22268361.38,
+                "billboard_sell_amt": 48909348.88,
+                "billboard_net_amt": -26640987.5,
+                "deal_net_ratio_pct": -15.565352191017
+              },
+              {
+                "trade_date": "2010-06-02",
+                "explain": "浙江资金买入，成功率44.34%",
+                "explanation": "有价格涨跌幅限制的日收盘价格涨幅偏离值达到7%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "浙江资金买入，成功率44.34% 有价格涨跌幅限制的日收盘价格涨幅偏离值达到7%的前三只证券",
+                  "categories": [
+                    "PRICE_INCREASE_DEVIATION"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 110381088.11,
+                "billboard_sell_amt": 75416165.43,
+                "billboard_net_amt": 34964922.68,
+                "deal_net_ratio_pct": 3.68528693814
+              },
+              {
+                "trade_date": "2010-03-22",
+                "explain": "普通席位买入，成功率46.89%",
+                "explanation": "有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "普通席位买入，成功率46.89% 有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                  "categories": [
+                    "TURNOVER_RATE_ABNORMAL"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 95610792.95,
+                "billboard_sell_amt": 216862393.31,
+                "billboard_net_amt": -121251600.36,
+                "deal_net_ratio_pct": -5.622796112592
+              },
+              {
+                "trade_date": "2010-03-19",
+                "explain": "买一主买，成功率44.32%",
+                "explanation": "有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "买一主买，成功率44.32% 有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                  "categories": [
+                    "TURNOVER_RATE_ABNORMAL"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 149226253.95,
+                "billboard_sell_amt": 318338251.27,
+                "billboard_net_amt": -169111997.32,
+                "deal_net_ratio_pct": -6.404220703858
+              },
+              {
+                "trade_date": "2010-03-18",
+                "explain": "实力游资买入，成功率44.38%",
+                "explanation": "有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                "reason_classification": {
+                  "raw_text": "实力游资买入，成功率44.38% 有价格涨跌幅限制的日换手率达到20%的前三只证券",
+                  "categories": [
+                    "TURNOVER_RATE_ABNORMAL"
+                  ],
+                  "status": "CLASSIFIED_FROM_PROVIDER_TEXT"
+                },
+                "billboard_buy_amt": 583693956.84,
+                "billboard_sell_amt": 466427051.6,
+                "billboard_net_amt": 117266905.24,
+                "deal_net_ratio_pct": 3.281775474234
+              }
+            ],
+            "zero_forward_columns_verified": true,
+            "same_day_quarantined_without_disclosure_timestamp": true,
+            "no_lhb_record_is_not_negative_capital_evidence": true,
+            "trading_session_windows": {
+              "status": "AVAILABLE",
+              "calendar_source": "BaoStock query_trade_dates",
+              "calendar_session_count": 484,
+              "same_day_excluded": true,
+              "raw_record_count_last_20_trading_sessions": 0,
+              "window_start_20_trading_sessions": "2014-05-28",
+              "window_status_20_trading_sessions": "AVAILABLE",
+              "raw_record_count_last_60_trading_sessions": 0,
+              "window_start_60_trading_sessions": "2014-03-28",
+              "window_status_60_trading_sessions": "AVAILABLE",
+              "raw_record_count_last_120_trading_sessions": 0,
+              "window_start_120_trading_sessions": "2013-12-26",
+              "window_status_120_trading_sessions": "AVAILABLE",
+              "raw_record_count_last_180_trading_sessions": 0,
+              "window_start_180_trading_sessions": "2013-09-26",
+              "window_status_180_trading_sessions": "AVAILABLE"
+            },
+            "trading_calendar_audit": {
+              "source": "BaoStock query_trade_dates",
+              "status": "AVAILABLE",
+              "start_date": "2012-06-26",
+              "end_date": "2014-06-25",
+              "calendar_days_expected": 730,
+              "calendar_days_received": 730,
+              "trading_session_count": 484,
+              "coverage_complete": true,
+              "last_session_before_asof": "2014-06-25",
+              "error": null
+            },
+            "data_availability": "COMPLETE_QUERY_WITH_RECORDS",
+            "pages_fetched": 1,
+            "pagination_complete_for_180_calendar_day_window": true,
+            "pagination_complete_for_730_calendar_day_window": true,
+            "pagination_complete_for_180_trading_session_window": true,
+            "pagination_lookback_calendar_days": 730,
+            "pagination_error": null,
+            "page_cap_reached": false
+          },
+          "pit_audit": {
+            "top10_notice_le_asof": true,
+            "holdernum_notice_le_asof": true,
+            "total_future_notice_blocked": 0,
+            "total_future_lhb_blocked": 20,
+            "total_same_day_lhb_blocked": 0,
+            "lhb_180_calendar_day_pagination_complete": true,
+            "zero_forward_columns_verified": true
+          },
+          "unavailable_subsources": {
+            "all_fund_holdings_complete": "NOT_AVAILABLE (quarterly all-fund holdings API not exposed in verified free datacenter tables; RPT_F10_EH_HOLDERS also excluded because NOTICE_DATE is null)",
+            "northbound_daily_flow": "NOT_AVAILABLE (Stock Connect launched Nov 2014; per-stock historical net flow discontinued/not in dataset)",
+            "intraday_tick_institutional_flow": "NOT_AVAILABLE (requires Level-2 vendor feed)"
+          }
+        },
+        "institutional_research": {
+          "status": "NOT_AVAILABLE",
+          "raw_rows_scanned": 0,
+          "pit_rows_accepted": 0,
+          "future_notice_blocked": 0,
+          "missing_notice_blocked": 0,
+          "missing_activity_date": 0,
+          "future_activity_date_blocked": 0,
+          "distinct_institution_count": 0,
+          "distinct_activity_date_count": 0,
+          "distinct_publish_date_count": 0,
+          "provisional_activity_group_count": 0,
+          "activity_grouping_confidence": "PROVISIONAL_PROVIDER_ROW_GRAIN_NOT_YET_VERIFIED",
+          "institutions": [],
+          "activity_dates": [],
+          "latest_publish_date": null,
+          "pit_rule": "NOTICE_DATE <= asof_date; unpublished activity is never backfilled to activity_date",
+          "trading_session_windows": {
+            "status": "NOT_AVAILABLE",
+            "reason": "PROVIDER_PAGINATION_INCOMPLETE"
+          },
+          "trading_calendar_audit": {
+            "source": "BaoStock query_trade_dates",
+            "status": "AVAILABLE",
+            "start_date": "2012-06-26",
+            "end_date": "2014-06-25",
+            "calendar_days_expected": 730,
+            "calendar_days_received": 730,
+            "trading_session_count": 484,
+            "coverage_complete": true,
+            "error": null
+          },
+          "provider": "Eastmoney Data Center RPT_ORG_SURVEY",
+          "provider_role": "STRUCTURED_DISCOVERY_FEED_OFFICIAL_ANNOUNCEMENT_CROSSCHECK_REQUIRED",
+          "code": "sh.600584",
+          "asof_date": "2014-06-26",
+          "lookback_calendar_days": 730,
+          "cutoff_publish_date": "2012-06-26",
+          "pages_fetched": 0,
+          "reported_pages": null,
+          "pagination_complete": false,
+          "page_cap_reached": false,
+          "fetch_error": "unexpected_provider_response_schema",
+          "source_url": "https://www.cninfo.com.cn/",
+          "official_source_note": "Use the linked CNINFO issuer disclosure as primary evidence when available; provider records are not treated as official until cross-checked.",
+          "records_sample": []
+        },
+        "technical_features": {
+          "status": "COMPUTED_REAL_OHLCV",
+          "code": "sh.600584",
+          "asof_date": "2014-06-26",
+          "latest_trade_date": "2014-06-26",
+          "tradable_bars_le_asof": 2595,
+          "raw_close": 8.57,
+          "adj_close": 30.9389,
+          "back_adjust_factor": 3.610139,
+          "turn_pct": 2.48559,
+          "pct_chg": 1.5403,
+          "base_120d_width_pct": 75.48,
+          "base_250d_width_pct": 89.06,
+          "base_6_to_24m_width_pct": 176.8,
+          "pos_in_250d_pct": 69.28,
+          "vcp": {
+            "status": "AVAILABLE",
+            "vcp_stages": 3,
+            "contraction_ranges_pct": [
+              21.29,
+              17.04,
+              11.3
+            ],
+            "vcp_contracting": true,
+            "last_contraction_pct": 11.3,
+            "atr_pct_by_segment": [
+              4.9104,
+              4.4033,
+              4.0367
+            ],
+            "atr_contracting": true,
+            "return_volatility_pct_by_segment": [
+              3.0196,
+              2.8609,
+              2.0512
+            ],
+            "return_volatility_contracting": true,
+            "vcp_measurement_disagreement": "CONSISTENT",
+            "segment_length_sessions": 15,
+            "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE"
+          },
+          "false_breakdown_reclaim": false,
+          "pre_breakout_unusual_activity": false,
+          "volume_ratio_5_20": 1.123,
+          "amount_ratio_5_20": 1.123,
+          "day_volume_ratio_vs_20d": 1.009,
+          "ma20": 30.3883,
+          "ma60": 29.3264,
+          "ma120": 28.7993,
+          "ma250": 25.6687,
+          "ma_bullish_aligned": true,
+          "stock_ret20_pct": 3.25,
+          "stock_ret60_pct": 10.58,
+          "market_breadth": {
+            "status": "PARTIAL",
+            "coverage_status": "UNVERIFIED",
+            "coverage_reason": "historical_universe_and_trading_calendar_coverage_not_yet_verified",
+            "trade_date": "2014-06-26",
+            "active_stocks": 2303,
+            "b20_pct": 62.83,
+            "b60_pct": 54.8,
+            "limit_up_count": 2,
+            "limit_down_count": 0,
+            "provisional_market_regime": "NEUTRAL",
+            "market_regime": "UNVERIFIED"
+          },
+          "industry_strength_pit": {
+            "status": "AVAILABLE",
+            "peers_sampled": 39,
+            "peers_with_data": 39,
+            "industry_median_ret20_pct": 2.88,
+            "industry_median_ret60_pct": 0.89,
+            "stock_excess_vs_industry_20d_pct": 0.37,
+            "stock_excess_vs_industry_60d_pct": 9.69
+          },
+          "technical_path_evidence": {
+            "status": "AVAILABLE",
+            "asof_date": "2014-06-26",
+            "sessions_available": 2595,
+            "consolidation_windows": {
+              "60d": {
+                "available": true,
+                "sessions": 60,
+                "range_width_pct": 29.859,
+                "close_position_pct": 69.34
+              },
+              "120d": {
+                "available": true,
+                "sessions": 120,
+                "range_width_pct": 75.482,
+                "close_position_pct": 66.357
+              },
+              "250d": {
+                "available": true,
+                "sessions": 250,
+                "range_width_pct": 89.057,
+                "close_position_pct": 69.28
+              },
+              "500d": {
+                "available": true,
+                "sessions": 500,
+                "range_width_pct": 176.796,
+                "close_position_pct": 77.344
+              }
+            },
+            "consolidation_duration_sensitivity": {
+              "10pct": {
+                "sessions": 4,
+                "start_date": "2014-06-23",
+                "end_date": "2014-06-26",
+                "range_width_pct": 8.722,
+                "cap_sessions": 500,
+                "metrics_status": "INSUFFICIENT_CONSOLIDATION_HISTORY"
+              },
+              "15pct": {
+                "sessions": 20,
+                "start_date": "2014-05-29",
+                "end_date": "2014-06-26",
+                "range_width_pct": 12.739,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 1.1336,
+                "turnover_late_vs_early_ratio": 1.1255,
+                "late_low_vs_early_low_pct": -2.605,
+                "late_vs_early_return_volatility_ratio": 0.9386,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              "20pct": {
+                "sessions": 25,
+                "start_date": "2014-05-22",
+                "end_date": "2014-06-26",
+                "range_width_pct": 16.601,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 1.1066,
+                "turnover_late_vs_early_ratio": 1.0735,
+                "late_low_vs_early_low_pct": 3.426,
+                "late_vs_early_return_volatility_ratio": 0.7726,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              "30pct": {
+                "sessions": 75,
+                "start_date": "2014-03-10",
+                "end_date": "2014-06-26",
+                "range_width_pct": 29.859,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 0.9682,
+                "turnover_late_vs_early_ratio": 0.9839,
+                "late_low_vs_early_low_pct": 0.141,
+                "late_vs_early_return_volatility_ratio": 0.9126,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              }
+            },
+            "prior_consolidation_duration_sensitivity": {
+              "10pct": {
+                "sessions": 3,
+                "start_date": "2014-06-23",
+                "end_date": "2014-06-25",
+                "range_width_pct": 8.722,
+                "cap_sessions": 500,
+                "metrics_status": "INSUFFICIENT_CONSOLIDATION_HISTORY"
+              },
+              "15pct": {
+                "sessions": 19,
+                "start_date": "2014-05-29",
+                "end_date": "2014-06-25",
+                "range_width_pct": 12.739,
+                "cap_sessions": 500,
+                "metrics_status": "INSUFFICIENT_CONSOLIDATION_HISTORY"
+              },
+              "20pct": {
+                "sessions": 24,
+                "start_date": "2014-05-22",
+                "end_date": "2014-06-25",
+                "range_width_pct": 16.601,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 1.1013,
+                "turnover_late_vs_early_ratio": 1.0692,
+                "late_low_vs_early_low_pct": 3.426,
+                "late_vs_early_return_volatility_ratio": 0.7923,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              "30pct": {
+                "sessions": 74,
+                "start_date": "2014-03-10",
+                "end_date": "2014-06-25",
+                "range_width_pct": 29.859,
+                "cap_sessions": 500,
+                "amount_late_vs_early_ratio": 0.9601,
+                "turnover_late_vs_early_ratio": 0.9772,
+                "late_low_vs_early_low_pct": 0.141,
+                "late_vs_early_return_volatility_ratio": 0.9222,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_metrics_status": "AVAILABLE"
+              }
+            },
+            "volatility": {
+              "recent_20d_return_std_pct": 2.0768,
+              "prior_60d_return_std_pct": 2.8924,
+              "recent_to_prior_volatility_ratio": 0.718
+            },
+            "downside_exhaustion": {
+              "drawdown_from_60d_high_pct": -7.05,
+              "drawdown_from_120d_high_pct": -14.471,
+              "recent_20d_low_vs_prior_60d_low_pct": 10.563
+            },
+            "trend_recovery": {
+              "close_vs_ma20_pct": 1.812,
+              "close_vs_ma60_pct": 5.499,
+              "ma20_vs_prior_ma20_pct": 9.212
+            },
+            "breakout": {
+              "close_vs_prior_60d_high_pct": -7.05
+            },
+            "returns": {
+              "return_20d_pct": 3.253,
+              "return_60d_pct": 10.581,
+              "return_120d_pct": 34.326,
+              "return_250d_pct": 36.465
+            },
+            "interpretation": "Continuous path evidence only; no single path is required, no total score or trade signal is produced. Windows are trading sessions. Missing history remains unavailable, not zero."
+          },
+          "ohlcv_amount_proxy_note": {
+            "avg_amount_20d": 172515596.9,
+            "is_institutional_flow": false
+          }
+        },
+        "main_wave_radar": {
+          "tier": "NO_SIGNAL",
+          "signal_reason": "缺少A/B级受益证据或有效技术前兆",
+          "pit_only_verified": false,
+          "confirmation_gates": {
+            "policy_pit_available": true,
+            "industry_pit_available": true,
+            "policy_industry_chain_consistent": true,
+            "beneficiary_authoritative": false,
+            "financial_five_dimensions_available": false,
+            "financial_quality_disclosed": false,
+            "financial_quality_non_adverse": false,
+            "institutional_pit_evidence_available": true,
+            "technical_real_ohlcv": true,
+            "ma_bullish_aligned": true,
+            "volume_or_vcp_trigger": true,
+            "no_risk_flags": true
+          },
+          "derived_financial_quality": {
+            "revenue_yoy_pct": null,
+            "revenue_yoy_pct_status": "UNVERIFIED_COLUMN_MAPPING",
+            "parent_net_profit_yoy_pct": null,
+            "deduct_parent_net_profit": null,
+            "deduct_parent_net_profit_candidate": -6048414.03,
+            "deduct_parent_net_profit_status": "UNVERIFIED_COLUMN_MAPPING",
+            "deduct_net_profit_yoy_pct": null,
+            "deduct_net_profit_yoy_pct_status": "NOT_APPLICABLE",
+            "net_cash_operate": null,
+            "net_cash_operate_candidate": 4240.18,
+            "net_cash_operate_status": "UNVERIFIED_UNIT_SCOPE",
+            "ocf_yoy_pct": null,
+            "ocf_yoy_pct_status": "UNVERIFIED_COLUMN_MAPPING"
+          },
+          "financial_quality_assessment": {
+            "status": "PARTIAL",
+            "confirmation_eligible": false,
+            "required_fields": [
+              "revenue_yoy_pct",
+              "parent_net_profit_yoy_pct",
+              "deduct_parent_net_profit",
+              "deduct_net_profit_yoy_pct",
+              "net_cash_operate",
+              "ocf_yoy_pct"
+            ],
+            "missing_fields": [
+              "revenue_yoy_pct",
+              "parent_net_profit_yoy_pct",
+              "deduct_parent_net_profit",
+              "net_cash_operate",
+              "ocf_yoy_pct"
+            ],
+            "not_applicable_fields": [
+              "deduct_net_profit_yoy_pct"
+            ],
+            "source": {
+              "type": "CNINFO_ORIGINAL_PIT_FILING_TEXT",
+              "title": "2014年第一季度报告",
+              "published_date": "2014-04-26",
+              "url": "https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF",
+              "report_period": "2014 年第一季度"
+            },
+            "quality_flags": []
+          },
+          "institutional_research_evidence": {
+            "status": "NOT_AVAILABLE",
+            "pagination_complete": false,
+            "trading_calendar_complete": true,
+            "used_as_confirmation_gate": false,
+            "windows": {},
+            "diagnostic_reason": "PROVIDER_PAGINATION_INCOMPLETE"
+          },
+          "dragon_tiger_session_evidence": {
+            "status": "AVAILABLE",
+            "used_as_confirmation_gate": false,
+            "count_semantics": "RAW_PROVIDER_RECORDS_NOT_VERIFIED_UNIQUE_EVENTS",
+            "windows": {
+              "20": {
+                "raw_record_count": 0,
+                "window_start": "2014-05-28",
+                "status": "AVAILABLE"
+              },
+              "60": {
+                "raw_record_count": 0,
+                "window_start": "2014-03-28",
+                "status": "AVAILABLE"
+              },
+              "120": {
+                "raw_record_count": 0,
+                "window_start": "2013-12-26",
+                "status": "AVAILABLE"
+              },
+              "180": {
+                "raw_record_count": 0,
+                "window_start": "2013-09-26",
+                "status": "AVAILABLE"
+              }
+            }
+          },
+          "reasons": [
+            "均线多头排列 (Close > MA20 > MA60 > MA120)",
+            "VCP波动收缩 ([21.29, 17.04, 11.3])",
+            "十大流通股东含9家机构",
+            "十大流通股东内机构合计持股比例较上一期增加2.41个百分点（非日频资金流）",
+            "最近20个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）",
+            "最近60个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）",
+            "最近120个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）",
+            "最近180个交易日龙虎榜原始记录=0条（按完整BaoStock交易日历计数；不是独立上榜次数，不代表净买入或资金净流入）"
+          ],
+          "unmet_criteria": [
+            "真实受益未充分核验 (ORDER_ACTIVITY_DISCLOSED)",
+            "核心盈利质量字段不完整：revenue_yoy_pct、parent_net_profit_yoy_pct、deduct_parent_net_profit、net_cash_operate、ocf_yoy_pct",
+            "五维点时财务未全部可用"
+          ],
+          "risk_flags": [],
+          "industry_snapshot_date": "2014-05-30",
+          "industry_chain_status": "AVAILABLE",
+          "industry_chain_alignment": "DIRECT_CSRC_INDUSTRY_MATCH",
+          "financial_notice_date": "2014-04-26"
+        },
+        "six_stage_state_machine": {
+          "stage": "WATCH",
+          "technical_stage_before_evidence_gate": "WATCH",
+          "long_base_stage_before_continuation": null,
+          "stage_path": "FLEXIBLE_BASE",
+          "radar_tier": "NO_SIGNAL",
+          "radar_confirmation_gates": {
+            "policy_pit_available": true,
+            "industry_pit_available": true,
+            "policy_industry_chain_consistent": true,
+            "beneficiary_authoritative": false,
+            "financial_five_dimensions_available": false,
+            "financial_quality_disclosed": false,
+            "financial_quality_non_adverse": false,
+            "institutional_pit_evidence_available": true,
+            "technical_real_ohlcv": true,
+            "ma_bullish_aligned": true,
+            "volume_or_vcp_trigger": true,
+            "no_risk_flags": true
+          },
+          "radar_confirmation_valid": false,
+          "evidence_gated": false,
+          "status": "CLASSIFIED",
+          "eligible": true,
+          "asof_date": "2014-06-26",
+          "tradable_bars": 2595,
+          "base_widths_pct": {
+            "base_120d_width_pct": 75.48,
+            "base_250d_width_pct": 89.06,
+            "base_6_to_24m_width_pct": 176.8
+          },
+          "base_width_limits_pct": {
+            "base_120d_width_pct": 35.0,
+            "base_250d_width_pct": 60.0,
+            "base_6_to_24m_width_pct": 80.0
+          },
+          "base_width_gates": {
+            "base_120d_width_pct": false,
+            "base_250d_width_pct": false,
+            "base_6_to_24m_width_pct": false
+          },
+          "long_base_evidence": {
+            "status": "AVAILABLE",
+            "qualified_width_windows": [],
+            "width_window_gates": {
+              "base_120d_width_pct": false,
+              "base_250d_width_pct": false,
+              "base_6_to_24m_width_pct": false
+            },
+            "consolidation_duration_candidates": [
+              {
+                "source": "current",
+                "band": "30pct",
+                "sessions": 75,
+                "range_width_pct": 29.859,
+                "quality_profile": "DESCRIPTIVE_NON_GATING",
+                "low_structure": "STABLE_LOW",
+                "late_low_vs_early_low_pct": 0.141,
+                "volatility_state": "CONTRACTING",
+                "late_vs_early_return_volatility_ratio": 0.9126,
+                "amount_state": "QUIETER",
+                "amount_late_vs_early_ratio": 0.9682,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_state": "QUIETER",
+                "turnover_late_vs_early_ratio": 0.9839,
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              {
+                "source": "prior",
+                "band": "30pct",
+                "sessions": 74,
+                "range_width_pct": 29.859,
+                "quality_profile": "DESCRIPTIVE_NON_GATING",
+                "low_structure": "STABLE_LOW",
+                "late_low_vs_early_low_pct": 0.141,
+                "volatility_state": "CONTRACTING",
+                "late_vs_early_return_volatility_ratio": 0.9222,
+                "amount_state": "QUIETER",
+                "amount_late_vs_early_ratio": 0.9601,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_state": "QUIETER",
+                "turnover_late_vs_early_ratio": 0.9772,
+                "turnover_metrics_status": "AVAILABLE"
+              }
+            ],
+            "qualified_long_duration_candidates": [],
+            "medium_base_candidates_not_long_base": [
+              {
+                "source": "current",
+                "band": "30pct",
+                "sessions": 75,
+                "range_width_pct": 29.859,
+                "quality_profile": "DESCRIPTIVE_NON_GATING",
+                "low_structure": "STABLE_LOW",
+                "late_low_vs_early_low_pct": 0.141,
+                "volatility_state": "CONTRACTING",
+                "late_vs_early_return_volatility_ratio": 0.9126,
+                "amount_state": "QUIETER",
+                "amount_late_vs_early_ratio": 0.9682,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_state": "QUIETER",
+                "turnover_late_vs_early_ratio": 0.9839,
+                "turnover_metrics_status": "AVAILABLE"
+              },
+              {
+                "source": "prior",
+                "band": "30pct",
+                "sessions": 74,
+                "range_width_pct": 29.859,
+                "quality_profile": "DESCRIPTIVE_NON_GATING",
+                "low_structure": "STABLE_LOW",
+                "late_low_vs_early_low_pct": 0.141,
+                "volatility_state": "CONTRACTING",
+                "late_vs_early_return_volatility_ratio": 0.9222,
+                "amount_state": "QUIETER",
+                "amount_late_vs_early_ratio": 0.9601,
+                "amount_metrics_status": "AVAILABLE",
+                "turnover_state": "QUIETER",
+                "turnover_late_vs_early_ratio": 0.9772,
+                "turnover_metrics_status": "AVAILABLE"
+              }
+            ],
+            "rule": "250+ real sessions plus at least one independent width window or a measured consolidation lasting >=120 trading sessions; 60-119 session consolidations remain medium-base evidence, not long-base qualification"
+          },
+          "base_valid": false,
+          "legacy_long_base_valid": false,
+          "flexible_base_valid": true,
+          "flexible_base_evidence_count": 3,
+          "flexible_base_evidence": {
+            "中期整理": true,
+            "低点抬高": true,
+            "波动收敛": true,
+            "假跌破后收复": false
+          },
+          "signals": {
+            "vcp_contracting": true,
+            "false_breakdown_reclaim": false,
+            "day_volume_ratio_vs_20d": 1.009,
+            "ma_bullish_aligned": true,
+            "position_held": false,
+            "previous_stage": null
+          },
+          "reason": "Flexible-base observation: medium-term consolidation, rising-low, volatility-contraction or reclaim evidence is present. Long-base requirements are not met; this route cannot emit TRIGGER or a trade signal.",
+          "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
+          "continuation_path": {
+            "status": "NOT_QUALIFIED",
+            "eligible": false,
+            "asof_date": "2014-06-26",
+            "signals": {
+              "ma_bullish_aligned": true,
+              "pos_in_250d_pct": 69.28,
+              "stock_ret20_pct": 3.25,
+              "stock_ret60_pct": 10.58,
+              "amount_ratio_5_20": 1.123,
+              "consolidation_evidence": [
+                "VCP_CONTRACTION"
+              ]
+            },
+            "reason": "Trend, 250-session position, controlled pullback, or consolidation evidence gate failed.",
+            "threshold_profile": "PROVISIONAL_OBSERVATION_ONLY_NOT_BACKTEST_VALIDATED",
+            "trade_signal": "NONE"
+          },
+          "trade_signal": "NONE"
+        },
+        "forward_execution_simulation": {
+          "status": "SIMULATED",
+          "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+          "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+          "execution_limitations": [
+            "No opening-auction order queue or priority data",
+            "No intraday limit-up/limit-down lock and reopening sequence",
+            "No order-book depth, traded volume-at-price, or fill confirmation",
+            "Daily OHLC limit-lock heuristics cannot prove executable fills"
+          ],
+          "code": "sh.600584",
+          "signal_date": "2014-06-26",
+          "actual_entry_date": "2014-06-27",
+          "entry_skipped_bars": 0,
+          "entry_board_limit_rule_pct": 10.0,
+          "t_plus_1_enforced": true,
+          "causal_back_adjust_enforced": true,
+          "back_adjust_factors_positive": true,
+          "horizons": {
+            "20d": {
+              "status": "SIMULATED",
+              "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+              "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+              "actual_entry_date": "2014-06-27",
+              "actual_exit_date": "2014-07-25",
+              "entry_raw_open": 8.54,
+              "entry_adj_open": 30.8666,
+              "exit_raw_close": 9.28,
+              "exit_adj_close": 33.5412,
+              "calendar_bars_held": 21,
+              "deferred_exit_days": 0,
+              "stamp_tax_bps": 10.0,
+              "gross_return_pct": 8.67,
+              "net_return_pct": 8.31,
+              "mfe_pct": 23.28,
+              "mae_pct": -2.57,
+              "max_drawdown_pct": -10.92,
+              "exit_note": "normal"
+            },
+            "60d": {
+              "status": "SIMULATED",
+              "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+              "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+              "actual_entry_date": "2014-06-27",
+              "actual_exit_date": "2014-09-22",
+              "entry_raw_open": 8.54,
+              "entry_adj_open": 30.8666,
+              "exit_raw_close": 10.9,
+              "exit_adj_close": 39.3965,
+              "calendar_bars_held": 61,
+              "deferred_exit_days": 0,
+              "stamp_tax_bps": 10.0,
+              "gross_return_pct": 27.63,
+              "net_return_pct": 27.21,
+              "mfe_pct": 37.43,
+              "mae_pct": -2.57,
+              "max_drawdown_pct": -10.92,
+              "exit_note": "normal"
+            },
+            "120d": {
+              "status": "SIMULATED",
+              "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+              "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+              "actual_entry_date": "2014-06-27",
+              "actual_exit_date": "2015-01-14",
+              "entry_raw_open": 8.54,
+              "entry_adj_open": 30.8666,
+              "exit_raw_close": 11.88,
+              "exit_adj_close": 42.9386,
+              "calendar_bars_held": 136,
+              "deferred_exit_days": 15,
+              "stamp_tax_bps": 10.0,
+              "gross_return_pct": 39.11,
+              "net_return_pct": 38.65,
+              "mfe_pct": 44.56,
+              "mae_pct": -2.57,
+              "max_drawdown_pct": -14.12,
+              "exit_note": "normal"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

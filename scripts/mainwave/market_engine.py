@@ -40,7 +40,7 @@ def _limit_threshold_pct(code: str, is_st: str, trade_date: str = "") -> float:
 
 
 def _is_limit_up_locked(row: Dict[str, Any], code: str) -> bool:
-    if str(row.get("tradestatus", "1")).strip() != "1":
+    if str(row.get("tradestatus") or "").strip() != "1":
         return False
     o, h, l, pct = row.get("open"), row.get("high"), row.get("low"), row.get("pctChg")
     if o is None or h is None or l is None or pct is None:
@@ -50,7 +50,7 @@ def _is_limit_up_locked(row: Dict[str, Any], code: str) -> bool:
 
 
 def _is_limit_down_locked(row: Dict[str, Any], code: str) -> bool:
-    if str(row.get("tradestatus", "1")).strip() != "1":
+    if str(row.get("tradestatus") or "").strip() != "1":
         return False
     o, h, l, pct = row.get("open"), row.get("high"), row.get("low"), row.get("pctChg")
     if o is None or h is None or l is None or pct is None:
@@ -402,35 +402,119 @@ def load_market_breadth_on_date(asof_date: str, cache_dir: Path = DEFAULT_CACHE_
 
 
 def _compute_vcp_contractions(bars_adj: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Compute real multi-stage volatility contraction amplitudes over recent 90-120 trading bars."""
-    window = bars_adj[-120:] if len(bars_adj) >= 60 else bars_adj
-    if len(window) < 30:
-        return {"vcp_stages": 0, "contraction_ranges_pct": [], "vcp_contracting": False, "last_contraction_pct": None}
+    """Measure contraction using equal-length, consecutive 15-session ranges.
 
-    # Split into up to 3 progressive sub-windows (120->40, 40->15, last 15) to measure contraction depth cleanly
-    # Actually use overlapping/sequential recent segments: [-90:-45], [-45:-15], [-15:]
+    Comparing 45-, 30- and 15-session high/low ranges is mechanically biased:
+    shorter samples tend to have narrower extrema even when per-session
+    volatility is unchanged. Use equal-length blocks so a shrinking range is
+    not manufactured by shrinking the observation window.
+    """
+    segment_length = 15
+    required_sessions = segment_length * 2
+    if len(bars_adj) < required_sessions:
+        return {
+            "status": "NOT_AVAILABLE",
+            "reason": "INSUFFICIENT_HISTORY_FOR_TWO_EQUAL_VCP_SEGMENTS",
+            "vcp_stages": 0,
+            "contraction_ranges_pct": [],
+            "vcp_contracting": False,
+            "last_contraction_pct": None,
+            "segment_length_sessions": segment_length,
+            "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE",
+        }
+
+    # Keep the most recent 2 or 3 complete equal-length blocks.
+    segment_count = 3 if len(bars_adj) >= segment_length * 3 else 2
+    window = bars_adj[-(segment_length * segment_count):]
+    slices = [
+        window[i * segment_length:(i + 1) * segment_length]
+        for i in range(segment_count)
+    ]
+
     segments = []
-    if len(window) >= 90:
-        slices = [window[-90:-45], window[-45:-15], window[-15:]]
-    elif len(window) >= 45:
-        slices = [window[-45:-15], window[-15:]]
-    else:
-        slices = [window[:-10], window[-10:]]
+    atr_pct_segments = []
+    return_vol_segments = []
+    for segment_index, sl in enumerate(slices):
+        highs = [b.get("adj_high") for b in sl]
+        lows = [b.get("adj_low") for b in sl]
+        closes = [b.get("adj_close") for b in sl]
+        if any(v is None or v <= 0 for v in highs + lows):
+            return {
+                "status": "NOT_AVAILABLE",
+                "reason": "INCOMPLETE_HIGH_LOW_DATA_IN_VCP_SEGMENT",
+                "vcp_stages": 0,
+                "contraction_ranges_pct": [],
+                "atr_pct_by_segment": [],
+                "return_volatility_pct_by_segment": [],
+                "vcp_contracting": False,
+                "last_contraction_pct": None,
+                "segment_length_sessions": segment_length,
+                "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE",
+            }
+        hi, lo = max(highs), min(lows)
+        depth = round((hi - lo) / hi * 100.0, 2)
+        segments.append(depth)
 
-    for sl in slices:
-        hi = max((b["adj_high"] for b in sl if b["adj_high"]), default=None)
-        lo = min((b["adj_low"] for b in sl if b["adj_low"]), default=None)
-        if hi and lo and hi > 0:
-            depth = round((hi - lo) / hi * 100.0, 2)
-            segments.append(depth)
+        # Independent diagnostics: ATR% captures intrasegment true range,
+        # while close-to-close return volatility captures realized movement.
+        # These are diagnostics only; they do not silently alter the VCP gate.
+        true_ranges = []
+        returns = []
+        first_global_index = segment_index * segment_length + (len(bars_adj) - segment_length * segment_count)
+        previous_close = None
+        if first_global_index > 0:
+            previous_close = bars_adj[first_global_index - 1].get("adj_close")
+        for bar in sl:
+            high, low, close = bar.get("adj_high"), bar.get("adj_low"), bar.get("adj_close")
+            if high is not None and low is not None and close is not None and close > 0:
+                tr_candidates = [high - low]
+                if previous_close is not None and previous_close > 0:
+                    tr_candidates.extend([abs(high - previous_close), abs(low - previous_close)])
+                true_ranges.append(max(tr_candidates))
+                if previous_close is not None and previous_close > 0:
+                    returns.append(math.log(close / previous_close))
+                previous_close = close
+            else:
+                previous_close = None
+        mean_close = statistics.mean([v for v in closes if v is not None and v > 0]) if any(v is not None and v > 0 for v in closes) else None
+        atr_pct_segments.append(round(statistics.mean(true_ranges) / mean_close * 100.0, 4) if true_ranges and mean_close else None)
+        return_vol_segments.append(round(statistics.pstdev(returns) * 100.0, 4) if len(returns) >= 2 else None)
 
-    contracting = len(segments) >= 2 and all(segments[i] > segments[i + 1] for i in range(len(segments) - 1))
+    contracting = len(segments) >= 2 and all(
+        segments[i] > segments[i + 1] for i in range(len(segments) - 1)
+    )
     stages = len(segments) if contracting else (1 if segments else 0)
+    atr_available = all(v is not None for v in atr_pct_segments)
+    atr_contracting = atr_available and len(atr_pct_segments) >= 2 and all(
+        atr_pct_segments[i] > atr_pct_segments[i + 1]
+        for i in range(len(atr_pct_segments) - 1)
+    )
+    return_vol_available = all(v is not None for v in return_vol_segments)
+    return_vol_contracting = return_vol_available and len(return_vol_segments) >= 2 and all(
+        return_vol_segments[i] > return_vol_segments[i + 1]
+        for i in range(len(return_vol_segments) - 1)
+    )
     return {
+        "status": "AVAILABLE",
         "vcp_stages": stages,
         "contraction_ranges_pct": segments,
         "vcp_contracting": contracting,
         "last_contraction_pct": segments[-1] if segments else None,
+        "atr_pct_by_segment": atr_pct_segments,
+        "atr_contracting": atr_contracting if atr_available else None,
+        "return_volatility_pct_by_segment": return_vol_segments,
+        "return_volatility_contracting": return_vol_contracting if return_vol_available else None,
+        "vcp_measurement_disagreement": (
+            "RANGE_ONLY_CONTRACTION"
+            if contracting and atr_available and not atr_contracting
+            else "ATR_ONLY_CONTRACTION"
+            if atr_contracting and not contracting
+            else "CONSISTENT"
+            if atr_available and contracting == atr_contracting
+            else "INSUFFICIENT_DIAGNOSTICS"
+        ),
+        "segment_length_sessions": segment_length,
+        "measurement_method": "EQUAL_LENGTH_15_SESSION_HIGH_LOW_RANGE",
     }
 
 
@@ -472,23 +556,34 @@ def compute_technical_features(
     def _ma(n: int) -> Optional[float]:
         return round(sum(adj_closes[-n:]) / n, 4) if len(adj_closes) >= n else None
 
-    def _base_width(n: int) -> Optional[float]:
-        sl = tradable[-n:] if len(tradable) >= n else tradable
-        if len(sl) < min(20, n):
+    def _base_width(n: int, *, minimum_sessions: Optional[int] = None) -> Optional[float]:
+        required = n if minimum_sessions is None else minimum_sessions
+        if len(tradable) < required:
             return None
-        hi = max(b["adj_high"] for b in sl if b["adj_high"])
-        lo = min(b["adj_low"] for b in sl if b["adj_low"])
+        sl = tradable[-n:]
+        highs = [b.get("adj_high") for b in sl]
+        lows = [b.get("adj_low") for b in sl]
+        # A window is only comparable when every session has a valid high and low.
+        if len(sl) != n or any(v is None or v <= 0 for v in highs + lows):
+            return None
+        hi, lo = max(highs), min(lows)
         return round((hi - lo) / lo * 100.0, 2) if lo > 0 else None
 
     ma20, ma60, ma120, ma250 = _ma(20), _ma(60), _ma(120), _ma(250)
     w120 = _base_width(120)
     w250 = _base_width(250)
-    w_6_24m = _base_width(min(len(tradable), 500))
+    # 6-24 months is represented by 120-500 actual trading sessions; never
+    # relabel a shorter history as a long base.
+    w_6_24m = _base_width(min(len(tradable), 500), minimum_sessions=120) if len(tradable) >= 120 else None
 
-    sl250 = tradable[-250:] if len(tradable) >= 250 else tradable
-    hi250 = max(b["adj_high"] for b in sl250 if b["adj_high"])
-    lo250 = min(b["adj_low"] for b in sl250 if b["adj_low"])
-    pos250 = round((tail["adj_close"] - lo250) / (hi250 - lo250) * 100.0, 2) if hi250 > lo250 else None
+    pos250 = None
+    if len(tradable) >= 250:
+        sl250 = tradable[-250:]
+        highs250 = [b.get("adj_high") for b in sl250]
+        lows250 = [b.get("adj_low") for b in sl250]
+        if all(v is not None and v > 0 for v in highs250 + lows250):
+            hi250, lo250 = max(highs250), min(lows250)
+            pos250 = round((tail["adj_close"] - lo250) / (hi250 - lo250) * 100.0, 2) if hi250 > lo250 else None
 
     # Volume & turnover ratios (5d vs 20d, and tail day vs prior 20d)
     vols5 = [b["volume"] for b in tradable[-5:] if b["volume"] is not None]
@@ -502,12 +597,17 @@ def compute_technical_features(
 
     # False breakdown & reclaim check in last 20 trading days against prior 60d low
     false_breakdown_reclaim = False
-    if len(tradable) >= 65:
-        prior_support = min(b["adj_low"] for b in tradable[-80:-20] if b["adj_low"])
+    if len(tradable) >= 80:
+        support_window = tradable[-80:-20]
         recent20 = tradable[-20:]
-        broke_below = any(b["adj_low"] < prior_support for b in recent20[:-1] if b["adj_low"])
-        reclaimed = tail["adj_close"] >= prior_support
-        false_breakdown_reclaim = bool(broke_below and reclaimed)
+        support_lows = [b.get("adj_low") for b in support_window]
+        recent_lows = [b.get("adj_low") for b in recent20]
+        # Incomplete support data must not create a false reclaim classification.
+        if all(v is not None and v > 0 for v in support_lows + recent_lows):
+            prior_support = min(support_lows)
+            broke_below = any(v < prior_support for v in recent_lows[:-1])
+            reclaimed = tail["adj_close"] >= prior_support
+            false_breakdown_reclaim = bool(broke_below and reclaimed)
 
     vcp = _compute_vcp_contractions(tradable)
     ma_bullish = bool(ma20 and ma60 and ma120 and tail["adj_close"] > ma20 > ma60 > ma120)
@@ -605,8 +705,9 @@ def simulate_forward_execution(
     commission_bps: float = 1.5,
 ) -> Dict[str, Any]:
     """
-    Simulate realistic T+1 execution from next tradable open strictly AFTER signal_date.
-    Enforces causal backward adjustment, limit-up entry skip, limit-down/suspension exit deferral, and historical A-share stamp tax.
+    Simulate a daily-OHLC price path from the first modeled T+1 open after signal_date.
+    Applies estimated costs and daily-bar limit/suspension heuristics, but cannot verify
+    auction queue priority, intraday limit locks, available depth, or actual fills.
     """
     normed = norm_code(code)
     sig_d = parse_date(signal_date)
@@ -701,6 +802,8 @@ def simulate_forward_execution(
 
         horizon_results[f"{h}d"] = {
             "status": "SIMULATED",
+            "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+            "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
             "actual_entry_date": entry_bar["date"],
             "actual_exit_date": exit_bar["date"],
             "entry_raw_open": entry_bar["open"],
@@ -721,6 +824,14 @@ def simulate_forward_execution(
     entry_thresh = _limit_threshold_pct(normed, entry_bar.get("isST", "0"), entry_bar["date"])
     return {
         "status": "SIMULATED",
+        "execution_verification_status": "NOT_VERIFIED_NO_AUCTION_OR_LIMIT_QUEUE_DATA",
+        "return_interpretation": "DAILY_OHLC_PRICE_PATH_PROXY_NOT_PROVEN_EXECUTABLE_FILL",
+        "execution_limitations": [
+            "No opening-auction order queue or priority data",
+            "No intraday limit-up/limit-down lock and reopening sequence",
+            "No order-book depth, traded volume-at-price, or fill confirmation",
+            "Daily OHLC limit-lock heuristics cannot prove executable fills",
+        ],
         "code": normed,
         "signal_date": sig_d.isoformat(),
         "actual_entry_date": entry_bar["date"],
