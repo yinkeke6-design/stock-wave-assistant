@@ -20,7 +20,7 @@ UA = "Mozilla/5.0 (compatible; MainWaveResearch/1.0)"
 
 
 def exchange_for_code(code: str) -> tuple[str, str]:
-    digits = re.sub(r"\\D", "", str(code))
+    digits = re.sub(r"\D", "", str(code))
     if len(digits) != 6:
         raise ValueError("证券代码必须是6位数字或带交易所前缀")
     if digits.startswith(("600", "601", "603", "605", "688", "689")):
@@ -53,7 +53,7 @@ def normalize_record(row: dict) -> dict:
     except (TypeError, ValueError, OverflowError, OSError):
         stamp, local = None, None
     adjunct = str(row.get("adjunctUrl") or "").strip()
-    match = re.search(r"finalpage/(\\d{4}-\\d{2}-\\d{2})/", adjunct)
+    match = re.search(r"finalpage/(\d{4}-\d{2}-\d{2})/", adjunct)
     pdf_date = match.group(1) if match else None
     pub_date = local.date().isoformat() if local else None
     return {
