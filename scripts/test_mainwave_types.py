@@ -1,6 +1,6 @@
 import unittest
 
-from mainwave.mainwave_types import classify_mainwave_types
+from mainwave.mainwave_types import classify_mainwave_types, earnings_acceleration_is_current
 
 
 def ev(event_id, event_type, day="2020-01-01", **kw):
@@ -15,6 +15,27 @@ def ev(event_id, event_type, day="2020-01-01", **kw):
 
 
 class MainWaveTypeTests(unittest.TestCase):
+    def test_same_day_profit_quality_risk_blocks_earnings_acceleration(self):
+        self.assertFalse(earnings_acceleration_is_current([
+            ev("rev", "revenue_growth", "2014-04-28"),
+            ev("risk", "profit_quality_deteriorated", "2014-04-28"),
+        ]))
+
+    def test_later_verified_positive_earnings_can_restore_candidate(self):
+        self.assertTrue(earnings_acceleration_is_current([
+            ev("risk", "profit_quality_deteriorated", "2014-04-28"),
+            ev("rev", "revenue_growth", "2014-08-20"),
+        ]))
+
+    def test_old_positive_event_without_recent_risk_remains_valid_inside_window(self):
+        self.assertTrue(earnings_acceleration_is_current([
+            ev("rev", "profit_growth", "2014-04-18"),
+        ]))
+
+    def test_risk_without_positive_earnings_blocks_candidate(self):
+        self.assertFalse(earnings_acceleration_is_current([
+            ev("risk", "profit_decline", "2014-04-28"),
+        ]))
     def test_technical_breakthrough_requires_commercial_and_price_confirmation(self):
         result = classify_mainwave_types(
             asof_date="2020-12-31",
