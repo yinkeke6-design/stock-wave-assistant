@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from mainwave.market_engine import compute_technical_features, load_stock_bars
-from mainwave.retrospective_episodes import detect_price_verified_wave_candidates
+from mainwave.retrospective_episodes import detect_price_verified_wave_candidates, audit_retrospective_candidate_timeline
 from mainwave.early_repricing import evaluate_early_repricing
 from mainwave.company_growth import evaluate_company_growth
 from mainwave.earnings_precursor import evaluate_earnings_precursor_observation
@@ -374,6 +374,8 @@ def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     trigger = detect_observation_signal_clusters(rows, "TRIGGER", max_gap_sessions=0)
     watch = detect_observation_signal_clusters(rows, "WATCH", max_gap_sessions=0)
     trigger_forward_paths = audit_trigger_forward_paths(rows, trigger)
+    price_candidates = detect_price_verified_wave_candidates(rows)
+    candidate_timeline_audits = audit_retrospective_candidate_timeline(rows, price_candidates, lookback_sessions=120)
     lifecycle_first_dates: Dict[str, List[str]] = {}
     previous = None
     for row in rows:
@@ -391,8 +393,11 @@ def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "lifecycle_milestone_counts": {k: len(v) for k, v in lifecycle_first_dates.items()},
         "lifecycle_milestone_dates": lifecycle_first_dates,
         "retrospective_acceleration_episode_count": len(detect_price_acceleration_episodes(rows)),
-        "price_verified_wave_candidate_count": len(detect_price_verified_wave_candidates(rows)),
-        "price_verified_wave_candidates": detect_price_verified_wave_candidates(rows),
+        "price_verified_wave_candidate_count": len(price_candidates),
+        "price_verified_wave_candidates": price_candidates,
+        "price_candidate_pre_anchor_timeline_audit_count": len(candidate_timeline_audits),
+        "price_candidate_pre_anchor_timeline_audits": candidate_timeline_audits,
+        "price_candidate_timeline_audit_definition": "Each ex-post price candidate is aligned with stage/lifecycle/PIT driver observations from the prior 120 sessions through its anchor date only; WATCH, TRIGGER, financial precursor and verified driver are reported separately. This audit is not a live signal.",
         "counting_rule": (
             "TRIGGER/WATCH clusters are grouped only by adjacent as-of trading sessions "
             "(allowing one intervening non-hit session). Lifecycle milestones are separate "
