@@ -22,7 +22,19 @@ CATALOG = [
  {"id":"CD-2024-10-01-CLOSING","date":"2024-10-01","url":"https://static.cninfo.com.cn/finalpage/2024-10-01/1221329169.PDF","priority":"2024 acquisition closing"},
  {"id":"CD-2025-04-09-RESULTS","date":"2025-04-09","url":"https://static.cninfo.com.cn/finalpage/2025-04-09/1223031694.PDF","priority":"2025 wave earnings and Q1 operations"},
  {"id":"CD-2025-04-21-COOPERATION","date":"2025-04-21","url":"https://static.cninfo.com.cn/finalpage/2025-04-21/1223174776.PDF","priority":"2025 wave cooperation announcement"},
-]
+,
+ {"id":"CD-2014-04-17-ANNUAL","date":"2014-04-17","url":"https://static.cninfo.com.cn/finalpage/2014-04-17/63856239.PDF","priority":"pre-wave 2013 annual report: products, customers, utilization, earnings"},
+ {"id":"CD-2014-04-26-Q1","date":"2014-04-26","url":"https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF","priority":"pre-wave 2014 Q1 financial quality"},
+ {"id":"CD-2014-07-02-H1-FORECAST","date":"2014-07-02","url":"https://static.cninfo.com.cn/finalpage/2014-07-02/1200023444.PDF","priority":"2014 H1 earnings forecast after wave start"},
+ {"id":"CD-2014-08-26-ISSUE-APPROVAL","date":"2014-08-26","url":"https://static.cninfo.com.cn/finalpage/2014-08-26/1200166187.PDF","priority":"private placement CSRC approval"},
+ {"id":"CD-2014-09-30-ISSUE-RESULT","date":"2014-09-30","url":"https://static.cninfo.com.cn/finalpage/2014-09-30/1200275329.PDF","priority":"private placement issuance result"},
+ {"id":"CD-2014-11-15-FUND-REPLACEMENT","date":"2014-11-15","url":"https://static.cninfo.com.cn/finalpage/2014-11-15/1200393608.PDF","priority":"actual raised-fund replacement of pre-invested project funds"},
+ {"id":"CD-2014-12-31-ASSET-PLAN","date":"2014-12-31","url":"https://static.cninfo.com.cn/finalpage/2014-12-31/1200508798.PDF","priority":"major asset purchase draft report"},
+ {"id":"CD-2015-01-14-ASSET-REPLY","date":"2015-01-14","url":"https://static.cninfo.com.cn/finalpage/2015-01-14/1200542109.PDF","priority":"asset purchase reply and resumption"},
+ {"id":"CD-2015-01-24-EARNINGS","date":"2015-01-24","url":"https://static.cninfo.com.cn/finalpage/2015-01-24/1200573616.PDF","priority":"2014 earnings forecast"},
+ {"id":"CD-2015-03-25-ANNUAL","date":"2015-03-25","url":"https://static.cninfo.com.cn/finalpage/2015-03-25/1200737926.PDF","priority":"2014 annual results and capital project progress"},
+ {"id":"CD-2015-04-03-Q1-FORECAST","date":"2015-04-03","url":"https://static.cninfo.com.cn/finalpage/2015-04-03/1200783770.PDF","priority":"2015 Q1 earnings forecast"},
+ {"id":"CD-2015-05-21-ADVANCED-PACKAGING","date":"2015-05-21","url":"https://static.cninfo.com.cn/finalpage/2015-05-21/1201041157.PDF","priority":"advanced packaging equity purchase and capital raising proposal"}]
 
 def fetch_pdf(url: str, timeout: int = 45) -> bytes:
     host = urlparse(url).hostname or ""
