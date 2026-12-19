@@ -83,8 +83,9 @@ jobs:
               report=json.load(open(p,encoding="utf-8"))
               rows={x["date"]:x for x in report["daily_states"]}
               target=rows["2014-04-18"]
-              assert target["company_growth_observation"]["growth_stage"]=="GROWTH_REALIZATION"
-              assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH","EARNINGS_ACCELERATION"}
+              assert target["company_growth_observation"]["growth_stage"]=="GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK"
+              assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH"}
+              assert target["company_growth_observation"]["financial_quality_current"] is False
               assert target["trade_signal"]=="NONE"
               summary=report["daily_state_summary"]
               print(json.dumps({
@@ -97,6 +98,8 @@ jobs:
                 "compound_days":summary["compound_mainwave_observation_days"],
                 "trade_signals":summary["explicit_trade_signals"],
                 "2014_04_18_driver_candidates":target["mainwave_driver_candidates"],
+                "2014_04_18_growth_stage":target["company_growth_observation"]["growth_stage"],
+                "2014_04_18_financial_quality_current":target["company_growth_observation"]["financial_quality_current"],
                 "2014_04_18_price_confirmed_types":target["mainwave_qualified_types"],
               },ensure_ascii=False))
           PY
