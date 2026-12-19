@@ -664,6 +664,7 @@ class MainWaveRealAcceptanceTests(unittest.TestCase):
                      "context": "公司已签订芯片采购合同，合同金额一亿元。",
                      "keyword_hits": ["芯片"],
                      "order_term_hits": "签订合同、采购合同、合同金额",
+                      "evidence_type": "CUSTOMER_CONTRACT_OR_AWARD",
                  }],
                  "body_excerpt": "主营业务包括芯片封装测试，摘录中没有合同词。",
              }):
