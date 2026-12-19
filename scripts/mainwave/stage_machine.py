@@ -617,6 +617,9 @@ def evaluate_stage(
         "flexible_base_evidence": flexible_structure_evidence,
         "signals": {
             "vcp_contracting": vcp,
+            "vcp_trigger_position_gate": vcp_trigger_position_gate,
+            "vcp_trigger_confirmed": vcp_trigger_confirmed,
+            "pos_in_250d_pct": pos250,
             "false_breakdown_reclaim": false_reclaim,
             "day_volume_ratio_vs_20d": day_vol,
             "ma_bullish_aligned": ma_bull,
