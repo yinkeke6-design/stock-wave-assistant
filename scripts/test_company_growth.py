@@ -101,6 +101,30 @@ class CompanyGrowthTests(unittest.TestCase):
         self.assertEqual(len(result["risk_events"]), 1)
         self.assertFalse(result["value_repricing_candidate"])
 
+    def test_same_day_profit_quality_risk_blocks_repricing_until_later_profit_evidence(self):
+        blocked = evaluate_company_growth(
+            asof_date="2020-04-30",
+            events=[
+                event("order", "order_confirmed", "2020-04-01"),
+                event("mass", "mass_production_started", "2020-04-01"),
+                event("profit", "profit_growth", "2020-04-30"),
+                event("risk", "profit_quality_deteriorated", "2020-04-30", direction="negative"),
+            ],
+        )
+        self.assertEqual(blocked["growth_stage"], "GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK")
+        self.assertFalse(blocked["value_repricing_candidate"])
+        refreshed = evaluate_company_growth(
+            asof_date="2020-06-30",
+            events=[
+                event("order", "order_confirmed", "2020-04-01"),
+                event("mass", "mass_production_started", "2020-04-01"),
+                event("risk", "profit_quality_deteriorated", "2020-04-30", direction="negative"),
+                event("guidance", "earnings_guidance_raised", "2020-06-01"),
+            ],
+        )
+        self.assertTrue(refreshed["financial_quality_current"])
+        self.assertTrue(refreshed["value_repricing_candidate"])
+
     def test_unknown_headline_does_not_get_promoted_by_title(self):
         result = evaluate_company_growth(
             asof_date="2021-12-31",
