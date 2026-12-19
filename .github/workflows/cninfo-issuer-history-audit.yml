@@ -46,13 +46,13 @@ jobs:
           PYTHONPATH=scripts python scripts/test_audit_cninfo_issuer_history.py -v
       - name: Export issuer announcement metadata
         run: |
-          if [ "\${{ github.event_name }}" = "workflow_dispatch" ]; then
-            CODE="\${{ inputs.code }}" START="\${{ inputs.start }}" END="\${{ inputs.end }}" MAX_PAGES="\${{ inputs.max_pages }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            CODE="${{ inputs.code }}" START="${{ inputs.start }}" END="${{ inputs.end }}" MAX_PAGES="${{ inputs.max_pages }}"
           else
             CODE="600584" START="2012-01-01" END="2014-01-06" MAX_PAGES="100"
           fi
-          python scripts/audit_cninfo_issuer_history.py \\
-            --code "$CODE" --start "$START" --end "$END" \\
+          python scripts/audit_cninfo_issuer_history.py \
+            --code "$CODE" --start "$START" --end "$END" \
             --max-pages "$MAX_PAGES" --output output/CNINFO-ISSUER-METADATA.json
       - name: Upload metadata audit
         if: always()
