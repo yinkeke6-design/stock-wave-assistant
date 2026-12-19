@@ -145,7 +145,7 @@ def analyze_security_path(
         )
         for horizon in horizons:
             scheduled_exit_idx = (
-                entry_calendar_idx + horizon - 1
+                entry_calendar_idx + horizon
                 if entry_calendar_idx >= 0 else len(calendar)
             )
             scheduled_exit_date = (
@@ -287,7 +287,7 @@ def build_report(
             "public_time_local": "2014-06-26 10:16",
             "description": "工信部正式公布《国家集成电路产业发展推进纲要》",
             "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
-            "asof_rule": "pre-event momentum uses closes through the prior stock-tradable session; forward horizons are anchored to the shared market trading calendar; delayed suspension exits are explicitly flagged",
+            "asof_rule": "pre-event momentum uses closes through the prior stock-tradable session; forward horizons use the shared market calendar and count the entry session plus H subsequent sessions; delayed suspension exits are explicitly flagged",
         },
         "securities": securities,
         "relative_strength": peer_relative,
