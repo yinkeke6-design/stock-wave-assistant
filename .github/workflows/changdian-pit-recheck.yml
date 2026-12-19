@@ -8,6 +8,7 @@ on:
       - "scripts/run_mainwave_pipeline.py"
       - "scripts/mainwave/market_engine.py"
       - "scripts/test_mainwave_pipeline.py"
+      - "scripts/test_mainwave_cross_sectional_pilot.py"
       - "scripts/mainwave/changdian_policy_event_study.py"
       - "scripts/test_changdian_policy_event_study.py"
       - "scripts/mainwave/beneficiary_evidence.py"
