@@ -28,8 +28,8 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         result = evaluate_unified_mainwave_observation(
             asof_date="2013-01-30", technical_stage="NONE",
             early_repricing_observation={
-                "tier": "多类证据共振观察", "evidence_score": 4.6,
-                "evidence_group_count": 4, "verified_pit_event_count": 0,
+                "tier": "多类证据共振观察", "evidence_score": 5.6,
+                "evidence_group_count": 5, "verified_pit_event_count": 0,
             },
             mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
         )
