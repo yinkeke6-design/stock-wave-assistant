@@ -71,6 +71,19 @@ class MainWaveCompactStateTests(unittest.TestCase):
         self.assertEqual(state["mainwave_path_breakout_date"], "2014-01-27")
         self.assertTrue(state["mainwave_path_observation_only"])
         self.assertEqual(state["mainwave_path_trade_signal"], "NONE")
+        self.assertEqual(state["path_integration_status"], "LIFECYCLE_BREAKOUT_TECHNICAL_STAGE_UNQUALIFIED")
+        self.assertEqual(state["path_integration"]["lifecycle_status"], "BREAKOUT_CONFIRMED")
+        self.assertIsNone(state["path_integration"]["technical_stage"])
+        self.assertEqual(state["path_integration"]["trade_signal"], "NONE")
+
+    def test_marks_both_paths_available_without_collapsing_them(self):
+        lifecycle = {"status": "BASE_WATCH", "base_anchor_date": "2020-01-01", "trade_signal": "NONE"}
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={"stage": "WATCH", "status": "CLASSIFIED", "base_valid": True}):
+            state = compact_state({"asof_date": "2020-01-10"}, {"stage": "WATCH", "status": "CLASSIFIED", "base_valid": True}, lifecycle)
+        self.assertEqual(state["path_integration_status"], "BOTH_PATHS_OBSERVABLE")
+        self.assertEqual(state["path_integration"]["technical_stage"], "WATCH")
+        self.assertTrue(state["path_integration"]["observation_only"])
+        self.assertEqual(state["path_integration"]["trade_signal"], "NONE")
 
 
 if __name__ == "__main__":
