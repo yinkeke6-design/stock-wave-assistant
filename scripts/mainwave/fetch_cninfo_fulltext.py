@@ -22,7 +22,6 @@ CATALOG = [
  {"id":"CD-2024-10-01-CLOSING","date":"2024-10-01","url":"https://static.cninfo.com.cn/finalpage/2024-10-01/1221329169.PDF","priority":"2024 acquisition closing"},
  {"id":"CD-2025-04-09-RESULTS","date":"2025-04-09","url":"https://static.cninfo.com.cn/finalpage/2025-04-09/1223031694.PDF","priority":"2025 wave earnings and Q1 operations"},
  {"id":"CD-2025-04-21-COOPERATION","date":"2025-04-21","url":"https://static.cninfo.com.cn/finalpage/2025-04-21/1223174776.PDF","priority":"2025 wave cooperation announcement"},
-,
  {"id":"CD-2014-04-17-ANNUAL","date":"2014-04-17","url":"https://static.cninfo.com.cn/finalpage/2014-04-17/63856239.PDF","priority":"pre-wave 2013 annual report: products, customers, utilization, earnings"},
  {"id":"CD-2014-04-26-Q1","date":"2014-04-26","url":"https://static.cninfo.com.cn/finalpage/2014-04-26/63923705.PDF","priority":"pre-wave 2014 Q1 financial quality"},
  {"id":"CD-2014-07-02-H1-FORECAST","date":"2014-07-02","url":"https://static.cninfo.com.cn/finalpage/2014-07-02/1200023444.PDF","priority":"2014 H1 earnings forecast after wave start"},
