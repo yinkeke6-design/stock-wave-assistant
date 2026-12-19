@@ -249,5 +249,34 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         )
 
 
+    def test_future_commercial_event_cannot_confirm_past_technology_event(self):
+        events = [
+            {
+                "event_id": "tech", "event_type": "technology_breakthrough",
+                "first_public_date": "2020-01-02", "pit_verified": True,
+                "beneficiary_verified": True, "source_url": "https://example.com/tech",
+                "evidence_grade": "A",
+            },
+            {
+                "event_id": "future-order", "event_type": "order_confirmed",
+                "first_public_date": "2020-01-11", "pit_verified": True,
+                "beneficiary_verified": True, "source_url": "https://example.com/future-order",
+                "evidence_grade": "A",
+            },
+        ]
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2020-01-10", "stock_ret20_pct": 8.0,
+                 "stock_ret60_pct": 12.0, "adj_close": 12.0, "ma20": 11.0},
+                {}, fundamental_events=events,
+            )
+        self.assertEqual(
+            state["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE"
+        )
+        self.assertFalse(
+            state["mainwave_type_classification"]["qualification_gates"]["TECHNICAL_BREAKTHROUGH"]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
