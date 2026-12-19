@@ -201,7 +201,10 @@ def advance_base_lifecycle(
         breakout_level = _number(state.get("breakout_level"))
         ma20 = _number(technical.get("ma20"))
         ma60 = _number(technical.get("ma60"))
-        if prev_status in ("BASE_WATCH", "PULLBACK_RETEST") and (
+        if prev_status == "PULLBACK_RETEST" and breakout_level is not None and close > breakout_level:
+            state["status"] = "BREAKOUT_RECLAIMED"
+            reason = "Price reclaimed the persisted breakout level after a controlled retest."
+        elif prev_status in ("BASE_WATCH", "PULLBACK_RETEST") and (
             close > base_high * (1.0 + breakout_buffer_pct / 100.0)
             and ma20 is not None and ma60 is not None and ma20 > ma60
         ):
@@ -214,9 +217,6 @@ def advance_base_lifecycle(
         ):
             state["status"] = "PULLBACK_RETEST"
             reason = "Price pulled back toward the persisted breakout level without violating the base invalidation floor."
-        elif prev_status == "PULLBACK_RETEST" and breakout_level is not None and close > breakout_level:
-            state["status"] = "BREAKOUT_RECLAIMED"
-            reason = "Price reclaimed the persisted breakout level after a controlled retest."
         else:
             state["status"] = prev_status or "BASE_WATCH"
             reason = "Persisted base anchor retained; current-day range expansion does not erase prior base evidence."
