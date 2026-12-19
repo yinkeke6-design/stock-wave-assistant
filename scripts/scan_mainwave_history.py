@@ -315,6 +315,8 @@ def audit_trigger_forward_paths(
                 "mainwave_type": trigger_row.get("mainwave_type"),
                 "qualified_types": qualified_types,
                 "driver_candidates": driver_candidates,
+                "current_driver_event_count": trigger_row.get("mainwave_current_driver_event_count"),
+                "stale_driver_evidence": trigger_row.get("mainwave_stale_driver_evidence", []),
                 "path_integration_status": trigger_row.get("path_integration_status"),
                 "asof_only": True,
                 "future_events_used": False,
