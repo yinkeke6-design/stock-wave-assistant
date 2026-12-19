@@ -12,6 +12,8 @@ on:
       - "scripts/mainwave/earnings_precursor.py"
       - "scripts/test_earnings_precursor.py"
       - "scripts/mainwave/early_repricing.py"
+      - "scripts/mainwave/retrospective_episodes.py"
+      - "scripts/test_retrospective_candidate_timeline.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/test_mainwave_stage_machine.py"
       - "scripts/test_company_growth.py"
@@ -63,7 +65,7 @@ jobs:
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
           python -m py_compile scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
-          python -m unittest scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
+          python -m unittest scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
 
       - name: Replay Changdian snapshots across 126/252/504-session evidence windows
         env:
