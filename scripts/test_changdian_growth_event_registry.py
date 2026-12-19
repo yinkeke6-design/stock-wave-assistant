@@ -18,7 +18,7 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
     def test_registry_has_only_pit_verified_provenance_bearing_events(self):
         self.assertTrue({
             "2013-10-31", "2014-04-18", "2014-04-28", "2014-06-16",
-            "2014-06-23", "2014-06-26", "2014-07-03", "2014-07-09",
+            "2014-06-23", "2014-06-25", "2014-06-26", "2014-07-03", "2014-07-09",
             "2014-08-27", "2014-10-08", "2014-11-17", "2015-01-05",
             "2015-01-26", "2015-03-26", "2015-04-07", "2015-05-22",
         }.issubset(set(self.events_by_date)))
