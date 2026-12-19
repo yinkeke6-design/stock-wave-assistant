@@ -285,27 +285,6 @@
       "published_date": "2014-06-20",
       "first_eligible_session": "2014-06-23",
       "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE"
-    },
-    {
-      "event_id": "CD-20140624-SHORT-TERM-NOTE-FUNDED",
-      "event_type": "financing",
-      "first_public_date": "2014-06-23",
-      "occurred_date": "2014-06-20",
-      "pit_verified": true,
-      "beneficiary_verified": true,
-      "evidence_grade": "B",
-      "source_url": "https://static.cninfo.com.cn/finalpage/2014-06-24/1200001967.PDF",
-      "business_line": "semiconductor_packaging_and_testing",
-      "commercial_stage": "short_term_debt_funded",
-      "evidence_quote": "2014年度第一期短期融资券实际发行3亿元，票面利率6.5%，募集资金于6月20日划入公司账户。",
-      "limitations": "3亿元短期债务融资、期限365天、票面利率6.5%；不是非公开发行股权资金，也不能证明FC项目产能兑现。",
-      "published_date": "2014-06-24",
-      "first_eligible_session": "2014-06-23",
-      "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE",
-      "financing_type": "short_term_debt",
-      "funded_amount_cny": 300000000,
-      "annual_coupon_pct": 6.5,
-      "tenor_days": 365
     }
   ],
   "2014-06-26": [
@@ -613,6 +592,29 @@
       "published_date": "2015-05-21",
       "first_eligible_session": "2015-05-22",
       "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE"
+    }
+  ],
+  "2014-06-25": [
+    {
+      "event_id": "CD-20140624-SHORT-TERM-NOTE-FUNDED",
+      "event_type": "financing",
+      "first_public_date": "2014-06-25",
+      "occurred_date": "2014-06-20",
+      "pit_verified": true,
+      "beneficiary_verified": true,
+      "evidence_grade": "B",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2014-06-24/1200001967.PDF",
+      "business_line": "semiconductor_packaging_and_testing",
+      "commercial_stage": "short_term_debt_funded",
+      "evidence_quote": "2014年度第一期短期融资券实际发行3亿元，票面利率6.5%，募集资金于6月20日划入公司账户。",
+      "limitations": "3亿元短期债务融资、期限365天、票面利率6.5%；不是非公开发行股权资金，也不能证明FC项目产能兑现。",
+      "published_date": "2014-06-24",
+      "first_eligible_session": "2014-06-25",
+      "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE",
+      "financing_type": "short_term_debt",
+      "funded_amount_cny": 300000000,
+      "annual_coupon_pct": 6.5,
+      "tenor_days": 365
     }
   ]
 }
