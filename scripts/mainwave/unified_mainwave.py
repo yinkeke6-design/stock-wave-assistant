@@ -36,12 +36,21 @@ def evaluate_unified_mainwave_observation(
         tier == "多类证据共振观察" and score >= 4.5 and group_count >= 3
     )
     driver_backed = bool(qualified_types)
-    candidate = bool(strong_confluence or (driver_backed and tier in ("增强观察", "多类证据共振观察")))
+    technical_observation_present = technical_stage in ("WATCH", "TREND", "TRIGGER")
+    candidate = bool(
+        technical_observation_present
+        and (
+            strong_confluence
+            or (driver_backed and tier in ("增强观察", "多类证据共振观察"))
+        )
+    )
 
     if candidate and driver_backed:
         status = "DRIVER_BACKED_MAINWAVE_CANDIDATE"
     elif candidate:
         status = "MULTI_EVIDENCE_PRE_IGNITION_CANDIDATE"
+    elif strong_confluence and not technical_observation_present:
+        status = "REPRICING_CONFLUENCE_AWAITING_TECHNICAL_OBSERVATION"
     elif tier == "增强观察":
         status = "EARLY_REPRICING_WATCH"
     elif tier == "初步观察":
@@ -66,6 +75,7 @@ def evaluate_unified_mainwave_observation(
         "evidence_group_count": group_count,
         "repricing_tier": tier,
         "technical_stage": technical_stage,
+        "technical_observation_present": technical_observation_present,
         "technical_confirmation_status": (
             "TRIGGER_OR_TREND" if technical_stage in ("TRIGGER", "TREND")
             else "WATCH_ONLY" if technical_stage == "WATCH"
