@@ -134,6 +134,7 @@ def classify_mainwave_types(
     # No shared base-shape gate is imposed, but every confirmed wave must show
     # market recognition in price action.
     price_confirmed = tech.get("price_trend_confirmed") is True
+    earnings_evidence_current = earnings_acceleration_is_current(accepted)
     driver_candidates = {
         "TECHNICAL_BREAKTHROUGH": bool(
             types["TECHNICAL_BREAKTHROUGH"]
@@ -143,6 +144,7 @@ def classify_mainwave_types(
             types["EARNINGS_ACCELERATION"]
             and (ops.get("orders_or_production_confirmed") is True)
             and (ops.get("earnings_acceleration_confirmed") is True)
+            and earnings_evidence_current
         ),
         "INDUSTRY_CYCLE": bool(
             types["INDUSTRY_CYCLE"]
@@ -182,6 +184,7 @@ def classify_mainwave_types(
         "technical_confirmation": {
             "price_trend_confirmed": tech.get("price_trend_confirmed") is True,
         },
+        "earnings_evidence_current": earnings_evidence_current,
         "interpretation": (
             "Four independent causal paths plus compound classification. "
             "A causal driver candidate is distinct from a price-confirmed main-wave type; "
