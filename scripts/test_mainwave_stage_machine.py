@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.mainwave.stage_machine import evaluate_stage, evaluate_continuation_path, advance_base_lifecycle
+from scripts.mainwave.stage_machine import (evaluate_stage, evaluate_continuation_path, advance_base_lifecycle, evaluate_dynamic_base_candidates)
 
 
 def sample(**overrides):
