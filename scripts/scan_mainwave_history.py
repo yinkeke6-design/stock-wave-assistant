@@ -304,6 +304,46 @@ def detect_observation_signal_clusters(
     return result
 
 
+
+def detect_unified_mainwave_candidate_clusters(
+    rows: List[Dict[str, Any]], max_gap_sessions: int = 2
+) -> List[Dict[str, Any]]:
+    """Cluster unified pre-ignition candidates without using future outcomes."""
+    hits = [
+        i for i, row in enumerate(rows)
+        if (row.get("unified_mainwave_observation") or {}).get("candidate") is True
+    ]
+    if not hits:
+        return []
+    groups: List[List[int]] = [[hits[0]]]
+    for idx in hits[1:]:
+        if idx - groups[-1][-1] <= max_gap_sessions + 1:
+            groups[-1].append(idx)
+        else:
+            groups.append([idx])
+    clusters = []
+    for number, group in enumerate(groups, 1):
+        first, last = rows[group[0]], rows[group[-1]]
+        observations = [rows[i].get("unified_mainwave_observation") or {} for i in group]
+        strongest = max(observations, key=lambda item: float(item.get("evidence_score") or 0))
+        clusters.append({
+            "candidate_id": number,
+            "first_date": first["date"],
+            "last_date": last["date"],
+            "sessions": len(group),
+            "strongest_evidence_score": strongest.get("evidence_score"),
+            "strongest_tier": strongest.get("repricing_tier"),
+            "causal_confirmation_statuses": sorted({
+                item.get("causal_confirmation_status") for item in observations
+            }),
+            "technical_confirmation_statuses": sorted({
+                item.get("technical_confirmation_status") for item in observations
+            }),
+            "classification": "UNIFIED_PRE_IGNITION_OBSERVATION_NOT_CONFIRMED_LAUNCH",
+        })
+    return clusters
+
+
 def audit_trigger_forward_paths(
     rows: List[Dict[str, Any]],
     trigger_clusters: List[Dict[str, Any]],
@@ -383,6 +423,7 @@ def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     trigger_forward_paths = audit_trigger_forward_paths(rows, trigger)
     price_candidates = detect_price_verified_wave_candidates(rows)
     candidate_timeline_audits = audit_retrospective_candidate_timeline(rows, price_candidates, lookback_sessions=120)
+    unified_candidate_clusters = detect_unified_mainwave_candidate_clusters(rows)
     lifecycle_first_dates: Dict[str, List[str]] = {}
     previous = None
     for row in rows:
@@ -405,6 +446,9 @@ def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "price_candidate_pre_anchor_timeline_audit_count": len(candidate_timeline_audits),
         "price_candidate_pre_anchor_timeline_audits": candidate_timeline_audits,
         "price_candidate_timeline_audit_definition": "Each ex-post price candidate is aligned with stage/lifecycle/PIT driver observations from the prior 120 sessions through its anchor date only; WATCH, TRIGGER, financial precursor and verified driver are reported separately. This audit is not a live signal.",
+        "unified_mainwave_candidate_cluster_count": len(unified_candidate_clusters),
+        "unified_mainwave_candidate_clusters": unified_candidate_clusters,
+        "unified_mainwave_candidate_definition": "Unified candidates fuse early repricing evidence with causal main-wave classification; strong technical confluence may be surfaced without a verified driver, but remains explicitly unconfirmed and never emits a trade signal.",
         "counting_rule": (
             "TRIGGER/WATCH clusters are grouped only by adjacent as-of trading sessions "
             "(allowing one intervening non-hit session). Lifecycle milestones are separate "
@@ -483,6 +527,11 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         for name in type_names
     }
     compound_days = sum(1 for row in rows if row.get("mainwave_compound") is True)
+    unified_candidates = [
+        row for row in rows
+        if (row.get("unified_mainwave_observation") or {}).get("candidate") is True
+    ]
+    unified_candidate_clusters = detect_unified_mainwave_candidate_clusters(rows)
     driver_candidate_days = {
         name: sum(1 for row in rows
                  if name in (row.get("mainwave_driver_candidates") or []))
@@ -509,6 +558,9 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "mainwave_type_input_status": ("PIT_EVENT_REGISTRY_SUPPLIED" if any(row.get("mainwave_type_input_status") in ("PIT_EVENT_ROWS_PRESENT_ASOF", "PIT_EVENT_REGISTRY_LOADED_NO_EVENTS_ASOF") for row in rows) else "NOT_SUPPLIED"),
         "mainwave_type_first_observed_dates": first_type_dates,
         "compound_mainwave_observation_days": compound_days,
+        "unified_mainwave_candidate_days": len(unified_candidates),
+        "unified_mainwave_candidate_first_date": unified_candidates[0]["date"] if unified_candidates else None,
+        "unified_mainwave_candidate_clusters": unified_candidate_clusters,
         "mainwave_type_summary_interpretation": (
             "Counts are PIT daily observation sessions, not independent launches, "
             "confirmed profitable waves, or trade signals."
