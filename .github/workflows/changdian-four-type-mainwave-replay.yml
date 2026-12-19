@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/window-integrity-audit-v2
+      - research/changdian-driver-decay-risk-v1
     paths:
       - "scripts/scan_mainwave_history.py"
       - "scripts/mainwave/company_growth.py"
