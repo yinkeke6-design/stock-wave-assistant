@@ -110,7 +110,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         # Parallel dynamic-base hypotheses are persisted per as-of session.
         # They remain observation-only and do not alter the legacy base gate.
         "dynamic_base_candidates": dynamic_base_candidates,
-        "early_repricing_observation": early_repricing,\n        "early_repricing_observation": early_repricing,
+        "early_repricing_observation": early_repricing,
         "dynamic_base_candidate_paths": dynamic_base_candidates.get("candidate_paths", []),
         "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
         "structural_exit_observation": held_state.get("stage") == "EXIT",
@@ -362,7 +362,12 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
         # Only externally supplied, date-keyed PIT events are passed to the
         # candidate layer. Missing dates remain unavailable; no event is carried
         # forward from a later snapshot.
-        asof_events = [\n            event\n            for event_date, day_events in (fundamental_events_by_date or {}).items()\n            if str(event_date)[:10] <= asof\n            for event in day_events\n        ] if fundamental_events_by_date is not None else None
+        asof_events = [
+            event
+            for event_date, day_events in (fundamental_events_by_date or {}).items()
+            if str(event_date)[:10] <= asof
+            for event in day_events
+        ] if fundamental_events_by_date is not None else None
         states.append(compact_state(technical, result, lifecycle,
                                      fundamental_events=asof_events))
 
