@@ -137,6 +137,38 @@ jobs:
           },ensure_ascii=False,indent=2))
           PY
 
+      - name: Build Changdian point-in-time snapshots before the 2014 breakout
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          BAOSTOCK_INDUSTRY_DIR: /tmp/baostock-industry/industry-shards
+          MAINWAVE_CACHE_DIR: /tmp/changdian-pit-cache
+        run: |
+          set -euo pipefail
+          for ASOF in 2014-01-06 2014-01-27; do
+            python scripts/run_mainwave_pipeline.py --stage custom --code sh.600584 --date "$ASOF" --output "output/CHANGDIAN-${ASOF}-PIT-SNAPSHOT.json"
+            python - "$ASOF" "output/CHANGDIAN-${ASOF}-PIT-SNAPSHOT.json" <<'PY'
+          import json,sys
+          asof,path=sys.argv[1],sys.argv[2]
+          report=json.load(open(path,encoding="utf-8"))
+          case=next(x for x in report["cases"] if x["code"]=="sh.600584")
+          assert case["event_date"]==asof, (case["event_date"],asof)
+          evidence=case["modules"]["beneficiary_evidence"]
+          assert evidence["asof_date"]==asof, (evidence["asof_date"],asof)
+          future=[x for x in evidence.get("evidence_records",[]) if x.get("published_date") and x["published_date"]>asof]
+          assert not future, future
+          print(json.dumps({
+            "asof_date":asof,
+            "beneficiary_status":evidence["beneficiary_status"],
+            "confidence_level":evidence["confidence_level"],
+            "matched_revenue_ratio_pct":evidence.get("matched_revenue_ratio_pct"),
+            "evidence_records":[{"published_date":x.get("published_date"),"title":x.get("title"),"grade":x.get("evidence_grade"),"order_body_verified":x.get("order_body_verified",False)} for x in evidence.get("evidence_records",[])],
+            "stage":case["modules"]["six_stage_state_machine"].get("stage"),
+            "radar_tier":case["modules"]["main_wave_radar"].get("tier")
+          },ensure_ascii=False,indent=2))
+          PY
+          done
+
       - name: Compare Changdian with listed packaging peers around policy release
         env:
           PYTHONPATH: scripts
@@ -195,5 +227,7 @@ jobs:
           path: |
             output/CHANGDIAN-2014-PIT-CASE-REPORT.json
             output/CHANGDIAN-POLICY-PEER-EVENT-STUDY.json
+            output/CHANGDIAN-2014-01-06-PIT-SNAPSHOT.json
+            output/CHANGDIAN-2014-01-27-PIT-SNAPSHOT.json
           retention-days: 90
           if-no-files-found: error
