@@ -106,6 +106,26 @@ class MainWaveCompactStateTests(unittest.TestCase):
         self.assertTrue(state["path_integration"]["observation_only"])
         self.assertEqual(state["path_integration"]["trade_signal"], "NONE")
 
+    def test_preserves_vcp_range_atr_and_realized_volatility_diagnostics(self):
+        vcp = {
+            "status": "AVAILABLE",
+            "contraction_ranges_pct": [12.0, 8.0, 4.0],
+            "vcp_contracting": True,
+            "atr_pct_by_segment": [3.0, 2.0, 1.0],
+            "atr_contracting": True,
+            "return_volatility_pct_by_segment": [2.0, 2.5, 3.0],
+            "return_volatility_contracting": False,
+            "vcp_measurement_disagreement": "RANGE_ONLY_CONTRACTION",
+        }
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state({"asof_date": "2014-01-23", "vcp": vcp}, {})
+        self.assertEqual(state["vcp_measurement"], vcp)
+        self.assertEqual(state["vcp_measurement"]["atr_pct_by_segment"], [3.0, 2.0, 1.0])
+        self.assertEqual(
+            state["vcp_measurement"]["vcp_measurement_disagreement"],
+            "RANGE_ONLY_CONTRACTION",
+        )
+
     def test_preserves_exact_trigger_gates_and_reason_for_next_session_audit(self):
         signals = {
             "vcp_contracting": True,
