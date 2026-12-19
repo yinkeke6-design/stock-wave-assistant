@@ -181,6 +181,21 @@ def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
     ]
     latest_quality_risk = max((d for d in quality_risk_dates if d), default=None)
     latest_positive_financial = max((d for d in positive_financial_dates if d), default=None)
+    latest_positive_financial_row = max(
+        (
+            row for row in by_pillar["financial"]
+            if row["event_type"] in {
+                "profit_growth", "deducted_profit_recovery",
+                "earnings_guidance_raised", "margin_improvement",
+            }
+        ),
+        key=lambda row: str(row.get("first_public_date") or ""),
+        default=None,
+    )
+    latest_financial_evidence_type = (
+        latest_positive_financial_row.get("event_type")
+        if latest_positive_financial_row else None
+    )
     financial_quality_current = (
         latest_quality_risk is None
         or (latest_positive_financial is not None and latest_positive_financial > latest_quality_risk)
@@ -195,6 +210,8 @@ def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
         )
     elif risks and not (has_customer_commercial or has_production or has_financial):
         stage = "STALLED_OR_AT_RISK"
+    elif latest_financial_evidence_type == "earnings_guidance_raised" and (has_production or has_customer_commercial):
+        stage = "GROWTH_ACCELERATION"
     elif has_financial and (has_production or has_customer_commercial):
         stage = "GROWTH_REALIZATION"
     elif has_customer_commercial and (has_production or has_financial):
@@ -230,7 +247,7 @@ def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
         "maximum_milestone_maturity": max_maturity,
         "financial_quality_current": financial_quality_current,
         "latest_financial_quality_risk_date": latest_quality_risk.isoformat() if latest_quality_risk else None,
-        "latest_positive_financial_evidence_date": latest_positive_financial.isoformat() if latest_positive_financial else None,
+        "latest_positive_financial_evidence_date": latest_positive_financial.isoformat() if latest_positive_financial else None,\n        "latest_financial_evidence_type": latest_financial_evidence_type,
         "value_repricing_candidate": repricing_readiness,
         "interpretation": (
             "Company-growth state from A/B-grade PIT-verified evidence only. "
