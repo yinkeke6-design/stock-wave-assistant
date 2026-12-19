@@ -628,5 +628,28 @@ class MainWaveStageMachineTests(unittest.TestCase):
             self.assertEqual(result["trade_signal"], "NONE")
 
 
+    def test_false_reclaim_uses_actual_causal_boolean_schema(self):
+        technical = {
+            "status": "COMPUTED_REAL_OHLCV",
+            "asof_date": "2014-01-23",
+            "technical_path_evidence": {"status": "AVAILABLE"},
+            "false_breakdown_reclaim": True,
+        }
+        result = evaluate_dynamic_base_candidates(technical=technical)
+        path = result["paths"]["FALSE_BREAK_RECLAIM"]
+        self.assertEqual(path["status"], "CANDIDATE")
+        self.assertEqual(path["evidence"]["confirmation_date"], "2014-01-23")
+
+    def test_false_reclaim_missing_value_stays_unavailable(self):
+        technical = {
+            "status": "COMPUTED_REAL_OHLCV",
+            "asof_date": "2014-01-23",
+            "technical_path_evidence": {"status": "AVAILABLE"},
+            "false_breakdown_reclaim": None,
+        }
+        result = evaluate_dynamic_base_candidates(technical=technical)
+        self.assertEqual(result["paths"]["FALSE_BREAK_RECLAIM"]["status"], "UNAVAILABLE")
+
+
 if __name__ == "__main__":
     unittest.main()
