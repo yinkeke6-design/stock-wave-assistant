@@ -382,6 +382,44 @@ class DriverEvidenceWindowTests(unittest.TestCase):
             ["e95", "e200", "e250", "e300"],
         )
 
+    def test_selected_driver_events_include_trading_session_age(self):
+        session_index = {f"S{i}": i for i in range(600)}
+        selected = select_driver_events(
+            [{"event_id": "old", "first_public_date": "S100"}],
+            session_index, 300, 252,
+        )
+        self.assertEqual(selected[0]["_age_sessions"], 200)
+        self.assertEqual(selected[0]["event_id"], "old")
+
+    def test_compact_state_does_not_use_stale_orders_and_earnings_as_current_drivers(self):
+        events = [
+            {
+                "event_id": "old-order", "event_type": "order_activity_increased",
+                "first_public_date": "2019-01-01", "pit_verified": True,
+                "beneficiary_verified": True, "source_url": "https://example.com/order",
+                "evidence_grade": "A", "_age_sessions": 300,
+            },
+            {
+                "event_id": "old-profit", "event_type": "profit_growth",
+                "first_public_date": "2019-01-01", "pit_verified": True,
+                "beneficiary_verified": True, "source_url": "https://example.com/profit",
+                "evidence_grade": "A", "_age_sessions": 300,
+            },
+        ]
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2020-01-10", "stock_ret20_pct": 8.0,
+                 "stock_ret60_pct": 12.0, "adj_close": 12.0, "ma20": 11.0},
+                {}, fundamental_events=events, driver_events=events,
+            )
+        self.assertEqual(state["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE")
+        self.assertEqual(state["mainwave_driver_candidates"], [])
+        self.assertEqual(state["mainwave_current_driver_event_count"], 0)
+        self.assertEqual(
+            {row["event_id"] for row in state["mainwave_stale_driver_evidence"]},
+            {"old-order", "old-profit"},
+        )
+
     def test_rejects_zero_or_negative_lookback(self):
         with self.assertRaises(ValueError):
             select_driver_events([], {"S0": 0}, 0, 0)
