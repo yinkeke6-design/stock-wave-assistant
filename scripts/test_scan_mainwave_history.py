@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from scripts.scan_mainwave_history import compact_state, detect_price_acceleration_episodes, select_driver_events
+from scripts.scan_mainwave_history import audit_trigger_forward_paths, compact_state, detect_price_acceleration_episodes, select_driver_events
 
 
 class MainWaveAccelerationEpisodeTests(unittest.TestCase):
@@ -34,6 +34,27 @@ class MainWaveAccelerationEpisodeTests(unittest.TestCase):
         ]
         episodes = detect_price_acceleration_episodes(rows, threshold_pct=30, max_gap_sessions=1)
         self.assertEqual(len(episodes), 2)
+
+
+class TriggerForwardPathAuditTests(unittest.TestCase):
+    def test_reports_ex_post_peak_return_end_return_and_drawdown_without_signal_promotion(self):
+        rows = [
+            {"date": f"2020-01-{day:02d}", "close": close}
+            for day, close in enumerate([10.0, 12.0, 9.0, 13.0, 11.0, 14.0], start=1)
+        ]
+        clusters = [{"first_date": "2020-01-01", "last_date": "2020-01-02", "signal_sessions": 2}]
+        result = audit_trigger_forward_paths(rows, clusters, horizons=(2, 4))
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["classification"], "EX_POST_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_OR_RETURN_TEST")
+        self.assertEqual(result[0]["horizons"]["2"]["peak_close_gain_pct"], 20.0)
+        self.assertEqual(result[0]["horizons"]["2"]["end_close_return_pct"], -10.0)
+        self.assertEqual(result[0]["horizons"]["2"]["max_close_drawdown_pct"], -25.0)
+        self.assertEqual(result[0]["horizons"]["4"]["status"], "COMPLETE_EX_POST_WINDOW")
+
+    def test_marks_short_history_as_incomplete_instead_of_using_partial_future(self):
+        rows = [{"date": "2020-01-01", "close": 10.0}, {"date": "2020-01-02", "close": 11.0}]
+        result = audit_trigger_forward_paths(rows, [{"first_date": "2020-01-01"}], horizons=(2,))
+        self.assertEqual(result[0]["horizons"]["2"]["status"], "INCOMPLETE_FORWARD_WINDOW")
 
 
 class MainWaveCompactStateTests(unittest.TestCase):
