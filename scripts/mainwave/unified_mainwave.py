@@ -11,15 +11,18 @@ def evaluate_unified_mainwave_observation(
     technical_stage: str | None,
     early_repricing_observation: dict | None,
     mainwave_type_classification: dict | None,
+    technical_context: dict | None = None,
 ) -> dict:
-    """Fuse the existing evidence layers without requiring a rigid base shape.
+    """Fuse causal evidence, repricing, and point-in-time technical risk guards.
 
-    A strong technical/repricing confluence can surface a pre-ignition candidate
-    even when issuer/industry PIT events are missing. Such a candidate is
-    explicitly unconfirmed until causal evidence is verified.
+    The guards below do not use forward prices or retrospective outcome labels.
+    They demote extreme late-stage extension and a weak/rolling trend to
+    risk-blocked observations instead of allowing them through as launch
+    candidates. This remains research-only, not a trade signal.
     """
     repricing = early_repricing_observation or {}
     types = mainwave_type_classification or {}
+    technical_context = technical_context or {}
     tier = repricing.get("tier") or "证据不足"
     score = repricing.get("evidence_score")
     try:
@@ -32,6 +35,32 @@ def evaluate_unified_mainwave_observation(
     verified_event_count = int(repricing.get("verified_pit_event_count") or 0)
     counter_evidence_count = int(repricing.get("counter_evidence_count") or 0)
 
+    ret20 = technical_context.get("ret20_pct")
+    ret60 = technical_context.get("ret60_pct")
+    ma20 = technical_context.get("ma20")
+    ma60 = technical_context.get("ma60")
+    pos250 = technical_context.get("pos250_pct")
+    risk_blockers = []
+
+    # Point-in-time late-stage extension guard: very large recent gains while
+    # already near the upper end of the 250-session range.
+    if (
+        isinstance(ret20, (int, float)) and ret20 >= 50
+        and isinstance(ret60, (int, float)) and ret60 >= 80
+        and isinstance(pos250, (int, float)) and pos250 >= 80
+    ):
+        risk_blockers.append("EXTREME_SHORT_TERM_EXTENSION")
+
+    # A positive 60-session return alone is not enough if the short trend has
+    # rolled below the medium trend and the latest 20-session impulse has stalled.
+    if (
+        isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
+        and ma20 < ma60
+        and isinstance(ret20, (int, float)) and ret20 <= 5
+        and isinstance(ret60, (int, float)) and ret60 >= 20
+    ):
+        risk_blockers.append("BEARISH_MA_ALIGNMENT_WITH_STALLED_SHORT_MOMENTUM")
+
     strong_confluence = (
         tier == "多类证据共振观察" and score >= 5.5 and group_count >= 5
     )
@@ -39,13 +68,16 @@ def evaluate_unified_mainwave_observation(
     technical_observation_present = technical_stage in ("WATCH", "TREND", "TRIGGER")
     candidate = bool(
         technical_observation_present
+        and not risk_blockers
         and (
             strong_confluence
             or (driver_backed and tier in ("增强观察", "多类证据共振观察"))
         )
     )
 
-    if candidate and driver_backed:
+    if risk_blockers:
+        status = "RISK_BLOCKED_TECHNICAL_EXHAUSTION_OR_WEAK_TREND"
+    elif candidate and driver_backed:
         status = "DRIVER_BACKED_MAINWAVE_CANDIDATE"
     elif candidate:
         status = "MULTI_EVIDENCE_PRE_IGNITION_CANDIDATE"
@@ -66,7 +98,7 @@ def evaluate_unified_mainwave_observation(
         causal_status = "NO_VERIFIED_CAUSAL_DRIVER"
 
     return {
-        "schema_version": "unified-mainwave-observation-v1",
+        "schema_version": "unified-mainwave-observation-v2",
         "asof_date": repricing.get("asof_date") or asof_date,
         "status": status,
         "candidate": candidate,
@@ -86,13 +118,18 @@ def evaluate_unified_mainwave_observation(
         "qualified_mainwave_types": qualified_types,
         "verified_pit_event_count": verified_event_count,
         "counter_evidence_count": counter_evidence_count,
-        "risk_review_required": counter_evidence_count > 0,
+        "risk_review_required": counter_evidence_count > 0 or bool(risk_blockers),
+        "technical_risk_blockers": risk_blockers,
+        "technical_context_asof": {
+            "ret20_pct": ret20, "ret60_pct": ret60, "ma20": ma20,
+            "ma60": ma60, "pos250_pct": pos250,
+        },
         "launch_point_confirmed": False,
         "trade_signal": "NONE",
         "interpretation": (
-            "Unified pre-ignition research observation only. Strong repricing "
-            "confluence may surface a candidate before a verified causal type; "
-            "missing causal evidence remains explicitly unconfirmed. This is "
-            "not a confirmed launch point, probability, or trading instruction."
+            "Unified PIT research observation only. A candidate may be blocked "
+            "by point-in-time technical exhaustion or weak-trend guards. Missing "
+            "causal evidence remains explicitly unconfirmed. No forward outcome "
+            "or retrospective price label is used in this decision."
         ),
     }
