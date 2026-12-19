@@ -67,7 +67,12 @@ MATURITY = {
     "margin_improvement": 4,
     "operating_cashflow_improved": 4,
     "industry_demand_recovery": 1,
+    "industry_supply_tightening": 1,
+    "industry_price_recovery": 2,
+    "industry_inventory_decline": 2,
     "industry_share_gain": 3,
+    "asset_contribution_verified": 4,
+    "synergy_realized": 4,
 }
 
 
