@@ -1,6 +1,6 @@
 import unittest
 
-from mainwave.company_growth import evaluate_company_growth
+from mainwave.company_growth import EVENT_PILLAR, MATURITY, evaluate_company_growth
 
 
 def event(event_id, event_type, public_date="2020-01-01", **overrides):
@@ -20,6 +20,9 @@ def event(event_id, event_type, public_date="2020-01-01", **overrides):
 
 
 class CompanyGrowthTests(unittest.TestCase):
+    def test_every_recognized_growth_event_has_a_maturity_level(self):
+        self.assertEqual(set(EVENT_PILLAR), set(MATURITY))
+
     def test_financing_and_capex_alone_do_not_prove_growth(self):
         result = evaluate_company_growth(
             asof_date="2020-12-31",
