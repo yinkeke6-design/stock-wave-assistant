@@ -148,7 +148,7 @@ def evaluate_company_growth(*, asof_date: str, events: list | None) -> dict:
         default=0,
     )
     has_customer_commercial = any(
-        row["event_type"] in {"order_confirmed", "repeat_order", "design_win"}
+        row["event_type"] in {"order_confirmed", "order_activity_increased", "repeat_order", "design_win"}
         for row in by_pillar["customer"]
     )
     has_production = bool(by_pillar["production"])
