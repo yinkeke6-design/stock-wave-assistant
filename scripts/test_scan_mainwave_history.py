@@ -159,7 +159,7 @@ class MainWaveCompactStateTests(unittest.TestCase):
 
 
 class MainWaveLaunchObservationTests(unittest.TestCase):
-    def test_merges_repeated_trigger_days_into_one_candidate_cluster(self):
+    def test_splits_nonconsecutive_trigger_days_into_distinct_clusters(self):
         rows = [
             {"date": f"2026-01-{i:02d}", "stage": stage, "trade_signal": "NONE"}
             for i, stage in enumerate(
