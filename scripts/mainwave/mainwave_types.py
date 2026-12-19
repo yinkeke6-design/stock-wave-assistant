@@ -37,6 +37,71 @@ EARNINGS_RISK_TYPES = {
     "profit_decline", "guidance_cut", "impairment",
 }
 
+# Evidence refresh cadence is event/lifecycle-specific, not one universal TTL.
+# These are conservative revalidation intervals for an event to support a
+# CURRENT driver candidate. Historical evidence is retained separately.
+MAX_ACTIVE_AGE_SESSIONS = {
+    "technology_breakthrough": 504,
+    "prototype_completed": 252,
+    "customer_sample_started": 126,
+    "customer_qualification_passed": 252,
+    "product_reliability_qualified": 504,
+    "design_win": 252,
+    "new_customer_added": 252,
+    "customer_demand_increased": 126,
+    "order_activity_increased": 126,
+    "order_confirmed": 126,
+    "repeat_order": 126,
+    "mass_production_started": 252,
+    "capacity_ramp": 126,
+    "capacity_utilization_improved": 126,
+    "revenue_growth": 252,
+    "profit_growth": 252,
+    "earnings_guidance_raised": 126,
+    "deducted_profit_recovery": 252,
+    "margin_improvement": 252,
+    "operating_cashflow_improved": 252,
+    "industry_demand_recovery": 126,
+    "industry_supply_tightening": 126,
+    "industry_price_recovery": 126,
+    "industry_inventory_decline": 126,
+    "industry_share_gain": 252,
+    "asset_contribution_verified": 252,
+    "synergy_realized": 252,
+    "acquisition_completed": 252,
+    "asset_injection_completed": 252,
+    "business_transformation_executed": 252,
+    "control_change_completed": 252,
+    "material_asset_restructuring_completed": 252,
+}
+
+
+def split_current_driver_events(events: list | None):
+    """Separate current driver evidence from historical milestones needing refresh.
+
+    Events without session-age metadata remain usable for direct unit/API
+    callers; the historical scanner always supplies session-age metadata.
+    """
+    current, stale = [], []
+    for event in events or []:
+        if not isinstance(event, dict):
+            continue
+        event_type = str(event.get("event_type") or "")
+        max_age = MAX_ACTIVE_AGE_SESSIONS.get(event_type)
+        age = event.get("_age_sessions")
+        if max_age is not None and isinstance(age, int) and age > max_age:
+            stale.append({
+                "event_id": event.get("event_id"),
+                "event_type": event_type,
+                "first_public_date": event.get("first_public_date"),
+                "age_sessions": age,
+                "refresh_after_sessions": max_age,
+                "status": "HISTORICAL_MILESTONE_REQUIRES_REFRESH",
+            })
+        else:
+            current.append(event)
+    return current, stale
+
 
 def earnings_acceleration_is_current(events: list | None) -> bool:
     """Require positive earnings evidence to be newer than every disclosed risk.
