@@ -16,7 +16,12 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
         cls.events_by_date = json.loads(REGISTRY.read_text(encoding="utf-8"))
 
     def test_registry_has_only_pit_verified_provenance_bearing_events(self):
-        self.assertEqual(set(self.events_by_date), {"2013-10-31", "2014-04-18", "2014-04-28"})
+        self.assertTrue({
+            "2013-10-31", "2014-04-18", "2014-04-28", "2014-06-16",
+            "2014-06-23", "2014-06-26", "2014-07-03", "2014-07-09",
+            "2014-08-27", "2014-10-08", "2014-11-17", "2015-01-05",
+            "2015-01-26", "2015-03-26", "2015-04-07", "2015-05-22",
+        }.issubset(set(self.events_by_date)))
         seen = set()
         for day, events in self.events_by_date.items():
             for event in events:
@@ -40,10 +45,10 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
         )
         self.assertNotEqual(growth["growth_stage"], "GROWTH_REALIZATION")
 
-    def test_2014_april_18_snapshot_admits_annual_report_and_composite_candidates(self):
+    def test_2014_april_18_snapshot_admits_technical_growth_but_blocks_earnings_acceleration(self):
         events = [e for day, rows in self.events_by_date.items() if day <= "2014-04-18" for e in rows]
         growth = evaluate_company_growth(asof_date="2014-04-18", events=events)
-        self.assertEqual(growth["growth_stage"], "GROWTH_REALIZATION")
+        self.assertEqual(growth["growth_stage"], "GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK")
         result = classify_mainwave_types(
             asof_date="2014-04-18",
             events=events,
@@ -55,12 +60,11 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
             },
             industry_confirmation={},
         )
-        self.assertEqual(
-            result["qualified_types"],
-            ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
-        )
-        self.assertTrue(result["compound"])
-        self.assertEqual(result["mainwave_type"], "COMPOUND_MAIN_WAVE")
+        self.assertEqual(result["qualified_types"], ["TECHNICAL_BREAKTHROUGH"])
+        self.assertFalse(result["compound"])
+        self.assertEqual(result["mainwave_type"], "TECHNICAL_BREAKTHROUGH")
+        self.assertFalse(growth["financial_quality_current"])
+        self.assertFalse(growth["value_repricing_candidate"])
         self.assertEqual(result["trade_signal"], "NONE")
 
     def test_2014_q1_quality_risk_is_retained_not_hidden_by_revenue_growth(self):
@@ -71,6 +75,32 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
             for e in growth["risk_events"]
         ))
         self.assertIn("financial", growth["active_growth_pillars"])
+        self.assertFalse(growth["financial_quality_current"])
+
+    def test_july_earnings_guidance_refreshes_the_financial_driver_after_q1_risk(self):
+        events = [e for day, rows in self.events_by_date.items() if day <= "2014-07-03" for e in rows]
+        growth = evaluate_company_growth(asof_date="2014-07-03", events=events)
+        self.assertTrue(growth["financial_quality_current"])
+        self.assertEqual(growth["latest_financial_quality_risk_date"], "2014-04-28")
+        self.assertEqual(growth["latest_positive_financial_evidence_date"], "2014-07-03")
+        result = classify_mainwave_types(
+            asof_date="2014-07-03",
+            events=events,
+            technical_confirmation={"price_trend_confirmed": True},
+            company_operating_confirmation={
+                "customer_or_production_validation": True,
+                "orders_or_production_confirmed": True,
+                "earnings_acceleration_confirmed": True,
+            },
+        )
+        self.assertIn("EARNINGS_ACCELERATION", result["qualified_types"])
+
+    def test_short_term_debt_and_equity_dilution_are_not_project_growth(self):
+        events = [e for day, rows in self.events_by_date.items() if day <= "2014-06-23" for e in rows]
+        growth = evaluate_company_growth(asof_date="2014-06-23", events=events)
+        self.assertTrue(any(e["event_type"] == "dilution_risk" for e in growth["risk_events"]))
+        self.assertEqual(len(growth["supporting_capital_and_policy_events"]), 2)
+        self.assertFalse(growth["value_repricing_candidate"])
 
 
 if __name__ == "__main__":
