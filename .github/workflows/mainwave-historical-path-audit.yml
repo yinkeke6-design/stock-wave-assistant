@@ -21,6 +21,7 @@ on:
       - "scripts/mainwave/retrospective_episodes.py"
       - "scripts/test_retrospective_episodes.py"
       - "scripts/mainwave/kline_wave_causal_windows.py"
+      - "scripts/mainwave/batch_wave_catalyst_audit.py"
       - ".github/workflows/mainwave-historical-path-audit.yml"
 
 permissions:
@@ -135,6 +136,12 @@ jobs:
           python scripts/mainwave/kline_wave_causal_windows.py \\
             --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
             --output output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json
+          python -m py_compile scripts/mainwave/batch_wave_catalyst_audit.py
+          python scripts/mainwave/batch_wave_catalyst_audit.py \\
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
+            --waves output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json \\
+            --output output/mainwave-path-audit/CHANGDIAN-WAVE-CNINFO-HEADLINES.json \\
+            --max-pages 120 --delay 0.2
 
       - name: Upload causal rolling audit reports
         uses: actions/upload-artifact@v4
