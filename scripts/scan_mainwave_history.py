@@ -81,6 +81,15 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "base_6_24m_width_pct": technical.get("base_6_to_24m_width_pct"),
         "base_width_gates": result.get("base_width_gates"),
         "long_base_evidence": result.get("long_base_evidence"),
+        # Preserve the exact classifier inputs/decision at each as-of date.
+        # Without these fields, a historical TRIGGER cannot be audited for
+        # persistence or for the specific gate that failed on the next session.
+        "technical_stage_before_evidence_gate": result.get("technical_stage_before_evidence_gate"),
+        "technical_stage_signals": result.get("signals"),
+        "technical_stage_reason": result.get("reason"),
+        "technical_stage_evidence_gated": result.get("evidence_gated"),
+        "radar_confirmation_gates": result.get("radar_confirmation_gates"),
+        "radar_confirmation_valid": result.get("radar_confirmation_valid"),
         "technical_path_evidence": technical.get("technical_path_evidence"),
         "technical_path_evidence_status": (technical.get("technical_path_evidence") or {}).get("status"),
         "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
