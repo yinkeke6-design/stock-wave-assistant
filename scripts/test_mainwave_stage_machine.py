@@ -523,13 +523,22 @@ class MainWaveStageMachineTests(unittest.TestCase):
             technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-28",
                        "adj_close": 25.5},
         )
-        reclaim = advance_base_lifecycle(
+        still_retesting = advance_base_lifecycle(
             previous_state=retest["state"],
             technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-29",
+                       "adj_close": 26.20},
+        )
+        reclaim = advance_base_lifecycle(
+            previous_state=still_retesting["state"],
+            technical={"status": "COMPUTED_REAL_OHLCV", "asof_date": "2014-01-30",
                        "adj_close": 26.4},
         )
         self.assertEqual(breakout["status"], "BREAKOUT_CONFIRMED")
+        self.assertEqual(breakout["state"]["breakout_level"], 26.25)
         self.assertEqual(retest["status"], "PULLBACK_RETEST")
+        self.assertEqual(still_retesting["status"], "PULLBACK_RETEST")
+        self.assertEqual(still_retesting["state"]["breakout_date"], "2014-01-27")
+        self.assertEqual(still_retesting["state"]["breakout_level"], 26.25)
         self.assertEqual(reclaim["status"], "BREAKOUT_RECLAIMED")
         self.assertEqual(reclaim["state"]["base_anchor_date"], "2014-01-06")
         self.assertEqual(reclaim["trade_signal"], "NONE")
