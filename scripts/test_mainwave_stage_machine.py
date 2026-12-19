@@ -628,6 +628,28 @@ class MainWaveStageMachineTests(unittest.TestCase):
             self.assertEqual(result["trade_signal"], "NONE")
 
 
+    def test_dynamic_box_base_rejects_unsupported_bands_and_invalid_widths(self):
+        technical = {
+            "status": "COMPUTED_REAL_OHLCV",
+            "asof_date": "2026-01-05",
+            "technical_path_evidence": {
+                "status": "AVAILABLE",
+                "consolidation_duration_sensitivity": {
+                    "999pct": {"sessions": 120, "range_width_pct": 10.0},
+                    "20pct": {"sessions": 120, "range_width_pct": -1.0},
+                    "15pct": {"sessions": 120, "range_width_pct": 16.0},
+                    "10pct": {"sessions": 59, "range_width_pct": 5.0},
+                },
+                "prior_consolidation_duration_sensitivity": {},
+                "downside_exhaustion": {},
+                "volatility": {},
+            },
+        }
+        result = evaluate_dynamic_base_candidates(technical=technical)
+        path = result["paths"]["BOX_BASE"]
+        self.assertEqual(path["status"], "NOT_OBSERVED")
+        self.assertEqual(path["evidence"]["candidates"], [])
+
     def test_false_reclaim_uses_actual_causal_boolean_schema(self):
         technical = {
             "status": "COMPUTED_REAL_OHLCV",
