@@ -40,3 +40,14 @@
 
 ## 边界
 本次没有新增策略实验，也没有产生收益/回撤/样本外结果。构建成功不等于策略有效。所有工作继续限制在研究分支，不改 `main`，不部署 Cloudflare。
+
+
+## 2026-12-19 follow-up: merger failure and correction
+
+- Run `50287211790` (commit `7d695fc7`) collected and uploaded all 8 shard artifacts successfully; merge failed.
+- Exact failure: `scripts/merge_baostock_financial_pit.py:15`, `KeyError: 'requests'`. The merger expected the old summary schema (`requests`, `failed_requests`), while collector schema v2 emits `requests_expected`, `requests_attempted_this_run`, `requests_skipped_from_checkpoint`, and `request_states`.
+- Shard artifacts: 8/8 present; artifact IDs 17225626021, 17225150930, 17225097669, 17225003098, 17224726718, 17224139680, 17223954906, 17223853410. The merge did not produce a validated combined dataset.
+- Fix commits: `5ac1156d9ba00297c645c2d9aace3c2188e6a9a1` updates merger to collector schema v2, adds atomic output, year-range/shard checks and PIT-key duplicate rejection; `b9af0c0a5eb21625b7c101127b47e1d6eec0fe19` adds merger regression tests; `4051f6bf294de923f46dde4ad89459b95218c1a6` compiles merger in workflow before collection.
+- New runs: `50480117140` (merger fix push) queued; `50480129068` (tests push) pending at inspection. Final workflow-file commit `4051f6bf` is expected to trigger the latest run; completion not yet observed.
+- Important remaining limitation: shard SQLite checkpoints are uploaded only after a shard job finishes. They persist within a job but are not yet downloaded/restored across separate GitHub runner executions. Therefore cross-run resume is not implemented.
+- Do not treat shard upload success as full historical PIT completion. Await merger success and inspect merged summary; empty API responses remain unknown coverage, not proof of no filings.
