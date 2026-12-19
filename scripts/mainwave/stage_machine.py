@@ -624,7 +624,7 @@ def evaluate_dynamic_base_candidates(
                     band = float(str(band_name).removesuffix("pct"))
                 except (TypeError, ValueError):
                     continue
-                if isinstance(sessions, int) and sessions >= 60 and width is not None and width <= band:
+                if (isinstance(sessions, int) and sessions >= 60 and width is not None\n                        and width >= 0.0 and band in (10.0, 15.0, 20.0, 30.0)\n                        and width <= band):
                     box_candidates.append({"source": source, "sessions": sessions,
                                            "range_width_pct": width, "band_pct": band})
         put("BOX_BASE", "CANDIDATE" if box_candidates else "NOT_OBSERVED",
