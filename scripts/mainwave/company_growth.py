@@ -13,6 +13,7 @@ PILLARS = ("technology", "customer", "production", "financial", "industry")
 SUPPORT_ONLY = {"financing", "capex", "acquisition", "policy"}
 NEGATIVE_TYPES = {
     "customer_validation_failed", "order_cancelled", "production_delay",
+    "profit_quality_deteriorated", "operating_cashflow_declined",
     "capacity_underutilized", "customer_loss", "guidance_cut",
     "profit_decline", "impairment", "project_suspended",
 }
@@ -24,6 +25,8 @@ EVENT_PILLAR = {
     "prototype_completed": "technology",
     "customer_sample_started": "technology",
     "customer_qualification_passed": "customer",
+    "order_activity_increased": "customer",
+    "product_reliability_qualified": "technology",
     "design_win": "customer",
     "new_customer_added": "customer",
     "order_confirmed": "customer",
@@ -43,6 +46,8 @@ MATURITY = {
     "prototype_completed": 1,
     "customer_sample_started": 2,
     "customer_qualification_passed": 2,
+    "order_activity_increased": 3,
+    "product_reliability_qualified": 2,
     "design_win": 2,
     "new_customer_added": 2,
     "order_confirmed": 3,
