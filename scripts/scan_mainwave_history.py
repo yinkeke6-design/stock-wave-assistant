@@ -424,17 +424,17 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 def select_driver_events(events: Optional[List[Dict[str, Any]]], session_index: Dict[str, int],
                          current_index: int, lookback_sessions: int = 252) -> Optional[List[Dict[str, Any]]]:
-    \"\"\"Select only PIT events inside an inclusive trading-session lookback.\"\"\"
+    """Select only PIT events inside an inclusive trading-session lookback."""
     if lookback_sessions < 1:
-        raise ValueError(\"driver lookback sessions must be >= 1\")
+        raise ValueError("driver lookback sessions must be >= 1")
     if events is None:
         return None
     lookback_start = max(0, current_index - lookback_sessions + 1)
     return [
         event for event in events
         if isinstance(event, dict)
-        and str(event.get(\"first_public_date\") or \"\")[:10] in session_index
-        and lookback_start <= session_index[str(event.get(\"first_public_date\"))[:10]] <= current_index
+        and str(event.get("first_public_date") or "")[:10] in session_index
+        and lookback_start <= session_index[str(event.get("first_public_date"))[:10]] <= current_index
     ]
 
 
