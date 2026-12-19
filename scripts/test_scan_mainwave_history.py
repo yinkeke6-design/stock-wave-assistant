@@ -172,7 +172,8 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         self.assertEqual(result["technical_trigger_cluster_count"], 3)
         self.assertEqual(result["technical_trigger_clusters"][0]["dates"],
                          ["2026-01-02", "2026-01-03"])
-        self.assertEqual(result["technical_trigger_clusters"][1]["dates"], ["2026-01-05"])\n        self.assertEqual(result["technical_trigger_clusters"][2]["dates"], ["2026-01-08"])
+        self.assertEqual(result["technical_trigger_clusters"][1]["dates"], ["2026-01-05"])
+        self.assertEqual(result["technical_trigger_clusters"][2]["dates"], ["2026-01-08"])
         self.assertIsNone(result["confirmed_mainwave_launch_points"])
         self.assertEqual(result["explicit_trade_signals"], 0)
 
@@ -187,5 +188,5 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         self.assertEqual(result["technical_trigger_cluster_count"], 0)
         self.assertGreaterEqual(result["retrospective_acceleration_episode_count"], 1)
 
-\nif __name__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
