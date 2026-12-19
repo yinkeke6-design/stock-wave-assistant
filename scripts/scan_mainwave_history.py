@@ -182,7 +182,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "company_growth_observation": company_growth,
         "mainwave_type_classification": mainwave_type_classification,
         "mainwave_type": mainwave_type_classification.get("mainwave_type"),
-        "mainwave_type_input_status": ("PIT_EVENTS_SUPPLIED" if fundamental_events is not None else "NOT_SUPPLIED"),
+        "mainwave_type_input_status": ("PIT_EVENT_ROWS_PRESENT_ASOF" if fundamental_events else "PIT_EVENT_REGISTRY_LOADED_NO_EVENTS_ASOF" if fundamental_events is not None else "NOT_SUPPLIED"),
         "mainwave_driver_candidates": mainwave_type_classification.get("driver_candidates", []),
         "mainwave_qualified_types": mainwave_type_classification.get("qualified_types", []),
         "mainwave_compound": mainwave_type_classification.get("compound", False),
@@ -399,7 +399,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "mainwave_driver_candidate_days": driver_candidate_days,
         "mainwave_driver_candidate_first_dates": first_driver_candidate_dates,
         "mainwave_type_observation_days": type_days,
-        "mainwave_type_input_status": ("PIT_EVENTS_SUPPLIED" if any(row.get("mainwave_type_input_status") == "PIT_EVENTS_SUPPLIED" for row in rows) else "NOT_SUPPLIED"),
+        "mainwave_type_input_status": ("PIT_EVENT_REGISTRY_SUPPLIED" if any(row.get("mainwave_type_input_status") in ("PIT_EVENT_ROWS_PRESENT_ASOF", "PIT_EVENT_REGISTRY_LOADED_NO_EVENTS_ASOF") for row in rows) else "NOT_SUPPLIED"),
         "mainwave_type_first_observed_dates": first_type_dates,
         "compound_mainwave_observation_days": compound_days,
         "mainwave_type_summary_interpretation": (
