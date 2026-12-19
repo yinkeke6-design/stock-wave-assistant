@@ -71,6 +71,21 @@ class CompanyGrowthTests(unittest.TestCase):
             ["customer", "production", "financial"],
         )
 
+    def test_disclosed_order_activity_and_industry_events_are_classified(self):
+        result = evaluate_company_growth(
+            asof_date="2021-12-31",
+            events=[
+                event("orders", "order_activity_increased"),
+                event("industry", "industry_supply_tightening"),
+                event("asset", "asset_contribution_verified"),
+            ],
+        )
+        self.assertEqual(result["growth_stage"], "GROWTH_VALIDATION")
+        self.assertEqual(
+            result["active_growth_pillars"],
+            ["customer", "industry", "asset"],
+        )
+
     def test_negative_event_is_preserved_as_risk(self):
         result = evaluate_company_growth(
             asof_date="2021-12-31",
