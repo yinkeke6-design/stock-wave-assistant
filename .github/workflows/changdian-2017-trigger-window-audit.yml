@@ -1,0 +1,41 @@
+name: CNINFO Changdian 2017 trigger-window audit
+
+on:
+  push:
+    branches: [research/window-integrity-audit-v2]
+    paths:
+      - ".github/workflows/changdian-2017-trigger-window-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run offline audit tests
+        run: |
+          python -m py_compile scripts/audit_cninfo_issuer_history.py scripts/test_audit_cninfo_issuer_history.py
+          PYTHONPATH=scripts python scripts/test_audit_cninfo_issuer_history.py -v
+      - name: Export 2017 pre-trigger announcement metadata
+        run: |
+          python scripts/audit_cninfo_issuer_history.py \
+            --code 600584 --start 2015-12-01 --end 2017-03-24 \
+            --max-pages 100 --output output/CHANGDIAN-2017-PRETRIGGER.json
+      - name: Upload metadata audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHANGDIAN-2017-PRETRIGGER-${{ github.run_id }}
+          path: |
+            output/CHANGDIAN-2017-PRETRIGGER.json
+            output/CHANGDIAN-2017-PRETRIGGER.csv
+          if-no-files-found: warn
+          retention-days: 90
