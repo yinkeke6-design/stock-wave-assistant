@@ -28,6 +28,7 @@ class MainWaveTypeTests(unittest.TestCase):
         result = classify_mainwave_types(
             asof_date="2020-12-31",
             events=[ev("o", "order_confirmed"), ev("p", "profit_growth")],
+            technical_confirmation={"price_trend_confirmed": True},
             company_operating_confirmation={
                 "orders_or_production_confirmed": True,
                 "earnings_acceleration_confirmed": True,
@@ -44,6 +45,7 @@ class MainWaveTypeTests(unittest.TestCase):
         self.assertFalse(no_exposure["qualification_gates"]["INDUSTRY_CYCLE"])
         yes = classify_mainwave_types(
             asof_date="2020-12-31", events=base,
+            technical_confirmation={"price_trend_confirmed": True},
             industry_confirmation={
                 "supply_demand_improving": True, "company_exposure_verified": True,
             },
@@ -54,6 +56,7 @@ class MainWaveTypeTests(unittest.TestCase):
         result = classify_mainwave_types(
             asof_date="2020-12-31",
             events=[ev("m", "acquisition_completed")],
+            technical_confirmation={"price_trend_confirmed": True},
             company_operating_confirmation={"asset_contribution_or_synergy_verified": True},
         )
         self.assertEqual(result["mainwave_type"], "ASSET_REPRICING")
@@ -65,6 +68,7 @@ class MainWaveTypeTests(unittest.TestCase):
                 ev("o", "order_confirmed"), ev("p", "profit_growth"),
                 ev("i", "industry_demand_recovery"),
             ],
+            technical_confirmation={"price_trend_confirmed": True},
             company_operating_confirmation={
                 "orders_or_production_confirmed": True,
                 "earnings_acceleration_confirmed": True,
@@ -76,6 +80,20 @@ class MainWaveTypeTests(unittest.TestCase):
         self.assertTrue(result["compound"])
         self.assertEqual(set(result["qualified_types"]), {"EARNINGS_ACCELERATION", "INDUSTRY_CYCLE"})
         self.assertEqual(result["mainwave_type"], "COMPOUND_MAIN_WAVE")
+
+    def test_causal_driver_candidate_waits_for_price_confirmation(self):
+        result = classify_mainwave_types(
+            asof_date="2020-12-31",
+            events=[ev("o", "order_confirmed"), ev("p", "profit_growth")],
+            company_operating_confirmation={
+                "orders_or_production_confirmed": True,
+                "earnings_acceleration_confirmed": True,
+            },
+            technical_confirmation={"price_trend_confirmed": False},
+        )
+        self.assertEqual(result["driver_candidates"], ["EARNINGS_ACCELERATION"])
+        self.assertEqual(result["qualified_types"], [])
+        self.assertEqual(result["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE")
 
     def test_future_or_unverified_events_are_excluded(self):
         result = classify_mainwave_types(
