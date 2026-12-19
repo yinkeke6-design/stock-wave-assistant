@@ -25,7 +25,7 @@ def compute_technical_path_evidence(
     causal = [
         row for row in bars
         if str(row.get("date") or "")[:10] <= str(asof_date)[:10]
-        and str(row.get("tradestatus", "1")).strip() == "1"
+        and str(row.get("tradestatus") or "").strip() == "1"
         and (_valid_number(row.get("adj_close")) or 0) > 0
     ]
     causal.sort(key=lambda row: str(row.get("date") or ""))
