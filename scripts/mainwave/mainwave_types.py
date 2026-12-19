@@ -73,6 +73,14 @@ MAX_ACTIVE_AGE_SESSIONS = {
     "business_transformation_executed": 252,
     "control_change_completed": 252,
     "material_asset_restructuring_completed": 252,
+    # Negative financial evidence also needs periodic revalidation. It remains
+    # in the historical risk ledger after expiry, but cannot suppress current
+    # earnings evidence forever without a newer disclosure.
+    "profit_quality_deteriorated": 252,
+    "operating_cashflow_declined": 252,
+    "profit_decline": 252,
+    "guidance_cut": 126,
+    "impairment": 252,
 }
 
 
@@ -156,8 +164,9 @@ def classify_mainwave_types(
     Every event is independently PIT-gated here as a second line of defense.
     """
     asof = _day(asof_date)
+    current_events, stale_driver_evidence = split_current_driver_events(events)
     accepted, excluded = [], []
-    for event in events or []:
+    for event in current_events:
         if not isinstance(event, dict):
             excluded.append({"reason": "INVALID_EVENT"})
             continue
@@ -246,6 +255,7 @@ def classify_mainwave_types(
         "qualification_gates": qualified,
         "driver_candidate_gates": driver_candidates,
         "excluded_events": excluded,
+        "stale_driver_evidence": stale_driver_evidence,
         "technical_confirmation": {
             "price_trend_confirmed": tech.get("price_trend_confirmed") is True,
         },
