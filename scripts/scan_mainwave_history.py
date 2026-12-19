@@ -80,7 +80,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
             and event.get("beneficiary_verified") is True
             and event.get("evidence_grade") in ("A", "B")
             and bool(event.get("source_url"))
-            for event in (fundamental_events or [])
+            for event in (causal_events or [])
         ),
         "supply_demand_improving": bool(event_types & {
             "industry_demand_recovery", "industry_supply_tightening",
@@ -89,7 +89,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     }
     mainwave_type_classification = classify_mainwave_types(
         asof_date=asof_date,
-        events=fundamental_events,
+        events=causal_events,
         technical_confirmation=technical_confirmation,
         company_operating_confirmation=company_operating_confirmation,
         industry_confirmation=industry_confirmation,
