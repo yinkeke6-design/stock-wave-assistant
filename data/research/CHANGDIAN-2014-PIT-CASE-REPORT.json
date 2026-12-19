@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0-real-pit",
-  "generated_at_utc": "2026-12-19T05:57:04.248559+00:00",
+  "generated_at_utc": "2026-12-19T10:19:42.476565+00:00",
   "stage": "custom",
   "data_dictionary": {
     "stock_code": {
@@ -113,7 +113,7 @@
         "layer5b_institutional_research": "NOT_AVAILABLE",
         "layer6_technical_ohlcv": "COMPUTED_REAL_OHLCV",
         "layer7_radar_signal": "NO_SIGNAL",
-        "layer7_six_stage_machine": "BASE_NOT_QUALIFIED",
+        "layer7_six_stage_machine": "WATCH",
         "layer8_forward_simulation": "SIMULATED"
       },
       "raw_data_lineage": {
@@ -309,7 +309,7 @@
               "title": "工信部公布《国家集成电路产业发展推进纲要》（明确提出设立国家产业投资基金）",
               "event_occurred_date": "2014-06-26",
               "published_date": "2014-06-26",
-              "captured_at_utc": "2026-12-19T05:55:22.547677+00:00",
+              "captured_at_utc": "2026-12-19T10:18:06.930534+00:00",
               "source_org": "中央网信办/工信部/国务院",
               "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
               "final_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
@@ -337,7 +337,7 @@
                   "published_date": "2014-06-25",
                   "source_org": "共产党员网/国务院文件发布",
                   "html_title": "国务院印发《国家集成电路产业发展推进纲要》 设立投资基金 做强“中国芯”_共产党员网",
-                  "fetched_at_utc": "2026-12-19T05:55:24.191537+00:00"
+                  "fetched_at_utc": "2026-12-19T10:18:08.365526+00:00"
                 }
               ],
               "confidence_level": "A_VERIFIED"
@@ -3568,10 +3568,10 @@
           "financial_notice_date": "2014-04-26"
         },
         "six_stage_state_machine": {
-          "stage": null,
-          "technical_stage_before_evidence_gate": null,
+          "stage": "WATCH",
+          "technical_stage_before_evidence_gate": "WATCH",
           "long_base_stage_before_continuation": null,
-          "stage_path": "NONE",
+          "stage_path": "FLEXIBLE_BASE",
           "radar_tier": "NO_SIGNAL",
           "radar_confirmation_gates": {
             "policy_pit_available": true,
@@ -3589,8 +3589,8 @@
           },
           "radar_confirmation_valid": false,
           "evidence_gated": false,
-          "status": "BASE_NOT_QUALIFIED",
-          "eligible": false,
+          "status": "CLASSIFIED",
+          "eligible": true,
           "asof_date": "2014-06-26",
           "tradable_bars": 2595,
           "base_widths_pct": {
@@ -3692,6 +3692,15 @@
             "rule": "250+ real sessions plus at least one independent width window or a measured consolidation lasting >=120 trading sessions; 60-119 session consolidations remain medium-base evidence, not long-base qualification"
           },
           "base_valid": false,
+          "legacy_long_base_valid": false,
+          "flexible_base_valid": true,
+          "flexible_base_evidence_count": 3,
+          "flexible_base_evidence": {
+            "中期整理": true,
+            "低点抬高": true,
+            "波动收敛": true,
+            "假跌破后收复": false
+          },
           "signals": {
             "vcp_contracting": true,
             "false_breakdown_reclaim": false,
@@ -3700,7 +3709,7 @@
             "position_held": false,
             "previous_stage": null
           },
-          "reason": "Long-base observation not qualified: requires 250 real sessions and at least one valid independent width window or measured consolidation.",
+          "reason": "Flexible-base observation: medium-term consolidation, rising-low, volatility-contraction or reclaim evidence is present. Long-base requirements are not met; this route cannot emit TRIGGER or a trade signal.",
           "threshold_profile": "PROVISIONAL_NOT_BACKTEST_VALIDATED",
           "continuation_path": {
             "status": "NOT_QUALIFIED",
