@@ -12,7 +12,8 @@ import json
 import math
 from collections import defaultdict
 from pathlib import Path
-from statistics import median
+from statistics import median, pstdev
+from datetime import date
 from typing import Any, Dict, Iterable, List, Optional
 
 from mainwave.data_standard import (
@@ -123,7 +124,7 @@ def _forward_return(bars: List[Dict[str, Any]], index: int, horizon: int) -> Opt
     return round((future / current - 1.0) * 100.0, 4)
 
 
-def audit_stock(code: str, raw_bars: List[Dict[str, Any]]) -> Dict[str, Any]:
+def audit_stock(code: str, raw_bars: List[Dict[str, Any]], ipo_date: Optional[str] = None) -> Dict[str, Any]:
     bars = [
         row for row in raw_bars
         if str(row.get("tradestatus", "1")).strip() == "1"
@@ -138,10 +139,35 @@ def audit_stock(code: str, raw_bars: List[Dict[str, Any]]) -> Dict[str, Any]:
             round((close / prior - 1.0) * 100.0, 4)
             if close is not None and prior is not None and prior > 0 else None
         )
+        prior20 = _number(bars[index - 20].get("adj_close")) if index >= 20 else None
+        ret20 = (
+            round((close / prior20 - 1.0) * 100.0, 4)
+            if close is not None and prior20 is not None and prior20 > 0 else None
+        )
+        daily_returns = []
+        if index >= 60:
+            for j in range(index - 59, index + 1):
+                p0 = _number(bars[j - 1].get("adj_close"))
+                p1 = _number(bars[j].get("adj_close"))
+                if p0 is not None and p1 is not None and p0 > 0:
+                    daily_returns.append((p1 / p0 - 1.0) * 100.0)
+        vol60 = round(pstdev(daily_returns), 4) if len(daily_returns) == 60 else None
+        age_days = None
+        try:
+            ipo = date.fromisoformat(str(ipo_date)[:10])
+            asof = date.fromisoformat(str(bar.get("date") or "")[:10])
+            age_days = (asof - ipo).days
+            if age_days < 0:
+                age_days = None
+        except (TypeError, ValueError):
+            pass
         rows.append({
             "date": str(bar.get("date") or "")[:10],
             "close": close,
             "ret60_pct": ret60,
+            "ret20_pct": ret20,
+            "volatility60_pct": vol60,
+            "listing_age_days": age_days,
         })
 
     episodes = detect_price_acceleration_episodes(rows, threshold_pct=30.0, max_gap_sessions=20)
@@ -176,6 +202,9 @@ def audit_stock(code: str, raw_bars: List[Dict[str, Any]]) -> Dict[str, Any]:
                     "technical_path_evidence": evidence,
                     "snapshot_close": rows[snapshot_index]["close"],
                     "snapshot_ret60_pct": rows[snapshot_index]["ret60_pct"],
+                    "snapshot_ret20_pct": rows[snapshot_index]["ret20_pct"],
+                    "snapshot_volatility60_pct": rows[snapshot_index]["volatility60_pct"],
+                    "snapshot_listing_age_days": rows[snapshot_index]["listing_age_days"],
                 },
                 "forward_close_returns_pct": {
                     str(h): _forward_return(bars, snapshot_index, h)
@@ -193,6 +222,9 @@ def audit_stock(code: str, raw_bars: List[Dict[str, Any]]) -> Dict[str, Any]:
         daily_observations.append({
             "date": row["date"],
             "ret60_pct": row["ret60_pct"],
+            "ret20_pct": row["ret20_pct"],
+            "volatility60_pct": row["volatility60_pct"],
+            "listing_age_days": row["listing_age_days"],
             "forward_close_returns_pct": {
                 str(h): _forward_return(bars, index, h)
                 for h in OUTCOME_HORIZONS
@@ -421,6 +453,9 @@ def build_same_date_controls(
                 by_date[obs["date"]].append({
                     "code": stock["code"],
                     "ret60_pct": obs["ret60_pct"],
+                    "ret20_pct": _number(obs.get("ret20_pct")),
+                    "volatility60_pct": _number(obs.get("volatility60_pct")),
+                    "listing_age_days": _number(obs.get("listing_age_days")),
                     "forward_close_returns_pct": obs.get("forward_close_returns_pct", {}),
                 })
 
@@ -459,10 +494,62 @@ def build_same_date_controls(
                     if candidate["code"] != stock["code"]
                     and candidate["ret60_pct"] < 30.0
                 ]
-                eligible.sort(key=lambda item: (
-                    abs(item["ret60_pct"] - target_ret), item["code"]
-                ))
-                chosen = eligible[:max_controls]
+                target_features = {
+                    "ret60_pct": target_ret,
+                    "ret20_pct": _number(((snap.get("features") or {}).get("snapshot_ret20_pct"))),
+                    "volatility60_pct": _number(((snap.get("features") or {}).get("snapshot_volatility60_pct"))),
+                    "listing_age_log": (
+                        math.log1p(_number(((snap.get("features") or {}).get("snapshot_listing_age_days"))))
+                        if _number(((snap.get("features") or {}).get("snapshot_listing_age_days"))) is not None
+                        and _number(((snap.get("features") or {}).get("snapshot_listing_age_days"))) >= 0
+                        else None
+                    ),
+                }
+                candidate_features = []
+                for candidate in eligible:
+                    values = {
+                        "ret60_pct": candidate["ret60_pct"],
+                        "ret20_pct": candidate.get("ret20_pct"),
+                        "volatility60_pct": candidate.get("volatility60_pct"),
+                        "listing_age_log": (
+                            math.log1p(candidate["listing_age_days"])
+                            if candidate.get("listing_age_days") is not None
+                            and candidate["listing_age_days"] >= 0 else None
+                        ),
+                    }
+                    candidate_features.append((candidate, values))
+                floors = {
+                    "ret60_pct": 5.0,
+                    "ret20_pct": 5.0,
+                    "volatility60_pct": 1.0,
+                    "listing_age_log": 0.35,
+                }
+                scales = {}
+                for key, floor in floors.items():
+                    vals = [values[key] for _, values in candidate_features if values.get(key) is not None]
+                    if vals:
+                        center = median(vals)
+                        mad = median([abs(value - center) for value in vals])
+                        scales[key] = max(1.4826 * mad, floor)
+                scored = []
+                for candidate, values in candidate_features:
+                    distances = [
+                        abs(values[key] - target_features[key]) / scales[key]
+                        for key in scales
+                        if values.get(key) is not None and target_features.get(key) is not None
+                    ]
+                    # At least the same-session 60-session return must match. If
+                    # auxiliary fields are missing in a test/legacy input, this is
+                    # explicitly recorded as a one-dimensional fallback.
+                    if not distances:
+                        continue
+                    distance = math.sqrt(sum(value * value for value in distances) / len(distances))
+                    scored.append((distance, -len(distances), candidate["code"], candidate, len(distances)))
+                scored.sort(key=lambda item: (item[0], item[1], item[2]))
+                chosen = [
+                    (candidate, distance, dimensions)
+                    for distance, _, _, candidate, dimensions in scored[:max_controls]
+                ]
                 if not chosen:
                     counts["no_same_date_controls"] += 1
                     continue
@@ -479,9 +566,16 @@ def build_same_date_controls(
                         {
                             "code": item["code"],
                             "prior_ret60_pct": item["ret60_pct"],
+                            "matching_distance": round(distance, 4),
+                            "matching_dimensions": dimensions,
+                            "matching_features": {
+                                "ret20_pct": item.get("ret20_pct"),
+                                "volatility60_pct": item.get("volatility60_pct"),
+                                "listing_age_days": item.get("listing_age_days"),
+                            },
                             "forward_close_returns_pct": item["forward_close_returns_pct"],
                         }
-                        for item in chosen
+                        for item, distance, dimensions in chosen
                     ],
                 })
 
@@ -534,7 +628,7 @@ def build_same_date_controls(
             "unique_control_stock_date_pairs": len(unique_control_stock_dates),
             "reused_control_stock_date_uses": len(control_uses) - len(unique_control_stock_dates),
             "outcomes": horizons,
-            "selection_rule": "event snapshots with prior 60-session return >=30% are excluded as already at/after retrospective threshold; remaining event snapshots require prior 60-session return <30%; exact same trading date controls; exclude target stock; control prior 60-session return <30%; nearest absolute prior 60-session return; deterministic code tie-break; no forward outcome used in selection",
+            "selection_rule": "same exact trading date; exclude target stock and controls already at/above the 30% prior-60-session retrospective threshold; rank controls by robust-scaled distance on prior 60-session return, prior 20-session return, prior 60-session realized volatility and log listing age where available; missing dimensions are omitted rather than imputed; deterministic code tie-break; no forward outcome used in selection",
         }
     # Keep the event-level pairs available to the feature comparison stage.
     # The caller removes this internal payload before writing the public report.
@@ -633,7 +727,8 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
     reports = []
     for code in codes:
         bars = load_stock_bars(code, baostock_dir=DEFAULT_BAOSTOCK_DIR, cache_dir=DEFAULT_CACHE_DIR)
-        reports.append(audit_stock(code, bars))
+        ipo_date = (master["records"].get(code) or {}).get("ipoDate")
+        reports.append(audit_stock(code, bars, ipo_date=ipo_date))
 
     # Build exact-date matched controls while daily histories are still in memory.
     same_date_controls = build_same_date_controls(reports)
@@ -666,7 +761,7 @@ def run_pilot(limit: int, output: Path) -> Dict[str, Any]:
         "limitations": [
             "Stratified pilot sample only; not the complete 5,568-security universe.",
             "Acceleration episodes are retrospective 60-session return clusters, not exact launch dates.",
-            "Same-date controls are matched only on prior 60-session return; no industry, market-cap or volatility matching yet.",
+            "Same-date controls are matched on prior 60-session and 20-session returns, 60-session realized volatility and listing age where available; industry and market-cap matching remain unavailable in this pilot.",
             "Same-date control comparisons are observational and may contain repeated control stocks across event snapshots.",
             "Snapshot technical features use only bars available on or before each snapshot date.",
             "Forward outcomes are close-to-close labels, not T+1 fills; no costs, slippage, drawdown or delisting liquidation simulation.",
