@@ -77,7 +77,21 @@ def main() -> None:
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--recent-universe", type=int, default=30)
     parser.add_argument("--recent-scan-limit", type=int, default=8)
+    parser.add_argument(
+        "--fundamental-events-json",
+        help="Optional PIT-verified Changdian event registry keyed by first-public date.",
+    )
     args = parser.parse_args()
+    events_by_date = None
+    if args.fundamental_events_json:
+        with open(args.fundamental_events_json, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        if not isinstance(payload, dict) or any(
+            not isinstance(day, str) or not isinstance(items, list)
+            for day, items in payload.items()
+        ):
+            raise ValueError("fundamental-events-json must map YYYY-MM-DD dates to event lists")
+        events_by_date = payload
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -105,7 +119,12 @@ def main() -> None:
     scans = []
     for code in scan_codes:
         report_path = output_dir / f"{code.replace('.', '-')}-rolling-scan.json"
-        report = run_scan(code, report_path)
+        # The normalized Changdian registry is issuer-specific; never apply it
+        # to the unrelated recent-IPO cross-sectional sample.
+        report = run_scan(
+            code, report_path,
+            fundamental_events_by_date=events_by_date if code == "sh.600584" else None,
+        )
         scans.append(summarize_scan(report))
 
     result = {
@@ -126,6 +145,10 @@ def main() -> None:
             "already_cached": extraction.get("stocks_already_cached"),
         },
         "scans": scans,
+        "changdian_growth_event_input_status": (
+            "PIT_EVENT_REGISTRY_SUPPLIED" if events_by_date is not None
+            else "NOT_SUPPLIED_TECHNICAL_ONLY_FOR_TYPE_CAUSALITY"
+        ),
         "interpretation": (
             "Causal as-of observation audit only. A short-history EVIDENCE_RADAR WATCH is not a long-base "
             "qualification, a confirmed main-wave launch, or a tradable strategy result. No trade signals."
