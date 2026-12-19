@@ -180,6 +180,7 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
     for asof in scan_dates:
         technical = compute_technical_features(code, asof, bars_override=bars)
         result = evaluate_stage(technical=technical)
+        technical["base_valid"] = result.get("base_valid") is True
 
         # Persist the qualified base across daily snapshots. The anchor range is
         # measured only from the trailing 120 tradable sessions available at
