@@ -56,6 +56,49 @@ class TriggerForwardPathAuditTests(unittest.TestCase):
         result = audit_trigger_forward_paths(rows, [{"first_date": "2020-01-01"}], horizons=(2,))
         self.assertEqual(result[0]["horizons"]["2"]["status"], "INCOMPLETE_FORWARD_WINDOW")
 
+    def test_keeps_technical_trigger_when_no_same_day_growth_driver_is_confirmed(self):
+        rows = [{
+            "date": "2020-01-01", "close": 10.0,
+            "mainwave_type": "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE",
+            "mainwave_qualified_types": [], "mainwave_driver_candidates": [],
+            "path_integration_status": "PRE_BREAKOUT_TECHNICAL_TRIGGER",
+        }, {"date": "2020-01-02", "close": 11.0}]
+        result = audit_trigger_forward_paths(
+            rows, [{"first_date": "2020-01-01", "last_date": "2020-01-01", "signal_sessions": 1}],
+            horizons=(1,),
+        )
+        context = result[0]["same_day_driver_context"]
+        self.assertEqual(context["status"], "UNCONFIRMED_NO_SAME_DAY_GROWTH_DRIVER")
+        self.assertEqual(context["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE")
+        self.assertTrue(context["asof_only"])
+        self.assertFalse(context["future_events_used"])
+        self.assertEqual(result[0]["classification"], "EX_POST_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_OR_RETURN_TEST")
+
+    def test_distinguishes_qualified_driver_from_candidate_only_at_trigger_date(self):
+        rows = [
+            {
+                "date": "2020-02-01", "close": 10.0,
+                "mainwave_type": "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE",
+                "mainwave_qualified_types": [],
+                "mainwave_driver_candidates": [{"type": "TECHNICAL_BREAKTHROUGH"}],
+            },
+            {
+                "date": "2020-02-02", "close": 11.0,
+                "mainwave_type": "COMPOUND_MAIN_WAVE",
+                "mainwave_qualified_types": ["EARNINGS_ACCELERATION", "INDUSTRY_CYCLE"],
+                "mainwave_driver_candidates": [],
+            },
+        ]
+        candidate = audit_trigger_forward_paths(
+            rows, [{"first_date": "2020-02-01"}], horizons=(1,)
+        )[0]["same_day_driver_context"]
+        qualified = audit_trigger_forward_paths(
+            rows, [{"first_date": "2020-02-02"}], horizons=(1,)
+        )[0]["same_day_driver_context"]
+        self.assertEqual(candidate["status"], "SAME_DAY_GROWTH_DRIVER_CANDIDATE_ONLY")
+        self.assertEqual(qualified["status"], "SAME_DAY_GROWTH_DRIVER_QUALIFIED")
+        self.assertEqual(qualified["qualified_types"], ["EARNINGS_ACCELERATION", "INDUSTRY_CYCLE"])
+
 
 class MainWaveCompactStateTests(unittest.TestCase):
     def test_preserves_causal_multi_path_evidence_for_historical_snapshots(self):
