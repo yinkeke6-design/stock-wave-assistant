@@ -12,11 +12,11 @@ from mainwave.market_engine import compute_technical_features, load_stock_bars
 from mainwave.retrospective_episodes import detect_price_verified_wave_candidates
 from mainwave.early_repricing import evaluate_early_repricing
 from mainwave.company_growth import evaluate_company_growth
-from mainwave.mainwave_types import classify_mainwave_types
+from mainwave.mainwave_types import classify_mainwave_types, earnings_acceleration_is_current
 from mainwave.stage_machine import advance_base_lifecycle, evaluate_stage, evaluate_dynamic_base_candidates
 
 
-def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: Optional[Dict[str, Any]] = None, fundamental_events: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: Optional[Dict[str, Any]] = None, fundamental_events: Optional[List[Dict[str, Any]]] = None, driver_events: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     continuation = result.get("continuation_path") or {}
     dynamic_base_candidates = evaluate_dynamic_base_candidates(
         technical=technical, fundamental_events=fundamental_events
@@ -31,9 +31,12 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     company_growth = evaluate_company_growth(
         asof_date=asof_date, events=fundamental_events
     )
+    # Company history retains all verified events, but current causal drivers
+    # use a bounded 252-trading-session evidence window supplied by run_scan.
+    causal_events = driver_events if driver_events is not None else fundamental_events
     event_types = {
         str(event.get("event_type") or "")
-        for event in (fundamental_events or []) if isinstance(event, dict)
+        for event in (causal_events or []) if isinstance(event, dict)
         and bool(str(event.get("first_public_date") or "")[:10])
         and str(event.get("first_public_date") or "")[:10] <= asof_date
         and event.get("pit_verified") is True
@@ -63,9 +66,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "orders_or_production_confirmed": bool(event_types & {
             "order_confirmed", "order_activity_increased", "repeat_order", "mass_production_started",
         }),
-        "earnings_acceleration_confirmed": bool(
-            event_types & {"revenue_growth", "profit_growth"}
-        ),
+        "earnings_acceleration_confirmed": earnings_acceleration_is_current(causal_events),
         "asset_contribution_or_synergy_verified": bool(event_types & {
             "asset_contribution_verified", "synergy_realized",
         }),
@@ -433,6 +434,7 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
     if not scan_dates:
         raise RuntimeError("No tradable sessions in requested scan range")
 
+    session_index = {day: index for index, day in enumerate(all_dates)}
     states: List[Dict[str, Any]] = []
     lifecycle_state: Optional[Dict[str, Any]] = None
     for asof in scan_dates:
@@ -478,8 +480,19 @@ def run_scan(code: str, output: Path, start_date: Optional[str] = None,
             if str(event_date)[:10] <= asof
             for event in day_events
         ] if fundamental_events_by_date is not None else None
-        states.append(compact_state(technical, result, lifecycle,
-                                     fundamental_events=asof_events))
+        current_index = session_index[asof]
+        lookback_start = max(0, current_index - 251)
+        driver_events = [
+            event for event in (asof_events or [])
+            if isinstance(event, dict)
+            and str(event.get("first_public_date") or "")[:10] in session_index
+            and lookback_start <= session_index[str(event.get("first_public_date"))[:10]] <= current_index
+        ] if asof_events is not None else None
+        states.append(compact_state(
+            technical, result, lifecycle,
+            fundamental_events=asof_events,
+            driver_events=driver_events,
+        ))
 
     report = {
         "schema_version": "mainwave-daily-rolling-scan-v2",
