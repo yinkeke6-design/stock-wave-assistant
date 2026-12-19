@@ -428,8 +428,11 @@ def evaluate_stage(
         "波动收敛": vol_ratio is not None and vol_ratio < 1.0,
         "假跌破后收复": bool(technical.get("false_breakdown_reclaim")),
     }
+    flexible_evidence_count = sum(
+        1 for value in flexible_structure_evidence.values() if value
+    )
     flexible_base_valid = bool(
-        bars >= 60 and any(flexible_structure_evidence.values())
+        bars >= 60 and flexible_evidence_count >= 2
     )
     long_base_evidence = {
         "status": "AVAILABLE" if qualified_widths or duration_candidates else "NO_QUALIFYING_BASE_EVIDENCE",
@@ -602,6 +605,7 @@ def evaluate_stage(
         "base_valid": base_valid,
         "legacy_long_base_valid": base_valid,
         "flexible_base_valid": flexible_base_valid,
+        "flexible_base_evidence_count": flexible_evidence_count,
         "flexible_base_evidence": flexible_structure_evidence,
         "signals": {
             "vcp_contracting": vcp,
