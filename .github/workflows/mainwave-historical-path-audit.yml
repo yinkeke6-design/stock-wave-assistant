@@ -68,7 +68,7 @@ jobs:
       - name: Test historical episode segmentation
         run: |
           set -euo pipefail
-          python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py scripts/run_mainwave_cross_sectional_pilot.py scripts/mainwave/stock_balanced_audit.py scripts/mainwave/retrospective_episodes.py scripts/mainwave/kline_wave_causal_windows.py
+          python -m py_compile scripts/scan_mainwave_history.py scripts/run_mainwave_path_audit.py scripts/run_mainwave_cross_sectional_pilot.py scripts/mainwave/stock_balanced_audit.py scripts/mainwave/retrospective_episodes.py scripts/mainwave/kline_wave_causal_windows.py scripts/mainwave/early_repricing.py
           PYTHONPATH=scripts python -m unittest scripts.test_scan_mainwave_history scripts.test_mainwave_path_audit scripts.test_pre_acceleration_audit scripts.test_mainwave_cross_sectional_pilot scripts.test_stock_balanced_audit scripts.test_retrospective_episodes scripts.test_early_repricing -v
 
       - name: Run Changdian and recent-IPO rolling path audit
@@ -78,7 +78,7 @@ jobs:
           MAINWAVE_CACHE_DIR: /tmp/mainwave-path-audit-cache
         run: |
           set -euo pipefail
-          python -m py_compile scripts/run_mainwave_path_audit.py scripts/scan_mainwave_history.py scripts/mainwave/retrospective_episodes.py
+          python -m py_compile scripts/run_mainwave_path_audit.py scripts/scan_mainwave_history.py scripts/mainwave/retrospective_episodes.py scripts/mainwave/early_repricing.py
           python scripts/run_mainwave_path_audit.py \
             --output-dir output/mainwave-path-audit \
             --recent-universe 30 \
