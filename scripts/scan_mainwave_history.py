@@ -176,6 +176,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "company_growth_observation": company_growth,
         "mainwave_type_classification": mainwave_type_classification,
         "mainwave_type": mainwave_type_classification.get("mainwave_type"),
+        "mainwave_type_input_status": ("PIT_EVENTS_SUPPLIED" if fundamental_events is not None else "NOT_SUPPLIED"),
         "mainwave_qualified_types": mainwave_type_classification.get("qualified_types", []),
         "mainwave_compound": mainwave_type_classification.get("compound", False),
         "dynamic_base_candidate_paths": dynamic_base_candidates.get("candidate_paths", []),
@@ -379,6 +380,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         ),
         "structural_exit_observation_days": exit_days,
         "mainwave_type_observation_days": type_days,
+        "mainwave_type_input_status": ("PIT_EVENTS_SUPPLIED" if any(row.get("mainwave_type_input_status") == "PIT_EVENTS_SUPPLIED" for row in rows) else "NOT_SUPPLIED"),
         "mainwave_type_first_observed_dates": first_type_dates,
         "compound_mainwave_observation_days": compound_days,
         "mainwave_type_summary_interpretation": (
