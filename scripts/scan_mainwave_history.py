@@ -90,7 +90,7 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
         "technical_stage_evidence_gated": result.get("evidence_gated"),
         "radar_confirmation_gates": result.get("radar_confirmation_gates"),
         "radar_confirmation_valid": result.get("radar_confirmation_valid"),
-        "technical_path_evidence": technical.get("technical_path_evidence"),
+        # Keep the exact VCP range/ATR/realized-volatility diagnostics in each\n        # causal daily snapshot; otherwise the new measurement cannot be audited\n        # against historical triggers or compared across the same as-of dates.\n        "vcp_measurement": technical.get("vcp"),\n        "technical_path_evidence": technical.get("technical_path_evidence"),
         "technical_path_evidence_status": (technical.get("technical_path_evidence") or {}).get("status"),
         "ma_bullish_aligned": technical.get("ma_bullish_aligned"),
         "structural_exit_observation": held_state.get("stage") == "EXIT",
