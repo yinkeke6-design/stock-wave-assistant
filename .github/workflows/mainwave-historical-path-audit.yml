@@ -136,15 +136,15 @@ jobs:
           python -m py_compile scripts/mainwave/export_changdian_ohlcv.py
           python scripts/mainwave/export_changdian_ohlcv.py --output output/mainwave-path-audit/CHANGDIAN-OHLCV.json
           python -m py_compile scripts/mainwave/kline_wave_causal_windows.py
-          python scripts/mainwave/kline_wave_causal_windows.py \\
-            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
-            --output output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json \\
+          python scripts/mainwave/kline_wave_causal_windows.py \
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \
+            --output output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json \
             --ohlcv output/mainwave-path-audit/CHANGDIAN-OHLCV.json
           python -m py_compile scripts/mainwave/batch_wave_catalyst_audit.py
-          python scripts/mainwave/batch_wave_catalyst_audit.py \\
-            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \\
-            --waves output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json \\
-            --output output/mainwave-path-audit/CHANGDIAN-WAVE-CNINFO-HEADLINES.json \\
+          python scripts/mainwave/batch_wave_catalyst_audit.py \
+            --scan output/mainwave-path-audit/sh-600584-rolling-scan.json \
+            --waves output/mainwave-path-audit/CHANGDIAN-KLINE-WAVE-CAUSAL-WINDOWS.json \
+            --output output/mainwave-path-audit/CHANGDIAN-WAVE-CNINFO-HEADLINES.json \
             --max-pages 120 --delay 0.2
 
       - name: Upload causal rolling audit reports
