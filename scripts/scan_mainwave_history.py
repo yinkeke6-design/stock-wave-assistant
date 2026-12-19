@@ -17,7 +17,14 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
     held_state = evaluate_stage(technical=technical, position_held=True)
     lifecycle_status = lifecycle.get("status") if isinstance(lifecycle, dict) else "NOT_ESTABLISHED"
     technical_stage = result.get("stage")
-    if lifecycle_status in ("BREAKOUT_CONFIRMED", "PULLBACK_RETEST", "BREAKOUT_RECLAIMED") and technical_stage is None:
+    if lifecycle_status == "BASE_WATCH" and technical_stage == "TRIGGER":
+        integration_status = "PRE_BREAKOUT_TECHNICAL_TRIGGER"
+        integration_reason = (
+            "The technical classifier entered TRIGGER while the persisted base lifecycle "
+            "remains in BASE_WATCH. This is a pre-breakout observation, not proof of future "
+            "acceleration and not a trade signal; retain the exact as-of date for lead-time tests."
+        )
+    elif lifecycle_status in ("BREAKOUT_CONFIRMED", "PULLBACK_RETEST", "BREAKOUT_RECLAIMED") and technical_stage is None:
         integration_status = "LIFECYCLE_BREAKOUT_TECHNICAL_STAGE_UNQUALIFIED"
         integration_reason = (
             "The persisted base lifecycle has advanced, but the independent six-stage classifier "
