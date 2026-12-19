@@ -127,7 +127,7 @@ def _forward_return(bars: List[Dict[str, Any]], index: int, horizon: int) -> Opt
 def audit_stock(code: str, raw_bars: List[Dict[str, Any]], ipo_date: Optional[str] = None) -> Dict[str, Any]:
     bars = [
         row for row in raw_bars
-        if str(row.get("tradestatus", "1")).strip() == "1"
+        if str(row.get("tradestatus") or "").strip() == "1"
         and (_number(row.get("adj_close")) or 0) > 0
     ]
     bars.sort(key=lambda row: str(row.get("date") or ""))
@@ -401,7 +401,7 @@ def build_same_date_technical_feature_comparison(
                 if code in bars_by_code:
                     continue
                 raw = load_stock_bars(code, baostock_dir=DEFAULT_BAOSTOCK_DIR, cache_dir=DEFAULT_CACHE_DIR)
-                bars = [b for b in raw if str(b.get("tradestatus", "1")).strip() == "1" and (_number(b.get("adj_close")) or 0) > 0]
+                bars = [b for b in raw if str(b.get("tradestatus") or "").strip() == "1" and (_number(b.get("adj_close")) or 0) > 0]
                 bars.sort(key=lambda b: str(b.get("date") or ""))
                 bars_by_code[code] = bars
                 for i, bar in enumerate(bars):
