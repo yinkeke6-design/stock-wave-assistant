@@ -277,10 +277,59 @@ def detect_observation_signal_clusters(
     return result
 
 
+def audit_trigger_forward_paths(
+    rows: List[Dict[str, Any]],
+    trigger_clusters: List[Dict[str, Any]],
+    horizons: tuple = (20, 60, 120),
+) -> List[Dict[str, Any]]:
+    """Ex-post diagnostic of price paths after triggers; never an input to signals."""
+    index_by_date = {str(row.get("date")): i for i, row in enumerate(rows)}
+    audits: List[Dict[str, Any]] = []
+    for cluster in trigger_clusters:
+        trigger_date = str(cluster.get("first_date") or "")
+        if trigger_date not in index_by_date:
+            continue
+        start_index = index_by_date[trigger_date]
+        start_close = rows[start_index].get("close")
+        if not isinstance(start_close, (int, float)) or start_close <= 0:
+            continue
+        item: Dict[str, Any] = {
+            "trigger_date": trigger_date,
+            "trigger_end_date": cluster.get("last_date"),
+            "trigger_sessions": cluster.get("signal_sessions"),
+            "classification": "EX_POST_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_OR_RETURN_TEST",
+            "horizons": {},
+        }
+        for horizon in horizons:
+            window = rows[start_index:start_index + horizon + 1]
+            closes = [row.get("close") for row in window]
+            valid = len(window) == horizon + 1 and all(
+                isinstance(value, (int, float)) and value > 0 for value in closes
+            )
+            if not valid:
+                item["horizons"][str(horizon)] = {"status": "INCOMPLETE_FORWARD_WINDOW"}
+                continue
+            peak_index = max(range(len(closes)), key=lambda i: closes[i])
+            running_peak = closes[0]
+            max_drawdown = 0.0
+            for value in closes:
+                running_peak = max(running_peak, value)
+                max_drawdown = min(max_drawdown, (value / running_peak - 1.0) * 100.0)
+            item["horizons"][str(horizon)] = {
+                "status": "COMPLETE_EX_POST_WINDOW",
+                "peak_close_gain_pct": round((closes[peak_index] / start_close - 1.0) * 100.0, 2),
+                "peak_close_date": window[peak_index].get("date"),
+                "end_close_return_pct": round((closes[-1] / start_close - 1.0) * 100.0, 2),
+                "max_close_drawdown_pct": round(max_drawdown, 2),
+            }
+        audits.append(item)
+    return audits
+
 def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Separate ex-ante observations, lifecycle milestones and hindsight labels."""
     trigger = detect_observation_signal_clusters(rows, "TRIGGER", max_gap_sessions=0)
     watch = detect_observation_signal_clusters(rows, "WATCH", max_gap_sessions=0)
+    trigger_forward_paths = audit_trigger_forward_paths(rows, trigger)
     lifecycle_first_dates: Dict[str, List[str]] = {}
     previous = None
     for row in rows:
@@ -292,6 +341,7 @@ def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
         "technical_trigger_cluster_count": len(trigger),
         "technical_trigger_clusters": trigger,
+        "trigger_forward_path_audit": trigger_forward_paths,
         "watch_cluster_count": len(watch),
         "watch_clusters": watch,
         "lifecycle_milestone_counts": {k: len(v) for k, v in lifecycle_first_dates.items()},
