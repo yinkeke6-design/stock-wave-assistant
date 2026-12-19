@@ -194,8 +194,24 @@ def advance_base_lifecycle(
             and new_start > old_anchor
             and (distinct_lower_base or distinct_higher_base)
         ):
-            prev = {}
-            prev_status = None
+            state = {
+                "status": "BASE_WATCH",
+                "base_start_date": new_start,
+                "base_anchor_date": asof,
+                "base_high": new_high,
+                "base_low": new_low,
+                "base_width_pct": _number(technical.get("base_width_pct")),
+                "sessions_since_anchor": 0,
+                "last_asof_date": asof,
+                "breakout_date": None,
+                "breakout_level": None,
+            }
+            return {
+                "status": "BASE_WATCH", "state": state, "asof_date": asof,
+                "trade_signal": "NONE",
+                "reason": "A later, materially distinct qualified base started a new lifecycle.",
+                "base_anchor_date": asof,
+            }
         else:
             return {
                 "status": prev_status, "state": prev, "asof_date": asof,
