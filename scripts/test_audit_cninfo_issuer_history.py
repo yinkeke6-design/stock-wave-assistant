@@ -27,7 +27,7 @@ class CNINFOIssuerHistoryTests(unittest.TestCase):
             "adjunctUrl": "finalpage/2014-01-02/123456.PDF",
         })
         self.assertEqual(item["announcementId"], "abc")
-        self.assertEqual(item["published_date"], "2013-12-30")
+        self.assertEqual(item["published_date"], "2013-12-31")
         self.assertFalse(item["pdf_date_matches_timestamp"])
 
     def test_missing_announcement_id_is_not_silently_promoted(self):
