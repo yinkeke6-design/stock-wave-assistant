@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from scripts.scan_mainwave_history import compact_state, detect_price_acceleration_episodes
+from scripts.scan_mainwave_history import audit_trigger_forward_paths, compact_state, detect_price_acceleration_episodes, select_driver_events
 
 
 class MainWaveAccelerationEpisodeTests(unittest.TestCase):
@@ -34,6 +34,70 @@ class MainWaveAccelerationEpisodeTests(unittest.TestCase):
         ]
         episodes = detect_price_acceleration_episodes(rows, threshold_pct=30, max_gap_sessions=1)
         self.assertEqual(len(episodes), 2)
+
+
+class TriggerForwardPathAuditTests(unittest.TestCase):
+    def test_reports_ex_post_peak_return_end_return_and_drawdown_without_signal_promotion(self):
+        rows = [
+            {"date": f"2020-01-{day:02d}", "close": close}
+            for day, close in enumerate([10.0, 12.0, 9.0, 13.0, 11.0, 14.0], start=1)
+        ]
+        clusters = [{"first_date": "2020-01-01", "last_date": "2020-01-02", "signal_sessions": 2}]
+        result = audit_trigger_forward_paths(rows, clusters, horizons=(2, 4))
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["classification"], "EX_POST_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_OR_RETURN_TEST")
+        self.assertEqual(result[0]["horizons"]["2"]["peak_close_gain_pct"], 20.0)
+        self.assertEqual(result[0]["horizons"]["2"]["end_close_return_pct"], -10.0)
+        self.assertEqual(result[0]["horizons"]["2"]["max_close_drawdown_pct"], -25.0)
+        self.assertEqual(result[0]["horizons"]["4"]["status"], "COMPLETE_EX_POST_WINDOW")
+
+    def test_marks_short_history_as_incomplete_instead_of_using_partial_future(self):
+        rows = [{"date": "2020-01-01", "close": 10.0}, {"date": "2020-01-02", "close": 11.0}]
+        result = audit_trigger_forward_paths(rows, [{"first_date": "2020-01-01"}], horizons=(2,))
+        self.assertEqual(result[0]["horizons"]["2"]["status"], "INCOMPLETE_FORWARD_WINDOW")
+
+    def test_keeps_technical_trigger_when_no_same_day_growth_driver_is_confirmed(self):
+        rows = [{
+            "date": "2020-01-01", "close": 10.0,
+            "mainwave_type": "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE",
+            "mainwave_qualified_types": [], "mainwave_driver_candidates": [],
+            "path_integration_status": "PRE_BREAKOUT_TECHNICAL_TRIGGER",
+        }, {"date": "2020-01-02", "close": 11.0}]
+        result = audit_trigger_forward_paths(
+            rows, [{"first_date": "2020-01-01", "last_date": "2020-01-01", "signal_sessions": 1}],
+            horizons=(1,),
+        )
+        context = result[0]["same_day_driver_context"]
+        self.assertEqual(context["status"], "UNCONFIRMED_NO_SAME_DAY_GROWTH_DRIVER")
+        self.assertEqual(context["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE")
+        self.assertTrue(context["asof_only"])
+        self.assertFalse(context["future_events_used"])
+        self.assertEqual(result[0]["classification"], "EX_POST_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_OR_RETURN_TEST")
+
+    def test_distinguishes_qualified_driver_from_candidate_only_at_trigger_date(self):
+        rows = [
+            {
+                "date": "2020-02-01", "close": 10.0,
+                "mainwave_type": "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE",
+                "mainwave_qualified_types": [],
+                "mainwave_driver_candidates": [{"type": "TECHNICAL_BREAKTHROUGH"}],
+            },
+            {
+                "date": "2020-02-02", "close": 11.0,
+                "mainwave_type": "COMPOUND_MAIN_WAVE",
+                "mainwave_qualified_types": ["EARNINGS_ACCELERATION", "INDUSTRY_CYCLE"],
+                "mainwave_driver_candidates": [],
+            },
+        ]
+        candidate = audit_trigger_forward_paths(
+            rows, [{"first_date": "2020-02-01"}], horizons=(1,)
+        )[0]["same_day_driver_context"]
+        qualified = audit_trigger_forward_paths(
+            rows, [{"first_date": "2020-02-02"}], horizons=(1,)
+        )[0]["same_day_driver_context"]
+        self.assertEqual(candidate["status"], "SAME_DAY_GROWTH_DRIVER_CANDIDATE_ONLY")
+        self.assertEqual(qualified["status"], "SAME_DAY_GROWTH_DRIVER_QUALIFIED")
+        self.assertEqual(qualified["qualified_types"], ["EARNINGS_ACCELERATION", "INDUSTRY_CYCLE"])
 
 
 class MainWaveCompactStateTests(unittest.TestCase):
@@ -227,6 +291,23 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         )
         self.assertEqual(state["trade_signal"], "NONE")
 
+    def test_stale_growth_milestones_do_not_inflate_live_early_repricing_radar(self):
+        old_event = {
+            "event_id": "old-profit", "event_type": "profit_growth",
+            "first_public_date": "2019-01-01", "_age_sessions": 300,
+            "pit_verified": True, "beneficiary_verified": True,
+            "source_url": "https://example.com/old-profit", "evidence_grade": "A",
+        }
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2020-01-10"}, {},
+                fundamental_events=[old_event], driver_events=[old_event],
+            )
+        self.assertEqual(state["company_growth_historical_trajectory"]["pillar_event_counts"]["financial"], 1)
+        self.assertEqual(state["company_growth_current_observation"]["pillar_event_counts"]["financial"], 0)
+        self.assertEqual(state["early_repricing_observation"]["verified_pit_event_count"], 0)
+        self.assertEqual(state["early_repricing_observation"]["evidence_score"], 0)
+        self.assertEqual(state["dynamic_base_candidates"]["paths"]["FUNDAMENTAL_REVALUATION"]["status"], "NOT_OBSERVED")
     def test_daily_scan_excludes_future_catalysts_from_type_classification(self):
         future_event = {
             "event_id": "future-profit", "event_type": "profit_growth",
@@ -276,6 +357,124 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         self.assertFalse(
             state["mainwave_type_classification"]["qualification_gates"]["TECHNICAL_BREAKTHROUGH"]
         )
+
+
+
+    def test_support_only_acquisition_and_stale_dilution_risk_are_not_growth_evidence(self):
+        events = [
+            {
+                "event_id": "recent-ma-approval", "event_type": "acquisition",
+                "first_public_date": "2017-03-03", "_age_sessions": 15,
+                "pit_verified": True, "beneficiary_verified": True,
+                "source_url": "https://example.com/ma", "evidence_grade": "B",
+            },
+            {
+                "event_id": "old-dilution-risk", "event_type": "dilution_risk",
+                "first_public_date": "2014-06-23", "_age_sessions": 600,
+                "pit_verified": True, "beneficiary_verified": True,
+                "source_url": "https://example.com/risk", "evidence_grade": "B",
+            },
+        ]
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2017-03-24"}, {},
+                fundamental_events=events, driver_events=events,
+            )
+        self.assertEqual(state["company_growth_current_evidence_count"], 0)
+        self.assertEqual(state["mainwave_current_driver_event_count"], 1)
+        self.assertEqual(
+            state["company_growth_current_observation"]["growth_stage"],
+            "INSUFFICIENT_VERIFIED_GROWTH_EVIDENCE",
+        )
+        self.assertEqual(
+            [row["event_id"] for row in state["mainwave_stale_driver_evidence"]],
+            ["old-dilution-risk"],
+        )
+
+
+class DriverEvidenceWindowTests(unittest.TestCase):
+    def test_window_is_inclusive_and_uses_trading_session_indices(self):
+        session_index = {f"2020-01-{i:02d}": i for i in range(1, 32)}
+        # Explicit synthetic trading-session index avoids treating calendar days as sessions.
+        session_index = {f"S{i}": i for i in range(600)}
+        events = [
+            {"event_id": "inside-oldest", "first_public_date": "S49"},
+            {"event_id": "outside", "first_public_date": "S48"},
+            {"event_id": "asof", "first_public_date": "S300"},
+            {"event_id": "future", "first_public_date": "S301"},
+            {"event_id": "not-session", "first_public_date": "2020-01-01"},
+        ]
+        selected = select_driver_events(events, session_index, 300, 252)
+        self.assertEqual(
+            [event["event_id"] for event in selected],
+            ["inside-oldest", "asof"],
+        )
+
+    def test_compares_126_252_and_504_session_windows(self):
+        session_index = {f"S{i}": i for i in range(600)}
+        events = [
+            {"event_id": "e95", "first_public_date": "S95"},
+            {"event_id": "e200", "first_public_date": "S200"},
+            {"event_id": "e250", "first_public_date": "S250"},
+            {"event_id": "e300", "first_public_date": "S300"},
+        ]
+        self.assertEqual(
+            [e["event_id"] for e in select_driver_events(events, session_index, 300, 126)],
+            ["e200", "e250", "e300"],
+        )
+        self.assertEqual(
+            [e["event_id"] for e in select_driver_events(events, session_index, 300, 252)],
+            ["e95", "e200", "e250", "e300"],
+        )
+        self.assertEqual(
+            [e["event_id"] for e in select_driver_events(events, session_index, 300, 504)],
+            ["e95", "e200", "e250", "e300"],
+        )
+
+    def test_selected_driver_events_include_trading_session_age(self):
+        session_index = {f"S{i}": i for i in range(600)}
+        selected = select_driver_events(
+            [{"event_id": "old", "first_public_date": "S100"}],
+            session_index, 300, 252,
+        )
+        self.assertEqual(selected[0]["_age_sessions"], 200)
+        self.assertEqual(selected[0]["event_id"], "old")
+
+    def test_compact_state_does_not_use_stale_orders_and_earnings_as_current_drivers(self):
+        events = [
+            {
+                "event_id": "old-order", "event_type": "order_activity_increased",
+                "first_public_date": "2019-01-01", "pit_verified": True,
+                "beneficiary_verified": True, "source_url": "https://example.com/order",
+                "evidence_grade": "A", "_age_sessions": 300,
+            },
+            {
+                "event_id": "old-profit", "event_type": "profit_growth",
+                "first_public_date": "2019-01-01", "pit_verified": True,
+                "beneficiary_verified": True, "source_url": "https://example.com/profit",
+                "evidence_grade": "A", "_age_sessions": 300,
+            },
+        ]
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2020-01-10", "stock_ret20_pct": 8.0,
+                 "stock_ret60_pct": 12.0, "adj_close": 12.0, "ma20": 11.0},
+                {}, fundamental_events=events, driver_events=events,
+            )
+        self.assertEqual(state["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE")
+        self.assertEqual(state["mainwave_driver_candidates"], [])
+        self.assertEqual(state["mainwave_current_driver_event_count"], 0)
+        self.assertEqual(
+            {row["event_id"] for row in state["mainwave_stale_driver_evidence"]},
+            {"old-order", "old-profit"},
+        )
+
+    def test_rejects_zero_or_negative_lookback(self):
+        with self.assertRaises(ValueError):
+            select_driver_events([], {"S0": 0}, 0, 0)
+
+    def test_preserves_missing_event_registry_as_none(self):
+        self.assertIsNone(select_driver_events(None, {"S0": 0}, 0, 252))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,89 @@
+name: Changdian batch PIT catalyst audit
+
+on:
+  push:
+    branches: [research/changdian-driver-decay-risk-v1]
+    paths:
+      - ".github/workflows/changdian-batch-catalyst-audit.yml"
+      - "scripts/mainwave/batch_wave_catalyst_audit.py"
+      - "scripts/mainwave/kline_wave_causal_windows.py"
+      - "scripts/audit_cninfo_issuer_history.py"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful PIT replay run containing the 252-session daily scan"
+        required: true
+        default: "50484142610"
+      max_pages:
+        description: "Maximum CNINFO pages per merged wave window"
+        required: true
+        default: "120"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: changdian-batch-catalyst-audit
+  cancel-in-progress: false
+
+jobs:
+  catalyst-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download pinned 126/252/504 PIT replay artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: CHANGDIAN-FOUR-TYPE-PIT-REPLAY-MATRIX-${{ inputs.source_run_id || '50484142610' }}
+          run-id: ${{ inputs.source_run_id || '50484142610' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/changdian-replay
+
+      - name: Verify source replay and run offline tests
+        run: |
+          set -euo pipefail
+          test -s /tmp/changdian-replay/CHANGDIAN-FOUR-TYPE-REPLAY-252.json
+          python -m py_compile scripts/audit_cninfo_issuer_history.py scripts/mainwave/kline_wave_causal_windows.py scripts/mainwave/batch_wave_catalyst_audit.py scripts/test_audit_cninfo_issuer_history.py
+          PYTHONPATH=scripts python -m unittest -v scripts.test_audit_cninfo_issuer_history
+
+      - name: Segment retrospective K-line waves (descriptive only)
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          python scripts/mainwave/kline_wave_causal_windows.py \
+            --scan /tmp/changdian-replay/CHANGDIAN-FOUR-TYPE-REPLAY-252.json \
+            --output output/CHANGDIAN-KLINE-WAVE-SEGMENTS.json \
+            --min-advance-pct 40 \
+            --reversal-pct 20
+
+      - name: Batch retrieve CNINFO announcement metadata around every candidate wave
+        env:
+          MAX_PAGES: ${{ inputs.max_pages || '120' }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python scripts/mainwave/batch_wave_catalyst_audit.py \
+            --scan /tmp/changdian-replay/CHANGDIAN-FOUR-TYPE-REPLAY-252.json \
+            --waves output/CHANGDIAN-KLINE-WAVE-SEGMENTS.json \
+            --output output/CHANGDIAN-BATCH-WAVE-CATALYST-METADATA.json \
+            --max-pages "$MAX_PAGES" \
+            --delay 0.25
+
+      - name: Upload batch audit outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHANGDIAN-BATCH-WAVE-CATALYST-AUDIT-${{ github.run_id }}
+          path: |
+            output/CHANGDIAN-KLINE-WAVE-SEGMENTS.json
+            output/CHANGDIAN-BATCH-WAVE-CATALYST-METADATA.json
+          if-no-files-found: warn
+          retention-days: 90
