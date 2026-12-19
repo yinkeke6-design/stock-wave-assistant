@@ -1,0 +1,90 @@
+"""Retrospective price-outcome labels, kept separate from causal model signals.
+
+A candidate is an ex-post swing low followed by a material advance. The future
+window is used ONLY to label the outcome; PIT observations are matched afterwards.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List
+
+
+def detect_price_verified_wave_candidates(
+    rows: List[Dict[str, Any]],
+    min_advance_pct: float = 40.0,
+    forward_sessions: int = 120,
+    pivot_radius: int = 5,
+    merge_gap_sessions: int = 20,
+) -> List[Dict[str, Any]]:
+    """Find local swing lows whose next 120 sessions contain >=40% advance.
+
+    This is a retrospective outcome definition, not an actionable signal or
+    proof of a fundamental cause. Adjacent qualifying pivots are consolidated.
+    """
+    candidates: List[Dict[str, Any]] = []
+    n = len(rows)
+    for i, row in enumerate(rows):
+        price = row.get("close")
+        if not isinstance(price, (int, float)) or price <= 0:
+            continue
+        left = max(0, i - pivot_radius)
+        right = min(n, i + pivot_radius + 1)
+        local = [r.get("close") for r in rows[left:right]
+                 if isinstance(r.get("close"), (int, float)) and r.get("close") > 0]
+        if not local or price > min(local):
+            continue
+        future = [(j, rows[j].get("close"))
+                  for j in range(i + 1, min(n, i + forward_sessions + 1))
+                  if isinstance(rows[j].get("close"), (int, float))
+                  and rows[j].get("close") > 0]
+        if not future:
+            continue
+        peak_idx, peak_price = max(future, key=lambda item: item[1])
+        advance = (peak_price / price - 1.0) * 100.0
+        if advance < min_advance_pct:
+            continue
+        candidates.append({
+            "trough_index": i,
+            "trough_date": row["date"],
+            "trough_close": round(price, 4),
+            "peak_index": peak_idx,
+            "peak_date": rows[peak_idx]["date"],
+            "peak_close": round(peak_price, 4),
+            "advance_pct": round(advance, 2),
+            "forward_sessions_to_peak": peak_idx - i,
+        })
+
+    # Nearby pivots usually describe the same advance. Keep the deepest low
+    # within each cluster; do not count every small dip as a new launch.
+    clusters: List[List[Dict[str, Any]]] = []
+    for item in candidates:
+        if not clusters or item["trough_index"] - clusters[-1][-1]["trough_index"] > merge_gap_sessions:
+            clusters.append([item])
+        else:
+            clusters[-1].append(item)
+    waves = []
+    for number, cluster in enumerate(clusters, 1):
+        anchor = min(cluster, key=lambda item: item["trough_close"])
+        start_idx = anchor["trough_index"]
+        prior_signals = [
+            (j, rows[j]) for j in range(max(0, start_idx - 60), start_idx + 1)
+            if rows[j].get("stage") in ("WATCH", "TRIGGER")
+        ]
+        earliest = prior_signals[0] if prior_signals else None
+        trigger = next(((j, r) for j, r in prior_signals if r.get("stage") == "TRIGGER"), None)
+        waves.append({
+            "episode_id": number,
+            "outcome_label": "RETROSPECTIVE_PRICE_VERIFIED_CANDIDATE",
+            "anchor_date": anchor["trough_date"],
+            "anchor_close": anchor["trough_close"],
+            "peak_date": anchor["peak_date"],
+            "peak_close": anchor["peak_close"],
+            "advance_pct": anchor["advance_pct"],
+            "sessions_to_peak": anchor["forward_sessions_to_peak"],
+            "qualifying_pivots_merged": len(cluster),
+            "earliest_pit_observation_date_within_60_sessions": earliest[1]["date"] if earliest else None,
+            "earliest_pit_observation_stage": earliest[1].get("stage") if earliest else None,
+            "trigger_date_within_60_sessions": trigger[1]["date"] if trigger else None,
+            "lead_sessions_from_earliest_observation_to_anchor": start_idx - earliest[0] if earliest else None,
+            "definition": f"local close trough (±{pivot_radius} sessions) followed by >= {min_advance_pct:.0f}% advance within {forward_sessions} sessions; ex-post label only",
+        })
+    return waves
