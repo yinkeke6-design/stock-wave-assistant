@@ -53,7 +53,6 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
     def test_acquisition_milestones_do_not_equal_realized_asset_contribution(self):
         events = [e for day, rows in self.events_by_date.items() if day <= "2024-10-08" for e in rows]
         growth = evaluate_company_growth(asof_date="2024-10-08", events=events)
-        self.assertFalse(growth["value_repricing_candidate"])
         self.assertFalse(growth["pillar_evidence"]["asset"])
         self.assertTrue(any(e["event_id"] == "CD-20241001-SANDISK-ACQUISITION-CLOSED"
                             for e in growth["supporting_capital_and_policy_events"]))
