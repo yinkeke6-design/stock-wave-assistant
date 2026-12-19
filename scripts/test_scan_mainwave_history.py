@@ -291,6 +291,23 @@ class MainWaveLaunchObservationTests(unittest.TestCase):
         )
         self.assertEqual(state["trade_signal"], "NONE")
 
+    def test_stale_growth_milestones_do_not_inflate_live_early_repricing_radar(self):
+        old_event = {
+            "event_id": "old-profit", "event_type": "profit_growth",
+            "first_public_date": "2019-01-01", "_age_sessions": 300,
+            "pit_verified": True, "beneficiary_verified": True,
+            "source_url": "https://example.com/old-profit", "evidence_grade": "A",
+        }
+        with patch("scripts.scan_mainwave_history.evaluate_stage", return_value={}):
+            state = compact_state(
+                {"asof_date": "2020-01-10"}, {},
+                fundamental_events=[old_event], driver_events=[old_event],
+            )
+        self.assertEqual(state["company_growth_historical_trajectory"]["pillar_event_counts"]["financial"], 1)
+        self.assertEqual(state["company_growth_current_observation"]["pillar_event_counts"]["financial"], 0)
+        self.assertEqual(state["early_repricing_observation"]["verified_pit_event_count"], 0)
+        self.assertEqual(state["early_repricing_observation"]["evidence_score"], 0)
+        self.assertEqual(state["dynamic_base_candidates"]["paths"]["FUNDAMENTAL_REVALUATION"]["status"], "NOT_OBSERVED")
     def test_daily_scan_excludes_future_catalysts_from_type_classification(self):
         future_event = {
             "event_id": "future-profit", "event_type": "profit_growth",
