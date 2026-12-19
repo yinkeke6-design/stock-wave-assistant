@@ -6,7 +6,7 @@ on:
       - research/window-integrity-audit-v2
     paths:
       - "scripts/run_mainwave_pipeline.py"
-      - "scripts/mainwave/market_engine.py"
+      - "scripts/mainwave/market_engine.py"\n      - "scripts/mainwave/technical_paths.py"\n      - "scripts/test_mainwave_technical_paths.py"
       - "scripts/test_mainwave_pipeline.py"
       - "scripts/test_mainwave_cross_sectional_pilot.py"
       - "scripts/mainwave/changdian_policy_event_study.py"
@@ -70,9 +70,9 @@ jobs:
         env:
           PYTHONPATH: scripts
         run: |
-          python -m py_compile scripts/run_mainwave_pipeline.py scripts/mainwave/policy_events.py scripts/mainwave/beneficiary_evidence.py scripts/mainwave/stage_machine.py scripts/mainwave/radar_signal.py scripts/mainwave/pit_financials.py scripts/mainwave/baostock_financial_pit.py scripts/mainwave/changdian_policy_event_study.py
+          python -m py_compile scripts/mainwave/technical_paths.py scripts/run_mainwave_pipeline.py scripts/mainwave/policy_events.py scripts/mainwave/beneficiary_evidence.py scripts/mainwave/stage_machine.py scripts/mainwave/radar_signal.py scripts/mainwave/pit_financials.py scripts/mainwave/baostock_financial_pit.py scripts/mainwave/changdian_policy_event_study.py
           python scripts/test_policy_event_pit_dates.py -v
-          python scripts/test_changdian_policy_event_study.py -v
+          python scripts/test_mainwave_technical_paths.py -v\n          python scripts/test_changdian_policy_event_study.py -v
           python scripts/test_mainwave_beneficiary_evidence.py -v
           python scripts/test_mainwave_radar_gates.py -v
           python scripts/test_mainwave_pit_financial_coverage.py -v
