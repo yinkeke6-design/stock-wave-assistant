@@ -158,6 +158,72 @@ def detect_price_acceleration_episodes(
     return episodes
 
 
+def detect_observation_signal_clusters(
+    rows: List[Dict[str, Any]], stage_name: str, max_gap_sessions: int = 1
+) -> List[Dict[str, Any]]:
+    """Group repeated daily stage labels into one PIT observation cluster.
+
+    A cluster is a single model episode, not a count of successful rallies.
+    Only the named stage on its own as-of date is used; no forward return enters
+    the grouping rule.
+    """
+    hits = [i for i, row in enumerate(rows) if row.get("stage") == stage_name]
+    if not hits:
+        return []
+    groups: List[List[int]] = [[hits[0]]]
+    for idx in hits[1:]:
+        if idx - groups[-1][-1] <= max_gap_sessions + 1:
+            groups[-1].append(idx)
+        else:
+            groups.append([idx])
+    result = []
+    for number, group in enumerate(groups, start=1):
+        first, last = rows[group[0]], rows[group[-1]]
+        result.append({
+            "candidate_id": number,
+            "stage": stage_name,
+            "first_date": first["date"],
+            "last_date": last["date"],
+            "signal_sessions": len(group),
+            "calendar_span_sessions": group[-1] - group[0] + 1,
+            "dates": [rows[i]["date"] for i in group],
+            "classification": "PIT_OBSERVATION_ONLY_NOT_CONFIRMED_MAINWAVE",
+        })
+    return result
+
+
+def summarize_launch_observations(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Separate ex-ante observations, lifecycle milestones and hindsight labels."""
+    trigger = detect_observation_signal_clusters(rows, "TRIGGER", max_gap_sessions=1)
+    watch = detect_observation_signal_clusters(rows, "WATCH", max_gap_sessions=1)
+    lifecycle_first_dates: Dict[str, List[str]] = {}
+    previous = None
+    for row in rows:
+        status = ((row.get("base_lifecycle") or {}).get("status")
+                  or row.get("mainwave_path_status") or "UNKNOWN")
+        if status != previous and status not in ("UNKNOWN", "NOT_ESTABLISHED", "BASE_WATCH"):
+            lifecycle_first_dates.setdefault(status, []).append(row["date"])
+        previous = status
+    return {
+        "technical_trigger_cluster_count": len(trigger),
+        "technical_trigger_clusters": trigger,
+        "watch_cluster_count": len(watch),
+        "watch_clusters": watch,
+        "lifecycle_milestone_counts": {k: len(v) for k, v in lifecycle_first_dates.items()},
+        "lifecycle_milestone_dates": lifecycle_first_dates,
+        "retrospective_acceleration_episode_count": len(detect_price_acceleration_episodes(rows)),
+        "counting_rule": (
+            "TRIGGER/WATCH clusters are grouped only by adjacent as-of trading sessions "
+            "(allowing one intervening non-hit session). Lifecycle milestones are separate "
+            "state transitions. Retrospective acceleration episodes are never counted as "
+            "ex-ante launch signals."
+        ),
+        "confirmed_mainwave_launch_points": None,
+        "confirmed_mainwave_count_status": "NOT_ESTABLISHED_BY_OBSERVATION_CLASSIFIER",
+        "explicit_trade_signals": sum(1 for row in rows if row.get("trade_signal") not in (None, "NONE")),
+    }
+
+
 def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     stage_days = Counter()
     status_days = Counter()
@@ -222,7 +288,7 @@ def summarize_timeline(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "state_episode_count": len(episodes),
         "state_episodes": episodes,
         "state_transitions": transitions,
-        "price_acceleration_candidates_60d_ge_30pct": detect_price_acceleration_episodes(rows),
+        "price_acceleration_candidates_60d_ge_30pct": detect_price_acceleration_episodes(rows),\n        "launch_observation_audit": summarize_launch_observations(rows),
         "explicit_trade_signals": 0,
         "interpretation": (
             "Causal as-of daily classification only. Thresholds are provisional; "
@@ -332,7 +398,7 @@ def main() -> None:
         "continuation_observation_days": summary["continuation_observation_days"],
         "structural_exit_observation_days": summary["structural_exit_observation_days"],
         "state_transitions": len(summary["state_transitions"]),
-        "explicit_trade_signals": summary["explicit_trade_signals"],
+        "explicit_trade_signals": summary["explicit_trade_signals"],\n        "launch_observation_audit": summary["launch_observation_audit"],
     }, ensure_ascii=False))
 
 
