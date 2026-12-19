@@ -1,0 +1,108 @@
+name: Changdian Four-Type Main-Wave PIT Replay
+
+on:
+  push:
+    branches:
+      - research/window-integrity-audit-v2
+    paths:
+      - "scripts/scan_mainwave_history.py"
+      - "scripts/mainwave/company_growth.py"
+      - "scripts/mainwave/mainwave_types.py"
+      - "scripts/test_company_growth.py"
+      - "scripts/test_mainwave_types.py"
+      - "scripts/test_scan_mainwave_history.py"
+      - "scripts/test_changdian_growth_event_registry.py"
+      - "data/research/changdian-pit-growth-events-v1.json"
+      - ".github/workflows/changdian-four-type-mainwave-replay.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: changdian-four-type-pit-replay
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Reuse preserved full BaoStock history
+        uses: actions/download-artifact@v4
+        with:
+          name: baostock-full-dataset
+          run-id: 48123450347
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/baostock-data
+
+      - name: Verify dataset and run focused PIT tests
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          test -s /tmp/baostock-data/daily_all.csv.gz
+          test -s /tmp/baostock-data/adjust_factors_all.csv.gz
+          test -s /tmp/baostock-data/securities.csv
+          gzip -t /tmp/baostock-data/daily_all.csv.gz
+          gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
+          python -m py_compile scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py
+          python -m unittest scripts.test_company_growth scripts.test_mainwave_types scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry -v
+
+      - name: Replay Changdian daily snapshots with PIT event registry
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          MAINWAVE_CACHE_DIR: /tmp/changdian-four-type-cache
+        run: |
+          set -euo pipefail
+          python scripts/scan_mainwave_history.py \
+            --code sh.600584 \
+            --start-date 2013-01-01 \
+            --end-date 2026-12-09 \
+            --fundamental-events-json data/research/changdian-pit-growth-events-v1.json \
+            --output output/CHANGDIAN-FOUR-TYPE-REPLAY.json
+          python - <<'PY'
+          import json
+          p="output/CHANGDIAN-FOUR-TYPE-REPLAY.json"
+          report=json.load(open(p,encoding="utf-8"))
+          rows={x["date"]:x for x in report["daily_states"]}
+          target=rows["2014-04-18"]
+          assert target["company_growth_observation"]["growth_stage"]=="GROWTH_REALIZATION"
+          assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH","EARNINGS_ACCELERATION"}
+          assert target["trade_signal"]=="NONE"
+          summary=report["daily_state_summary"]
+          print(json.dumps({
+            "code":report["code"],
+            "scan_start":report["scan_start"],
+            "scan_end":report["scan_end"],
+            "sessions_scanned":summary["sessions_scanned"],
+            "event_input_status":summary["mainwave_type_input_status"],
+            "driver_candidate_days":summary["mainwave_driver_candidate_days"],
+            "driver_candidate_first_dates":summary["mainwave_driver_candidate_first_dates"],
+            "price_confirmed_type_days":summary["mainwave_type_observation_days"],
+            "price_confirmed_type_first_dates":summary["mainwave_type_first_observed_dates"],
+            "compound_days":summary["compound_mainwave_observation_days"],
+            "trade_signals":summary["explicit_trade_signals"],
+            "2014_04_18_driver_candidates":target["mainwave_driver_candidates"],
+            "2014_04_18_price_confirmed_types":target["mainwave_qualified_types"],
+          },ensure_ascii=False,indent=2))
+          PY
+
+      - name: Upload Changdian four-type replay
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHANGDIAN-FOUR-TYPE-PIT-REPLAY-${{ github.run_id }}
+          path: output/CHANGDIAN-FOUR-TYPE-REPLAY.json
+          if-no-files-found: warn
+          retention-days: 90
