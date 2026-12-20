@@ -157,7 +157,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(result["candidate"])
         self.assertIn("EXTREME_SHORT_TERM_EXTENSION", result["technical_risk_blockers"])
 
-    def test_stale_march_driver_is_blocked_by_august_asof_date(self):
+    def test_august_rollover_is_blocked_while_production_milestone_remains_active(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2015-08-12", technical_stage="WATCH",
             early_repricing_observation={
@@ -166,6 +166,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
                 "verified_pit_event_count": 6,
                 "verified_pit_events": [
                     {"event_type": "earnings_guidance_raised", "first_public_date": "2015-03-26"},
+                    {"event_type": "mass_production_started", "first_public_date": "2015-03-26"},
                     {"event_type": "profit_growth", "first_public_date": "2015-01-26"},
                 ],
             },
@@ -184,6 +185,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             "BEARISH_MA_ALIGNMENT_WITH_STALLED_SHORT_MOMENTUM",
             result["technical_risk_blockers"],
         )
+        self.assertEqual(result["driver_persistent_event_count"], 1)
 
     def test_bearish_deterioration_blocks_after_both_return_windows_turn_negative(self):
         result = evaluate_unified_mainwave_observation(
