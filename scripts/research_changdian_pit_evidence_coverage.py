@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -77,7 +77,7 @@ def audit_registry(registry: dict, start_year: int = 2013, end_year: int = 2026)
     duplicate_ids = sorted(key for key, count in ids.items() if key == "MISSING" or count > 1)
     missing_years = [year for year in range(start_year, end_year + 1) if by_year[year] == 0]
     dates = sorted(event_dates)
-    largest_gap = max(((b - a).days, a.isoformat(), b.isoformat()) for a, b in zip(dates, dates[1:]), default=(0, None, None))
+    largest_gap = max((((b - a).days, a.isoformat(), b.isoformat()) for a, b in zip(dates, dates[1:])), default=(0, None, None))
     return {
         "schema_version": "changdian-pit-evidence-coverage-v1",
         "research_only": True,
