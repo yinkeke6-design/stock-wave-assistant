@@ -26,8 +26,12 @@ TYPE_EVENTS = {
         "industry_share_gain",
     },
     "ASSET_REPRICING": {
-        "acquisition_completed", "asset_injection_completed",
-        "business_transformation_executed", "control_change_completed",
+        # Proposal/signing/approval are expectation-stage repricing catalysts;
+        # completed milestones remain separately required for a qualified type.
+        "acquisition", "acquisition_completed", "asset_injection_proposed",
+        "asset_injection_completed", "business_transformation_proposed",
+        "business_transformation_executed", "control_change_proposed",
+        "control_change_completed", "material_asset_restructuring_proposed",
         "material_asset_restructuring_completed",
     },
 }
@@ -212,6 +216,9 @@ def classify_mainwave_types(
                     "first_public_date": str(event.get("first_public_date"))[:10],
                     "evidence_grade": event.get("evidence_grade"),
                     "source_url": event.get("source_url"),
+                    "commercial_stage": event.get("commercial_stage"),
+                    "transaction_status": event.get("transaction_status"),
+                    "proposal_only": event.get("proposal_only") is True,
                 })
 
     tech = technical_confirmation or {}
@@ -223,6 +230,22 @@ def classify_mainwave_types(
     # market recognition in price action.
     price_confirmed = tech.get("price_trend_confirmed") is True
     earnings_evidence_current = earnings_acceleration_is_current(accepted)
+    # An announced/approved asset transaction can be an expectation-stage
+    # catalyst before contribution is realized. It is never promoted to a
+    # qualified ASSET_REPRICING type until contribution/synergy is verified.
+    asset_expectation_stages = {
+        "acquisition_proposed", "related_party_asset_proposal",
+        "M&A_SIGNED_PENDING_CLOSING", "conditional_regulatory_approval",
+        "equity_issuance_approved", "CONTROL_TRANSFER_COMPLETED",
+        "CONTROL_CHANGE_COMPLETED",
+    }
+    asset_expectation_evidence = any(
+        row.get("event_type") == "acquisition"
+        and (row.get("commercial_stage") in asset_expectation_stages
+             or row.get("transaction_status") in {"PENDING_CLOSING", "CONDITIONAL_APPROVAL", "CLOSED"}
+             or row.get("proposal_only") is True)
+        for row in types["ASSET_REPRICING"]
+    )
     driver_candidates = {
         "TECHNICAL_BREAKTHROUGH": bool(
             types["TECHNICAL_BREAKTHROUGH"]
@@ -241,11 +264,14 @@ def classify_mainwave_types(
         ),
         "ASSET_REPRICING": bool(
             types["ASSET_REPRICING"]
-            and (ops.get("asset_contribution_or_synergy_verified") is True)
+            and (ops.get("asset_contribution_or_synergy_verified") is True
+                 or asset_expectation_evidence)
         ),
     }
     qualified = {
         name: candidate and price_confirmed
+        and (name != "ASSET_REPRICING"
+             or ops.get("asset_contribution_or_synergy_verified") is True)
         for name, candidate in driver_candidates.items()
     }
     active = [name for name, passed in qualified.items() if passed]
@@ -268,6 +294,8 @@ def classify_mainwave_types(
         "type_evidence": types,
         "qualification_gates": qualified,
         "driver_candidate_gates": driver_candidates,
+        "asset_repricing_expectation_evidence": asset_expectation_evidence,
+        "asset_contribution_or_synergy_verified": ops.get("asset_contribution_or_synergy_verified") is True,
         "excluded_events": excluded,
         "stale_driver_evidence": stale_driver_evidence,
         "technical_confirmation": {
