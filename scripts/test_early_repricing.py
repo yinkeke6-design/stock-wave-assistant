@@ -64,6 +64,23 @@ class EarlyRepricingTests(unittest.TestCase):
         self.assertEqual(result["verified_pit_event_count"], 1)
         self.assertEqual(result["counter_evidence_count"], 1)
         self.assertEqual(result["counter_evidence"][0]["event_id"], "risk")
+    def test_acquisition_proposal_is_separate_expectation_evidence_group(self):
+        result = evaluate_early_repricing(
+            asof_date="2015-01-05",
+            technical_path_evidence={"status": "NOT_AVAILABLE"},
+            dynamic_base_candidates={},
+            fundamental_events=[{
+                "event_id": "ma-proposal", "first_public_date": "2015-01-05",
+                "event_type": "acquisition", "commercial_stage": "acquisition_proposed",
+                "proposal_only": True, "source_url": "https://example.com/ma",
+                "evidence_grade": "B", "pit_verified": True, "beneficiary_verified": True,
+            }],
+        )
+        self.assertEqual(result["evidence_score"], 1.0)
+        self.assertEqual(result["evidence"][0]["group"], "资产重估预期")
+        self.assertEqual(result["verified_pit_event_count"], 1)
+        self.assertEqual(result["trade_signal"], "NONE")
+
     def test_missing_technical_data_is_not_negative_evidence(self):
         result = evaluate_early_repricing(
             asof_date="2024-01-10", technical_path_evidence=None,
