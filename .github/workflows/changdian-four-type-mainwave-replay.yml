@@ -18,6 +18,8 @@ on:
       - "scripts/mainwave/unified_mainwave.py"
       - "scripts/test_unified_mainwave.py"
       - "scripts/audit_unified_mainwave_outcomes.py"
+      - "scripts/audit_mainwave_wave_miss_matrix.py"
+      - "scripts/test_audit_mainwave_wave_miss_matrix.py"
       - "scripts/audit_unified_mainwave_execution.py"
       - "scripts/test_market_calendar_t1.py"
       - "scripts/test_strict_t_plus_1_execution.py"
@@ -80,8 +82,8 @@ jobs:
           test -s /tmp/baostock-data/securities.csv
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
-          python -m py_compile scripts/audit_unified_mainwave_execution.py scripts/test_market_calendar_t1.py scripts/test_strict_t_plus_1_execution.py scripts/research_changdian_pit_evidence_coverage.py scripts/research_mainwave_driver_freshness.py scripts/research_mainwave_guard_sensitivity.py scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
-          python -m unittest scripts.test_market_calendar_t1 scripts.test_strict_t_plus_1_execution scripts.test_research_changdian_pit_evidence_coverage scripts.test_research_mainwave_driver_freshness scripts.test_research_mainwave_guard_sensitivity scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
+          python -m py_compile scripts/audit_mainwave_wave_miss_matrix.py scripts/test_audit_mainwave_wave_miss_matrix.py scripts/audit_unified_mainwave_execution.py scripts/test_market_calendar_t1.py scripts/test_strict_t_plus_1_execution.py scripts/research_changdian_pit_evidence_coverage.py scripts/research_mainwave_driver_freshness.py scripts/research_mainwave_guard_sensitivity.py scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
+          python -m unittest scripts.test_audit_mainwave_wave_miss_matrix scripts.test_market_calendar_t1 scripts.test_strict_t_plus_1_execution scripts.test_research_changdian_pit_evidence_coverage scripts.test_research_mainwave_driver_freshness scripts.test_research_mainwave_guard_sensitivity scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
 
       - name: Replay Changdian snapshots across 126/252/504-session evidence windows
         env:
@@ -164,6 +166,23 @@ jobs:
                 "2017_03_24_current_evidence_count":old["company_growth_current_evidence_count"],
                 "2015_03_26_current_growth":realized["company_growth_current_observation"]["growth_stage"],
               },ensure_ascii=False))
+          PY
+
+      - name: Audit historical wave miss matrix and deterministic controls (evaluation only)
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          python scripts/audit_mainwave_wave_miss_matrix.py \
+            --input output/CHANGDIAN-FOUR-TYPE-REPLAY-504.json \
+            --output output/CHANGDIAN-WAVE-MISS-MATRIX-504.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-WAVE-MISS-MATRIX-504.json",encoding="utf-8"))
+          assert p["research_only"] and p["candidate_generation_modified"] is False
+          assert p["retrospective_price_label_count"] == 35
+          assert p["coverage"]["60"]["candidate_anchors"] == 12
+          print(json.dumps({"coverage":p["coverage"],"candidate_day_forward_outcomes":p["candidate_day_forward_outcomes"],"control_sample":p["deterministic_control_sample"]["outcomes"]},ensure_ascii=False))
           PY
 
       - name: Audit forward outcomes for PIT candidate clusters (evaluation only)
