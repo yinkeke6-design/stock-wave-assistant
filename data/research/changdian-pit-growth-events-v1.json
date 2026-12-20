@@ -287,26 +287,6 @@
       "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE"
     }
   ],
-  "2014-06-26": [
-    {
-      "event_id": "CD-20140626-IC-GUIDELINE-POLICY-CONTEXT",
-      "event_type": "policy",
-      "first_public_date": "2014-06-26",
-      "occurred_date": "2014-06-26",
-      "pit_verified": true,
-      "beneficiary_verified": true,
-      "evidence_grade": "B",
-      "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
-      "business_line": "semiconductor_packaging_and_testing",
-      "commercial_stage": "industry_policy_context",
-      "evidence_quote": "国家集成电路产业发展推进纲要正式公布，为集成电路产业提供政策背景。",
-      "limitations": "政策背景不等于长电科技获得订单、补贴或盈利；不能单独作为公司业绩驱动。",
-      "published_date": "2014-06-26",
-      "first_eligible_session": "2014-06-26",
-      "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE",
-      "public_time_local": "2014-06-26 10:16"
-    }
-  ],
   "2014-07-03": [
     {
       "event_id": "CD-20140702-H1-EARNINGS-GUIDANCE",
@@ -391,48 +371,6 @@
       "funded_net_cny": 1186332600,
       "shares_issued": 131436390,
       "issue_price_cny": 9.51
-    }
-  ],
-  "2014-11-17": [
-    {
-      "event_id": "CD-20141115-FC-PROJECT-FUND-REPLACEMENT",
-      "event_type": "financing",
-      "first_public_date": "2014-11-17",
-      "occurred_date": "2014-11-15",
-      "pit_verified": true,
-      "beneficiary_verified": true,
-      "evidence_grade": "B",
-      "source_url": "https://static.cninfo.com.cn/finalpage/2014-11-15/1200393608.PDF",
-      "business_line": "semiconductor_packaging_and_testing",
-      "commercial_stage": "project_funding_replacement",
-      "evidence_quote": "公司以募集资金置换先期投入年产9.5亿块FC封装测试项目的自筹资金约7801.76万元。",
-      "limitations": "证明项目先期投入与资金置换，不证明设备全部到位、试产、达产或客户收入。",
-      "published_date": "2014-11-15",
-      "first_eligible_session": "2014-11-17",
-      "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE",
-      "project": "annual_capacity_950m_flip_chip_packages",
-      "replacement_cny": 78017600
-    }
-  ],
-  "2015-01-05": [
-    {
-      "event_id": "CD-20141231-STATS-CHIPPAC-ACQUISITION-PROPOSAL",
-      "event_type": "acquisition",
-      "first_public_date": "2015-01-05",
-      "occurred_date": "2014-12-31",
-      "pit_verified": true,
-      "beneficiary_verified": true,
-      "evidence_grade": "B",
-      "source_url": "https://static.cninfo.com.cn/finalpage/2014-12-31/1200508798.PDF",
-      "business_line": "semiconductor_packaging_and_testing",
-      "commercial_stage": "acquisition_proposed",
-      "evidence_quote": "公司披露拟以约7.80亿美元要约收购星科金朋全部股份，交易尚需多项审批及条件满足。",
-      "limitations": "交易预案和拟议要约，不等于交割、控制权取得、并表或协同利润。",
-      "published_date": "2014-12-31",
-      "first_eligible_session": "2015-01-05",
-      "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE",
-      "transaction_value_usd": 780000000,
-      "proposal_only": true
     }
   ],
   "2015-01-26": [
@@ -550,29 +488,6 @@
       "published_date": "2015-03-25",
       "first_eligible_session": "2015-03-26",
       "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE"
-    }
-  ],
-  "2015-04-07": [
-    {
-      "event_id": "CD-20150403-Q1-EARNINGS-GUIDANCE",
-      "event_type": "earnings_guidance_raised",
-      "first_public_date": "2015-04-07",
-      "occurred_date": "2015-03-31",
-      "pit_verified": true,
-      "beneficiary_verified": true,
-      "evidence_grade": "B",
-      "source_url": "https://static.cninfo.com.cn/finalpage/2015-04-03/1200783770.PDF",
-      "business_line": "semiconductor_packaging_and_testing",
-      "commercial_stage": "preliminary_earnings_guidance",
-      "evidence_quote": "公司预计2015年一季度归母净利润同比增加3700%—3750%，称客户订单充盈、高端产品继续增长、产能利用率较高。",
-      "limitations": "未经审计预告；上年同期基数仅约136.27万元，不能仅凭同比百分比判断绝对盈利规模。",
-      "published_date": "2015-04-03",
-      "first_eligible_session": "2015-04-07",
-      "availability_rule": "NEXT_TRADING_SESSION_CONSERVATIVE_DATE_ONLY_OR_AFTER_CLOSE",
-      "metric_name": "q1_2015_parent_profit_yoy_guidance_pct",
-      "guidance_low_pct": 3700,
-      "guidance_high_pct": 3750,
-      "preliminary": true
     }
   ],
   "2015-05-22": [
@@ -802,6 +717,97 @@
       "direction": "neutral",
       "metric_name": "2024_revenue_parent_profit_deducted_profit_rmb_100m",
       "metric_value": "359.6_16.1_15.5"
+    }
+  ],
+  "2014-06-27": [
+    {
+      "event_id": "CD-20140626-IC-GUIDELINE-POLICY-CONTEXT",
+      "event_type": "policy",
+      "first_public_date": "2014-06-26",
+      "occurred_date": "2014-06-26",
+      "pit_verified": true,
+      "beneficiary_verified": true,
+      "evidence_grade": "B",
+      "source_url": "https://www.cac.gov.cn/2014-06/26/c_1111325916.htm",
+      "business_line": "semiconductor_packaging_and_testing",
+      "commercial_stage": "industry_policy_context",
+      "evidence_quote": "国家集成电路产业发展推进纲要正式公布，为集成电路产业提供政策背景。",
+      "limitations": "政策背景不等于长电科技获得订单、补贴或盈利；不能单独作为公司业绩驱动。",
+      "published_date": "2014-06-26",
+      "first_eligible_session": "2014-06-27",
+      "availability_rule": "FIRST_TRADABLE_SESSION_ON_OR_AFTER_EFFECTIVE_TRADE_DATE",
+      "public_time_local": "2014-06-26 10:16",
+      "effective_trade_date": "2014-06-27",
+      "effective_date_audit": "Corrected against issuer tradable sessions; unavailable until first resumed trading session."
+    }
+  ],
+  "2015-01-14": [
+    {
+      "event_id": "CD-20141115-FC-PROJECT-FUND-REPLACEMENT",
+      "event_type": "financing",
+      "first_public_date": "2014-11-15",
+      "occurred_date": "2014-11-15",
+      "pit_verified": true,
+      "beneficiary_verified": true,
+      "evidence_grade": "B",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2014-11-15/1200393608.PDF",
+      "business_line": "semiconductor_packaging_and_testing",
+      "commercial_stage": "project_funding_replacement",
+      "evidence_quote": "公司以募集资金置换先期投入年产9.5亿块FC封装测试项目的自筹资金约7801.76万元。",
+      "limitations": "证明项目先期投入与资金置换，不证明设备全部到位、试产、达产或客户收入。",
+      "published_date": "2014-11-15",
+      "first_eligible_session": "2015-01-14",
+      "availability_rule": "FIRST_TRADABLE_SESSION_ON_OR_AFTER_EFFECTIVE_TRADE_DATE",
+      "project": "annual_capacity_950m_flip_chip_packages",
+      "replacement_cny": 78017600,
+      "effective_trade_date": "2015-01-14",
+      "effective_date_audit": "Corrected against issuer tradable sessions; unavailable until first resumed trading session."
+    },
+    {
+      "event_id": "CD-20141231-STATS-CHIPPAC-ACQUISITION-PROPOSAL",
+      "event_type": "acquisition",
+      "first_public_date": "2014-12-31",
+      "occurred_date": "2014-12-31",
+      "pit_verified": true,
+      "beneficiary_verified": true,
+      "evidence_grade": "B",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2014-12-31/1200508798.PDF",
+      "business_line": "semiconductor_packaging_and_testing",
+      "commercial_stage": "acquisition_proposed",
+      "evidence_quote": "公司披露拟以约7.80亿美元要约收购星科金朋全部股份，交易尚需多项审批及条件满足。",
+      "limitations": "交易预案和拟议要约，不等于交割、控制权取得、并表或协同利润。",
+      "published_date": "2014-12-31",
+      "first_eligible_session": "2015-01-14",
+      "availability_rule": "FIRST_TRADABLE_SESSION_ON_OR_AFTER_EFFECTIVE_TRADE_DATE",
+      "transaction_value_usd": 780000000,
+      "proposal_only": true,
+      "effective_trade_date": "2015-01-14",
+      "effective_date_audit": "Corrected against issuer tradable sessions; unavailable until first resumed trading session."
+    }
+  ],
+  "2015-05-21": [
+    {
+      "event_id": "CD-20150403-Q1-EARNINGS-GUIDANCE",
+      "event_type": "earnings_guidance_raised",
+      "first_public_date": "2015-04-03",
+      "occurred_date": "2015-03-31",
+      "pit_verified": true,
+      "beneficiary_verified": true,
+      "evidence_grade": "B",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2015-04-03/1200783770.PDF",
+      "business_line": "semiconductor_packaging_and_testing",
+      "commercial_stage": "preliminary_earnings_guidance",
+      "evidence_quote": "公司预计2015年一季度归母净利润同比增加3700%—3750%，称客户订单充盈、高端产品继续增长、产能利用率较高。",
+      "limitations": "未经审计预告；上年同期基数仅约136.27万元，不能仅凭同比百分比判断绝对盈利规模。",
+      "published_date": "2015-04-03",
+      "first_eligible_session": "2015-05-21",
+      "availability_rule": "FIRST_TRADABLE_SESSION_ON_OR_AFTER_EFFECTIVE_TRADE_DATE",
+      "metric_name": "q1_2015_parent_profit_yoy_guidance_pct",
+      "guidance_low_pct": 3700,
+      "guidance_high_pct": 3750,
+      "preliminary": true,
+      "effective_trade_date": "2015-05-21",
+      "effective_date_audit": "Corrected against issuer tradable sessions; unavailable until first resumed trading session."
     }
   ]
 }
