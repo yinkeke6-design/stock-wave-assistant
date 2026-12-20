@@ -192,7 +192,7 @@ def evaluate_unified_mainwave_observation(
     # the underlying driver-backed breakout observation.
     late_stage_breakout = bool(
         independent_driver_backed_breakout
-        and isinstance(pos250, (int, float)) and pos250 >= 95
+        and isinstance(pos250, (int, float)) and pos250 >= 90
         and (
             (isinstance(ret20, (int, float)) and ret20 >= 15)
             or (isinstance(ret60, (int, float)) and ret60 >= 35)
