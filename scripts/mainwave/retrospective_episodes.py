@@ -157,6 +157,24 @@ def audit_retrospective_candidate_timeline(
                 if first_driver is None:
                     first_driver = row
 
+        # Audit unified launch timing against each ex-post episode using
+        # only PIT observations through the anchor date. This exposes both
+        # missed early launches and late re-acceleration mislabels in batch.
+        launch_observations: List[Dict[str, Any]] = []
+        for row in window:
+            unified = row.get("unified_mainwave_observation") or {}
+            timing = unified.get("launch_timing_classification")
+            if timing in ("EARLY_LAUNCH_CANDIDATE", "LATE_STAGE_REACCELERATION_REVIEW"):
+                launch_observations.append({
+                    "date": row.get("date"),
+                    "timing_classification": timing,
+                    "launch_point_candidate": unified.get("launch_point_candidate"),
+                    "causal_confirmation_status": unified.get("causal_confirmation_status"),
+                    "qualified_mainwave_types": unified.get("qualified_mainwave_types", []),
+                    "driver_candidate_types": unified.get("driver_candidate_types", []),
+                    "risk_review_required": unified.get("risk_review_required"),
+                })
+
         def lead(row: Dict[str, Any] | None) -> int | None:
             if row is None:
                 return None
@@ -179,6 +197,10 @@ def audit_retrospective_candidate_timeline(
             "technical_stage_transitions": stage_changes,
             "lifecycle_status_transitions": lifecycle_changes,
             "verified_driver_observations": driver_observations,
+            "unified_launch_timing_observations": launch_observations,
+            "first_early_launch_candidate_date": next((x["date"] for x in launch_observations if x["timing_classification"] == "EARLY_LAUNCH_CANDIDATE"), None),
+            "first_reacceleration_review_date": next((x["date"] for x in launch_observations if x["timing_classification"] == "LATE_STAGE_REACCELERATION_REVIEW"), None),
+            "launch_timing_audit_scope": "PIT observations only, from lookback start through anchor date inclusive; no post-anchor rows",
             "classification": "EX_POST_CANDIDATE_WITH_PRE_ANCHOR_PIT_TRACE_NOT_A_CONFIRMED_LAUNCH",
         })
     return audits
