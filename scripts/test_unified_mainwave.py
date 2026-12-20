@@ -44,6 +44,27 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(two_dates["launch_point_confirmed"])
         self.assertEqual(two_dates["trade_signal"], "NONE")
 
+    def test_pit_disclosure_and_source_counts_are_exposed_for_audit(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2014-05-28", technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 10.95,
+                "evidence_group_count": 8, "verified_pit_event_count": 11,
+                "verified_pit_disclosure_date_count": 3,
+                "verified_pit_source_count": 3,
+                "counter_evidence_count": 2,
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH"],
+                "qualified_types": [],
+            },
+        )
+        self.assertEqual(result["verified_pit_event_count"], 11)
+        self.assertEqual(result["verified_pit_disclosure_date_count"], 3)
+        self.assertEqual(result["verified_pit_source_count"], 3)
+        self.assertEqual(result["counter_evidence_count"], 2)
+        self.assertTrue(result["risk_review_required"])
+
     def test_strong_repricing_confluence_surfaces_unconfirmed_candidate(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2026-01-12",
