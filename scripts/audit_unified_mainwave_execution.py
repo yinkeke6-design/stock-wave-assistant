@@ -3,12 +3,39 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import gzip
 import json
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from mainwave.market_engine import load_stock_bars, simulate_forward_execution
+from mainwave.data_standard import DEFAULT_BAOSTOCK_DIR
+
+
+def load_market_trading_dates(baostock_dir: Path = DEFAULT_BAOSTOCK_DIR) -> list[str]:
+    \"\"\"Read the full-market date spine; a missing stock row is not the next session.\"\"\"
+    daily_gz = baostock_dir / \"daily_all.csv.gz\"
+    if not daily_gz.exists():
+        raise FileNotFoundError(f\"Missing full-market calendar source: {daily_gz}\")
+    dates: set[str] = set()
+    with gzip.open(daily_gz, \"rt\", encoding=\"utf-8-sig\", newline=\"\") as stream:
+        reader = csv.DictReader(stream)
+        if not reader.fieldnames or \"date\" not in reader.fieldnames:
+            raise ValueError(\"daily_all.csv.gz has no date column; cannot verify T+1 calendar\")
+        for row in reader:
+            day = str(row.get(\"date\") or \"\").strip()[:10]
+            if len(day) == 10:
+                dates.add(day)
+    if not dates:
+        raise ValueError(\"Full-market trading calendar is empty\")
+    return sorted(dates)
+
+
+def next_market_session_date(signal_date: str, calendar_dates: list[str]) -> str | None:
+    signal = str(signal_date)[:10]
+    return next((day for day in calendar_dates if day > signal), None)
 
 
 def candidate_episodes(rows: list[dict[str, Any]], max_gap_sessions: int = 5, max_calendar_gap_days: int = 20) -> list[list[dict[str, Any]]]:
@@ -39,7 +66,7 @@ def candidate_episodes(rows: list[dict[str, Any]], max_gap_sessions: int = 5, ma
     return episodes
 
 
-def audit_report(report: dict[str, Any], code: str, bars: list[dict[str, Any]]) -> dict[str, Any]:
+def audit_report(report: dict[str, Any], code: str, bars: list[dict[str, Any]], calendar_dates: list[str]) -> dict[str, Any]:
     rows = report.get("daily_states") or []
     episodes = candidate_episodes(rows)
     results = []
@@ -47,9 +74,16 @@ def audit_report(report: dict[str, Any], code: str, bars: list[dict[str, Any]]) 
         first = episode[0]
         signal_date = str(first.get("date") or "")[:10]
         obs = first.get("unified_mainwave_observation") or {}
-        execution = simulate_forward_execution(
-            code, signal_date, bars_override=bars, strict_t_plus_1_only=True
-        )
+        expected_t1 = next_market_session_date(signal_date, calendar_dates)
+        first_stock_bar = next((bar for bar in bars if str(bar.get(\"date\") or \"\") > signal_date), None)
+        if expected_t1 is None:
+            execution = {\"status\": \"BLOCKED\", \"reason\": \"NO_NEXT_MARKET_SESSION_IN_CALENDAR\", \"expected_t_plus_1_date\": None}
+        elif first_stock_bar is None or str(first_stock_bar.get(\"date\") or \"\")[:10] != expected_t1:
+            execution = {\"status\": \"BLOCKED\", \"reason\": \"T_PLUS_1_MARKET_CALENDAR_GAP\", \"expected_t_plus_1_date\": expected_t1, \"first_stock_bar_date\": (first_stock_bar or {}).get(\"date\"), \"interpretation\": \"No stock bar exists on the next full-market session; treat as suspension or missing-data ambiguity, never shift entry forward.\"}
+        else:
+            execution = simulate_forward_execution(
+                code, signal_date, bars_override=bars, strict_t_plus_1_only=True
+            )
         results.append({
             "episode_id": f"{code}-{number:03d}",
             "first_candidate_date": signal_date,
@@ -73,7 +107,8 @@ def audit_report(report: dict[str, Any], code: str, bars: list[dict[str, Any]]) 
         "candidate_episode_count": len(results),
         "strict_t1_filled_episode_count": len(filled),
         "strict_t1_blocked_episode_count": len(blocked),
-        "entry_policy": "Only the first trading-session bar after the signal date may be used. Suspended, invalid, or one-word limit-up locked T+1 bars are unfilled; no delayed entry substitution.",
+        "entry_policy": "T+1 is first resolved from the full-market daily date spine. If the stock has no bar on that market session, block as suspension/missing-data ambiguity; otherwise apply the strict T+1 open/limit-lock check. Never shift entry forward.",
+        "calendar_source": "unique dates in full-market daily_all.csv.gz; market-wide date spine, not an exchange-certified official calendar",
         "execution_interpretation": "Daily OHLC heuristic proxy only; not proof of auction fill, intraday tradability, or order-book execution.",
         "episodes": results,
     }
@@ -89,7 +124,8 @@ def main() -> None:
     bars = load_stock_bars(args.code)
     if not bars:
         raise SystemExit(f"No historical bars available for {args.code}")
-    result = audit_report(report, args.code, bars)
+    calendar_dates = load_market_trading_dates()
+    result = audit_report(report, args.code, bars, calendar_dates)
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
