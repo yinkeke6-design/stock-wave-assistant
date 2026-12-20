@@ -141,8 +141,8 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
                 "evidence_score": 10.6, "evidence_group_count": 8,
                 "verified_pit_event_count": 8,
                 "verified_pit_events": [
-                    {"first_public_date": "2015-03-26"},
-                    {"first_public_date": "2015-01-26"},
+                    {"event_type": "earnings_guidance_raised", "first_public_date": "2015-03-26"},
+                    {"event_type": "profit_growth", "first_public_date": "2015-01-26"},
                 ],
             },
             mainwave_type_classification={
@@ -165,8 +165,8 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
                 "evidence_score": 10.2, "evidence_group_count": 7,
                 "verified_pit_event_count": 6,
                 "verified_pit_events": [
-                    {"first_public_date": "2015-03-26"},
-                    {"first_public_date": "2015-01-26"},
+                    {"event_type": "earnings_guidance_raised", "first_public_date": "2015-03-26"},
+                    {"event_type": "profit_growth", "first_public_date": "2015-01-26"},
                 ],
             },
             mainwave_type_classification={
@@ -179,7 +179,35 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             },
         )
         self.assertFalse(result["candidate"])
-        self.assertIn("VERIFIED_DRIVER_EVIDENCE_STALE", result["technical_risk_blockers"])
+        self.assertNotIn("VERIFIED_DRIVER_EVIDENCE_STALE", result["technical_risk_blockers"])
+        self.assertIn(
+            "BEARISH_MA_ALIGNMENT_WITH_STALLED_SHORT_MOMENTUM",
+            result["technical_risk_blockers"],
+        )
+
+    def test_bearish_deterioration_blocks_after_both_return_windows_turn_negative(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2015-08-18", technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 10.2,
+                "evidence_group_count": 7, "verified_pit_event_count": 6,
+                "verified_pit_events": [
+                    {"event_type": "mass_production_started", "first_public_date": "2015-03-26"},
+                    {"event_type": "profit_growth", "first_public_date": "2015-03-26"},
+                ],
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+            },
+            technical_context={
+                "ret20_pct": -9.17, "ret60_pct": -21.34,
+                "ma20": 73.811, "ma60": 80.7814, "pos250_pct": 45.68,
+            },
+        )
+        self.assertFalse(result["candidate"])
+        self.assertIn("BEARISH_TREND_DETERIORATION", result["technical_risk_blockers"])
+        self.assertEqual(result["driver_persistent_event_count"], 1)
 
     def test_2014_early_observation_and_2026_preignition_are_retained(self):
         for asof, events, context in [
