@@ -6,6 +6,7 @@ on:
       - research/window-integrity-audit-v2
       - research/changdian-driver-decay-risk-v1
       - research/changdian-pit-effective-date-v1
+      - research/changdian-recovery-ignition-v1
     paths:
       - "scripts/scan_mainwave_history.py"
       - "scripts/mainwave/company_growth.py"
@@ -101,6 +102,11 @@ jobs:
           for p in sorted(Path("output").glob("CHANGDIAN-FOUR-TYPE-REPLAY-*.json")):
               report=json.load(open(p,encoding="utf-8"))
               rows={x["date"]:x for x in report["daily_states"]}
+              recovery=rows["2014-06-23"]
+              assert recovery["unified_mainwave_observation"]["recovery_ignition_candidate"] is True
+              assert recovery["unified_mainwave_observation"]["launch_point_candidate"] is True
+              assert recovery["unified_mainwave_observation"]["launch_point_confirmed"] is False
+              assert recovery["trade_signal"]=="NONE"
               target=rows["2014-04-18"]
               assert target["company_growth_observation"]["growth_stage"]=="GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK"
               assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH"}
