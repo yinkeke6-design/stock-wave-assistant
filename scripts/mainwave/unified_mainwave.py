@@ -8,6 +8,11 @@ from datetime import date
 
 
 DRIVER_FRESHNESS_MAX_AGE_DAYS = 90
+PERSISTENT_DRIVER_EVENT_TYPES = {
+    "mass_production_started", "product_reliability_qualified",
+    "customer_qualification_passed", "design_win",
+    "asset_contribution_verified", "synergy_realized", "acquisition_completed",
+}
 
 
 def evaluate_unified_mainwave_observation(
@@ -69,7 +74,19 @@ def evaluate_unified_mainwave_observation(
             if age >= 0:
                 event_ages.append(age)
     fresh_event_count = sum(age <= DRIVER_FRESHNESS_MAX_AGE_DAYS for age in event_ages)
-    stale_driver_evidence = bool(events) and bool(event_ages) and fresh_event_count == 0
+    persistent_event_count = sum(
+        1 for event in events
+        if isinstance(event, dict)
+        and event.get("event_type") in PERSISTENT_DRIVER_EVENT_TYPES
+        and str(event.get("first_public_date") or "")[:10] <= str(effective_asof)[:10]
+    )
+    # A verified production/customer/asset milestone is a continuing state,
+    # not a one-day headline. Do not expire it solely because its first public
+    # date is old; require an explicit stop/reversal event in a later registry.
+    stale_driver_evidence = (
+        bool(events) and bool(event_ages)
+        and fresh_event_count == 0 and persistent_event_count == 0
+    )
     if stale_driver_evidence:
         risk_blockers.append("VERIFIED_DRIVER_EVIDENCE_STALE")
 
@@ -86,10 +103,20 @@ def evaluate_unified_mainwave_observation(
     if (
         isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
         and ma20 < ma60
-        and isinstance(ret20, (int, float)) and ret20 <= 5
+        and isinstance(ret20, (int, float)) and ret20 <= 10
         and isinstance(ret60, (int, float)) and ret60 >= 20
     ):
         risk_blockers.append("BEARISH_MA_ALIGNMENT_WITH_STALLED_SHORT_MOMENTUM")
+
+    # Once both short- and medium-term returns turn negative below the
+    # medium-term average, an old catalyst cannot keep a WATCH candidate alive.
+    if (
+        isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
+        and ma20 < ma60
+        and isinstance(ret20, (int, float)) and ret20 < 0
+        and isinstance(ret60, (int, float)) and ret60 < 0
+    ):
+        risk_blockers.append("BEARISH_TREND_DETERIORATION")
 
     strong_confluence = (
         tier == "多类证据共振观察" and score >= 5.5 and group_count >= 5
@@ -149,6 +176,7 @@ def evaluate_unified_mainwave_observation(
         "verified_pit_event_count": verified_event_count,
         "driver_event_age_days": event_ages,
         "driver_fresh_event_count_90d": fresh_event_count,
+        "driver_persistent_event_count": persistent_event_count,
         "driver_evidence_stale": stale_driver_evidence,
         "counter_evidence_count": counter_evidence_count,
         "risk_review_required": counter_evidence_count > 0 or bool(risk_blockers),
@@ -161,8 +189,9 @@ def evaluate_unified_mainwave_observation(
         "trade_signal": "NONE",
         "interpretation": (
             "Unified PIT research observation only. Verified driver evidence "
-            "may be demoted when stale; extreme extension and weak-trend guards "
-            "also block candidates. Missing causal evidence remains unconfirmed. "
+            "may be demoted when stale, while persistent production/customer/"
+            "asset milestones remain active until explicitly reversed; extreme "
+            "extension and bearish-trend guards also block candidates. Missing causal evidence remains unconfirmed. "
             "No forward outcome or retrospective price label is used."
         ),
     }
