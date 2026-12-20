@@ -44,7 +44,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: CHANGDIAN-FOUR-TYPE-PIT-REPLAY-MATRIX-${{ inputs.source_run_id || '50616615166' }}
-          run-id: ${{ inputs.source_run_id || '50484142610' }}
+          run-id: ${{ inputs.source_run_id || '50616615166' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/changdian-replay
 
