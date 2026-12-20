@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from mainwave.mainwave_types import TYPE_EVENTS
+
 
 DRIVER_FRESHNESS_MAX_AGE_DAYS = 90
 PERSISTENT_DRIVER_EVENT_TYPES = {
@@ -80,6 +82,22 @@ def evaluate_unified_mainwave_observation(
             if age >= 0:
                 event_ages.append(age)
     fresh_event_count = sum(age <= DRIVER_FRESHNESS_MAX_AGE_DAYS for age in event_ages)
+    fresh_qualified_event_count = 0
+    if asof is not None:
+        qualified_event_types = set().union(*(
+            TYPE_EVENTS.get(name, set()) for name in qualified_types
+        )) if qualified_types else set()
+        for event in events:
+            if not isinstance(event, dict) or event.get("event_type") not in qualified_event_types:
+                continue
+            try:
+                age = (asof - date.fromisoformat(
+                    str(event.get("first_public_date") or "")[:10]
+                )).days
+            except (TypeError, ValueError):
+                continue
+            if 0 <= age <= DRIVER_FRESHNESS_MAX_AGE_DAYS:
+                fresh_qualified_event_count += 1
     persistent_event_count = sum(
         1 for event in events
         if isinstance(event, dict)
@@ -170,6 +188,7 @@ def evaluate_unified_mainwave_observation(
         # unless fresh PIT evidence refreshes it; old production milestones alone
         # must not keep a recovery candidate alive for years.
         and fresh_event_count > 0
+        and fresh_qualified_event_count > 0
         and isinstance(ret20, (int, float)) and 0 < ret20 <= 15
         and isinstance(ret60, (int, float)) and 0 < ret60 <= 20
         and isinstance(close_vs_ma20, (int, float)) and close_vs_ma20 > 0
@@ -285,6 +304,7 @@ def evaluate_unified_mainwave_observation(
         "verified_pit_event_count": verified_event_count,
         "driver_event_age_days": event_ages,
         "driver_fresh_event_count_90d": fresh_event_count,
+        "driver_fresh_qualified_event_count_90d": fresh_qualified_event_count,
         "driver_persistent_event_count": persistent_event_count,
         "driver_evidence_stale": stale_driver_evidence,
         "counter_evidence_count": counter_evidence_count,
