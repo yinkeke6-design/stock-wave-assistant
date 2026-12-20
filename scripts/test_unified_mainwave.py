@@ -597,6 +597,38 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             self.assertFalse(result["recovery_ignition_candidate"])
             self.assertFalse(result["launch_point_candidate"])
 
+    def test_stale_persistent_milestone_cannot_create_recovery_ignition(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2016-10-20", technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 9.5,
+                "evidence_group_count": 8, "verified_pit_event_count": 5,
+                "verified_pit_events": [
+                    {"event_type": "revenue_growth", "first_public_date": "2015-03-26"},
+                    {"event_type": "profit_growth", "first_public_date": "2015-03-26"},
+                    {"event_type": "mass_production_started", "first_public_date": "2015-03-26"},
+                    {"event_type": "acquisition", "first_public_date": "2015-05-22"},
+                ],
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+            },
+            technical_context={
+                "ret20_pct": 4.86, "ret60_pct": 10.39,
+                "ma20": 74.0, "ma60": 70.0, "pos250_pct": 42.05,
+                "close_vs_prior_60d_high_pct": -5.0,
+                "close_vs_ma20_pct": 1.0, "close_vs_ma60_pct": 2.0,
+                "ma20_vs_prior_ma20_pct": 1.0,
+                "drawdown_from_60d_high_pct": -5.0,
+                "recent_to_prior_volatility_ratio": 0.9,
+            },
+        )
+        self.assertFalse(result["recovery_ignition_candidate"])
+        self.assertFalse(result["launch_point_candidate"])
+        self.assertEqual(result["driver_fresh_event_count_90d"], 0)
+        self.assertEqual(result["trade_signal"], "NONE")
+
     def test_counter_evidence_keeps_recovery_candidate_visible_but_requires_review(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2014-06-23", technical_stage="WATCH",
