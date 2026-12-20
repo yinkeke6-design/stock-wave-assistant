@@ -658,5 +658,79 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(result["launch_point_confirmed"])
         self.assertEqual(result["trade_signal"], "NONE")
 
+
+    def test_2014_may28_partial_driver_reclaim_surfaces_early_transition_candidate(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2014-05-28",
+            technical_stage="WATCH",
+            early_repricing_observation={
+                "asof_date": "2014-05-28",
+                "tier": "多类证据共振观察",
+                "evidence_score": 10.95,
+                "evidence_group_count": 8,
+                "verified_pit_event_count": 8,
+                "verified_pit_events": [
+                    {"event_type": "mass_production_started", "first_public_date": "2014-04-18"},
+                    {"event_type": "product_reliability_qualified", "first_public_date": "2014-04-18"},
+                ],
+                "counter_evidence_count": 2,
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH"],
+                "qualified_types": [],
+            },
+            technical_context={
+                "ret20_pct": 12.31, "ret60_pct": -3.94,
+                "ma20": 27.8251, "ma60": 29.3817, "pos250_pct": 63.64,
+                "close_vs_prior_60d_high_pct": -11.702,
+                "close_vs_ma20_pct": 7.687, "close_vs_ma60_pct": 1.982,
+                "ma20_vs_prior_ma20_pct": -6.519,
+                "drawdown_from_60d_high_pct": -11.702,
+                "recent_to_prior_volatility_ratio": 0.8039,
+            },
+        )
+        self.assertTrue(result["early_transition_candidate"])
+        self.assertTrue(result["launch_point_candidate"])
+        self.assertEqual(result["launch_point_candidate_status"], "PARTIAL_PIT_DRIVER_EARLY_TREND_RECLAIM")
+        self.assertEqual(result["driver_fresh_candidate_event_count_90d"], 2)
+        self.assertEqual(result["driver_fresh_qualified_event_count_90d"], 0)
+        self.assertFalse(result["launch_point_confirmed"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_2014_may13_downtrend_does_not_surface_early_transition_candidate(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2014-05-13",
+            technical_stage="WATCH",
+            early_repricing_observation={
+                "asof_date": "2014-05-13",
+                "tier": "多类证据共振观察",
+                "evidence_score": 10.95,
+                "evidence_group_count": 8,
+                "verified_pit_event_count": 11,
+                "verified_pit_events": [
+                    {"event_type": "mass_production_started", "first_public_date": "2014-04-18"},
+                    {"event_type": "product_reliability_qualified", "first_public_date": "2014-04-18"},
+                ],
+                "counter_evidence_count": 2,
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH"],
+                "qualified_types": [],
+            },
+            technical_context={
+                "ret20_pct": 0.88, "ret60_pct": -5.51,
+                "ma20": 29.3215, "ma60": 30.3757, "pos250_pct": 65.06,
+                "close_vs_prior_60d_high_pct": -19.561,
+                "close_vs_ma20_pct": -0.763, "close_vs_ma60_pct": -4.207,
+                "ma20_vs_prior_ma20_pct": -1.066,
+                "drawdown_from_60d_high_pct": -19.561,
+                "recent_to_prior_volatility_ratio": 0.8487,
+            },
+        )
+        self.assertFalse(result["early_transition_candidate"])
+        self.assertFalse(result["launch_point_candidate"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
+
 if __name__ == "__main__":
     unittest.main()
