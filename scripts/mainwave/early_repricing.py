@@ -99,6 +99,10 @@ def evaluate_early_repricing(*, asof_date: str,
         "量产兑现": ({"mass_production_started", "capacity_ramp", "capacity_utilization_improved"}, 2.5),
         "融资扩产": ({"financing", "capex"}, 0.75),
         "业绩改善": ({"revenue_growth", "profit_growth", "earnings_guidance_raised", "deducted_profit_recovery", "margin_improvement", "operating_cashflow_improved"}, 2.0),
+        # Transaction proposals/signings can move expectations before closing;
+        # this is deliberately a smaller, separate catalyst group, not proof
+        # of asset contribution, consolidation, or realized synergy.
+        "资产重估预期": ({"acquisition", "asset_injection_proposed", "business_transformation_proposed", "control_change_proposed", "material_asset_restructuring_proposed"}, 1.0),
     }
     negative_types = {
         "customer_validation_failed", "order_cancelled", "production_delay",
