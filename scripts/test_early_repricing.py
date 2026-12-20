@@ -81,6 +81,24 @@ class EarlyRepricingTests(unittest.TestCase):
         self.assertEqual(result["verified_pit_event_count"], 1)
         self.assertEqual(result["trade_signal"], "NONE")
 
+    def test_verified_industry_cycle_event_is_separate_evidence_group(self):
+        result = evaluate_early_repricing(
+            asof_date="2024-01-10",
+            technical_path_evidence={"status": "NOT_AVAILABLE"},
+            dynamic_base_candidates={},
+            fundamental_events=[{
+                "event_id": "industry-demand", "first_public_date": "2024-01-09",
+                "event_type": "industry_demand_recovery",
+                "source_url": "https://example.com/industry",
+                "evidence_grade": "B", "pit_verified": True,
+                "beneficiary_verified": True,
+            }],
+        )
+        self.assertEqual(result["evidence_score"], 1.5)
+        self.assertEqual(result["evidence"][0]["group"], "产业景气")
+        self.assertEqual(result["verified_pit_event_count"], 1)
+        self.assertEqual(result["trade_signal"], "NONE")
+
     def test_missing_technical_data_is_not_negative_evidence(self):
         result = evaluate_early_repricing(
             asof_date="2024-01-10", technical_path_evidence=None,
