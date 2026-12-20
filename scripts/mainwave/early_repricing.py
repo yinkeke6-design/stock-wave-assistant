@@ -102,6 +102,7 @@ def evaluate_early_repricing(*, asof_date: str,
         # Transaction proposals/signings can move expectations before closing;
         # this is deliberately a smaller, separate catalyst group, not proof
         # of asset contribution, consolidation, or realized synergy.
+        "产业景气": ({"industry_demand_recovery", "industry_supply_tightening", "industry_price_recovery", "industry_inventory_decline", "industry_share_gain"}, 1.5),
         "资产重估预期": ({"acquisition", "asset_injection_proposed", "business_transformation_proposed", "control_change_proposed", "material_asset_restructuring_proposed"}, 1.0),
     }
     negative_types = {
