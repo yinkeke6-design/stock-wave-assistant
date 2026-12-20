@@ -494,5 +494,105 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(result["launch_point_confirmed"])
         self.assertEqual(result["trade_signal"], "NONE")
 
+
+
+    def test_verified_driver_pullback_recovery_is_an_early_launch_candidate(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2014-06-23",
+            technical_stage="WATCH",
+            early_repricing_observation={
+                "asof_date": "2014-06-23",
+                "tier": "多类证据共振观察",
+                "evidence_score": 12.8,
+                "evidence_group_count": 7,
+                "verified_pit_event_count": 1,
+                "counter_evidence_count": 0,
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH"],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH"],
+            },
+            technical_context={
+                "ret20_pct": 7.67, "ret60_pct": 1.94,
+                "ma20": 30.0, "ma60": 29.0, "pos250_pct": 66.1,
+                "close_vs_prior_60d_high_pct": -8.677,
+                "close_vs_ma20_pct": 2.1, "close_vs_ma60_pct": 4.2,
+                "ma20_vs_prior_ma20_pct": 5.4,
+                "drawdown_from_60d_high_pct": -8.677,
+                "recent_to_prior_volatility_ratio": 0.82,
+            },
+        )
+        self.assertTrue(result["candidate"])
+        self.assertTrue(result["recovery_ignition_candidate"])
+        self.assertTrue(result["launch_point_candidate"])
+        self.assertTrue(result["initial_launch_candidate"])
+        self.assertEqual(
+            result["launch_point_candidate_status"],
+            "DRIVER_BACKED_PULLBACK_RECOVERY_WITH_VERIFIED_CAUSAL_TYPE",
+        )
+        self.assertEqual(
+            result["technical_confirmation_status"],
+            "DRIVER_BACKED_PULLBACK_RECOVERY",
+        )
+        self.assertFalse(result["launch_point_confirmed"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_partial_asset_repricing_cannot_use_verified_recovery_route(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2024-06-03",
+            technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 6.0,
+                "evidence_group_count": 5, "verified_pit_event_count": 1,
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["ASSET_REPRICING"],
+                "qualified_types": [],
+            },
+            technical_context={
+                "ret20_pct": 0.6, "ret60_pct": 7.02,
+                "ma20": 100.0, "ma60": 99.0, "pos250_pct": 40.22,
+                "close_vs_prior_60d_high_pct": -13.642,
+                "close_vs_ma20_pct": 1.0, "close_vs_ma60_pct": 2.0,
+                "ma20_vs_prior_ma20_pct": 1.0,
+                "drawdown_from_60d_high_pct": -13.642,
+                "recent_to_prior_volatility_ratio": 0.9,
+            },
+        )
+        self.assertFalse(result["recovery_ignition_candidate"])
+        self.assertFalse(result["launch_point_candidate"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_recovery_route_rejects_extended_price_and_counter_evidence(self):
+        base = {
+            "ret20_pct": 7.67, "ret60_pct": 1.94,
+            "ma20": 30.0, "ma60": 29.0, "pos250_pct": 66.1,
+            "close_vs_prior_60d_high_pct": -8.677,
+            "close_vs_ma20_pct": 2.1, "close_vs_ma60_pct": 4.2,
+            "ma20_vs_prior_ma20_pct": 5.4,
+            "drawdown_from_60d_high_pct": -8.677,
+            "recent_to_prior_volatility_ratio": 0.82,
+        }
+        for context, counter in [
+            ({**base, "ret20_pct": 18.0}, 0),
+            ({**base, "pos250_pct": 91.0}, 0),
+            (base, 1),
+        ]:
+            result = evaluate_unified_mainwave_observation(
+                asof_date="2014-06-23", technical_stage="WATCH",
+                early_repricing_observation={
+                    "tier": "多类证据共振观察", "evidence_score": 12.8,
+                    "evidence_group_count": 7, "verified_pit_event_count": 1,
+                    "counter_evidence_count": counter,
+                },
+                mainwave_type_classification={
+                    "driver_candidates": ["TECHNICAL_BREAKTHROUGH"],
+                    "qualified_types": ["TECHNICAL_BREAKTHROUGH"],
+                },
+                technical_context=context,
+            )
+            self.assertFalse(result["recovery_ignition_candidate"])
+            self.assertFalse(result["launch_point_candidate"])
+
 if __name__ == "__main__":
     unittest.main()
