@@ -51,6 +51,10 @@ def evaluate_unified_mainwave_observation(
     pos250 = technical_context.get("pos250_pct")
     breakout_60d = technical_context.get("close_vs_prior_60d_high_pct")
     close_vs_ma20 = technical_context.get("close_vs_ma20_pct")
+    close_vs_ma60 = technical_context.get("close_vs_ma60_pct")
+    ma20_slope = technical_context.get("ma20_vs_prior_ma20_pct")
+    drawdown_60d = technical_context.get("drawdown_from_60d_high_pct")
+    volatility_ratio = technical_context.get("recent_to_prior_volatility_ratio")
     risk_blockers = []
 
     # A driver is not a perpetual catalyst. Demote only when verified events
@@ -150,11 +154,36 @@ def evaluate_unified_mainwave_observation(
     strong_confluence = (
         tier == "多类证据共振观察" and score >= 5.5 and group_count >= 5
     )
+    # A pullback-recovery ignition is a separate route from a 60-session
+    # breakout. It requires a currently qualified causal type, strong PIT
+    # repricing confluence, price reclaiming both short/medium averages,
+    # a rising MA20, positive but not extended 20/60-session returns,
+    # a controlled drawdown from the 60-session high, and volatility
+    # compression. It is intentionally unavailable to partial driver labels.
+    recovery_ignition_candidate = bool(
+        technical_stage in ("WATCH", None)
+        and not risk_blockers
+        and strong_confluence
+        and bool(qualified_types)
+        and verified_event_count > 0
+        and counter_evidence_count == 0
+        and isinstance(ret20, (int, float)) and 0 < ret20 <= 15
+        and isinstance(ret60, (int, float)) and 0 < ret60 <= 20
+        and isinstance(close_vs_ma20, (int, float)) and close_vs_ma20 > 0
+        and isinstance(close_vs_ma60, (int, float)) and close_vs_ma60 > 0
+        and isinstance(ma20_slope, (int, float)) and ma20_slope > 0
+        and isinstance(drawdown_60d, (int, float)) and -20 <= drawdown_60d <= -2
+        and isinstance(volatility_ratio, (int, float)) and volatility_ratio <= 1.05
+        and isinstance(pos250, (int, float)) and pos250 <= 85
+        and isinstance(breakout_60d, (int, float)) and breakout_60d <= 0
+    )
+
     driver_backed = bool(qualified_types or driver_candidates)
     driver_type_qualified = bool(qualified_types)
     technical_observation_present = (
         technical_stage in ("WATCH", "TREND", "TRIGGER")
         or independent_driver_backed_breakout
+        or recovery_ignition_candidate
     )
     candidate = bool(
         technical_observation_present
@@ -185,6 +214,7 @@ def evaluate_unified_mainwave_observation(
     launch_point_candidate = bool(
         candidate and (
             technical_stage == "TRIGGER" or independent_driver_backed_breakout
+            or recovery_ignition_candidate
         )
     )
     # Separate an early launch from a later-stage re-acceleration. These
@@ -200,7 +230,9 @@ def evaluate_unified_mainwave_observation(
     )
     initial_launch_candidate = bool(launch_point_candidate and not late_stage_breakout)
     reacceleration_candidate = bool(launch_point_candidate and late_stage_breakout)
-    if launch_point_candidate and independent_driver_backed_breakout and qualified_types:
+    if launch_point_candidate and recovery_ignition_candidate:
+        launch_point_candidate_status = "DRIVER_BACKED_PULLBACK_RECOVERY_WITH_VERIFIED_CAUSAL_TYPE"
+    elif launch_point_candidate and independent_driver_backed_breakout and qualified_types:
         launch_point_candidate_status = "DRIVER_BACKED_60D_BREAKOUT_WITH_VERIFIED_CAUSAL_TYPE"
     elif launch_point_candidate and independent_driver_backed_breakout:
         launch_point_candidate_status = "DRIVER_BACKED_60D_BREAKOUT_WITH_PARTIAL_CAUSAL_EVIDENCE"
@@ -225,7 +257,7 @@ def evaluate_unified_mainwave_observation(
         causal_status = "NO_VERIFIED_CAUSAL_DRIVER"
 
     return {
-        "schema_version": "unified-mainwave-observation-v3",
+        "schema_version": "unified-mainwave-observation-v4",
         "asof_date": effective_asof,
         "status": status,
         "candidate": candidate,
@@ -238,6 +270,7 @@ def evaluate_unified_mainwave_observation(
         "technical_confirmation_status": (
             "TRIGGER_OR_TREND" if technical_stage in ("TRIGGER", "TREND")
             else "WATCH_ONLY" if technical_stage == "WATCH"
+            else "DRIVER_BACKED_PULLBACK_RECOVERY" if recovery_ignition_candidate
             else "DRIVER_BACKED_60D_BREAKOUT" if independent_driver_backed_breakout
             else "NO_TECHNICAL_STAGE"
         ),
@@ -257,8 +290,14 @@ def evaluate_unified_mainwave_observation(
         "technical_context_asof": {
             "ret20_pct": ret20, "ret60_pct": ret60, "ma20": ma20,
             "ma60": ma60, "pos250_pct": pos250,
+            "close_vs_ma20_pct": close_vs_ma20,
+            "close_vs_ma60_pct": close_vs_ma60,
+            "ma20_vs_prior_ma20_pct": ma20_slope,
+            "drawdown_from_60d_high_pct": drawdown_60d,
+            "recent_to_prior_volatility_ratio": volatility_ratio,
         },
         "independent_driver_backed_breakout": independent_driver_backed_breakout,
+        "recovery_ignition_candidate": recovery_ignition_candidate,
         "launch_point_candidate": launch_point_candidate,
         "initial_launch_candidate": initial_launch_candidate,
         "reacceleration_candidate": reacceleration_candidate,
@@ -274,7 +313,7 @@ def evaluate_unified_mainwave_observation(
             "Unified PIT research observation only. Verified driver evidence "
             "may be demoted when stale, while persistent production/customer/"
             "asset milestones remain active until explicitly reversed; extreme "
-            "extension and bearish-trend guards also block candidates. Missing causal evidence remains unconfirmed. "
+            "extension and bearish-trend guards also block candidates. A distinct pullback-recovery route requires a qualified PIT driver, trend reclaim, positive MA20 slope, controlled returns/drawdown and volatility compression. Missing causal evidence remains unconfirmed. "
             "No forward outcome or retrospective price label is used."
         ),
     }
