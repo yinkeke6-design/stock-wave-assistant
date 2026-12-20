@@ -108,7 +108,7 @@ def main() -> None:
     args = parser.parse_args()
     registry = json.loads(Path(args.input).read_text(encoding="utf-8"))
     report = audit_registry(registry)
-    Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"event_count": report["coverage"]["event_count"], "years_without_events": report["coverage"]["years_without_events"], "issue_count": report["data_quality"]["issue_count"]}, ensure_ascii=False))
 
 
