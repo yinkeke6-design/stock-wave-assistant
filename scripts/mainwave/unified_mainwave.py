@@ -268,9 +268,9 @@ def evaluate_unified_mainwave_observation(
         "technical_observation_present": technical_observation_present,
         "technical_confirmation_status": (
             "TRIGGER_OR_TREND" if technical_stage in ("TRIGGER", "TREND")
-            else "WATCH_ONLY" if technical_stage == "WATCH"
             else "DRIVER_BACKED_PULLBACK_RECOVERY" if recovery_ignition_candidate
             else "DRIVER_BACKED_60D_BREAKOUT" if independent_driver_backed_breakout
+            else "WATCH_ONLY" if technical_stage == "WATCH"
             else "NO_TECHNICAL_STAGE"
         ),
         "causal_confirmation_status": causal_status,
