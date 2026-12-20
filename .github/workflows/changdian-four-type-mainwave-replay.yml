@@ -19,6 +19,8 @@ on:
       - "scripts/test_audit_unified_mainwave_outcomes.py"
       - "scripts/research_mainwave_guard_sensitivity.py"
       - "scripts/test_research_mainwave_guard_sensitivity.py"
+      - "scripts/research_changdian_pit_evidence_coverage.py"
+      - "scripts/test_research_changdian_pit_evidence_coverage.py"
       - "scripts/research_mainwave_driver_freshness.py"
       - "scripts/test_research_mainwave_driver_freshness.py"
       - "scripts/test_retrospective_candidate_timeline.py"
@@ -72,8 +74,8 @@ jobs:
           test -s /tmp/baostock-data/securities.csv
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
-          python -m py_compile scripts/research_mainwave_driver_freshness.py scripts/research_mainwave_guard_sensitivity.py scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
-          python -m unittest scripts.test_research_mainwave_driver_freshness scripts.test_research_mainwave_guard_sensitivity scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
+          python -m py_compile scripts/research_changdian_pit_evidence_coverage.py scripts/research_mainwave_driver_freshness.py scripts/research_mainwave_guard_sensitivity.py scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
+          python -m unittest scripts.test_research_changdian_pit_evidence_coverage scripts.test_research_mainwave_driver_freshness scripts.test_research_mainwave_guard_sensitivity scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
 
       - name: Replay Changdian snapshots across 126/252/504-session evidence windows
         env:
@@ -171,6 +173,23 @@ jobs:
           assert p["event_age_limits_days"] == [60,90,120,150,180,270]
           assert len(p["windows"]) == 3
           print(json.dumps({"age_limits":p["event_age_limits_days"],"windows":[x["driver_lookback_sessions"] for x in p["windows"]]},ensure_ascii=False))
+          PY
+
+      - name: Audit Changdian PIT evidence coverage (research only)
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          python scripts/research_changdian_pit_evidence_coverage.py \
+            --input data/research/changdian-pit-growth-events-v1.json \
+            --output output/CHANGDIAN-PIT-EVIDENCE-COVERAGE.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-PIT-EVIDENCE-COVERAGE.json",encoding="utf-8"))
+          assert p["research_only"] is True
+          assert p["candidate_generation_modified"] is False
+          assert p["trade_signal"] == "NONE"
+          print(json.dumps(p["coverage"],ensure_ascii=False))
           PY
 
       - name: Upload Changdian multi-window replays
