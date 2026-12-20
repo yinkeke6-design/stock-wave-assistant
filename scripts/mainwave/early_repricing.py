@@ -158,6 +158,10 @@ def evaluate_early_repricing(*, asof_date: str,
         "evidence_group_count": len(independent_groups),
         "evidence": evidence,
         "verified_pit_event_count": len(verified_events),
+        # Several metrics copied from one filing are not independent temporal
+        # confirmation. Count distinct public disclosure dates separately.
+        "verified_pit_disclosure_date_count": len({x["first_public_date"] for x in verified_events}),
+        "verified_pit_source_count": len({x["source_url"] for x in verified_events}),
         "verified_pit_events": verified_events,
         "counter_evidence": counter_evidence,
         "counter_evidence_count": len(counter_evidence),
