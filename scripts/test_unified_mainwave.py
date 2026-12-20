@@ -29,6 +29,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             early_repricing_observation={
                 "tier": "增强观察", "evidence_score": 3.5,
                 "evidence_group_count": 3, "verified_pit_event_count": 1,
+                "verified_pit_events": [{"event_type": "mass_production_started", "first_public_date": "2014-06-16"}],
             },
             mainwave_type_classification={
                 "driver_candidates": ["ASSET_REPRICING"],
@@ -329,6 +330,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             early_repricing_observation={
                 "tier": "多类证据共振观察", "evidence_score": 5.6,
                 "evidence_group_count": 5, "verified_pit_event_count": 1,
+                "verified_pit_events": [{"event_type": "mass_production_started", "first_public_date": "2014-06-16"}],
                 "verified_pit_events": [{"first_public_date": "2020-01-02"}],
             },
             mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
@@ -506,6 +508,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
                 "evidence_score": 12.8,
                 "evidence_group_count": 7,
                 "verified_pit_event_count": 1,
+                "verified_pit_events": [{"event_type": "mass_production_started", "first_public_date": "2014-06-16"}],
                 "counter_evidence_count": 0,
             },
             mainwave_type_classification={
@@ -544,6 +547,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             early_repricing_observation={
                 "tier": "多类证据共振观察", "evidence_score": 6.0,
                 "evidence_group_count": 5, "verified_pit_event_count": 1,
+                "verified_pit_events": [{"event_type": "mass_production_started", "first_public_date": "2014-06-16"}],
             },
             mainwave_type_classification={
                 "driver_candidates": ["ASSET_REPRICING"],
@@ -582,6 +586,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
                 early_repricing_observation={
                     "tier": "多类证据共振观察", "evidence_score": 12.8,
                     "evidence_group_count": 7, "verified_pit_event_count": 1,
+                "verified_pit_events": [{"event_type": "mass_production_started", "first_public_date": "2014-06-16"}],
                 },
                 mainwave_type_classification={
                     "driver_candidates": ["TECHNICAL_BREAKTHROUGH"],
@@ -598,6 +603,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             early_repricing_observation={
                 "tier": "多类证据共振观察", "evidence_score": 13.25,
                 "evidence_group_count": 10, "verified_pit_event_count": 9,
+                "verified_pit_events": [{"event_type": "order_activity_increased", "first_public_date": "2014-06-16"}],
                 "counter_evidence_count": 3,
             },
             mainwave_type_classification={
