@@ -734,5 +734,48 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertEqual(result["trade_signal"], "NONE")
 
 
+    def test_long_lifecycle_milestone_uses_event_specific_session_freshness(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2017-03-10", technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 6.5,
+                "evidence_group_count": 5, "verified_pit_event_count": 1,
+                "verified_pit_events": [{
+                    "event_type": "mass_production_started",
+                    "first_public_date": "2016-09-01",
+                    "age_sessions": 150,
+                }],
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH"],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH"],
+            },
+        )
+        self.assertEqual(result["driver_fresh_event_count_type_aware"], 1)
+        self.assertEqual(result["driver_fresh_qualified_event_count_type_aware"], 1)
+        self.assertFalse(result["driver_evidence_stale"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_expired_one_off_event_is_not_refreshed_by_session_metadata(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2017-03-10", technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 6.5,
+                "evidence_group_count": 5, "verified_pit_event_count": 1,
+                "verified_pit_events": [{
+                    "event_type": "acquisition",
+                    "first_public_date": "2016-01-01",
+                    "age_sessions": 300,
+                }],
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["ASSET_REPRICING"],
+                "qualified_types": [],
+            },
+        )
+        self.assertEqual(result["driver_fresh_event_count_type_aware"], 0)
+        self.assertTrue(result["driver_evidence_stale"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
 if __name__ == "__main__":
     unittest.main()
