@@ -187,6 +187,19 @@ def evaluate_unified_mainwave_observation(
             technical_stage == "TRIGGER" or independent_driver_backed_breakout
         )
     )
+    # Separate an early launch from a later-stage re-acceleration. These
+    # labels use only as-of-session returns and position; they do not erase
+    # the underlying driver-backed breakout observation.
+    late_stage_breakout = bool(
+        independent_driver_backed_breakout
+        and isinstance(pos250, (int, float)) and pos250 >= 95
+        and (
+            (isinstance(ret20, (int, float)) and ret20 >= 15)
+            or (isinstance(ret60, (int, float)) and ret60 >= 35)
+        )
+    )
+    initial_launch_candidate = bool(launch_point_candidate and not late_stage_breakout)
+    reacceleration_candidate = bool(launch_point_candidate and late_stage_breakout)
     if launch_point_candidate and independent_driver_backed_breakout and qualified_types:
         launch_point_candidate_status = "DRIVER_BACKED_60D_BREAKOUT_WITH_VERIFIED_CAUSAL_TYPE"
     elif launch_point_candidate and independent_driver_backed_breakout:
@@ -247,6 +260,13 @@ def evaluate_unified_mainwave_observation(
         },
         "independent_driver_backed_breakout": independent_driver_backed_breakout,
         "launch_point_candidate": launch_point_candidate,
+        "initial_launch_candidate": initial_launch_candidate,
+        "reacceleration_candidate": reacceleration_candidate,
+        "launch_timing_classification": (
+            "LATE_STAGE_REACCELERATION_REVIEW" if reacceleration_candidate
+            else "EARLY_LAUNCH_CANDIDATE" if initial_launch_candidate
+            else "NOT_A_LAUNCH_TRIGGER"
+        ),
         "launch_point_candidate_status": launch_point_candidate_status,
         "launch_point_confirmed": False,
         "trade_signal": "NONE",

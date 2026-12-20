@@ -413,5 +413,55 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(result["independent_driver_backed_breakout"])
         self.assertFalse(result["launch_point_candidate"])
 
+    def test_2014_january_trigger_is_classified_as_early_launch_candidate(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2014-01-07",
+            technical_stage="TRIGGER",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 6.2,
+                "evidence_group_count": 7, "verified_pit_event_count": 3,
+            },
+            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+            technical_context={
+                "ret20_pct": 3.04, "ret60_pct": 6.1,
+                "ma20": 23.354, "ma60": 22.4827, "pos250_pct": 88.82,
+            },
+        )
+        self.assertTrue(result["launch_point_candidate"])
+        self.assertTrue(result["initial_launch_candidate"])
+        self.assertFalse(result["reacceleration_candidate"])
+        self.assertEqual(result["launch_timing_classification"], "EARLY_LAUNCH_CANDIDATE")
+
+    def test_2015_january_driver_breakout_is_separated_as_late_reacceleration(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2015-01-15",
+            technical_stage=None,
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 11.85,
+                "evidence_group_count": 7, "verified_pit_event_count": 17,
+            },
+            mainwave_type_classification={
+                "driver_candidates": [
+                    "TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION", "ASSET_REPRICING",
+                ],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+            },
+            technical_context={
+                "ret20_pct": 9.46, "ret60_pct": 40.84,
+                "ma20": 41.0989, "ma60": 39.4585, "pos250_pct": 100.0,
+                "close_vs_prior_60d_high_pct": 5.744,
+                "close_vs_ma20_pct": 14.942,
+            },
+        )
+        self.assertTrue(result["launch_point_candidate"])
+        self.assertFalse(result["initial_launch_candidate"])
+        self.assertTrue(result["reacceleration_candidate"])
+        self.assertEqual(
+            result["launch_timing_classification"],
+            "LATE_STAGE_REACCELERATION_REVIEW",
+        )
+        self.assertFalse(result["launch_point_confirmed"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
 if __name__ == "__main__":
     unittest.main()
