@@ -19,8 +19,8 @@ class StrictTPlusOneExecutionTests(unittest.TestCase):
         ]
 
     def test_strict_mode_blocks_suspended_t_plus_one_instead_of_delaying(self):
-        t1 = {"date": "2024-01-03", "open": 0, "high": 0, "low": 0, "close": 0,
-              "adj_open": 0, "adj_high": 0, "adj_low": 0, "adj_close": 0,
+        t1 = {"date": "2024-01-03", "open": 10, "high": 10, "low": 10, "close": 10,
+              "adj_open": 10, "adj_high": 10, "adj_low": 10, "adj_close": 10,
               "tradestatus": "0", "pctChg": 0, "isST": "0", "backAdjustFactor": 1}
         result = simulate_forward_execution("sh.600584", "2024-01-02", bars_override=self._bars(t1))
         self.assertEqual(result["status"], "BLOCKED")
