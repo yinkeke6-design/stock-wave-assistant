@@ -463,5 +463,36 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(result["launch_point_confirmed"])
         self.assertEqual(result["trade_signal"], "NONE")
 
+    def test_2015_january_16_remains_late_stage_after_position_percentile_dips(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2015-01-16",
+            technical_stage=None,
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 11.85,
+                "evidence_group_count": 7, "verified_pit_event_count": 17,
+            },
+            mainwave_type_classification={
+                "driver_candidates": [
+                    "TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION", "ASSET_REPRICING",
+                ],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+            },
+            technical_context={
+                "ret20_pct": 11.1, "ret60_pct": 41.77,
+                "ma20": 41.3446, "ma60": 39.7001, "pos250_pct": 92.54,
+                "close_vs_prior_60d_high_pct": 4.2,
+                "close_vs_ma20_pct": 12.0,
+            },
+        )
+        self.assertTrue(result["launch_point_candidate"])
+        self.assertFalse(result["initial_launch_candidate"])
+        self.assertTrue(result["reacceleration_candidate"])
+        self.assertEqual(
+            result["launch_timing_classification"],
+            "LATE_STAGE_REACCELERATION_REVIEW",
+        )
+        self.assertFalse(result["launch_point_confirmed"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
 if __name__ == "__main__":
     unittest.main()
