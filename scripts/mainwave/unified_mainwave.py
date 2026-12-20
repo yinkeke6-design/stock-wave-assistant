@@ -91,19 +91,24 @@ def evaluate_unified_mainwave_observation(
     )) if qualified_types else set()
 
     def event_is_fresh(event: dict, age_days: int) -> bool:
-        # Ignition catalysts must satisfy BOTH gates: the documented 90-calendar-
-        # day freshness window and the event-type lifecycle/session limit. The
-        # latter alone can otherwise let a 252/504-session-old milestone refresh
-        # a current launch (observed in the 2016 and 2017 false-positive clusters).
-        if not 0 <= age_days <= DRIVER_FRESHNESS_MAX_AGE_DAYS:
-            return False
         event_type = str(event.get("event_type") or "")
         max_age_sessions = MAX_ACTIVE_AGE_SESSIONS.get(event_type)
         age_sessions = event.get("age_sessions")
+        # Persistent operating milestones (e.g. qualified mass production) remain
+        # active on their explicit lifecycle/session horizon; applying a blanket
+        # 90-calendar-day expiry would incorrectly erase still-current execution.
+        # Without session metadata, fall back conservatively to the calendar gate.
+        if event_type in PERSISTENT_DRIVER_EVENT_TYPES:
+            if isinstance(max_age_sessions, int) and isinstance(age_sessions, int):
+                return 0 <= age_sessions <= max_age_sessions
+            return 0 <= age_days <= DRIVER_FRESHNESS_MAX_AGE_DAYS
+        # One-off catalysts must satisfy BOTH the 90-calendar-day gate and their
+        # event-specific session limit, so long session horizons cannot refresh
+        # stale acquisitions, financings, or policy announcements.
+        if not 0 <= age_days <= DRIVER_FRESHNESS_MAX_AGE_DAYS:
+            return False
         if isinstance(max_age_sessions, int) and isinstance(age_sessions, int):
             return 0 <= age_sessions <= max_age_sessions
-        # Direct API/unit callers without session metadata use the same 90-day
-        # calendar gate above; unknown event types are not allowed to bypass it.
         return True
 
     fresh_events = [
