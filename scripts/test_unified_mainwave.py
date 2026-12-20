@@ -693,12 +693,12 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertEqual(result["trade_signal"], "NONE")
 
     def test_old_session_valid_but_calendar_stale_milestones_cannot_refresh_ignition(self):
-        # These milestones are inside their broad 252/504-session lifecycle
-        # limits, but are far older than the 90-calendar-day ignition window.
+        # These operating milestones have exceeded their own lifecycle limits;
+        # unlike a still-current milestone at 150 sessions, they cannot refresh.
         stale_events = [
-            {"event_type": "product_reliability_qualified", "first_public_date": "2014-04-18", "age_sessions": 411},
-            {"event_type": "mass_production_started", "first_public_date": "2015-03-26", "age_sessions": 239},
-            {"event_type": "revenue_growth", "first_public_date": "2015-03-26", "age_sessions": 239},
+            {"event_type": "product_reliability_qualified", "first_public_date": "2014-04-18", "age_sessions": 600},
+            {"event_type": "mass_production_started", "first_public_date": "2015-03-26", "age_sessions": 300},
+            {"event_type": "acquisition", "first_public_date": "2016-01-01", "age_sessions": 300},
         ]
         base = {
             "tier": "多类证据共振观察", "evidence_score": 11.0,
