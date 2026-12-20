@@ -25,6 +25,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             "close_vs_ma20_pct": 2.0, "close_vs_ma60_pct": 1.0,
             "drawdown_from_60d_high_pct": -8.0,
             "recent_to_prior_volatility_ratio": 0.8, "pos250_pct": 70.0,
+            "close_vs_prior_60d_high_pct": -1.0,
         }
         one_date = evaluate_unified_mainwave_observation(
             asof_date="2014-05-28", technical_stage="WATCH",
@@ -711,6 +712,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
                 "evidence_score": 10.95,
                 "evidence_group_count": 8,
                 "verified_pit_event_count": 8,
+                "verified_pit_disclosure_date_count": 2,
                 "verified_pit_events": [
                     {"event_type": "mass_production_started", "first_public_date": "2014-04-18"},
                     {"event_type": "product_reliability_qualified", "first_public_date": "2014-04-18"},
