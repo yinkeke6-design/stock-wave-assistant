@@ -187,6 +187,33 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         )
         self.assertEqual(result["driver_persistent_event_count"], 1)
 
+    def test_august_2015_weak_rebound_does_not_reactivate_old_driver(self):
+        for asof, ret20, ret60, ma20, ma60 in [
+            ("2015-08-13", 7.56, 17.76, 74.225, 81.0747),
+            ("2015-08-14", -1.38, 5.37, 74.1725, 81.1384),
+        ]:
+            result = evaluate_unified_mainwave_observation(
+                asof_date=asof, technical_stage="WATCH",
+                early_repricing_observation={
+                    "tier": "多类证据共振观察", "evidence_score": 10.2,
+                    "evidence_group_count": 7, "verified_pit_event_count": 6,
+                    "verified_pit_events": [
+                        {"event_type": "mass_production_started", "first_public_date": "2015-03-26"},
+                    ],
+                },
+                mainwave_type_classification={
+                    "driver_candidates": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+                    "qualified_types": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+                },
+                technical_context={
+                    "ret20_pct": ret20, "ret60_pct": ret60,
+                    "ma20": ma20, "ma60": ma60, "pos250_pct": 54.0,
+                },
+            )
+            self.assertFalse(result["candidate"], asof)
+            self.assertIn("WEAK_REBOUND_BELOW_MEDIUM_TERM_TREND",
+                          result["technical_risk_blockers"], asof)
+
     def test_bearish_deterioration_blocks_after_both_return_windows_turn_negative(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2015-08-18", technical_stage="WATCH",
