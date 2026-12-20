@@ -36,6 +36,21 @@ class DriverFreshnessAuditTests(unittest.TestCase):
         self.assertFalse(result["stale_only"])
         self.assertEqual(result["fresh_count"], 0)
 
+
+    def test_one_fresh_event_keeps_candidate_despite_other_old_events(self):
+        row = {
+            "date": "2020-06-01",
+            "early_repricing_observation": {
+                "verified_pit_events": [
+                    {"event_id": "old", "first_public_date": "2020-01-01"},
+                    {"event_id": "fresh", "first_public_date": "2020-05-15"},
+                ]
+            },
+        }
+        result = freshness_for_row(row, 60)
+        self.assertFalse(result["stale_only"])
+        self.assertEqual(result["fresh_count"], 1)
+
     def test_stale_only_candidate_demoted_but_no_event_candidate_retained(self):
         rows = [
             {"date": "d1", "close": 10,
