@@ -16,7 +16,14 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
         cls.events_by_date = json.loads(REGISTRY.read_text(encoding="utf-8"))
 
     def test_registry_has_only_pit_verified_provenance_bearing_events(self):
-        self.assertEqual(set(self.events_by_date), {"2013-10-31", "2014-04-18", "2014-04-28"})
+        self.assertTrue({
+            "2013-10-31", "2014-04-18", "2014-04-28", "2014-06-16",
+            "2014-06-23", "2014-06-25", "2014-06-26", "2014-07-03", "2014-07-09",
+            "2014-08-27", "2014-10-08", "2014-11-17", "2015-01-05",
+            "2015-01-26", "2015-03-26", "2015-04-07", "2015-05-22",
+            "2017-03-03", "2017-04-21", "2019-02-01", "2020-02-03",
+            "2024-03-06", "2024-10-08", "2025-04-10",
+        }.issubset(set(self.events_by_date)))
         seen = set()
         for day, events in self.events_by_date.items():
             for event in events:
@@ -31,6 +38,33 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
                 self.assertNotIn(event["event_id"], seen)
                 seen.add(event["event_id"])
 
+    def test_later_stage_events_use_next_available_session_and_keep_counterevidence(self):
+        before = [e for day, rows in self.events_by_date.items() if day <= "2017-04-20" for e in rows]
+        after = [e for day, rows in self.events_by_date.items() if day <= "2017-04-21" for e in rows]
+        before_ids = {e["event_id"] for e in before}
+        after_ids = {e["event_id"] for e in after}
+        self.assertNotIn("CD-20170420-EARNOUT-BELOW-ANNUAL-FORECAST", before_ids)
+        self.assertIn("CD-20170420-EARNOUT-BELOW-ANNUAL-FORECAST", after_ids)
+        growth = evaluate_company_growth(asof_date="2017-04-21", events=after)
+        risk_ids = {e["event_id"] for e in growth["risk_events"]}
+        self.assertIn("CD-20170420-EARNOUT-BELOW-ANNUAL-FORECAST", risk_ids)
+        self.assertIn("CD-20170420-CUSTOMER-ORDER-LOSS", risk_ids)
+
+    def test_acquisition_milestones_do_not_equal_realized_asset_contribution(self):
+        events = [e for day, rows in self.events_by_date.items() if day <= "2024-10-08" for e in rows]
+        growth = evaluate_company_growth(asof_date="2024-10-08", events=events)
+        self.assertFalse(growth["pillar_evidence"]["asset"])
+        self.assertTrue(any(e["event_id"] == "CD-20241001-SANDISK-ACQUISITION-CLOSED"
+                            for e in growth["supporting_capital_and_policy_events"]))
+
+    def test_preliminary_2025_results_are_not_promoted_to_audited_earnings_growth(self):
+        events = [e for day, rows in self.events_by_date.items() if day <= "2025-04-10" for e in rows]
+        growth = evaluate_company_growth(asof_date="2025-04-10", events=events)
+        self.assertTrue(any(e["event_id"] == "CD-20250409-RESULTS-FLASH-PRELIMINARY"
+                            for e in growth["unclassified_verified_events"]))
+        self.assertFalse(any(e["event_id"] == "CD-20250409-RESULTS-FLASH-PRELIMINARY"
+                             for e in growth["pillar_evidence"]["financial"]))
+
     def test_2014_april_17_snapshot_excludes_same_day_after_hours_annual_report(self):
         events = [e for day, rows in self.events_by_date.items() if day <= "2014-04-17" for e in rows]
         growth = evaluate_company_growth(asof_date="2014-04-17", events=events)
@@ -40,10 +74,10 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
         )
         self.assertNotEqual(growth["growth_stage"], "GROWTH_REALIZATION")
 
-    def test_2014_april_18_snapshot_admits_annual_report_and_composite_candidates(self):
+    def test_2014_april_18_snapshot_admits_technical_growth_but_blocks_earnings_acceleration(self):
         events = [e for day, rows in self.events_by_date.items() if day <= "2014-04-18" for e in rows]
         growth = evaluate_company_growth(asof_date="2014-04-18", events=events)
-        self.assertEqual(growth["growth_stage"], "GROWTH_REALIZATION")
+        self.assertEqual(growth["growth_stage"], "GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK")
         result = classify_mainwave_types(
             asof_date="2014-04-18",
             events=events,
@@ -55,12 +89,12 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
             },
             industry_confirmation={},
         )
-        self.assertEqual(
-            result["qualified_types"],
-            ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
-        )
-        self.assertTrue(result["compound"])
-        self.assertEqual(result["mainwave_type"], "COMPOUND_MAIN_WAVE")
+        self.assertEqual(result["qualified_types"], ["TECHNICAL_BREAKTHROUGH"])
+        self.assertFalse(result["compound"])
+        self.assertEqual(result["mainwave_type"], "TECHNICAL_BREAKTHROUGH")
+        self.assertFalse(growth["financial_quality_current"])
+        self.assertFalse(growth["value_repricing_candidate"])
+        self.assertFalse(result["earnings_evidence_current"])
         self.assertEqual(result["trade_signal"], "NONE")
 
     def test_2014_q1_quality_risk_is_retained_not_hidden_by_revenue_growth(self):
@@ -71,6 +105,34 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
             for e in growth["risk_events"]
         ))
         self.assertIn("financial", growth["active_growth_pillars"])
+        self.assertFalse(growth["financial_quality_current"])
+
+    def test_july_earnings_guidance_refreshes_the_financial_driver_after_q1_risk(self):
+        events = [e for day, rows in self.events_by_date.items() if day <= "2014-07-03" for e in rows]
+        growth = evaluate_company_growth(asof_date="2014-07-03", events=events)
+        self.assertTrue(growth["financial_quality_current"])
+        self.assertEqual(growth["growth_stage"], "GROWTH_ACCELERATION")
+        self.assertEqual(growth["latest_financial_evidence_type"], "earnings_guidance_raised")
+        self.assertEqual(growth["latest_financial_quality_risk_date"], "2014-04-28")
+        self.assertEqual(growth["latest_positive_financial_evidence_date"], "2014-07-03")
+        result = classify_mainwave_types(
+            asof_date="2014-07-03",
+            events=events,
+            technical_confirmation={"price_trend_confirmed": True},
+            company_operating_confirmation={
+                "customer_or_production_validation": True,
+                "orders_or_production_confirmed": True,
+                "earnings_acceleration_confirmed": True,
+            },
+        )
+        self.assertIn("EARNINGS_ACCELERATION", result["qualified_types"])
+
+    def test_short_term_debt_and_equity_dilution_are_not_project_growth(self):
+        events = [e for day, rows in self.events_by_date.items() if day <= "2014-06-25" for e in rows]
+        growth = evaluate_company_growth(asof_date="2014-06-25", events=events)
+        self.assertTrue(any(e["event_type"] == "dilution_risk" for e in growth["risk_events"]))
+        self.assertEqual(len(growth["supporting_capital_and_policy_events"]), 2)
+        self.assertFalse(growth["value_repricing_candidate"])
 
 
 if __name__ == "__main__":

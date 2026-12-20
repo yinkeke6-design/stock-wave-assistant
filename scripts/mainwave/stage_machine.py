@@ -457,6 +457,14 @@ def evaluate_stage(
     ma60 = required["ma60"]
     close = required["adj_close"]
 
+    # A range-only VCP can be mechanically narrow while the stock is still
+    # far below its 250-session range high. Require price-location confirmation
+    # for the VCP route; a causal false-breakdown reclaim remains an independent
+    # alternative. This preserves early 2014/2023 near-high observations while
+    # demoting the 2017 low-position false trigger to WATCH.
+    vcp_trigger_position_gate = bool(pos250 is not None and pos250 >= 70.0)
+    vcp_trigger_confirmed = bool(vcp and vcp_trigger_position_gate)
+
     exit_signal = bool(position_held and close < ma60 and ma20 < ma60 and (ret20 is None or ret20 < 0))
     if exit_signal:
         stage = "EXIT"
@@ -467,9 +475,9 @@ def evaluate_stage(
     elif base_valid and ma_bull and pos250 is not None and pos250 >= 80 and (ret20 or 0) > 0 and (ret60 or 0) > 0:
         stage = "TREND"
         reason = "Bullish moving-average alignment and positive 20/60-session returns near the 250-session range high."
-    elif base_valid and (vcp or false_reclaim) and day_vol >= 1.2 and ma20 > ma60:
+    elif base_valid and (vcp_trigger_confirmed or false_reclaim) and day_vol >= 1.2 and ma20 > ma60:
         stage = "TRIGGER"
-        reason = "Qualified long base plus contraction/reclaim, volume expansion and improving moving-average structure."
+        reason = "Qualified base plus volume confirmation and either near-high VCP structure or a causal false-breakdown reclaim."
     elif base_valid and (vcp or false_reclaim or day_vol >= 1.2):
         stage = "WATCH"
         reason = "Qualified long base with an early structural or volume precursor; no trigger confirmation."
@@ -609,6 +617,9 @@ def evaluate_stage(
         "flexible_base_evidence": flexible_structure_evidence,
         "signals": {
             "vcp_contracting": vcp,
+            "vcp_trigger_position_gate": vcp_trigger_position_gate,
+            "vcp_trigger_confirmed": vcp_trigger_confirmed,
+            "pos_in_250d_pct": pos250,
             "false_breakdown_reclaim": false_reclaim,
             "day_volume_ratio_vs_20d": day_vol,
             "ma_bullish_aligned": ma_bull,

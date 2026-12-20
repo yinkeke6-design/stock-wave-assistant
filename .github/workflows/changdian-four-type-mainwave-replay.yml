@@ -4,12 +4,31 @@ on:
   push:
     branches:
       - research/window-integrity-audit-v2
+      - research/changdian-driver-decay-risk-v1
     paths:
       - "scripts/scan_mainwave_history.py"
       - "scripts/mainwave/company_growth.py"
       - "scripts/mainwave/mainwave_types.py"
+      - "scripts/mainwave/earnings_precursor.py"
+      - "scripts/test_earnings_precursor.py"
+      - "scripts/mainwave/early_repricing.py"
+      - "scripts/mainwave/retrospective_episodes.py"
+      - "scripts/mainwave/unified_mainwave.py"
+      - "scripts/test_unified_mainwave.py"
+      - "scripts/audit_unified_mainwave_outcomes.py"
+      - "scripts/test_audit_unified_mainwave_outcomes.py"
+      - "scripts/research_mainwave_guard_sensitivity.py"
+      - "scripts/test_research_mainwave_guard_sensitivity.py"
+      - "scripts/research_changdian_pit_evidence_coverage.py"
+      - "scripts/test_research_changdian_pit_evidence_coverage.py"
+      - "scripts/research_mainwave_driver_freshness.py"
+      - "scripts/test_research_mainwave_driver_freshness.py"
+      - "scripts/test_retrospective_candidate_timeline.py"
+      - "scripts/mainwave/stage_machine.py"
+      - "scripts/test_mainwave_stage_machine.py"
       - "scripts/test_company_growth.py"
       - "scripts/test_mainwave_types.py"
+      - "scripts/test_early_repricing.py"
       - "scripts/test_scan_mainwave_history.py"
       - "scripts/test_changdian_growth_event_registry.py"
       - "data/research/changdian-pit-growth-events-v1.json"
@@ -27,7 +46,7 @@ concurrency:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,54 +74,129 @@ jobs:
           test -s /tmp/baostock-data/securities.csv
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
-          python -m py_compile scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py
-          python -m unittest scripts.test_company_growth scripts.test_mainwave_types scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry -v
+          python -m py_compile scripts/research_changdian_pit_evidence_coverage.py scripts/research_mainwave_driver_freshness.py scripts/research_mainwave_guard_sensitivity.py scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
+          python -m unittest scripts.test_research_changdian_pit_evidence_coverage scripts.test_research_mainwave_driver_freshness scripts.test_research_mainwave_guard_sensitivity scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
 
-      - name: Replay Changdian daily snapshots with PIT event registry
+      - name: Replay Changdian snapshots across 126/252/504-session evidence windows
         env:
           PYTHONPATH: scripts
           BAOSTOCK_DATA_DIR: /tmp/baostock-data
           MAINWAVE_CACHE_DIR: /tmp/changdian-four-type-cache
         run: |
           set -euo pipefail
-          python scripts/scan_mainwave_history.py \
-            --code sh.600584 \
-            --start-date 2013-01-01 \
-            --end-date 2026-12-09 \
-            --fundamental-events-json data/research/changdian-pit-growth-events-v1.json \
-            --output output/CHANGDIAN-FOUR-TYPE-REPLAY.json
+          mkdir -p output
+          for window in 126 252 504; do
+            python scripts/scan_mainwave_history.py \
+              --code sh.600584 \
+              --start-date 2013-01-01 \
+              --end-date 2026-12-09 \
+              --driver-lookback-sessions "$window" \
+              --fundamental-events-json data/research/changdian-pit-growth-events-v1.json \
+              --output "output/CHANGDIAN-FOUR-TYPE-REPLAY-${window}.json"
+          done
           python - <<'PY'
           import json
-          p="output/CHANGDIAN-FOUR-TYPE-REPLAY.json"
-          report=json.load(open(p,encoding="utf-8"))
-          rows={x["date"]:x for x in report["daily_states"]}
-          target=rows["2014-04-18"]
-          assert target["company_growth_observation"]["growth_stage"]=="GROWTH_REALIZATION"
-          assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH","EARNINGS_ACCELERATION"}
-          assert target["trade_signal"]=="NONE"
-          summary=report["daily_state_summary"]
-          print(json.dumps({
-            "code":report["code"],
-            "scan_start":report["scan_start"],
-            "scan_end":report["scan_end"],
-            "sessions_scanned":summary["sessions_scanned"],
-            "event_input_status":summary["mainwave_type_input_status"],
-            "driver_candidate_days":summary["mainwave_driver_candidate_days"],
-            "driver_candidate_first_dates":summary["mainwave_driver_candidate_first_dates"],
-            "price_confirmed_type_days":summary["mainwave_type_observation_days"],
-            "price_confirmed_type_first_dates":summary["mainwave_type_first_observed_dates"],
-            "compound_days":summary["compound_mainwave_observation_days"],
-            "trade_signals":summary["explicit_trade_signals"],
-            "2014_04_18_driver_candidates":target["mainwave_driver_candidates"],
-            "2014_04_18_price_confirmed_types":target["mainwave_qualified_types"],
-          },ensure_ascii=False,indent=2))
+          from pathlib import Path
+          for p in sorted(Path("output").glob("CHANGDIAN-FOUR-TYPE-REPLAY-*.json")):
+              report=json.load(open(p,encoding="utf-8"))
+              rows={x["date"]:x for x in report["daily_states"]}
+              target=rows["2014-04-18"]
+              assert target["company_growth_observation"]["growth_stage"]=="GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK"
+              assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH"}
+              assert target["company_growth_observation"]["financial_quality_current"] is False
+              assert target["trade_signal"]=="NONE"
+              old=rows["2017-03-24"]
+              assert old["company_growth_historical_trajectory"]["growth_stage"]=="GROWTH_ACCELERATION"
+              assert old["company_growth_current_evidence_count"]==0
+              assert old["company_growth_current_observation"]["growth_stage"]=="INSUFFICIENT_VERIFIED_GROWTH_EVIDENCE"
+              realized=rows["2015-03-26"]
+              assert realized["company_growth_current_observation"]["growth_stage"]=="GROWTH_REALIZATION"
+              assert realized["company_growth_current_evidence_count"]>0
+              summary=report["daily_state_summary"]
+              print(json.dumps({
+                "lookback_sessions":report["driver_lookback_sessions"],
+                "sessions_scanned":summary["sessions_scanned"],
+                "driver_candidate_days":summary["mainwave_driver_candidate_days"],
+                "driver_candidate_first_dates":summary["mainwave_driver_candidate_first_dates"],
+                "price_confirmed_type_days":summary["mainwave_type_observation_days"],
+                "price_confirmed_type_first_dates":summary["mainwave_type_first_observed_dates"],
+                "compound_days":summary["compound_mainwave_observation_days"],
+                "trade_signals":summary["explicit_trade_signals"],
+                "2014_04_18_driver_candidates":target["mainwave_driver_candidates"],
+                "2014_04_18_growth_stage":target["company_growth_observation"]["growth_stage"],
+                "2014_04_18_financial_quality_current":target["company_growth_observation"]["financial_quality_current"],
+                "2014_04_18_price_confirmed_types":target["mainwave_qualified_types"],
+                "2017_03_24_historical_growth":old["company_growth_historical_trajectory"]["growth_stage"],
+                "2017_03_24_current_growth":old["company_growth_current_observation"]["growth_stage"],
+                "2017_03_24_current_evidence_count":old["company_growth_current_evidence_count"],
+                "2015_03_26_current_growth":realized["company_growth_current_observation"]["growth_stage"],
+              },ensure_ascii=False))
           PY
 
-      - name: Upload Changdian four-type replay
+      - name: Audit forward outcomes for PIT candidate clusters (evaluation only)
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          for window in 126 252 504; do
+            python scripts/audit_unified_mainwave_outcomes.py \
+              --input "output/CHANGDIAN-FOUR-TYPE-REPLAY-${window}.json" \
+              --output "output/CHANGDIAN-UNIFIED-OUTCOME-AUDIT-${window}.json"
+          done
+
+      - name: Sweep PIT technical guards and post-exhaustion cooldowns
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          python scripts/research_mainwave_guard_sensitivity.py --input-dir output --output output/CHANGDIAN-GUARD-SENSITIVITY.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-GUARD-SENSITIVITY.json",encoding="utf-8"))
+          assert p["research_only"] is True
+          assert p["candidate_generation_modified"] is False
+          assert p["scenario_count"] == 45
+          print(json.dumps({"scenario_count":p["scenario_count"],"windows":p["windows"]},ensure_ascii=False))
+          PY
+
+      - name: Audit PIT driver freshness decay (research only)
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          python scripts/research_mainwave_driver_freshness.py --input-dir output --output output/CHANGDIAN-DRIVER-FRESHNESS.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-DRIVER-FRESHNESS.json",encoding="utf-8"))
+          assert p["research_only"] is True
+          assert p["candidate_generation_modified"] is False
+          assert p["event_age_limits_days"] == [60,90,120,150,180,270]
+          assert len(p["windows"]) == 3
+          print(json.dumps({"age_limits":p["event_age_limits_days"],"windows":[x["driver_lookback_sessions"] for x in p["windows"]]},ensure_ascii=False))
+          PY
+
+      - name: Audit Changdian PIT evidence coverage (research only)
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          python scripts/research_changdian_pit_evidence_coverage.py \
+            --input data/research/changdian-pit-growth-events-v1.json \
+            --output output/CHANGDIAN-PIT-EVIDENCE-COVERAGE.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-PIT-EVIDENCE-COVERAGE.json",encoding="utf-8"))
+          assert p["research_only"] is True
+          assert p["candidate_generation_modified"] is False
+          assert p["trade_signal"] == "NONE"
+          print(json.dumps(p["coverage"],ensure_ascii=False))
+          PY
+
+      - name: Upload Changdian multi-window replays
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CHANGDIAN-FOUR-TYPE-PIT-REPLAY-${{ github.run_id }}
-          path: output/CHANGDIAN-FOUR-TYPE-REPLAY.json
+          name: CHANGDIAN-FOUR-TYPE-PIT-REPLAY-MATRIX-${{ github.run_id }}
+          path: output/CHANGDIAN-*.json
           if-no-files-found: warn
           retention-days: 90

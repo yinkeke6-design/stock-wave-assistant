@@ -1,0 +1,280 @@
+"""Unified observation gate connecting repricing evidence and causal main-wave types.
+
+This is a research candidate layer, not a confirmed launch point or trade signal.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+
+DRIVER_FRESHNESS_MAX_AGE_DAYS = 90
+PERSISTENT_DRIVER_EVENT_TYPES = {
+    "mass_production_started", "product_reliability_qualified",
+    "customer_qualification_passed", "design_win",
+    "asset_contribution_verified", "synergy_realized", "acquisition_completed",
+}
+
+
+def evaluate_unified_mainwave_observation(
+    *,
+    asof_date: str,
+    technical_stage: str | None,
+    early_repricing_observation: dict | None,
+    mainwave_type_classification: dict | None,
+    technical_context: dict | None = None,
+) -> dict:
+    """Fuse causal evidence, repricing, and point-in-time risk guards.
+
+    Guards use only evidence and market data available on the as-of date.
+    They remain research observations, not trade signals.
+    """
+    repricing = early_repricing_observation or {}
+    types = mainwave_type_classification or {}
+    technical_context = technical_context or {}
+    effective_asof = repricing.get("asof_date") or asof_date
+    tier = repricing.get("tier") or "证据不足"
+    score = repricing.get("evidence_score")
+    try:
+        score = float(score) if score is not None else 0.0
+    except (TypeError, ValueError):
+        score = 0.0
+    group_count = int(repricing.get("evidence_group_count") or 0)
+    qualified_types = list(types.get("qualified_types") or [])
+    driver_candidates = list(types.get("driver_candidates") or [])
+    verified_event_count = int(repricing.get("verified_pit_event_count") or 0)
+    counter_evidence_count = int(repricing.get("counter_evidence_count") or 0)
+
+    ret20 = technical_context.get("ret20_pct")
+    ret60 = technical_context.get("ret60_pct")
+    ma20 = technical_context.get("ma20")
+    ma60 = technical_context.get("ma60")
+    pos250 = technical_context.get("pos250_pct")
+    breakout_60d = technical_context.get("close_vs_prior_60d_high_pct")
+    close_vs_ma20 = technical_context.get("close_vs_ma20_pct")
+    risk_blockers = []
+
+    # A driver is not a perpetual catalyst. Demote only when verified events
+    # exist, at least one has a valid non-future public date, and none is within
+    # the 90-calendar-day freshness window. Missing/invalid dates do not imply
+    # staleness; persistent milestones need explicit refreshed evidence.
+    events = repricing.get("verified_pit_events") or []
+    event_ages = []
+    try:
+        asof = date.fromisoformat(str(effective_asof)[:10])
+    except (TypeError, ValueError):
+        asof = None
+    if asof is not None and events:
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            try:
+                age = (asof - date.fromisoformat(
+                    str(event.get("first_public_date") or "")[:10]
+                )).days
+            except (TypeError, ValueError):
+                continue
+            if age >= 0:
+                event_ages.append(age)
+    fresh_event_count = sum(age <= DRIVER_FRESHNESS_MAX_AGE_DAYS for age in event_ages)
+    persistent_event_count = sum(
+        1 for event in events
+        if isinstance(event, dict)
+        and event.get("event_type") in PERSISTENT_DRIVER_EVENT_TYPES
+        and str(event.get("first_public_date") or "")[:10] <= str(effective_asof)[:10]
+    )
+    # A verified production/customer/asset milestone is a continuing state,
+    # not a one-day headline. Do not expire it solely because its first public
+    # date is old; require an explicit stop/reversal event in a later registry.
+    stale_driver_evidence = (
+        bool(events) and bool(event_ages)
+        and fresh_event_count == 0 and persistent_event_count == 0
+    )
+    if stale_driver_evidence:
+        risk_blockers.append("VERIFIED_DRIVER_EVIDENCE_STALE")
+
+    # Very large 20/60-session advances near the upper range are late-stage
+    # extension risk. The 70th percentile boundary is deliberately tested
+    # against the June-2015 false candidate; it is not a universal buy/sell rule.
+    if (
+        isinstance(ret20, (int, float)) and ret20 >= 50
+        and isinstance(ret60, (int, float)) and ret60 >= 80
+        and isinstance(pos250, (int, float)) and pos250 >= 70
+    ):
+        risk_blockers.append("EXTREME_SHORT_TERM_EXTENSION")
+
+    if (
+        isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
+        and ma20 < ma60
+        and isinstance(ret20, (int, float)) and ret20 <= 10
+        and isinstance(ret60, (int, float)) and ret60 >= 20
+    ):
+        risk_blockers.append("BEARISH_MA_ALIGNMENT_WITH_STALLED_SHORT_MOMENTUM")
+
+    # A weak rebound while price remains below a falling medium-term average
+    # is not a fresh ignition: this catches the Aug-2015 false reactivation
+    # that slipped through when 60-session return fell just below 20%.
+    if (
+        isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
+        and ma20 < ma60
+        and isinstance(ret20, (int, float)) and ret20 < 10
+        and isinstance(ret60, (int, float)) and 0 <= ret60 < 20
+    ):
+        risk_blockers.append("WEAK_REBOUND_BELOW_MEDIUM_TERM_TREND")
+
+    # Once both short- and medium-term returns turn negative below the
+    # medium-term average, an old catalyst cannot keep a WATCH candidate alive.
+    if (
+        isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
+        and ma20 < ma60
+        and isinstance(ret20, (int, float)) and ret20 < 0
+        and isinstance(ret60, (int, float)) and ret60 < 0
+    ):
+        risk_blockers.append("BEARISH_TREND_DETERIORATION")
+
+    # A causal price breakout must remain observable even when the legacy
+    # base-shape classifier returns no stage. This path is deliberately narrow:
+    # a current PIT driver, a close above the prior 60-session high, positive
+    # 20/60-session returns, bullish MA alignment, and a close above MA20.
+    # It is a research launch candidate, never a confirmed launch or trade.
+    independent_driver_backed_breakout = bool(
+        technical_stage is None
+        and (qualified_types or driver_candidates)
+        and isinstance(breakout_60d, (int, float)) and breakout_60d > 0
+        and isinstance(ret20, (int, float)) and ret20 > 0
+        and isinstance(ret60, (int, float)) and ret60 > 0
+        and isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
+        and ma20 >= ma60
+        and isinstance(close_vs_ma20, (int, float)) and close_vs_ma20 > 0
+    )
+
+    strong_confluence = (
+        tier == "多类证据共振观察" and score >= 5.5 and group_count >= 5
+    )
+    driver_backed = bool(qualified_types or driver_candidates)
+    driver_type_qualified = bool(qualified_types)
+    technical_observation_present = (
+        technical_stage in ("WATCH", "TREND", "TRIGGER")
+        or independent_driver_backed_breakout
+    )
+    candidate = bool(
+        technical_observation_present
+        and not risk_blockers
+        and (
+            strong_confluence
+            or (driver_backed and tier in ("增强观察", "多类证据共振观察"))
+        )
+    )
+
+    if risk_blockers:
+        status = "RISK_BLOCKED_TECHNICAL_EXHAUSTION_OR_STALE_DRIVER"
+    elif candidate and driver_type_qualified:
+        status = "DRIVER_BACKED_MAINWAVE_CANDIDATE"
+    elif candidate and driver_backed:
+        status = "DRIVER_CATALYST_EXPECTATION_CANDIDATE"
+    elif candidate:
+        status = "MULTI_EVIDENCE_PRE_IGNITION_CANDIDATE"
+    elif strong_confluence and not technical_observation_present:
+        status = "REPRICING_CONFLUENCE_AWAITING_TECHNICAL_OBSERVATION"
+    elif tier == "增强观察":
+        status = "EARLY_REPRICING_WATCH"
+    elif tier == "初步观察":
+        status = "INITIAL_REPRICING_OBSERVATION"
+    else:
+        status = "NO_UNIFIED_CANDIDATE"
+
+    launch_point_candidate = bool(
+        candidate and (
+            technical_stage == "TRIGGER" or independent_driver_backed_breakout
+        )
+    )
+    # Separate an early launch from a later-stage re-acceleration. These
+    # labels use only as-of-session returns and position; they do not erase
+    # the underlying driver-backed breakout observation.
+    late_stage_breakout = bool(
+        independent_driver_backed_breakout
+        and isinstance(pos250, (int, float)) and pos250 >= 90
+        and (
+            (isinstance(ret20, (int, float)) and ret20 >= 15)
+            or (isinstance(ret60, (int, float)) and ret60 >= 35)
+        )
+    )
+    initial_launch_candidate = bool(launch_point_candidate and not late_stage_breakout)
+    reacceleration_candidate = bool(launch_point_candidate and late_stage_breakout)
+    if launch_point_candidate and independent_driver_backed_breakout and qualified_types:
+        launch_point_candidate_status = "DRIVER_BACKED_60D_BREAKOUT_WITH_VERIFIED_CAUSAL_TYPE"
+    elif launch_point_candidate and independent_driver_backed_breakout:
+        launch_point_candidate_status = "DRIVER_BACKED_60D_BREAKOUT_WITH_PARTIAL_CAUSAL_EVIDENCE"
+    elif launch_point_candidate and qualified_types:
+        launch_point_candidate_status = "TECHNICAL_TRIGGER_WITH_VERIFIED_CAUSAL_TYPE"
+    elif launch_point_candidate and (driver_candidates or verified_event_count):
+        launch_point_candidate_status = "TECHNICAL_TRIGGER_WITH_PARTIAL_CAUSAL_EVIDENCE"
+    elif launch_point_candidate:
+        launch_point_candidate_status = "TECHNICAL_TRIGGER_WITHOUT_VERIFIED_CAUSAL_DRIVER"
+    elif candidate and technical_stage == "WATCH":
+        launch_point_candidate_status = "PRE_IGNITION_WATCH_ONLY"
+    elif candidate and technical_stage == "TREND":
+        launch_point_candidate_status = "TREND_CONTINUATION_NOT_INITIAL_LAUNCH"
+    else:
+        launch_point_candidate_status = "NO_LAUNCH_POINT_CANDIDATE"
+
+    if qualified_types:
+        causal_status = "VERIFIED_CAUSAL_TYPE"
+    elif driver_candidates or verified_event_count:
+        causal_status = "PARTIAL_PIT_CAUSAL_EVIDENCE"
+    else:
+        causal_status = "NO_VERIFIED_CAUSAL_DRIVER"
+
+    return {
+        "schema_version": "unified-mainwave-observation-v3",
+        "asof_date": effective_asof,
+        "status": status,
+        "candidate": candidate,
+        "strong_repricing_confluence": strong_confluence,
+        "evidence_score": round(score, 2),
+        "evidence_group_count": group_count,
+        "repricing_tier": tier,
+        "technical_stage": technical_stage,
+        "technical_observation_present": technical_observation_present,
+        "technical_confirmation_status": (
+            "TRIGGER_OR_TREND" if technical_stage in ("TRIGGER", "TREND")
+            else "WATCH_ONLY" if technical_stage == "WATCH"
+            else "DRIVER_BACKED_60D_BREAKOUT" if independent_driver_backed_breakout
+            else "NO_TECHNICAL_STAGE"
+        ),
+        "causal_confirmation_status": causal_status,
+        "driver_candidates": driver_candidates,
+        "qualified_mainwave_types": qualified_types,
+        "driver_candidate_types": driver_candidates,
+        "driver_type_qualified": driver_type_qualified,
+        "verified_pit_event_count": verified_event_count,
+        "driver_event_age_days": event_ages,
+        "driver_fresh_event_count_90d": fresh_event_count,
+        "driver_persistent_event_count": persistent_event_count,
+        "driver_evidence_stale": stale_driver_evidence,
+        "counter_evidence_count": counter_evidence_count,
+        "risk_review_required": counter_evidence_count > 0 or bool(risk_blockers),
+        "technical_risk_blockers": risk_blockers,
+        "technical_context_asof": {
+            "ret20_pct": ret20, "ret60_pct": ret60, "ma20": ma20,
+            "ma60": ma60, "pos250_pct": pos250,
+        },
+        "independent_driver_backed_breakout": independent_driver_backed_breakout,
+        "launch_point_candidate": launch_point_candidate,
+        "initial_launch_candidate": initial_launch_candidate,
+        "reacceleration_candidate": reacceleration_candidate,
+        "launch_timing_classification": (
+            "LATE_STAGE_REACCELERATION_REVIEW" if reacceleration_candidate
+            else "EARLY_LAUNCH_CANDIDATE" if initial_launch_candidate
+            else "NOT_A_LAUNCH_TRIGGER"
+        ),
+        "launch_point_candidate_status": launch_point_candidate_status,
+        "launch_point_confirmed": False,
+        "trade_signal": "NONE",
+        "interpretation": (
+            "Unified PIT research observation only. Verified driver evidence "
+            "may be demoted when stale, while persistent production/customer/"
+            "asset milestones remain active until explicitly reversed; extreme "
+            "extension and bearish-trend guards also block candidates. Missing causal evidence remains unconfirmed. "
+            "No forward outcome or retrospective price label is used."
+        ),
+    }

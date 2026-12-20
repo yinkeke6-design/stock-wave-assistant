@@ -43,10 +43,29 @@ class MainWaveStageMachineTests(unittest.TestCase):
                      day_volume_ratio_vs_20d=1.0, pos_in_250d_pct=50)
         self.assertEqual(evaluate_stage(technical=row)["stage"], "WATCH")
 
-    def test_trigger_stage(self):
+    def test_vcp_only_trigger_requires_near_high_price_location(self):
         row = sample(ma_bullish_aligned=False, ma20=105, ma60=104,
                      vcp={"vcp_contracting": True}, day_volume_ratio_vs_20d=1.5,
                      pos_in_250d_pct=55, stock_ret20_pct=0, stock_ret60_pct=0)
+        result = evaluate_stage(technical=row)
+        self.assertEqual(result["stage"], "WATCH")
+        self.assertFalse(result["signals"]["vcp_trigger_position_gate"])
+        self.assertFalse(result["signals"]["vcp_trigger_confirmed"])
+
+    def test_vcp_trigger_qualifies_near_250d_high(self):
+        row = sample(ma_bullish_aligned=False, ma20=105, ma60=104,
+                     vcp={"vcp_contracting": True}, day_volume_ratio_vs_20d=1.5,
+                     pos_in_250d_pct=85, stock_ret20_pct=0, stock_ret60_pct=0)
+        result = evaluate_stage(technical=row)
+        self.assertEqual(result["stage"], "TRIGGER")
+        self.assertTrue(result["signals"]["vcp_trigger_position_gate"])
+        self.assertTrue(result["signals"]["vcp_trigger_confirmed"])
+
+    def test_false_breakdown_reclaim_remains_independent_trigger_route(self):
+        row = sample(ma_bullish_aligned=False, ma20=105, ma60=104,
+                     vcp={"vcp_contracting": False}, false_breakdown_reclaim=True,
+                     day_volume_ratio_vs_20d=1.5, pos_in_250d_pct=55,
+                     stock_ret20_pct=0, stock_ret60_pct=0)
         self.assertEqual(evaluate_stage(technical=row)["stage"], "TRIGGER")
 
     def test_hold_requires_explicit_position(self):

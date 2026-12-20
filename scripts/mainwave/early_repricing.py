@@ -91,43 +91,52 @@ def evaluate_early_repricing(*, asof_date: str,
             add("弹性整理", 0.5,
                 f"存在{longest['sessions']}交易日、区间宽度不超过30%的整理")
 
+    # Explicit allowlists prevent negative disclosures from being scored as catalysts.
     event_groups = {
-        "技术进展": (("technology", "tech", "advanced_packaging", "研发", "技术", "试样", "验证"), 1.5),
-        "客户认证": (("certification", "customer_validation", "客户认证", "客户验证", "认证"), 2.0),
-        "订单交付": (("order", "contract", "customer_order", "订单", "合同", "供货"), 2.5),
-        "量产兑现": (("mass_production", "production", "量产", "投产", "收入确认"), 2.5),
-        "融资扩产": (("financing", "capex", "融资", "扩产", "设备", "建设项目"), 0.75),
-        "业绩改善": (("earnings", "profit", "业绩", "净利润", "毛利率"), 2.0),
+        "技术进展": ({"technology_breakthrough", "prototype_completed", "customer_sample_started", "product_reliability_qualified"}, 1.5),
+        "客户认证": ({"customer_qualification_passed", "design_win", "new_customer_added"}, 2.0),
+        "订单交付": ({"order_activity_increased", "order_confirmed", "repeat_order", "customer_demand_increased"}, 2.5),
+        "量产兑现": ({"mass_production_started", "capacity_ramp", "capacity_utilization_improved"}, 2.5),
+        "融资扩产": ({"financing", "capex"}, 0.75),
+        "业绩改善": ({"revenue_growth", "profit_growth", "earnings_guidance_raised", "deducted_profit_recovery", "margin_improvement", "operating_cashflow_improved"}, 2.0),
+        # Transaction proposals/signings can move expectations before closing;
+        # this is deliberately a smaller, separate catalyst group, not proof
+        # of asset contribution, consolidation, or realized synergy.
+        "资产重估预期": ({"acquisition", "asset_injection_proposed", "business_transformation_proposed", "control_change_proposed", "material_asset_restructuring_proposed"}, 1.0),
+    }
+    negative_types = {
+        "customer_validation_failed", "order_cancelled", "production_delay",
+        "profit_quality_deteriorated", "operating_cashflow_declined", "dilution_risk",
+        "capacity_underutilized", "customer_loss", "guidance_cut", "profit_decline",
+        "impairment", "project_suspended",
     }
     verified_events = []
+    counter_evidence = []
     for event in fundamental_events or []:
         if not isinstance(event, dict):
             continue
         public_date = str(event.get("first_public_date") or "")[:10]
         if (not public_date or not asof or public_date > asof
                 or event.get("pit_verified") is not True
-                or event.get("beneficiary_verified") is not True):
+                or event.get("beneficiary_verified") is not True
+                or event.get("evidence_grade") not in ("A", "B")
+                or not event.get("source_url")):
             continue
         event_type = str(event.get("event_type") or "").lower()
-        title = str(event.get("title") or "").lower()
-        text = event_type + " " + title
-        matched = None
-        for group, (terms, points) in event_groups.items():
-            if any(term.lower() in text for term in terms):
-                matched = (group, points)
+        row = {"first_public_date": public_date, "event_type": event.get("event_type"),
+               "event_id": event.get("event_id"), "source_url": event.get("source_url")}
+        if event_type in negative_types or event.get("direction") == "negative":
+            counter_evidence.append(row)
+            continue
+        for group, (allowed_types, points) in event_groups.items():
+            if event_type in allowed_types:
+                verified_events.append({**row, "group": group, "points": points})
                 break
-        if matched:
-            verified_events.append({"first_public_date": public_date,
-                                    "event_type": event.get("event_type"),
-                                    "source_id": event.get("source_id"),
-                                    "group": matched[0], "points": matched[1]})
     # One event category contributes once; repeated headlines do not inflate score.
-    for group in event_groups:
+    for group, (allowed_types, points) in event_groups.items():
         matching = [x for x in verified_events if x["group"] == group]
         if matching:
-            add(group, event_groups[group][1],
-                f"{len(matching)}条已核实且在当日之前公开的经营事件")
-
+            add(group, points, f"{len(matching)}条同期可用、A/B级且有来源的正向经营事件")
     score = round(sum(x["points"] for x in evidence), 2)
     independent_groups = {x["group"] for x in evidence}
     if score >= 4.5 and len(independent_groups) >= 3:
@@ -148,6 +157,8 @@ def evaluate_early_repricing(*, asof_date: str,
         "evidence": evidence,
         "verified_pit_event_count": len(verified_events),
         "verified_pit_events": verified_events,
+        "counter_evidence": counter_evidence,
+        "counter_evidence_count": len(counter_evidence),
         "missing_evidence": missing,
         "score_interpretation": "研究排序分，不是上涨概率、胜率或买卖信号；缺失数据不按负分处理。",
         "trade_signal": "NONE",

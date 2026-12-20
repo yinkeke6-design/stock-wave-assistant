@@ -32,8 +32,9 @@ class EarlyRepricingTests(unittest.TestCase):
             "consolidation_duration_sensitivity": {},
         }
         events = [
-            {"first_public_date": "2024-01-09", "event_type": "客户认证",
-             "source_id": "cninfo-1", "pit_verified": True, "beneficiary_verified": True}
+            {"first_public_date": "2024-01-09", "event_type": "customer_qualification_passed",
+             "source_id": "cninfo-1", "source_url": "https://example.com/a",
+             "evidence_grade": "B", "pit_verified": True, "beneficiary_verified": True}
         ]
         result = evaluate_early_repricing(
             asof_date="2024-01-10", technical_path_evidence=tech,
@@ -42,6 +43,41 @@ class EarlyRepricingTests(unittest.TestCase):
         )
         self.assertGreaterEqual(result["evidence_score"], 4.5)
         self.assertEqual(result["tier"], "多类证据共振观察")
+        self.assertEqual(result["verified_pit_event_count"], 1)
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_negative_profit_disclosures_are_counterevidence_not_positive_earnings_points(self):
+        result = evaluate_early_repricing(
+            asof_date="2024-01-10", technical_path_evidence={"status": "NOT_AVAILABLE"},
+            dynamic_base_candidates={},
+            fundamental_events=[
+                {"event_id": "risk", "first_public_date": "2024-01-09",
+                 "event_type": "profit_quality_deteriorated", "direction": "negative",
+                 "source_url": "https://example.com/risk", "evidence_grade": "B",
+                 "pit_verified": True, "beneficiary_verified": True},
+                {"event_id": "positive", "first_public_date": "2024-01-09",
+                 "event_type": "profit_growth", "source_url": "https://example.com/growth",
+                 "evidence_grade": "B", "pit_verified": True, "beneficiary_verified": True},
+            ],
+        )
+        self.assertEqual(result["evidence_score"], 2.0)
+        self.assertEqual(result["verified_pit_event_count"], 1)
+        self.assertEqual(result["counter_evidence_count"], 1)
+        self.assertEqual(result["counter_evidence"][0]["event_id"], "risk")
+    def test_acquisition_proposal_is_separate_expectation_evidence_group(self):
+        result = evaluate_early_repricing(
+            asof_date="2015-01-05",
+            technical_path_evidence={"status": "NOT_AVAILABLE"},
+            dynamic_base_candidates={},
+            fundamental_events=[{
+                "event_id": "ma-proposal", "first_public_date": "2015-01-05",
+                "event_type": "acquisition", "commercial_stage": "acquisition_proposed",
+                "proposal_only": True, "source_url": "https://example.com/ma",
+                "evidence_grade": "B", "pit_verified": True, "beneficiary_verified": True,
+            }],
+        )
+        self.assertEqual(result["evidence_score"], 1.0)
+        self.assertEqual(result["evidence"][0]["group"], "资产重估预期")
         self.assertEqual(result["verified_pit_event_count"], 1)
         self.assertEqual(result["trade_signal"], "NONE")
 

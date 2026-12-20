@@ -1,0 +1,76 @@
+name: Changdian Guard Sensitivity Research
+
+on:
+  push:
+    branches:
+      - research/changdian-driver-decay-risk-v1
+    paths:
+      - "scripts/research_mainwave_guard_sensitivity.py"
+      - "scripts/test_research_mainwave_guard_sensitivity.py"
+      - ".github/workflows/changdian-guard-sensitivity.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: changdian-guard-sensitivity
+  cancel-in-progress: true
+
+jobs:
+  sensitivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run PIT sensitivity unit tests
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          python -m py_compile scripts/research_mainwave_guard_sensitivity.py
+          python -m unittest scripts.test_research_mainwave_guard_sensitivity -v
+
+      - name: Download completed Run 72 historical replay artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: CHANGDIAN-FOUR-TYPE-PIT-REPLAY-MATRIX-50519237298
+          run-id: 50519237298
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: output
+
+      - name: Verify three PIT windows and run 45 sensitivity scenarios
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          test -s output/CHANGDIAN-FOUR-TYPE-REPLAY-126.json
+          test -s output/CHANGDIAN-FOUR-TYPE-REPLAY-252.json
+          test -s output/CHANGDIAN-FOUR-TYPE-REPLAY-504.json
+          python scripts/research_mainwave_guard_sensitivity.py --input-dir output --output output/CHANGDIAN-GUARD-SENSITIVITY.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-GUARD-SENSITIVITY.json",encoding="utf-8"))
+          assert p["research_only"] is True
+          assert p["candidate_generation_modified"] is False
+          assert p["scenario_count"] == 45
+          assert set(p["windows"]) == {126,252,504}
+          print(json.dumps({"scenario_count":p["scenario_count"],"windows":p["windows"],"research_only":p["research_only"]},ensure_ascii=False))
+          PY
+
+      - name: Upload 45-scenario sensitivity results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHANGDIAN-GUARD-SENSITIVITY-${{ github.run_id }}
+          path: output/CHANGDIAN-GUARD-SENSITIVITY.json
+          if-no-files-found: warn
+          retention-days: 90
