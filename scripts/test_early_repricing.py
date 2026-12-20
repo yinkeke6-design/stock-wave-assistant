@@ -91,12 +91,13 @@ class EarlyRepricingTests(unittest.TestCase):
                 "event_type": "industry_demand_recovery",
                 "source_url": "https://example.com/industry",
                 "evidence_grade": "B", "pit_verified": True,
-                "beneficiary_verified": True,
+                "beneficiary_verified": True, "_age_sessions": 12,
             }],
         )
         self.assertEqual(result["evidence_score"], 1.5)
         self.assertEqual(result["evidence"][0]["group"], "产业景气")
         self.assertEqual(result["verified_pit_event_count"], 1)
+        self.assertEqual(result["verified_pit_events"][0]["age_sessions"], 12)
         self.assertEqual(result["trade_signal"], "NONE")
 
     def test_missing_technical_data_is_not_negative_evidence(self):
