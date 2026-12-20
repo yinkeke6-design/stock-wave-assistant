@@ -618,7 +618,6 @@ def select_driver_events(events: Optional[List[Dict[str, Any]]], session_index: 
         if not public_date or not eligible_date:
             continue
         effective_date = max(public_date, eligible_date)
-        effective_position = bisect_left(session_dates, effective_date)
         effective_date = max(public_date, eligible_date)
         if effective_date in session_index:
             effective_session = effective_date
