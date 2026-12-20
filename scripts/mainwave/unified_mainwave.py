@@ -108,6 +108,17 @@ def evaluate_unified_mainwave_observation(
     ):
         risk_blockers.append("BEARISH_MA_ALIGNMENT_WITH_STALLED_SHORT_MOMENTUM")
 
+    # A weak rebound while price remains below a falling medium-term average
+    # is not a fresh ignition: this catches the Aug-2015 false reactivation
+    # that slipped through when 60-session return fell just below 20%.
+    if (
+        isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
+        and ma20 < ma60
+        and isinstance(ret20, (int, float)) and ret20 < 10
+        and isinstance(ret60, (int, float)) and 0 <= ret60 < 20
+    ):
+        risk_blockers.append("WEAK_REBOUND_BELOW_MEDIUM_TERM_TREND")
+
     # Once both short- and medium-term returns turn negative below the
     # medium-term average, an old catalyst cannot keep a WATCH candidate alive.
     if (
