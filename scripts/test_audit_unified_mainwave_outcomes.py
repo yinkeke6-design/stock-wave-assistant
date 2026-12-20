@@ -90,6 +90,37 @@ class UnifiedMainwaveOutcomeAuditTests(unittest.TestCase):
         self.assertEqual(sum(x["confirmed_launch_days"] for x in episodes), 0)
         self.assertTrue(all(x["evaluation_only"] for x in episodes))
 
+    def test_long_calendar_suspension_splits_even_without_missing_session_rows(self):
+        rows = [
+            {
+                "date": "2014-10-31",
+                "close": 40.0,
+                "trade_signal": "NONE",
+                "unified_mainwave_observation": {
+                    "candidate": True,
+                    "initial_launch_candidate": False,
+                    "reacceleration_candidate": False,
+                    "launch_point_confirmed": False,
+                },
+            },
+            {
+                "date": "2015-01-15",
+                "close": 47.0,
+                "trade_signal": "NONE",
+                "unified_mainwave_observation": {
+                    "candidate": True,
+                    "initial_launch_candidate": False,
+                    "reacceleration_candidate": True,
+                    "launch_point_confirmed": False,
+                },
+            },
+        ]
+        from scripts.audit_unified_mainwave_outcomes import _candidate_episode_audit
+        episodes = _candidate_episode_audit(rows, max_gap_sessions=5, max_calendar_gap_days=20)
+        self.assertEqual(len(episodes), 2)
+        self.assertEqual(episodes[0]["last_date"], "2014-10-31")
+        self.assertEqual(episodes[1]["first_date"], "2015-01-15")
+
 
 if __name__ == "__main__":
     unittest.main()
