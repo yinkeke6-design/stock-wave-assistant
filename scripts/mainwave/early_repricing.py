@@ -125,7 +125,8 @@ def evaluate_early_repricing(*, asof_date: str,
             continue
         event_type = str(event.get("event_type") or "").lower()
         row = {"first_public_date": public_date, "event_type": event.get("event_type"),
-               "event_id": event.get("event_id"), "source_url": event.get("source_url")}
+               "event_id": event.get("event_id"), "source_url": event.get("source_url"),
+               "age_sessions": event.get("_age_sessions")}
         if event_type in negative_types or event.get("direction") == "negative":
             counter_evidence.append(row)
             continue
