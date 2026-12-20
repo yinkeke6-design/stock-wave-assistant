@@ -13,9 +13,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
                 "evidence_score": 5.75, "evidence_group_count": 7,
                 "verified_pit_event_count": 0, "counter_evidence_count": 0,
             },
-            mainwave_type_classification={
-                "driver_candidates": [], "qualified_types": [],
-            },
+            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
         )
         self.assertTrue(result["candidate"])
         self.assertEqual(result["status"], "MULTI_EVIDENCE_PRE_IGNITION_CANDIDATE")
@@ -90,7 +88,6 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertTrue(result["candidate"])
         self.assertTrue(result["risk_review_required"])
 
-
     def test_extreme_late_stage_extension_is_risk_blocked(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2015-06-12", technical_stage="WATCH",
@@ -110,7 +107,9 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertFalse(result["candidate"])
         self.assertIn("EXTREME_SHORT_TERM_EXTENSION", result["technical_risk_blockers"])
         self.assertTrue(result["risk_review_required"])
-        self.assertEqual(result["status"], "RISK_BLOCKED_TECHNICAL_EXHAUSTION_OR_WEAK_TREND")
+        self.assertEqual(
+            result["status"], "RISK_BLOCKED_TECHNICAL_EXHAUSTION_OR_STALE_DRIVER"
+        )
 
     def test_weak_rolling_trend_is_risk_blocked(self):
         result = evaluate_unified_mainwave_observation(
@@ -134,21 +133,89 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             result["technical_risk_blockers"],
         )
 
-    def test_strong_recent_repricing_keeps_2026_preignition_observation(self):
+    def test_2015_june_false_candidate_blocked_by_extension_below_old_80pct_cutoff(self):
         result = evaluate_unified_mainwave_observation(
-            asof_date="2026-01-12", technical_stage="WATCH",
+            asof_date="2015-06-16", technical_stage="WATCH",
             early_repricing_observation={
-                "tier": "多类证据共振观察", "evidence_score": 5.75,
-                "evidence_group_count": 7, "verified_pit_event_count": 0,
+                "asof_date": "2015-06-16", "tier": "多类证据共振观察",
+                "evidence_score": 10.6, "evidence_group_count": 8,
+                "verified_pit_event_count": 8,
+                "verified_pit_events": [
+                    {"first_public_date": "2015-03-26"},
+                    {"first_public_date": "2015-01-26"},
+                ],
             },
-            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+            },
             technical_context={
-                "ret20_pct": 19.97, "ret60_pct": 4.7,
-                "ma20": 139.10, "ma60": 140.71, "pos250_pct": 79.18,
+                "ret20_pct": 64.76, "ret60_pct": 93.85,
+                "ma20": 96.1541, "ma60": 67.6546, "pos250_pct": 77.35,
             },
         )
+        self.assertFalse(result["candidate"])
+        self.assertIn("EXTREME_SHORT_TERM_EXTENSION", result["technical_risk_blockers"])
+
+    def test_stale_march_driver_is_blocked_by_august_asof_date(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2015-08-12", technical_stage="WATCH",
+            early_repricing_observation={
+                "asof_date": "2015-08-12", "tier": "多类证据共振观察",
+                "evidence_score": 10.2, "evidence_group_count": 7,
+                "verified_pit_event_count": 6,
+                "verified_pit_events": [
+                    {"first_public_date": "2015-03-26"},
+                    {"first_public_date": "2015-01-26"},
+                ],
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+            },
+            technical_context={
+                "ret20_pct": 7.74, "ret60_pct": 27.6,
+                "ma20": 73.9574, "ma60": 80.8832, "pos250_pct": 53.57,
+            },
+        )
+        self.assertFalse(result["candidate"])
+        self.assertIn("VERIFIED_DRIVER_EVIDENCE_STALE", result["technical_risk_blockers"])
+
+    def test_2014_early_observation_and_2026_preignition_are_retained(self):
+        for asof, events, context in [
+            ("2014-01-06", [{"first_public_date": "2013-10-31"}],
+             {"ret20_pct": 1.25, "ret60_pct": 2.52, "ma20": 23.3179,
+              "ma60": 22.4593, "pos250_pct": 80.36}),
+            ("2026-01-12", [],
+             {"ret20_pct": 19.97, "ret60_pct": 4.7, "ma20": 139.0976,
+              "ma60": 140.7093, "pos250_pct": 79.18}),
+        ]:
+            result = evaluate_unified_mainwave_observation(
+                asof_date=asof, technical_stage="WATCH",
+                early_repricing_observation={
+                    "asof_date": asof, "tier": "多类证据共振观察",
+                    "evidence_score": 5.75, "evidence_group_count": 7,
+                    "verified_pit_event_count": len(events),
+                    "verified_pit_events": events,
+                },
+                mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+                technical_context=context,
+            )
+            self.assertTrue(result["candidate"], asof)
+            self.assertEqual(result["technical_risk_blockers"], [], asof)
+
+    def test_invalid_or_future_event_date_does_not_false_block_as_stale(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2020-01-01", technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 5.6,
+                "evidence_group_count": 5, "verified_pit_event_count": 1,
+                "verified_pit_events": [{"first_public_date": "2020-01-02"}],
+            },
+            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+        )
         self.assertTrue(result["candidate"])
-        self.assertEqual(result["technical_risk_blockers"], [])
+        self.assertNotIn("VERIFIED_DRIVER_EVIDENCE_STALE", result["technical_risk_blockers"])
 
 
 if __name__ == "__main__":
