@@ -132,7 +132,8 @@ def evaluate_unified_mainwave_observation(
     strong_confluence = (
         tier == "多类证据共振观察" and score >= 5.5 and group_count >= 5
     )
-    driver_backed = bool(qualified_types)
+    driver_backed = bool(qualified_types or driver_candidates)
+    driver_type_qualified = bool(qualified_types)
     technical_observation_present = technical_stage in ("WATCH", "TREND", "TRIGGER")
     candidate = bool(
         technical_observation_present
@@ -145,8 +146,10 @@ def evaluate_unified_mainwave_observation(
 
     if risk_blockers:
         status = "RISK_BLOCKED_TECHNICAL_EXHAUSTION_OR_STALE_DRIVER"
-    elif candidate and driver_backed:
+    elif candidate and driver_type_qualified:
         status = "DRIVER_BACKED_MAINWAVE_CANDIDATE"
+    elif candidate and driver_backed:
+        status = "DRIVER_CATALYST_EXPECTATION_CANDIDATE"
     elif candidate:
         status = "MULTI_EVIDENCE_PRE_IGNITION_CANDIDATE"
     elif strong_confluence and not technical_observation_present:
@@ -184,6 +187,8 @@ def evaluate_unified_mainwave_observation(
         "causal_confirmation_status": causal_status,
         "driver_candidates": driver_candidates,
         "qualified_mainwave_types": qualified_types,
+        "driver_candidate_types": driver_candidates,
+        "driver_type_qualified": driver_type_qualified,
         "verified_pit_event_count": verified_event_count,
         "driver_event_age_days": event_ages,
         "driver_fresh_event_count_90d": fresh_event_count,
