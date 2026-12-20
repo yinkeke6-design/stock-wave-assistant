@@ -281,6 +281,48 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             self.assertTrue(result["candidate"], asof)
             self.assertEqual(result["technical_risk_blockers"], [], asof)
 
+    def test_trigger_stage_is_reported_as_launch_candidate_not_confirmed_launch(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2014-01-07",
+            technical_stage="TRIGGER",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 6.2,
+                "evidence_group_count": 7, "verified_pit_event_count": 3,
+            },
+            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+            technical_context={
+                "ret20_pct": 3.04, "ret60_pct": 6.1,
+                "ma20": 23.354, "ma60": 22.4827, "pos250_pct": 88.82,
+            },
+        )
+        self.assertTrue(result["candidate"])
+        self.assertTrue(result["launch_point_candidate"])
+        self.assertEqual(
+            result["launch_point_candidate_status"],
+            "TECHNICAL_TRIGGER_WITH_PARTIAL_CAUSAL_EVIDENCE",
+        )
+        self.assertFalse(result["launch_point_confirmed"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_watch_stage_remains_pre_ignition_not_launch_candidate(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2014-01-06",
+            technical_stage="WATCH",
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 6.2,
+                "evidence_group_count": 7, "verified_pit_event_count": 3,
+            },
+            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+            technical_context={
+                "ret20_pct": 1.25, "ret60_pct": 2.52,
+                "ma20": 23.3179, "ma60": 22.4593, "pos250_pct": 80.36,
+            },
+        )
+        self.assertTrue(result["candidate"])
+        self.assertFalse(result["launch_point_candidate"])
+        self.assertEqual(result["launch_point_candidate_status"], "PRE_IGNITION_WATCH_ONLY")
+        self.assertFalse(result["launch_point_confirmed"])
+
     def test_invalid_or_future_event_date_does_not_false_block_as_stale(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2020-01-01", technical_stage="WATCH",
