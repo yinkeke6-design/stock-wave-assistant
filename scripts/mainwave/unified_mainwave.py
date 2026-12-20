@@ -85,9 +85,9 @@ def evaluate_unified_mainwave_observation(
     fresh_qualified_event_count = 0
     fresh_candidate_event_count = 0
     if asof is not None:
-      candidate_event_types = set().union(*(
-          TYPE_EVENTS.get(name, set()) for name in driver_candidates
-      )) if driver_candidates else set()
+        candidate_event_types = set().union(*(
+            TYPE_EVENTS.get(name, set()) for name in driver_candidates
+        )) if driver_candidates else set()
         qualified_event_types = set().union(*(
             TYPE_EVENTS.get(name, set()) for name in qualified_types
         )) if qualified_types else set()
