@@ -152,6 +152,32 @@ class MainWaveTypeTests(unittest.TestCase):
         )
         self.assertEqual(result["mainwave_type"], "ASSET_REPRICING")
 
+    def test_acquisition_proposal_is_expectation_candidate_not_qualified_asset_wave(self):
+        result = classify_mainwave_types(
+            asof_date="2015-01-05",
+            events=[ev(
+                "ma-proposal", "acquisition", "2015-01-05",
+                commercial_stage="acquisition_proposed", proposal_only=True,
+            )],
+            technical_confirmation={"price_trend_confirmed": True},
+            company_operating_confirmation={"asset_contribution_or_synergy_verified": False},
+        )
+        self.assertEqual(result["driver_candidates"], ["ASSET_REPRICING"])
+        self.assertEqual(result["qualified_types"], [])
+        self.assertTrue(result["asset_repricing_expectation_evidence"])
+        self.assertFalse(result["asset_contribution_or_synergy_verified"])
+        self.assertEqual(result["mainwave_type"], "UNCONFIRMED_OR_INSUFFICIENT_EVIDENCE")
+
+    def test_acquisition_proposal_needs_realized_contribution_before_qualification(self):
+        result = classify_mainwave_types(
+            asof_date="2020-12-31",
+            events=[ev("ma", "acquisition", commercial_stage="CONTROL_TRANSFER_COMPLETED")],
+            technical_confirmation={"price_trend_confirmed": True},
+            company_operating_confirmation={"asset_contribution_or_synergy_verified": True},
+        )
+        self.assertEqual(result["mainwave_type"], "ASSET_REPRICING")
+        self.assertEqual(result["qualified_types"], ["ASSET_REPRICING"])
+
     def test_compound_wave_can_have_multiple_drivers(self):
         result = classify_mainwave_types(
             asof_date="2020-12-31",
