@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -53,7 +54,9 @@ def _path_metrics(closes: list[float], start: int, horizon: int) -> dict[str, An
 
 
 
-def _candidate_episode_audit(rows: list[dict[str, Any]], max_gap_sessions: int) -> list[dict[str, Any]]:
+def _candidate_episode_audit(
+    rows: list[dict[str, Any]], max_gap_sessions: int, max_calendar_gap_days: int = 20
+) -> list[dict[str, Any]]:
     """Split candidate observations by gaps measured in actual trading sessions.
 
     This is an evaluation-only segmentation sensitivity, not a live signal rule.
@@ -69,7 +72,18 @@ def _candidate_episode_audit(rows: list[dict[str, Any]], max_gap_sessions: int) 
 
     groups: list[list[tuple[int, dict[str, Any], dict[str, Any]]]] = []
     for item in observed:
-        if not groups or item[0] - groups[-1][-1][0] > max_gap_sessions:
+        split_for_sessions = bool(
+            groups and item[0] - groups[-1][-1][0] > max_gap_sessions
+        )
+        split_for_calendar = False
+        if groups:
+            try:
+                previous_date = date.fromisoformat(str(groups[-1][-1][1].get("date"))[:10])
+                current_date = date.fromisoformat(str(item[1].get("date"))[:10])
+                split_for_calendar = (current_date - previous_date).days > max_calendar_gap_days
+            except (TypeError, ValueError):
+                split_for_calendar = False
+        if not groups or split_for_sessions or split_for_calendar:
             groups.append([item])
         else:
             groups[-1].append(item)
@@ -112,10 +126,12 @@ def _candidate_episode_audit(rows: list[dict[str, Any]], max_gap_sessions: int) 
 
 def _episode_gap_sensitivity(rows: list[dict[str, Any]]) -> dict[str, Any]:
     result = {}
-    for gap in (5, 10, 20):
-        episodes = _candidate_episode_audit(rows, gap)
-        result[str(gap)] = {
-            "max_gap_sessions": gap,
+    for session_gap, calendar_gap in ((5, 10), (5, 20), (5, 45), (10, 20)):
+        key = f"{session_gap}s_{calendar_gap}d"
+        episodes = _candidate_episode_audit(rows, session_gap, calendar_gap)
+        result[key] = {
+            "max_gap_sessions": session_gap,
+            "max_calendar_gap_days": calendar_gap,
             "episode_count": len(episodes),
             "candidate_observation_days": sum(x["candidate_observation_days"] for x in episodes),
             "episodes": episodes,
@@ -209,7 +225,7 @@ def audit_report(report: dict[str, Any]) -> dict[str, Any]:
         "aggregate_forward_path": aggregate,
         "candidate_clusters": audited,
         "candidate_episode_gap_sensitivity": episode_sensitivity,
-        "episode_segmentation_note": "Episodes are grouped by gaps between candidate observations measured in trading sessions. 5/10/20-session values are sensitivity views only, not a selected production threshold. No forward outcome or retrospective label is used to define boundaries.",
+        "episode_segmentation_note": "Episodes split on either a large gap in available trading-session rows or a long calendar gap. Calendar gaps are essential for suspensions, when a stock has no tradable sessions. 5/10-session and 10/20/45-calendar-day combinations are sensitivity views only, not a selected production threshold. No forward outcome or retrospective label defines boundaries.",
         "methodology": {
             "entry_reference": "candidate first-date close; descriptive only, not a next-open fill",
             "horizons": list(HORIZONS),
