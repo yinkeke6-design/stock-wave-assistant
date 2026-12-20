@@ -166,6 +166,10 @@ def evaluate_unified_mainwave_observation(
         and strong_confluence
         and bool(qualified_types)
         and verified_event_count > 0
+        # A historical persistent milestone is not a current ignition catalyst
+        # unless fresh PIT evidence refreshes it; old production milestones alone
+        # must not keep a recovery candidate alive for years.
+        and fresh_event_count > 0
         and isinstance(ret20, (int, float)) and 0 < ret20 <= 15
         and isinstance(ret60, (int, float)) and 0 < ret60 <= 20
         and isinstance(close_vs_ma20, (int, float)) and close_vs_ma20 > 0
