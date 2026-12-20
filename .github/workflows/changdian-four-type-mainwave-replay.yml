@@ -107,6 +107,14 @@ jobs:
               assert recovery["unified_mainwave_observation"]["launch_point_candidate"] is True
               assert recovery["unified_mainwave_observation"]["launch_point_confirmed"] is False
               assert recovery["trade_signal"]=="NONE"
+              early=rows["2014-05-28"]
+              assert early["unified_mainwave_observation"]["early_transition_candidate"] is True
+              assert early["unified_mainwave_observation"]["launch_point_candidate"] is True
+              assert early["unified_mainwave_observation"]["launch_point_confirmed"] is False
+              assert early["trade_signal"]=="NONE"
+              rejected=rows["2014-05-13"]
+              assert rejected["unified_mainwave_observation"]["early_transition_candidate"] is False
+              assert rejected["unified_mainwave_observation"]["launch_point_candidate"] is False
               target=rows["2014-04-18"]
               assert target["company_growth_observation"]["growth_stage"]=="GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK"
               assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH"}
