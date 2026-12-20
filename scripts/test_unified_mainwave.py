@@ -330,8 +330,10 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             early_repricing_observation={
                 "tier": "多类证据共振观察", "evidence_score": 5.6,
                 "evidence_group_count": 5, "verified_pit_event_count": 1,
-                "verified_pit_events": [{"event_type": "mass_production_started", "first_public_date": "2014-06-16"}],
-                "verified_pit_events": [{"first_public_date": "2020-01-02"}],
+                "verified_pit_events": [
+                    {"event_type": "mass_production_started", "first_public_date": "2014-06-16"},
+                    {"event_type": "profit_growth", "first_public_date": "2020-01-02"},
+                ],
             },
             mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
         )
