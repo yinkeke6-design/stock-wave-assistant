@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from mainwave.mainwave_types import TYPE_EVENTS
+from mainwave.mainwave_types import MAX_ACTIVE_AGE_SESSIONS, TYPE_EVENTS
 
 
 DRIVER_FRESHNESS_MAX_AGE_DAYS = 90
@@ -65,6 +65,7 @@ def evaluate_unified_mainwave_observation(
     # staleness; persistent milestones need explicit refreshed evidence.
     events = repricing.get("verified_pit_events") or []
     event_ages = []
+    event_age_pairs = []
     try:
         asof = date.fromisoformat(str(effective_asof)[:10])
     except (TypeError, ValueError):
@@ -81,30 +82,35 @@ def evaluate_unified_mainwave_observation(
                 continue
             if age >= 0:
                 event_ages.append(age)
-    fresh_event_count = sum(age <= DRIVER_FRESHNESS_MAX_AGE_DAYS for age in event_ages)
-    fresh_qualified_event_count = 0
-    fresh_candidate_event_count = 0
-    if asof is not None:
-        candidate_event_types = set().union(*(
-            TYPE_EVENTS.get(name, set()) for name in driver_candidates
-        )) if driver_candidates else set()
-        qualified_event_types = set().union(*(
-            TYPE_EVENTS.get(name, set()) for name in qualified_types
-        )) if qualified_types else set()
-        for event in events:
-            if not isinstance(event, dict):
-                continue
-            try:
-                age = (asof - date.fromisoformat(
-                    str(event.get("first_public_date") or "")[:10]
-                )).days
-            except (TypeError, ValueError):
-                continue
-            if 0 <= age <= DRIVER_FRESHNESS_MAX_AGE_DAYS:
-                if event.get("event_type") in qualified_event_types:
-                    fresh_qualified_event_count += 1
-                if event.get("event_type") in candidate_event_types:
-                    fresh_candidate_event_count += 1
+                event_age_pairs.append((event, age))
+    candidate_event_types = set().union(*(
+        TYPE_EVENTS.get(name, set()) for name in driver_candidates
+    )) if driver_candidates else set()
+    qualified_event_types = set().union(*(
+        TYPE_EVENTS.get(name, set()) for name in qualified_types
+    )) if qualified_types else set()
+
+    def event_is_fresh(event: dict, age_days: int) -> bool:
+        event_type = str(event.get("event_type") or "")
+        max_age_sessions = MAX_ACTIVE_AGE_SESSIONS.get(event_type)
+        age_sessions = event.get("age_sessions")
+        if isinstance(max_age_sessions, int) and isinstance(age_sessions, int):
+            return 0 <= age_sessions <= max_age_sessions
+        # Direct API/unit callers without session metadata retain a conservative
+        # calendar fallback. The historical scanner supplies age_sessions.
+        return 0 <= age_days <= DRIVER_FRESHNESS_MAX_AGE_DAYS
+
+    fresh_events = [
+        event for event, age_days in event_age_pairs
+        if event_is_fresh(event, age_days)
+    ]
+    fresh_event_count = len(fresh_events)
+    fresh_qualified_event_count = sum(
+        event.get("event_type") in qualified_event_types for event in fresh_events
+    )
+    fresh_candidate_event_count = sum(
+        event.get("event_type") in candidate_event_types for event in fresh_events
+    )
     persistent_event_count = sum(
         1 for event in events
         if isinstance(event, dict)
@@ -336,8 +342,11 @@ def evaluate_unified_mainwave_observation(
         "driver_type_qualified": driver_type_qualified,
         "verified_pit_event_count": verified_event_count,
         "driver_event_age_days": event_ages,
+        "driver_fresh_event_count_type_aware": fresh_event_count,
         "driver_fresh_event_count_90d": fresh_event_count,
+        "driver_fresh_qualified_event_count_type_aware": fresh_qualified_event_count,
         "driver_fresh_qualified_event_count_90d": fresh_qualified_event_count,
+        "driver_fresh_candidate_event_count_type_aware": fresh_candidate_event_count,
         "driver_fresh_candidate_event_count_90d": fresh_candidate_event_count,
         "driver_persistent_event_count": persistent_event_count,
         "driver_evidence_stale": stale_driver_evidence,
