@@ -427,6 +427,25 @@ class DriverEvidenceWindowTests(unittest.TestCase):
         self.assertEqual(selected[0]["_age_sessions"], 0)
         self.assertEqual(selected[0]["first_public_date"], "2015-01-05")
 
+
+    def test_explicit_effective_trade_date_blocks_intraday_publication_until_next_session(self):
+        session_index = {
+            "2014-06-26": 100,
+            "2014-06-27": 101,
+            "2014-06-30": 102,
+        }
+        event = {
+            "event_id": "same_day_policy_disclosure",
+            "first_public_date": "2014-06-26",
+            "first_eligible_session": "2014-06-26",
+            "effective_trade_date": "2014-06-27",
+        }
+        self.assertEqual(select_driver_events([event], session_index, 100, 252), [])
+        selected = select_driver_events([event], session_index, 101, 252)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["_effective_session_date"], "2014-06-27")
+        self.assertEqual(selected[0]["_age_sessions"], 0)
+
     def test_holiday_disclosure_uses_explicit_eligible_date_then_next_stock_session(self):
         session_index = {
             "2024-02-19": 20,

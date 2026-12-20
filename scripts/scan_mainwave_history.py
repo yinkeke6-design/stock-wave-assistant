@@ -621,10 +621,13 @@ def select_driver_events(events: Optional[List[Dict[str, Any]]], session_index: 
             continue
         public_date = str(event.get("first_public_date") or "")[:10]
         eligible_date = str(event.get("first_eligible_session") or public_date)[:10]
-        if not public_date or not eligible_date:
+        declared_effective_date = str(event.get("effective_trade_date") or eligible_date)[:10]
+        if not public_date or not eligible_date or not declared_effective_date:
             continue
-        effective_date = max(public_date, eligible_date)
-        effective_date = max(public_date, eligible_date)
+        # Publication time and first executable issuer session are distinct.
+        # Explicit effective_trade_date is primary; calendar mapping below is
+        # a second safety net for holidays and suspensions.
+        effective_date = max(public_date, eligible_date, declared_effective_date)
         if effective_date in session_index:
             effective_session = effective_date
             event_index = session_index[effective_session]

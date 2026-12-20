@@ -18,17 +18,18 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
     def test_registry_has_only_pit_verified_provenance_bearing_events(self):
         self.assertTrue({
             "2013-10-31", "2014-04-18", "2014-04-28", "2014-06-16",
-            "2014-06-23", "2014-06-25", "2014-06-26", "2014-07-03", "2014-07-09",
-            "2014-08-27", "2014-10-08", "2014-11-17", "2015-01-05",
-            "2015-01-26", "2015-03-26", "2015-04-07", "2015-05-22",
+            "2014-06-23", "2014-06-25", "2014-06-27", "2014-07-03", "2014-07-09",
+            "2014-08-27", "2014-10-08", "2015-01-14",
+            "2015-01-26", "2015-03-26", "2015-05-21", "2015-05-22",
             "2017-03-03", "2017-04-21", "2019-02-01", "2020-02-03",
             "2024-03-06", "2024-10-08", "2025-04-10",
         }.issubset(set(self.events_by_date)))
         seen = set()
         for day, events in self.events_by_date.items():
             for event in events:
-                self.assertEqual(event["first_public_date"], day)
+                self.assertLessEqual(event["first_public_date"], day)
                 self.assertEqual(event["first_eligible_session"], day)
+                self.assertEqual(event.get("effective_trade_date", day), day)
                 self.assertTrue(event["published_date"] <= day)
                 self.assertTrue(event["pit_verified"])
                 self.assertTrue(event["beneficiary_verified"])
@@ -37,6 +38,30 @@ class ChangdianGrowthEventRegistryTests(unittest.TestCase):
                 self.assertGreaterEqual(len(event["evidence_quote"]), 8)
                 self.assertNotIn(event["event_id"], seen)
                 seen.add(event["event_id"])
+
+
+    def test_four_disclosures_are_available_only_on_correct_first_tradable_sessions(self):
+        expected = {
+            "CD-20140626-IC-GUIDELINE-POLICY-CONTEXT": ("2014-06-26", "2014-06-27"),
+            "CD-20141115-FC-PROJECT-FUND-REPLACEMENT": ("2014-11-15", "2015-01-14"),
+            "CD-20141231-STATS-CHIPPAC-ACQUISITION-PROPOSAL": ("2014-12-31", "2015-01-14"),
+            "CD-20150403-Q1-EARNINGS-GUIDANCE": ("2015-04-03", "2015-05-21"),
+        }
+        found = {}
+        for key, rows in self.events_by_date.items():
+            for event in rows:
+                if event["event_id"] in expected:
+                    found[event["event_id"]] = (key, event)
+        self.assertEqual(set(found), set(expected))
+        for event_id, (published, effective) in expected.items():
+            key, event = found[event_id]
+            self.assertEqual(event["published_date"], published)
+            self.assertEqual(event["first_public_date"], published)
+            self.assertEqual(event["first_eligible_session"], effective)
+            self.assertEqual(event["effective_trade_date"], effective)
+            self.assertEqual(key, effective)
+            self.assertEqual(event["availability_rule"],
+                             "FIRST_TRADABLE_SESSION_ON_OR_AFTER_EFFECTIVE_TRADE_DATE")
 
     def test_later_stage_events_use_next_available_session_and_keep_counterevidence(self):
         before = [e for day, rows in self.events_by_date.items() if day <= "2017-04-20" for e in rows]
