@@ -83,12 +83,16 @@ def evaluate_unified_mainwave_observation(
                 event_ages.append(age)
     fresh_event_count = sum(age <= DRIVER_FRESHNESS_MAX_AGE_DAYS for age in event_ages)
     fresh_qualified_event_count = 0
+    fresh_candidate_event_count = 0
     if asof is not None:
+      candidate_event_types = set().union(*(
+          TYPE_EVENTS.get(name, set()) for name in driver_candidates
+      )) if driver_candidates else set()
         qualified_event_types = set().union(*(
             TYPE_EVENTS.get(name, set()) for name in qualified_types
         )) if qualified_types else set()
         for event in events:
-            if not isinstance(event, dict) or event.get("event_type") not in qualified_event_types:
+            if not isinstance(event, dict):
                 continue
             try:
                 age = (asof - date.fromisoformat(
@@ -97,7 +101,10 @@ def evaluate_unified_mainwave_observation(
             except (TypeError, ValueError):
                 continue
             if 0 <= age <= DRIVER_FRESHNESS_MAX_AGE_DAYS:
-                fresh_qualified_event_count += 1
+                if event.get("event_type") in qualified_event_types:
+                    fresh_qualified_event_count += 1
+                if event.get("event_type") in candidate_event_types:
+                    fresh_candidate_event_count += 1
     persistent_event_count = sum(
         1 for event in events
         if isinstance(event, dict)
@@ -200,12 +207,35 @@ def evaluate_unified_mainwave_observation(
         and isinstance(breakout_60d, (int, float)) and breakout_60d <= 0
     )
 
+    # Early-transition route: surface the first orderly reclaim while a
+    # causal driver is still a candidate (not yet price-qualified). This is
+    # deliberately an unconfirmed launch candidate; it must not promote the
+    # causal type or create a trade signal. It targets the 2014-05-28 pattern:
+    # close reclaimed MA20/MA60 before MA20 slope turned positive.
+    early_transition_candidate = bool(
+        technical_stage == "WATCH"
+        and not risk_blockers
+        and strong_confluence
+        and bool(driver_candidates)
+        and verified_event_count >= 6
+        and fresh_candidate_event_count > 0
+        and isinstance(ret20, (int, float)) and 0 < ret20 <= 15
+        and isinstance(ret60, (int, float)) and -5 <= ret60 <= 15
+        and isinstance(close_vs_ma20, (int, float)) and close_vs_ma20 > 0
+        and isinstance(close_vs_ma60, (int, float)) and close_vs_ma60 > 0
+        and isinstance(drawdown_60d, (int, float)) and -20 <= drawdown_60d <= -5
+        and isinstance(volatility_ratio, (int, float)) and volatility_ratio <= 0.90
+        and isinstance(pos250, (int, float)) and pos250 <= 85
+        and isinstance(breakout_60d, (int, float)) and breakout_60d <= 0
+    )
+
     driver_backed = bool(qualified_types or driver_candidates)
     driver_type_qualified = bool(qualified_types)
     technical_observation_present = (
         technical_stage in ("WATCH", "TREND", "TRIGGER")
         or independent_driver_backed_breakout
         or recovery_ignition_candidate
+        or early_transition_candidate
     )
     candidate = bool(
         technical_observation_present
@@ -236,7 +266,7 @@ def evaluate_unified_mainwave_observation(
     launch_point_candidate = bool(
         candidate and (
             technical_stage == "TRIGGER" or independent_driver_backed_breakout
-            or recovery_ignition_candidate
+            or recovery_ignition_candidate or early_transition_candidate
         )
     )
     # Separate an early launch from a later-stage re-acceleration. These
@@ -252,7 +282,9 @@ def evaluate_unified_mainwave_observation(
     )
     initial_launch_candidate = bool(launch_point_candidate and not late_stage_breakout)
     reacceleration_candidate = bool(launch_point_candidate and late_stage_breakout)
-    if launch_point_candidate and recovery_ignition_candidate:
+    if launch_point_candidate and early_transition_candidate:
+        launch_point_candidate_status = "PARTIAL_PIT_DRIVER_EARLY_TREND_RECLAIM"
+    elif launch_point_candidate and recovery_ignition_candidate:
         launch_point_candidate_status = "DRIVER_BACKED_PULLBACK_RECOVERY_WITH_VERIFIED_CAUSAL_TYPE"
     elif launch_point_candidate and independent_driver_backed_breakout and qualified_types:
         launch_point_candidate_status = "DRIVER_BACKED_60D_BREAKOUT_WITH_VERIFIED_CAUSAL_TYPE"
@@ -292,6 +324,7 @@ def evaluate_unified_mainwave_observation(
         "technical_confirmation_status": (
             "TRIGGER_OR_TREND" if technical_stage in ("TRIGGER", "TREND")
             else "DRIVER_BACKED_PULLBACK_RECOVERY" if recovery_ignition_candidate
+            else "PIT_DRIVER_EARLY_TREND_RECLAIM" if early_transition_candidate
             else "DRIVER_BACKED_60D_BREAKOUT" if independent_driver_backed_breakout
             else "WATCH_ONLY" if technical_stage == "WATCH"
             else "NO_TECHNICAL_STAGE"
@@ -305,6 +338,7 @@ def evaluate_unified_mainwave_observation(
         "driver_event_age_days": event_ages,
         "driver_fresh_event_count_90d": fresh_event_count,
         "driver_fresh_qualified_event_count_90d": fresh_qualified_event_count,
+        "driver_fresh_candidate_event_count_90d": fresh_candidate_event_count,
         "driver_persistent_event_count": persistent_event_count,
         "driver_evidence_stale": stale_driver_evidence,
         "counter_evidence_count": counter_evidence_count,
@@ -321,6 +355,7 @@ def evaluate_unified_mainwave_observation(
         },
         "independent_driver_backed_breakout": independent_driver_backed_breakout,
         "recovery_ignition_candidate": recovery_ignition_candidate,
+        "early_transition_candidate": early_transition_candidate,
         "launch_point_candidate": launch_point_candidate,
         "initial_launch_candidate": initial_launch_candidate,
         "reacceleration_candidate": reacceleration_candidate,
@@ -336,7 +371,7 @@ def evaluate_unified_mainwave_observation(
             "Unified PIT research observation only. Verified driver evidence "
             "may be demoted when stale, while persistent production/customer/"
             "asset milestones remain active until explicitly reversed; extreme "
-            "extension and bearish-trend guards also block candidates. A distinct pullback-recovery route requires a qualified PIT driver, trend reclaim, positive MA20 slope, controlled returns/drawdown and volatility compression. Missing causal evidence remains unconfirmed. "
+            "extension and bearish-trend guards also block candidates. A qualified-driver pullback-recovery route requires positive MA20 slope; a separate early-transition route may surface a controlled reclaim with fresh candidate-type PIT evidence before type qualification, but remains unconfirmed. Missing causal evidence remains unconfirmed. "
             "No forward outcome or retrospective price label is used."
         ),
     }
