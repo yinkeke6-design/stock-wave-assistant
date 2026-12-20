@@ -161,6 +161,20 @@ def evaluate_unified_mainwave_observation(
     else:
         status = "NO_UNIFIED_CANDIDATE"
 
+    launch_point_candidate = bool(candidate and technical_stage == "TRIGGER")
+    if launch_point_candidate and qualified_types:
+        launch_point_candidate_status = "TECHNICAL_TRIGGER_WITH_VERIFIED_CAUSAL_TYPE"
+    elif launch_point_candidate and (driver_candidates or verified_event_count):
+        launch_point_candidate_status = "TECHNICAL_TRIGGER_WITH_PARTIAL_CAUSAL_EVIDENCE"
+    elif launch_point_candidate:
+        launch_point_candidate_status = "TECHNICAL_TRIGGER_WITHOUT_VERIFIED_CAUSAL_DRIVER"
+    elif candidate and technical_stage == "WATCH":
+        launch_point_candidate_status = "PRE_IGNITION_WATCH_ONLY"
+    elif candidate and technical_stage == "TREND":
+        launch_point_candidate_status = "TREND_CONTINUATION_NOT_INITIAL_LAUNCH"
+    else:
+        launch_point_candidate_status = "NO_LAUNCH_POINT_CANDIDATE"
+
     if qualified_types:
         causal_status = "VERIFIED_CAUSAL_TYPE"
     elif driver_candidates or verified_event_count:
@@ -201,6 +215,8 @@ def evaluate_unified_mainwave_observation(
             "ret20_pct": ret20, "ret60_pct": ret60, "ma20": ma20,
             "ma60": ma60, "pos250_pct": pos250,
         },
+        "launch_point_candidate": launch_point_candidate,
+        "launch_point_candidate_status": launch_point_candidate_status,
         "launch_point_confirmed": False,
         "trade_signal": "NONE",
         "interpretation": (
