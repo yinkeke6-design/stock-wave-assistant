@@ -364,6 +364,8 @@ def evaluate_unified_mainwave_observation(
         "driver_candidate_types": driver_candidates,
         "driver_type_qualified": driver_type_qualified,
         "verified_pit_event_count": verified_event_count,
+        "verified_pit_disclosure_date_count": int(repricing.get("verified_pit_disclosure_date_count") or 0),
+        "verified_pit_source_count": int(repricing.get("verified_pit_source_count") or 0),
         "driver_event_age_days": event_ages,
         "driver_fresh_event_count_type_aware": fresh_event_count,
         "driver_fresh_event_count_90d": fresh_event_count,
