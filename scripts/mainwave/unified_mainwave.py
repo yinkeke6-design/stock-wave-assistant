@@ -4,6 +4,11 @@ This is a research candidate layer, not a confirmed launch point or trade signal
 """
 from __future__ import annotations
 
+from datetime import date
+
+
+DRIVER_FRESHNESS_MAX_AGE_DAYS = 90
+
 
 def evaluate_unified_mainwave_observation(
     *,
@@ -13,16 +18,15 @@ def evaluate_unified_mainwave_observation(
     mainwave_type_classification: dict | None,
     technical_context: dict | None = None,
 ) -> dict:
-    """Fuse causal evidence, repricing, and point-in-time technical risk guards.
+    """Fuse causal evidence, repricing, and point-in-time risk guards.
 
-    The guards below do not use forward prices or retrospective outcome labels.
-    They demote extreme late-stage extension and a weak/rolling trend to
-    risk-blocked observations instead of allowing them through as launch
-    candidates. This remains research-only, not a trade signal.
+    Guards use only evidence and market data available on the as-of date.
+    They remain research observations, not trade signals.
     """
     repricing = early_repricing_observation or {}
     types = mainwave_type_classification or {}
     technical_context = technical_context or {}
+    effective_asof = repricing.get("asof_date") or asof_date
     tier = repricing.get("tier") or "证据不足"
     score = repricing.get("evidence_score")
     try:
@@ -42,17 +46,43 @@ def evaluate_unified_mainwave_observation(
     pos250 = technical_context.get("pos250_pct")
     risk_blockers = []
 
-    # Point-in-time late-stage extension guard: very large recent gains while
-    # already near the upper end of the 250-session range.
+    # A driver is not a perpetual catalyst. Demote only when verified events
+    # exist, at least one has a valid non-future public date, and none is within
+    # the 90-calendar-day freshness window. Missing/invalid dates do not imply
+    # staleness; persistent milestones need explicit refreshed evidence.
+    events = repricing.get("verified_pit_events") or []
+    event_ages = []
+    try:
+        asof = date.fromisoformat(str(effective_asof)[:10])
+    except (TypeError, ValueError):
+        asof = None
+    if asof is not None and events:
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            try:
+                age = (asof - date.fromisoformat(
+                    str(event.get("first_public_date") or "")[:10]
+                )).days
+            except (TypeError, ValueError):
+                continue
+            if age >= 0:
+                event_ages.append(age)
+    fresh_event_count = sum(age <= DRIVER_FRESHNESS_MAX_AGE_DAYS for age in event_ages)
+    stale_driver_evidence = bool(events) and bool(event_ages) and fresh_event_count == 0
+    if stale_driver_evidence:
+        risk_blockers.append("VERIFIED_DRIVER_EVIDENCE_STALE")
+
+    # Very large 20/60-session advances near the upper range are late-stage
+    # extension risk. The 70th percentile boundary is deliberately tested
+    # against the June-2015 false candidate; it is not a universal buy/sell rule.
     if (
         isinstance(ret20, (int, float)) and ret20 >= 50
         and isinstance(ret60, (int, float)) and ret60 >= 80
-        and isinstance(pos250, (int, float)) and pos250 >= 80
+        and isinstance(pos250, (int, float)) and pos250 >= 70
     ):
         risk_blockers.append("EXTREME_SHORT_TERM_EXTENSION")
 
-    # A positive 60-session return alone is not enough if the short trend has
-    # rolled below the medium trend and the latest 20-session impulse has stalled.
     if (
         isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
         and ma20 < ma60
@@ -76,7 +106,7 @@ def evaluate_unified_mainwave_observation(
     )
 
     if risk_blockers:
-        status = "RISK_BLOCKED_TECHNICAL_EXHAUSTION_OR_WEAK_TREND"
+        status = "RISK_BLOCKED_TECHNICAL_EXHAUSTION_OR_STALE_DRIVER"
     elif candidate and driver_backed:
         status = "DRIVER_BACKED_MAINWAVE_CANDIDATE"
     elif candidate:
@@ -98,8 +128,8 @@ def evaluate_unified_mainwave_observation(
         causal_status = "NO_VERIFIED_CAUSAL_DRIVER"
 
     return {
-        "schema_version": "unified-mainwave-observation-v2",
-        "asof_date": repricing.get("asof_date") or asof_date,
+        "schema_version": "unified-mainwave-observation-v3",
+        "asof_date": effective_asof,
         "status": status,
         "candidate": candidate,
         "strong_repricing_confluence": strong_confluence,
@@ -117,6 +147,9 @@ def evaluate_unified_mainwave_observation(
         "driver_candidates": driver_candidates,
         "qualified_mainwave_types": qualified_types,
         "verified_pit_event_count": verified_event_count,
+        "driver_event_age_days": event_ages,
+        "driver_fresh_event_count_90d": fresh_event_count,
+        "driver_evidence_stale": stale_driver_evidence,
         "counter_evidence_count": counter_evidence_count,
         "risk_review_required": counter_evidence_count > 0 or bool(risk_blockers),
         "technical_risk_blockers": risk_blockers,
@@ -127,9 +160,9 @@ def evaluate_unified_mainwave_observation(
         "launch_point_confirmed": False,
         "trade_signal": "NONE",
         "interpretation": (
-            "Unified PIT research observation only. A candidate may be blocked "
-            "by point-in-time technical exhaustion or weak-trend guards. Missing "
-            "causal evidence remains explicitly unconfirmed. No forward outcome "
-            "or retrospective price label is used in this decision."
+            "Unified PIT research observation only. Verified driver evidence "
+            "may be demoted when stale; extreme extension and weak-trend guards "
+            "also block candidates. Missing causal evidence remains unconfirmed. "
+            "No forward outcome or retrospective price label is used."
         ),
     }
