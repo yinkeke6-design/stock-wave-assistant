@@ -530,6 +530,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertTrue(result["candidate"])
         self.assertTrue(result["recovery_ignition_candidate"])
         self.assertTrue(result["launch_point_candidate"])
+        self.assertEqual(result["launch_lifecycle_phase"], "PULLBACK_RECOVERY_IGNITION_CANDIDATE")
         self.assertTrue(result["initial_launch_candidate"])
         self.assertEqual(
             result["launch_point_candidate_status"],
@@ -694,6 +695,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertTrue(result["early_transition_candidate"])
         self.assertTrue(result["launch_point_candidate"])
         self.assertEqual(result["launch_point_candidate_status"], "PARTIAL_PIT_DRIVER_EARLY_TREND_RECLAIM")
+        self.assertEqual(result["launch_lifecycle_phase"], "INITIAL_IGNITION_EARLY_TRANSITION_CANDIDATE")
         self.assertEqual(result["driver_fresh_candidate_event_count_90d"], 2)
         self.assertEqual(result["driver_fresh_qualified_event_count_90d"], 0)
         self.assertFalse(result["launch_point_confirmed"])
