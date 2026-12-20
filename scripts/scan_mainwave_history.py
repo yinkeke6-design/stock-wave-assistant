@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left
 import json
 from collections import Counter
 from pathlib import Path
@@ -595,16 +596,28 @@ def select_driver_events(events: Optional[List[Dict[str, Any]]], session_index: 
     if events is None:
         return None
     lookback_start = max(0, current_index - lookback_sessions + 1)
+    # A public disclosure may occur while the stock is suspended, on a holiday,
+    # or outside the stock's tradable-session index. Do not drop it merely
+    # because its publication date has no bar. Map it to the first tradable
+    # session on/after max(first_public_date, first_eligible_session).
+    ordered_sessions = sorted(session_index.items(), key=lambda item: item[1])
+    session_dates = [item[0] for item in ordered_sessions]
     selected = []
     for event in events:
         if not isinstance(event, dict):
             continue
-        event_date = str(event.get("first_public_date") or "")[:10]
-        if event_date not in session_index:
+        public_date = str(event.get("first_public_date") or "")[:10]
+        eligible_date = str(event.get("first_eligible_session") or public_date)[:10]
+        if not public_date or not eligible_date:
             continue
-        event_index = session_index[event_date]
+        effective_date = max(public_date, eligible_date)
+        effective_position = bisect_left(session_dates, effective_date)
+        if effective_position >= len(ordered_sessions):
+            continue
+        effective_session, event_index = ordered_sessions[effective_position]
         if lookback_start <= event_index <= current_index:
             row = dict(event)
+            row["_effective_session_date"] = effective_session
             row["_age_sessions"] = current_index - event_index
             selected.append(row)
     return selected
