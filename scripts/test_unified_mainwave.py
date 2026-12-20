@@ -4,6 +4,45 @@ from mainwave.unified_mainwave import evaluate_unified_mainwave_observation
 
 
 class UnifiedMainwaveObservationTests(unittest.TestCase):
+
+    def test_early_transition_requires_two_distinct_pit_disclosure_dates(self):
+        events = [
+            {"event_type": "order_activity_increased", "first_public_date": "2014-04-18", "age_sessions": 20},
+            {"event_type": "capacity_utilization_improved", "first_public_date": "2014-04-18", "age_sessions": 20},
+            {"event_type": "product_reliability_qualified", "first_public_date": "2014-04-18", "age_sessions": 20},
+            {"event_type": "mass_production_started", "first_public_date": "2014-04-18", "age_sessions": 20},
+            {"event_type": "revenue_growth", "first_public_date": "2014-04-18", "age_sessions": 20},
+            {"event_type": "profit_growth", "first_public_date": "2014-04-18", "age_sessions": 20},
+        ]
+        base = {
+            "asof_date": "2014-05-28", "tier": "多类证据共振观察",
+            "evidence_score": 5.75, "evidence_group_count": 6,
+            "verified_pit_event_count": 6, "verified_pit_events": events,
+        }
+        types = {"driver_candidates": ["TECHNICAL_BREAKTHROUGH"], "qualified_types": []}
+        context = {
+            "ret20_pct": 12.31, "ret60_pct": -3.94,
+            "close_vs_ma20_pct": 2.0, "close_vs_ma60_pct": 1.0,
+            "drawdown_from_60d_high_pct": -8.0,
+            "recent_to_prior_volatility_ratio": 0.8, "pos250_pct": 70.0,
+        }
+        one_date = evaluate_unified_mainwave_observation(
+            asof_date="2014-05-28", technical_stage="WATCH",
+            early_repricing_observation={**base, "verified_pit_disclosure_date_count": 1},
+            mainwave_type_classification=types, technical_context=context,
+        )
+        self.assertFalse(one_date["early_transition_candidate"])
+        self.assertFalse(one_date["launch_point_candidate"])
+        two_dates = evaluate_unified_mainwave_observation(
+            asof_date="2014-05-28", technical_stage="WATCH",
+            early_repricing_observation={**base, "verified_pit_disclosure_date_count": 2},
+            mainwave_type_classification=types, technical_context=context,
+        )
+        self.assertTrue(two_dates["early_transition_candidate"])
+        self.assertTrue(two_dates["launch_point_candidate"])
+        self.assertFalse(two_dates["launch_point_confirmed"])
+        self.assertEqual(two_dates["trade_signal"], "NONE")
+
     def test_strong_repricing_confluence_surfaces_unconfirmed_candidate(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2026-01-12",
