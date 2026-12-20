@@ -223,7 +223,10 @@ def evaluate_unified_mainwave_observation(
         and not risk_blockers
         and strong_confluence
         and bool(driver_candidates)
-        and verified_event_count >= 6
+        # Require at least two distinct public disclosure dates. A single
+        # annual-report filing can contain many metrics; event-row count alone
+        # must not masquerade as independent confirmation.
+        and int(repricing.get("verified_pit_disclosure_date_count") or 0) >= 2
         and fresh_candidate_event_count > 0
         and isinstance(ret20, (int, float)) and 0 < ret20 <= 15
         and isinstance(ret60, (int, float)) and -5 <= ret60 <= 15
