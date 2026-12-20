@@ -309,6 +309,26 @@ def evaluate_unified_mainwave_observation(
     else:
         launch_point_candidate_status = "NO_LAUNCH_POINT_CANDIDATE"
 
+    # Lifecycle phase is an as-of observation label, not a trade signal.
+    # Recovery is checked before early transition because both can coexist
+    # during a confirmed-driver pullback/reclaim.
+    if risk_blockers:
+        launch_lifecycle_phase = "STRUCTURAL_RISK_BLOCKED"
+    elif recovery_ignition_candidate:
+        launch_lifecycle_phase = "PULLBACK_RECOVERY_IGNITION_CANDIDATE"
+    elif early_transition_candidate:
+        launch_lifecycle_phase = "INITIAL_IGNITION_EARLY_TRANSITION_CANDIDATE"
+    elif reacceleration_candidate:
+        launch_lifecycle_phase = "LATE_STAGE_REACCELERATION_REVIEW"
+    elif candidate and technical_stage == "TREND":
+        launch_lifecycle_phase = "TREND_CONTINUATION_OBSERVATION"
+    elif candidate and technical_stage == "WATCH":
+        launch_lifecycle_phase = "PRE_IGNITION_WATCH"
+    elif candidate:
+        launch_lifecycle_phase = "MAINWAVE_CANDIDATE_UNCLASSIFIED"
+    else:
+        launch_lifecycle_phase = "NO_ACTIVE_MAINWAVE_PHASE"
+
     if qualified_types:
         causal_status = "VERIFIED_CAUSAL_TYPE"
     elif driver_candidates or verified_event_count:
@@ -374,6 +394,7 @@ def evaluate_unified_mainwave_observation(
             else "NOT_A_LAUNCH_TRIGGER"
         ),
         "launch_point_candidate_status": launch_point_candidate_status,
+        "launch_lifecycle_phase": launch_lifecycle_phase,
         "launch_point_confirmed": False,
         "trade_signal": "NONE",
         "interpretation": (
