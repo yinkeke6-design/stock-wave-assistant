@@ -410,6 +410,39 @@ class DriverEvidenceWindowTests(unittest.TestCase):
             ["inside-oldest", "asof"],
         )
 
+    def test_maps_disclosure_during_suspension_to_first_tradable_session(self):
+        session_index = {
+            "2015-01-14": 10,
+            "2015-01-15": 11,
+            "2015-01-16": 12,
+        }
+        events = [{
+            "event_id": "suspended-acquisition",
+            "first_public_date": "2015-01-05",
+            "first_eligible_session": "2015-01-05",
+        }]
+        selected = select_driver_events(events, session_index, 10, 252)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["_effective_session_date"], "2015-01-14")
+        self.assertEqual(selected[0]["_age_sessions"], 0)
+        self.assertEqual(selected[0]["first_public_date"], "2015-01-05")
+
+    def test_holiday_disclosure_uses_explicit_eligible_date_then_next_stock_session(self):
+        session_index = {
+            "2024-02-19": 20,
+            "2024-02-20": 21,
+            "2024-02-21": 22,
+        }
+        events = [{
+            "event_id": "holiday-disclosure",
+            "first_public_date": "2024-02-10",
+            "first_eligible_session": "2024-02-19",
+        }]
+        selected = select_driver_events(events, session_index, 21, 252)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["_effective_session_date"], "2024-02-19")
+        self.assertEqual(selected[0]["_age_sessions"], 1)
+
     def test_compares_126_252_and_504_session_windows(self):
         session_index = {f"S{i}": i for i in range(600)}
         events = [
