@@ -19,6 +19,8 @@ on:
       - "scripts/test_audit_unified_mainwave_outcomes.py"
       - "scripts/research_mainwave_guard_sensitivity.py"
       - "scripts/test_research_mainwave_guard_sensitivity.py"
+      - "scripts/research_mainwave_driver_freshness.py"
+      - "scripts/test_research_mainwave_driver_freshness.py"
       - "scripts/test_retrospective_candidate_timeline.py"
       - "scripts/mainwave/stage_machine.py"
       - "scripts/test_mainwave_stage_machine.py"
@@ -153,6 +155,22 @@ jobs:
           assert p["candidate_generation_modified"] is False
           assert p["scenario_count"] == 45
           print(json.dumps({"scenario_count":p["scenario_count"],"windows":p["windows"]},ensure_ascii=False))
+          PY
+
+      - name: Audit PIT driver freshness decay (research only)
+        env:
+          PYTHONPATH: scripts
+        run: |
+          set -euo pipefail
+          python scripts/research_mainwave_driver_freshness.py --input-dir output --output output/CHANGDIAN-DRIVER-FRESHNESS.json
+          python - <<'PY'
+          import json
+          p=json.load(open("output/CHANGDIAN-DRIVER-FRESHNESS.json",encoding="utf-8"))
+          assert p["research_only"] is True
+          assert p["candidate_generation_modified"] is False
+          assert p["event_age_limits_days"] == [60,90,120,150,180,270]
+          assert len(p["windows"]) == 3
+          print(json.dumps({"age_limits":p["event_age_limits_days"],"windows":[x["driver_lookback_sessions"] for x in p["windows"]]},ensure_ascii=False))
           PY
 
       - name: Upload Changdian multi-window replays
