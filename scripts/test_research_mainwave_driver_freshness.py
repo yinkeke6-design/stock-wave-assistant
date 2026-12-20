@@ -53,10 +53,10 @@ class DriverFreshnessAuditTests(unittest.TestCase):
 
     def test_stale_only_candidate_demoted_but_no_event_candidate_retained(self):
         rows = [
-            {"date": "d1", "close": 10,
+            {"date": "2020-06-01", "close": 10,
              "unified_mainwave_observation": {"candidate": True},
              "early_repricing_observation": {"verified_pit_events": []}},
-            {"date": "d2", "close": 11,
+            {"date": "2020-06-02", "close": 11,
              "unified_mainwave_observation": {"candidate": True},
              "early_repricing_observation": {"verified_pit_events": [
                  {"event_id": "old", "first_public_date": "2019-01-01"}]}},
