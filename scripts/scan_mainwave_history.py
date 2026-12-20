@@ -602,6 +602,13 @@ def select_driver_events(events: Optional[List[Dict[str, Any]]], session_index: 
     # session on/after max(first_public_date, first_eligible_session).
     ordered_sessions = sorted(session_index.items(), key=lambda item: item[1])
     session_dates = [item[0] for item in ordered_sessions]
+    def is_iso_day(value: str) -> bool:
+        return (
+            isinstance(value, str) and len(value) == 10
+            and value[4:5] == "-" and value[7:8] == "-"
+            and value[:4].isdigit() and value[5:7].isdigit() and value[8:10].isdigit()
+        )
+    can_map_calendar_dates = all(is_iso_day(day) for day in session_dates)
     selected = []
     for event in events:
         if not isinstance(event, dict):
@@ -612,9 +619,19 @@ def select_driver_events(events: Optional[List[Dict[str, Any]]], session_index: 
             continue
         effective_date = max(public_date, eligible_date)
         effective_position = bisect_left(session_dates, effective_date)
-        if effective_position >= len(ordered_sessions):
+        effective_date = max(public_date, eligible_date)
+        if effective_date in session_index:
+            effective_session = effective_date
+            event_index = session_index[effective_session]
+        elif can_map_calendar_dates:
+            effective_position = bisect_left(session_dates, effective_date)
+            if effective_position >= len(ordered_sessions):
+                continue
+            effective_session, event_index = ordered_sessions[effective_position]
+        else:
+            # Non-calendar synthetic session keys are supported for tests and
+            # API callers, but cannot be calendar-mapped safely.
             continue
-        effective_session, event_index = ordered_sessions[effective_position]
         if lookback_start <= event_index <= current_index:
             row = dict(event)
             row["_effective_session_date"] = effective_session
