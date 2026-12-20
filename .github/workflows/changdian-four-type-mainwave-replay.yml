@@ -18,6 +18,9 @@ on:
       - "scripts/mainwave/unified_mainwave.py"
       - "scripts/test_unified_mainwave.py"
       - "scripts/audit_unified_mainwave_outcomes.py"
+      - "scripts/audit_unified_mainwave_execution.py"
+      - "scripts/test_strict_t_plus_1_execution.py"
+      - "scripts/mainwave/market_engine.py"
       - "scripts/test_audit_unified_mainwave_outcomes.py"
       - "scripts/research_mainwave_guard_sensitivity.py"
       - "scripts/test_research_mainwave_guard_sensitivity.py"
@@ -76,8 +79,8 @@ jobs:
           test -s /tmp/baostock-data/securities.csv
           gzip -t /tmp/baostock-data/daily_all.csv.gz
           gzip -t /tmp/baostock-data/adjust_factors_all.csv.gz
-          python -m py_compile scripts/research_changdian_pit_evidence_coverage.py scripts/research_mainwave_driver_freshness.py scripts/research_mainwave_guard_sensitivity.py scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
-          python -m unittest scripts.test_research_changdian_pit_evidence_coverage scripts.test_research_mainwave_driver_freshness scripts.test_research_mainwave_guard_sensitivity scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
+          python -m py_compile scripts/audit_unified_mainwave_execution.py scripts/test_strict_t_plus_1_execution.py scripts/research_changdian_pit_evidence_coverage.py scripts/research_mainwave_driver_freshness.py scripts/research_mainwave_guard_sensitivity.py scripts/audit_unified_mainwave_outcomes.py scripts/mainwave/unified_mainwave.py scripts/scan_mainwave_history.py scripts/mainwave/company_growth.py scripts/mainwave/mainwave_types.py scripts/mainwave/earnings_precursor.py scripts/mainwave/early_repricing.py scripts/mainwave/stage_machine.py
+          python -m unittest scripts.test_strict_t_plus_1_execution scripts.test_research_changdian_pit_evidence_coverage scripts.test_research_mainwave_driver_freshness scripts.test_research_mainwave_guard_sensitivity scripts.test_audit_unified_mainwave_outcomes scripts.test_unified_mainwave scripts.test_retrospective_candidate_timeline scripts.test_company_growth scripts.test_mainwave_types scripts.test_earnings_precursor scripts.test_early_repricing scripts.test_scan_mainwave_history scripts.test_changdian_growth_event_registry scripts.test_mainwave_stage_machine -v
 
       - name: Replay Changdian snapshots across 126/252/504-session evidence windows
         env:
@@ -172,6 +175,28 @@ jobs:
               --input "output/CHANGDIAN-FOUR-TYPE-REPLAY-${window}.json" \
               --output "output/CHANGDIAN-UNIFIED-OUTCOME-AUDIT-${window}.json"
           done
+
+      - name: Audit unified candidate episodes with strict next-session execution
+        env:
+          PYTHONPATH: scripts
+          BAOSTOCK_DATA_DIR: /tmp/baostock-data
+          MAINWAVE_CACHE_DIR: /tmp/changdian-four-type-cache
+        run: |
+          set -euo pipefail
+          for window in 126 252 504; do
+            python scripts/audit_unified_mainwave_execution.py \\
+              --input "output/CHANGDIAN-FOUR-TYPE-REPLAY-${window}.json" \\
+              --output "output/CHANGDIAN-STRICT-T1-EXECUTION-${window}.json" \\
+              --code sh.600584
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          reports=[json.load(open(p,encoding="utf-8")) for p in sorted(Path("output").glob("CHANGDIAN-STRICT-T1-EXECUTION-*.json"))]
+          assert len(reports)==3
+          assert all(x["research_only"] and x["trade_signal_generation_modified"] is False for x in reports)
+          print(json.dumps([{"episodes":x["candidate_episode_count"],"filled":x["strict_t1_filled_episode_count"],"blocked":x["strict_t1_blocked_episode_count"]} for x in reports],ensure_ascii=False))
+          PY
 
       - name: Sweep PIT technical guards and post-exhaustion cooldowns
         env:
