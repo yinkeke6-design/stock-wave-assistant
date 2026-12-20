@@ -49,6 +49,8 @@ def evaluate_unified_mainwave_observation(
     ma20 = technical_context.get("ma20")
     ma60 = technical_context.get("ma60")
     pos250 = technical_context.get("pos250_pct")
+    breakout_60d = technical_context.get("close_vs_prior_60d_high_pct")
+    close_vs_ma20 = technical_context.get("close_vs_ma20_pct")
     risk_blockers = []
 
     # A driver is not a perpetual catalyst. Demote only when verified events
@@ -129,12 +131,31 @@ def evaluate_unified_mainwave_observation(
     ):
         risk_blockers.append("BEARISH_TREND_DETERIORATION")
 
+    # A causal price breakout must remain observable even when the legacy
+    # base-shape classifier returns no stage. This path is deliberately narrow:
+    # a current PIT driver, a close above the prior 60-session high, positive
+    # 20/60-session returns, bullish MA alignment, and a close above MA20.
+    # It is a research launch candidate, never a confirmed launch or trade.
+    independent_driver_backed_breakout = bool(
+        technical_stage is None
+        and (qualified_types or driver_candidates)
+        and isinstance(breakout_60d, (int, float)) and breakout_60d > 0
+        and isinstance(ret20, (int, float)) and ret20 > 0
+        and isinstance(ret60, (int, float)) and ret60 > 0
+        and isinstance(ma20, (int, float)) and isinstance(ma60, (int, float))
+        and ma20 >= ma60
+        and isinstance(close_vs_ma20, (int, float)) and close_vs_ma20 > 0
+    )
+
     strong_confluence = (
         tier == "多类证据共振观察" and score >= 5.5 and group_count >= 5
     )
     driver_backed = bool(qualified_types or driver_candidates)
     driver_type_qualified = bool(qualified_types)
-    technical_observation_present = technical_stage in ("WATCH", "TREND", "TRIGGER")
+    technical_observation_present = (
+        technical_stage in ("WATCH", "TREND", "TRIGGER")
+        or independent_driver_backed_breakout
+    )
     candidate = bool(
         technical_observation_present
         and not risk_blockers
@@ -161,8 +182,16 @@ def evaluate_unified_mainwave_observation(
     else:
         status = "NO_UNIFIED_CANDIDATE"
 
-    launch_point_candidate = bool(candidate and technical_stage == "TRIGGER")
-    if launch_point_candidate and qualified_types:
+    launch_point_candidate = bool(
+        candidate and (
+            technical_stage == "TRIGGER" or independent_driver_backed_breakout
+        )
+    )
+    if launch_point_candidate and independent_driver_backed_breakout and qualified_types:
+        launch_point_candidate_status = "DRIVER_BACKED_60D_BREAKOUT_WITH_VERIFIED_CAUSAL_TYPE"
+    elif launch_point_candidate and independent_driver_backed_breakout:
+        launch_point_candidate_status = "DRIVER_BACKED_60D_BREAKOUT_WITH_PARTIAL_CAUSAL_EVIDENCE"
+    elif launch_point_candidate and qualified_types:
         launch_point_candidate_status = "TECHNICAL_TRIGGER_WITH_VERIFIED_CAUSAL_TYPE"
     elif launch_point_candidate and (driver_candidates or verified_event_count):
         launch_point_candidate_status = "TECHNICAL_TRIGGER_WITH_PARTIAL_CAUSAL_EVIDENCE"
@@ -196,6 +225,7 @@ def evaluate_unified_mainwave_observation(
         "technical_confirmation_status": (
             "TRIGGER_OR_TREND" if technical_stage in ("TRIGGER", "TREND")
             else "WATCH_ONLY" if technical_stage == "WATCH"
+            else "DRIVER_BACKED_60D_BREAKOUT" if independent_driver_backed_breakout
             else "NO_TECHNICAL_STAGE"
         ),
         "causal_confirmation_status": causal_status,
@@ -215,6 +245,7 @@ def evaluate_unified_mainwave_observation(
             "ret20_pct": ret20, "ret60_pct": ret60, "ma20": ma20,
             "ma60": ma60, "pos250_pct": pos250,
         },
+        "independent_driver_backed_breakout": independent_driver_backed_breakout,
         "launch_point_candidate": launch_point_candidate,
         "launch_point_candidate_status": launch_point_candidate_status,
         "launch_point_confirmed": False,

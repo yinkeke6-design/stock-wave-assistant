@@ -211,6 +211,12 @@ def compact_state(technical: Dict[str, Any], result: Dict[str, Any], lifecycle: 
                 "ma20": technical.get("ma20"),
                 "ma60": technical.get("ma60"),
                 "pos250_pct": technical.get("pos_in_250d_pct"),
+                "close_vs_prior_60d_high_pct": (
+                    (technical.get("technical_path_evidence") or {}).get("breakout") or {}
+                ).get("close_vs_prior_60d_high_pct"),
+                "close_vs_ma20_pct": (
+                    (technical.get("technical_path_evidence") or {}).get("trend_recovery") or {}
+                ).get("close_vs_ma20_pct"),
             },
         ),
         # Financial precursor is a shadow observation only; it never promotes a driver candidate or trade signal.

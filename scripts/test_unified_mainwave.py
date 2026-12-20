@@ -337,5 +337,81 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertNotIn("VERIFIED_DRIVER_EVIDENCE_STALE", result["technical_risk_blockers"])
 
 
+    def test_driver_backed_60d_breakout_survives_missing_base_stage(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2015-01-15",
+            technical_stage=None,
+            early_repricing_observation={
+                "asof_date": "2015-01-15", "tier": "多类证据共振观察",
+                "evidence_score": 11.85, "evidence_group_count": 7,
+                "verified_pit_event_count": 17,
+            },
+            mainwave_type_classification={
+                "driver_candidates": [
+                    "TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION",
+                    "ASSET_REPRICING",
+                ],
+                "qualified_types": [
+                    "TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION",
+                ],
+            },
+            technical_context={
+                "ret20_pct": 9.46, "ret60_pct": 40.84,
+                "ma20": 41.0989, "ma60": 39.4585, "pos250_pct": 100.0,
+                "close_vs_prior_60d_high_pct": 5.744,
+                "close_vs_ma20_pct": 14.942,
+            },
+        )
+        self.assertTrue(result["candidate"])
+        self.assertTrue(result["independent_driver_backed_breakout"])
+        self.assertTrue(result["launch_point_candidate"])
+        self.assertEqual(
+            result["launch_point_candidate_status"],
+            "DRIVER_BACKED_60D_BREAKOUT_WITH_VERIFIED_CAUSAL_TYPE",
+        )
+        self.assertFalse(result["launch_point_confirmed"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
+    def test_60d_breakout_without_causal_driver_does_not_create_launch_candidate(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2015-01-15",
+            technical_stage=None,
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 11.85,
+                "evidence_group_count": 7, "verified_pit_event_count": 0,
+            },
+            mainwave_type_classification={"driver_candidates": [], "qualified_types": []},
+            technical_context={
+                "ret20_pct": 9.46, "ret60_pct": 40.84,
+                "ma20": 41.0989, "ma60": 39.4585,
+                "close_vs_prior_60d_high_pct": 5.744,
+                "close_vs_ma20_pct": 14.942,
+            },
+        )
+        self.assertFalse(result["independent_driver_backed_breakout"])
+        self.assertFalse(result["launch_point_candidate"])
+
+    def test_driver_backed_price_recovery_below_60d_high_is_not_launch_trigger(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2015-01-14",
+            technical_stage=None,
+            early_repricing_observation={
+                "tier": "多类证据共振观察", "evidence_score": 13.6,
+                "evidence_group_count": 8, "verified_pit_event_count": 19,
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH", "EARNINGS_ACCELERATION"],
+            },
+            technical_context={
+                "ret20_pct": 4.21, "ret60_pct": 29.98,
+                "ma20": 40.8946, "ma60": 39.2302,
+                "close_vs_prior_60d_high_pct": -3.883,
+                "close_vs_ma20_pct": 4.998,
+            },
+        )
+        self.assertFalse(result["independent_driver_backed_breakout"])
+        self.assertFalse(result["launch_point_candidate"])
+
 if __name__ == "__main__":
     unittest.main()
