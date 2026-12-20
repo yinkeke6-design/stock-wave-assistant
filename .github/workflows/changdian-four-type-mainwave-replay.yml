@@ -184,9 +184,9 @@ jobs:
         run: |
           set -euo pipefail
           for window in 126 252 504; do
-            python scripts/audit_unified_mainwave_execution.py \\
-              --input "output/CHANGDIAN-FOUR-TYPE-REPLAY-${window}.json" \\
-              --output "output/CHANGDIAN-STRICT-T1-EXECUTION-${window}.json" \\
+            python scripts/audit_unified_mainwave_execution.py \
+              --input "output/CHANGDIAN-FOUR-TYPE-REPLAY-${window}.json" \
+              --output "output/CHANGDIAN-STRICT-T1-EXECUTION-${window}.json" \
               --code sh.600584
           done
           python - <<'PY'
