@@ -13,7 +13,7 @@ on:
       source_run_id:
         description: "Successful PIT replay run containing the 252-session daily scan"
         required: true
-        default: "50484142610"
+        default: "50616615166"
       max_pages:
         description: "Maximum CNINFO pages per merged wave window"
         required: true
@@ -43,8 +43,8 @@ jobs:
       - name: Download pinned 126/252/504 PIT replay artifact
         uses: actions/download-artifact@v4
         with:
-          name: CHANGDIAN-FOUR-TYPE-PIT-REPLAY-MATRIX-${{ inputs.source_run_id || '50484142610' }}
-          run-id: ${{ inputs.source_run_id || '50484142610' }}
+          name: CHANGDIAN-FOUR-TYPE-PIT-REPLAY-MATRIX-${{ inputs.source_run_id || '50616615166' }}
+          run-id: ${{ inputs.source_run_id || '50616615166' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: /tmp/changdian-replay
 
