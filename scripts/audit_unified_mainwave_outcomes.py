@@ -52,6 +52,77 @@ def _path_metrics(closes: list[float], start: int, horizon: int) -> dict[str, An
     }
 
 
+
+def _candidate_episode_audit(rows: list[dict[str, Any]], max_gap_sessions: int) -> list[dict[str, Any]]:
+    """Split candidate observations by gaps measured in actual trading sessions.
+
+    This is an evaluation-only segmentation sensitivity, not a live signal rule.
+    The source rows are already ordered trading sessions; no future prices are read.
+    """
+    observed = []
+    for session_index, row in enumerate(rows):
+        obs = row.get("unified_mainwave_observation") or {}
+        if obs.get("candidate"):
+            observed.append((session_index, row, obs))
+    if not observed:
+        return []
+
+    groups: list[list[tuple[int, dict[str, Any], dict[str, Any]]]] = []
+    for item in observed:
+        if not groups or item[0] - groups[-1][-1][0] > max_gap_sessions:
+            groups.append([item])
+        else:
+            groups[-1].append(item)
+
+    episodes = []
+    for number, group in enumerate(groups, 1):
+        first_i, first_row, first_obs = group[0]
+        last_i, last_row, _ = group[-1]
+        initial_days = [x for x in group if (x[2].get("initial_launch_candidate") or x[2].get("early_transition_candidate"))]
+        reaccel_days = [x for x in group if x[2].get("reacceleration_candidate")]
+        qualified_types = sorted({
+            name for _, _, obs in group
+            for name in (obs.get("qualified_mainwave_types") or [])
+        })
+        driver_types = sorted({
+            name for _, _, obs in group
+            for name in (obs.get("driver_candidate_types") or [])
+        })
+        episodes.append({
+            "episode_number": number,
+            "first_date": first_row.get("date"),
+            "last_date": last_row.get("date"),
+            "first_session_index": first_i,
+            "last_session_index": last_i,
+            "candidate_observation_days": len(group),
+            "initial_launch_candidate_days": len(initial_days),
+            "reacceleration_candidate_days": len(reaccel_days),
+            "first_initial_launch_candidate_date": initial_days[0][1].get("date") if initial_days else None,
+            "first_reacceleration_candidate_date": reaccel_days[0][1].get("date") if reaccel_days else None,
+            "driver_candidate_types_seen": driver_types,
+            "qualified_driver_types_seen": qualified_types,
+            "first_day_causal_status": first_obs.get("causal_confirmation_status"),
+            "first_day_technical_status": first_obs.get("technical_confirmation_status"),
+            "confirmed_launch_days": sum(bool(x[2].get("launch_point_confirmed")) for x in group),
+            "trade_signal_days": sum(x[1].get("trade_signal") not in (None, "", "NONE") for x in group),
+            "evaluation_only": True,
+        })
+    return episodes
+
+
+def _episode_gap_sensitivity(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for gap in (5, 10, 20):
+        episodes = _candidate_episode_audit(rows, gap)
+        result[str(gap)] = {
+            "max_gap_sessions": gap,
+            "episode_count": len(episodes),
+            "candidate_observation_days": sum(x["candidate_observation_days"] for x in episodes),
+            "episodes": episodes,
+        }
+    return result
+
+
 def audit_report(report: dict[str, Any]) -> dict[str, Any]:
     rows = report.get("daily_states") or []
     summary = report.get("daily_state_summary") or {}
@@ -120,8 +191,10 @@ def audit_report(report: dict[str, Any]) -> dict[str, Any]:
             "worst_max_adverse_excursion_pct": min(adverse) if adverse else None,
         }
 
+    episode_sensitivity = _episode_gap_sensitivity(rows)
+
     return {
-        "schema_version": "unified-mainwave-forward-outcome-audit-v1",
+        "schema_version": "unified-mainwave-forward-outcome-audit-v2",
         "research_only": True,
         "candidate_generation_modified": False,
         "price_source": report.get("price_source"),
@@ -135,6 +208,8 @@ def audit_report(report: dict[str, Any]) -> dict[str, Any]:
         "retrospective_price_label_count": len(labels),
         "aggregate_forward_path": aggregate,
         "candidate_clusters": audited,
+        "candidate_episode_gap_sensitivity": episode_sensitivity,
+        "episode_segmentation_note": "Episodes are grouped by gaps between candidate observations measured in trading sessions. 5/10/20-session values are sensitivity views only, not a selected production threshold. No forward outcome or retrospective label is used to define boundaries.",
         "methodology": {
             "entry_reference": "candidate first-date close; descriptive only, not a next-open fill",
             "horizons": list(HORIZONS),
