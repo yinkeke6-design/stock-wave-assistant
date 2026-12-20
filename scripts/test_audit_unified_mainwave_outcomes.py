@@ -58,6 +58,38 @@ class UnifiedMainwaveOutcomeAuditTests(unittest.TestCase):
             1,
         )
 
+    def test_candidate_episode_split_uses_trading_session_gap_and_is_evaluation_only(self):
+        rows = []
+        dates = [f"2020-03-{i+1:02d}" for i in range(30)]
+        for i in range(30):
+            candidate = i in (0, 1, 2, 15, 16, 29)
+            rows.append({
+                "date": dates[i],
+                "close": 100.0 + i,
+                "trade_signal": "NONE",
+                "unified_mainwave_observation": {
+                    "candidate": candidate,
+                    "initial_launch_candidate": i in (0, 1),
+                    "early_transition_candidate": i == 0,
+                    "reacceleration_candidate": i == 15,
+                    "launch_point_confirmed": False,
+                    "causal_confirmation_status": "PARTIAL_PIT_CAUSAL_EVIDENCE",
+                    "technical_confirmation_status": "PIT_DRIVER_EARLY_TREND_RECLAIM",
+                    "driver_candidate_types": ["TECHNICAL_BREAKTHROUGH"],
+                    "qualified_mainwave_types": [],
+                },
+            })
+        from scripts.audit_unified_mainwave_outcomes import _candidate_episode_audit
+        episodes = _candidate_episode_audit(rows, max_gap_sessions=5)
+        self.assertEqual(len(episodes), 3)
+        self.assertEqual([x["first_date"] for x in episodes], [
+            "2020-03-01", "2020-03-16", "2020-03-30"
+        ])
+        self.assertEqual(episodes[0]["initial_launch_candidate_days"], 2)
+        self.assertEqual(episodes[1]["reacceleration_candidate_days"], 1)
+        self.assertEqual(sum(x["confirmed_launch_days"] for x in episodes), 0)
+        self.assertTrue(all(x["evaluation_only"] for x in episodes))
+
 
 if __name__ == "__main__":
     unittest.main()
