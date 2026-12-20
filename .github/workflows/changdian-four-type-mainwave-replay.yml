@@ -112,9 +112,23 @@ jobs:
               assert early["unified_mainwave_observation"]["launch_point_candidate"] is True
               assert early["unified_mainwave_observation"]["launch_point_confirmed"] is False
               assert early["trade_signal"]=="NONE"
+              # The entire 2014-05-19..2014-05-27 falling-trend rebound must remain blocked;
+              # 2014-05-28 is the first eligible early-transition observation, not a confirmed buy.
+              for day in ("2014-05-19","2014-05-20","2014-05-21","2014-05-22","2014-05-23","2014-05-26","2014-05-27"):
+                  blocked=rows[day]["unified_mainwave_observation"]
+                  assert blocked["early_transition_candidate"] is False
+                  assert blocked["launch_point_candidate"] is False
+                  assert "BEARISH_TREND_DETERIORATION" in blocked["technical_risk_blockers"]
               rejected=rows["2014-05-13"]
               assert rejected["unified_mainwave_observation"]["early_transition_candidate"] is False
               assert rejected["unified_mainwave_observation"]["launch_point_candidate"] is False
+              # The 2014-07-22 two-driver compound classification is valid, but is continuation/watch,
+              # not a newly confirmed launch point or executable trade.
+              compound=rows["2014-07-22"]
+              assert compound["mainwave_type_classification"]["mainwave_type"]=="COMPOUND_MAIN_WAVE"
+              assert set(compound["mainwave_type_classification"]["qualified_types"])=={"TECHNICAL_BREAKTHROUGH","EARNINGS_ACCELERATION"}
+              assert compound["unified_mainwave_observation"]["launch_point_candidate"] is False
+              assert compound["trade_signal"]=="NONE"
               target=rows["2014-04-18"]
               assert target["company_growth_observation"]["growth_stage"]=="GROWTH_VALIDATION_WITH_FINANCIAL_QUALITY_RISK"
               assert set(target["mainwave_driver_candidates"])=={"TECHNICAL_BREAKTHROUGH"}
