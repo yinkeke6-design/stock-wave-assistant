@@ -15,21 +15,21 @@ from mainwave.data_standard import DEFAULT_BAOSTOCK_DIR
 
 
 def load_market_trading_dates(baostock_dir: Path = DEFAULT_BAOSTOCK_DIR) -> list[str]:
-    \"\"\"Read the full-market date spine; a missing stock row is not the next session.\"\"\"
-    daily_gz = baostock_dir / \"daily_all.csv.gz\"
+    """Read the full-market date spine; a missing stock row is not the next session."""
+    daily_gz = baostock_dir / "daily_all.csv.gz"
     if not daily_gz.exists():
-        raise FileNotFoundError(f\"Missing full-market calendar source: {daily_gz}\")
+        raise FileNotFoundError(f"Missing full-market calendar source: {daily_gz}")
     dates: set[str] = set()
-    with gzip.open(daily_gz, \"rt\", encoding=\"utf-8-sig\", newline=\"\") as stream:
+    with gzip.open(daily_gz, "rt", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
-        if not reader.fieldnames or \"date\" not in reader.fieldnames:
-            raise ValueError(\"daily_all.csv.gz has no date column; cannot verify T+1 calendar\")
+        if not reader.fieldnames or "date" not in reader.fieldnames:
+            raise ValueError("daily_all.csv.gz has no date column; cannot verify T+1 calendar")
         for row in reader:
-            day = str(row.get(\"date\") or \"\").strip()[:10]
+            day = str(row.get("date") or "").strip()[:10]
             if len(day) == 10:
                 dates.add(day)
     if not dates:
-        raise ValueError(\"Full-market trading calendar is empty\")
+        raise ValueError("Full-market trading calendar is empty")
     return sorted(dates)
 
 
@@ -75,11 +75,11 @@ def audit_report(report: dict[str, Any], code: str, bars: list[dict[str, Any]], 
         signal_date = str(first.get("date") or "")[:10]
         obs = first.get("unified_mainwave_observation") or {}
         expected_t1 = next_market_session_date(signal_date, calendar_dates)
-        first_stock_bar = next((bar for bar in bars if str(bar.get(\"date\") or \"\") > signal_date), None)
+        first_stock_bar = next((bar for bar in bars if str(bar.get("date") or "") > signal_date), None)
         if expected_t1 is None:
-            execution = {\"status\": \"BLOCKED\", \"reason\": \"NO_NEXT_MARKET_SESSION_IN_CALENDAR\", \"expected_t_plus_1_date\": None}
-        elif first_stock_bar is None or str(first_stock_bar.get(\"date\") or \"\")[:10] != expected_t1:
-            execution = {\"status\": \"BLOCKED\", \"reason\": \"T_PLUS_1_MARKET_CALENDAR_GAP\", \"expected_t_plus_1_date\": expected_t1, \"first_stock_bar_date\": (first_stock_bar or {}).get(\"date\"), \"interpretation\": \"No stock bar exists on the next full-market session; treat as suspension or missing-data ambiguity, never shift entry forward.\"}
+            execution = {"status": "BLOCKED", "reason": "NO_NEXT_MARKET_SESSION_IN_CALENDAR", "expected_t_plus_1_date": None}
+        elif first_stock_bar is None or str(first_stock_bar.get("date") or "")[:10] != expected_t1:
+            execution = {"status": "BLOCKED", "reason": "T_PLUS_1_MARKET_CALENDAR_GAP", "expected_t_plus_1_date": expected_t1, "first_stock_bar_date": (first_stock_bar or {}).get("date"), "interpretation": "No stock bar exists on the next full-market session; treat as suspension or missing-data ambiguity, never shift entry forward."}
         else:
             execution = simulate_forward_execution(
                 code, signal_date, bars_override=bars, strict_t_plus_1_only=True
