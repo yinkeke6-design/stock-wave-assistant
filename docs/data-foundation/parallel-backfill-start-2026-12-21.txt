@@ -1,0 +1,2 @@
+Parallel backfill trigger marker.
+The historical market and announcement collectors are configured to start resumable full-history runs from this research branch push.
