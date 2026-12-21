@@ -50,7 +50,7 @@ def main():
         import akshare as ak
     except Exception as e: raise SystemExit("AkShare import failed: "+repr(e))
     out=Path(a.out); out.mkdir(parents=True,exist_ok=True)
-    shard=out/f"shard-{a.shard_index:02d}"; shard.mkdir(exist_ok=True)
+    shard=out/f"shard-{a.shard_index}"; shard.mkdir(exist_ok=True)
     checkpoint=shard/"checkpoint.json"
     state=json.loads(checkpoint.read_text("utf-8")) if a.resume and checkpoint.exists() else {"completed":[],"failed":{}}
     # Do not let one Sina endpoint failure kill all eight shards. Build the
