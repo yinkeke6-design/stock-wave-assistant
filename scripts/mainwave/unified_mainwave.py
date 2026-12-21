@@ -10,6 +10,7 @@ from mainwave.mainwave_types import MAX_ACTIVE_AGE_SESSIONS, TYPE_EVENTS
 
 
 DRIVER_FRESHNESS_MAX_AGE_DAYS = 90
+PERSISTENT_IGNITION_REFRESH_MAX_AGE_SESSIONS = 126
 PERSISTENT_DRIVER_EVENT_TYPES = {
     "mass_production_started", "product_reliability_qualified",
     "customer_qualification_passed", "design_win",
@@ -94,13 +95,16 @@ def evaluate_unified_mainwave_observation(
         event_type = str(event.get("event_type") or "")
         max_age_sessions = MAX_ACTIVE_AGE_SESSIONS.get(event_type)
         age_sessions = event.get("age_sessions")
-        # Persistent operating milestones (e.g. qualified mass production) remain
-        # active on their explicit lifecycle/session horizon; applying a blanket
-        # 90-calendar-day expiry would incorrectly erase still-current execution.
-        # Without session metadata, fall back conservatively to the calendar gate.
+        # Persistent milestones remain in the historical company-growth ledger,
+        # but are not perpetual ignition catalysts. Run #160 exposed false
+        # confirmations when 239- and 501-session-old milestones were still
+        # treated as fresh. Require a shorter refresh window for launch timing;
+        # later public lifecycle evidence can refresh the milestone explicitly.
         if event_type in PERSISTENT_DRIVER_EVENT_TYPES:
             if isinstance(max_age_sessions, int) and isinstance(age_sessions, int):
-                return 0 <= age_sessions <= max_age_sessions
+                return 0 <= age_sessions <= min(
+                    max_age_sessions, PERSISTENT_IGNITION_REFRESH_MAX_AGE_SESSIONS
+                )
             return 0 <= age_days <= DRIVER_FRESHNESS_MAX_AGE_DAYS
         # One-off catalysts must satisfy BOTH the 90-calendar-day gate and their
         # event-specific session limit, so long session horizons cannot refresh
