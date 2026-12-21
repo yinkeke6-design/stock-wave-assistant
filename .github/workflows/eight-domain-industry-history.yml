@@ -91,6 +91,7 @@ jobs:
           HF_DATASET_REPO: yinkaka2024/longxing-stock-data
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
+          if [ -z "$HF_TOKEN" ]; then echo "HF_TOKEN unavailable; retained Actions artifact only."; exit 0; fi
           python -m pip install --disable-pip-version-check huggingface_hub
           python - <<'PY'
           import os
