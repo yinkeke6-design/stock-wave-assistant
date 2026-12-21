@@ -25,6 +25,17 @@ def clean(v):
 def stable_hash(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,default=str,separators=(",",":")).encode()).hexdigest()
 
+def provider_symbol(code):
+    code=str(code).zfill(6)
+    if code.startswith(("4","8","92")):
+        return "bj"+code
+    if code.startswith(("5","6","9")):
+        return "sh"+code
+    return "sz"+code
+
+def clear_code_failure(state, code):
+    state.setdefault("failed",{}).pop(code,None)
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--shard-index",type=int,default=0)
@@ -96,7 +107,7 @@ def main():
                     rows.extend(json.loads(line) for line in h if line.strip())
                 stats.append({"code":code,"status":"restored","rows":sum(r["security_code"]==code for r in rows)})
                 continue
-        stock=("sh" if code.startswith(("5","6","9")) else "sz")+code
+        stock=provider_symbol(code)
         stock_rows=[]; errors=[]
         for report in REPORTS:
             ok=False; last_error=None
@@ -126,8 +137,11 @@ def main():
             for row in stock_rows: h.write(json.dumps(row,ensure_ascii=False)+"\n")
         tmp.replace(target)
         rows.extend(stock_rows)
-        if errors: state.setdefault("failed",{})[code]=errors
-        else: completed.add(code); state["completed"]=sorted(completed)
+        if errors:
+            state.setdefault("failed",{})[code]=errors
+        else:
+            clear_code_failure(state,code)
+            completed.add(code); state["completed"]=sorted(completed)
         state["last_code"]=code
         checkpoint.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
         stats.append({"code":code,"status":"partial" if errors else "success","rows":len(stock_rows),"errors":errors})
