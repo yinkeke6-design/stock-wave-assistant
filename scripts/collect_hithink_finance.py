@@ -200,7 +200,7 @@ def main() -> int:
         notice_items, cursor, seen_cursors = [], "0", set()
         for page_no in range(1, 101):
             if cursor in seen_cursors:
-                summary["datasets"]["company_notices"]["pagination_warning"] = "Repeated cursor; stopped to prevent a loop."
+                summary["warnings"].append("Company notice pagination repeated a cursor; stopped to prevent a loop.")
                 break
             seen_cursors.add(cursor)
             page = capture(f"company_notice_page_{page_no:03d}", "/api/news/notice/list",
