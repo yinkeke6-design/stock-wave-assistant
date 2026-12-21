@@ -51,7 +51,7 @@ def normalize(row, day, captured_at, source_version):
     reported_date=pick("公告日期","发布日期","日期","publish_date","date") or day.isoformat()
     published_at=pick("首次披露时间","首次公告时间","披露时间","公告时间","publish_time","first_public_at")
     # A date-only field is not an exact first-publication timestamp.
-    if published_at is not None and not re.search(r"\\d{1,2}:\\d{2}",str(published_at)):
+    if published_at is not None and not re.search(r"\d{1,2}:\d{2}",str(published_at)):
         published_at=None
     url=pick("公告链接","详情链接","下载链接","网址","URL","url","公告地址")
     record_id=pick("公告ID","公告编号","信息ID","公告唯一标识","编码","art_code","id")
