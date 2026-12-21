@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0.0",
+  "project": "Longxing Tianxia unified A-share research data layer",
+  "canonical_timezone": "Asia/Shanghai",
+  "security_code_canonical": "NNNNNN.SS",
+  "date_key": "YYYY-MM-DD",
+  "principles": [
+    "preserve_raw_payloads",
+    "never_overwrite_source_values",
+    "record_source_and_fetch_time",
+    "separate_event_date_from_first_public_time",
+    "point_in_time_before_backtest",
+    "no_current_universe_backfill"
+  ],
+  "sources": [
+    {
+      "id": "cnequity",
+      "name": "CNEquity",
+      "url": "https://github.com/rootSunc/CNEquity",
+      "role": "primary_historical_data_lake",
+      "ingest_mode": "parquet_export",
+      "domains": [
+        "security_master",
+        "daily_bars",
+        "adjustment_factors",
+        "corporate_actions",
+        "financial_reports",
+        "announcement_index",
+        "industry_membership",
+        "delisting_events"
+      ],
+      "status": "adapter_contract_defined_not_yet_ingested",
+      "constraints": [
+        "verify PIT revision semantics and source lineage",
+        "verify upstream data licenses",
+        "retain historical delisted securities",
+        "do not assume all 86 datasets are enabled or complete"
+      ]
+    },
+    {
+      "id": "a_hist_dataset",
+      "name": "a-hist-dataset",
+      "url": "https://huggingface.co/datasets/limpidautumn/a-hist-dataset",
+      "role": "independent_full_market_daily_snapshot_crosscheck",
+      "ingest_mode": "huggingface_dataset_export",
+      "domains": [
+        "daily_bars"
+      ],
+      "status": "adapter_contract_defined_not_yet_ingested",
+      "constraints": [
+        "inspect actual files, fields, coverage, adjustment basis and license before bulk download",
+        "use as cross-check until schema and survivorship coverage are verified"
+      ]
+    },
+    {
+      "id": "tdx2db",
+      "name": "tdx2db",
+      "url": "https://github.com/jing2uo/tdx2db",
+      "role": "independent_market_data_store_and_crosscheck",
+      "ingest_mode": "duckdb_attach_read_only",
+      "domains": [
+        "daily_bars",
+        "adjustment_factors",
+        "share_capital_changes",
+        "trading_calendar",
+        "symbol_class",
+        "industry_membership"
+      ],
+      "status": "adapter_contract_defined_not_yet_ingested",
+      "constraints": [
+        "requires user's own Tongdaxin historical data package",
+        "symbol format differs and needs normalization",
+        "minute data is optional and not assumed available",
+        "do not mix its adjusted views with raw execution prices"
+      ]
+    },
+    {
+      "id": "hithink",
+      "name": "Hithink Finance official API",
+      "url": "https://github.com/Hithink-Tech-Org/Financial-API",
+      "role": "licensed_financial_news_and_market_api",
+      "ingest_mode": "existing_actions_collector_json",
+      "domains": [
+        "daily_bars",
+        "financial_reports",
+        "valuations",
+        "corporate_actions",
+        "announcements",
+        "news",
+        "industry_concepts",
+        "dragon_tiger"
+      ],
+      "status": "collector_code_present_api_probe_pending",
+      "constraints": [
+        "API key only from HITHINK_FINANCE_API_KEY secret",
+        "actual access depends on account entitlements",
+        "first successful probe and field audit required",
+        "do not claim PIT revision history without proof"
+      ]
+    }
+  ],
+  "canonical_tables": {
+    "security_master": [
+      "source",
+      "source_symbol",
+      "canonical_symbol",
+      "name",
+      "list_date",
+      "delist_date",
+      "status",
+      "valid_from",
+      "valid_to",
+      "observed_at"
+    ],
+    "daily_bars": [
+      "source",
+      "source_symbol",
+      "canonical_symbol",
+      "trade_date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "preclose",
+      "volume",
+      "amount",
+      "adjustment_basis",
+      "observed_at"
+    ],
+    "adjustment_factors": [
+      "source",
+      "source_symbol",
+      "canonical_symbol",
+      "effective_date",
+      "factor_type",
+      "factor_value",
+      "observed_at"
+    ],
+    "financial_reports": [
+      "source",
+      "canonical_symbol",
+      "report_period",
+      "first_public_at",
+      "revision_public_at",
+      "field_name",
+      "field_value",
+      "unit",
+      "observed_at"
+    ],
+    "company_events": [
+      "source",
+      "canonical_symbol",
+      "event_type",
+      "event_date",
+      "first_public_at",
+      "title",
+      "detail_ref",
+      "evidence_grade",
+      "observed_at"
+    ],
+    "industry_membership": [
+      "source",
+      "canonical_symbol",
+      "industry_code",
+      "industry_name",
+      "valid_from",
+      "valid_to",
+      "observed_at"
+    ]
+  }
+}
