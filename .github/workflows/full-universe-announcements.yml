@@ -44,7 +44,9 @@ jobs:
       - name: Restore checkpoint
         uses: actions/cache@v4
         with:
-          path: artifacts/announcements/checkpoint.json
+          path: |
+            artifacts/announcements/checkpoint.json
+            artifacts/announcements/by_date/
           key: announcements-checkpoint-${{ github.ref_name }}-${{ inputs.start || 'scheduled' }}-${{ github.run_id }}
           restore-keys: |
             announcements-checkpoint-${{ github.ref_name }}-${{ inputs.start || 'scheduled' }}-
