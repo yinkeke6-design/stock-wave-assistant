@@ -1,0 +1,75 @@
+name: Hithink Finance data integration probe
+
+on:
+  push:
+    branches:
+      - research/changdian-recovery-ignition-v1
+    paths:
+      - "scripts/collect_hithink_finance.py"
+      - ".github/workflows/hithink-finance-data-probe.yml"
+  pull_request:
+    paths:
+      - "scripts/collect_hithink_finance.py"
+      - ".github/workflows/hithink-finance-data-probe.yml"
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: "A-share thscode, e.g. 600584.SH"
+        required: true
+        default: "600584.SH"
+        type: string
+      history_start:
+        description: "Historical daily K-line start date (YYYY-MM-DD)"
+        required: true
+        default: "2013-01-01"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hithink-finance-probe
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile collector
+        run: python -m py_compile scripts/collect_hithink_finance.py
+
+  probe:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile collector
+        run: python -m py_compile scripts/collect_hithink_finance.py
+      - name: Collect official Hithink data
+        env:
+          HITHINK_FINANCE_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
+          SYMBOL: ${{ inputs.symbol || '600584.SH' }}
+          HISTORY_START: ${{ inputs.history_start || '2013-01-01' }}
+        run: |
+          python scripts/collect_hithink_finance.py \
+            --symbol "$SYMBOL" \
+            --history-start "$HISTORY_START" \
+            --output ths-output
+      - name: Upload raw API responses and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hithink-finance-probe-${{ github.run_id }}
+          path: ths-output/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
