@@ -1,0 +1,72 @@
+name: Fuyao API key smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/fuyao-api-smoke-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Fuyao API authentication (one read-only request)
+        env:
+          FUYAO_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
+        shell: bash
+        run: |
+          set +x
+          if [ -z "${FUYAO_API_KEY:-}" ]; then
+            echo "RESULT=SECRET_MISSING"
+            echo "GitHub Actions secret HITHINK_FINANCE_API_KEY is not available to this workflow."
+            exit 1
+          fi
+
+          http_code=$(curl --silent --show-error --output /tmp/fuyao-response.json --write-out "%{http_code}" \
+            --max-time 25 \
+            -H "X-api-key: ${FUYAO_API_KEY}" \
+            -H "Accept: application/json" \
+            "https://fuyao.aicubes.cn/api/dump/market-dumps/daily-k/download-url") || {
+              echo "RESULT=NETWORK_ERROR"
+              exit 1
+            }
+
+          unset FUYAO_API_KEY
+          echo "HTTP_STATUS=${http_code}"
+
+          python - <<'PY'
+          import json
+          p = "/tmp/fuyao-response.json"
+          try:
+              obj = json.load(open(p, encoding="utf-8"))
+          except Exception:
+              print("RESULT=NON_JSON_RESPONSE")
+              raise SystemExit(1)
+          code = obj.get("code")
+          message = obj.get("message")
+          print(f"API_CODE={code}")
+          if isinstance(message, str):
+              print("API_MESSAGE=" + message[:300])
+          data = obj.get("data")
+          print("HAS_DATA=" + str(isinstance(data, dict)))
+          if isinstance(data, dict):
+              print("HAS_PRESIGNED_URL=" + str(bool(data.get("presigned_url"))))
+              print("HAS_EXPIRES_AT=" + str(bool(data.get("presigned_url_expires_at"))))
+          if code == 0:
+              print("RESULT=AUTHENTICATED_ENDPOINT_ACCESS")
+          elif code in (2002, 2004, 2001):
+              print("RESULT=AUTH_FAILED_OR_KEY_INVALID")
+              raise SystemExit(1)
+          elif code == 2003:
+              print("RESULT=AUTHENTICATED_BUT_CAPABILITY_FORBIDDEN")
+              raise SystemExit(1)
+          elif code == 4040:
+              print("RESULT=AUTHENTICATED_BUT_DATA_NOT_READY")
+          else:
+              print("RESULT=API_RESPONSE_REQUIRES_REVIEW")
+              raise SystemExit(1)
+          PY
