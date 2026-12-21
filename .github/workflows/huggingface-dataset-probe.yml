@@ -1,0 +1,35 @@
+name: Hugging Face dataset connection probe
+
+on:
+  push:
+    branches:
+      - research/huggingface-warehouse-probe
+    paths:
+      - "scripts/probe_huggingface_dataset.py"
+      - ".github/workflows/huggingface-dataset-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: huggingface-dataset-probe
+  cancel-in-progress: false
+
+jobs:
+  verify-write-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/huggingface-warehouse-probe
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install client
+        run: python -m pip install --upgrade huggingface_hub
+      - name: Verify Dataset write access
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python scripts/probe_huggingface_dataset.py
