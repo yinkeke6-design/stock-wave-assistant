@@ -53,7 +53,18 @@ def normalize(source, row, captured):
               "SSE" if source.startswith("sse") or (code and code.startswith(("5","6","9"))) else
               "SZSE" if source.startswith("szse") or (code and code.startswith(("0","1","2","3"))) else None)
     status="delisted_registry" if "delist" in source else "listed_snapshot"
+    # A ticker code is an observed exchange symbol, not a permanent issuer identity.
+    # Never join company history on code alone: code reuse and name changes need lifecycle resolution.
+    security_key=f"{exchange}:{code}" if exchange and code else None
+    observation_id=hashlib.sha256(
+      f"{source}|{code}|{captured}|{hashlib.sha256(json.dumps(r,ensure_ascii=False,sort_keys=True,default=str).encode()).hexdigest()}".encode()
+    ).hexdigest()
     return {
+      "security_observation_id":observation_id,
+      "security_key":security_key,
+      "security_id":None,
+      "issuer_id":None,
+      "identity_resolution_status":"unresolved_observation_only",
       "security_code":code,"security_name":str(name) if name is not None else None,
       "exchange":exchange,"status_scope":status,
       "listing_date":pick(r,"上市日期","A股上市日期","LIST_DATE","fxssrq"),
