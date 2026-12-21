@@ -40,7 +40,6 @@ concurrency:
 
 jobs:
   collect:
-    if: github.event_name != 'schedule' || matrix.shard == 0
     name: Announcement shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
@@ -89,6 +88,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: company-announcements-shard-${{ matrix.shard }}-${{ github.run_id }}
-          path: ${{ format('artifacts/announcements/shard-{0:02d}-of-20/', matrix.shard) }}
+          path: artifacts/announcements/shard-${{ matrix.shard }}-of-20/
           if-no-files-found: warn
           retention-days: 90
