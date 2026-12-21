@@ -1,13 +1,6 @@
 name: Full-universe announcement backfill
 
 on:
-  push:
-    branches:
-      - research/source-registry-pit-gaps-20261221
-    paths:
-      - "scripts/collect_all_company_announcements.py"
-      - "scripts/test_collect_all_company_announcements.py"
-      - ".github/workflows/full-universe-announcements.yml"
   pull_request:
     branches: [main, research/source-registry-pit-gaps-20261221]
   workflow_dispatch:
