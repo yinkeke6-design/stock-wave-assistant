@@ -65,6 +65,31 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertEqual(result["counter_evidence_count"], 2)
         self.assertTrue(result["risk_review_required"])
 
+    def test_old_persistent_milestone_cannot_confirm_a_new_ignition(self):
+        result = evaluate_unified_mainwave_observation(
+            asof_date="2016-10-20",
+            technical_stage="TRIGGER",
+            early_repricing_observation={
+                "tier": "增强观察",
+                "evidence_score": 3.0,
+                "evidence_group_count": 2,
+                "verified_pit_event_count": 1,
+                "verified_pit_events": [{
+                    "event_type": "mass_production_started",
+                    "first_public_date": "2015-03-26",
+                    "age_sessions": 239,
+                }],
+            },
+            mainwave_type_classification={
+                "driver_candidates": ["TECHNICAL_BREAKTHROUGH"],
+                "qualified_types": ["TECHNICAL_BREAKTHROUGH"],
+            },
+        )
+        self.assertTrue(result["launch_point_candidate"])
+        self.assertEqual(result["driver_fresh_qualified_event_count_type_aware"], 0)
+        self.assertFalse(result["launch_point_confirmed"])
+        self.assertEqual(result["trade_signal"], "NONE")
+
     def test_strong_repricing_confluence_surfaces_unconfirmed_candidate(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2026-01-12",
