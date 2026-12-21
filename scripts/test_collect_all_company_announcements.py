@@ -9,7 +9,10 @@ def test_normalize_preserves_original_and_times():
     row={"股票代码":"600000","股票简称":"浦发银行","公告标题":"年度报告","公告日期":"2024-03-20","公告链接":"https://example.test/a"}
     r=m.normalize(row,date(2024,3,20),"2024-03-20T12:00:00+00:00","test")
     assert r["stock_code"]=="600000"
-    assert r["first_public_at"]=="2024-03-20"
+    assert r["source_reported_date"]=="2024-03-20"
+    assert r["first_public_at"] is None
+    assert r["known_at"] is None
+    assert r["source_time_precision"]=="date_only_or_missing"
     assert r["captured_at"].startswith("2024-03-20")
     assert r["raw_payload"]["公告标题"]=="年度报告"
     assert len(r["raw_payload_hash"])==64
@@ -37,3 +40,10 @@ def test_shard_validation():
     import pytest
     with pytest.raises(ValueError):
         list(m.dates_for_shard(date(2020,1,1),date(2020,1,2),2,2))
+
+def test_exact_publication_time_is_kept_only_when_time_of_day_exists():
+    row={"股票代码":"600000","公告标题":"临时公告","公告日期":"2024-03-20","公告时间":"2024-03-20 18:35:00"}
+    r=m.normalize(row,date(2024,3,20),"2024-03-20T19:00:00+00:00","test")
+    assert r["first_public_at"]=="2024-03-20 18:35:00"
+    assert r["source_time_precision"]=="timestamp"
+    assert r["known_at"] is None
