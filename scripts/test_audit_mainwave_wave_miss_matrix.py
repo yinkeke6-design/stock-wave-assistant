@@ -43,6 +43,13 @@ class WaveMissMatrixTests(unittest.TestCase):
         self.assertFalse(result["methodology"]["post_anchor_rows_used_for_candidate_matching"])
         self.assertFalse(result["candidate_generation_modified"])
 
+    def test_deterministic_controls_exclude_candidate_dates(self):
+        result = audit_report(fixture(), control_step=1)
+        controls = result["deterministic_control_sample"]
+        self.assertEqual(controls["candidate_observations"], 0)
+        self.assertTrue(all(not row["candidate"] for row in controls["rows"]))
+        self.assertIn("all model candidate dates", controls["sampling"])
+
     def test_empty_labels_and_sorted_date_guard(self):
         report = fixture()
         report["daily_state_summary"]["price_verified_wave_candidates"] = []
