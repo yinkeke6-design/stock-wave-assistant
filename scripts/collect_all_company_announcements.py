@@ -83,11 +83,21 @@ def main():
     all_records=[]
     daily=[]
     failed=[]
+    daily_dir=out/"by_date"
+    daily_dir.mkdir(parents=True,exist_ok=True)
     d=start
     while d<=end:
         ds=d.isoformat()
-        if ds in completed:
-            d+=timedelta(days=1); continue
+        day_file=daily_dir/f"{ds}.jsonl.gz"
+        # A checkpoint alone is not proof that this run still has the date's data.
+        # Resume only when the immutable per-day payload is present.
+        if a.resume and ds in completed and day_file.exists():
+            with gzip.open(day_file,"rt",encoding="utf-8") as saved:
+                saved_rows=[json.loads(line) for line in saved if line.strip()]
+            all_records.extend(saved_rows)
+            daily.append({"date":ds,"status":"restored_from_checkpoint","row_count":len(saved_rows)})
+            d+=timedelta(days=1)
+            continue
         captured=datetime.now(UTC).isoformat()
         ok=False; rows=[]
         for attempt in range(1,a.retries+1):
@@ -105,6 +115,13 @@ def main():
                     time.sleep(min(30,2**attempt)+random.random())
         if ok:
             normalized=[normalize(x,d,captured,version) for x in rows]
+            # Persist each date before advancing the checkpoint, so interrupted jobs
+            # can resume without silently dropping earlier dates from the final archive.
+            tmp=day_file.with_suffix(".jsonl.gz.tmp")
+            with gzip.open(tmp,"wt",encoding="utf-8") as day_out:
+                for record in normalized:
+                    day_out.write(json.dumps(record,ensure_ascii=False)+"\\n")
+            tmp.replace(day_file)
             all_records.extend(normalized)
             daily.append({"date":ds,"status":"success","row_count":len(rows),"captured_at":captured})
             state["completed_dates"]=sorted(completed|{ds})
@@ -155,8 +172,11 @@ def main():
         from huggingface_hub import HfApi
         api=HfApi(token=token)
         api.create_repo(repo_id=a.hf_repo,repo_type="dataset",exist_ok=True)
-        api.upload_folder(repo_id=a.hf_repo,repo_type="dataset",folder_path=str(out),
+        uploaded=api.upload_folder(repo_id=a.hf_repo,repo_type="dataset",folder_path=str(out),
           path_in_repo=f"company-announcements/runs/{run_id}")
+        print(json.dumps({"hf_upload":"success","repo_id":a.hf_repo,
+          "path_in_repo":f"company-announcements/runs/{run_id}",
+          "commit_url":getattr(uploaded,"commit_url",None)},ensure_ascii=False))
     if failed: raise SystemExit(f"{len(failed)} date(s) failed; inspect daily status and rerun with --resume")
 
 if __name__=="__main__": main()
