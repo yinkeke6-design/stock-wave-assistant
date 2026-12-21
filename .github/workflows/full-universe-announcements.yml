@@ -9,7 +9,7 @@ on:
       - "scripts/test_collect_all_company_announcements.py"
       - ".github/workflows/full-universe-announcements.yml"
   pull_request:
-    branches: [main]
+    branches: [main, research/source-registry-pit-gaps-20261221]
   workflow_dispatch:
     inputs:
       start:
