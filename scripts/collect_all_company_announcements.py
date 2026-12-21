@@ -97,7 +97,7 @@ def main():
     assigned_dates=list(dates_for_shard(start,end,a.shard_index,a.shard_count))
     out=Path(a.out)
     if a.shard_count > 1:
-        out=out/f"shard-{a.shard_index:02d}-of-{a.shard_count:02d}"
+        out=out/f"shard-{a.shard_index}-of-{a.shard_count}"
     out.mkdir(parents=True,exist_ok=True)
     state_path=out/"checkpoint.json"
     state=json.loads(state_path.read_text("utf-8")) if a.resume and state_path.exists() else {"completed_dates":[],"failed_dates":[]}
