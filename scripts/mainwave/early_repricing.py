@@ -102,6 +102,7 @@ def evaluate_early_repricing(*, asof_date: str,
         # Transaction proposals/signings can move expectations before closing;
         # this is deliberately a smaller, separate catalyst group, not proof
         # of asset contribution, consolidation, or realized synergy.
+        "产业景气": ({"industry_demand_recovery", "industry_supply_tightening", "industry_price_recovery", "industry_inventory_decline", "industry_share_gain"}, 1.5),
         "资产重估预期": ({"acquisition", "asset_injection_proposed", "business_transformation_proposed", "control_change_proposed", "material_asset_restructuring_proposed"}, 1.0),
     }
     negative_types = {
@@ -124,7 +125,8 @@ def evaluate_early_repricing(*, asof_date: str,
             continue
         event_type = str(event.get("event_type") or "").lower()
         row = {"first_public_date": public_date, "event_type": event.get("event_type"),
-               "event_id": event.get("event_id"), "source_url": event.get("source_url")}
+               "event_id": event.get("event_id"), "source_url": event.get("source_url"),
+               "age_sessions": event.get("_age_sessions")}
         if event_type in negative_types or event.get("direction") == "negative":
             counter_evidence.append(row)
             continue
@@ -156,6 +158,10 @@ def evaluate_early_repricing(*, asof_date: str,
         "evidence_group_count": len(independent_groups),
         "evidence": evidence,
         "verified_pit_event_count": len(verified_events),
+        # Several metrics copied from one filing are not independent temporal
+        # confirmation. Count distinct public disclosure dates separately.
+        "verified_pit_disclosure_date_count": len({x["first_public_date"] for x in verified_events}),
+        "verified_pit_source_count": len({x["source_url"] for x in verified_events}),
         "verified_pit_events": verified_events,
         "counter_evidence": counter_evidence,
         "counter_evidence_count": len(counter_evidence),

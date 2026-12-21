@@ -703,6 +703,7 @@ def simulate_forward_execution(
     cache_dir: Path = DEFAULT_CACHE_DIR,
     slippage_bps: float = 10.0,
     commission_bps: float = 1.5,
+    strict_t_plus_1_only: bool = True,
 ) -> Dict[str, Any]:
     """
     Simulate a daily-OHLC price path from the first modeled T+1 open after signal_date.
@@ -723,21 +724,41 @@ def simulate_forward_execution(
     if not future_bars:
         return {"status": "BLOCKED", "reason": "no_future_trading_bars_after_signal", "horizons": {}}
 
-    # Find T+1 entry: first tradable bar that is NOT one-word limit-up locked
+    # Strict mode models the stated T+1 opening attempt only. If that exact
+    # next-session bar is suspended, invalid, or one-word limit-up locked, the
+    # signal is unfilled; never silently move the entry to a later session.
+    # Delayed-entry sensitivity remains available only when explicitly opted in.
     entry_idx = None
     skipped_entry_bars = 0
-    for idx, b in enumerate(future_bars):
-        if b.get("tradestatus") != "1" or not b.get("adj_open") or b["adj_open"] <= 0:
-            skipped_entry_bars += 1
-            continue
-        if _is_limit_up_locked(b, normed):
-            skipped_entry_bars += 1
-            continue
-        entry_idx = idx
-        break
+    if strict_t_plus_1_only:
+        first = future_bars[0]
+        if first.get("tradestatus") == "1" and first.get("adj_open") and first["adj_open"] > 0 and not _is_limit_up_locked(first, normed):
+            entry_idx = 0
+        else:
+            reason = (
+                "T_PLUS_1_SUSPENDED_OR_INVALID"
+                if first.get("tradestatus") != "1" or not first.get("adj_open") or first["adj_open"] <= 0
+                else "T_PLUS_1_LIMIT_UP_LOCKED"
+            )
+            return {
+                "status": "BLOCKED", "reason": reason, "horizons": {},
+                "code": normed, "signal_date": sig_d.isoformat(),
+                "t_plus_1_only": True, "entry_attempt_date": first.get("date"),
+                "entry_skipped_bars": 0,
+            }
+    else:
+        for idx, b in enumerate(future_bars):
+            if b.get("tradestatus") != "1" or not b.get("adj_open") or b["adj_open"] <= 0:
+                skipped_entry_bars += 1
+                continue
+            if _is_limit_up_locked(b, normed):
+                skipped_entry_bars += 1
+                continue
+            entry_idx = idx
+            break
 
     if entry_idx is None:
-        return {"status": "BLOCKED", "reason": "all_future_bars_suspended_or_limit_up_locked", "horizons": {}}
+        return {"status": "BLOCKED", "reason": "no_tradable_entry_bar_after_signal", "horizons": {}}
 
     entry_bar = future_bars[entry_idx]
     buy_cost = (slippage_bps + commission_bps) / 10000.0
@@ -838,6 +859,7 @@ def simulate_forward_execution(
         "entry_skipped_bars": skipped_entry_bars,
         "entry_board_limit_rule_pct": 20.0 if entry_thresh >= 19.0 else (30.0 if entry_thresh >= 28.0 else (5.0 if entry_thresh <= 5.0 else 10.0)),
         "t_plus_1_enforced": True,
+        "t_plus_1_only": bool(strict_t_plus_1_only),
         "causal_back_adjust_enforced": True,
         "back_adjust_factors_positive": all((b.get("backAdjustFactor") or 0) > 0 for b in post_entry_bars),
         "horizons": horizon_results,
