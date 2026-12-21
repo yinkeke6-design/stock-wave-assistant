@@ -40,10 +40,27 @@ def stable_hash(v):
 def parse_day(s): return datetime.strptime(s,"%Y-%m-%d").date()
 
 def shard_dates(start,end,index,count):
+ if count < 1 or not 0 <= index < count:
+  raise ValueError("invalid shard index/count")
  d=start
  while d<=end:
   if ((d-start).days % count)==index: yield d
   d+=timedelta(days=1)
+
+def clear_date_failure(state, ds):
+ state["failed_dates"]=[x for x in state.get("failed_dates",[]) if x.get("date") != ds]
+
+def summarize_candidate_files(out):
+ total=0
+ counts={k:0 for k in RULES}
+ for path in sorted(out.glob("*.jsonl.gz")):
+  with gzip.open(path,"rt",encoding="utf-8") as stream:
+   for line in stream:
+    if not line.strip(): continue
+    record=json.loads(line)
+    total+=1
+    if record.get("domain") in counts: counts[record["domain"]]+=1
+ return total,counts
 
 def main():
  p=argparse.ArgumentParser()
@@ -71,7 +88,7 @@ def main():
     last_error=repr(exc)
     if attempt<a.retries: time.sleep(min(30,2**attempt)+random.random())
   if last_error:
-   state.setdefault("failed_dates",[]).append({"date":ds,"error":last_error})
+   clear_date_failure(state,ds); state.setdefault("failed_dates",[]).append({"date":ds,"error":last_error})
    stats.append({"date":ds,"status":"failed","error":last_error})
    state["last_attempted_date"]=ds; state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
    time.sleep(max(0,a.sleep)); continue
@@ -103,15 +120,17 @@ def main():
   with gzip.open(tmp,"wt",encoding="utf-8") as f:
    for rec in records: f.write(json.dumps(rec,ensure_ascii=False,sort_keys=True)+"\n")
   tmp.replace(target); total+=len(records); completed.add(ds)
+  clear_date_failure(state,ds)
   state["completed_dates"]=sorted(completed); state["last_attempted_date"]=ds
   state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
   stats.append({"date":ds,"status":"success","index_rows":len(rows),"candidate_rows":len(records)})
   if len(stats)%25==0: print(json.dumps({"shard":a.shard_index,"days_processed":len(stats),"candidate_rows":total,"failed_dates":len(state.get("failed_dates",[]))}),flush=True)
   time.sleep(max(0,a.sleep))
+ actual_total,actual_domain_counts=summarize_candidate_files(out)
  manifest={
   "dataset":"a_share_company_domain_event_candidates","shard_index":a.shard_index,"shard_count":a.shard_count,
   "requested_start":a.start,"requested_end":a.end,"queried_dates":len(stats),"successful_or_restored_dates":sum(x["status"] in ("success","restored") for x in stats),
-  "failed_dates":state.get("failed_dates",[]),"candidate_rows":total,"domain_candidate_rows":domain_counts,
+  "failed_dates":state.get("failed_dates",[]),"candidate_rows":actual_total,"domain_candidate_rows":actual_domain_counts,
   "provider":"AkShare stock_notice_report(symbol='全部')","akshare_version":getattr(ak,"__version__","unknown"),
   "classification_rule_version":RULE_VERSION,"date_shard_rule":"calendar-day modulo shard-count",
   "coverage_warning":"Keyword candidates only; index completeness, original document text, entity resolution, exact first-public timestamps and event truth are unverified. D8 price/volume reaction joins are not performed.",
