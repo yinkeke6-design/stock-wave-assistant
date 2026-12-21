@@ -40,6 +40,7 @@ concurrency:
 
 jobs:
   collect:
+    if: github.event_name != 'schedule' || matrix.shard == 0
     name: Announcement shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
@@ -58,7 +59,7 @@ jobs:
       - name: Restore shard checkpoint
         uses: actions/cache@v4
         with:
-          path: artifacts/announcements/shard-${{ matrix.shard }}-of-20/
+          path: ${{ format('artifacts/announcements/shard-{0:02d}-of-20/', matrix.shard) }}
           key: announcements-${{ github.ref_name }}-shard-${{ matrix.shard }}-${{ inputs.start || 'full' }}-${{ github.run_id }}
           restore-keys: |
             announcements-${{ github.ref_name }}-shard-${{ matrix.shard }}-${{ inputs.start || 'full' }}-
@@ -88,6 +89,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: company-announcements-shard-${{ matrix.shard }}-${{ github.run_id }}
-          path: artifacts/announcements/shard-${{ matrix.shard }}-of-20/
+          path: ${{ format('artifacts/announcements/shard-{0:02d}-of-20/', matrix.shard) }}
           if-no-files-found: warn
           retention-days: 90
