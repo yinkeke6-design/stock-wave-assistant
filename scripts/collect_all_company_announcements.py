@@ -55,7 +55,7 @@ def normalize(row, day, captured_at, source_version):
         published_at=None
     url=pick("公告链接","详情链接","下载链接","网址","URL","url","公告地址")
     record_id=pick("公告ID","公告编号","信息ID","公告唯一标识","编码","art_code","id")
-    identity=record_id or stable_hash([code,pub,title,url])
+    identity=record_id or stable_hash([code,reported_date,title,url])
     return {
       "source":"akshare.stock_notice_report",
       "source_provider":"Eastmoney announcement index via AkShare",
@@ -200,7 +200,7 @@ def main():
         api=HfApi(token=token)
         api.create_repo(repo_id=a.hf_repo,repo_type="dataset",exist_ok=True)
         uploaded=api.upload_folder(repo_id=a.hf_repo,repo_type="dataset",folder_path=str(out),
-          path_in_repo=f"company-announcements/runs/{run_id}/shard-{a.shard_index:02d}-of-{a.shard_count:02d}")
+          path_in_repo=f"company-announcements/runs/{run_id}/shard-{a.shard_index}-of-{a.shard_count}")
         print(json.dumps({"hf_upload":"success","repo_id":a.hf_repo,
           "path_in_repo":f"company-announcements/runs/{run_id}/shard-{a.shard_index:02d}-of-{a.shard_count:02d}",
           "commit_url":getattr(uploaded,"commit_url",None)},ensure_ascii=False))
