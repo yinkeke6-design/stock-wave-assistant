@@ -120,7 +120,7 @@ def main():
             tmp=day_file.with_suffix(".jsonl.gz.tmp")
             with gzip.open(tmp,"wt",encoding="utf-8") as day_out:
                 for record in normalized:
-                    day_out.write(json.dumps(record,ensure_ascii=False)+"\\n")
+                    day_out.write(json.dumps(record,ensure_ascii=False)+"\n")
             tmp.replace(day_file)
             all_records.extend(normalized)
             daily.append({"date":ds,"status":"success","row_count":len(rows),"captured_at":captured})
