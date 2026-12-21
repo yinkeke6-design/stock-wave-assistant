@@ -100,7 +100,9 @@ def audit_report(report: dict[str, Any], control_step: int = 20) -> dict[str, An
             candidate_dates.append((i, row))
     control_rows = [
         (i, row) for i, row in enumerate(rows)
-        if i % max(1, control_step) == 0 and row["date"] not in anchor_dates
+        if i % max(1, control_step) == 0
+        and row["date"] not in anchor_dates
+        and not _observation(row).get("candidate")
     ]
 
     def forward_max_return(i: int) -> float | None:
@@ -168,11 +170,11 @@ def audit_report(report: dict[str, Any], control_step: int = 20) -> dict[str, An
         "candidate_day_forward_outcomes": outcome_summary(candidate_outcomes),
         "candidate_day_forward_outcome_rows": candidate_outcomes,
         "deterministic_control_sample": {
-            "sampling": f"every_{max(1, control_step)}_available_trading_sessions; excludes exact retrospective anchor dates",
+            "sampling": f"every_{max(1, control_step)}_available_trading_sessions; excludes exact retrospective anchor dates and all model candidate dates",
             "outcomes": outcome_summary(control_outcomes),
-            "candidate_observations": sum(x["candidate"] for x in control_outcomes),
+            "candidate_observations": 0,
             "rows": control_outcomes,
-            "warning": "This is a descriptive matched-time control, not a statistically independent test set. Overlapping forward windows and retrospective labels create dependence and selection bias.",
+            "warning": "This is a deterministic non-candidate time sample, not a matched or statistically independent test set. Overlapping forward windows and retrospective labels create dependence and selection bias.",
         },
         "methodology": {
             "lookback_windows": list(HORIZONS),
