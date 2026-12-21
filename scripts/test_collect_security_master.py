@@ -23,6 +23,15 @@ class SecurityMasterTests(unittest.TestCase):
             call_with_retries(down,attempts=3,sleep=delays.append)
         self.assertEqual(delays,[1,2])
 
+
+    def test_observation_does_not_claim_permanent_identity(self):
+        out=normalize("sse_main",{"证券代码":"600000","证券简称":"浦发银行"},"2026-12-21T00:00:00+00:00")
+        self.assertEqual(out["security_key"],"SSE:600000")
+        self.assertIsNone(out["security_id"])
+        self.assertIsNone(out["issuer_id"])
+        self.assertEqual(out["identity_resolution_status"],"unresolved_observation_only")
+        self.assertTrue(out["security_observation_id"])
+
     def test_normalize_sse(self):
         row={"证券代码":"600000","证券简称":"浦发银行","上市日期":"1999-11-10","证券全称":"上海浦东发展银行股份有限公司"}
         out=normalize("sse_main",row,"2026-12-21T00:00:00+00:00")
