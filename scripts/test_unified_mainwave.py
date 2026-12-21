@@ -885,7 +885,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertEqual(result["trade_signal"], "NONE")
 
 
-    def test_long_lifecycle_milestone_uses_event_specific_session_freshness(self):
+    def test_old_lifecycle_milestone_is_retained_but_not_fresh_for_ignition(self):
         result = evaluate_unified_mainwave_observation(
             asof_date="2017-03-10", technical_stage="WATCH",
             early_repricing_observation={
@@ -902,9 +902,10 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
                 "qualified_types": ["TECHNICAL_BREAKTHROUGH"],
             },
         )
-        self.assertEqual(result["driver_fresh_event_count_type_aware"], 1)
-        self.assertEqual(result["driver_fresh_qualified_event_count_type_aware"], 1)
-        self.assertFalse(result["driver_evidence_stale"])
+        self.assertEqual(result["driver_persistent_event_count"], 1)
+        self.assertEqual(result["driver_fresh_event_count_type_aware"], 0)
+        self.assertEqual(result["driver_fresh_qualified_event_count_type_aware"], 0)
+        self.assertFalse(result["launch_point_confirmed"])
         self.assertEqual(result["trade_signal"], "NONE")
 
     def test_expired_one_off_event_is_not_refreshed_by_session_metadata(self):
