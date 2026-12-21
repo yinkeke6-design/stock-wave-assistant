@@ -59,7 +59,7 @@ jobs:
       - name: Restore shard checkpoint
         uses: actions/cache@v4
         with:
-          path: ${{ format('artifacts/announcements/shard-{0:02d}-of-20/', matrix.shard) }}
+          path: artifacts/announcements/shard-${{ matrix.shard }}-of-20/
           key: announcements-${{ github.ref_name }}-shard-${{ matrix.shard }}-${{ inputs.start || 'full' }}-${{ github.run_id }}
           restore-keys: |
             announcements-${{ github.ref_name }}-shard-${{ matrix.shard }}-${{ inputs.start || 'full' }}-
