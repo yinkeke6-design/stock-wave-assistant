@@ -157,7 +157,7 @@ def main():
       "dataset":"company_announcements","run_id":run_id,"created_at":datetime.now(UTC).isoformat(),
       "requested_start":a.start,"requested_end":a.end,"source":"AkShare stock_notice_report(symbol='全部')",
       "akshare_version":version,"queried_calendar_days":(end-start).days+1,
-      "successful_days":sum(x["status"]=="success" for x in daily),
+      "successful_days":sum(x["status"] in ("success","restored_from_checkpoint") for x in daily),
       "failed_days":failed,"raw_rows_returned":len(all_records),"deduplicated_records":len(records),
       "duplicate_conflict_count":len(conflicts),"data_file":data_path.name,"daily_status_file":daily_path.name,
       "data_sha256":hashlib.sha256(data_path.read_bytes()).hexdigest(),
