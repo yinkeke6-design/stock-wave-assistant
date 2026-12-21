@@ -1,0 +1,44 @@
+name: THS JCET detailed data sampling
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_notice_pages:
+        description: "Maximum announcement pages (100 records/page)"
+        required: false
+        default: "300"
+  pull_request:
+    paths:
+      - "scripts/research/ths_jcet_pilot.py"
+      - ".github/workflows/ths-jcet-pilot.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ths-jcet-pilot
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run bounded THS API sampling
+        env:
+          HITHINK_FINANCE_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
+          THS_MAX_NOTICE_PAGES: ${{ github.event.inputs.max_notice_pages || '300' }}
+        run: python scripts/research/ths_jcet_pilot.py
+      - name: Upload sampling report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ths-jcet-pilot-report
+          path: artifacts/ths-jcet-pilot/
+          if-no-files-found: warn
+          retention-days: 30
