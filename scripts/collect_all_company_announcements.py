@@ -57,8 +57,8 @@ def normalize(row, day, captured_at, source_version):
     record_id=pick("公告ID","公告编号","信息ID","公告唯一标识","编码","art_code","id")
     identity=record_id or stable_hash([code,reported_date,title,url])
     return {
-      "source":"akshare.stock_notice_report",
-      "source_provider":"Eastmoney announcement index via AkShare",
+      "source":"eastmoney.security.ann",
+      "source_provider":"Eastmoney public announcement index API",
       "source_version":source_version,
       "source_record_id":str(identity),
       "stock_code":str(code) if code is not None else None,
@@ -102,11 +102,7 @@ def main():
     state_path=out/"checkpoint.json"
     state=json.loads(state_path.read_text("utf-8")) if a.resume and state_path.exists() else {"completed_dates":[],"failed_dates":[]}
     completed=set(state.get("completed_dates",[]))
-    try:
-        import akshare as ak
-    except Exception as e:
-        raise SystemExit("AkShare import failed: "+repr(e))
-    version=getattr(ak,"__version__","unknown")
+    version="eastmoney-direct-adapter-v1"
     all_records=[]
     daily=[]
     failed=[]
@@ -127,11 +123,7 @@ def main():
         ok=False; rows=[]
         for attempt in range(1,a.retries+1):
             try:
-                frame=ak.stock_notice_report(symbol="全部",date=d.strftime("%Y%m%d"))
-                if frame is None:
-                    rows=[]
-                else:
-                    rows=frame.to_dict(orient="records")
+                rows=fetch_eastmoney_day(d,retries=a.retries)
                 ok=True
                 break
             except Exception as e:
@@ -180,7 +172,7 @@ def main():
     manifest={
       "dataset":"company_announcements","run_id":run_id,"created_at":datetime.now(UTC).isoformat(),
       "requested_start":a.start,"requested_end":a.end,"source":"AkShare stock_notice_report(symbol='全部')",
-      "akshare_version":version,"requested_calendar_days":(end-start).days+1,
+      "adapter_version":version,"requested_calendar_days":(end-start).days+1,
       "shard_index":a.shard_index,"shard_count":a.shard_count,
       "queried_calendar_days":len(assigned_dates),
       "successful_days":sum(x["status"] in ("success","restored_from_checkpoint") for x in daily),
