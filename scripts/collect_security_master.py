@@ -5,7 +5,7 @@ This is a reference snapshot, not a complete historical security master. Raw
 provider rows are retained; every record is source- and capture-time stamped.
 """
 from __future__ import annotations
-import argparse, gzip, hashlib, json, os
+import argparse, gzip, hashlib, json, os, time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,6 +29,19 @@ def pick(row,*keys):
         value=row.get(key)
         if value not in (None,""): return value
     return None
+
+def call_with_retries(fn, attempts=4, sleep=time.sleep):
+    """Retry transient upstream disconnects with bounded exponential backoff."""
+    last_error=None
+    for attempt in range(1, attempts+1):
+        try:
+            return fn(), attempt
+        except Exception as exc:
+            last_error=exc
+            if attempt >= attempts:
+                raise
+            sleep(min(2 ** (attempt-1), 8))
+    raise last_error
 
 def normalize(source, row, captured):
     r=row_dict(row)
@@ -77,17 +90,17 @@ def main():
     all_rows=[]; source_stats=[]; errors=[]
     for source,fn in calls.items():
         try:
-            frame=fn()
+            frame, attempts_used=call_with_retries(fn)
             rows=[] if frame is None else [row_dict(x) for x in frame.to_dict(orient="records")]
             if not rows: raise RuntimeError("source returned zero rows; not counted as success")
             raw_path=raw_dir/f"{source}.jsonl.gz"
             write_jsonl_gz(raw_path,rows)
             normalized=[normalize(source,x,captured) for x in rows]
             all_rows.extend(normalized)
-            source_stats.append({"source_id":source,"status":"success","rows":len(rows),"raw_file":raw_path.relative_to(out).as_posix()})
+            source_stats.append({"source_id":source,"status":"success","rows":len(rows),"attempts":attempts_used,"raw_file":raw_path.relative_to(out).as_posix()})
         except Exception as e:
             errors.append({"source_id":source,"error":repr(e)})
-            source_stats.append({"source_id":source,"status":"failed","error":repr(e)})
+            source_stats.append({"source_id":source,"status":"failed","attempts":4,"error":repr(e)})
     # Keep duplicate code observations from different exchanges/sources for audit;
     # do not silently pick a winning source or erase lifecycle conflicts.
     securities_path=out/"security_observations.jsonl.gz"
