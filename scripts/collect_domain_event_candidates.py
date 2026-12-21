@@ -144,7 +144,7 @@ def main():
   from huggingface_hub import HfApi
   api=HfApi(token=token); repo=os.getenv("HF_DATASET_REPO","yinkaka2024/longxing-stock-data")
   api.create_repo(repo_id=repo,repo_type="dataset",exist_ok=True)
-  result=api.upload_folder(repo_id=repo,repo_type="dataset",folder_path=str(out),path_in_repo=f"domain-event-candidates/runs/{os.getenv('GITHUB_RUN_ID','local')}/shard-{a.shard_index:02d}")
+  result=api.upload_folder(repo_id=repo,repo_type="dataset",folder_path=str(out),path_in_repo=f"domain-event-candidates/runs/{os.getenv('GITHUB_RUN_ID','local')}/shard-{a.shard_index}")
   print(json.dumps({"hf_upload":"success","commit_url":getattr(result,"commit_url",None)},ensure_ascii=False))
  if state.get("failed_dates"): raise SystemExit("partial date shard; rerun with --resume")
 if __name__=="__main__": main()
