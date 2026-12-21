@@ -72,7 +72,7 @@ def main():
  if end<start or a.shard_count<1 or not 0<=a.shard_index<a.shard_count: raise SystemExit("invalid date range or shard")
  try: import akshare as ak
  except Exception as e: raise SystemExit("AkShare import failed: "+repr(e))
- out=Path(a.out)/f"shard-{a.shard_index:02d}"; out.mkdir(parents=True,exist_ok=True)
+ out=Path(a.out)/f"shard-{a.shard_index}"; out.mkdir(parents=True,exist_ok=True)
  state_path=out/"checkpoint.json"
  state=json.loads(state_path.read_text("utf-8")) if a.resume and state_path.exists() else {"completed_dates":[],"failed_dates":[]}
  completed=set(state.get("completed_dates",[])); stats=[]; total=0; domain_counts={k:0 for k in RULES}
