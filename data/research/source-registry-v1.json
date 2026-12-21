@@ -36,8 +36,8 @@
         "scripts/test_collect_security_master.py",
         ".github/workflows/security-master-snapshot.yml"
       ],
-      "status": "needs_runtime_audit",
-      "known_scope": "新增沪市主板/科创板、深市A股、北交所当前列表及沪深终止上市登记快照采集器；等待首轮运行产物核验",
+      "status": "implemented_snapshot",
+      "known_scope": "Run 50795735614 completed successfully: 6 source calls all successful; 5,960 observation rows, 5,954 distinct codes, 0 missing code/name rows. HF snapshot uploaded. Current snapshot only, not full historical lifecycle.",
       "missing": [
         "历史证券代码/简称变更完整时间线",
         "北交所退市证券完整历史",
@@ -45,7 +45,23 @@
         "证券实体与发行人/统一社会信用代码关联",
         "全历史上市/退市/暂停状态有效期"
       ],
-      "strict_pit_ready": false
+      "strict_pit_ready": false,
+      "runtime_evidence": {
+        "run_id": 50795735614,
+        "commit_url": "https://huggingface.co/datasets/yinkaka2024/longxing-stock-data/commit/5bbe15ba3f06294d3dcb1a17953e56f87d401084",
+        "source_rows": {
+          "sse_main": 1700,
+          "sse_star": 618,
+          "szse_a": 2905,
+          "bse_active": 360,
+          "sse_delist": 163,
+          "szse_delist": 214
+        },
+        "observation_rows": 5960,
+        "distinct_codes": 5954,
+        "failed_sources": 0,
+        "strict_pit_ready": false
+      }
     },
     {
       "id": "cn_equity_daily_baostock",
@@ -179,7 +195,7 @@
         "scripts/archive_market_news.py"
       ],
       "status": "needs_runtime_audit",
-      "known_scope": "新增按自然日查询沪深京A股公告的历史回补器；AkShare源码显示每次查询会先取total_hits并循环page_size=100的全部分页；当前尚未运行实测，不代表多年全历史已采完",
+      "known_scope": "Run 50795736028 queried one date (2026-12-21): 461 raw and 461 deduplicated rows, zero conflicts, one successful day; uploaded to HF. This is a one-day Eastmoney index sample only.",
       "missing": [
         "历史日期可查询边界和实际覆盖率",
         "公告原文/附件下载及巨潮、交易所交叉校验",
@@ -188,7 +204,17 @@
         "退市公司与多证券代码公告归属",
         "按日失败重试后的完整性对账"
       ],
-      "strict_pit_ready": false
+      "strict_pit_ready": false,
+      "runtime_evidence": {
+        "run_id": 50795736028,
+        "commit_url": "https://huggingface.co/datasets/yinkaka2024/longxing-stock-data/commit/10e00083f154eb4aca2f627af35aac1f5e9d27f6",
+        "queried_days": 1,
+        "successful_days": 1,
+        "raw_rows": 461,
+        "deduplicated_records": 461,
+        "conflicts": 0,
+        "strict_pit_ready": false
+      }
     },
     {
       "id": "point_in_time_financials",
@@ -296,8 +322,9 @@
     }
   ],
   "current_blockers": [
+    "Announcement collector has only one verified date (2026-12-21, 461 rows); full historical backfill and CNINFO/exchange cross-validation remain unbuilt.",
+    "Security master is a successful current snapshot only (5,954 distinct codes); complete historical lifecycle, aliases, issuer resolution and BSE delisting history remain unbuilt.",
     "Run #275 (GitHub Actions 50780290748) at audit snapshot: run queued; 20 shard jobs; several jobs collecting and the remainder queued; zero artifacts. No claim of completed full-A dataset is permitted.",
-    "Announcement endpoint is a recent per-code query, not a verified full-market historical announcement archive.",
     "No verified point-in-time financial statement version store.",
     "No verified historical company-to-product/technology/customer/order/capacity relationship graph.",
     "No verified multi-year policy/news/industry supply-demand event store with first-public timestamps.",
@@ -317,5 +344,6 @@
       "source_license_and_access_review"
     ],
     "prohibit_use_when_not_ready": true
-  }
+  },
+  "linkage_contract": "docs/data-foundation/canonical-linkage-contract-v1.md"
 }
