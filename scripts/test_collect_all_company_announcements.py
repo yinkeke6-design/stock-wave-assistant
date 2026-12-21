@@ -47,3 +47,9 @@ def test_exact_publication_time_is_kept_only_when_time_of_day_exists():
     assert r["first_public_at"]=="2024-03-20 18:35:00"
     assert r["source_time_precision"]=="timestamp"
     assert r["known_at"] is None
+
+def test_missing_source_id_fallback_uses_reported_date_without_name_error():
+    row={"股票代码":"600000","公告标题":"公告标题","公告日期":"2024-03-20","公告链接":"https://example.test/a"}
+    r=m.normalize(row,date(2024,3,20),"2024-03-20T12:00:00+00:00","test")
+    assert len(r["source_record_id"]) == 64
+    assert r["source_record_id"] == m.stable_hash(["600000","2024-03-20","公告标题","https://example.test/a"])
