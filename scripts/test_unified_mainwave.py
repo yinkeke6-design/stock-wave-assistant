@@ -133,6 +133,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertTrue(result["candidate"])
         self.assertEqual(result["status"], "DRIVER_BACKED_MAINWAVE_CANDIDATE")
         self.assertEqual(result["causal_confirmation_status"], "VERIFIED_CAUSAL_TYPE")
+        self.assertFalse(result["launch_point_confirmed"])
 
     def test_initial_observation_does_not_become_candidate(self):
         result = evaluate_unified_mainwave_observation(
@@ -601,7 +602,9 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
             result["technical_confirmation_status"],
             "DRIVER_BACKED_PULLBACK_RECOVERY",
         )
-        self.assertFalse(result["launch_point_confirmed"])
+        self.assertTrue(result["launch_point_confirmed"])
+        self.assertEqual(result["launch_lifecycle_phase"], "IGNITION_CONFIRMED_PIT_STATE")
+        self.assertEqual(result["launch_confirmation_status"], "IGNITION_CONFIRMED_PIT_STATE")
         self.assertEqual(result["trade_signal"], "NONE")
 
     def test_partial_asset_repricing_cannot_use_verified_recovery_route(self):

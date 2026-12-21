@@ -302,6 +302,23 @@ def evaluate_unified_mainwave_observation(
     )
     initial_launch_candidate = bool(launch_point_candidate and not late_stage_breakout)
     reacceleration_candidate = bool(launch_point_candidate and late_stage_breakout)
+    # Confirm ignition only when a currently qualified causal type and a
+    # fresh matching PIT disclosure coincide with a price trigger/recovery.
+    # Partial-driver early transitions remain WATCH candidates; counter-evidence
+    # and late-stage re-acceleration cannot be promoted to initial ignition.
+    launch_point_confirmed = bool(
+        launch_point_candidate
+        and driver_type_qualified
+        and fresh_qualified_event_count > 0
+        and not risk_blockers
+        and counter_evidence_count == 0
+        and not late_stage_breakout
+        and (
+            technical_stage == "TRIGGER"
+            or independent_driver_backed_breakout
+            or recovery_ignition_candidate
+        )
+    )
     if launch_point_candidate and early_transition_candidate:
         launch_point_candidate_status = "PARTIAL_PIT_DRIVER_EARLY_TREND_RECLAIM"
     elif launch_point_candidate and recovery_ignition_candidate:
@@ -328,6 +345,8 @@ def evaluate_unified_mainwave_observation(
     # during a confirmed-driver pullback/reclaim.
     if risk_blockers:
         launch_lifecycle_phase = "STRUCTURAL_RISK_BLOCKED"
+    elif launch_point_confirmed:
+        launch_lifecycle_phase = "IGNITION_CONFIRMED_PIT_STATE"
     elif recovery_ignition_candidate:
         launch_lifecycle_phase = "PULLBACK_RECOVERY_IGNITION_CANDIDATE"
     elif early_transition_candidate:
@@ -411,7 +430,11 @@ def evaluate_unified_mainwave_observation(
         ),
         "launch_point_candidate_status": launch_point_candidate_status,
         "launch_lifecycle_phase": launch_lifecycle_phase,
-        "launch_point_confirmed": False,
+        "launch_point_confirmed": launch_point_confirmed,
+        "launch_confirmation_status": (
+            "IGNITION_CONFIRMED_PIT_STATE" if launch_point_confirmed
+            else "UNCONFIRMED_CANDIDATE_OR_WATCH"
+        ),
         "trade_signal": "NONE",
         "interpretation": (
             "Unified PIT research observation only. Verified driver evidence "
