@@ -86,7 +86,7 @@ def main():
         target=shard/f"{code}.jsonl.gz"
         tmp=target.with_suffix(".tmp")
         with gzip.open(tmp,"wt",encoding="utf-8") as h:
-            for row in stock_rows: h.write(json.dumps(row,ensure_ascii=False)+"\\n")
+            for row in stock_rows: h.write(json.dumps(row,ensure_ascii=False)+"\n")
         tmp.replace(target)
         rows.extend(stock_rows)
         if errors: state.setdefault("failed",{})[code]=errors
@@ -98,7 +98,7 @@ def main():
         time.sleep(max(0,a.sleep))
     merged=shard/"financial-statements.jsonl.gz"
     with gzip.open(merged,"wt",encoding="utf-8") as h:
-        for row in rows: h.write(json.dumps(row,ensure_ascii=False)+"\\n")
+        for row in rows: h.write(json.dumps(row,ensure_ascii=False)+"\n")
     manifest={
       "dataset":"a_share_financial_statement_history","shard_index":a.shard_index,"shard_count":a.shard_count,
       "universe_active_codes":len(codes),"assigned_codes":len(assigned),"completed_codes":len(completed),
