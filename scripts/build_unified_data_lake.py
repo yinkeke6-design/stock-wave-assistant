@@ -40,7 +40,7 @@ def ingest_columnar_dir(con, source: str, root: Path):
     if not root.exists():
         print(f"[SKIP] {source}: directory not supplied")
         return
-    files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in {".parquet", ".csv", ".csv.gz"})
+    files = sorted(p for p in root.rglob("*") if p.is_file() and (p.suffix.lower() in {".parquet", ".csv"} or p.name.lower().endswith(".csv.gz")))
     for path in files:
         digest = hashlib.sha1(str(path.relative_to(root)).encode()).hexdigest()[:8]
         table = ident(f"raw_{source}_{path.stem}_{digest}")
