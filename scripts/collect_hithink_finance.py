@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Read-only smoke/targeted collector for the official Hithink Finance REST API.
+"""Read-only targeted collector for the official Hithink Finance REST API.
 
-Secrets are read only from HITHINK_FINANCE_API_KEY. Raw responses are written to
-an artifact directory; no API key or authorization header is ever serialized.
+Reads HITHINK_FINANCE_API_KEY only from the environment. Never writes credentials.
 """
 from __future__ import annotations
 
@@ -44,7 +43,6 @@ class Client:
                     raise ApiError(f"{path}: business code={code}; message={message}")
                 return payload
             except HTTPError as exc:
-                # Never include request headers or URL query in an error.
                 detail = exc.read(1200).decode("utf-8", "replace")
                 last = ApiError(f"{path}: HTTP {exc.code}: {detail}")
                 if exc.code not in (429, 500, 502, 503, 504):
@@ -81,7 +79,6 @@ def date_chunks(start: date, end: date):
 
 
 def quarter_reports(end_day: date, count: int = 8) -> list[str]:
-    # Most recently completed fiscal quarter; avoid requesting the not-yet-published current quarter.
     year, month = end_day.year, end_day.month
     q = 3 if month >= 10 else 2 if month >= 7 else 1 if month >= 4 else 4
     if month < 4:
@@ -105,7 +102,7 @@ def main() -> int:
     if not key:
         raise SystemExit("Missing HITHINK_FINANCE_API_KEY Actions secret.")
     symbol = args.symbol.strip().upper()
-    if not symbol.endswith((".SH", ".SZ", ".BJ")):
+    if len(symbol) != 9 or not symbol[:6].isdigit() or not symbol.endswith((".SH", ".SZ", ".BJ")):
         raise SystemExit("--symbol must be a full thscode such as 600584.SH")
     start = date.fromisoformat(args.history_start)
     end = date.today()
@@ -123,28 +120,39 @@ def main() -> int:
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "datasets": {},
         "warnings": [
-            "This is an API connectivity/data-contract probe, not a full-market historical dataset.",
-            "Financial statements expose report_date_ms; this alone does not prove historical point-in-time revisions are preserved.",
-            "Historical K-line API windows are limited to 10 years; raw prices and corporate-action events are retained separately.",
+            "This is a targeted API probe, not a full-market historical dataset.",
+            "report_date_ms is a disclosure-date field, but does not by itself prove historical point-in-time revisions are preserved.",
+            "Historical K-line windows are limited to 10 years; raw prices and corporate-action events are retained separately.",
+            "The ticker directory is a current snapshot, not a historical constituent universe.",
             "Historical price-limit/ST/board status and delisted-security completeness require separate audits."
         ]
     }
 
-    def capture(name: str, path: str, params: dict | None = None) -> dict:
-        payload = client.get(path, params)
-        write_json(out, name, payload)
-        data = payload.get("data") or {}
-        count = len(data.get("item", [])) if isinstance(data, dict) and isinstance(data.get("item"), list) else None
-        summary["datasets"][name] = {
-            "ok": True, "api_path": path, "business_code": payload.get("code"),
-            "request_id": payload.get("request_id"), "item_count": count
-        }
-        print(f"[OK] {name}: item_count={count}", flush=True)
-        time.sleep(0.35)
-        return payload
+    def capture(name: str, path: str, params: dict | None = None, required: bool = True) -> dict | None:
+        try:
+            payload = client.get(path, params)
+            write_json(out, name, payload)
+            data = payload.get("data") or {}
+            count = len(data.get("item", [])) if isinstance(data, dict) and isinstance(data.get("item"), list) else None
+            summary["datasets"][name] = {
+                "ok": True, "api_path": path, "business_code": payload.get("code"),
+                "request_id": payload.get("request_id"), "item_count": count
+            }
+            print(f"[OK] {name}: item_count={count}", flush=True)
+            time.sleep(0.35)
+            return payload
+        except Exception as exc:
+            summary["datasets"][name] = {
+                "ok": False, "api_path": path,
+                "error": f"{type(exc).__name__}: {exc}", "required": required
+            }
+            print(f"[{'FAIL' if required else 'WARN'}] {name}: {type(exc).__name__}: {exc}", flush=True)
+            if required:
+                raise
+            return None
 
     try:
-        # Master list is paged until a short page; keep all rows for delisting/universe audit.
+        # Current security master, paged until a short page.
         all_tickers, offset, limit = [], 0, 10000
         while True:
             page = capture(f"ticker_page_{offset}", "/api/meta/tickers/list",
@@ -175,15 +183,18 @@ def main() -> int:
         ):
             capture(name, path, {"thscode": symbol, "period": "quarterly", "limit": 20})
 
+        # Indicator reports are optional: a provider may not have every recent quarter loaded.
         for report in quarter_reports(end, 8):
             capture(f"financial_indicators_{report}", "/api/a-share/financials/indicators",
-                    {"thscode": symbol, "report": report})
+                    {"thscode": symbol, "report": report}, required=False)
 
-        capture("valuation_snapshot", "/api/a-share/valuations/snapshot", {"thscodes": symbol})
-        capture("trading_calendar_recent_year", "/api/a-share/calendar/trading-days")
+        capture("valuation_snapshot", "/api/a-share/valuations/snapshot", {"thscodes": symbol}, required=False)
+        capture("trading_calendar_recent_year", "/api/a-share/calendar/trading-days", required=False)
         for tag in ("industry", "cn_concept"):
-            capture(f"ths_index_catalog_{tag}", "/api/a-share-index/catalog/ths-index-list", {"tag": tag})
-        capture("dragon_tiger_latest_available", "/api/a-share/special-data/dragon-tiger-list")
+            capture(f"ths_index_catalog_{tag}", "/api/a-share-index/catalog/ths-index-list",
+                    {"tag": tag}, required=False)
+        capture("dragon_tiger_latest_available", "/api/a-share/special-data/dragon-tiger-list",
+                required=False)
 
     except Exception as exc:
         summary["fatal_error"] = f"{type(exc).__name__}: {exc}"
@@ -191,6 +202,13 @@ def main() -> int:
         print(f"[FAIL] {summary['fatal_error']}", file=sys.stderr, flush=True)
         return 1
 
+    summary["required_datasets_passed"] = all(
+        item.get("ok") for item in summary["datasets"].values() if item.get("required", True)
+    )
+    summary["optional_dataset_failures"] = [
+        name for name, item in summary["datasets"].items()
+        if item.get("required") is False and not item.get("ok")
+    ]
     write_json(out, "integration_summary", summary)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
