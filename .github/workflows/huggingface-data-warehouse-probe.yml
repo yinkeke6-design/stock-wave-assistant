@@ -1,0 +1,37 @@
+name: Hugging Face data warehouse connection probe
+
+on:
+  push:
+    branches:
+      - research/huggingface-data-warehouse-v1
+    paths:
+      - "scripts/probe_huggingface_dataset.py"
+      - ".github/workflows/huggingface-data-warehouse-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: huggingface-data-warehouse-probe
+  cancel-in-progress: false
+
+jobs:
+  verify-dataset-write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/huggingface-data-warehouse-v1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Hugging Face client
+        run: python -m pip install --upgrade huggingface_hub
+      - name: Verify private Dataset write access
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python scripts/probe_huggingface_dataset.py
