@@ -55,12 +55,13 @@ jobs:
           RESUME: ${{ inputs.resume || 'true' }}
           UPLOAD_HF: ${{ inputs.upload_hf || 'true' }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            START_DATE=$(date -u +%F)
-            END_DATE=$START_DATE
-          else
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             START_DATE='${{ inputs.start }}'
             END_DATE='${{ inputs.end }}'
+          else
+            # Push smoke runs and scheduled runs collect the current UTC day.
+            START_DATE=$(date -u +%F)
+            END_DATE=$START_DATE
           fi
           ARGS="--start $START_DATE --end $END_DATE --out artifacts/announcements --sleep 1.0"
           if [ "$RESUME" = "true" ]; then ARGS="$ARGS --resume"; fi
