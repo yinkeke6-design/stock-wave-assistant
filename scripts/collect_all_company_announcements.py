@@ -14,6 +14,18 @@ UTC = timezone.utc
 def parse_day(s: str) -> date:
     return datetime.strptime(s, "%Y-%m-%d").date()
 
+def dates_for_shard(start: date, end: date, shard_index: int, shard_count: int):
+    """Stable, disjoint calendar-date partition; every date belongs to one shard."""
+    if shard_count < 1 or not 0 <= shard_index < shard_count:
+        raise ValueError("shard index must be in [0, shard_count)")
+    d = start
+    offset = 0
+    while d <= end:
+        if offset % shard_count == shard_index:
+            yield d
+        d += timedelta(days=1)
+        offset += 1
+
 def jsonable(v):
     if hasattr(v, "isoformat"):
         try: return v.isoformat()
@@ -64,6 +76,8 @@ def main():
     ap.add_argument("--end",required=True,help="YYYY-MM-DD inclusive")
     ap.add_argument("--out",default="artifacts/announcements")
     ap.add_argument("--sleep",type=float,default=0.8)
+    ap.add_argument("--shard-index",type=int,default=0)
+    ap.add_argument("--shard-count",type=int,default=1)
     ap.add_argument("--retries",type=int,default=4)
     ap.add_argument("--resume",action="store_true")
     ap.add_argument("--upload-hf",action="store_true")
@@ -71,7 +85,13 @@ def main():
     a=ap.parse_args()
     start,end=parse_day(a.start),parse_day(a.end)
     if end<start: raise SystemExit("--end must be >= --start")
-    out=Path(a.out); out.mkdir(parents=True,exist_ok=True)
+    if a.shard_count < 1 or not 0 <= a.shard_index < a.shard_count:
+        raise SystemExit("--shard-index must be between 0 and --shard-count - 1")
+    assigned_dates=list(dates_for_shard(start,end,a.shard_index,a.shard_count))
+    out=Path(a.out)
+    if a.shard_count > 1:
+        out=out/f"shard-{a.shard_index:02d}-of-{a.shard_count:02d}"
+    out.mkdir(parents=True,exist_ok=True)
     state_path=out/"checkpoint.json"
     state=json.loads(state_path.read_text("utf-8")) if a.resume and state_path.exists() else {"completed_dates":[],"failed_dates":[]}
     completed=set(state.get("completed_dates",[]))
@@ -85,8 +105,7 @@ def main():
     failed=[]
     daily_dir=out/"by_date"
     daily_dir.mkdir(parents=True,exist_ok=True)
-    d=start
-    while d<=end:
+    for d in assigned_dates:
         ds=d.isoformat()
         day_file=daily_dir/f"{ds}.jsonl.gz"
         # A checkpoint alone is not proof that this run still has the date's data.
@@ -96,7 +115,6 @@ def main():
                 saved_rows=[json.loads(line) for line in saved if line.strip()]
             all_records.extend(saved_rows)
             daily.append({"date":ds,"status":"restored_from_checkpoint","row_count":len(saved_rows)})
-            d+=timedelta(days=1)
             continue
         captured=datetime.now(UTC).isoformat()
         ok=False; rows=[]
@@ -132,7 +150,6 @@ def main():
             state.setdefault("failed_dates",[]).append(ds)
         state["last_attempted_date"]=ds
         state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
-        d+=timedelta(days=1)
         time.sleep(max(0,a.sleep))
     run_id=os.getenv("GITHUB_RUN_ID","local")
     stamp=datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -156,7 +173,9 @@ def main():
     manifest={
       "dataset":"company_announcements","run_id":run_id,"created_at":datetime.now(UTC).isoformat(),
       "requested_start":a.start,"requested_end":a.end,"source":"AkShare stock_notice_report(symbol='全部')",
-      "akshare_version":version,"queried_calendar_days":(end-start).days+1,
+      "akshare_version":version,"requested_calendar_days":(end-start).days+1,
+      "shard_index":a.shard_index,"shard_count":a.shard_count,
+      "queried_calendar_days":len(assigned_dates),
       "successful_days":sum(x["status"] in ("success","restored_from_checkpoint") for x in daily),
       "failed_days":failed,"raw_rows_returned":len(all_records),"deduplicated_records":len(records),
       "duplicate_conflict_count":len(conflicts),"data_file":data_path.name,"daily_status_file":daily_path.name,
@@ -173,9 +192,9 @@ def main():
         api=HfApi(token=token)
         api.create_repo(repo_id=a.hf_repo,repo_type="dataset",exist_ok=True)
         uploaded=api.upload_folder(repo_id=a.hf_repo,repo_type="dataset",folder_path=str(out),
-          path_in_repo=f"company-announcements/runs/{run_id}")
+          path_in_repo=f"company-announcements/runs/{run_id}/shard-{a.shard_index:02d}-of-{a.shard_count:02d}")
         print(json.dumps({"hf_upload":"success","repo_id":a.hf_repo,
-          "path_in_repo":f"company-announcements/runs/{run_id}",
+          "path_in_repo":f"company-announcements/runs/{run_id}/shard-{a.shard_index:02d}-of-{a.shard_count:02d}",
           "commit_url":getattr(uploaded,"commit_url",None)},ensure_ascii=False))
     if failed: raise SystemExit(f"{len(failed)} date(s) failed; inspect daily status and rerun with --resume")
 
