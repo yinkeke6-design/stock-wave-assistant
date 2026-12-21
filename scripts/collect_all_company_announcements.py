@@ -171,7 +171,7 @@ def main():
             for x in conflicts: f.write(json.dumps(x,ensure_ascii=False)+"\n")
     manifest={
       "dataset":"company_announcements","run_id":run_id,"created_at":datetime.now(UTC).isoformat(),
-      "requested_start":a.start,"requested_end":a.end,"source":"AkShare stock_notice_report(symbol='全部')",
+      "requested_start":a.start,"requested_end":a.end,"source":"Eastmoney public announcement-index API",
       "adapter_version":version,"requested_calendar_days":(end-start).days+1,
       "shard_index":a.shard_index,"shard_count":a.shard_count,
       "queried_calendar_days":len(assigned_dates),
