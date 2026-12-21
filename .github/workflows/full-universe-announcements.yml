@@ -1,5 +1,8 @@
 name: Full-universe announcement backfill
 on:
+  push:
+    branches:
+      - research/source-registry-pit-gaps-20261221
   workflow_dispatch:
     inputs:
       start:
