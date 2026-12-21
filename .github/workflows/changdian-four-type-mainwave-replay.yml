@@ -111,8 +111,12 @@ jobs:
               recovery=rows["2014-06-23"]
               assert recovery["unified_mainwave_observation"]["recovery_ignition_candidate"] is True
               assert recovery["unified_mainwave_observation"]["launch_point_candidate"] is True
-              assert recovery["unified_mainwave_observation"]["launch_point_confirmed"] is True
-              assert recovery["unified_mainwave_observation"]["launch_lifecycle_phase"]=="IGNITION_CONFIRMED_PIT_STATE"
+              # Candidate only: two profit-quality warnings and placement dilution
+              # remain PIT counter-evidence and must block ignition confirmation.
+              assert recovery["unified_mainwave_observation"]["launch_point_confirmed"] is False
+              assert recovery["unified_mainwave_observation"]["launch_lifecycle_phase"]=="PULLBACK_RECOVERY_IGNITION_CANDIDATE"
+              assert recovery["unified_mainwave_observation"]["counter_evidence_count"]==3
+              assert recovery["unified_mainwave_observation"]["risk_review_required"] is True
               assert recovery["trade_signal"]=="NONE"
               early=rows["2014-05-28"]
               assert early["unified_mainwave_observation"]["early_transition_candidate"] is True
