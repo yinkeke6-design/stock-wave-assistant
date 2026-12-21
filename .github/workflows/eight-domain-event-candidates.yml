@@ -1,0 +1,63 @@
+name: Eight-domain D4-D8 event candidate backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: Inclusive start date (YYYY-MM-DD)
+        required: true
+        default: "1990-12-19"
+      end_date:
+        description: Inclusive end date (YYYY-MM-DD)
+        required: true
+        default: "2026-12-21"
+  push:
+    branches:
+      - research/source-registry-pit-gaps-20261221
+    paths:
+      - "scripts/collect_domain_event_candidates.py"
+      - ".github/workflows/eight-domain-event-candidates.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eight-domain-event-candidates-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Candidate backfill shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install collector dependencies
+        run: pip install --disable-pip-version-check akshare huggingface_hub
+      - name: Collect dated disclosure candidates
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: yinkaka2024/longxing-stock-data
+        run: |
+          START="${{ inputs.start_date || '1990-12-19' }}"
+          END="${{ inputs.end_date || '2026-12-21' }}"
+          python scripts/collect_domain_event_candidates.py \
+            --start "$START" --end "$END" \
+            --shard-index "${{ matrix.shard }}" --shard-count 8 \
+            --resume --upload-hf
+      - name: Upload shard audit artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: domain-event-candidates-shard-${{ matrix.shard }}-${{ github.run_id }}
+          path: artifacts/domain-event-candidates/shard-${{ matrix.shard }}/
+          if-no-files-found: warn
+          retention-days: 30
