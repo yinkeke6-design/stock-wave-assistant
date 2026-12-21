@@ -42,12 +42,49 @@ def main():
     shard=out/f"shard-{a.shard_index:02d}"; shard.mkdir(exist_ok=True)
     checkpoint=shard/"checkpoint.json"
     state=json.loads(checkpoint.read_text("utf-8")) if a.resume and checkpoint.exists() else {"completed":[],"failed":{}}
-    try:
-        universe=ak.stock_info_a_code_name()
-    except Exception as e: raise SystemExit("A-share universe query failed: "+repr(e))
-    code_col=next((x for x in ("code","证券代码","代码") if x in universe.columns),None)
-    if not code_col: raise SystemExit("security universe lacks code column")
-    codes=sorted({str(x).zfill(6) for x in universe[code_col].dropna().tolist()})
+    # Do not let one Sina endpoint failure kill all eight shards. Build the
+    # active universe from several exchange endpoints, with bounded retries.
+    def fetch_frame(fn, label, attempts=4):
+        last=None
+        for attempt in range(attempts):
+            try:
+                frame=fn()
+                if frame is not None and len(frame)>0:
+                    print(json.dumps({"universe_source":label,"status":"success","attempt":attempt+1,"rows":len(frame)},ensure_ascii=False),flush=True)
+                    return frame
+                last=RuntimeError("empty response")
+            except Exception as exc:
+                last=exc
+            if attempt+1<attempts:
+                time.sleep(min(2**attempt,12)+random.random())
+        print(json.dumps({"universe_source":label,"status":"failed","error":repr(last)},ensure_ascii=False),flush=True)
+        return None
+
+    frames=[]
+    sources=[
+      ("sse_main",lambda:ak.stock_info_sh_name_code(symbol="主板A股")),
+      ("sse_star",lambda:ak.stock_info_sh_name_code(symbol="科创板")),
+      ("szse_a",lambda:ak.stock_info_sz_name_code(symbol="A股列表")),
+      ("bse_active",lambda:ak.stock_info_bj_name_code()),
+      ("sina_fallback",lambda:ak.stock_info_a_code_name())
+    ]
+    for label,fn in sources:
+        frame=fetch_frame(fn,label)
+        if frame is not None: frames.append((label,frame))
+    if not frames:
+        raise SystemExit("all exchange and fallback universe sources failed; no financial collection attempted")
+    codes_set=set()
+    for label,frame in frames:
+        code_col=next((x for x in ("code","证券代码","A股代码","代码") if x in frame.columns),None)
+        if not code_col:
+            print(json.dumps({"universe_source":label,"status":"invalid_schema","columns":[str(x) for x in frame.columns]},ensure_ascii=False),flush=True)
+            continue
+        for value in frame[code_col].dropna().tolist():
+            code=str(value).strip()
+            if code.endswith(".0"): code=code[:-2]
+            if code.isdigit() and len(code)<=6: codes_set.add(code.zfill(6))
+    codes=sorted(codes_set)
+    if not codes: raise SystemExit("universe sources returned no recognizable security codes")
     assigned=[c for i,c in enumerate(codes) if i%a.shard_count==a.shard_index]
     captured=datetime.now(timezone.utc).isoformat()
     rows=[]; stats=[]; completed=set(state.get("completed",[]))
