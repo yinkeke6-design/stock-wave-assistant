@@ -12,7 +12,20 @@ concurrency:
   group: dossier-financial-statements
   cancel-in-progress: false
 jobs:
+  test:
+    name: Validate financial collector
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and test
+        run: |
+          python -m py_compile scripts/collect_financial_statement_history.py
+          python -m pytest -q scripts/test_collect_financial_statement_history.py
   collect:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
