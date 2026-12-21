@@ -7,6 +7,12 @@ on:
         description: "Maximum announcement pages (100 records/page)"
         required: false
         default: "300"
+  push:
+    branches:
+      - research/changdian-data-foundation-v1
+    paths:
+      - "scripts/research/ths_jcet_pilot.py"
+      - ".github/workflows/ths-jcet-pilot.yml"
   pull_request:
     paths:
       - "scripts/research/ths_jcet_pilot.py"
