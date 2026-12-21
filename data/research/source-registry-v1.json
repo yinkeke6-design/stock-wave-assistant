@@ -28,6 +28,26 @@
   ],
   "sources": [
     {
+      "id": "a_share_security_master_snapshot",
+      "domain": "security_reference",
+      "provider": "SSE/SZSE/BSE exchange endpoints via AkShare",
+      "implementation": [
+        "scripts/collect_security_master.py",
+        "scripts/test_collect_security_master.py",
+        ".github/workflows/security-master-snapshot.yml"
+      ],
+      "status": "needs_runtime_audit",
+      "known_scope": "新增沪市主板/科创板、深市A股、北交所当前列表及沪深终止上市登记快照采集器；等待首轮运行产物核验",
+      "missing": [
+        "历史证券代码/简称变更完整时间线",
+        "北交所退市证券完整历史",
+        "沪市退市字段语义与终止日期逐条核验",
+        "证券实体与发行人/统一社会信用代码关联",
+        "全历史上市/退市/暂停状态有效期"
+      ],
+      "strict_pit_ready": false
+    },
+    {
       "id": "cn_equity_daily_baostock",
       "domain": "daily_market_data",
       "provider": "BaoStock",
