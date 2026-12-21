@@ -279,3 +279,5 @@ jobs:
           path: output/CHANGDIAN-*.json
           if-no-files-found: warn
           retention-days: 90
+
+# Re-run after PIT ignition freshness regression-test update.
