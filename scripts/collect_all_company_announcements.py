@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Backfill A-share announcements by calendar date using AkShare's Eastmoney adapter.
+
+This is an acquisition adapter, not proof of exchange-complete coverage. Every queried
+date is accounted for, raw rows are preserved, and failed dates remain explicit.
+"""
+from __future__ import annotations
+import argparse, csv, gzip, hashlib, json, os, random, sys, time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+UTC = timezone.utc
+
+def parse_day(s: str) -> date:
+    return datetime.strptime(s, "%Y-%m-%d").date()
+
+def jsonable(v):
+    if hasattr(v, "isoformat"):
+        try: return v.isoformat()
+        except Exception: pass
+    if v is None: return None
+    try:
+        if v != v: return None
+    except Exception: pass
+    return str(v) if not isinstance(v, (str, int, float, bool, list, dict)) else v
+
+def stable_hash(obj) -> str:
+    raw=json.dumps(obj, ensure_ascii=False, sort_keys=True, default=str, separators=(",",":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+def normalize(row, day, captured_at, source_version):
+    r={str(k):jsonable(v) for k,v in row.items()}
+    def pick(*names):
+        for n in names:
+            if n in r and r[n] not in (None, ""): return r[n]
+        return None
+    code=pick("股票代码","证券代码","代码","stock_code","code")
+    title=pick("公告标题","标题","公告名称","title")
+    pub=pick("公告日期","发布日期","公告时间","publish_date","date") or day.isoformat()
+    url=pick("公告链接","详情链接","下载链接","URL","url","公告地址")
+    record_id=pick("公告ID","公告编号","信息ID","公告唯一标识","id")
+    identity=record_id or stable_hash([code,pub,title,url])
+    return {
+      "source":"akshare.stock_notice_report",
+      "source_provider":"Eastmoney announcement index via AkShare",
+      "source_version":source_version,
+      "source_record_id":str(identity),
+      "stock_code":str(code) if code is not None else None,
+      "stock_name":pick("股票简称","证券简称","名称","name"),
+      "title":str(title) if title is not None else None,
+      "announcement_type":pick("公告类型","分类","类型","type"),
+      "first_public_at":str(pub),
+      "event_date":day.isoformat(),
+      "source_url":str(url) if url is not None else None,
+      "captured_at":captured_at,
+      "raw_payload":r,
+      "raw_payload_hash":stable_hash(r),
+      "quality_status":"unverified_source_record"
+    }
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--start",required=True,help="YYYY-MM-DD inclusive")
+    ap.add_argument("--end",required=True,help="YYYY-MM-DD inclusive")
+    ap.add_argument("--out",default="artifacts/announcements")
+    ap.add_argument("--sleep",type=float,default=0.8)
+    ap.add_argument("--retries",type=int,default=4)
+    ap.add_argument("--resume",action="store_true")
+    ap.add_argument("--upload-hf",action="store_true")
+    ap.add_argument("--hf-repo",default=os.getenv("HF_DATASET_REPO","yinkaka2024/longxing-stock-data"))
+    a=ap.parse_args()
+    start,end=parse_day(a.start),parse_day(a.end)
+    if end<start: raise SystemExit("--end must be >= --start")
+    out=Path(a.out); out.mkdir(parents=True,exist_ok=True)
+    state_path=out/"checkpoint.json"
+    state=json.loads(state_path.read_text("utf-8")) if a.resume and state_path.exists() else {"completed_dates":[],"failed_dates":[]}
+    completed=set(state.get("completed_dates",[]))
+    try:
+        import akshare as ak
+    except Exception as e:
+        raise SystemExit("AkShare import failed: "+repr(e))
+    version=getattr(ak,"__version__","unknown")
+    all_records=[]
+    daily=[]
+    failed=[]
+    d=start
+    while d<=end:
+        ds=d.isoformat()
+        if ds in completed:
+            d+=timedelta(days=1); continue
+        captured=datetime.now(UTC).isoformat()
+        ok=False; rows=[]
+        for attempt in range(1,a.retries+1):
+            try:
+                frame=ak.stock_notice_report(symbol="全部",date=d.strftime("%Y%m%d"))
+                if frame is None:
+                    rows=[]
+                else:
+                    rows=frame.to_dict(orient="records")
+                ok=True
+                break
+            except Exception as e:
+                err=repr(e)
+                if attempt<a.retries:
+                    time.sleep(min(30,2**attempt)+random.random())
+        if ok:
+            normalized=[normalize(x,d,captured,version) for x in rows]
+            all_records.extend(normalized)
+            daily.append({"date":ds,"status":"success","row_count":len(rows),"captured_at":captured})
+            state["completed_dates"]=sorted(completed|{ds})
+            completed.add(ds)
+        else:
+            failed.append({"date":ds,"error":err,"captured_at":captured})
+            daily.append({"date":ds,"status":"failed","error":err,"captured_at":captured})
+            state.setdefault("failed_dates",[]).append(ds)
+        state["last_attempted_date"]=ds
+        state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
+        d+=timedelta(days=1)
+        time.sleep(max(0,a.sleep))
+    run_id=os.getenv("GITHUB_RUN_ID","local")
+    stamp=datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    # De-duplicate by stable source_record_id but retain all raw variants in conflict file.
+    by_id={}
+    conflicts=[]
+    for r in all_records:
+        k=r["source_record_id"]
+        if k in by_id and by_id[k]["raw_payload_hash"]!=r["raw_payload_hash"]:
+            conflicts.append({"existing":by_id[k],"new":r})
+        else: by_id.setdefault(k,r)
+    records=list(by_id.values())
+    data_path=out/f"announcements_{a.start}_{a.end}_{stamp}.jsonl.gz"
+    with gzip.open(data_path,"wt",encoding="utf-8") as f:
+        for r in records: f.write(json.dumps(r,ensure_ascii=False)+"\n")
+    daily_path=out/f"daily_status_{a.start}_{a.end}_{stamp}.json"
+    daily_path.write_text(json.dumps(daily,ensure_ascii=False,indent=2),encoding="utf-8")
+    if conflicts:
+        with gzip.open(out/f"duplicate_conflicts_{stamp}.jsonl.gz","wt",encoding="utf-8") as f:
+            for x in conflicts: f.write(json.dumps(x,ensure_ascii=False)+"\n")
+    manifest={
+      "dataset":"company_announcements","run_id":run_id,"created_at":datetime.now(UTC).isoformat(),
+      "requested_start":a.start,"requested_end":a.end,"source":"AkShare stock_notice_report(symbol='全部')",
+      "akshare_version":version,"queried_calendar_days":(end-start).days+1,
+      "successful_days":sum(x["status"]=="success" for x in daily),
+      "failed_days":failed,"raw_rows_returned":len(all_records),"deduplicated_records":len(records),
+      "duplicate_conflict_count":len(conflicts),"data_file":data_path.name,"daily_status_file":daily_path.name,
+      "data_sha256":hashlib.sha256(data_path.read_bytes()).hexdigest(),
+      "coverage_warning":"Daily endpoint output is not independently proven complete; no announcement on a date is not proof of no disclosure. Validate against CNINFO and exchange sources before PIT use.",
+      "strict_pit_ready":False
+    }
+    (out/f"manifest_{stamp}.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps(manifest,ensure_ascii=False))
+    if a.upload_hf:
+        token=os.getenv("HF_TOKEN")
+        if not token: raise SystemExit("--upload-hf requested but HF_TOKEN is absent")
+        from huggingface_hub import HfApi
+        api=HfApi(token=token)
+        api.create_repo(repo_id=a.hf_repo,repo_type="dataset",exist_ok=True)
+        api.upload_folder(repo_id=a.hf_repo,repo_type="dataset",folder_path=str(out),
+          path_in_repo=f"company-announcements/runs/{run_id}")
+    if failed: raise SystemExit(f"{len(failed)} date(s) failed; inspect daily status and rerun with --resume")
+
+if __name__=="__main__": main()
