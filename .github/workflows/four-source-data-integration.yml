@@ -1,0 +1,41 @@
+name: Four-source data integration validation
+
+on:
+  push:
+    branches:
+      - research/four-source-data-integration-v1
+    paths:
+      - "config/data_sources.unified.json"
+      - "scripts/build_unified_data_lake.py"
+      - "docs/FOUR_SOURCE_DATA_INTEGRATION.md"
+      - ".github/workflows/four-source-data-integration.yml"
+  pull_request:
+    paths:
+      - "config/data_sources.unified.json"
+      - "scripts/build_unified_data_lake.py"
+      - "docs/FOUR_SOURCE_DATA_INTEGRATION.md"
+      - ".github/workflows/four-source-data-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install DuckDB
+        run: python -m pip install duckdb
+      - name: Validate source registry
+        run: python -m json.tool config/data_sources.unified.json > /dev/null
+      - name: Compile importer
+        run: python -m py_compile scripts/build_unified_data_lake.py
+      - name: Check importer CLI
+        run: python scripts/build_unified_data_lake.py --help
+      - name: Smoke test empty staging database
+        run: |
+          python scripts/build_unified_data_lake.py --database /tmp/unified-smoke/staging.duckdb
