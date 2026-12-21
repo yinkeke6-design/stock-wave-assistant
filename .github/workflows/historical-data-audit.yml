@@ -23,7 +23,7 @@ on:
       end_date:
         description: "End date (YYYY-MM-DD)"
         required: true
-        default: "2026-12-09"
+        default: "2026-12-21"
         type: string
 
 permissions:
@@ -128,6 +128,78 @@ jobs:
           merge-multiple: false
       - name: Merge and validate shards
         run: python scripts/merge_baostock_shards.py --input artifact-input --output merged-dataset --expected-shards 20
+      - name: Upload verified dataset to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO_ID: yinkaka2024/longxing-stock-data
+          HF_PATH: market/baostock/runs/${{ github.run_id }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          python -m pip install --upgrade huggingface_hub
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+
+          root = Path("merged-dataset")
+          token = os.environ.get("HF_TOKEN")
+          if not token:
+              raise RuntimeError("HF_TOKEN secret is missing; refusing to claim warehouse persistence")
+
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          if not (root / "manifest.json").is_file() or not (root / "daily_all.csv.gz").is_file():
+              raise RuntimeError("merged dataset is missing required manifest or daily bars")
+          inventory = []
+          for path in files:
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              inventory.append({
+                  "path": path.relative_to(root).as_posix(),
+                  "size_bytes": path.stat().st_size,
+                  "sha256": digest,
+              })
+          upload_manifest = {
+              "repository": os.environ["HF_REPO_ID"],
+              "path": os.environ["HF_PATH"],
+              "github_run_id": os.environ["GITHUB_RUN_ID"],
+              "github_sha": os.environ["GITHUB_SHA"],
+              "file_count": len(inventory),
+              "total_bytes": sum(item["size_bytes"] for item in inventory),
+              "files": inventory,
+          }
+          (root / "warehouse_upload_manifest.json").write_text(
+              json.dumps(upload_manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+          )
+
+          api = HfApi(token=token)
+          api.upload_folder(
+              folder_path=str(root),
+              repo_id=os.environ["HF_REPO_ID"],
+              repo_type="dataset",
+              path_in_repo=os.environ["HF_PATH"],
+              commit_message=f"Add verified BaoStock market dataset run {os.environ['GITHUB_RUN_ID']}",
+          )
+          remote_files = set(api.list_repo_files(
+              repo_id=os.environ["HF_REPO_ID"], repo_type="dataset"
+          ))
+          prefix = os.environ["HF_PATH"].rstrip("/")
+          required = {
+              f"{prefix}/manifest.json",
+              f"{prefix}/daily_all.csv.gz",
+              f"{prefix}/warehouse_upload_manifest.json",
+          }
+          missing = sorted(required - remote_files)
+          if missing:
+              raise RuntimeError(f"Hugging Face post-upload verification failed: {missing}")
+          print(json.dumps({
+              "status": "uploaded_and_verified",
+              "repo_id": os.environ["HF_REPO_ID"],
+              "path": prefix,
+              "file_count": len(inventory) + 1,
+              "total_bytes": upload_manifest["total_bytes"],
+              "required_files_verified": sorted(required),
+          }, ensure_ascii=False, indent=2))
+          PY
       - name: Upload merged historical dataset
         uses: actions/upload-artifact@v4
         with:
