@@ -592,7 +592,7 @@ class UnifiedMainwaveObservationTests(unittest.TestCase):
         self.assertTrue(result["candidate"])
         self.assertTrue(result["recovery_ignition_candidate"])
         self.assertTrue(result["launch_point_candidate"])
-        self.assertEqual(result["launch_lifecycle_phase"], "PULLBACK_RECOVERY_IGNITION_CANDIDATE")
+        self.assertEqual(result["launch_lifecycle_phase"], "IGNITION_CONFIRMED_PIT_STATE")
         self.assertTrue(result["initial_launch_candidate"])
         self.assertEqual(
             result["launch_point_candidate_status"],
