@@ -1,6 +1,12 @@
 name: Hithink Finance data integration probe
 
 on:
+  push:
+    branches:
+      - research/changdian-recovery-ignition-v1
+    paths:
+      - "scripts/collect_hithink_finance.py"
+      - ".github/workflows/hithink-finance-data-probe.yml"
   pull_request:
     paths:
       - "scripts/collect_hithink_finance.py"
@@ -38,7 +44,7 @@ jobs:
         run: python -m py_compile scripts/collect_hithink_finance.py
 
   probe:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -51,8 +57,8 @@ jobs:
       - name: Collect official Hithink data
         env:
           HITHINK_FINANCE_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
-          SYMBOL: ${{ inputs.symbol }}
-          HISTORY_START: ${{ inputs.history_start }}
+          SYMBOL: ${{ inputs.symbol || '600584.SH' }}
+          HISTORY_START: ${{ inputs.history_start || '2013-01-01' }}
         run: |
           python scripts/collect_hithink_finance.py \
             --symbol "$SYMBOL" \
