@@ -150,19 +150,23 @@
     {
       "id": "listed_company_announcements",
       "domain": "company_disclosures",
-      "provider": "Eastmoney announcements; exchange/official sources to be added",
+      "provider": "AkShare stock_notice_report (Eastmoney all-market daily index); CNINFO/exchange verification pending",
       "implementation": [
+        "scripts/collect_all_company_announcements.py",
+        "scripts/test_collect_all_company_announcements.py",
+        ".github/workflows/full-universe-announcements.yml",
         "functions/api/announcements.js",
         "scripts/archive_market_news.py"
       ],
-      "status": "implemented_snapshot",
-      "known_scope": "代码接口按股票代码抓取近期公告；当前归档样本不是全A多年公告库",
+      "status": "needs_runtime_audit",
+      "known_scope": "新增按自然日查询沪深京A股公告的历史回补器；AkShare源码显示每次查询会先取total_hits并循环page_size=100的全部分页；当前尚未运行实测，不代表多年全历史已采完",
       "missing": [
-        "全A历史公告回补",
-        "交易所/巨潮原文校验",
+        "历史日期可查询边界和实际覆盖率",
+        "公告原文/附件下载及巨潮、交易所交叉校验",
         "更正/撤回/补充公告版本链",
-        "首次披露时间与抓取时间分离",
-        "子公司公告归属映射"
+        "公告精确首发时间（当前接口主要给公告日期）",
+        "退市公司与多证券代码公告归属",
+        "按日失败重试后的完整性对账"
       ],
       "strict_pit_ready": false
     },
