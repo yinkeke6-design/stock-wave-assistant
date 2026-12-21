@@ -168,7 +168,7 @@ def main():
         api=HfApi(token=token); repo=os.getenv("HF_DATASET_REPO","yinkaka2024/longxing-stock-data")
         api.create_repo(repo_id=repo,repo_type="dataset",exist_ok=True)
         result=api.upload_folder(repo_id=repo,repo_type="dataset",folder_path=str(shard),
-          path_in_repo=f"financial-statements/runs/{os.getenv('GITHUB_RUN_ID','local')}/shard-{a.shard_index:02d}")
+          path_in_repo=f"financial-statements/runs/{os.getenv('GITHUB_RUN_ID','local')}/shard-{a.shard_index}")
         print(json.dumps({"hf_upload":"success","commit_url":getattr(result,"commit_url",None)},ensure_ascii=False))
     if state.get("failed"): raise SystemExit("partial financial collection; failed symbols retained in checkpoint")
 if __name__=="__main__": main()
