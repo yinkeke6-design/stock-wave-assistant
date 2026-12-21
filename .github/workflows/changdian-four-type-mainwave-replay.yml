@@ -111,7 +111,8 @@ jobs:
               recovery=rows["2014-06-23"]
               assert recovery["unified_mainwave_observation"]["recovery_ignition_candidate"] is True
               assert recovery["unified_mainwave_observation"]["launch_point_candidate"] is True
-              assert recovery["unified_mainwave_observation"]["launch_point_confirmed"] is False
+              assert recovery["unified_mainwave_observation"]["launch_point_confirmed"] is True
+              assert recovery["unified_mainwave_observation"]["launch_lifecycle_phase"]=="IGNITION_CONFIRMED_PIT_STATE"
               assert recovery["trade_signal"]=="NONE"
               early=rows["2014-05-28"]
               assert early["unified_mainwave_observation"]["early_transition_candidate"] is True
