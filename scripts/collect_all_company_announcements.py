@@ -5,7 +5,7 @@ This is an acquisition adapter, not proof of exchange-complete coverage. Every q
 date is accounted for, raw rows are preserved, and failed dates remain explicit.
 """
 from __future__ import annotations
-import argparse, csv, gzip, hashlib, json, os, random, sys, time
+import argparse, csv, gzip, hashlib, json, os, random, re, sys, time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -48,7 +48,11 @@ def normalize(row, day, captured_at, source_version):
         return None
     code=pick("股票代码","证券代码","代码","stock_code","code")
     title=pick("公告标题","标题","公告名称","title")
-    pub=pick("公告日期","发布日期","公告时间","publish_date","date") or day.isoformat()
+    reported_date=pick("公告日期","发布日期","日期","publish_date","date") or day.isoformat()
+    published_at=pick("首次披露时间","首次公告时间","披露时间","公告时间","publish_time","first_public_at")
+    # A date-only field is not an exact first-publication timestamp.
+    if published_at is not None and not re.search(r"\\d{1,2}:\\d{2}",str(published_at)):
+        published_at=None
     url=pick("公告链接","详情链接","下载链接","网址","URL","url","公告地址")
     record_id=pick("公告ID","公告编号","信息ID","公告唯一标识","编码","art_code","id")
     identity=record_id or stable_hash([code,pub,title,url])
@@ -61,7 +65,10 @@ def normalize(row, day, captured_at, source_version):
       "stock_name":pick("股票简称","证券简称","名称","name"),
       "title":str(title) if title is not None else None,
       "announcement_type":pick("公告类型","分类","类型","type"),
-      "first_public_at":str(pub),
+      "source_reported_date":str(reported_date),
+      "first_public_at":str(published_at) if published_at is not None else None,
+      "known_at":None,
+      "source_time_precision":"timestamp" if published_at is not None else "date_only_or_missing",
       "event_date":day.isoformat(),
       "source_url":str(url) if url is not None else None,
       "captured_at":captured_at,
@@ -114,7 +121,7 @@ def main():
             with gzip.open(day_file,"rt",encoding="utf-8") as saved:
                 saved_rows=[json.loads(line) for line in saved if line.strip()]
             all_records.extend(saved_rows)
-            daily.append({"date":ds,"status":"restored_from_checkpoint","row_count":len(saved_rows)})
+            daily.append({"date":ds,"status":"restored_from_checkpoint" if saved_rows else "restored_empty_unverified","row_count":len(saved_rows)})
             continue
         captured=datetime.now(UTC).isoformat()
         ok=False; rows=[]
@@ -141,7 +148,7 @@ def main():
                     day_out.write(json.dumps(record,ensure_ascii=False)+"\n")
             tmp.replace(day_file)
             all_records.extend(normalized)
-            daily.append({"date":ds,"status":"success","row_count":len(rows),"captured_at":captured})
+            daily.append({"date":ds,"status":"success" if rows else "empty_unverified","row_count":len(rows),"captured_at":captured})
             state["completed_dates"]=sorted(completed|{ds})
             completed.add(ds)
         else:
@@ -177,10 +184,11 @@ def main():
       "shard_index":a.shard_index,"shard_count":a.shard_count,
       "queried_calendar_days":len(assigned_dates),
       "successful_days":sum(x["status"] in ("success","restored_from_checkpoint") for x in daily),
+      "empty_unverified_days":sum(x["status"] in ("empty_unverified","restored_empty_unverified") for x in daily),
       "failed_days":failed,"raw_rows_returned":len(all_records),"deduplicated_records":len(records),
       "duplicate_conflict_count":len(conflicts),"data_file":data_path.name,"daily_status_file":daily_path.name,
       "data_sha256":hashlib.sha256(data_path.read_bytes()).hexdigest(),
-      "coverage_warning":"Daily endpoint output is not independently proven complete; no announcement on a date is not proof of no disclosure. Validate against CNINFO and exchange sources before PIT use.",
+      "coverage_warning":"Eastmoney daily index is not independently proven complete. Empty dates are marked empty_unverified, not verified no-disclosure days. Announcement date is not an exact first-publication timestamp; first_public_at and known_at remain null unless the source supplies a time-of-day. Validate against CNINFO and exchange originals before PIT use.",
       "strict_pit_ready":False
     }
     (out/f"manifest_{stamp}.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
