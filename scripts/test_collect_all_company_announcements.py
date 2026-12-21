@@ -22,3 +22,18 @@ def test_fallback_identity_is_stable():
 
 def test_empty_date_is_valid():
     assert isinstance([],list)
+
+def test_shards_partition_calendar_without_gaps_or_overlap():
+    start=date(1990,12,19); end=date(2026,12,21)
+    shards=[list(m.dates_for_shard(start,end,i,20)) for i in range(20)]
+    flattened=[d for shard in shards for d in shard]
+    expected=(end-start).days+1
+    assert len(flattened)==expected
+    assert len(set(flattened))==expected
+    assert min(flattened)==start and max(flattened)==end
+    assert max(map(len,shards))-min(map(len,shards)) <= 1
+
+def test_shard_validation():
+    import pytest
+    with pytest.raises(ValueError):
+        list(m.dates_for_shard(date(2020,1,1),date(2020,1,2),2,2))
