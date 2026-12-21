@@ -196,6 +196,37 @@ def main() -> int:
         capture("dragon_tiger_latest_available", "/api/a-share/special-data/dragon-tiger-list",
                 required=False)
 
+        # Full announcement index for this company. Preserve opaque cursor strings exactly.
+        notice_items, cursor, seen_cursors = [], "0", set()
+        for page_no in range(1, 101):
+            if cursor in seen_cursors:
+                summary["datasets"]["company_notices"]["pagination_warning"] = "Repeated cursor; stopped to prevent a loop."
+                break
+            seen_cursors.add(cursor)
+            page = capture(f"company_notice_page_{page_no:03d}", "/api/news/notice/list",
+                           {"thscode": symbol, "ctime": cursor, "limit": 100, "classify": "all"},
+                           required=False)
+            if page is None:
+                break
+            data = page.get("data") or {}
+            items = data.get("items") or []
+            notice_items.extend(items)
+            next_cursor = data.get("next_ctime")
+            if not items or not next_cursor:
+                break
+            cursor = str(next_cursor)
+        write_json(out, "company_notices_all_pages", {"code": 0, "data": {"items": notice_items}})
+        summary["datasets"]["company_notices"] = {
+            "ok": bool(notice_items), "api_path": "/api/news/notice/list",
+            "item_count": len(notice_items),
+            "note": "Announcement index only; detail/interpretation is fetched selectively by seq."
+        }
+
+        capture("company_news_timeline_first_page", "/api/news/stock/timeline-list",
+                {"thscode": symbol, "offset": "first", "size": 100}, required=False)
+        capture("a_share_news_flash_first_page", "/api/news/flash/list",
+                {"tag_id": 21103, "seq": "0"}, required=False)
+
     except Exception as exc:
         summary["fatal_error"] = f"{type(exc).__name__}: {exc}"
         write_json(out, "integration_summary", summary)
