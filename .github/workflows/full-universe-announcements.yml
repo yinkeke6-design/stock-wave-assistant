@@ -60,8 +60,12 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             START_DATE='${{ inputs.start }}'
             END_DATE='${{ inputs.end }}'
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            # A research-branch push starts the resumable full-history backfill.
+            START_DATE='1990-12-19'
+            END_DATE='2026-12-21'
           else
-            # Push smoke runs and scheduled runs collect the current UTC day.
+            # Scheduled runs collect the current UTC day.
             START_DATE=$(date -u +%F)
             END_DATE=$START_DATE
           fi
