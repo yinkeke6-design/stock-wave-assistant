@@ -1,6 +1,11 @@
 name: CNINFO announcement API probe
 
 on:
+  push:
+    branches: [research/cninfo-announcement-api-probe-20261222]
+    paths:
+      - "scripts/probe_cninfo_announcement_api.py"
+      - ".github/workflows/cninfo-announcement-api-probe.yml"
   workflow_dispatch:
 
 permissions:
