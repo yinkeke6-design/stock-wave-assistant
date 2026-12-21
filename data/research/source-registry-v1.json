@@ -319,6 +319,26 @@
         "交易日历与节假日"
       ],
       "strict_pit_ready": false
+    },
+    {
+      "id": "company_domain_event_candidates_d4_d5_d7_d8",
+      "domain": "cross_domain_event_candidates",
+      "provider": "AkShare stock_notice_report / Eastmoney dated disclosure index",
+      "implementation": [
+        "scripts/collect_domain_event_candidates.py",
+        ".github/workflows/eight-domain-event-candidates.yml"
+      ],
+      "status": "needs_runtime_audit",
+      "known_scope": "New 8-shard collector classifies disclosure-index rows into D4 business/technology, D5 customer/supply/capacity, D7 capital/control and D8 expectation/institution event candidates. Code committed; no successful runtime artifact verified yet.",
+      "missing": [
+        "full historical date backfill runtime proof",
+        "CNINFO and exchange original document/attachment retrieval",
+        "keyword candidate precision/recall audit and entity resolution",
+        "exact first-public timestamp and correction/version chains",
+        "D8 event-to-market-price/volume window join",
+        "D4 patent and product evidence; D5 relationship/order/delivery/revenue verification"
+      ],
+      "strict_pit_ready": false
     }
   ],
   "current_blockers": [
@@ -329,7 +349,8 @@
     "No verified historical company-to-product/technology/customer/order/capacity relationship graph.",
     "No verified multi-year policy/news/industry supply-demand event store with first-public timestamps.",
     "No historical analyst-consensus revision store.",
-    "No complete historical exchange-rule/ST/limit-price/security-lifecycle table."
+    "No complete historical exchange-rule/ST/limit-price/security-lifecycle table.",
+    "D4/D5/D7/D8 disclosure candidate collector is implemented on the research branch but has not yet produced a verified run artifact; candidates are not confirmed company facts."
   ],
   "acceptance_gate": {
     "rule": "strict_pit_ready may become true only after evidence is attached for every required field and audit passes.",
