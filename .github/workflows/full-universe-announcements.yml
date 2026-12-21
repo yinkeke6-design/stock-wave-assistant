@@ -37,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-universe-announcements-v2
+  group: full-universe-announcements-v2-${{ github.event_name == 'pull_request' && 'pr' || 'backfill' }}
   cancel-in-progress: false
 
 jobs:
