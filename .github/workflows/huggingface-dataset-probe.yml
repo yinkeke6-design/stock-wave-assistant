@@ -3,7 +3,7 @@ name: Hugging Face dataset connection probe
 on:
   push:
     branches:
-      - research/huggingface-warehouse-probe
+      - main
     paths:
       - "scripts/probe_huggingface_dataset.py"
       - ".github/workflows/huggingface-dataset-probe.yml"
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: research/huggingface-warehouse-probe
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
