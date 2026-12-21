@@ -7,7 +7,7 @@ here; only response metadata and structured fields are summarized.
 """
 from __future__ import annotations
 import json, os, sys, time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -121,7 +121,7 @@ def main() -> None:
 
     # Historical daily K-line, two non-overlapping windows to respect <=10-year cap.
     def ms(date: str) -> int:
-        return int(datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000)
+        return int(datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=timezone(timedelta(hours=8))).timestamp() * 1000)
     windows = [("2013-01-01", "2022-12-31"), ("2023-01-01", now.strftime("%Y-%m-%d"))]
     for start, end in windows:
         key = start[:4] + "_" + end[:4]
