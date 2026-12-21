@@ -1,0 +1,297 @@
+{
+  "registry_version": "1.0.0",
+  "updated_at": "2026-12-21",
+  "purpose": "龙行天下全A股主升浪研究数据源登记。代码存在不代表数据完整；未通过PIT与覆盖审计的数据不得进入严格历史主样本。",
+  "status_legend": {
+    "implemented_snapshot": "仓库有接口/采集流程，但仅能确认当前快照或近期归档",
+    "partial_history": "存在历史数据，但覆盖范围、版本、频率或证券生命周期不完整",
+    "not_established": "当前仓库证据不足以证明已建立所需数据集",
+    "needs_runtime_audit": "有采集代码/任务，必须以实际运行产物、manifest和抽样核验确认"
+  },
+  "strict_pit_required_fields": [
+    "source_id",
+    "source_url",
+    "source_record_id",
+    "security_id_or_entity_id",
+    "event_time",
+    "first_public_at",
+    "known_at",
+    "captured_at",
+    "effective_from",
+    "effective_to",
+    "version_id",
+    "supersedes_version_id",
+    "raw_payload_hash",
+    "parser_version",
+    "license_or_access_basis",
+    "quality_status"
+  ],
+  "sources": [
+    {
+      "id": "cn_equity_daily_baostock",
+      "domain": "daily_market_data",
+      "provider": "BaoStock",
+      "implementation": [
+        "scripts/collect_baostock_history.py",
+        "scripts/merge_baostock_shards.py",
+        ".github/workflows/historical-data-audit.yml"
+      ],
+      "status": "needs_runtime_audit",
+      "known_scope": "全A历史日线分片采集设计；Run #275正在执行/排队，尚未有本次artifact",
+      "known_fields": [
+        "OHLCV",
+        "preclose",
+        "volume",
+        "amount",
+        "turn",
+        "tradestatus",
+        "pctChg",
+        "isST",
+        "adjustment_factors"
+      ],
+      "missing": [
+        "独立核验证券主表与退市证券覆盖",
+        "北交所历史覆盖",
+        "交易日历缺口/停牌区分",
+        "历史涨跌停价与板块制度",
+        "ST状态历史有效期",
+        "Run产物/合并manifest/HF远端文件验证"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "cn_equity_adjustment_factors",
+      "domain": "corporate_actions",
+      "provider": "BaoStock",
+      "implementation": [
+        "scripts/collect_baostock_history.py",
+        "scripts/audit_adjustment_factor_continuity.py"
+      ],
+      "status": "partial_history",
+      "known_scope": "与日线分开采集的复权因子",
+      "missing": [
+        "除权事件逐项对照",
+        "因子历史修订/异常审计",
+        "前复权/后复权使用口径锁定"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "cn_bse_daily",
+      "domain": "daily_market_data",
+      "provider": "Eastmoney probe",
+      "implementation": [
+        "scripts/probe_bse_eastmoney.py"
+      ],
+      "status": "partial_history",
+      "known_scope": "有北交所探针，不等于全历史覆盖",
+      "missing": [
+        "北交所全量证券生命周期",
+        "退市证券历史K线",
+        "与沪深统一字段和交易日历"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "industry_classification_history",
+      "domain": "industry_mapping",
+      "provider": "BaoStock",
+      "implementation": [
+        "scripts/collect_baostock_industry_history.py",
+        "scripts/merge_industry_summaries.py",
+        "data/industry-history-summary.json"
+      ],
+      "status": "partial_history",
+      "known_scope": "月末行业分类快照",
+      "missing": [
+        "日频/生效日期",
+        "分类标准版本",
+        "首次可知时间",
+        "历史行业变更审计"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "policy_documents",
+      "domain": "policy_events",
+      "provider": "Government/public policy sources",
+      "implementation": [
+        "functions/api/policy.js"
+      ],
+      "status": "implemented_snapshot",
+      "known_scope": "政策检索和近期抓取",
+      "missing": [
+        "多年全量原文归档",
+        "原文修订版本",
+        "首次公开时间/实施时间",
+        "政策条款到产业/公司受益证据链"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "financial_news",
+      "domain": "news_events",
+      "provider": "Multi-source news archive",
+      "implementation": [
+        "functions/api/news.js",
+        "scripts/archive_market_news.py",
+        "data/market-news-archive/"
+      ],
+      "status": "implemented_snapshot",
+      "known_scope": "近期新闻快照和定期归档",
+      "missing": [
+        "全历史覆盖证明",
+        "首发源与转载去重",
+        "原文版本和时间校验",
+        "事件—行业—公司实体证据"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "listed_company_announcements",
+      "domain": "company_disclosures",
+      "provider": "Eastmoney announcements; exchange/official sources to be added",
+      "implementation": [
+        "functions/api/announcements.js",
+        "scripts/archive_market_news.py"
+      ],
+      "status": "implemented_snapshot",
+      "known_scope": "代码接口按股票代码抓取近期公告；当前归档样本不是全A多年公告库",
+      "missing": [
+        "全A历史公告回补",
+        "交易所/巨潮原文校验",
+        "更正/撤回/补充公告版本链",
+        "首次披露时间与抓取时间分离",
+        "子公司公告归属映射"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "point_in_time_financials",
+      "domain": "financials",
+      "provider": "To be verified; configured vendor credentials must not be assumed usable",
+      "implementation": [],
+      "status": "not_established",
+      "known_scope": "未找到可证明完整的PIT财报版本库",
+      "missing": [
+        "三大报表与财务指标",
+        "首次披露时间",
+        "更正/重述旧版本",
+        "报告期与披露期分离",
+        "合并/母公司口径",
+        "退市公司历史财报"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "company_business_product_technology",
+      "domain": "company_fundamentals",
+      "provider": "Company filings, annual reports, patents, official product materials",
+      "implementation": [],
+      "status": "not_established",
+      "known_scope": "尚无验收通过的历史公司—业务—产品—技术映射库",
+      "missing": [
+        "主营业务/分部历史变迁",
+        "产品与独家/不可替代属性证据",
+        "专利/技术/资质有效期",
+        "客户/供应商关系及证据",
+        "子公司股权关系历史版本",
+        "订单/产能/量产/客户验证节点"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "industry_supply_demand",
+      "domain": "industry_cycle",
+      "provider": "Official industry associations, commodity exchanges, public tenders and company disclosures",
+      "implementation": [],
+      "status": "not_established",
+      "known_scope": "尚无跨行业统一口径的多年时序库",
+      "missing": [
+        "价格/库存/开工率/产能/供需",
+        "招投标与中标",
+        "订单交付与扩产",
+        "数据定义/频率/地域口径",
+        "首次公开时间与历史修订"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "capital_flow_lhb_survey",
+      "domain": "market_participants",
+      "provider": "Eastmoney and other public endpoints",
+      "implementation": [
+        "functions/api/flow.js",
+        "functions/api/lhb.js",
+        "functions/api/survey.js",
+        "functions/api/changes.js"
+      ],
+      "status": "implemented_snapshot",
+      "known_scope": "部分当前/近期资金流、龙虎榜、调研、异动接口",
+      "missing": [
+        "多年历史归档完整性",
+        "披露时间与统计时间",
+        "机构/席位实体标准化",
+        "接口失败率和缺失分母",
+        "不能将统计资金流解释为真实逐笔主力资金"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "analyst_expectations",
+      "domain": "expectations",
+      "provider": "To be verified",
+      "implementation": [],
+      "status": "not_established",
+      "known_scope": "未发现历史点时盈利预测/一致预期版本库",
+      "missing": [
+        "预测机构与分析师",
+        "预测发布日期/修订时间",
+        "预测年度/指标口径",
+        "历史版本和覆盖偏差"
+      ],
+      "strict_pit_ready": false
+    },
+    {
+      "id": "market_regime_and_rules",
+      "domain": "market_structure",
+      "provider": "Exchange rules and historical market data",
+      "implementation": [
+        "scripts/collect_baostock_history.py"
+      ],
+      "status": "not_established",
+      "known_scope": "日线包含部分交易状态字段，但不构成完整历史交易制度库",
+      "missing": [
+        "各板块历史涨跌幅限制",
+        "ST/退市整理/注册制规则生效期",
+        "停复牌与临停",
+        "一字板/封板可成交性",
+        "交易日历与节假日"
+      ],
+      "strict_pit_ready": false
+    }
+  ],
+  "current_blockers": [
+    "Run #275 (GitHub Actions 50780290748) at audit snapshot: run queued; 20 shard jobs; several jobs collecting and the remainder queued; zero artifacts. No claim of completed full-A dataset is permitted.",
+    "Announcement endpoint is a recent per-code query, not a verified full-market historical announcement archive.",
+    "No verified point-in-time financial statement version store.",
+    "No verified historical company-to-product/technology/customer/order/capacity relationship graph.",
+    "No verified multi-year policy/news/industry supply-demand event store with first-public timestamps.",
+    "No historical analyst-consensus revision store.",
+    "No complete historical exchange-rule/ST/limit-price/security-lifecycle table."
+  ],
+  "acceptance_gate": {
+    "rule": "strict_pit_ready may become true only after evidence is attached for every required field and audit passes.",
+    "required_tests": [
+      "coverage_by_date_and_security",
+      "first_public_at_vs_captured_at",
+      "version_and_correction_chain",
+      "entity_mapping_precision_recall_sample",
+      "missing_duplicate_failure_accounting",
+      "delisted_and_suspended_security_checks",
+      "point_in_time_leakage_test",
+      "source_license_and_access_review"
+    ],
+    "prohibit_use_when_not_ready": true
+  }
+}
