@@ -1,34 +1,31 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-22T07-37Z",
-  "captured_at_utc": "2026-12-22T07:37:23.924065+00:00",
+  "snapshot_id": "2026-12-22T20-41Z",
+  "captured_at_utc": "2026-12-22T20:41:04.159764+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 55
+      "count": 60
     },
     "policy": {
       "ok": true,
       "count": 30
     },
     "limitup": {
-      "ok": false,
-      "count": 0,
-      "error": "The read operation timed out",
-      "limit_up_count": 0,
-      "limit_down_count": 0
+      "ok": true,
+      "count": 54,
+      "limit_up_count": 32,
+      "limit_down_count": 22
     },
     "movers": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"涨跌幅榜暂不可用：东方财富涨跌幅榜 HTTP 502；东方财富涨跌幅榜 HTTP 502\"}",
-      "advancers_count": 0,
-      "decliners_count": 0
+      "ok": true,
+      "count": 100,
+      "advancers_count": 50,
+      "decliners_count": 50
     },
     "boards_industry": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"type\":\"industry\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get The operation was aborted due to timeout\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
+      "ok": true,
+      "count": 100
     },
     "boards_concept": {
       "ok": true,
@@ -37,7 +34,7 @@
     "flow": {
       "ok": false,
       "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"资金动向暂不可用：The operation was aborted due to timeout\"}"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"资金动向暂不可用：行情源 HTTP 502\"}"
     },
     "lhb": {
       "ok": true,
@@ -53,23 +50,29 @@
       "count": 200
     },
     "themes": {
-      "ok": false,
-      "count": 0,
-      "error": "No advancer/decliner or limit-up/down stock codes available",
-      "requested_codes": 0
+      "ok": true,
+      "count": 5,
+      "requested_codes": 47
     },
     "announcements": {
-      "ok": false,
-      "count": 0,
-      "error": "No advancer/decliner or limit-up/down stock codes available",
-      "requested_codes": 0,
+      "ok": true,
+      "count": 30,
+      "requested_codes": 47,
       "sentiment_counts": {
-        "positive": 0,
-        "negative": 0,
+        "positive": 5,
+        "negative": 20,
         "mixed": 0,
-        "unclear": 0
+        "unclear": 5
       },
-      "event_category_counts": {}
+      "event_category_counts": {
+        "其他待核实": 15,
+        "停复牌事项": 2,
+        "债务流动性": 3,
+        "订单经营": 1,
+        "股东资本运作": 5,
+        "监管诉讼": 3,
+        "并购股权": 1
+      }
     }
   }
 }
