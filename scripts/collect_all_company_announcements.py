@@ -42,6 +42,12 @@ def stable_hash(obj) -> str:
 
 def normalize(row, day, captured_at, source_version):
     r={str(k):jsonable(v) for k,v in row.items()}
+    # Eastmoney adapter rows carry the untouched API object separately. Preserve
+    # that object as raw_payload; keep normalized adapter fields in canonical columns.
+    raw_payload=r.get("_eastmoney_raw")
+    if not isinstance(raw_payload, dict):
+        raw_payload=r
+    raw_payload={str(k):jsonable(v) for k,v in raw_payload.items()}
     def pick(*names):
         for n in names:
             if n in r and r[n] not in (None, ""): return r[n]
@@ -72,8 +78,8 @@ def normalize(row, day, captured_at, source_version):
       "event_date":day.isoformat(),
       "source_url":str(url) if url is not None else None,
       "captured_at":captured_at,
-      "raw_payload":r,
-      "raw_payload_hash":stable_hash(r),
+      "raw_payload":raw_payload,
+      "raw_payload_hash":stable_hash(raw_payload),
       "quality_status":"unverified_source_record"
     }
 
