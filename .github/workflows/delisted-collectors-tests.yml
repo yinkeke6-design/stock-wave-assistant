@@ -19,6 +19,10 @@ on:
       - "scripts/test_collect_financial_statement_history.py"
       - ".github/workflows/delisted-collectors-tests.yml"
 
+concurrency:
+  group: financial-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
