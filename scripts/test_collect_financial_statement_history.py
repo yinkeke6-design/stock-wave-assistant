@@ -38,3 +38,64 @@ def test_coverage_ledger_requires_all_three_statements():
     assert states["资产负债表"]=="success"
     assert states["利润表"]=="empty"
     assert states["现金流量表"]=="not_attempted"
+
+
+
+def test_universe_source_audit_fails_closed_when_required_exchange_source_missing():
+    audit = m.summarize_universe_sources({
+        "sse_main": "success",
+        "sse_star": "success",
+        "szse_a": "success",
+        "bse_active": "failed",
+        "sina_fallback": "success",
+    })
+    assert audit["required_sources_complete"] is False
+    assert audit["failed_or_missing_required_sources"] == ["bse_active"]
+    assert audit["optional_sources_status"] == "success"
+
+
+def test_universe_source_audit_does_not_treat_optional_fallback_as_required():
+    audit = m.summarize_universe_sources({
+        "sse_main": "success",
+        "sse_star": "success",
+        "szse_a": "success",
+        "bse_active": "success",
+        "sina_fallback": "failed",
+    })
+    assert audit["required_sources_complete"] is True
+    assert audit["failed_or_missing_required_sources"] == []
+
+
+def test_stable_shard_assignment_survives_universe_membership_changes():
+    before = ["000001", "600000", "600584", "830799"]
+    after = before + ["920001"]
+    prior = {code: m.shard_for_security(code, 8) for code in before}
+    later = {code: m.shard_for_security(code, 8) for code in after}
+    assert all(prior[code] == later[code] for code in before)
+    assert all(0 <= shard < 8 for shard in later.values())
+
+
+def test_stable_shard_assignment_rejects_invalid_count():
+    import pytest
+    with pytest.raises(ValueError):
+        m.shard_for_security("600000", 0)
+
+
+def test_required_universe_source_failure_blocks_collection_even_if_fallback_succeeds():
+    import pytest
+    audit = m.summarize_universe_sources({
+        "sse_main": "success", "sse_star": "success", "szse_a": "success",
+        "bse_active": "failed", "sina_fallback": "success",
+    })
+    with pytest.raises(SystemExit, match="bse_active"):
+        m.require_complete_universe_sources(audit)
+
+
+def test_invalid_schema_required_source_blocks_collection():
+    import pytest
+    audit = m.summarize_universe_sources({
+        "sse_main": "success", "sse_star": "success", "szse_a": "success",
+        "bse_active": "invalid_schema", "sina_fallback": "success",
+    })
+    with pytest.raises(SystemExit, match="bse_active"):
+        m.require_complete_universe_sources(audit)
