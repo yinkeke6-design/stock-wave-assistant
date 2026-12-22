@@ -39,7 +39,7 @@ def request_json(s: requests.Session, url: str, *, data: dict, timeout: int, att
             r=s.post(url,data=data,timeout=timeout)
             r.raise_for_status()
             body=r.json()
-            if not isinstance(body,dict): raise ValueError("JSON response is not an object")
+            if not isinstance(body,(dict,list)): raise ValueError("JSON response is not an object or list")
             return body
         except Exception as exc:
             last=exc
@@ -65,7 +65,7 @@ def resolve_org(s: requests.Session, code: str) -> dict:
 
 def fetch_page(s: requests.Session, *, stock_param: str, se_date: str,
                page: int, page_size: int, column: str) -> dict:
-    return request_json(s,QUERY_URL,timeout=40,data={
+    body=request_json(s,QUERY_URL,timeout=40,data={
       "pageNum":page,"pageSize":page_size,"column":column,"tabName":"fulltext",
       "plate":"","stock":stock_param,"searchkey":"","secid":"","category":"",
       "trade":"","seDate":se_date,"sortName":"","sortType":"","isHLtitle":"true"})
