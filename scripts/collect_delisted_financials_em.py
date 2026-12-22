@@ -114,6 +114,40 @@ def report_period(raw):
             return str(value)
     return None
 
+def classify_statement_result(row_count=None, error=None, attempted=True):
+    """Return an explicit coverage state; an empty response is not a success."""
+    if not attempted:
+        return "not_attempted"
+    if error is not None:
+        return "failed"
+    if row_count == 0:
+        return "empty"
+    if isinstance(row_count, int) and row_count > 0:
+        return "success"
+    return "not_attempted"
+
+
+def build_coverage_rows(registry, coverage_state):
+    rows = []
+    for security in registry:
+        key = security["market"] + security["security_code"]
+        per_security = coverage_state.get(key, {})
+        for statement in STATEMENTS:
+            detail = per_security.get(statement, {})
+            rows.append({
+                "market": security["market"],
+                "security_code": security["security_code"],
+                "security_name": security.get("security_name"),
+                "statement_type": statement,
+                "status": detail.get("status", "not_attempted"),
+                "rows": detail.get("rows", 0),
+                "attempts": detail.get("attempts"),
+                "error": detail.get("error"),
+                "updated_at": detail.get("updated_at"),
+            })
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="artifacts/delisted-financials")
@@ -145,7 +179,7 @@ def main():
         registry = registry[:args.max_codes]
 
     checkpoint_path = out / "checkpoint.json"
-    state = json.loads(checkpoint_path.read_text("utf-8")) if args.resume and checkpoint_path.exists() else {"completed": [], "failed": {}}
+    state = json.loads(checkpoint_path.read_text("utf-8")) if args.resume and checkpoint_path.exists() else {"completed": [], "failed": {}, "coverage": {}}\n    state.setdefault("coverage", {})
     completed = set(state.get("completed", []))
     run_at = datetime.now(timezone.utc).isoformat()
     results, errors = [], []
@@ -156,7 +190,7 @@ def main():
         if key in completed and target.exists():
             continue
         symbol = ("SH" if market == "SSE" else "SZ") + code
-        stock_rows, failures, per_statement = [], [], {}
+        stock_rows, failures, per_statement = [], [], {}\n        statement_coverage = state["coverage"].setdefault(key, {})
         for statement, fn_name in STATEMENTS.items():
             fn = getattr(ak, fn_name, None)
             if not callable(fn):
