@@ -2,7 +2,7 @@ name: Delisted registry and financial collector tests
 
 on:
   push:
-    branches: [research/cninfo-announcement-api-probe-20261222]
+    branches: [research/cninfo-announcement-api-probe-20261222, fix/delisted-collector-test-import-20261222]
     paths:
       - "scripts/collect_delist_registry.py"
       - "scripts/collect_delisted_financials_em.py"
@@ -28,5 +28,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --disable-pip-version-check pytest requests akshare==1.20.88
-      - run: pytest -q scripts/test_delisted_collectors.py scripts/test_collect_financial_statement_history.py
+      # Use module invocation so the repository root is on sys.path and scripts.* imports resolve.
+      - run: python -m pytest -q scripts/test_delisted_collectors.py scripts/test_collect_financial_statement_history.py
       - run: python -m py_compile scripts/collect_delist_registry.py scripts/collect_delisted_financials_em.py
