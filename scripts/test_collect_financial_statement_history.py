@@ -38,3 +38,21 @@ def test_coverage_ledger_requires_all_three_statements():
     assert states["资产负债表"]=="success"
     assert states["利润表"]=="empty"
     assert states["现金流量表"]=="not_attempted"
+
+
+
+def test_shard_assignment_is_stable_when_universe_membership_changes():
+    original = ["000001", "000002", "600000", "430047"]
+    expanded = ["000001", "000002", "000003", "600000", "430047"]
+    before = {code: m.shard_for_security(code, 8) for code in original}
+    after = {code: m.shard_for_security(code, 8) for code in expanded}
+    assert all(after[code] == shard for code, shard in before.items())
+
+
+def test_shard_assignment_is_bounded_and_rejects_invalid_count():
+    for code in ("000001", "600000", "430047", "920001"):
+        shard = m.shard_for_security(code, 8)
+        assert 0 <= shard < 8
+    import pytest
+    with pytest.raises(ValueError):
+        m.shard_for_security("600000", 0)

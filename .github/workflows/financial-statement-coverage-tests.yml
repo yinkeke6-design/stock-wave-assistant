@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - research/cninfo-announcement-api-probe-20261222
+      - fix/financial-statement-per-report-coverage-20261222
     paths:
       - "scripts/collect_financial_statement_history.py"
       - "scripts/test_collect_financial_statement_history.py"

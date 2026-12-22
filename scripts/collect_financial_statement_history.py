@@ -33,6 +33,13 @@ def provider_symbol(code):
         return "sh"+code
     return "sz"+code
 
+def shard_for_security(code, shard_count):
+    """Stable partition independent of current universe ordering or membership."""
+    if shard_count < 1:
+        raise ValueError("shard_count must be positive")
+    digest = hashlib.sha256(str(code).zfill(6).encode("ascii")).digest()
+    return int.from_bytes(digest[:8], "big") % shard_count
+
 def fetch_sina_statement(ak, stock, report):
     """Fetch one Sina statement using AkShare >=1.20.88 parameter names."""
     return ak.stock_financial_report_sina(symbol=stock, indicator=report)
@@ -120,7 +127,7 @@ def main():
             if code.isdigit() and len(code)<=6: codes_set.add(code.zfill(6))
     codes=sorted(codes_set)
     if not codes: raise SystemExit("universe sources returned no recognizable security codes")
-    assigned=[c for i,c in enumerate(codes) if i%a.shard_count==a.shard_index]
+    assigned=[c for c in codes if shard_for_security(c,a.shard_count)==a.shard_index]
     captured=datetime.now(timezone.utc).isoformat()
     rows=[]; stats=[]; completed=set(state.get("completed",[]))
     for n,code in enumerate(assigned,1):
