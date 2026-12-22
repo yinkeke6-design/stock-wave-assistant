@@ -136,7 +136,7 @@ def validate(root, expected_shards=20):
     operational_integrity_passed = not issues
     # Structural/hash integrity is not the same as verified announcement coverage.
     # Empty dates from the provider remain unknown, never evidence of no disclosure.
-    coverage_complete = (
+    provider_query_complete = (
         operational_integrity_passed
         and empty_total == 0
         and queried_total == requested_total
@@ -147,6 +147,9 @@ def validate(root, expected_shards=20):
             for _, manifest in found.values()
         )
     )
+    # The provider adapter is an Eastmoney index. Without independent CNINFO /
+    # exchange reconciliation, a successful query cannot prove universe coverage.
+    coverage_complete = False
     return {
         "expected_shards": expected_shards,
         "found_shards": len(found),
@@ -158,8 +161,9 @@ def validate(root, expected_shards=20):
         "passed": operational_integrity_passed,
         "operational_integrity_passed": operational_integrity_passed,
         "coverage_complete": coverage_complete,
-        "coverage_status": "verified_complete" if coverage_complete else (
-            "integrity_passed_but_coverage_unverified" if operational_integrity_passed else "integrity_failed"
+        "provider_query_complete": provider_query_complete,
+        "coverage_status": "source_reconciliation_required" if provider_query_complete else (
+            "provider_query_incomplete" if operational_integrity_passed else "integrity_failed"
         ),
         "strict_pit_ready": False,
     }
