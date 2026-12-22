@@ -1,0 +1,50 @@
+import gzip, importlib.util, json
+from pathlib import Path
+
+SPEC=importlib.util.spec_from_file_location("cninfo_collector",Path(__file__).with_name("collect_cninfo_announcements.py"))
+m=importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(m)
+
+def test_normalize_preserves_raw_epoch_and_does_not_claim_pit():
+    row={"announcementId":"x1","announcementTime":1732000000000,"adjunctUrl":"a/b.pdf"}
+    got=m.normalize(row,code="600584",org={"orgId":"gssh0600584"},captured="now")
+    assert got["announcement_time_epoch_ms"]==1732000000000
+    assert got["first_public_at"] is None
+    assert got["strict_pit_ready"] is False
+    assert got["pdf_url"].endswith("a/b.pdf")
+
+def test_resolve_org_requires_unambiguous_exact_code():
+    class Fake:
+        def post(self,*a,**kw):
+            class R:
+                def raise_for_status(self): pass
+                def json(self): return [{"code":"600584","orgId":"gssh0600584","category":"A股"}]
+            return R()
+    assert m.resolve_org(Fake(),"600584")["orgId"]=="gssh0600584"
+
+def test_pagination_ignores_underreported_totalpages_and_stops_on_empty(tmp_path,monkeypatch):
+    pages={1:{"totalAnnouncement":2,"totalpages":1,"announcements":[{"announcementId":"a"},{"announcementId":"b"}]},
+           2:{"announcements":[{"announcementId":"c"}]},3:{"announcements":[]}}
+    monkeypatch.setattr(m,"make_session",lambda:object())
+    monkeypatch.setattr(m,"resolve_org",lambda s,c:{"orgId":"org1"})
+    def fake_fetch(s,**kw): return pages[kw["page"]]
+    monkeypatch.setattr(m,"fetch_page",fake_fetch)
+    result=m.collect("600584","2014-01-01","2014-12-31",tmp_path,"sse",30,0,False)
+    assert result["reported_totalpages"]==1
+    assert result["unique_ids_seen"]==3
+    assert result["empty_terminating_page"]==3
+    assert result["strict_pit_ready"] is False
+    with gzip.open(result["data_file"],"rt",encoding="utf-8") as f:
+        assert len([json.loads(x) for x in f])==3
+
+def test_pdf_requires_pdf_magic(tmp_path):
+    class Fake:
+        def get(self,*a,**kw):
+            class R:
+                headers={"content-type":"text/html"}
+                def __enter__(self): return self
+                def __exit__(self,*a): pass
+                def raise_for_status(self): pass
+                def iter_content(self,n): yield b"<html>not pdf</html>"
+            return R()
+    got=m.download_pdf(Fake(),"https://example.invalid/x",tmp_path/"x.pdf")
+    assert got["status"]=="invalid_pdf"

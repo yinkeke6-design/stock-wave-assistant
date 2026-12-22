@@ -33,6 +33,10 @@ def provider_symbol(code):
         return "sh"+code
     return "sz"+code
 
+def fetch_sina_statement(ak, stock, report):
+    """Fetch one Sina statement using AkShare >=1.20.88 parameter names."""
+    return ak.stock_financial_report_sina(symbol=stock, indicator=report)
+
 def clear_code_failure(state, code):
     state.setdefault("failed",{}).pop(code,None)
 
@@ -116,7 +120,7 @@ def main():
             ok=False; last_error=None
             for attempt in range(4):
                 try:
-                    frame=ak.stock_financial_report_sina(stock=stock,symbol=report)
+                    frame=fetch_sina_statement(ak,stock,report)
                     data=[] if frame is None else frame.to_dict(orient="records")
                     for item in data:
                         raw={str(k):clean(v) for k,v in item.items()}

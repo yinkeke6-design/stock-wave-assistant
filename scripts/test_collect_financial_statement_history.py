@@ -14,3 +14,10 @@ def test_success_clears_old_failure_record():
     state={"failed":{"600000":[{"statement_type":"利润表","error":"temporary"}]}}
     m.clear_code_failure(state,"600000")
     assert "600000" not in state["failed"]
+
+
+def test_sina_adapter_uses_current_akshare_parameter_names():
+    class FakeAk:
+        def stock_financial_report_sina(self, *, symbol, indicator):
+            return (symbol, indicator)
+    assert m.fetch_sina_statement(FakeAk(), "sh600584", "利润表") == ("sh600584", "利润表")

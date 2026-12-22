@@ -1,0 +1,80 @@
+import unittest
+from unittest.mock import Mock
+
+from scripts.collect_delisted_financials_em import code_of, report_period, stable_hash
+from scripts.collect_delist_registry import make_observation, fetch_eastmoney
+
+
+class DelistedFinancialHelpersTest(unittest.TestCase):
+    def test_code_normalization(self):
+        self.assertEqual(code_of({"证券代码": "300023.0"}), "300023")
+        self.assertEqual(code_of({"公司代码": 3}), "000003")
+        self.assertIsNone(code_of({"其他": "abc"}))
+
+    def test_report_period_preserves_source_value(self):
+        self.assertEqual(report_period({"REPORT_DATE": "2009-12-31"}), "2009-12-31")
+        self.assertIsNone(report_period({}))
+
+    def test_hash_is_stable(self):
+        self.assertEqual(stable_hash({"b": 2, "a": 1}), stable_hash({"a": 1, "b": 2}))
+
+
+class DelistRegistryHelpersTest(unittest.TestCase):
+    def test_sse_date_semantics_are_not_final_delisting(self):
+        row = make_observation(
+            "sse", "600001", "邯郸钢铁", "SSE", "delisted_or_suspended_registry",
+            {"公司代码": "600001", "暂停上市日期": "2009-12-31"},
+            "2026-12-22T00:00:00Z", event_date="2009-12-31",
+            event_date_semantics="suspension_date_not_confirmed_final_delisting",
+        )
+        self.assertEqual(row["event_date_semantics"], "suspension_date_not_confirmed_final_delisting")
+        self.assertIsNone(row["issuer_id"])
+        self.assertEqual(row["identity_resolution_status"], "unresolved_observation_only")
+
+    def test_eastmoney_pagination_stops_on_empty_page(self):
+        session = Mock()
+        first = Mock(status_code=200)
+        first.json.return_value = {"data": {"total": 2, "diff": [
+            {"f12": "400001", "f14": "示例退市板"}
+        ]}}
+        second = Mock(status_code=200)
+        second.json.return_value = {"data": {"total": 2, "diff": [
+            {"f12": "400002", "f14": "示例退市板二"}
+        ]}}
+        third = Mock(status_code=200)
+        third.json.return_value = {"data": {"total": 2, "diff": []}}
+        session.get.side_effect = [first, second, third]
+        rows, total, errors, complete = fetch_eastmoney(session, sleep=0, max_pages=5)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(total, 2)
+        self.assertEqual(errors, [])
+        self.assertTrue(complete)
+
+
+    def test_eastmoney_early_empty_page_is_incomplete(self):
+        session = Mock()
+        first = Mock(status_code=200)
+        first.json.return_value = {"data": {"total": 2, "diff": [
+            {"f12": "400001", "f14": "示例退市板"}
+        ]}}
+        second = Mock(status_code=200)
+        second.json.return_value = {"data": {"total": 2, "diff": []}}
+        session.get.side_effect = [first, second]
+        rows, total, errors, complete = fetch_eastmoney(session, sleep=0, max_pages=5)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(total, 2)
+        self.assertFalse(complete)
+        self.assertTrue(any("before reported total" in x["error"] for x in errors))
+
+    def test_eastmoney_http_error_returns_partial_not_complete(self):
+        session = Mock()
+        bad = Mock(status_code=502, text="bad gateway")
+        session.get.return_value = bad
+        rows, total, errors, complete = fetch_eastmoney(session, sleep=0, max_pages=3)
+        self.assertEqual(rows, [])
+        self.assertFalse(complete)
+        self.assertEqual(len(errors), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

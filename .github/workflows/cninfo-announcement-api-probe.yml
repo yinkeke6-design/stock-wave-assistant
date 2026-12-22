@@ -1,0 +1,40 @@
+name: CNINFO announcement API probe
+
+on:
+  push:
+    branches: [research/cninfo-announcement-api-probe-20261222]
+    paths:
+      - "scripts/probe_cninfo_announcement_api.py"
+      - ".github/workflows/cninfo-announcement-api-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cninfo-announcement-api-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install probe dependency
+        run: python -m pip install --disable-pip-version-check requests
+      - name: Probe CNINFO with low request volume
+        run: python scripts/probe_cninfo_announcement_api.py | tee cninfo-probe.log
+      - name: Upload probe report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cninfo-announcement-api-probe
+          path: |
+            artifacts/cninfo-api-probe.json
+            cninfo-probe.log
+          if-no-files-found: warn
+          retention-days: 14

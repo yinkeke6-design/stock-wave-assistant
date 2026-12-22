@@ -1,0 +1,29 @@
+name: CNINFO per-security collector tests
+
+on:
+  push:
+    branches: [research/cninfo-announcement-api-probe-20261222]
+    paths:
+      - "scripts/collect_cninfo_announcements.py"
+      - "scripts/test_collect_cninfo_announcements.py"
+      - ".github/workflows/cninfo-collector-tests.yml"
+  pull_request:
+    paths:
+      - "scripts/collect_cninfo_announcements.py"
+      - "scripts/test_collect_cninfo_announcements.py"
+      - ".github/workflows/cninfo-collector-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check pytest requests
+      - run: pytest -q scripts/test_collect_cninfo_announcements.py scripts/test_collect_financial_statement_history.py
