@@ -6,7 +6,7 @@ resolve issuers from ticker codes; it only checks evidence and temporal safety.
 """
 from __future__ import annotations
 import argparse, json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 REQUIRED = ("security_observation_id", "security_key", "source_id",
@@ -17,8 +17,11 @@ def parse_time(value):
     if value in (None, ""):
         return None
     try:
-        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, TypeError):
         return None
 
 def load_rows(path):
@@ -62,8 +65,28 @@ def audit(rows):
             issues.append({"row": index, "code": "unresolved_identity_has_permanent_id"})
         if status == "resolved" and not (row.get("security_id") and row.get("issuer_id")):
             issues.append({"row": index, "code": "resolved_identity_missing_ids"})
-        if row.get("security_code") and row.get("security_id") and not row.get("identity_evidence_id"):
-            issues.append({"row": index, "code": "permanent_id_without_identity_evidence"})
+        if status == "resolved" and not row.get("identity_evidence_id"):
+            issues.append({"row": index, "code": "resolved_identity_without_evidence"})
+        public = parse_time(row.get("first_public_at"))
+        if public and known and public > known:
+            issues.append({"row": index, "code": "known_before_publication"})
+    def overlaps(a, b):
+        a0, b0 = parse_time(a.get("effective_from")), parse_time(b.get("effective_from"))
+        a1, b1 = parse_time(a.get("effective_to")), parse_time(b.get("effective_to"))
+        if not a0 or not b0:
+            return True
+        return (a1 is None or b0 <= a1) and (b1 is None or a0 <= b1)
+    for field, code in (("security_key", "security_key_overlapping_issuer_assignments"),
+                        ("security_id", "security_id_overlapping_issuer_assignments")):
+        groups = {}
+        for i, row in enumerate(rows):
+            if isinstance(row, dict) and row.get(field) and row.get("identity_resolution_status") == "resolved" and row.get("issuer_id"):
+                groups.setdefault(row[field], []).append((i, row))
+        for key, group in groups.items():
+            for pos, (i, left) in enumerate(group):
+                for j, right in group[pos + 1:]:
+                    if left.get("issuer_id") != right.get("issuer_id") and overlaps(left, right):
+                        issues.append({"row": j + 1, "code": code, "value": key, "other_row": i + 1})
     return {"rows": len(rows), "issues": issues, "passed": not issues,
             "strict_pit_ready": False,
             "note": "Structural audit only; passing does not establish source completeness or PIT truth."}
