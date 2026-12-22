@@ -17,6 +17,10 @@ on:
       - "scripts/test_audit_pit_observations.py"
       - ".github/workflows/cninfo-collector-tests.yml"
 
+concurrency:
+  group: pit-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
