@@ -181,7 +181,7 @@ def main():
         state["completed"]=sorted(completed)
         state["last_code"]=code
         checkpoint.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
-        stats.append({"code":code,"status":"partial" if errors else "success","rows":len(stock_rows),"errors":errors})
+        stats.append({"code":code,"status":"success" if all(per_statement.get(report,{}).get("status")=="success" for report in REPORTS) else "partial","rows":len(stock_rows),"errors":errors})
         if n%25==0: print(json.dumps({"shard":a.shard_index,"processed":n,"assigned":len(assigned),"success":len(completed),"failed":len(state.get("failed",{}))}),flush=True)
         time.sleep(max(0,a.sleep))
     merged=shard/"financial-statements.jsonl.gz"
@@ -189,12 +189,12 @@ def main():
         for row in rows: h.write(json.dumps(row,ensure_ascii=False)+"\n")
     coverage_rows=build_statement_coverage(assigned,state["coverage"])
     coverage_path=shard/"coverage.jsonl"
-    coverage_path.write_text("".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\\n" for x in coverage_rows),encoding="utf-8")
+    coverage_path.write_text("".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in coverage_rows),encoding="utf-8")
     coverage_counts={status:sum(x["status"]==status for x in coverage_rows)
                      for status in ("success","empty","failed","not_attempted")}
     manifest={
       "dataset":"a_share_financial_statement_history","shard_index":a.shard_index,"shard_count":a.shard_count,
-      "universe_active_codes":len(codes),"assigned_codes":len(assigned),"completed_codes":len(completed),
+      "universe_active_codes":len(codes),"assigned_codes":len(assigned),"completed_codes":sum(code in completed for code in assigned),
       "failed_codes":sum(code in state.get("failed",{}) for code in assigned),
       "statement_coverage_rows":len(coverage_rows),"statement_coverage_counts":coverage_counts,
       "coverage_ledger":"coverage.jsonl",
