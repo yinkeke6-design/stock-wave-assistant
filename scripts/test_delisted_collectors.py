@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from scripts.collect_delisted_financials_em import code_of, report_period, stable_hash
+from scripts.collect_delisted_financials_em import (code_of, report_period, stable_hash,\n    classify_statement_result, build_coverage_rows, STATEMENTS)
 from scripts.collect_delist_registry import make_observation, fetch_eastmoney
 
 
@@ -14,6 +14,23 @@ class DelistedFinancialHelpersTest(unittest.TestCase):
     def test_report_period_preserves_source_value(self):
         self.assertEqual(report_period({"REPORT_DATE": "2009-12-31"}), "2009-12-31")
         self.assertIsNone(report_period({}))
+
+    def test_statement_coverage_states_are_distinct(self):
+        self.assertEqual(classify_statement_result(row_count=3), "success")
+        self.assertEqual(classify_statement_result(row_count=0), "empty")
+        self.assertEqual(classify_statement_result(error="timeout"), "failed")
+        self.assertEqual(classify_statement_result(attempted=False), "not_attempted")
+
+    def test_coverage_ledger_emits_missing_statements_as_not_attempted(self):
+        registry = [{"market": "SZSE", "security_code": "000001", "security_name": "示例"}]
+        rows = build_coverage_rows(registry, {"SZSE000001": {
+            "balance_sheet": {"status": "success", "rows": 2}
+        }})
+        self.assertEqual(len(rows), len(STATEMENTS))
+        statuses = {row["statement_type"]: row["status"] for row in rows}
+        self.assertEqual(statuses["balance_sheet"], "success")
+        self.assertEqual(statuses["income_statement"], "not_attempted")
+        self.assertEqual(statuses["cash_flow_statement"], "not_attempted")
 
     def test_hash_is_stable(self):
         self.assertEqual(stable_hash({"b": 2, "a": 1}), stable_hash({"a": 1, "b": 2}))
