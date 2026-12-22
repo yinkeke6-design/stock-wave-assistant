@@ -1,0 +1,36 @@
+name: Financial statement coverage tests
+
+on:
+  pull_request:
+    branches:
+      - research/cninfo-announcement-api-probe-20261222
+    paths:
+      - "scripts/collect_financial_statement_history.py"
+      - "scripts/test_collect_financial_statement_history.py"
+      - ".github/workflows/financial-statement-coverage-tests.yml"
+  push:
+    branches:
+      - research/cninfo-announcement-api-probe-20261222
+    paths:
+      - "scripts/collect_financial_statement_history.py"
+      - "scripts/test_collect_financial_statement_history.py"
+      - ".github/workflows/financial-statement-coverage-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check pytest
+      - name: Compile and test statement coverage logic
+        run: |
+          python -m py_compile scripts/collect_financial_statement_history.py
+          python -m pytest -q scripts/test_collect_financial_statement_history.py
