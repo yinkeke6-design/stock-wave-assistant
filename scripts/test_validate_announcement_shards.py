@@ -21,8 +21,9 @@ def test_complete_shard_set_checks_hashes_and_calendar_accounting(tmp_path):
     assert result["passed"]
     assert result["queried_calendar_days"]==2
     assert result["strict_pit_ready"] is False
-    assert result["coverage_complete"] is True
-    assert result["coverage_status"] == "verified_complete"
+    assert result["provider_query_complete"] is True
+    assert result["coverage_complete"] is False
+    assert result["coverage_status"] == "source_reconciliation_required"
 
 def test_hash_mismatch_is_failure(tmp_path):
     folder=tmp_path/"shard-0"; folder.mkdir()
@@ -89,7 +90,8 @@ def test_empty_unverified_dates_do_not_count_as_complete_coverage(tmp_path):
     assert result["passed"] is True
     assert result["operational_integrity_passed"] is True
     assert result["coverage_complete"] is False
-    assert result["coverage_status"] == "integrity_passed_but_coverage_unverified"
+    assert result["provider_query_complete"] is False
+    assert result["coverage_status"] == "provider_query_incomplete"
 
 
 def test_duplicate_manifests_for_same_shard_are_rejected(tmp_path):
