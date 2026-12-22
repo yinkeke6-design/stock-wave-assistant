@@ -99,8 +99,19 @@ def validate(root, expected_shards=20):
                 issues.append({"shard": idx, "issue": "invalid_daily_status_rows", "count": len(invalid)})
             if len(daily_rows) != manifest.get("queried_calendar_days"):
                 issues.append({"shard": idx, "issue": "daily_status_count_mismatch"})
-            if manifest.get("requested_start") and manifest.get("requested_end"):
+            if not manifest.get("requested_start") or not manifest.get("requested_end"):
+                issues.append({"shard": idx, "issue": "missing_requested_date_range"})
+            else:
                 try:
+                    first = date.fromisoformat(manifest["requested_start"])
+                    last = date.fromisoformat(manifest["requested_end"])
+                    if last < first:
+                        raise ValueError("requested_end precedes requested_start")
+                    total_days = (last - first).days + 1
+                    if manifest.get("requested_calendar_days") != total_days:
+                        issues.append({"shard": idx, "issue": "requested_calendar_days_mismatch",
+                                       "expected": total_days,
+                                       "actual": manifest.get("requested_calendar_days")})
                     expected = expected_dates(manifest["requested_start"], manifest["requested_end"], idx, expected_shards)
                     if sorted(days) != expected:
                         issues.append({"shard": idx, "issue": "daily_dates_do_not_match_shard_partition",
