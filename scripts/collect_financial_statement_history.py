@@ -40,6 +40,25 @@ def fetch_sina_statement(ak, stock, report):
 def clear_code_failure(state, code):
     state.setdefault("failed",{}).pop(code,None)
 
+def classify_statement_result(row_count=None, error=None, attempted=True):
+    if not attempted: return "not_attempted"
+    if error is not None: return "failed"
+    if row_count == 0: return "empty"
+    if isinstance(row_count, int) and row_count > 0: return "success"
+    return "not_attempted"
+
+def build_statement_coverage(codes, coverage_state):
+    result=[]
+    for code in codes:
+        per_code=coverage_state.get(code,{})
+        for statement in REPORTS:
+            detail=per_code.get(statement,{})
+            result.append({"security_code":code,"statement_type":statement,
+                "status":detail.get("status","not_attempted"),"rows":detail.get("rows",0),
+                "attempts":detail.get("attempts"),"error":detail.get("error"),
+                "updated_at":detail.get("updated_at")})
+    return result
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--shard-index",type=int,default=0)
@@ -56,7 +75,8 @@ def main():
     out=Path(a.out); out.mkdir(parents=True,exist_ok=True)
     shard=out/f"shard-{a.shard_index}"; shard.mkdir(exist_ok=True)
     checkpoint=shard/"checkpoint.json"
-    state=json.loads(checkpoint.read_text("utf-8")) if a.resume and checkpoint.exists() else {"completed":[],"failed":{}}
+    state=json.loads(checkpoint.read_text("utf-8")) if a.resume and checkpoint.exists() else {"completed":[],"failed":{},"coverage":{}}
+    state.setdefault("coverage", {})
     # Do not let one Sina endpoint failure kill all eight shards. Build the
     # active universe from several exchange endpoints, with bounded retries.
     def fetch_frame(fn, label, attempts=4):
@@ -104,21 +124,27 @@ def main():
     captured=datetime.now(timezone.utc).isoformat()
     rows=[]; stats=[]; completed=set(state.get("completed",[]))
     for n,code in enumerate(assigned,1):
-        if code in completed:
+        prior=state["coverage"].get(code,{})
+        all_statements_verified=all(prior.get(report,{}).get("status")=="success" for report in REPORTS)
+        if code in completed and all_statements_verified:
             f=shard/f"{code}.jsonl.gz"
             if f.exists():
                 with gzip.open(f,"rt",encoding="utf-8") as h:
-                    rows.extend(json.loads(line) for line in h if line.strip())
-                stats.append({"code":code,"status":"restored","rows":sum(r["security_code"]==code for r in rows)})
+                    restored=[json.loads(line) for line in h if line.strip()]
+                rows.extend(restored)
+                stats.append({"code":code,"status":"restored","rows":len(restored)})
                 continue
         stock=provider_symbol(code)
         stock_rows=[]; errors=[]
+        per_statement=state["coverage"].setdefault(code,{})
         for report in REPORTS:
             ok=False; last_error=None
             for attempt in range(4):
                 try:
                     frame=fetch_sina_statement(ak,stock,report)
                     data=[] if frame is None else frame.to_dict(orient="records")
+                    per_statement[report]={"status":classify_statement_result(row_count=len(data)),
+                        "rows":len(data),"attempts":attempt+1,"updated_at":datetime.now(timezone.utc).isoformat()}
                     for item in data:
                         raw={str(k):clean(v) for k,v in item.items()}
                         stock_rows.append({
@@ -134,7 +160,10 @@ def main():
                 except Exception as e:
                     last_error=repr(e)
                     if attempt<3: time.sleep(min(2**attempt,12)+random.random())
-            if not ok: errors.append({"statement_type":report,"error":last_error})
+            if not ok:
+                errors.append({"statement_type":report,"error":last_error})
+                per_statement[report]={"status":"failed","rows":0,"attempts":4,"error":last_error,
+                    "updated_at":datetime.now(timezone.utc).isoformat()}
         target=shard/f"{code}.jsonl.gz"
         tmp=target.with_suffix(".tmp")
         with gzip.open(tmp,"wt",encoding="utf-8") as h:
@@ -145,7 +174,11 @@ def main():
             state.setdefault("failed",{})[code]=errors
         else:
             clear_code_failure(state,code)
-            completed.add(code); state["completed"]=sorted(completed)
+        if all(per_statement.get(report,{}).get("status")=="success" for report in REPORTS):
+            completed.add(code)
+        else:
+            completed.discard(code)
+        state["completed"]=sorted(completed)
         state["last_code"]=code
         checkpoint.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
         stats.append({"code":code,"status":"partial" if errors else "success","rows":len(stock_rows),"errors":errors})
@@ -154,10 +187,19 @@ def main():
     merged=shard/"financial-statements.jsonl.gz"
     with gzip.open(merged,"wt",encoding="utf-8") as h:
         for row in rows: h.write(json.dumps(row,ensure_ascii=False)+"\n")
+    coverage_rows=build_statement_coverage(assigned,state["coverage"])
+    coverage_path=shard/"coverage.jsonl"
+    coverage_path.write_text("".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\\n" for x in coverage_rows),encoding="utf-8")
+    coverage_counts={status:sum(x["status"]==status for x in coverage_rows)
+                     for status in ("success","empty","failed","not_attempted")}
     manifest={
       "dataset":"a_share_financial_statement_history","shard_index":a.shard_index,"shard_count":a.shard_count,
       "universe_active_codes":len(codes),"assigned_codes":len(assigned),"completed_codes":len(completed),
-      "failed_codes":len(state.get("failed",{})),"rows":len(rows),"captured_at":captured,
+      "failed_codes":sum(code in state.get("failed",{}) for code in assigned),
+      "statement_coverage_rows":len(coverage_rows),"statement_coverage_counts":coverage_counts,
+      "coverage_ledger":"coverage.jsonl",
+      "incomplete_codes":sum(not all(state["coverage"].get(code,{}).get(report,{}).get("status")=="success" for report in REPORTS) for code in assigned),
+      "rows":len(rows),"captured_at":captured,
       "provider":"AkShare stock_financial_report_sina (Sina)","statements":list(REPORTS),
       "file_sha256":hashlib.sha256(merged.read_bytes()).hexdigest(),
       "coverage_warning":"Active-code universe only; delisted issuers are not covered. Report dates are not first-publication times. Restatement/version history and strict PIT are not established.",
@@ -174,5 +216,5 @@ def main():
         result=api.upload_folder(repo_id=repo,repo_type="dataset",folder_path=str(shard),
           path_in_repo=f"financial-statements/runs/{os.getenv('GITHUB_RUN_ID','local')}/shard-{a.shard_index}")
         print(json.dumps({"hf_upload":"success","commit_url":getattr(result,"commit_url",None)},ensure_ascii=False))
-    if state.get("failed"): raise SystemExit("partial financial collection; failed symbols retained in checkpoint")
+    if any(row["status"] != "success" for row in coverage_rows): raise SystemExit("partial financial collection; inspect coverage.jsonl and checkpoint.json")
 if __name__=="__main__": main()
