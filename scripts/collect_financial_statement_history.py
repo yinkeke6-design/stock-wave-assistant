@@ -70,6 +70,36 @@ def summarize_universe_sources(source_status):
         "optional_sources_status": source_status.get("sina_fallback", "not_attempted")
     }
 
+def summarize_pit_readiness(rows):
+    """Conservative PIT gate: never infer publication/knowledge time from report period."""
+    total = 0
+    ready = 0
+    reasons = {}
+    for row in rows:
+        total += 1
+        missing = []
+        for field in ("first_public_at", "known_at", "captured_at"):
+            value = row.get(field)
+            if not value:
+                missing.append(field + ":missing")
+        if row.get("time_semantics_verified") is not True:
+            missing.append("source_time_semantics_unverified")
+        if row.get("source_time_precision") in ("date_only", "date_only_or_missing", "unknown") or not row.get("source_time_precision"):
+            missing.append("source_time_not_intraday_verified")
+        if not missing:
+            ready += 1
+        else:
+            for reason in missing:
+                reasons[reason] = reasons.get(reason, 0) + 1
+    return {
+        "observations": total,
+        "pit_ready_observations": ready,
+        "not_pit_ready_observations": total - ready,
+        "pit_ready_ratio": ready / total if total else 0.0,
+        "reason_counts": reasons,
+        "strict_pit_ready": total > 0 and ready == total,
+    }
+
 def build_statement_coverage(codes, coverage_state):
     result=[]
     for code in codes:
@@ -220,6 +250,7 @@ def main():
     coverage_path.write_text("".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in coverage_rows),encoding="utf-8")
     coverage_counts={status:sum(x["status"]==status for x in coverage_rows)
                      for status in ("success","empty","failed","not_attempted")}
+    pit_readiness = summarize_pit_readiness(rows)
     manifest={
       "dataset":"a_share_financial_statement_history","shard_index":a.shard_index,"shard_count":a.shard_count,
       "universe_active_codes":len(codes),"assigned_codes":len(assigned),
@@ -235,7 +266,8 @@ def main():
       "provider":"AkShare stock_financial_report_sina (Sina)","statements":list(REPORTS),
       "file_sha256":hashlib.sha256(merged.read_bytes()).hexdigest(),
       "coverage_warning":"Active-code universe only; delisted issuers are not covered. Report dates are not first-publication times. Restatement/version history and strict PIT are not established.",
-      "strict_pit_ready":False
+      "pit_readiness":pit_readiness,
+      "strict_pit_ready":pit_readiness["strict_pit_ready"]
     }
     (shard/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps(manifest,ensure_ascii=False),flush=True)
