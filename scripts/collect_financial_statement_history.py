@@ -155,11 +155,11 @@ def main():
         for row in rows: h.write(json.dumps(row,ensure_ascii=False)+"\n")
     manifest={
       "dataset":"a_share_financial_statement_history","shard_index":a.shard_index,"shard_count":a.shard_count,
-      "universe_active_codes":len(codes),"assigned_codes":len(assigned),"completed_codes":len(completed),
+      "universe_codes_including_available_delist_registries":len(codes),"assigned_codes":len(assigned),"completed_codes":len(completed),
       "failed_codes":len(state.get("failed",{})),"rows":len(rows),"captured_at":captured,
       "provider":"AkShare stock_financial_report_sina (Sina)","statements":list(REPORTS),
       "file_sha256":hashlib.sha256(merged.read_bytes()).hexdigest(),
-      "coverage_warning":"Active-code universe only; delisted issuers are not covered. Report dates are not first-publication times. Restatement/version history and strict PIT are not established.",
+      "coverage_warning":"Universe combines current exchange snapshots, available SSE/SZSE delisting registries, and Sina fallback. Delisted coverage is only as complete as those registries and provider responses; historical financial statements for delisted issuers are not verified. Report dates are not first-publication times. Restatement/version history and strict PIT are not established.",
       "strict_pit_ready":False
     }
     (shard/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
