@@ -1,6 +1,10 @@
 name: Nightly foundation audit
 
 on:
+  push:
+    branches: [feat/nightly-foundation-audit-20261223]
+    paths:
+      - ".github/workflows/nightly-foundation-audit.yml"
   schedule:
     - cron: "30 18 * * *"
   workflow_dispatch:
