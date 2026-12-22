@@ -1,5 +1,5 @@
 import unittest
-from scripts.collect_security_master import normalize, call_with_retries
+from scripts.collect_security_master import normalize, call_with_retries, verify_remote_files
 
 class SecurityMasterTests(unittest.TestCase):
     def test_retry_transient_failure_then_success(self):
@@ -31,6 +31,11 @@ class SecurityMasterTests(unittest.TestCase):
         self.assertIsNone(out["issuer_id"])
         self.assertEqual(out["identity_resolution_status"],"unresolved_observation_only")
         self.assertTrue(out["security_observation_id"])
+
+    def test_remote_verification_rejects_missing_objects(self):
+        self.assertEqual(verify_remote_files(["runs/1/manifest.json", "runs/1/raw/a.jsonl.gz"], ["runs/1/manifest.json", "runs/1/raw/a.jsonl.gz"]), ["runs/1/manifest.json", "runs/1/raw/a.jsonl.gz"])
+        with self.assertRaisesRegex(RuntimeError, "missing files"):
+            verify_remote_files(["runs/1/manifest.json"], ["runs/1/manifest.json", "runs/1/security_observations.jsonl.gz"])
 
     def test_normalize_sse(self):
         row={"证券代码":"600000","证券简称":"浦发银行","上市日期":"1999-11-10","证券全称":"上海浦东发展银行股份有限公司"}
