@@ -47,6 +47,17 @@ def classify_statement_result(row_count=None, error=None, attempted=True):
     if isinstance(row_count, int) and row_count > 0: return "success"
     return "not_attempted"
 
+def summarize_universe_sources(source_status):
+    required = ("sse_main", "sse_star", "szse_a", "bse_active")
+    missing = [name for name in required if source_status.get(name) != "success"]
+    return {
+        "required_sources": list(required),
+        "failed_or_missing_required_sources": missing,
+        "required_sources_complete": not missing,
+        "optional_sources": ["sina_fallback"],
+        "optional_sources_status": source_status.get("sina_fallback", "not_attempted")
+    }
+
 def build_statement_coverage(codes, coverage_state):
     result=[]
     for code in codes:
@@ -79,12 +90,14 @@ def main():
     state.setdefault("coverage", {})
     # Do not let one Sina endpoint failure kill all eight shards. Build the
     # active universe from several exchange endpoints, with bounded retries.
+    universe_source_status={}
     def fetch_frame(fn, label, attempts=4):
         last=None
         for attempt in range(attempts):
             try:
                 frame=fn()
                 if frame is not None and len(frame)>0:
+                    universe_source_status[label]="success"
                     print(json.dumps({"universe_source":label,"status":"success","attempt":attempt+1,"rows":len(frame)},ensure_ascii=False),flush=True)
                     return frame
                 last=RuntimeError("empty response")
@@ -92,6 +105,7 @@ def main():
                 last=exc
             if attempt+1<attempts:
                 time.sleep(min(2**attempt,12)+random.random())
+        universe_source_status[label]="failed"
         print(json.dumps({"universe_source":label,"status":"failed","error":repr(last)},ensure_ascii=False),flush=True)
         return None
 
@@ -112,6 +126,7 @@ def main():
     for label,frame in frames:
         code_col=next((x for x in ("code","证券代码","A股代码","代码") if x in frame.columns),None)
         if not code_col:
+            universe_source_status[label]="invalid_schema"
             print(json.dumps({"universe_source":label,"status":"invalid_schema","columns":[str(x) for x in frame.columns]},ensure_ascii=False),flush=True)
             continue
         for value in frame[code_col].dropna().tolist():
@@ -120,6 +135,7 @@ def main():
             if code.isdigit() and len(code)<=6: codes_set.add(code.zfill(6))
     codes=sorted(codes_set)
     if not codes: raise SystemExit("universe sources returned no recognizable security codes")
+    universe_source_audit=summarize_universe_sources(universe_source_status)
     assigned=[c for i,c in enumerate(codes) if i%a.shard_count==a.shard_index]
     captured=datetime.now(timezone.utc).isoformat()
     rows=[]; stats=[]; completed=set(state.get("completed",[]))
@@ -194,7 +210,11 @@ def main():
                      for status in ("success","empty","failed","not_attempted")}
     manifest={
       "dataset":"a_share_financial_statement_history","shard_index":a.shard_index,"shard_count":a.shard_count,
-      "universe_active_codes":len(codes),"assigned_codes":len(assigned),"completed_codes":sum(code in completed for code in assigned),
+      "universe_active_codes":len(codes),"assigned_codes":len(assigned),
+      "universe_source_status":universe_source_status,
+      "universe_source_audit":universe_source_audit,
+      "active_universe_source_complete":universe_source_audit["required_sources_complete"],
+      "completed_codes":sum(code in completed for code in assigned),
       "failed_codes":sum(code in state.get("failed",{}) for code in assigned),
       "statement_coverage_rows":len(coverage_rows),"statement_coverage_counts":coverage_counts,
       "coverage_ledger":"coverage.jsonl",
