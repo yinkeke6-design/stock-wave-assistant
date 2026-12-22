@@ -130,6 +130,20 @@ def validate(root, expected_shards=20):
                        "queried": queried_total, "requested": requested_total})
     if len(date_ranges) > 1:
         issues.append({"issue": "shards_have_different_requested_date_ranges"})
+    operational_integrity_passed = not issues
+    # Structural/hash integrity is not the same as verified announcement coverage.
+    # Empty dates from the provider remain unknown, never evidence of no disclosure.
+    coverage_complete = (
+        operational_integrity_passed
+        and empty_total == 0
+        and queried_total == requested_total
+        and len(found) == expected_shards
+        and all(
+            not manifest.get("failed_days")
+            and manifest.get("successful_days") == manifest.get("queried_calendar_days")
+            for _, manifest in found.values()
+        )
+    )
     return {
         "expected_shards": expected_shards,
         "found_shards": len(found),
@@ -138,7 +152,12 @@ def validate(root, expected_shards=20):
         "empty_unverified_days": empty_total,
         "deduplicated_records": deduplicated_total,
         "issues": issues,
-        "passed": not issues,
+        "passed": operational_integrity_passed,
+        "operational_integrity_passed": operational_integrity_passed,
+        "coverage_complete": coverage_complete,
+        "coverage_status": "verified_complete" if coverage_complete else (
+            "integrity_passed_but_coverage_unverified" if operational_integrity_passed else "integrity_failed"
+        ),
         "strict_pit_ready": False,
     }
 
