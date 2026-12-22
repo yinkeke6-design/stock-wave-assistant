@@ -1,6 +1,13 @@
 name: Full-universe announcement backfill
 
 on:
+  pull_request:
+    branches:
+      - research/source-registry-pit-gaps-20261221
+    paths:
+      - "scripts/collect_all_company_announcements.py"
+      - "scripts/test_collect_all_company_announcements.py"
+      - ".github/workflows/full-universe-announcements.yml"
   push:
     branches:
       - research/source-registry-pit-gaps-20261221
@@ -55,6 +62,9 @@ jobs:
           python -m pytest -q scripts/test_collect_all_company_announcements.py
 
   collect:
+    # Pull requests validate code only; historical backfills run only on push,
+    # schedule, or an explicit workflow_dispatch to avoid false full-run signals.
+    if: github.event_name != 'pull_request'
     needs: test
     name: Announcement shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
