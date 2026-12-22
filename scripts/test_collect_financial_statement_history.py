@@ -150,3 +150,13 @@ def test_pit_readiness_rejects_known_time_before_publication():
     result = m.summarize_pit_readiness(rows)
     assert result["strict_pit_ready"] is False
     assert result["reason_counts"]["known_before_first_publication"] == 1
+
+
+def test_overall_pit_admission_rejects_incomplete_coverage_even_if_timestamps_ready():
+    ready = {"strict_pit_ready": True}
+    complete_rows = [{"status": "success"}]
+    assert m.strict_pit_admission_ready(ready, True, complete_rows, 1, 10) is True
+    assert m.strict_pit_admission_ready(ready, False, complete_rows, 1, 10) is False
+    assert m.strict_pit_admission_ready(ready, True, [{"status": "empty"}], 1, 10) is False
+    assert m.strict_pit_admission_ready(ready, True, complete_rows, 0, 10) is False
+    assert m.strict_pit_admission_ready(ready, True, complete_rows, 1, 0) is False
