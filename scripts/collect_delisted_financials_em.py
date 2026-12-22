@@ -78,14 +78,21 @@ def load_registry(ak):
                     continue
                 name = next((raw.get(k) for k in ("证券简称", "公司简称", "A股简称", "简称")
                              if raw.get(k) not in (None, "")), None)
-                delist_date = next((raw.get(k) for k in ("终止上市日期", "暂停上市日期", "退市日期")
-                                    if raw.get(k) not in (None, "")), None)
+                if market == "SSE":
+                    lifecycle_event_date = raw.get("暂停上市日期")
+                    lifecycle_event_semantics = "suspension_date_not_confirmed_final_delisting"
+                else:
+                    lifecycle_event_date = raw.get("终止上市日期")
+                    lifecycle_event_semantics = "termination_date"
+
                 listing_date = next((raw.get(k) for k in ("上市日期", "A股上市日期")
                                      if raw.get(k) not in (None, "")), None)
                 records.append({
                     "market": market, "security_code": code,
                     "security_name": str(name) if name is not None else None,
-                    "listing_date": listing_date, "delisting_date": delist_date,
+                    "listing_date": listing_date,
+                    "lifecycle_event_date": lifecycle_event_date,
+                    "lifecycle_event_semantics": lifecycle_event_semantics,
                     "issuer_id": None, "security_id": None,
                     "identity_resolution_status": "unresolved",
                     "source_id": source, "source_record": raw,
@@ -156,7 +163,8 @@ def main():
                 for item in data:
                     raw = {str(k): clean(v) for k, v in item.items()}
                     period = report_period(raw)
-                    delist_date = sec.get("delisting_date")
+                    lifecycle_event_date = sec.get("lifecycle_event_date")
+                    lifecycle_event_semantics = sec.get("lifecycle_event_semantics")
                     stock_rows.append({
                         "dataset": "delisted_financial_statement_observation",
                         "market": market, "security_code": code,
@@ -165,8 +173,9 @@ def main():
                         "identity_resolution_status": "unresolved",
                         "statement_type": statement,
                         "report_period": period,
-                        "delisting_date": delist_date,
-                        "lifecycle_period_classification": "requires_date_normalization",
+                        "lifecycle_event_date": lifecycle_event_date,
+                        "lifecycle_event_semantics": lifecycle_event_semantics,
+                        "lifecycle_period_classification": "requires_confirmed_effective_date_and_date_normalization",
                         "first_public_at": raw.get("NOTICE_DATE"),
                         "updated_at": raw.get("UPDATE_DATE"),
                         "captured_at": run_at,
