@@ -45,7 +45,7 @@ def test_exact_publication_time_is_kept_only_when_time_of_day_exists():
     row={"股票代码":"600000","公告标题":"临时公告","公告日期":"2024-03-20","公告时间":"2024-03-20 18:35:00"}
     r=m.normalize(row,date(2024,3,20),"2024-03-20T19:00:00+00:00","test")
     assert r["first_public_at"]=="2024-03-20 18:35:00"
-    assert r["source_time_precision"]=="timestamp"
+    assert r["source_time_precision"]=="local_timestamp_timezone_unverified"
     assert r["known_at"] is None
 
 def test_missing_source_id_fallback_uses_reported_date_without_name_error():
@@ -79,3 +79,10 @@ def test_missing_source_publication_date_is_not_filled_from_query_date():
     assert r["source_record_id"] == m.stable_hash(
         ["600000",None,"2024-03-20","公告日期缺失",None]
     )
+
+
+def test_offset_timestamp_is_not_claimed_semantically_verified():
+    row={"股票代码":"600000","公告标题":"公告","公告日期":"2024-03-20","公告时间":"2024-03-20T18:35:00+08:00"}
+    r=m.normalize(row,date(2024,3,20),"2024-03-20T11:00:00+00:00","test")
+    assert r["source_time_precision"] == "offset_timestamp_unverified_semantics"
+    assert r["known_at"] is None
