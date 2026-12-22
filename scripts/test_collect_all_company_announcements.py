@@ -67,3 +67,15 @@ def test_hf_upload_path_is_consistently_zero_padded_and_verified():
     assert 'shard-{a.shard_index:02d}-of-{a.shard_count:02d}' in source
     assert 'api.list_repo_files' in source
     assert 'uploaded_and_verified' in source
+
+
+def test_missing_source_publication_date_is_not_filled_from_query_date():
+    row={"股票代码":"600000","公告标题":"公告日期缺失"}
+    r=m.normalize(row,date(2024,3,20),"2024-03-20T12:00:00+00:00","test")
+    assert r["source_reported_date"] is None
+    assert r["query_date"] == "2024-03-20"
+    assert r["event_date"] is None
+    assert r["first_public_at"] is None
+    assert r["source_record_id"] == m.stable_hash(
+        ["600000",None,"2024-03-20","公告日期缺失",None]
+    )
