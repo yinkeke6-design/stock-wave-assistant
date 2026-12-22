@@ -44,7 +44,8 @@ def test_shard_validation():
 def test_exact_publication_time_is_kept_only_when_time_of_day_exists():
     row={"股票代码":"600000","公告标题":"临时公告","公告日期":"2024-03-20","公告时间":"2024-03-20 18:35:00"}
     r=m.normalize(row,date(2024,3,20),"2024-03-20T19:00:00+00:00","test")
-    assert r["first_public_at"]=="2024-03-20 18:35:00"
+    assert r["first_public_at"] is None
+    assert r["source_reported_timestamp"]=="2024-03-20 18:35:00"
     assert r["source_time_precision"]=="local_timestamp_timezone_unverified"
     assert r["known_at"] is None
 
