@@ -50,6 +50,22 @@ class DelistRegistryHelpersTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(complete)
 
+
+    def test_eastmoney_early_empty_page_is_incomplete(self):
+        session = Mock()
+        first = Mock(status_code=200)
+        first.json.return_value = {"data": {"total": 2, "diff": [
+            {"f12": "400001", "f14": "示例退市板"}
+        ]}}
+        second = Mock(status_code=200)
+        second.json.return_value = {"data": {"total": 2, "diff": []}}
+        session.get.side_effect = [first, second]
+        rows, total, errors, complete = fetch_eastmoney(session, sleep=0, max_pages=5)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(total, 2)
+        self.assertFalse(complete)
+        self.assertTrue(any("before reported total" in x["error"] for x in errors))
+
     def test_eastmoney_http_error_returns_partial_not_complete(self):
         session = Mock()
         bad = Mock(status_code=502, text="bad gateway")
