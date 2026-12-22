@@ -179,7 +179,8 @@ def main():
         registry = registry[:args.max_codes]
 
     checkpoint_path = out / "checkpoint.json"
-    state = json.loads(checkpoint_path.read_text("utf-8")) if args.resume and checkpoint_path.exists() else {"completed": [], "failed": {}, "coverage": {}}\n    state.setdefault("coverage", {})
+    state = json.loads(checkpoint_path.read_text("utf-8")) if args.resume and checkpoint_path.exists() else {"completed": [], "failed": {}, "coverage": {}}
+    state.setdefault("coverage", {})
     completed = set(state.get("completed", []))
     run_at = datetime.now(timezone.utc).isoformat()
     results, errors = [], []
@@ -187,21 +188,28 @@ def main():
         code, market = sec["security_code"], sec["market"]
         key = market + code
         target = raw_dir / (key + ".jsonl.gz")
-        if key in completed and target.exists():
+        if key in completed and target.exists() and all(state["coverage"].get(key, {}).get(name, {}).get("status") == "success" for name in STATEMENTS):
             continue
         symbol = ("SH" if market == "SSE" else "SZ") + code
-        stock_rows, failures, per_statement = [], [], {}\n        statement_coverage = state["coverage"].setdefault(key, {})
+        stock_rows, failures, per_statement = [], [], {}
+        statement_coverage = state["coverage"].setdefault(key, {})
         for statement, fn_name in STATEMENTS.items():
             fn = getattr(ak, fn_name, None)
             if not callable(fn):
-                failures.append({"statement": statement, "error": "AkShare function missing: " + fn_name})
+                error = "AkShare function missing: " + fn_name
+                failures.append({"statement": statement, "error": error})
+                per_statement[statement] = {"status": "failed", "error": error}
+                statement_coverage[statement] = {"status": "failed", "error": error, "rows": 0, "updated_at": run_at}
                 continue
             try:
                 frame, attempts = retry_call(lambda: fn(symbol=symbol))
                 data = frame.to_dict(orient="records")
                 if not data:
-                    raise RuntimeError("empty statement response; not counted as successful coverage")
-                per_statement[statement] = {"rows": len(data), "attempts": attempts}
+                    per_statement[statement] = {"status": "empty", "rows": 0, "attempts": attempts}
+                    statement_coverage[statement] = {"status": "empty", "rows": 0, "attempts": attempts, "updated_at": run_at}
+                    continue
+                per_statement[statement] = {"status": "success", "rows": len(data), "attempts": attempts}
+                statement_coverage[statement] = {"status": "success", "rows": len(data), "attempts": attempts, "updated_at": run_at}
                 for item in data:
                     raw = {str(k): clean(v) for k, v in item.items()}
                     period = report_period(raw)
@@ -229,6 +237,7 @@ def main():
             except Exception as exc:
                 failures.append({"statement": statement, "error": repr(exc)})
                 per_statement[statement] = {"status": "failed", "error": repr(exc)}
+                statement_coverage[statement] = {"status": "failed", "error": repr(exc), "rows": 0, "updated_at": run_at}
         tmp = target.with_suffix(".tmp")
         with gzip.open(tmp, "wt", encoding="utf-8") as handle:
             for row in stock_rows:
@@ -239,8 +248,11 @@ def main():
             errors.append({"security": key, "failures": failures})
         else:
             state.setdefault("failed", {}).pop(key, None)
+        if all(statement_coverage.get(name, {}).get("status") == "success" for name in STATEMENTS):
             completed.add(key)
-            state["completed"] = sorted(completed)
+        else:
+            completed.discard(key)
+        state["completed"] = sorted(completed)
         state["last_security"] = key
         checkpoint_tmp = checkpoint_path.with_suffix(".json.tmp")
         checkpoint_tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -254,6 +266,11 @@ def main():
                   flush=True)
         time.sleep(max(0, args.sleep))
 
+    coverage_rows = build_coverage_rows(registry, state["coverage"])
+    coverage_path = out / "coverage.jsonl"
+    coverage_path.write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in coverage_rows), encoding="utf-8")
+    coverage_counts = {status: sum(row["status"] == status for row in coverage_rows)
+                       for status in ("success", "empty", "failed", "not_attempted")}
     manifest = {
         "dataset": "sh_sz_delisted_financial_statements",
         "created_at": run_at,
@@ -263,6 +280,9 @@ def main():
         "registry_rows_selected": len(registry),
         "completed_securities": len(completed),
         "failed_securities": len(state.get("failed", {})),
+        "statement_coverage_rows": len(coverage_rows),
+        "statement_coverage_counts": coverage_counts,
+        "coverage_ledger": "coverage.jsonl",
         "statement_functions": STATEMENTS,
         "sample_results": results,
         "coverage_limitations": [
@@ -289,8 +309,8 @@ def main():
         result = api.upload_folder(repo_id=repo, repo_type="dataset",
             folder_path=str(out), path_in_repo="reference/delisted-financials/" + os.getenv("GITHUB_RUN_ID", "local"))
         print(json.dumps({"hf_upload": "success", "commit_url": getattr(result, "commit_url", None)}))
-    if registry_errors or state.get("failed"):
-        raise SystemExit("partial collection: inspect manifest.json and checkpoint.json")
+    if registry_errors or state.get("failed") or any(row["status"] != "success" for row in coverage_rows):
+        raise SystemExit("partial collection: inspect manifest.json, coverage.jsonl, and checkpoint.json")
 
 if __name__ == "__main__":
     main()
