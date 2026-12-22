@@ -7,13 +7,21 @@ on:
       - "scripts/collect_delist_registry.py"
       - "scripts/collect_delisted_financials_em.py"
       - "scripts/test_delisted_collectors.py"
+      - "scripts/collect_financial_statement_history.py"
+      - "scripts/test_collect_financial_statement_history.py"
       - ".github/workflows/delisted-collectors-tests.yml"
   pull_request:
     paths:
       - "scripts/collect_delist_registry.py"
       - "scripts/collect_delisted_financials_em.py"
       - "scripts/test_delisted_collectors.py"
+      - "scripts/collect_financial_statement_history.py"
+      - "scripts/test_collect_financial_statement_history.py"
       - ".github/workflows/delisted-collectors-tests.yml"
+
+concurrency:
+  group: delisted-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -28,5 +36,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --disable-pip-version-check pytest requests akshare==1.20.88
-      - run: pytest -q scripts/test_delisted_collectors.py scripts/test_collect_financial_statement_history.py
+      - run: python -m pytest -q scripts/test_delisted_collectors.py scripts/test_collect_financial_statement_history.py
       - run: python -m py_compile scripts/collect_delist_registry.py scripts/collect_delisted_financials_em.py
