@@ -1,21 +1,22 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-21T23-23Z",
-  "captured_at_utc": "2026-12-21T23:23:09.543394+00:00",
+  "snapshot_id": "2026-12-22T07-37Z",
+  "captured_at_utc": "2026-12-22T07:37:23.924065+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 60
+      "count": 55
     },
     "policy": {
       "ok": true,
       "count": 30
     },
     "limitup": {
-      "ok": true,
-      "count": 96,
-      "limit_up_count": 86,
-      "limit_down_count": 10
+      "ok": false,
+      "count": 0,
+      "error": "The read operation timed out",
+      "limit_up_count": 0,
+      "limit_down_count": 0
     },
     "movers": {
       "ok": false,
@@ -25,8 +26,9 @@
       "decliners_count": 0
     },
     "boards_industry": {
-      "ok": true,
-      "count": 100
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"type\":\"industry\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get The operation was aborted due to timeout\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
     },
     "boards_concept": {
       "ok": true,
@@ -35,7 +37,7 @@
     "flow": {
       "ok": false,
       "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"资金动向暂不可用：行情源 HTTP 502\"}"
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"资金动向暂不可用：The operation was aborted due to timeout\"}"
     },
     "lhb": {
       "ok": true,
@@ -51,26 +53,23 @@
       "count": 200
     },
     "themes": {
-      "ok": true,
-      "count": 4,
-      "requested_codes": 35
+      "ok": false,
+      "count": 0,
+      "error": "No advancer/decliner or limit-up/down stock codes available",
+      "requested_codes": 0
     },
     "announcements": {
-      "ok": true,
-      "count": 30,
-      "requested_codes": 35,
+      "ok": false,
+      "count": 0,
+      "error": "No advancer/decliner or limit-up/down stock codes available",
+      "requested_codes": 0,
       "sentiment_counts": {
-        "positive": 8,
-        "negative": 20,
+        "positive": 0,
+        "negative": 0,
         "mixed": 0,
-        "unclear": 2
+        "unclear": 0
       },
-      "event_category_counts": {
-        "股东资本运作": 10,
-        "其他待核实": 17,
-        "监管诉讼": 2,
-        "债务流动性": 1
-      }
+      "event_category_counts": {}
     }
   }
 }
