@@ -1,6 +1,7 @@
 import unittest
 from scripts.validate_security_lifecycle import audit
 
+
 class SecurityLifecycleAuditTests(unittest.TestCase):
     def valid(self):
         return {
@@ -47,9 +48,6 @@ class SecurityLifecycleAuditTests(unittest.TestCase):
         codes = [item["code"] for item in result["issues"]]
         self.assertIn("resolved_identity_missing_ids", codes)
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_timezone_is_required_for_pit_timestamps(self):
         row = self.valid()
         row["known_at"] = "2026-12-20T08:00:00"
@@ -77,3 +75,7 @@ if __name__ == "__main__":
         b.update({"security_observation_id": "obs-2", "issuer_id": "issuer-B", "identity_evidence_id": "ev-B", "effective_from": "2010-01-02T00:00:00+00:00", "effective_to": None, "captured_at": "2026-12-21T10:00:00+00:00"})
         result = audit([a, b])
         self.assertNotIn("security_key_overlapping_issuer_assignments", [item["code"] for item in result["issues"]])
+
+
+if __name__ == "__main__":
+    unittest.main()
