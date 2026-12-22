@@ -75,6 +75,15 @@ def normalize(source, row, captured):
       "quality_status":"snapshot_unverified_historical_coverage"
     }
 
+def verify_remote_files(remote_files, required_files):
+    """Fail closed unless every required warehouse object is visible remotely."""
+    remote=set(remote_files)
+    missing=sorted(set(required_files)-remote)
+    if missing:
+        raise RuntimeError("Hugging Face post-upload verification missing files: "+", ".join(missing))
+    return sorted(set(required_files))
+
+
 def write_jsonl_gz(path, rows):
     with gzip.open(path,"wt",encoding="utf-8") as f:
         for row in rows: f.write(json.dumps(row,ensure_ascii=False,sort_keys=True)+"\n")
@@ -117,6 +126,13 @@ def main():
     securities_path=out/"security_observations.jsonl.gz"
     write_jsonl_gz(securities_path,all_rows)
     codes={r["security_code"] for r in all_rows if r["security_code"]}
+    inventory=[]
+    for file_path in sorted(p for p in out.rglob("*") if p.is_file() and p.name != "manifest.json"):
+        inventory.append({
+          "path":file_path.relative_to(out).as_posix(),
+          "size_bytes":file_path.stat().st_size,
+          "sha256":hashlib.sha256(file_path.read_bytes()).hexdigest()
+        })
     manifest={
       "dataset":"a_share_security_master_snapshot","created_at":captured,
       "akshare_version":getattr(ak,"__version__","unknown"),
@@ -124,8 +140,7 @@ def main():
       "observation_rows":len(all_rows),"distinct_codes":len(codes),
       "missing_code_rows":sum(not r["security_code"] for r in all_rows),
       "missing_name_rows":sum(not r["security_name"] for r in all_rows),
-      "files":[{"path":securities_path.name,"size_bytes":securities_path.stat().st_size,
-        "sha256":hashlib.sha256(securities_path.read_bytes()).hexdigest()}],
+      "files":inventory,
       "coverage_warning":"Current exchange snapshots plus available delisting registries only. Does not prove complete historical security lifecycle, code/name change history, BSE delist coverage, or PIT validity.",
       "strict_pit_ready":False
     }
@@ -139,7 +154,11 @@ def main():
         api.create_repo(repo_id=args.hf_repo,repo_type="dataset",exist_ok=True)
         path=f"reference/security-master/runs/{os.getenv('GITHUB_RUN_ID','local')}"
         result=api.upload_folder(repo_id=args.hf_repo,repo_type="dataset",folder_path=str(out),path_in_repo=path)
-        print(json.dumps({"hf_upload":"success","repo_id":args.hf_repo,"path":path,
+        remote_files=set(api.list_repo_files(repo_id=args.hf_repo,repo_type="dataset"))
+        required=[f"{path}/manifest.json"]+[f"{path}/{item['path']}" for item in inventory]
+        verified=verify_remote_files(remote_files,required)
+        print(json.dumps({"hf_upload":"uploaded_and_verified","repo_id":args.hf_repo,"path":path,
+          "verified_file_count":len(verified),"verified_files":verified,
           "commit_url":getattr(result,"commit_url",None)},ensure_ascii=False))
     if errors: raise SystemExit(f"{len(errors)} source(s) failed; partial snapshot only")
 
