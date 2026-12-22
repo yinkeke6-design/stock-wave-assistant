@@ -48,14 +48,15 @@ def normalize(row, day, captured_at, source_version):
         return None
     code=pick("股票代码","证券代码","代码","stock_code","code")
     title=pick("公告标题","标题","公告名称","title")
-    reported_date=pick("公告日期","发布日期","日期","publish_date","date") or day.isoformat()
-    published_at=pick("首次披露时间","首次公告时间","披露时间","公告时间","publish_time","first_public_at")
-    # A date-only field is not an exact first-publication timestamp.
-    if published_at is not None and not re.search(r"\d{1,2}:\d{2}",str(published_at)):
-        published_at=None
+    reported_date=pick("公告日期","发布日期","日期","publish_date","date")
+    source_timestamp=pick("首次披露时间","首次公告时间","披露时间","公告时间","publish_time","first_public_at")
+    # A source timestamp is only a candidate until its field semantics and provenance
+    # are independently verified. Never promote it to first_public_at by name alone.
+    if source_timestamp is not None and not re.search(r"\d{1,2}:\d{2}",str(source_timestamp)):
+        source_timestamp=None
     url=pick("公告链接","详情链接","下载链接","网址","URL","url","公告地址")
     record_id=pick("公告ID","公告编号","信息ID","公告唯一标识","编码","art_code","id")
-    identity=record_id or stable_hash([code,reported_date,title,url])
+    identity=record_id or stable_hash([code,reported_date,day.isoformat(),title,url])
     return {
       "source":"akshare.stock_notice_report",
       "source_provider":"Eastmoney announcement index via AkShare",
@@ -65,11 +66,13 @@ def normalize(row, day, captured_at, source_version):
       "stock_name":pick("股票简称","证券简称","名称","name"),
       "title":str(title) if title is not None else None,
       "announcement_type":pick("公告类型","分类","类型","type"),
-      "source_reported_date":str(reported_date),
-      "first_public_at":str(published_at) if published_at is not None else None,
+      "source_reported_date":str(reported_date) if reported_date is not None else None,
+      "first_public_at":None,
+      "source_reported_timestamp":str(source_timestamp) if source_timestamp is not None else None,
       "known_at":None,
-      "source_time_precision":"timestamp" if published_at is not None else "date_only_or_missing",
-      "event_date":day.isoformat(),
+      "source_time_precision":("offset_timestamp_unverified_semantics" if source_timestamp is not None and re.search(r"(?:Z|[+-]\d{2}:?\d{2})$",str(source_timestamp)) else "local_timestamp_timezone_unverified") if source_timestamp is not None else "date_only_or_missing",
+      "query_date":day.isoformat(),
+      "event_date":None,
       "source_url":str(url) if url is not None else None,
       "captured_at":captured_at,
       "raw_payload":r,
