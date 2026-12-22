@@ -77,6 +77,9 @@ def main():
       ("sse_star",lambda:ak.stock_info_sh_name_code(symbol="科创板")),
       ("szse_a",lambda:ak.stock_info_sz_name_code(symbol="A股列表")),
       ("bse_active",lambda:ak.stock_info_bj_name_code()),
+      # Include exchange delisting registries so historical issuers are not silently excluded.
+      ("sse_delisted",lambda:ak.stock_info_sh_delist(symbol="全部")),
+      ("szse_delisted",lambda:ak.stock_info_sz_delist(symbol="终止上市公司")),
       ("sina_fallback",lambda:ak.stock_info_a_code_name())
     ]
     for label,fn in sources:
