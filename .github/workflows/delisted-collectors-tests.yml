@@ -7,6 +7,8 @@ on:
       - "scripts/collect_delist_registry.py"
       - "scripts/collect_delisted_financials_em.py"
       - "scripts/test_delisted_collectors.py"
+      - "scripts/collect_financial_statement_history.py"
+      - "scripts/test_collect_financial_statement_history.py"
       - ".github/workflows/delisted-collectors-tests.yml"
   pull_request:
     paths:
