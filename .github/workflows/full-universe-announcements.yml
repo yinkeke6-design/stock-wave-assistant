@@ -10,7 +10,7 @@ on:
       - ".github/workflows/full-universe-announcements.yml"
   push:
     branches:
-      - research/source-registry-pit-gaps-20261221
+      - research/cninfo-announcement-api-probe-20261222
     paths:
       - "scripts/collect_all_company_announcements.py"
       - "scripts/test_collect_all_company_announcements.py"
