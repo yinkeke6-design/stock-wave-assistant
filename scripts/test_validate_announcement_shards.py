@@ -90,3 +90,21 @@ def test_empty_unverified_dates_do_not_count_as_complete_coverage(tmp_path):
     assert result["operational_integrity_passed"] is True
     assert result["coverage_complete"] is False
     assert result["coverage_status"] == "integrity_passed_but_coverage_unverified"
+
+
+def test_duplicate_manifests_for_same_shard_are_rejected(tmp_path):
+    folder=tmp_path/"shard-0"; folder.mkdir()
+    data=folder/"rows.gz"; data.write_bytes(b"payload")
+    daily=folder/"daily.json"
+    daily.write_text(json.dumps([{"date":"2020-01-01","status":"success","row_count":1}]))
+    manifest={"shard_index":0,"shard_count":1,"requested_start":"2020-01-01",
+              "requested_end":"2020-01-01","requested_calendar_days":1,
+              "queried_calendar_days":1,"successful_days":1,"empty_unverified_days":0,
+              "failed_days":[],"data_file":data.name,
+              "data_sha256":hashlib.sha256(data.read_bytes()).hexdigest(),
+              "daily_status_file":daily.name,"deduplicated_records":1}
+    (folder/"manifest_20200101T000000Z.json").write_text(json.dumps(manifest))
+    (folder/"manifest_20200101T010000Z.json").write_text(json.dumps(manifest))
+    result=validate(tmp_path,1)
+    assert not result["passed"]
+    assert any(x["issue"]=="duplicate_shard_manifests" for x in result["issues"])
