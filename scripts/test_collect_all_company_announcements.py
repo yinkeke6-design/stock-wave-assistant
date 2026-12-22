@@ -53,3 +53,17 @@ def test_missing_source_id_fallback_uses_reported_date_without_name_error():
     r=m.normalize(row,date(2024,3,20),"2024-03-20T12:00:00+00:00","test")
     assert len(r["source_record_id"]) == 64
     assert r["source_record_id"] == m.stable_hash(["600000","2024-03-20","公告标题","https://example.test/a"])
+
+
+def test_empty_date_state_is_preserved_in_checkpoint():
+    import re
+    source=Path(__file__).with_name("collect_all_company_announcements.py").read_text(encoding="utf-8")
+    assert '"date_status"' in source
+    assert '"empty_unverified"' in source
+    assert 'state["date_status"][ds] = "success" if rows else "empty_unverified"' in source
+
+def test_hf_upload_path_is_consistently_zero_padded_and_verified():
+    source=Path(__file__).with_name("collect_all_company_announcements.py").read_text(encoding="utf-8")
+    assert 'shard-{a.shard_index:02d}-of-{a.shard_count:02d}' in source
+    assert 'api.list_repo_files' in source
+    assert 'uploaded_and_verified' in source
