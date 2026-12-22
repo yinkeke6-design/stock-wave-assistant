@@ -25,6 +25,18 @@ def clean(v):
 def stable_hash(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,default=str,separators=(",",":")).encode()).hexdigest()
 
+def shard_for_security(code, shard_count):
+    if not isinstance(shard_count, int) or shard_count < 1:
+        raise ValueError("shard_count must be a positive integer")
+    normalized = str(code).strip().zfill(6)
+    digest = hashlib.sha256(normalized.encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") % shard_count
+
+def require_complete_universe_sources(audit):
+    if not audit.get("required_sources_complete", False):
+        missing = audit.get("failed_or_missing_required_sources", [])
+        raise SystemExit("required exchange universe sources incomplete: " + ",".join(missing))
+
 def provider_symbol(code):
     code=str(code).zfill(6)
     if code.startswith(("4","8","92")):
@@ -136,7 +148,7 @@ def main():
     codes=sorted(codes_set)
     if not codes: raise SystemExit("universe sources returned no recognizable security codes")
     universe_source_audit=summarize_universe_sources(universe_source_status)
-    assigned=[c for i,c in enumerate(codes) if i%a.shard_count==a.shard_index]
+    assigned=[c for c in codes if shard_for_security(c,a.shard_count)==a.shard_index]
     captured=datetime.now(timezone.utc).isoformat()
     rows=[]; stats=[]; completed=set(state.get("completed",[]))
     for n,code in enumerate(assigned,1):
@@ -236,5 +248,6 @@ def main():
         result=api.upload_folder(repo_id=repo,repo_type="dataset",folder_path=str(shard),
           path_in_repo=f"financial-statements/runs/{os.getenv('GITHUB_RUN_ID','local')}/shard-{a.shard_index}")
         print(json.dumps({"hf_upload":"success","commit_url":getattr(result,"commit_url",None)},ensure_ascii=False))
+    require_complete_universe_sources(universe_source_audit)
     if any(row["status"] != "success" for row in coverage_rows): raise SystemExit("partial financial collection; inspect coverage.jsonl and checkpoint.json")
 if __name__=="__main__": main()
