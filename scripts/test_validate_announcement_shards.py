@@ -11,8 +11,9 @@ def test_complete_shard_set_checks_hashes_and_calendar_accounting(tmp_path):
     for i in range(2):
         folder=tmp_path/f"shard-{i}"; folder.mkdir()
         data=folder/"rows.jsonl.gz"; data.write_bytes(b"data"+bytes([i]))
-        daily=folder/"daily.json"; daily.write_text(json.dumps([{"date":"2020-01-01","status":"success"}]))
-        manifest={"shard_index":i,"shard_count":2,"requested_calendar_days":2,
+        daily=folder/"daily.json"; daily.write_text(json.dumps([{"date":f"2020-01-0{i+1}","status":"success"}]))
+        manifest={"shard_index":i,"shard_count":2,"requested_start":"2020-01-01",
+                  "requested_end":"2020-01-02","requested_calendar_days":2,
                   "queried_calendar_days":1,"successful_days":1,"empty_unverified_days":0,
                   "failed_days":[],"data_file":data.name,"data_sha256":hashlib.sha256(data.read_bytes()).hexdigest(),
                   "daily_status_file":daily.name,"deduplicated_records":1}
@@ -110,3 +111,39 @@ def test_duplicate_manifests_for_same_shard_are_rejected(tmp_path):
     result=validate(tmp_path,1)
     assert not result["passed"]
     assert any(x["issue"]=="duplicate_shard_manifests" for x in result["issues"])
+
+
+
+def test_missing_requested_range_cannot_claim_provider_query_complete(tmp_path):
+    folder=tmp_path/"shard-0"; folder.mkdir()
+    data=folder/"rows.gz"; data.write_bytes(b"payload")
+    daily=folder/"daily.json"
+    daily.write_text(json.dumps([{"date":"2020-01-01","status":"success","row_count":1}]))
+    manifest={"shard_index":0,"shard_count":1,"requested_calendar_days":1,
+              "queried_calendar_days":1,"successful_days":1,"empty_unverified_days":0,
+              "failed_days":[],"data_file":data.name,
+              "data_sha256":hashlib.sha256(data.read_bytes()).hexdigest(),
+              "daily_status_file":daily.name}
+    (folder/"manifest_20200101.json").write_text(json.dumps(manifest))
+    result=validate(tmp_path,1)
+    assert not result["passed"]
+    assert result["provider_query_complete"] is False
+    assert result["coverage_complete"] is False
+    assert any(x["issue"]=="missing_requested_date_range" for x in result["issues"])
+
+
+def test_requested_calendar_days_must_match_inclusive_range(tmp_path):
+    folder=tmp_path/"shard-0"; folder.mkdir()
+    data=folder/"rows.gz"; data.write_bytes(b"payload")
+    daily=folder/"daily.json"
+    daily.write_text(json.dumps([{"date":"2020-01-01","status":"success","row_count":1}]))
+    manifest={"shard_index":0,"shard_count":1,"requested_start":"2020-01-01",
+              "requested_end":"2020-01-02","requested_calendar_days":1,
+              "queried_calendar_days":1,"successful_days":1,"empty_unverified_days":0,
+              "failed_days":[],"data_file":data.name,
+              "data_sha256":hashlib.sha256(data.read_bytes()).hexdigest(),
+              "daily_status_file":daily.name}
+    (folder/"manifest_20200101.json").write_text(json.dumps(manifest))
+    result=validate(tmp_path,1)
+    assert not result["passed"]
+    assert any(x["issue"]=="requested_calendar_days_mismatch" for x in result["issues"])
