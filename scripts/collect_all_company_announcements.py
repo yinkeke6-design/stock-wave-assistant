@@ -42,6 +42,12 @@ def stable_hash(obj) -> str:
 
 def normalize(row, day, captured_at, source_version):
     r={str(k):jsonable(v) for k,v in row.items()}
+    # Eastmoney adapter rows carry the untouched API object separately. Preserve
+    # that object as raw_payload; keep normalized adapter fields in canonical columns.
+    raw_payload=r.get("_eastmoney_raw")
+    if not isinstance(raw_payload, dict):
+        raw_payload=r
+    raw_payload={str(k):jsonable(v) for k,v in raw_payload.items()}
     def pick(*names):
         for n in names:
             if n in r and r[n] not in (None, ""): return r[n]
@@ -57,8 +63,8 @@ def normalize(row, day, captured_at, source_version):
     record_id=pick("公告ID","公告编号","信息ID","公告唯一标识","编码","art_code","id")
     identity=record_id or stable_hash([code,reported_date,title,url])
     return {
-      "source":"akshare.stock_notice_report",
-      "source_provider":"Eastmoney announcement index via AkShare",
+      "source":"eastmoney.security.ann",
+      "source_provider":"Eastmoney public announcement index API",
       "source_version":source_version,
       "source_record_id":str(identity),
       "stock_code":str(code) if code is not None else None,
@@ -72,10 +78,102 @@ def normalize(row, day, captured_at, source_version):
       "event_date":day.isoformat(),
       "source_url":str(url) if url is not None else None,
       "captured_at":captured_at,
-      "raw_payload":r,
-      "raw_payload_hash":stable_hash(r),
+      "raw_payload":raw_payload,
+      "raw_payload_hash":stable_hash(raw_payload),
       "quality_status":"unverified_source_record"
     }
+
+def fetch_eastmoney_day(day: date, request_json=None, retries: int = 4):
+    """Fetch one calendar day's announcement index from Eastmoney's public API.
+
+    Empty, structurally valid result sets are returned as []; malformed responses
+    and transport failures raise so the caller records the date as failed.
+    """
+    import requests
+
+    endpoint = "https://np-anotice-stock.eastmoney.com/api/security/ann"
+    session = requests.Session()
+
+    def default_request(params):
+        response = session.get(
+            endpoint,
+            params=params,
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Accept": "application/json, text/plain, */*",
+                "Referer": "https://www.eastmoney.com/",
+            },
+            timeout=25,
+        )
+        response.raise_for_status()
+        return response.json()
+
+    fetch = request_json or default_request
+    page = 1
+    page_size = 100
+    collected = []
+    total = None
+    while True:
+        params = {
+            "page_index": page,
+            "page_size": page_size,
+            "ann_type": "A",
+            "client_source": "web",
+            "f_node": "0",
+            "s_node": "0",
+            "begin_time": day.isoformat(),
+            "end_time": day.isoformat(),
+            "stock_list": "",
+        }
+        payload = None
+        last_error = None
+        for attempt in range(max(1, retries)):
+            try:
+                payload = fetch(params)
+                break
+            except Exception as exc:
+                last_error = exc
+                if attempt + 1 < max(1, retries):
+                    time.sleep(min(8, 2 ** attempt))
+        if payload is None:
+            raise RuntimeError(f"Eastmoney request failed for {day}: {last_error!r}")
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict) or not isinstance(data.get("list"), list):
+            raise RuntimeError(f"Malformed Eastmoney response for {day}: {payload!r}")
+        if "total_hits" not in data:
+            raise RuntimeError(f"Eastmoney response missing total_hits for {day}")
+        try:
+            page_total = int(data["total_hits"] or 0)
+        except (TypeError, ValueError):
+            raise RuntimeError(f"Invalid total_hits for {day}: {data.get('total_hits')!r}")
+        if total is None:
+            total = page_total
+        elif page_total != total:
+            raise RuntimeError(f"Eastmoney total_hits changed during pagination for {day}")
+        items = data["list"]
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            codes = item.get("codes") or []
+            code = None
+            if isinstance(codes, list) and codes and isinstance(codes[0], dict):
+                code = codes[0].get("stock_code") or codes[0].get("code")
+            collected.append({
+                "公告ID": item.get("art_code"),
+                "公告标题": item.get("title"),
+                "公告日期": item.get("notice_date") or day.isoformat(),
+                "股票代码": code,
+                "公告类型": (codes[0].get("ann_type") if isinstance(codes, list) and codes and isinstance(codes[0], dict) else None),
+                "公告链接": item.get("adjunct_url") or item.get("url"),
+                **{"_eastmoney_raw": item},
+            })
+        if not items or len(collected) >= total or len(items) < page_size:
+            break
+        page += 1
+    if total and len(collected) < total:
+        raise RuntimeError(f"Eastmoney pagination incomplete for {day}: {len(collected)}/{total}")
+    return collected
+
 
 def main():
     ap=argparse.ArgumentParser()
@@ -102,11 +200,7 @@ def main():
     state_path=out/"checkpoint.json"
     state=json.loads(state_path.read_text("utf-8")) if a.resume and state_path.exists() else {"completed_dates":[],"failed_dates":[]}
     completed=set(state.get("completed_dates",[]))
-    try:
-        import akshare as ak
-    except Exception as e:
-        raise SystemExit("AkShare import failed: "+repr(e))
-    version=getattr(ak,"__version__","unknown")
+    version="eastmoney-direct-adapter-v1"
     all_records=[]
     daily=[]
     failed=[]
@@ -127,11 +221,7 @@ def main():
         ok=False; rows=[]
         for attempt in range(1,a.retries+1):
             try:
-                frame=ak.stock_notice_report(symbol="全部",date=d.strftime("%Y%m%d"))
-                if frame is None:
-                    rows=[]
-                else:
-                    rows=frame.to_dict(orient="records")
+                rows=fetch_eastmoney_day(d,retries=a.retries)
                 ok=True
                 break
             except Exception as e:
@@ -179,8 +269,8 @@ def main():
             for x in conflicts: f.write(json.dumps(x,ensure_ascii=False)+"\n")
     manifest={
       "dataset":"company_announcements","run_id":run_id,"created_at":datetime.now(UTC).isoformat(),
-      "requested_start":a.start,"requested_end":a.end,"source":"AkShare stock_notice_report(symbol='全部')",
-      "akshare_version":version,"requested_calendar_days":(end-start).days+1,
+      "requested_start":a.start,"requested_end":a.end,"source":"Eastmoney public announcement-index API",
+      "adapter_version":version,"requested_calendar_days":(end-start).days+1,
       "shard_index":a.shard_index,"shard_count":a.shard_count,
       "queried_calendar_days":len(assigned_dates),
       "successful_days":sum(x["status"] in ("success","restored_from_checkpoint") for x in daily),

@@ -1,13 +1,8 @@
 name: Full-universe announcement backfill
 
 on:
-  push:
-    branches:
-      - research/source-registry-pit-gaps-20261221
-    paths:
-      - "scripts/collect_all_company_announcements.py"
-      - "scripts/test_collect_all_company_announcements.py"
-      - ".github/workflows/full-universe-announcements.yml"
+  pull_request:
+    branches: [main, research/source-registry-pit-gaps-20261221]
   workflow_dispatch:
     inputs:
       start:
@@ -35,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-universe-announcements-v2
+  group: full-universe-announcements-v2-${{ github.event_name == 'pull_request' && 'pr' || 'backfill' }}
   cancel-in-progress: false
 
 jobs:
@@ -48,13 +43,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install test dependency
-        run: python -m pip install --upgrade pytest
+        run: python -m pip install --upgrade pytest requests
       - name: Compile and test collector
         run: |
           python -m py_compile scripts/collect_all_company_announcements.py
           python -m pytest -q scripts/test_collect_all_company_announcements.py
 
   collect:
+    if: github.event_name != 'pull_request'
     needs: test
     name: Announcement shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
@@ -70,7 +66,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install collector dependencies
-        run: python -m pip install --upgrade pip akshare huggingface_hub pandas
+        run: python -m pip install --upgrade pip requests huggingface_hub
       - name: Restore shard checkpoint
         uses: actions/cache@v4
         with:

@@ -53,3 +53,45 @@ def test_missing_source_id_fallback_uses_reported_date_without_name_error():
     r=m.normalize(row,date(2024,3,20),"2024-03-20T12:00:00+00:00","test")
     assert len(r["source_record_id"]) == 64
     assert r["source_record_id"] == m.stable_hash(["600000","2024-03-20","公告标题","https://example.test/a"])
+
+
+def test_eastmoney_zero_hit_date_is_returned_as_empty_not_keyerror():
+    def fake_request(params):
+        return {"data":{"total_hits":0,"list":[]}}
+    assert m.fetch_eastmoney_day(date(2024,1,1),request_json=fake_request)==[]
+
+
+def test_eastmoney_sparse_rows_without_codes_are_preserved():
+    item={"art_code":"A1","title":"测试公告","notice_date":"2024-01-02","codes":[],"columns":[]}
+    def fake_request(params):
+        return {"data":{"total_hits":1,"list":[item]}}
+    rows=m.fetch_eastmoney_day(date(2024,1,2),request_json=fake_request)
+    assert len(rows)==1
+    assert rows[0]["公告标题"]=="测试公告"
+    assert rows[0]["股票代码"] is None
+    normalized=m.normalize(rows[0],date(2024,1,2),"captured","test")
+    assert normalized["stock_code"] is None
+    assert normalized["raw_payload"]["title"]=="测试公告"
+
+
+def test_eastmoney_paginates_all_results():
+    calls=[]
+    def fake_request(params):
+        page=int(params["page_index"])
+        calls.append(page)
+        if page==1:
+            items=[{"art_code":str(i),"title":"a","codes":[{"stock_code":"600000","ann_type":"A"}]} for i in range(100)]
+        else:
+            items=[{"art_code":"last","title":"b","codes":[{"stock_code":"600000","ann_type":"A"}]}]
+        return {"data":{"total_hits":101,"list":items}}
+    rows=m.fetch_eastmoney_day(date(2024,1,3),request_json=fake_request)
+    assert len(rows)==101
+    assert calls==[1,2]
+
+
+def test_eastmoney_malformed_empty_response_is_not_marked_as_no_disclosure():
+    import pytest
+    def fake_request(params):
+        return {"data":{}}
+    with pytest.raises(RuntimeError):
+        m.fetch_eastmoney_day(date(2024,1,4),request_json=fake_request)
