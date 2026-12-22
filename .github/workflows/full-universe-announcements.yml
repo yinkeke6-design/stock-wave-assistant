@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install test dependency
-        run: python -m pip install --upgrade pytest
+        run: python -m pip install --upgrade pytest requests
       - name: Compile and test collector
         run: |
           python -m py_compile scripts/collect_all_company_announcements.py
@@ -66,7 +66,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install collector dependencies
-        run: python -m pip install --upgrade pip huggingface_hub
+        run: python -m pip install --upgrade pip requests huggingface_hub
       - name: Restore shard checkpoint
         uses: actions/cache@v4
         with:
