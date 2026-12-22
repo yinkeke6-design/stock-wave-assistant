@@ -121,3 +121,28 @@ def test_empty_financial_dataset_is_not_strict_pit_ready():
     result = m.summarize_pit_readiness([])
     assert result["observations"] == 0
     assert result["strict_pit_ready"] is False
+
+\n\ndef test_pit_readiness_rejects_naive_timestamp():
+    rows = [{
+        "first_public_at": "2025-01-02T10:00:00+08:00",
+        "known_at": "2025-01-02T09:00:00",
+        "captured_at": "2025-01-02T11:00:00+08:00",
+        "source_time_precision": "timestamp",
+        "time_semantics_verified": True,
+    }]
+    result = m.summarize_pit_readiness(rows)
+    assert result["strict_pit_ready"] is False
+    assert result["reason_counts"]["known_at:timezone_missing"] == 1
+
+
+def test_pit_readiness_rejects_known_time_before_publication():
+    rows = [{
+        "first_public_at": "2025-01-02T10:00:00+08:00",
+        "known_at": "2025-01-02T09:00:00+08:00",
+        "captured_at": "2025-01-02T11:00:00+08:00",
+        "source_time_precision": "timestamp",
+        "time_semantics_verified": True,
+    }]
+    result = m.summarize_pit_readiness(rows)
+    assert result["strict_pit_ready"] is False
+    assert result["reason_counts"]["known_before_first_publication"] == 1
