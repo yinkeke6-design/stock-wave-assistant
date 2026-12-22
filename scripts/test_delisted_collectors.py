@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 from scripts.collect_delisted_financials_em import (
     code_of, report_period, stable_hash, classify_statement_result,
-    build_coverage_rows, STATEMENTS
+    build_coverage_rows, find_registry_duplicates, STATEMENTS
 )
 from scripts.collect_delist_registry import make_observation, fetch_eastmoney
 
@@ -34,6 +34,24 @@ class DelistedFinancialHelpersTest(unittest.TestCase):
         self.assertEqual(statuses["balance_sheet"], "success")
         self.assertEqual(statuses["income_statement"], "not_attempted")
         self.assertEqual(statuses["cash_flow_statement"], "not_attempted")
+
+    def test_duplicate_market_security_keys_are_reported(self):
+        registry = [
+            {"market": "SSE", "security_code": "600001"},
+            {"market": "SSE", "security_code": "600001"},
+            {"market": "SZSE", "security_code": "600001"},
+        ]
+        self.assertEqual(
+            find_registry_duplicates(registry),
+            [{"market": "SSE", "security_code": "600001", "count": 2}],
+        )
+
+    def test_unique_market_security_keys_have_no_duplicates(self):
+        registry = [
+            {"market": "SSE", "security_code": "600001"},
+            {"market": "SZSE", "security_code": "000001"},
+        ]
+        self.assertEqual(find_registry_duplicates(registry), [])
 
     def test_hash_is_stable(self):
         self.assertEqual(stable_hash({"b": 2, "a": 1}), stable_hash({"a": 1, "b": 2}))

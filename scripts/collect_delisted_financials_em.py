@@ -107,6 +107,19 @@ def load_registry(ak):
             stats.append({"source_id": source, "status": "failed", "error": repr(exc)})
     return records, stats, errors
 
+def find_registry_duplicates(registry):
+    """Return market/code keys occurring more than once; never silently double-count them."""
+    counts = {}
+    for security in registry:
+        key = (security.get("market"), security.get("security_code"))
+        counts[key] = counts.get(key, 0) + 1
+    return [
+        {"market": market, "security_code": code, "count": count}
+        for (market, code), count in sorted(counts.items())
+        if count > 1
+    ]
+
+
 def report_period(raw):
     for key in ("REPORT_DATE", "报告日期", "报告期", "报告日", "截止日期"):
         value = raw.get(key)
