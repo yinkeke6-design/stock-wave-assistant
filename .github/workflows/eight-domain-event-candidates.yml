@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: eight-domain-event-candidates-${{ github.ref }}
+  group: eight-domain-event-candidates-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

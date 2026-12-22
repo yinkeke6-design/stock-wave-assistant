@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: security-master-snapshot
+  group: security-master-snapshot-v2
   cancel-in-progress: false
 jobs:
   collect:

@@ -95,6 +95,8 @@ def main():
       "sse_star":lambda:ak.stock_info_sh_name_code(symbol="科创板"),
       "szse_a":lambda:ak.stock_info_sz_name_code(symbol="A股列表"),
       "bse_active":lambda:ak.stock_info_bj_name_code(),
+      # Broad Sina fallback covers active A-share symbols when SSE JSON endpoints fail.
+      "sina_a_fallback":lambda:ak.stock_info_a_code_name(),
       "sse_delist":lambda:ak.stock_info_sh_delist(symbol="全部"),
       "szse_delist":lambda:ak.stock_info_sz_delist(symbol="终止上市公司")
     }
@@ -119,6 +121,7 @@ def main():
     codes={r["security_code"] for r in all_rows if r["security_code"]}
     manifest={
       "dataset":"a_share_security_master_snapshot","created_at":captured,
+      "snapshot_status":"partial" if errors else "complete",
       "akshare_version":getattr(ak,"__version__","unknown"),
       "source_stats":source_stats,"failed_sources":errors,
       "observation_rows":len(all_rows),"distinct_codes":len(codes),
@@ -141,6 +144,6 @@ def main():
         result=api.upload_folder(repo_id=args.hf_repo,repo_type="dataset",folder_path=str(out),path_in_repo=path)
         print(json.dumps({"hf_upload":"success","repo_id":args.hf_repo,"path":path,
           "commit_url":getattr(result,"commit_url",None)},ensure_ascii=False))
-    if errors: raise SystemExit(f"{len(errors)} source(s) failed; partial snapshot only")
+    if errors: print(f"WARNING: {len(errors)} source(s) failed; partial snapshot persisted and gaps remain.",flush=True)
 
 if __name__=="__main__": main()
