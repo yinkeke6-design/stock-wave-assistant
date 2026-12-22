@@ -97,7 +97,7 @@ def audit(rows):
         active = {}
         serial = 0
         for start, end, row_index, row in known:
-            while heap and heap[0][0] is not None and heap[0][0] < start:
+            while heap and heap[0][0] < start:
                 _, old_serial = heapq.heappop(heap)
                 active.pop(old_serial, None)
             for other_index, other in active.values():
@@ -105,7 +105,7 @@ def audit(rows):
                     issues.append({"row": row_index + 1, "code": code,
                                    "value": key, "other_row": other_index + 1})
             active[serial] = (row_index, row)
-            heapq.heappush(heap, (end, serial))
+            heapq.heappush(heap, (end if end is not None else datetime.max.replace(tzinfo=timezone.utc), serial))
             serial += 1
 
     for field, code in (("security_key", "security_key_overlapping_issuer_assignments"),
