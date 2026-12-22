@@ -113,7 +113,7 @@ def main():
             ok=False; last_error=None
             for attempt in range(4):
                 try:
-                    frame=ak.stock_financial_report_sina(stock=stock,symbol=report)
+                    frame=ak.stock_financial_report_sina(symbol=stock,indicator=report)
                     data=[] if frame is None else frame.to_dict(orient="records")
                     for item in data:
                         raw={str(k):clean(v) for k,v in item.items()}
