@@ -68,7 +68,7 @@ def normalize(row, day, captured_at, source_version):
       "source_reported_date":str(reported_date) if reported_date is not None else None,
       "first_public_at":str(published_at) if published_at is not None else None,
       "known_at":None,
-      "source_time_precision":"timestamp" if published_at is not None else "date_only_or_missing",
+      "source_time_precision":("offset_timestamp_unverified_semantics" if published_at is not None and re.search(r"(?:Z|[+-]\\d{2}:?\\d{2})$",str(published_at)) else "local_timestamp_timezone_unverified") if published_at is not None else "date_only_or_missing",
       "query_date":day.isoformat(),\n      "event_date":None,
       "source_url":str(url) if url is not None else None,
       "captured_at":captured_at,
