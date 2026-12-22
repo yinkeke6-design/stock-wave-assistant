@@ -38,3 +38,29 @@ def test_coverage_ledger_requires_all_three_statements():
     assert states["资产负债表"]=="success"
     assert states["利润表"]=="empty"
     assert states["现金流量表"]=="not_attempted"
+
+
+
+def test_universe_source_audit_fails_closed_when_required_exchange_source_missing():
+    audit = m.summarize_universe_sources({
+        "sse_main": "success",
+        "sse_star": "success",
+        "szse_a": "success",
+        "bse_active": "failed",
+        "sina_fallback": "success",
+    })
+    assert audit["required_sources_complete"] is False
+    assert audit["failed_or_missing_required_sources"] == ["bse_active"]
+    assert audit["optional_sources_status"] == "success"
+
+
+def test_universe_source_audit_does_not_treat_optional_fallback_as_required():
+    audit = m.summarize_universe_sources({
+        "sse_main": "success",
+        "sse_star": "success",
+        "szse_a": "success",
+        "bse_active": "success",
+        "sina_fallback": "failed",
+    })
+    assert audit["required_sources_complete"] is True
+    assert audit["failed_or_missing_required_sources"] == []
