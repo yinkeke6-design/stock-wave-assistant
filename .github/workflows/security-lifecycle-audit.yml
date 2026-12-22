@@ -1,0 +1,40 @@
+name: Security lifecycle identity audit
+
+on:
+  pull_request:
+    branches:
+      - research/cninfo-announcement-api-probe-20261222
+    paths:
+      - "scripts/validate_security_lifecycle.py"
+      - "scripts/test_validate_security_lifecycle.py"
+      - "schemas/security-event-link.schema.json"
+      - ".github/workflows/security-lifecycle-audit.yml"
+  push:
+    branches:
+      - research/cninfo-announcement-api-probe-20261222
+    paths:
+      - "scripts/validate_security_lifecycle.py"
+      - "scripts/test_validate_security_lifecycle.py"
+      - "schemas/security-event-link.schema.json"
+      - ".github/workflows/security-lifecycle-audit.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: identity-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and test temporal identity validator
+        run: |
+          python -m py_compile scripts/validate_security_lifecycle.py
+          python -m unittest scripts.test_validate_security_lifecycle
