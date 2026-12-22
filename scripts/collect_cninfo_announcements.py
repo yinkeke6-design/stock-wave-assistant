@@ -133,7 +133,19 @@ def collect(code: str, start: str, end: str, out_root: Path, column: str,
     seen=set(state.get("seen_ids",[])); completed=set(state.get("completed_pages",[]))
     s=make_session(); captured=datetime.now(timezone.utc).isoformat()
     org=resolve_org(s,code); stock_param=f"{code},{org['orgId']}"
-    first=fetch_page(s,stock_param=stock_param,se_date=f"{start}~{end}",page=1,page_size=page_size,column=column)
+    # CNINFO BJSE column has intermittent HTTP 500s. Empirical fallback for
+    # BSE/delisted 8/9/4-prefix securities is SSE; SZSE codes use SZSE.
+    if column == "auto":
+        actual_column = "szse" if code.startswith(("0", "3")) else "sse"
+    else:
+        actual_column = column
+    try:
+        first=fetch_page(s,stock_param=stock_param,se_date=f"{start}~{end}",page=1,page_size=page_size,column=actual_column)
+    except Exception:
+        if actual_column != "bjse":
+            raise
+        actual_column = "sse"
+        first=fetch_page(s,stock_param=stock_param,se_date=f"{start}~{end}",page=1,page_size=page_size,column=actual_column)
     total=int(first.get("totalAnnouncement") or first.get("totalRecordNum") or first.get("totalRecord") or 0)
     reported_pages=first.get("totalpages")
     rows_written=0; duplicate_count=0; empty_page=None; failed_pages=[]
@@ -180,7 +192,7 @@ def collect(code: str, start: str, end: str, out_root: Path, column: str,
                 break
     manifest={"dataset":"cninfo_announcement_history","source":"CNINFO",
       "security_code":code,"org_id":org.get("orgId"),"stock_param":stock_param,
-      "column":column,"start":start,"end":end,"page_size":page_size,
+      "column":actual_column,"requested_column":column,"start":start,"end":end,"page_size":page_size,
       "reported_total":total,"reported_totalpages":reported_pages,
       "pages_completed":len(state.get("completed_pages",[])),"last_page":state.get("last_page"),
       "empty_terminating_page":empty_page,"unique_ids_seen":len(seen),
@@ -198,7 +210,7 @@ def main() -> int:
     p=argparse.ArgumentParser()
     p.add_argument("--code",required=True); p.add_argument("--start",required=True); p.add_argument("--end",required=True)
     p.add_argument("--out",default="artifacts/cninfo-announcements")
-    p.add_argument("--column",default="sse",choices=("sse","szse","bjse"))
+    p.add_argument("--column",default="auto",choices=("auto","sse","szse","bjse"))
     p.add_argument("--page-size",type=int,default=30); p.add_argument("--sleep",type=float,default=0.8)
     p.add_argument("--download-pdf-sample",action="store_true"); p.add_argument("--max-pages",type=int,default=MAX_PAGES)
     a=p.parse_args()
