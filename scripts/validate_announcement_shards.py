@@ -48,8 +48,11 @@ def validate(root, expected_shards=20):
             issues.append({"file": str(path), "issue": "invalid_shard_identity"})
             continue
         if idx in found:
-            if path.name > found[idx][0].name:
-                found[idx] = (path, manifest)
+            issues.append({
+                "shard": idx,
+                "issue": "duplicate_shard_manifests",
+                "files": [str(found[idx][0]), str(path)],
+            })
         else:
             found[idx] = (path, manifest)
 
@@ -130,6 +133,23 @@ def validate(root, expected_shards=20):
                        "queried": queried_total, "requested": requested_total})
     if len(date_ranges) > 1:
         issues.append({"issue": "shards_have_different_requested_date_ranges"})
+    operational_integrity_passed = not issues
+    # Structural/hash integrity is not the same as verified announcement coverage.
+    # Empty dates from the provider remain unknown, never evidence of no disclosure.
+    provider_query_complete = (
+        operational_integrity_passed
+        and empty_total == 0
+        and queried_total == requested_total
+        and len(found) == expected_shards
+        and all(
+            not manifest.get("failed_days")
+            and manifest.get("successful_days") == manifest.get("queried_calendar_days")
+            for _, manifest in found.values()
+        )
+    )
+    # The provider adapter is an Eastmoney index. Without independent CNINFO /
+    # exchange reconciliation, a successful query cannot prove universe coverage.
+    coverage_complete = False
     return {
         "expected_shards": expected_shards,
         "found_shards": len(found),
@@ -138,7 +158,13 @@ def validate(root, expected_shards=20):
         "empty_unverified_days": empty_total,
         "deduplicated_records": deduplicated_total,
         "issues": issues,
-        "passed": not issues,
+        "passed": operational_integrity_passed,
+        "operational_integrity_passed": operational_integrity_passed,
+        "coverage_complete": coverage_complete,
+        "provider_query_complete": provider_query_complete,
+        "coverage_status": "source_reconciliation_required" if provider_query_complete else (
+            "provider_query_incomplete" if operational_integrity_passed else "integrity_failed"
+        ),
         "strict_pit_ready": False,
     }
 
