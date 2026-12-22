@@ -139,3 +139,17 @@ SZ 样本将前缀替换为 `SZ`，后接证券代码。
 - `delist-board-probe.json`
 
 应从原实测环境原样复制，记录 SHA256、生成时间、AkShare 版本、请求参数和样本代码后再提交。不得用重新构造的摘要 JSON 替代原始响应。
+
+
+## 11. 当前仓库落地记录（2026-12-22）
+
+本研究分支已新增以下实现，均为基于本报告实测结论编写的采集代码，不等于已完成线上全量采集：
+
+- `scripts/collect_delist_registry.py`：采集沪深退市/暂停上市名录，并将东方财富 `fs=m:0 s:3` 作为两网及退市板观察源；分页提前结束或 502 时明确标记不完整。
+- `scripts/collect_delisted_financials_em.py`：从沪深退市名录生成股票池，按 `SH`/`SZ` 前缀调用退市三表接口，保留原始字段、NOTICE_DATE、UPDATE_DATE、抓取时间和失败 checkpoint。
+- `scripts/test_delisted_collectors.py`：覆盖代码规范化、报告期字段、身份未解析状态、上交所暂停日期语义、东方财富分页完成/不完整/HTTP失败分支。
+- `.github/workflows/delisted-collectors-tests.yml`：为上述采集器配置单元测试和语法检查。
+
+重要语义保护：上交所名录字段 `暂停上市日期` 被保存为 `lifecycle_event_date`，并标记 `suspension_date_not_confirmed_final_delisting`；不会伪装成最终终止上市日期。深交所字段 `终止上市日期` 单独标记为终止日期。
+
+截至本报告更新时，GitHub Actions API 对最新代码提交尚未返回 push 或 pull_request 运行记录。因此单元测试状态为 **未确认运行**，不能宣称通过。原始实测 JSON 仍待从 Grok 实测环境归档。
