@@ -1,7 +1,10 @@
 import unittest
 from unittest.mock import Mock
 
-from scripts.collect_delisted_financials_em import (code_of, report_period, stable_hash,\n    classify_statement_result, build_coverage_rows, STATEMENTS)
+from scripts.collect_delisted_financials_em import (
+    code_of, report_period, stable_hash, classify_statement_result,
+    build_coverage_rows, STATEMENTS
+)
 from scripts.collect_delist_registry import make_observation, fetch_eastmoney
 
 
