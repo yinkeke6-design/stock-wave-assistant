@@ -69,6 +69,7 @@ def fetch_page(s: requests.Session, *, stock_param: str, se_date: str,
       "pageNum":page,"pageSize":page_size,"column":column,"tabName":"fulltext",
       "plate":"","stock":stock_param,"searchkey":"","secid":"","category":"",
       "trade":"","seDate":se_date,"sortName":"","sortType":"","isHLtitle":"true"})
+    return body
 
 
 def normalize(row: dict, *, code: str, org: dict, captured: str) -> dict:
