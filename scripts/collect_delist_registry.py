@@ -98,7 +98,10 @@ def fetch_eastmoney(session, sleep=0.5, max_pages=50):
                     diff = list(diff.values())
                 rows.extend(diff)
                 if not diff:
-                    return rows, total, page_errors, True
+                    reconciled = total is None or len(rows) >= int(total)
+                    if not reconciled:
+                        page_errors.append({"page": page, "error": f"empty page before reported total: rows={len(rows)} total={total}"})
+                    return rows, total, page_errors, reconciled
                 if total is not None and len(rows) >= int(total):
                     return rows, total, page_errors, True
                 last = None
