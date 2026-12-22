@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - research/cninfo-announcement-api-probe-20261222
+      - fix/announcement-validator-require-explicit-range-20261222
     paths:
       - "scripts/collect_all_company_announcements.py"
       - "scripts/test_collect_all_company_announcements.py"
@@ -11,6 +12,7 @@ on:
   push:
     branches:
       - research/cninfo-announcement-api-probe-20261222
+      - fix/announcement-validator-require-explicit-range-20261222
     paths:
       - "scripts/collect_all_company_announcements.py"
       - "scripts/test_collect_all_company_announcements.py"
