@@ -48,8 +48,11 @@ def validate(root, expected_shards=20):
             issues.append({"file": str(path), "issue": "invalid_shard_identity"})
             continue
         if idx in found:
-            if path.name > found[idx][0].name:
-                found[idx] = (path, manifest)
+            issues.append({
+                "shard": idx,
+                "issue": "duplicate_shard_manifests",
+                "files": [str(found[idx][0]), str(path)],
+            })
         else:
             found[idx] = (path, manifest)
 
