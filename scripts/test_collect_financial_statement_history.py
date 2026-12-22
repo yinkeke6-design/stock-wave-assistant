@@ -21,3 +21,20 @@ def test_sina_adapter_uses_current_akshare_parameter_names():
         def stock_financial_report_sina(self, *, symbol, indicator):
             return (symbol, indicator)
     assert m.fetch_sina_statement(FakeAk(), "sh600584", "利润表") == ("sh600584", "利润表")
+
+def test_statement_result_states_are_distinct():
+    assert m.classify_statement_result(row_count=5) == "success"
+    assert m.classify_statement_result(row_count=0) == "empty"
+    assert m.classify_statement_result(error="timeout") == "failed"
+    assert m.classify_statement_result(attempted=False) == "not_attempted"
+
+def test_coverage_ledger_requires_all_three_statements():
+    rows=m.build_statement_coverage(["600000"], {
+        "600000": {"资产负债表":{"status":"success","rows":3},
+                   "利润表":{"status":"empty","rows":0}}
+    })
+    assert len(rows)==3
+    states={x["statement_type"]:x["status"] for x in rows}
+    assert states["资产负债表"]=="success"
+    assert states["利润表"]=="empty"
+    assert states["现金流量表"]=="not_attempted"
