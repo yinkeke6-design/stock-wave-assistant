@@ -158,7 +158,7 @@ def collect(code: str, start: str, end: str, out_root: Path, column: str,
         while page<=max_pages:
             try:
                 body=first if page==1 else fetch_page(s,stock_param=stock_param,
-                  se_date=f"{start}~{end}",page=page,page_size=page_size,column=column)
+                  se_date=f"{start}~{end}",page=page,page_size=page_size,column=actual_column)
                 page_rows=body.get("announcements") or []
                 if not isinstance(page_rows,list): raise ValueError("announcements is not a list")
                 if not page_rows:
