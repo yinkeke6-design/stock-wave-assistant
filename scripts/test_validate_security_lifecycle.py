@@ -49,3 +49,31 @@ class SecurityLifecycleAuditTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_timezone_is_required_for_pit_timestamps(self):
+        row = self.valid()
+        row["known_at"] = "2026-12-20T08:00:00"
+        result = audit([row])
+        self.assertIn("invalid_timestamp", [item["code"] for item in result["issues"]])
+
+    def test_resolved_identity_requires_evidence_id(self):
+        row = self.valid()
+        row.update({"identity_resolution_status": "resolved", "security_id": "sec-1", "issuer_id": "issuer-1"})
+        result = audit([row])
+        self.assertIn("resolved_identity_without_evidence", [item["code"] for item in result["issues"]])
+
+    def test_same_security_key_cannot_overlap_two_issuers(self):
+        a = self.valid()
+        a.update({"identity_resolution_status": "resolved", "security_id": "sec-1", "issuer_id": "issuer-A", "identity_evidence_id": "ev-A"})
+        b = dict(a)
+        b.update({"security_observation_id": "obs-2", "issuer_id": "issuer-B", "identity_evidence_id": "ev-B", "captured_at": "2026-12-21T10:00:00+00:00"})
+        result = audit([a, b])
+        self.assertIn("security_key_overlapping_issuer_assignments", [item["code"] for item in result["issues"]])
+
+    def test_sequential_issuer_change_is_not_overlap(self):
+        a = self.valid()
+        a.update({"identity_resolution_status": "resolved", "security_id": "sec-1", "issuer_id": "issuer-A", "identity_evidence_id": "ev-A", "effective_to": "2010-01-01T00:00:00+00:00"})
+        b = dict(a)
+        b.update({"security_observation_id": "obs-2", "issuer_id": "issuer-B", "identity_evidence_id": "ev-B", "effective_from": "2010-01-02T00:00:00+00:00", "effective_to": None, "captured_at": "2026-12-21T10:00:00+00:00"})
+        result = audit([a, b])
+        self.assertNotIn("security_key_overlapping_issuer_assignments", [item["code"] for item in result["issues"]])
