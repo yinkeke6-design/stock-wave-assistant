@@ -117,6 +117,17 @@ def summarize_pit_readiness(rows):
         "strict_pit_ready": total > 0 and ready == total,
     }
 
+def strict_pit_admission_ready(pit_readiness, universe_complete, coverage_rows, assigned_codes, observation_rows):
+    """Overall PIT admission also requires a complete, non-empty collection universe."""
+    return bool(
+        pit_readiness.get("strict_pit_ready", False)
+        and universe_complete is True
+        and assigned_codes > 0
+        and observation_rows > 0
+        and coverage_rows
+        and all(item.get("status") == "success" for item in coverage_rows)
+    )
+
 def build_statement_coverage(codes, coverage_state):
     result=[]
     for code in codes:
@@ -284,7 +295,14 @@ def main():
       "file_sha256":hashlib.sha256(merged.read_bytes()).hexdigest(),
       "coverage_warning":"Active-code universe only; delisted issuers are not covered. Report dates are not first-publication times. Restatement/version history and strict PIT are not established.",
       "pit_readiness":pit_readiness,
-      "strict_pit_ready":pit_readiness["strict_pit_ready"]
+      "pit_observation_timestamps_ready":pit_readiness["strict_pit_ready"],
+      "strict_pit_ready":strict_pit_admission_ready(
+          pit_readiness,
+          universe_source_audit["required_sources_complete"],
+          coverage_rows,
+          len(assigned),
+          len(rows)
+      )
     }
     (shard/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps(manifest,ensure_ascii=False),flush=True)
