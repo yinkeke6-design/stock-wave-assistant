@@ -32,6 +32,18 @@ class SecurityMasterTests(unittest.TestCase):
         self.assertEqual(out["identity_resolution_status"],"unresolved_observation_only")
         self.assertTrue(out["security_observation_id"])
 
+
+    def test_normalize_sina_code_name_aliases(self):
+        out=normalize("sina_a_fallback",{"code":"600000","name":"浦发银行"},"2026-12-22T00:00:00+00:00")
+        self.assertEqual(out["security_code"],"600000")
+        self.assertEqual(out["security_name"],"浦发银行")
+        self.assertEqual(out["exchange"],"SSE")
+
+    def test_normalize_sina_numeric_float_code(self):
+        out=normalize("sina_a_fallback",{"code":1.0,"name":"平安银行"},"2026-12-22T00:00:00+00:00")
+        self.assertEqual(out["security_code"],"000001")
+        self.assertEqual(out["security_name"],"平安银行")
+
     def test_normalize_sse(self):
         row={"证券代码":"600000","证券简称":"浦发银行","上市日期":"1999-11-10","证券全称":"上海浦东发展银行股份有限公司"}
         out=normalize("sse_main",row,"2026-12-21T00:00:00+00:00")
