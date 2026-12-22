@@ -271,6 +271,9 @@ def main():
     coverage_path.write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in coverage_rows), encoding="utf-8")
     coverage_counts = {status: sum(row["status"] == status for row in coverage_rows)
                        for status in ("success", "empty", "failed", "not_attempted")}
+    selected_keys = {row["market"] + row["security_code"] for row in registry}
+    completed_selected = len(selected_keys & completed)
+    failed_selected = sum(key in state.get("failed", {}) for key in selected_keys)
     manifest = {
         "dataset": "sh_sz_delisted_financial_statements",
         "created_at": run_at,
@@ -278,8 +281,8 @@ def main():
         "registry_stats": registry_stats,
         "registry_errors": registry_errors,
         "registry_rows_selected": len(registry),
-        "completed_securities": len(completed),
-        "failed_securities": len(state.get("failed", {})),
+        "completed_securities": completed_selected,
+        "failed_securities": failed_selected,
         "statement_coverage_rows": len(coverage_rows),
         "statement_coverage_counts": coverage_counts,
         "coverage_ledger": "coverage.jsonl",
