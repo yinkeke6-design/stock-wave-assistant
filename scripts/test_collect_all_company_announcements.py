@@ -52,7 +52,7 @@ def test_missing_source_id_fallback_uses_reported_date_without_name_error():
     row={"股票代码":"600000","公告标题":"公告标题","公告日期":"2024-03-20","公告链接":"https://example.test/a"}
     r=m.normalize(row,date(2024,3,20),"2024-03-20T12:00:00+00:00","test")
     assert len(r["source_record_id"]) == 64
-    assert r["source_record_id"] == m.stable_hash(["600000","2024-03-20","公告标题","https://example.test/a"])
+    assert r["source_record_id"] == m.stable_hash(["600000","2024-03-20","2024-03-20","公告标题","https://example.test/a"])
 
 
 def test_empty_date_state_is_preserved_in_checkpoint():
