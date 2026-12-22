@@ -25,6 +25,18 @@ def clean(v):
 def stable_hash(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,default=str,separators=(",",":")).encode()).hexdigest()
 
+def shard_for_security(code, shard_count):
+    if not isinstance(shard_count, int) or shard_count < 1:
+        raise ValueError("shard_count must be a positive integer")
+    normalized = str(code).strip().zfill(6)
+    digest = hashlib.sha256(normalized.encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") % shard_count
+
+def require_complete_universe_sources(audit):
+    if not audit.get("required_sources_complete", False):
+        missing = audit.get("failed_or_missing_required_sources", [])
+        raise SystemExit("required exchange universe sources incomplete: " + ",".join(missing))
+
 def provider_symbol(code):
     code=str(code).zfill(6)
     if code.startswith(("4","8","92")):
@@ -46,6 +58,75 @@ def classify_statement_result(row_count=None, error=None, attempted=True):
     if row_count == 0: return "empty"
     if isinstance(row_count, int) and row_count > 0: return "success"
     return "not_attempted"
+
+def summarize_universe_sources(source_status):
+    required = ("sse_main", "sse_star", "szse_a", "bse_active")
+    missing = [name for name in required if source_status.get(name) != "success"]
+    return {
+        "required_sources": list(required),
+        "failed_or_missing_required_sources": missing,
+        "required_sources_complete": not missing,
+        "optional_sources": ["sina_fallback"],
+        "optional_sources_status": source_status.get("sina_fallback", "not_attempted")
+    }
+
+def summarize_pit_readiness(rows):
+    """Conservative PIT gate: never infer publication/knowledge time from report period."""
+    total = 0
+    ready = 0
+    reasons = {}
+    for row in rows:
+        total += 1
+        missing = []
+        parsed = {}
+        for field in ("first_public_at", "known_at", "captured_at"):
+            value = row.get(field)
+            if not value:
+                missing.append(field + ":missing")
+                continue
+            try:
+                stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                if stamp.tzinfo is None:
+                    missing.append(field + ":timezone_missing")
+                else:
+                    parsed[field] = stamp.astimezone(timezone.utc)
+            except (TypeError, ValueError):
+                missing.append(field + ":invalid")
+        if all(key in parsed for key in ("first_public_at", "known_at", "captured_at")):
+            if parsed["known_at"] < parsed["first_public_at"]:
+                missing.append("known_before_first_publication")
+            if parsed["known_at"] > parsed["captured_at"]:
+                missing.append("known_after_capture")
+            if parsed["first_public_at"] > parsed["captured_at"]:
+                missing.append("publication_after_capture")
+        if row.get("time_semantics_verified") is not True:
+            missing.append("source_time_semantics_unverified")
+        if row.get("source_time_precision") != "timestamp":
+            missing.append("source_time_not_intraday_verified")
+        if not missing:
+            ready += 1
+        else:
+            for reason in missing:
+                reasons[reason] = reasons.get(reason, 0) + 1
+    return {
+        "observations": total,
+        "pit_ready_observations": ready,
+        "not_pit_ready_observations": total - ready,
+        "pit_ready_ratio": ready / total if total else 0.0,
+        "reason_counts": reasons,
+        "strict_pit_ready": total > 0 and ready == total,
+    }
+
+def strict_pit_admission_ready(pit_readiness, universe_complete, coverage_rows, assigned_codes, observation_rows):
+    """Overall PIT admission also requires a complete, non-empty collection universe."""
+    return bool(
+        pit_readiness.get("strict_pit_ready", False)
+        and universe_complete is True
+        and assigned_codes > 0
+        and observation_rows > 0
+        and coverage_rows
+        and all(item.get("status") == "success" for item in coverage_rows)
+    )
 
 def build_statement_coverage(codes, coverage_state):
     result=[]
@@ -79,12 +160,14 @@ def main():
     state.setdefault("coverage", {})
     # Do not let one Sina endpoint failure kill all eight shards. Build the
     # active universe from several exchange endpoints, with bounded retries.
+    universe_source_status={}
     def fetch_frame(fn, label, attempts=4):
         last=None
         for attempt in range(attempts):
             try:
                 frame=fn()
                 if frame is not None and len(frame)>0:
+                    universe_source_status[label]="success"
                     print(json.dumps({"universe_source":label,"status":"success","attempt":attempt+1,"rows":len(frame)},ensure_ascii=False),flush=True)
                     return frame
                 last=RuntimeError("empty response")
@@ -92,6 +175,7 @@ def main():
                 last=exc
             if attempt+1<attempts:
                 time.sleep(min(2**attempt,12)+random.random())
+        universe_source_status[label]="failed"
         print(json.dumps({"universe_source":label,"status":"failed","error":repr(last)},ensure_ascii=False),flush=True)
         return None
 
@@ -112,6 +196,7 @@ def main():
     for label,frame in frames:
         code_col=next((x for x in ("code","证券代码","A股代码","代码") if x in frame.columns),None)
         if not code_col:
+            universe_source_status[label]="invalid_schema"
             print(json.dumps({"universe_source":label,"status":"invalid_schema","columns":[str(x) for x in frame.columns]},ensure_ascii=False),flush=True)
             continue
         for value in frame[code_col].dropna().tolist():
@@ -120,7 +205,8 @@ def main():
             if code.isdigit() and len(code)<=6: codes_set.add(code.zfill(6))
     codes=sorted(codes_set)
     if not codes: raise SystemExit("universe sources returned no recognizable security codes")
-    assigned=[c for i,c in enumerate(codes) if i%a.shard_count==a.shard_index]
+    universe_source_audit=summarize_universe_sources(universe_source_status)
+    assigned=[c for c in codes if shard_for_security(c,a.shard_count)==a.shard_index]
     captured=datetime.now(timezone.utc).isoformat()
     rows=[]; stats=[]; completed=set(state.get("completed",[]))
     for n,code in enumerate(assigned,1):
@@ -192,9 +278,14 @@ def main():
     coverage_path.write_text("".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in coverage_rows),encoding="utf-8")
     coverage_counts={status:sum(x["status"]==status for x in coverage_rows)
                      for status in ("success","empty","failed","not_attempted")}
+    pit_readiness = summarize_pit_readiness(rows)
     manifest={
       "dataset":"a_share_financial_statement_history","shard_index":a.shard_index,"shard_count":a.shard_count,
-      "universe_active_codes":len(codes),"assigned_codes":len(assigned),"completed_codes":sum(code in completed for code in assigned),
+      "universe_active_codes":len(codes),"assigned_codes":len(assigned),
+      "universe_source_status":universe_source_status,
+      "universe_source_audit":universe_source_audit,
+      "active_universe_source_complete":universe_source_audit["required_sources_complete"],
+      "completed_codes":sum(code in completed for code in assigned),
       "failed_codes":sum(code in state.get("failed",{}) for code in assigned),
       "statement_coverage_rows":len(coverage_rows),"statement_coverage_counts":coverage_counts,
       "coverage_ledger":"coverage.jsonl",
@@ -203,7 +294,15 @@ def main():
       "provider":"AkShare stock_financial_report_sina (Sina)","statements":list(REPORTS),
       "file_sha256":hashlib.sha256(merged.read_bytes()).hexdigest(),
       "coverage_warning":"Active-code universe only; delisted issuers are not covered. Report dates are not first-publication times. Restatement/version history and strict PIT are not established.",
-      "strict_pit_ready":False
+      "pit_readiness":pit_readiness,
+      "pit_observation_timestamps_ready":pit_readiness["strict_pit_ready"],
+      "strict_pit_ready":strict_pit_admission_ready(
+          pit_readiness,
+          universe_source_audit["required_sources_complete"],
+          coverage_rows,
+          len(assigned),
+          len(rows)
+      )
     }
     (shard/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps(manifest,ensure_ascii=False),flush=True)
@@ -216,5 +315,6 @@ def main():
         result=api.upload_folder(repo_id=repo,repo_type="dataset",folder_path=str(shard),
           path_in_repo=f"financial-statements/runs/{os.getenv('GITHUB_RUN_ID','local')}/shard-{a.shard_index}")
         print(json.dumps({"hf_upload":"success","commit_url":getattr(result,"commit_url",None)},ensure_ascii=False))
+    require_complete_universe_sources(universe_source_audit)
     if any(row["status"] != "success" for row in coverage_rows): raise SystemExit("partial financial collection; inspect coverage.jsonl and checkpoint.json")
 if __name__=="__main__": main()
