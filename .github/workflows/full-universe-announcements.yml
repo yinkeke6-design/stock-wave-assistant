@@ -72,6 +72,7 @@ jobs:
         with:
           path: artifacts/announcements/shard-${{ matrix.shard }}-of-20/
           key: announcements-${{ github.ref_name }}-shard-${{ matrix.shard }}-${{ inputs.start || 'full' }}-${{ github.run_id }}
+          save-always: true
           restore-keys: |
             announcements-${{ github.ref_name }}-shard-${{ matrix.shard }}-${{ inputs.start || 'full' }}-
       - name: Run assigned date shard
