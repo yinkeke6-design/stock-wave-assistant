@@ -70,12 +70,44 @@ def audit(rows):
         public = parse_time(row.get("first_public_at"))
         if public and known and public > known:
             issues.append({"row": index, "code": "known_before_publication"})
-    def overlaps(a, b):
-        a0, b0 = parse_time(a.get("effective_from")), parse_time(b.get("effective_from"))
-        a1, b1 = parse_time(a.get("effective_to")), parse_time(b.get("effective_to"))
-        if not a0 or not b0:
-            return True
-        return (a1 is None or b0 <= a1) and (b1 is None or a0 <= b1)
+    # Sweep intervals in start-time order. A heap expires intervals whose
+    # end is strictly before the next start; only genuinely overlapping
+    # active intervals are compared. Missing starts remain conservative:
+    # they overlap every interval because the boundary is unknown.
+    import heapq
+
+    def audit_group(group, field, code, key):
+        known = []
+        unknown = []
+        for row_index, row in group:
+            start = parse_time(row.get("effective_from"))
+            end = parse_time(row.get("effective_to"))
+            if start is None:
+                unknown.append((row_index, row))
+            else:
+                known.append((start, end, row_index, row))
+        # Unknown intervals conservatively conflict with every different issuer.
+        for row_index, row in unknown:
+            for other_index, other in group:
+                if row_index != other_index and row.get("issuer_id") != other.get("issuer_id"):
+                    issues.append({"row": row_index + 1, "code": code,
+                                   "value": key, "other_row": other_index + 1})
+        known.sort(key=lambda item: item[0])
+        heap = []
+        active = {}
+        serial = 0
+        for start, end, row_index, row in known:
+            while heap and heap[0][0] < start:
+                _, old_serial = heapq.heappop(heap)
+                active.pop(old_serial, None)
+            for other_index, other in active.values():
+                if row.get("issuer_id") != other.get("issuer_id"):
+                    issues.append({"row": row_index + 1, "code": code,
+                                   "value": key, "other_row": other_index + 1})
+            active[serial] = (row_index, row)
+            heapq.heappush(heap, (end if end is not None else datetime.max.replace(tzinfo=timezone.utc), serial))
+            serial += 1
+
     for field, code in (("security_key", "security_key_overlapping_issuer_assignments"),
                         ("security_id", "security_id_overlapping_issuer_assignments")):
         groups = {}
@@ -83,10 +115,7 @@ def audit(rows):
             if isinstance(row, dict) and row.get(field) and row.get("identity_resolution_status") == "resolved" and row.get("issuer_id"):
                 groups.setdefault(row[field], []).append((i, row))
         for key, group in groups.items():
-            for pos, (i, left) in enumerate(group):
-                for j, right in group[pos + 1:]:
-                    if left.get("issuer_id") != right.get("issuer_id") and overlaps(left, right):
-                        issues.append({"row": j + 1, "code": code, "value": key, "other_row": i + 1})
+            audit_group(group, field, code, key)
     return {"rows": len(rows), "issues": issues, "passed": not issues,
             "strict_pit_ready": False,
             "note": "Structural audit only; passing does not establish source completeness or PIT truth."}
