@@ -8,8 +8,6 @@ on:
       - "scripts/validate_security_lifecycle.py"
       - "scripts/test_validate_security_lifecycle.py"
       - "scripts/test_collect_cninfo_announcements.py"
-      - "scripts/validate_security_lifecycle.py"
-      - "scripts/test_validate_security_lifecycle.py"
       - ".github/workflows/cninfo-collector-tests.yml"
   pull_request:
     paths:
