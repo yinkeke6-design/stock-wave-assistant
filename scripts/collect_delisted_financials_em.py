@@ -142,7 +142,7 @@ def main():
         target = raw_dir / (key + ".jsonl.gz")
         if key in completed and target.exists():
             continue
-        symbol = market + code
+        symbol = ("SH" if market == "SSE" else "SZ") + code
         stock_rows, failures, per_statement = [], [], {}
         for statement, fn_name in STATEMENTS.items():
             fn = getattr(ak, fn_name, None)
