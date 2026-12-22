@@ -100,7 +100,8 @@ def main():
         out=out/f"shard-{a.shard_index}-of-{a.shard_count}"
     out.mkdir(parents=True,exist_ok=True)
     state_path=out/"checkpoint.json"
-    state=json.loads(state_path.read_text("utf-8")) if a.resume and state_path.exists() else {"completed_dates":[],"failed_dates":[]}
+    state=json.loads(state_path.read_text("utf-8")) if a.resume and state_path.exists() else {"completed_dates":[],"failed_dates":[],"date_status":{}}
+    state.setdefault("date_status", {})
     completed=set(state.get("completed_dates",[]))
     try:
         import akshare as ak
@@ -121,7 +122,8 @@ def main():
             with gzip.open(day_file,"rt",encoding="utf-8") as saved:
                 saved_rows=[json.loads(line) for line in saved if line.strip()]
             all_records.extend(saved_rows)
-            daily.append({"date":ds,"status":"restored_from_checkpoint" if saved_rows else "restored_empty_unverified","row_count":len(saved_rows)})
+            restored_status = state["date_status"].get(ds, "empty_unverified" if not saved_rows else "success")
+            daily.append({"date":ds,"status":"restored_from_checkpoint" if restored_status == "success" else "restored_empty_unverified","row_count":len(saved_rows)})
             continue
         captured=datetime.now(UTC).isoformat()
         ok=False; rows=[]
@@ -151,10 +153,12 @@ def main():
             daily.append({"date":ds,"status":"success" if rows else "empty_unverified","row_count":len(rows),"captured_at":captured})
             state["completed_dates"]=sorted(completed|{ds})
             completed.add(ds)
+            state["date_status"][ds] = "success" if rows else "empty_unverified"
+            state["failed_dates"] = [x for x in state.get("failed_dates", []) if x != ds]
         else:
             failed.append({"date":ds,"error":err,"captured_at":captured})
             daily.append({"date":ds,"status":"failed","error":err,"captured_at":captured})
-            state.setdefault("failed_dates",[]).append(ds)
+            state["failed_dates"] = sorted(set(state.get("failed_dates", [])) | {ds})
         state["last_attempted_date"]=ds
         state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
         time.sleep(max(0,a.sleep))
@@ -200,9 +204,16 @@ def main():
         api=HfApi(token=token)
         api.create_repo(repo_id=a.hf_repo,repo_type="dataset",exist_ok=True)
         uploaded=api.upload_folder(repo_id=a.hf_repo,repo_type="dataset",folder_path=str(out),
-          path_in_repo=f"company-announcements/runs/{run_id}/shard-{a.shard_index}-of-{a.shard_count}")
-        print(json.dumps({"hf_upload":"success","repo_id":a.hf_repo,
-          "path_in_repo":f"company-announcements/runs/{run_id}/shard-{a.shard_index:02d}-of-{a.shard_count:02d}",
+          path_in_repo=f"company-announcements/runs/{run_id}/shard-{a.shard_index:02d}-of-{a.shard_count:02d}")
+        path_in_repo=f"company-announcements/runs/{run_id}/shard-{a.shard_index:02d}-of-{a.shard_count:02d}"
+        remote=set(api.list_repo_files(repo_id=a.hf_repo,repo_type="dataset"))
+        required={f"{path_in_repo}/{data_path.name}", f"{path_in_repo}/{daily_path.name}",
+                  f"{path_in_repo}/{(out/f'manifest_{stamp}.json').name}", f"{path_in_repo}/checkpoint.json"}
+        missing=sorted(required-remote)
+        if missing:
+            raise SystemExit("HF upload returned but remote verification is incomplete: "+", ".join(missing))
+        print(json.dumps({"hf_upload":"uploaded_and_verified","repo_id":a.hf_repo,
+          "path_in_repo":path_in_repo,"verified_required_files":sorted(required),
           "commit_url":getattr(uploaded,"commit_url",None)},ensure_ascii=False))
     if failed: raise SystemExit(f"{len(failed)} date(s) failed; inspect daily status and rerun with --resume")
 

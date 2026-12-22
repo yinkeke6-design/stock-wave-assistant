@@ -1,9 +1,16 @@
 name: Full-universe announcement backfill
 
 on:
+  pull_request:
+    branches:
+      - research/cninfo-announcement-api-probe-20261222
+    paths:
+      - "scripts/collect_all_company_announcements.py"
+      - "scripts/test_collect_all_company_announcements.py"
+      - ".github/workflows/full-universe-announcements.yml"
   push:
     branches:
-      - research/source-registry-pit-gaps-20261221
+      - research/cninfo-announcement-api-probe-20261222
     paths:
       - "scripts/collect_all_company_announcements.py"
       - "scripts/test_collect_all_company_announcements.py"
@@ -52,9 +59,12 @@ jobs:
       - name: Compile and test collector
         run: |
           python -m py_compile scripts/collect_all_company_announcements.py
-          python -m pytest -q scripts/test_collect_all_company_announcements.py
+          python -m pytest -q scripts/test_collect_all_company_announcements.py scripts/test_validate_announcement_shards.py
 
   collect:
+    # Pull requests validate code only; historical backfills run only on push,
+    # schedule, or an explicit workflow_dispatch to avoid false full-run signals.
+    if: github.event_name != 'pull_request'
     needs: test
     name: Announcement shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
@@ -106,4 +116,30 @@ jobs:
           name: company-announcements-shard-${{ matrix.shard }}-${{ github.run_id }}
           path: artifacts/announcements/shard-${{ matrix.shard }}-of-20/
           if-no-files-found: warn
+          retention-days: 90
+
+  assemble-and-audit:
+    name: Assemble and audit all announcement shards
+    needs: collect
+    if: needs.collect.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download all shard audit artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: company-announcements-shard-*
+          path: artifacts/announcement-shards
+      - name: Validate all 20 shards, hashes, and date accounting
+        run: |
+          python -m py_compile scripts/validate_announcement_shards.py
+          python scripts/validate_announcement_shards.py --root artifacts/announcement-shards --expected-shards 20
+      - name: Upload consolidated audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: company-announcements-consolidated-audit-${{ github.run_id }}
+          path: artifacts/announcement-shards/
           retention-days: 90
