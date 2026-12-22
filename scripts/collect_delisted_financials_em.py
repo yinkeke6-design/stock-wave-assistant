@@ -132,8 +132,14 @@ def main():
     raw_dir = out / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     registry, registry_stats, registry_errors = load_registry(ak)
+    if not registry:
+        raise SystemExit("No delisted securities resolved from SSE/SZSE registries; refusing an empty successful run.")
     if args.codes:
         wanted = {str(x).zfill(6) for x in args.codes}
+        available = {r["security_code"] for r in registry}
+        missing = sorted(wanted - available)
+        if missing:
+            raise SystemExit("Requested codes absent from SSE/SZSE delist registries: " + ",".join(missing))
         registry = [r for r in registry if r["security_code"] in wanted]
     if args.max_codes:
         registry = registry[:args.max_codes]
@@ -159,6 +165,8 @@ def main():
             try:
                 frame, attempts = retry_call(lambda: fn(symbol=symbol))
                 data = frame.to_dict(orient="records")
+                if not data:
+                    raise RuntimeError("empty statement response; not counted as successful coverage")
                 per_statement[statement] = {"rows": len(data), "attempts": attempts}
                 for item in data:
                     raw = {str(k): clean(v) for k, v in item.items()}
@@ -200,7 +208,9 @@ def main():
             completed.add(key)
             state["completed"] = sorted(completed)
         state["last_security"] = key
-        checkpoint_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        checkpoint_tmp = checkpoint_path.with_suffix(".json.tmp")
+        checkpoint_tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        checkpoint_tmp.replace(checkpoint_path)
         results.append({"security": key, "name": sec.get("security_name"),
                         "rows": len(stock_rows), "statements": per_statement,
                         "failures": failures})
