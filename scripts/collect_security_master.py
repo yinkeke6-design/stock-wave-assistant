@@ -45,8 +45,8 @@ def call_with_retries(fn, attempts=4, sleep=time.sleep):
 
 def normalize(source, row, captured):
     r=row_dict(row)
-    code=pick(r,"证券代码","A股代码","代码","公司代码","xxzqdm")
-    name=pick(r,"证券简称","A股简称","公司简称","xxzqjc","公司名称")
+    code=pick(r,"证券代码","A股代码","代码","公司代码","xxzqdm","code","symbol","证券代码（A股）")
+    name=pick(r,"证券简称","A股简称","公司简称","xxzqjc","公司名称","name","证券名称","简称")
     code=str(code).strip().zfill(6) if code is not None else None
     if code and code.endswith(".0"): code=code[:-2].zfill(6)
     exchange=("BSE" if source.startswith("bse") or (code and code.startswith(("4","8"))) else
