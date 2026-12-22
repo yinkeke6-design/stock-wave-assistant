@@ -1,6 +1,8 @@
 name: Full-universe announcement backfill
 
 on:
+  push:
+    branches: [research/source-registry-pit-gaps-20261221]
   pull_request:
     branches: [main, research/source-registry-pit-gaps-20261221]
   workflow_dispatch:
@@ -30,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-universe-announcements-v2-${{ github.event_name == 'pull_request' && 'pr' || 'backfill' }}
+  group: full-universe-announcements-v3-${{ github.event_name == 'pull_request' && 'pr' || 'backfill' }}
   cancel-in-progress: false
 
 jobs:

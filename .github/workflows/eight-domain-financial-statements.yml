@@ -1,3 +1,4 @@
+# Re-trigger the full D2 historical financial-statement backfill on the repaired branch.
 name: Eight-domain dossier - financial statements (D2)
 on:
   push:
