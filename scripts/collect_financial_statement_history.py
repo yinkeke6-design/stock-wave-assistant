@@ -78,13 +78,30 @@ def summarize_pit_readiness(rows):
     for row in rows:
         total += 1
         missing = []
+        parsed = {}
         for field in ("first_public_at", "known_at", "captured_at"):
             value = row.get(field)
             if not value:
                 missing.append(field + ":missing")
+                continue
+            try:
+                stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                if stamp.tzinfo is None:
+                    missing.append(field + ":timezone_missing")
+                else:
+                    parsed[field] = stamp.astimezone(timezone.utc)
+            except (TypeError, ValueError):
+                missing.append(field + ":invalid")
+        if all(key in parsed for key in ("first_public_at", "known_at", "captured_at")):
+            if parsed["known_at"] < parsed["first_public_at"]:
+                missing.append("known_before_first_publication")
+            if parsed["known_at"] > parsed["captured_at"]:
+                missing.append("known_after_capture")
+            if parsed["first_public_at"] > parsed["captured_at"]:
+                missing.append("publication_after_capture")
         if row.get("time_semantics_verified") is not True:
             missing.append("source_time_semantics_unverified")
-        if row.get("source_time_precision") in ("date_only", "date_only_or_missing", "unknown") or not row.get("source_time_precision"):
+        if row.get("source_time_precision") != "timestamp":
             missing.append("source_time_not_intraday_verified")
         if not missing:
             ready += 1
