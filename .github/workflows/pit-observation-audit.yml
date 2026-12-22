@@ -1,0 +1,34 @@
+name: Point-in-time observation audit tests
+
+on:
+  pull_request:
+    branches:
+      - research/cninfo-announcement-api-probe-20261222
+    paths:
+      - "scripts/audit_pit_observations.py"
+      - "scripts/test_audit_pit_observations.py"
+      - ".github/workflows/pit-observation-audit.yml"
+  push:
+    branches:
+      - research/cninfo-announcement-api-probe-20261222
+    paths:
+      - "scripts/audit_pit_observations.py"
+      - "scripts/test_audit_pit_observations.py"
+      - ".github/workflows/pit-observation-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and test PIT audit
+        run: |
+          python -m py_compile scripts/audit_pit_observations.py
+          python -m unittest scripts.test_audit_pit_observations
