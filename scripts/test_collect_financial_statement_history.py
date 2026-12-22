@@ -99,3 +99,25 @@ def test_invalid_schema_required_source_blocks_collection():
     })
     with pytest.raises(SystemExit, match="bse_active"):
         m.require_complete_universe_sources(audit)
+
+\n\ndef test_pit_readiness_never_infers_publication_from_report_period():
+    rows = [{
+        "report_period": "2025-12-31",
+        "first_public_at": None,
+        "known_at": None,
+        "captured_at": "2026-12-23T00:00:00+00:00",
+        "source_time_precision": None,
+        "time_semantics_verified": False,
+    }]
+    result = m.summarize_pit_readiness(rows)
+    assert result["observations"] == 1
+    assert result["pit_ready_observations"] == 0
+    assert result["strict_pit_ready"] is False
+    assert result["reason_counts"]["first_public_at:missing"] == 1
+    assert result["reason_counts"]["known_at:missing"] == 1
+
+
+def test_empty_financial_dataset_is_not_strict_pit_ready():
+    result = m.summarize_pit_readiness([])
+    assert result["observations"] == 0
+    assert result["strict_pit_ready"] is False
