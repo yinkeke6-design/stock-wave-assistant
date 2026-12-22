@@ -17,6 +17,10 @@ on:
       - "scripts/test_validate_security_lifecycle.py"
       - ".github/workflows/cninfo-collector-tests.yml"
 
+concurrency:
+  group: identity-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
