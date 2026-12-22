@@ -8,8 +8,6 @@ on:
       - "scripts/audit_pit_observations.py"
       - "scripts/test_audit_pit_observations.py"
       - "scripts/test_collect_cninfo_announcements.py"
-      - "scripts/audit_pit_observations.py"
-      - "scripts/test_audit_pit_observations.py"
       - ".github/workflows/cninfo-collector-tests.yml"
   pull_request:
     paths:
