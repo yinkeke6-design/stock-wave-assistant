@@ -183,7 +183,7 @@ jobs:
               if not merged:
                   report["findings"].append({
                       "severity": "warning", "kind": "historical_dataset_artifact_missing",
-                      "run_id": hist["latest_run_id"],
+                      "run_id": data_run["id"],
                       "message": "Latest historical audit run has no unexpired merged dataset artifact."
                   })
               else:
