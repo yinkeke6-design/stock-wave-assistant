@@ -48,11 +48,26 @@ class FinancialCollectorTests(unittest.TestCase):
             if indicator == "现金流量表":
                 return pd.DataFrame()
             return pd.DataFrame([{"报告日": "2024-12-31"}])
-        rows, nonempty, empty, errors = MODULE.collect_security_statements(fake_fetch, "sz.000001")
+        rows, nonempty, empty, errors = MODULE.collect_security_statements(fake_fetch, "sz.000001", retries=1)
         self.assertEqual(len(nonempty), 2)
         self.assertEqual(empty, ["现金流量表"])
         self.assertEqual(errors, [])
         self.assertEqual(len(rows), 2)
+
+    def test_transient_statement_error_is_retried(self):
+        attempts = {}
+        def fake_fetch(*, symbol, indicator):
+            attempts[indicator] = attempts.get(indicator, 0) + 1
+            if indicator == "资产负债表" and attempts[indicator] == 1:
+                raise RuntimeError("temporary 502")
+            return pd.DataFrame([{"报告日": "2024-12-31"}])
+        rows, nonempty, empty, errors = MODULE.collect_security_statements(
+            fake_fetch, "sh.600000", retries=3, sleep=lambda _: None
+        )
+        self.assertEqual(len(nonempty), 3)
+        self.assertEqual(errors, [])
+        self.assertEqual(attempts["资产负债表"], 2)
+        self.assertEqual(len(rows), 3)
 
     def test_statement_request_error_is_not_silently_counted_as_success(self):
         def fake_fetch(*, symbol, indicator):
