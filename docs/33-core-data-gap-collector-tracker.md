@@ -36,7 +36,7 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 30 | `block_trade_history` | PR #150 | collector + tests | 大宗交易采集器；完整历史覆盖未验收 |
 | 31 | `share_capital_free_float_history` | PR #153 | collector + tests | 股本流通股历史采集器；字段映射与全市场覆盖待验收 |
 | 32 | `insider_management_share_trade_history` | PR #155 | collector + tests | 高管/股东增减持两类接口；公告原文及首次披露时点待验收 |
-| 33 | `market_daily_breadth_turnover_sentiment_history` | PR #161 | real sample | 113条单日情绪代理记录；不等于全市场涨跌家数和总成交额历史 |
+| 33 | `market_daily_breadth_turnover_sentiment_history` | PR #161 | partial / GATE_33=BLOCKED | run 51340283163：2026-12-23单日113条候选情绪代理（涨停32/跌停24/炸板18/昨日涨停31/SSE概况8），0失败/0空；artifact 17665407327。统一validator对真实artifact执行返回BLOCKED：缺coverage_complete、coverage_complete=false、strict_pit_ready=false；仅近期情绪池+沪市成交额，不是全A历史广度/总成交额；无normalized、跨run checkpoint、PIT首发时间。COLLECT=SKIPPED。 |
 
 ## Global acceptance gate
 
