@@ -1,0 +1,85 @@
+import unittest
+
+from audit_workflow_artifacts import build_inventory
+
+
+class ArtifactInventoryTests(unittest.TestCase):
+    def test_completed_announcement_run_keeps_artifact_and_coverage_separate(self):
+        runs = [{
+            "id": 10,
+            "name": "Full-universe announcement backfill",
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": "2026-12-23T00:00:00Z",
+        }]
+        artifacts = [{
+            "name": f"company-announcements-shard-{i}-10",
+            "size_in_bytes": 100,
+            "expired": False,
+            "workflow_run": {"id": 10},
+        } for i in range(20)]
+        report = build_inventory(runs, artifacts, "2026-12-23T00:00:00Z")
+        row = report["runs"][0]
+        self.assertEqual(row["artifact_count"], 20)
+        self.assertEqual(row["shard_artifact_counts"]["announcements"], 20)
+        self.assertFalse(report["summary"]["coverage_claimed_complete"])
+        self.assertFalse(report["summary"]["strategy_live_approval"])
+
+    def test_failed_run_with_artifacts_is_still_flagged(self):
+        runs = [{
+            "id": 11,
+            "name": "Eight-domain D4-D8 event candidate backfill",
+            "status": "completed",
+            "conclusion": "failure",
+            "created_at": "2026-12-23T00:00:00Z",
+        }]
+        artifacts = [{
+            "name": f"domain-event-candidates-shard-{i}-11",
+            "size_in_bytes": 10,
+            "expired": False,
+            "workflow_run": {"id": 11},
+        } for i in range(8)]
+        report = build_inventory(runs, artifacts, "2026-12-23T00:00:00Z")
+        self.assertEqual(report["runs"][0]["artifact_count"], 8)
+        self.assertTrue(any(
+            f["kind"] == "data_workflow_failed_or_cancelled"
+            for f in report["findings"]
+        ))
+
+    def test_missing_shard_artifacts_are_reported(self):
+        runs = [{
+            "id": 12,
+            "name": "Full-universe announcement backfill",
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": "2026-12-23T00:00:00Z",
+        }]
+        artifacts = [{
+            "name": "company-announcements-shard-0-12",
+            "size_in_bytes": 10,
+            "expired": False,
+            "workflow_run": {"id": 12},
+        }]
+        report = build_inventory(runs, artifacts, "2026-12-23T00:00:00Z")
+        self.assertTrue(any(
+            f["kind"] == "shard_artifact_set_incomplete"
+            and f["observed_shard_artifacts"] == 1
+            and f["expected_shards"] == 20
+            for f in report["findings"]
+        ))
+
+    def test_non_data_runs_are_excluded(self):
+        runs = [{
+            "id": 13,
+            "name": "Website lint",
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": "2026-12-23T00:00:00Z",
+        }]
+        report = build_inventory(runs, [], "2026-12-23T00:00:00Z")
+        self.assertEqual(report["runs"], [])
+        self.assertEqual(report["summary"]["data_related_run_count"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
