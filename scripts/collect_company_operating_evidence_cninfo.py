@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Collect CNINFO announcement candidates for products, orders and capacity evidence."""
+from __future__ import annotations
+import argparse,hashlib,json,random,time
+from datetime import date,datetime,timezone
+from pathlib import Path
+from urllib.error import HTTPError,URLError
+from urllib.parse import urlencode
+from urllib.request import Request,urlopen
+
+API='https://www.cninfo.com.cn/new/hisAnnouncement/query'
+BASE='https://static.cninfo.com.cn/'
+MARKETS=('sz','sh','bj')
+DOMAIN_KEYWORDS={
+ 'company_product_patent_certification_history':['专利','新产品','技术突破','产品认证','资质认证'],
+ 'company_customer_supplier_order_history':['重大合同','中标','客户','供应商','订单'],
+ 'production_capacity_mass_production_yield_history':['投产','产能','量产','良率','产线'],
+}
+def request_bytes(url,data=None,timeout=45,retries=4):
+    last=None
+    for n in range(retries):
+        try:
+            headers={'User-Agent':'Mozilla/5.0 (compatible; LongXingResearch/1.0)','Accept':'application/json,application/pdf,*/*','Referer':'https://www.cninfo.com.cn/'}
+            if data is not None: headers['Content-Type']='application/x-www-form-urlencoded; charset=UTF-8'
+            with urlopen(Request(url,data=data,headers=headers),timeout=timeout) as r:
+                if r.status!=200: raise RuntimeError(f'HTTP {r.status}')
+                return r.read()
+        except (HTTPError,URLError,TimeoutError,OSError,RuntimeError) as e:
+            last=e
+            if n+1<retries: time.sleep(min(2**n+random.random(),12))
+    raise RuntimeError(f'request failed after {retries} attempts: {last}')
+def query(keyword,market,start,end,page,page_size):
+    fields={'column':'szse','tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':market,'stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
+    raw=request_bytes(API+'?'+urlencode({'random':str(random.random())}),urlencode(fields).encode())
+    x=json.loads(raw.decode('utf-8-sig'))
+    if isinstance(x,dict) and x.get('announcements') is None and int(x.get('totalRecordNum') or 0)==0 and int(x.get('totalpages') or 0)==0:
+        # CNINFO legitimately returns null rather than [] for a zero-result query.
+        # Preserve this as empty_unverified in the task ledger; never infer no event.
+        x['announcements']=[]
+    if not isinstance(x,dict) or not isinstance(x.get('announcements'),list): raise RuntimeError(f'unexpected CNINFO response {type(x).__name__}: keys={list(x) if isinstance(x,dict) else None}; preview={str(x)[:300]}')
+    return x
+def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200,delay=.2):
+    lo=date.fromisoformat(start); hi=date.fromisoformat(end)
+    if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
+    if not markets or any(m not in MARKETS for m in markets): raise ValueError('markets must be sz, sh or bj')
+    root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
+    data=root/'company_operating_evidence.jsonl'; seen=set(); tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
+    with data.open('w',encoding='utf-8') as out:
+      for domain,keywords in DOMAIN_KEYWORDS.items():
+       for keyword in keywords:
+        for market in markets:
+         page=1; seen_rows=0; task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'pages_ok':0,'rows_seen':0,'status':'running'}
+         try:
+          while page<=max_pages:
+           payload=query(keyword,market,start,end,page,page_size); rows=payload['announcements']; total=int(payload.get('totalpages') or 0); task['pages_ok']+=1; task['rows_seen']+=len(rows)
+           for item in rows:
+            aid=str(item.get('announcementId') or '').strip(); rel=str(item.get('adjunctUrl') or '').lstrip('/')
+            if not aid or not rel: continue
+            key=(domain,aid)
+            if key in seen: continue
+            seen.add(key); pdf_url=BASE+rel
+            try:
+             body=request_bytes(pdf_url,timeout=60);
+             if not body.startswith(b'%PDF'): raise RuntimeError('not a PDF')
+             digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
+             published=item.get('announcementTime') or item.get('announcementTimeStr')
+             row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
+             out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); counts[domain]+=1
+            except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'error':str(e)})
+           if not rows or (total and page>=total) or len(rows)<page_size: break
+           page+=1; time.sleep(delay)
+          task['status']='candidate_rows_acquired' if task['rows_seen'] else 'empty_unverified'
+         except Exception as e: task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
+         tasks.append(task)
+    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
+    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
+def main():
+ p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/company-operating-evidence'); p.add_argument('--page-size',type=int,default=30); p.add_argument('--max-pages',type=int,default=200); a=p.parse_args()
+ try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),a.page_size,a.max_pages)
+ except Exception as e: print(f'collector failed: {type(e).__name__}: {e}',file=__import__('sys').stderr); return 1
+ print(json.dumps({'counts':r['counts'],'errors':len(r['errors']),'coverage_complete':r['coverage_complete']},ensure_ascii=False)); return 1 if any(t['status']=='failed' for t in r['tasks']) else 0
+if __name__=='__main__': raise SystemExit(main())
