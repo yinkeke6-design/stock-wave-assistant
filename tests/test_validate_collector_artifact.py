@@ -4,11 +4,28 @@ import json
 from scripts.validate_collector_artifact import validate
 
 
+def file_ref(path):
+    return {"path": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
 def write_artifact(root, manifest):
-    data = root / "rows.jsonl"
-    data.write_text('{"id":1}\n', encoding="utf-8")
-    manifest["data_file"] = "rows.jsonl"
-    manifest["data_sha256"] = hashlib.sha256(data.read_bytes()).hexdigest()
+    raw = root / "raw.jsonl"
+    raw.write_text('{"source_id":"raw-1"}\\n', encoding="utf-8")
+    normalized = root / "normalized.jsonl"
+    normalized.write_text(
+        json.dumps({
+            "id": "row-1",
+            "report_period": "2026Q3",
+            "source_public_at": "2026-10-28T18:00:00+08:00",
+            "known_at": "2026-10-28T18:00:00+08:00",
+            "captured_at": "2026-12-24T00:00:00+08:00",
+        }) + "\\n",
+        encoding="utf-8",
+    )
+    checkpoint = root / "checkpoint.json"
+    checkpoint.write_text('{"cursor":"next-page"}', encoding="utf-8")
+    manifest["files"] = {"raw": file_ref(raw), "normalized": file_ref(normalized)}
+    manifest["pagination"]["checkpoint"] = file_ref(checkpoint)
     path = root / "manifest.json"
     path.write_text(json.dumps(manifest), encoding="utf-8")
     return path
@@ -17,9 +34,32 @@ def write_artifact(root, manifest):
 def complete_manifest():
     return {
         "dataset_id": "example_domain",
+        "run_id": "run-123",
+        "collector_entrypoint": "scripts/collect_example.py",
+        "created_at": "2026-12-24T00:00:00+08:00",
+        "source": {"name": "official-example-api", "version": "v1"},
+        "parameters": {"start": "1990-01-01", "end": "2026-12-23"},
+        "time_window": {"start": "1990-01-01", "end": "2026-12-23"},
         "tasks": [{"status": "completed"}],
         "counts": {"failed": 0, "empty_unverified": 0},
-        "coverage_complete": True,
+        "coverage": {
+            "complete": True,
+            "universe": "all-covered-securities",
+            "evidence": ["official universe snapshot and date-range reconciliation"],
+        },
+        "pagination": {
+            "mode": "cursor",
+            "resumed": True,
+            "resume_verified": True,
+        },
+        "files": {},
+        "tests": {
+            "unit_tests_passed": True,
+            "unit_test_run_id": "unit-run-1",
+            "live_api_passed": True,
+            "live_run_id": "live-run-1",
+            "forced_kill_resume_passed": True,
+        },
         "strict_pit_ready": True,
     }
 
@@ -28,6 +68,8 @@ def test_complete_verified_artifact_passes(tmp_path):
     result = validate(write_artifact(tmp_path, complete_manifest()))
     assert result["status"] == "PASS"
     assert result["errors"] == []
+    assert result["raw_file_verified"] is True
+    assert result["normalized_file_verified"] is True
 
 
 def test_empty_unverified_blocks_even_when_coverage_claimed(tmp_path):
@@ -39,30 +81,62 @@ def test_empty_unverified_blocks_even_when_coverage_claimed(tmp_path):
     assert any("empty_unverified" in item for item in result["errors"])
 
 
-def test_missing_pit_and_coverage_are_blocked(tmp_path):
+def test_missing_checkpoint_resume_blocks(tmp_path):
     manifest = complete_manifest()
-    manifest["strict_pit_ready"] = False
-    manifest["coverage_complete"] = False
+    manifest["pagination"]["resume_verified"] = False
     result = validate(write_artifact(tmp_path, manifest))
     assert result["status"] == "BLOCKED"
+    assert any("checkpoint resume" in item for item in result["errors"])
+
+
+def test_missing_raw_normalized_layer_blocks(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    manifest["files"].pop("normalized")
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("normalized" in item for item in result["errors"])
+
+
+def test_missing_pit_or_coverage_blocks(tmp_path):
+    manifest = complete_manifest()
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"]["complete"] = False
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    normalized.write_text('{"id":"row-1","captured_at":"2026-12-24"}\\n', encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
     assert any("strict_pit_ready" in item for item in result["errors"])
-    assert any("coverage_complete" in item for item in result["errors"])
+    assert any("coverage.complete" in item for item in result["errors"])
+    assert any("source_public_at" in item for item in result["errors"])
 
 
 def test_hash_mismatch_is_blocked(tmp_path):
     manifest = complete_manifest()
     path = write_artifact(tmp_path, manifest)
-    (tmp_path / "rows.jsonl").write_text('{"id":2}\n', encoding="utf-8")
+    (tmp_path / "raw.jsonl").write_text('{"source_id":"tampered"}\\n', encoding="utf-8")
     result = validate(path)
     assert result["status"] == "BLOCKED"
-    assert "data_file SHA-256 mismatch" in result["errors"]
+    assert "raw SHA-256 mismatch" in result["errors"]
 
 
 def test_path_traversal_is_blocked(tmp_path):
     manifest = complete_manifest()
-    manifest["data_file"] = "../outside.jsonl"
-    path = tmp_path / "manifest.json"
+    path = write_artifact(tmp_path, manifest)
+    manifest["files"]["raw"]["path"] = "../outside.jsonl"
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
     assert result["status"] == "BLOCKED"
-    assert any("inside the manifest directory" in item for item in result["errors"])
+    assert any("raw path must remain inside" in item for item in result["errors"])
+
+
+def test_missing_live_kill_resume_evidence_blocks(tmp_path):
+    manifest = complete_manifest()
+    manifest["tests"]["forced_kill_resume_passed"] = False
+    result = validate(write_artifact(tmp_path, manifest))
+    assert result["status"] == "BLOCKED"
+    assert any("forced_kill_resume_passed" in item for item in result["errors"])
