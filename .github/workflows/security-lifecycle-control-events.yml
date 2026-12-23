@@ -18,7 +18,7 @@ on:
       page_size:
         description: 'Rows per CNINFO page (1-100)'
         required: true
-        default: '20'
+        default: '3'
       max_pages:
         description: 'Maximum new pages per task in this run'
         required: true
@@ -54,7 +54,7 @@ jobs:
           START_DATE: ${{ inputs.start_date || '1990-01-01' }}
           END_DATE: ${{ inputs.end_date || '2026-12-24' }}
           PAGE_SIZE: ${{ inputs.page_size || '20' }}
-          MAX_PAGES: ${{ inputs.max_pages || '20' }}
+          MAX_PAGES: ${{ inputs.max_pages || '3' }}
         run: >-
           python scripts/collect_security_lifecycle_control_events_cninfo.py
           --start-date "$START_DATE" --end-date "$END_DATE"
@@ -67,7 +67,7 @@ jobs:
           path: artifacts/security-lifecycle/
           if-no-files-found: error
       - name: Save resumable CNINFO checkpoints
-        if: success()
+        if: always() && !cancelled()
         uses: actions/cache/save@v4
         with:
           path: artifacts/security-lifecycle
