@@ -92,10 +92,10 @@
         "C6": true,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51390609759",
+        "last_run_id": "51392187250",
         "artifact": null,
         "coverage_model": "full_dump_per_symbol_or_window",
-        "blocker": "C2 blocked:source_capability — AkShare stock_tfp_em(date)未暴露page/cursor；虽已在collector/docs/manifest模板记录coverage_model及2018/2020/2023/2026抽样日期，但当前无真实多年份/多证券抽样artifact，且窗口抽样不能证明连续全历史。C7 blocked:live_execution_evidence — run 51390609759的test job仅5 passed，live_smoke因当时仅workflow_dispatch触发而被skipped；无真实raw落盘artifact、无真实resume manifest。新加PR/push live workflow尚未产生可查询Actions run。首次公开时间与known_at继续UNKNOWN。"
+        "blocker": "C2 blocked:source_capability — AkShare stock_tfp_em(date)无page/cursor；日期窗口dump不证明连续全历史。C7 blocked:live_execution_failure — run 51392187250 test job成功，但live_smoke在源请求前因workflow printf把\\n写成字面量而日期解析失败；artifact无、真实成功/空/失败计数无、无真实resume manifest。已定位并修复workflow，修复提交57e2b6c，待新Actions证据。PIT source_public_at/known_at=UNKNOWN。"
       }
     },
     {
@@ -105,16 +105,16 @@
       "limitation": "Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收",
       "contract": {
         "C1": true,
-        "C2": true,
+        "C2": false,
         "C3": true,
-        "C4": true,
+        "C4": false,
         "C5": false,
         "C6": false,
         "C7": false,
         "contract_status": "blocked",
         "last_run_id": "51343134271",
-        "artifact": "historical-price-limit-st-rules / 17667001600",
-        "blocker": "TUSHARE_TOKEN缺失，stk_limit未请求；代码具备逐日任务/状态文件与BaoStock ST样本路径，但缺合同级raw/normalized双层、完整manifest、PIT与断网恢复实测。"
+        "artifact": "17667001600（部分ST支路样本；价格限制支路无采集）",
+        "blocker": "TUSHARE_TOKEN缺失，stk_limit源请求未执行；现有代码有逐日/分页设计但无全历史覆盖证明；无完整raw+normalized双层、manifest/PIT及live恢复测试。blocked:credential。"
       }
     },
     {
@@ -123,17 +123,17 @@
       "status": "partial real sample",
       "limitation": "BaoStock isST/停牌状态已真实采集3只样本证券；完整证券宇宙、历史代码映射及交易所规则有效期仍未验收。",
       "contract": {
-        "C1": true,
-        "C2": true,
-        "C3": true,
-        "C4": true,
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "partial",
+        "contract_status": "blocked",
         "last_run_id": "51343134271",
-        "artifact": "historical-price-limit-st-rules / 17667001600",
-        "blocker": "BaoStock仅3只证券真实样本；历史证券宇宙/交易日覆盖未证明；ST状态记录无已证首次公开时间，缺合同级live恢复测试及规则有效期。"
+        "artifact": "17667001600（3证券ST状态样本，不是规则手册）",
+        "blocker": "现有BaoStock isST只提供3证券日状态样本，不等于历史板块/涨跌幅规则版本采集器；规则原文、板块适用区间、IPO窗口及PIT未建立。不得把状态样本冒充规则采集器。"
       }
     },
     {
@@ -428,7 +428,7 @@
       "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
       "contract": {
         "C1": true,
-        "C2": true,
+        "C2": false,
         "C3": true,
         "C4": true,
         "C5": false,
@@ -436,8 +436,8 @@
         "C7": false,
         "contract_status": "partial",
         "last_run_id": null,
-        "artifact": null,
-        "blocker": "PR #166只有CNINFO候选公告与PDF；issuer_id必须保持UNRESOLVED，未证明法律主体/控制权/资产交割；PIT未知，缺合同级live恢复测试。"
+        "artifact": "17680454639（有限窗口候选）",
+        "blocker": "PR #166仅控制权/资产事项候选公告与PDF；不能证明法律主体身份、控制权生效及资产交割。issuer_id必须UNRESOLVED；现有有限窗口不能证明全历史，manifest/PIT/live恢复证据不齐。"
       }
     },
     {
@@ -447,7 +447,7 @@
       "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
       "contract": {
         "C1": true,
-        "C2": true,
+        "C2": false,
         "C3": true,
         "C4": true,
         "C5": false,
@@ -455,8 +455,8 @@
         "C7": false,
         "contract_status": "partial",
         "last_run_id": null,
-        "artifact": null,
-        "blocker": "PR #166有分页与Actions跨run checkpoint、PDF raw及候选JSONL、任务状态；但manifest无逐源文件/全量raw+normalized完整哈希证明，源公告时间未验证为first_public_at/known_at，缺合同级live恢复测试。"
+        "artifact": "17680454639（2026-12-01至23有限窗口候选，不是全历史合同产物）",
+        "blocker": "PR #166有CNINFO候选公告分页/续采与PDF/JSONL，但现有产物仅近期窗口；未证明1990年至今完整证券生命周期覆盖；manifest逐文件哈希/PIT首次公开时间/合同级live恢复测试缺失。"
       }
     },
     {
@@ -466,7 +466,7 @@
       "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
       "contract": {
         "C1": true,
-        "C2": true,
+        "C2": false,
         "C3": true,
         "C4": true,
         "C5": false,
@@ -474,8 +474,8 @@
         "C7": false,
         "contract_status": "partial",
         "last_run_id": null,
-        "artifact": null,
-        "blocker": "PR #166候选代码映射公告可续采，但没有经法律主体/交易所原始记录确认的规范crosswalk；PIT时间未知，缺合同级live恢复测试。"
+        "artifact": "17680454639（有限窗口候选）",
+        "blocker": "PR #166仅代码变更/简称变更公告候选，不能形成经交易所及法律主体核验的连续crosswalk；无全历史覆盖证据，manifest/PIT/live恢复证据不齐。"
       }
     },
     {
@@ -484,17 +484,17 @@
       "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
       "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
       "contract": {
-        "C1": false,
+        "C1": true,
         "C2": false,
-        "C3": false,
-        "C4": false,
+        "C3": true,
+        "C4": true,
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "51343134271",
+        "artifact": "17667001600（3证券日ST样本；另有PR #166近期公告候选）",
+        "blocker": "可运行候选公告与BaoStock ST状态样本，但仅3只证券/有限近期公告；未建立完整证券宇宙的有效起止区间与官方核验，缺合同manifest哈希、首次公开PIT与live恢复测试。"
       }
     },
     {
@@ -654,7 +654,7 @@
       "contract_status": "partial",
       "last_run_id": null,
       "artifact": null,
-      "blocker": "BaoStock查询及单文件manifest已实现；没有跨run checkpoint、空/失败/部分状态逐页落盘、raw+normalized双层、完整页级manifest、PIT字段和杀进程恢复证据。"
+      "blocker": "仅BaoStock单文件日历快照；没有跨run checkpoint、失败/空/部分状态、raw+normalized双层、合同级manifest/PIT/杀进程恢复证据。"
     }
   }
 }
