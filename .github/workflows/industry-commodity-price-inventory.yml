@@ -1,4 +1,4 @@
-name: Industry commodity price and inventory collector
+name: Industry commodity price and inventory collector tests
 on:
   pull_request:
     paths:
@@ -6,6 +6,8 @@ on:
       - 'tests/test_collect_industry_commodity_price_inventory.py'
       - '.github/workflows/industry-commodity-price-inventory.yml'
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -14,21 +16,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install pytest
+      - run: python -m pip install --upgrade pip pytest
       - run: python -m pytest -q tests/test_collect_industry_commodity_price_inventory.py
-  collect:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: python -m pip install akshare
-      - run: python scripts/collect_industry_commodity_price_inventory.py --trade-date 20261223 --output-dir artifacts/industry-commodity
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: industry-commodity-price-inventory
-          path: artifacts/industry-commodity/
-          if-no-files-found: error
