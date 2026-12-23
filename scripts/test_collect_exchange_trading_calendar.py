@@ -55,6 +55,11 @@ def test_collect_preserves_provider_calendar_and_hash(tmp_path):
     assert result["trading_day_count"] == 2
     assert result["non_trading_day_count"] == 1
     assert len(result["sha256"]) == 64
+    assert len(result["records_sha256"]) == 64
+    import json, hashlib
+    manifest = json.loads((tmp_path / "trading-calendar-manifest.json").read_text(encoding="utf-8"))
+    assert manifest["sha256"] == hashlib.sha256(out.read_bytes()).hexdigest()
+    assert manifest["row_count"] == 3
 
 
 def test_duplicate_dates_fail_closed(tmp_path):
@@ -90,3 +95,15 @@ def test_login_failure_does_not_query_or_claim_empty_calendar(tmp_path):
     except RuntimeError as exc:
         assert "login failed" in str(exc)
     assert client.query_args is None
+
+
+def test_missing_calendar_date_fails_closed(tmp_path):
+    client = FakeBaoStock(FakeResult(
+        ["calendar_date", "is_trading_day"],
+        [["2024-01-01", "0"], ["2024-01-03", "1"]],
+    ))
+    try:
+        m.collect("2024-01-01", "2024-01-03", tmp_path / "calendar.json", client=client)
+        assert False, "missing calendar date must fail"
+    except RuntimeError as exc:
+        assert "incomplete calendar range" in str(exc)
