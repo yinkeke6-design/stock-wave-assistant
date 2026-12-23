@@ -97,3 +97,12 @@ These rows are explicitly `not_implemented`, not implied to exist. The existing 
 - Final manifest: 658 queried calendar dates; 517 successful; 141 `empty_unverified`; 0 failed; 433,250 raw and deduplicated records; 0 duplicate conflicts.
 - Recovered data SHA-256: `1c0f40b9f65a1fdff2619b7fa6fa1d17e9adb1bd732162959b85173069a39796`.
 - Important: the technical KeyError failures are cleared for shard 3, but the 141 zero-hit dates are still unverified absence, not proof of no disclosures. This shard is not PIT-ready. Shard 0 recovery and the remaining 18 shards are still outstanding.
+
+
+## Cross-collector audit update — 2026-12-23
+
+- Announcement shard 3 recovery `51256578367`: completed, 0 failed dates; 141 dates explicitly remain `empty_unverified`.
+- Announcement shard 0 recovery `51257098920`: still running; no final artifact yet.
+- D4-D8 repaired 8-shard backfill `51258197484`: started after adding push trigger; validator passed; 4 shards active and 4 queued at last audit. No complete artifact set yet.
+- Financial collector: found and corrected a literal-newline syntax defect in commit `053d7b92`; latest push acquisition `51258239150` is pending and has not started a job. Do not count prior failed run `51258119260` as validation of the correction.
+- CNINFO collector: corrected invalid newline in test fixture; latest test run `51258130500` passed. This proves the test suite, not full archive completeness.
