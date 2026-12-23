@@ -94,5 +94,43 @@ class FinancialCollectorTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertEqual(errors[0]["statement_type"], "利润表")
 
+
+    def test_eastmoney_raw_json_fallback_after_akshare_failure(self):
+        import json
+        from io import BytesIO
+        payload = {"data": {"total": 2, "diff": [
+            {"f12": "600000", "f14": "浦发银行"},
+            {"f12": "000001", "f14": "平安银行"},
+        ]}}
+        def broken_ak():
+            raise ConnectionError("AkShare endpoint reset")
+        with patch.dict(MODULE.os.environ, {"LONGXING_UNIVERSE_SOURCE": "akshare_current"}), \
+             patch.object(MODULE.ak, "stock_info_a_code_name", side_effect=broken_ak), \
+             patch.object(MODULE.time, "sleep", return_value=None), \
+             patch.object(MODULE.urllib.request, "urlopen",
+                          side_effect=lambda request, timeout=35: BytesIO(json.dumps(payload).encode("utf-8"))):
+            universe = MODULE.get_universe()
+        self.assertEqual([x["code"] for x in universe], ["sh.600000", "sz.000001"])
+        self.assertTrue(all("Eastmoney" in x["_universe_source"] for x in universe))
+        self.assertTrue(all(x["_universe_scope"] == "current_listed_only" for x in universe))
+
+    def test_eastmoney_fallback_rejects_truncated_universe(self):
+        import json
+        from io import BytesIO
+        payload = {"data": {"total": 3, "diff": [{"f12": "600000", "f14": "浦发银行"}]}}
+        with self.assertRaisesRegex(RuntimeError, "truncated"):
+            MODULE.eastmoney_current_universe(
+                opener=lambda request, timeout=35: BytesIO(json.dumps(payload).encode("utf-8"))
+            )
+
+    def test_eastmoney_fallback_rejects_empty_universe(self):
+        import json
+        from io import BytesIO
+        payload = {"data": {"total": 0, "diff": []}}
+        with self.assertRaisesRegex(RuntimeError, "no data.diff"):
+            MODULE.eastmoney_current_universe(
+                opener=lambda request, timeout=35: BytesIO(json.dumps(payload).encode("utf-8"))
+            )
+
 if __name__ == "__main__":
     unittest.main()
