@@ -52,8 +52,8 @@ def collect(start: str, end: str, output: Path, client=bs):
     records = [dict(zip(fields, row)) for row in raw_rows]
     dates = [r.get("calendar_date") for r in records]
     expected_days = (end_day - start_day).days + 1
-    if len(records) != expected_days:
-        raise RuntimeError(f"incomplete calendar range: expected {expected_days} dates, received {len(records)}")
+    # Validate row integrity before range cardinality so duplicate/invalid rows
+    # are reported accurately instead of being masked as a generic missing-day error.
     try:
         for value in dates:
             date.fromisoformat(value)
@@ -69,6 +69,8 @@ def collect(start: str, end: str, output: Path, client=bs):
     outside = [d for d in dates if not d or not (start_day.isoformat() <= d <= end_day.isoformat())]
     if outside:
         raise RuntimeError(f"calendar contains dates outside requested range: {outside[:5]}")
+    if len(records) != expected_days:
+        raise RuntimeError(f"incomplete calendar range: expected {expected_days} dates, received {len(records)}")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     payload = {
