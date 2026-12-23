@@ -168,6 +168,16 @@ def collect(
         tasks.append(task)
         processed_this_run += 1
 
+    persisted_raw_rows = sum(1 for line in raw_path.open("r", encoding="utf-8") if line.strip())
+    persisted_normalized_rows = sum(1 for line in normalized_path.open("r", encoding="utf-8") if line.strip())
+    cumulative_counts = {
+        "successful_dates": sum(1 for task in task_state.values() if task.get("status") == "candidate_rows_acquired"),
+        "empty_unverified_dates": sum(1 for task in task_state.values() if task.get("status") == "empty_unverified"),
+        "failed_dates": sum(1 for task in task_state.values() if task.get("status") == "failed"),
+        "raw_rows": persisted_raw_rows,
+        "normalized_rows": persisted_normalized_rows,
+        "completed_date_tasks": sum(1 for task in task_state.values() if task.get("status") == "candidate_rows_acquired"),
+    }
     manifest = {
         "contract_version": "CONTRACT-v1",
         "dataset_id": "historical_suspension_resumption",
@@ -188,6 +198,10 @@ def collect(
         "pagination_note": "No page/cursor parameter is exposed by stock_tfp_em; coverage is only the explicitly requested date windows.",
         "tasks": tasks,
         "counts": counts,
+        "run_counts": counts,
+        "cumulative_counts": cumulative_counts,
+        "persisted_raw_rows": persisted_raw_rows,
+        "persisted_normalized_rows": persisted_normalized_rows,
         "raw_file": raw_path.name,
         "raw_sha256": digest(raw_path),
         "normalized_file": normalized_path.name,
