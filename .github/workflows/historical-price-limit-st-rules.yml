@@ -39,7 +39,7 @@ jobs:
         run: |
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
             echo '20261223' > trade-dates.txt
-            printf '%s\\n' sh.600000 sz.000001 sz.300750 > securities.txt
+            printf '%s\n' sh.600000 sz.000001 sz.300750 > securities.txt
           else
             python - <<'PY'
             import baostock as bs, csv, os, sys
@@ -52,13 +52,13 @@ jobs:
                 with open('trade-dates.txt','w') as f:
                     while rs.next():
                         row=rs.get_row_data()
-                        if len(row)>=2 and row[1]=='1': f.write(row[0].replace('-','')+'\\n')
+                        if len(row)>=2 and row[1]=='1': f.write(row[0].replace('-','')+'\n')
                 rs=bs.query_all_stock(day=end)
                 if rs.error_code != '0': raise SystemExit('current security universe failed: '+rs.error_msg)
                 with open('securities.txt','w') as f:
                     while rs.next():
                         row=rs.get_row_data()
-                        if len(row)>=1 and row[0]: f.write(row[0]+'\\n')
+                        if len(row)>=1 and row[0]: f.write(row[0]+'\n')
             finally: bs.logout()
             PY
           fi
