@@ -253,20 +253,20 @@
     {
       "dataset_id": "lhb_institutional_trading_history",
       "collector_pr": "PR #151",
-      "status": "collector + tests",
-      "limitation": "龙虎榜机构交易采集器；完整历史真实覆盖未验收",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "One-day source smoke 2026-12-23 returned 75 rows; one-day connectivity only. Full history/pagination, seat identity reconciliation, normalized layer, PIT and forced-kill resume missing.",
       "contract": {
-        "C1": false,
+        "C1": true,
         "C2": false,
-        "C3": false,
+        "C3": true,
         "C4": false,
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "51398852720",
+        "artifact": "lhb-bounded-smoke / 17691590059",
+        "blocker": "Bounded source smoke only; C2 full history and cross-run resume not proven; C4 normalized layer absent; C5 complete CONTRACT manifest not verified; C6 source_public_at/known_at unavailable; C7 forced-kill recovery not proven. One-day source smoke 2026-12-23 returned 75 rows; one-day connectivity only. Full history/pagination, seat identity reconciliation, normalized layer, PIT and forced-kill resume missing."
       }
     },
     {
@@ -576,39 +576,39 @@
     {
       "dataset_id": "share_capital_free_float_history",
       "collector_pr": "PR #153",
-      "status": "collector + tests",
-      "limitation": "股本流通股历史采集器；字段映射与全市场覆盖待验收",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "Three-security smoke returned 16 rows for 2026-01-01 to 2026-12-23. Full universe/history, field semantics/corporate-action reconciliation, normalized layer, PIT and forced-kill resume missing.",
       "contract": {
-        "C1": false,
+        "C1": true,
         "C2": false,
-        "C3": false,
+        "C3": true,
         "C4": false,
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "51398904222",
+        "artifact": "share-capital-bounded-smoke / 17690179197",
+        "blocker": "Bounded source smoke only; C2 full history and cross-run resume not proven; C4 normalized layer absent; C5 complete CONTRACT manifest not verified; C6 source_public_at/known_at unavailable; C7 forced-kill recovery not proven. Three-security smoke returned 16 rows for 2026-01-01 to 2026-12-23. Full universe/history, field semantics/corporate-action reconciliation, normalized layer, PIT and forced-kill resume missing."
       }
     },
     {
       "dataset_id": "insider_management_share_trade_history",
       "collector_pr": "PR #155",
-      "status": "collector + tests",
-      "limitation": "高管/股东增减持两类接口；公告原文及首次披露时点待验收",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "Three-security smoke returned 270 candidate rows across management and shareholder feeds. Full code/date coverage, original announcement linkage, normalized layer, PIT and forced-kill resume missing.",
       "contract": {
-        "C1": false,
+        "C1": true,
         "C2": false,
-        "C3": false,
+        "C3": true,
         "C4": false,
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "51398916170",
+        "artifact": "insider-trades-bounded-smoke / 17691052095",
+        "blocker": "Bounded source smoke only; C2 full history and cross-run resume not proven; C4 normalized layer absent; C5 complete CONTRACT manifest not verified; C6 source_public_at/known_at unavailable; C7 forced-kill recovery not proven. Three-security smoke returned 270 candidate rows across management and shareholder feeds. Full code/date coverage, original announcement linkage, normalized layer, PIT and forced-kill resume missing."
       }
     },
     {
@@ -639,7 +639,7 @@
     "contract_v1_passed_domains": 0
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24T02:00:00+08:00",
+  "last_updated_at": "2026-12-24T02:15:00+08:00",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
