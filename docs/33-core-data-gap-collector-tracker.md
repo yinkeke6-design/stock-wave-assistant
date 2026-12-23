@@ -9,8 +9,8 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 3 | `customers_suppliers_orders_capacity_yield` | PR #162 | partial candidate acquisition + resumable collector verified | 173条候选；需全文结构化核验，非已验证订单/产能事实 |
 | 4 | `industry_supply_demand_profit_chain` | PR #165 | partial real data | 624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖 |
 | 5 | `historical_suspension_resumption` | PR #152 | collector + tests | AkShare停复牌事件候选；全历史及交易所核验未完成 |
-| 6 | `historical_price_limit_rules` | PR #167 | credential blocked | Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收 |
-| 7 | `historical_st_board_rules` | PR #167; PR #166 | partial real sample | BaoStock 已采集3只样本证券的日ST状态；完整证券宇宙及规则有效期未验收 |
+| 6 | `historical_price_limit_rules` | PR #167; PR #170 | collector + BaoStock calendar/universe discovery + bounded manual source-smoke workflow added; smoke not yet run | PR #170增加交易日历与期末可用证券宇宙发现；手动source-smoke尚未触发。Tushare stk_limit仍因缺TUSHARE_TOKEN阻断；退市证券、全历史、raw/normalized、PIT未验收 |
+| 7 | `historical_st_board_rules` | PR #167; PR #166; PR #170 | ST daily-status collector + BaoStock calendar/universe source-smoke path added; manual smoke not yet run | PR #170增加交易日历/期末可用证券宇宙发现与手动限量探测；尚未触发。官方规则原文、退市证券、有效区间、PIT仍缺 |
 | 8 | `announcement_fulltext_pdf_archive` | PR #147; PR #142 | partial implementation | CNINFO PDF归档路径与分页；完整历史归档未验收 |
 | 9 | `announcement_correction_version_history` | PR #163 | partial candidate acquisition + resumable collector verified | 209条候选/207 PDF；24任务中16项有候选、8项empty_unverified；原版本链未关联 |
 | 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
@@ -61,6 +61,6 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 | `security_identifier_crosswalk_history` (#25, PR #166) | 是 | 否 | 是 | 是 | 否 | 否 | 否 | partial | UNKNOWN | 17680454639（有限窗口） | 代码变更公告候选未形成经交易所/法律主体核验的连续crosswalk；全历史、PIT、manifest及恢复证据缺失。 |
 | `issuer_legal_entity_control_asset_history` (#23, PR #166) | 是 | 否 | 是 | 是 | 否 | 否 | 否 | partial | UNKNOWN | 17680454639（有限窗口） | 控制权/资产公告候选不证明法律主体、控制权生效或资产交割；issuer_id保持UNRESOLVED；全历史/PIT/恢复证据缺失。 |
 | `historical_suspension_resumption` (#5, PR #152) | 是 | 否 | 是 | 是 | 是 | 是 | 是 | partial | 51393465005 | suspension-resumption-contract-smoke-51393465005 / 17689055365 | C2：AkShare stock_tfp_em无page/cursor；仅4个离散日期窗口，不证明1990年至今连续覆盖。C7：单测run 51393426799为6 passed；run 51393465005首个任务checkpoint落盘后强制SIGKILL，再--resume成功，resumed=true、跳过1个已完成窗口；artifact含raw/normalized/checkpoint/manifest，zip SHA256=b76bbe55af4d2199ec72602401abebf1c0a318a76a3288e062fe29c7534d1e05。累计4日期任务/6,086 raw与normalized行，0 empty、0 failed。PIT公开时间与known_at=UNKNOWN。 |
-| `historical_price_limit_rules` (#6, PR #167) | 是 | 否 | 是 | 否 | 否 | 否 | 否 | blocked | 51343134271 | 17667001600（价格源未采） | TUSHARE_TOKEN缺失，stk_limit未请求；缺全历史证明、raw+normalized、合同manifest/PIT/恢复证据。blocked:credential。 |
-| `historical_st_board_rules` (#7, PR #167) | 否 | 否 | 否 | 否 | 否 | 否 | 否 | blocked | 51343134271 | 17667001600（仅3证券ST状态） | isST日状态样本不等于历史板块/涨跌幅规则版本采集器；规则原文及有效区间未采。 |
+| `historical_price_limit_rules` (#6, PR #167/#170) | 是 | 否 | 是 | 否 | 否 | 否 | 否 | blocked | 51343134271 | 17667001600（价格源未采；PR #170 source-smoke未触发） | TUSHARE_TOKEN缺失，stk_limit未请求；PR #170仅新增BaoStock交易日历/期末可用宇宙发现和手动限量探测入口，尚无真实运行产物；退市覆盖、raw+normalized、合同manifest/PIT/恢复证据缺失。 |
+| `historical_st_board_rules` (#7, PR #167/#170) | 是 | 否 | 是 | 否 | 否 | 否 | 否 | blocked | 51343134271 | 17667001600（仅3证券ST状态；PR #170 source-smoke未触发） | PR #170新增日历/可用证券宇宙发现入口但尚未运行；isST日状态样本不等于官方规则手册及有效区间；退市全宇宙、raw+normalized、合同manifest/PIT/强杀续采证据缺失。 |
 | `security_board_st_risk_status_history` (#26, PR #166/#167) | 是 | 否 | 是 | 是 | 否 | 否 | 否 | partial | 51343134271 | 17667001600（3证券样本） | 仅3证券日ST样本及近期候选公告；全证券宇宙、有效起止区间、官方核验、合同manifest/PIT/live恢复均未通过。 |
