@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install akshare
-      - run: printf 'sh600000\\n' > securities.txt && printf '20241231\\n' > quarters.txt
+      - run: printf '%s\\n' sh600000 > securities.txt && printf '%s\\n' 20241231 > quarters.txt
       - run: python scripts/collect_shareholder_top10_history.py --securities-file securities.txt --quarters-file quarters.txt --output-dir artifacts/shareholder-top10
       - uses: actions/upload-artifact@v4
         with:
