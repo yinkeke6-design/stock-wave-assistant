@@ -17,7 +17,7 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 11 | `institutional_fund_holdings` | PR #156 | collector + tests | 季度机构持仓接口；全市场季度历史真实采集待核验 |
 | 12 | `research_visits_history` | PR #157 | real sample | 21,173条/4,718证券；实际仅约一年覆盖 |
 | 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | bounded live-source smoke passed (2,108 rows; 2 feeds pending) | run 51398401163：2026-12-01至23限量1页/feed，2,108行，empty_unverified=0、failed=0、partial_pages_pending=2；artifact 17691210588，513,103 bytes，ZIP SHA256 d20a6a3bb6d6e947968b257bff1af8af8edfc99f4c76185efab68d5f3d859424。两路分页未完成；raw/normalized、严格PIT、强杀续采仍未验收。 |
-| 14 | `lhb_institutional_trading_history` | PR #151 | collector + tests | 龙虎榜机构交易采集器；完整历史真实覆盖未验收 |
+| 14 | `lhb_institutional_trading_history` | PR #151 | bounded live-source smoke passed: 75 rows | run 51398852720：2026-12-23单日真实接口75行；artifact 17691590059；全历史分页、席位身份、normalized、PIT及强杀续采未验收 |
 | 15 | `company_product_patent_certification_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集50条公告候选；非专利登记数据，需事实核验 |
 | 16 | `company_customer_supplier_order_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集92条公告候选；不等于完整订单台账 |
 | 17 | `production_capacity_mass_production_yield_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集31条公告候选；尚未结构化量化产能、量产、良率 |
@@ -34,8 +34,8 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 28 | `historical_index_constituents_weights` | PR #160 | real sample | 4指数3,700条快照；历史生效日与全指数覆盖缺失 |
 | 29 | `margin_financing_short_selling_history` | PR #149 | collector + tests | 融资融券采集器；全历史、北交所和证券出借范围未验收 |
 | 30 | `block_trade_history` | PR #150 | collector + tests | 大宗交易采集器；完整历史覆盖未验收 |
-| 31 | `share_capital_free_float_history` | PR #153 | collector + tests | 股本流通股历史采集器；字段映射与全市场覆盖待验收 |
-| 32 | `insider_management_share_trade_history` | PR #155 | collector + tests | 高管/股东增减持两类接口；公告原文及首次披露时点待验收 |
+| 31 | `share_capital_free_float_history` | PR #153 | bounded live-source smoke passed: 16 rows | run 51398904222：3证券、2026-01-01至2026-12-23返回16条；artifact 17690179197；全市场历史、字段/公司行动核对、normalized、PIT及强杀续采未验收 |
+| 32 | `insider_management_share_trade_history` | PR #155 | bounded live-source smoke passed: 270 rows | run 51398916170：3证券两类接口共270条候选；artifact 17691052095；全证券历史、公告原文关联、normalized、PIT及强杀续采未验收 |
 | 33 | `market_daily_breadth_turnover_sentiment_history` | PR #161 | partial / GATE_33=BLOCKED | run 51340283163：2026-12-23单日113条候选情绪代理（涨停32/跌停24/炸板18/昨日涨停31/SSE概况8），0失败/0空；artifact 17665407327。统一validator对真实artifact执行返回BLOCKED：缺coverage_complete、coverage_complete=false、strict_pit_ready=false；仅近期情绪池+沪市成交额，不是全A历史广度/总成交额；无normalized、跨run checkpoint、PIT首发时间。COLLECT=SKIPPED。 |
 
 ## Global acceptance gate
