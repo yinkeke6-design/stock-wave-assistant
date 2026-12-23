@@ -53,3 +53,17 @@ These are observed partial results, not completion claims. The JSON ledger carri
 - D4-D8 domain-event candidate run `50982078212` was also missing from the 13-domain inventory. It produced eight artifacts but the workflow failed: five shard jobs failed and three were cancelled. Downloaded manifests for shards 0, 4, 5, 6 and 7 report 320,267–327,292 keyword-candidate rows each, but 358–377 failed dates per shard. Three checkpoint-only shards end between 2026-01-13 and 2026-05-15, before the requested 2026-12-21 end. These are keyword candidates, not confirmed events; the manifests explicitly say `strict_pit_ready=false`.
 - Earlier financial D2 runs `50982219544` and `51006880921` were additional failed attempts (8/8 collection shards failed). Downloaded artifacts from `51006880921` show shard 0: 725 assigned, 0 completed, 725 failed, 0 rows; sampled other shards show the same zero-row outcome. They are not data coverage.
 - The inventory now includes a separate `company_domain_event_candidates` dataset instead of hiding those candidate rows under the broad company-evidence domain. It remains partial and cannot be used as verified event truth or strict PIT evidence.
+
+
+## Explicit component inventory expansion (2026-12-23)
+
+The ledger has been expanded from 14 to 31 explicit dataset rows so that broad labels cannot conceal missing collection work. Newly separated, currently unimplemented components include:
+
+- Market mechanics: exchange trading calendars; suspension/resumption history; historical price-limit rules; point-in-time ST and board rules.
+- Disclosure evidence: original full-text/PDF archive; announcement correction/supplement/withdrawal version history.
+- Ownership and capital flow: top shareholders/control changes; institutional and fund holdings; research visits; pledge/reduction/unlock events; 龙虎榜 institutional trading history.
+- Company moat and commercialization evidence: proprietary products/technology/patents/certifications; customer/supplier/order history; capacity, commissioning, mass production and yield history.
+- Industry cycle: product prices, inventory and capacity; supply-demand and value-chain profit-pool history.
+- Policy/news: original government/regulator source archive and publication/correction timeline.
+
+These rows are explicitly `not_implemented`, not implied to exist. The existing 13 required domains remain, with the D4-D8 event-candidate domain added as a separate partial dataset. The validator's required ID set and its ledger were synchronized to the same 31 IDs.
