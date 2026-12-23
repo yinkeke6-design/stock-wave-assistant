@@ -1,0 +1,33 @@
+name: CNINFO company operating evidence collector
+on:
+  pull_request:
+    paths:
+      - 'scripts/collect_company_operating_evidence_cninfo.py'
+      - 'tests/test_collect_company_operating_evidence_cninfo.py'
+      - '.github/workflows/company-operating-evidence-cninfo.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests/test_collect_company_operating_evidence_cninfo.py
+  collect:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python scripts/collect_company_operating_evidence_cninfo.py --start-date 2026-12-01 --end-date 2026-12-23 --markets sz,sh,bj --output-dir artifacts/company-operating-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: company-operating-evidence-candidates
+          path: artifacts/company-operating-evidence/
+          if-no-files-found: error
