@@ -63,6 +63,8 @@ def collect(dates: list[str], output_dir: Path,
     raw_path = output_dir / "raw_provider_rows.jsonl"
     normalized_path = output_dir / "normalized_candidates.jsonl"
     checkpoint_path = output_dir / "checkpoint.json"
+    raw_path.touch(exist_ok=True)
+    normalized_path.touch(exist_ok=True)
     state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {"tasks": {}}
     task_state = state.setdefault("tasks", {})
     counts = {"successful_dates": 0, "rows": 0, "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
@@ -152,6 +154,7 @@ def collect(dates: list[str], output_dir: Path,
         "requested_start": dates[0],
         "requested_end": dates[-1],
         "page_count": None,
+        "retry_policy": {"max_attempts_per_run": retries, "backoff_seconds": "linear: sleep_seconds * attempt"},
         "pagination_note": "No page parameter is exposed by stock_tfp_em; date tasks are checkpointed independently.",
         "tasks": tasks,
         "counts": counts,
