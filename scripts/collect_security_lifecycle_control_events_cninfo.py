@@ -84,7 +84,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
           if not body.startswith(b'%PDF'): raise RuntimeError('download is not PDF')
           digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
           row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
-          out.write(json.dumps(row,ensure_ascii=False)+'\\n'); out.flush(); seen.add((domain,aid)); counts[domain]+=1
+          out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); seen.add((domain,aid)); counts[domain]+=1
          except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'market':market,'error':str(e)})
         task['completed_pages'].append(page)
         if not rows or len(rows)<page_size: break
@@ -94,9 +94,9 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
      except Exception as e:
       task.update(status='failed',error=f'{type(e).__name__}: {e}'); errors.append({'task':task})
      tasks.append(task)
-     with task_file.open('a',encoding='utf-8') as checkpoint: checkpoint.write(json.dumps(task,ensure_ascii=False)+'\\n')
+     with task_file.open('a',encoding='utf-8') as checkpoint: checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
  manifest={'datasets':list(DOMAINS),'date_range':{'start':start,'end':end},'markets':list(markets),'page_size':page_size,'max_pages_per_task_per_run':max_pages,'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'strict_pit_ready':False,'limitations':['Keyword hits are candidate notices, not validated issuer/legal events or effective security status intervals.','Issuer identity, predecessor/successor security codes, legal entity IDs, control-transfer completion and asset delivery require separate source-document verification.','Raw announcement timestamp is not promoted to verified first_public_at or known_at.','Search results are not exhaustive; empty results are empty_unverified.','Each run collects at most max_pages_per_task_per_run pages per task; rerun to continue remaining pages.']}
- (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8'); return manifest
+ (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/security-lifecycle'); p.add_argument('--max-pages',type=int,default=1); p.add_argument('--page-size',type=int,default=20); a=p.parse_args()
  try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),page_size=a.page_size,max_pages=a.max_pages)
