@@ -26,6 +26,14 @@ def post(token,api_name,params,fields,timeout=45):
         if not isinstance(item,list) or len(item)!=len(names): raise RuntimeError('malformed Tushare row')
         rows.append(dict(zip(names,item)))
     return rows
+def post_all(token,api_name,params,fields,page_size=5000):
+    rows=[]; offset=0
+    while True:
+        batch=post(token,api_name,{**params,'limit':page_size,'offset':offset},fields)
+        rows.extend(batch)
+        if len(batch)<page_size: break
+        offset+=page_size
+    return rows
 def collect(dates,outdir,token=None,sleep_seconds=.25):
     root=Path(outdir); root.mkdir(parents=True,exist_ok=True); data=root/'price_limit_st_status.jsonl'
     token=token if token is not None else os.environ.get('TUSHARE_TOKEN','')
@@ -37,7 +45,7 @@ def collect(dates,outdir,token=None,sleep_seconds=.25):
       for d in dates:
         for dataset,api_name,fields in [('historical_price_limit_rules','stk_limit','trade_date,ts_code,up_limit,down_limit'),('historical_st_board_rules','stock_st','ts_code,name,trade_date,type,type_name')]:
           try:
-            rows=post(token,api_name,{'trade_date':d,'limit':5000,'offset':0},fields)
+            rows=post_all(token,api_name,{'trade_date':d},fields)
             if not rows:
               tasks.append({'date':d,'dataset_id':dataset,'status':'empty_unverified','row_count':0}); counts['empty_unverified']+=1
             else:
