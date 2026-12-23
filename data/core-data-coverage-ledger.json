@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T00:00:00Z",
+  "generated_at": "2026-12-23T05:25:00Z",
   "timezone": "UTC",
   "policy": {
     "completeness_requires_verified_artifacts": true,
@@ -324,7 +324,7 @@
       "dataset_id": "company_domain_event_candidates",
       "domain": "company_evidence",
       "source": "AkShare stock_notice_report(symbol='全部') keyword candidate extraction",
-      "source_url": "https://www.cninfo.com.cn/",
+      "source_url": "https://www.eastmoney.com/",
       "requested_range": "1990-12-19..2026-12-21",
       "actual_range": null,
       "security_universe_count": null,
@@ -343,6 +343,363 @@
         "Three checkpoint-only shards have last_attempted_date between 2026-01-13 and 2026-05-15, short of the requested 2026-12-21 end date.",
         "Provider is AkShare stock_notice_report(symbol='全部'); output is keyword candidates, not verified event truth or complete announcement full text. Entity resolution, source completeness, exact first-public timestamps, and price/volume reaction joins are not established.",
         "Manifest explicitly warns strict_pit_ready=false. D4-D8 candidates must not be treated as confirmed business/technology/customer/supply/capital/control/expectation events without original-document evidence."
+      ]
+    },
+    {
+      "dataset_id": "exchange_trading_calendar",
+      "domain": "market",
+      "source": "Trading calendar source not yet validated",
+      "source_url": null,
+      "requested_range": "All exchange sessions and holidays",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified exchange-by-exchange historical trading calendar with session semantics."
+      ]
+    },
+    {
+      "dataset_id": "historical_suspension_resumption",
+      "domain": "market",
+      "source": "Suspension/resumption source not yet validated",
+      "source_url": null,
+      "requested_range": "Full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified security-day suspension/resumption history; missing bars cannot yet be distinguished reliably from suspensions or source gaps."
+      ]
+    },
+    {
+      "dataset_id": "historical_price_limit_rules",
+      "domain": "market",
+      "source": "Exchange price-limit source not yet validated",
+      "source_url": null,
+      "requested_range": "Full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified historical daily upper/lower price limits by security, board, risk warning status and effective date."
+      ]
+    },
+    {
+      "dataset_id": "historical_st_board_rules",
+      "domain": "market",
+      "source": "Exchange listing-rule source not yet validated",
+      "source_url": null,
+      "requested_range": "Full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified point-in-time ST/*ST designation, board membership, IPO no-limit windows or rule-change timeline."
+      ]
+    },
+    {
+      "dataset_id": "announcement_fulltext_pdf_archive",
+      "domain": "disclosure",
+      "source": "CNINFO and exchange original documents required",
+      "source_url": null,
+      "requested_range": "1990-12-19..2026-12-23",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified all-security full-text and original-PDF archive; announcement index rows do not establish document-body coverage."
+      ]
+    },
+    {
+      "dataset_id": "announcement_correction_version_history",
+      "domain": "disclosure",
+      "source": "Exchange/CNINFO version-chain source not yet validated",
+      "source_url": null,
+      "requested_range": "1990-12-19..2026-12-23",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No complete original/correction/supplement/withdrawal version graph with stable announcement IDs and exact public timestamps."
+      ]
+    },
+    {
+      "dataset_id": "shareholder_top10_and_control_changes",
+      "domain": "ownership_flow",
+      "source": "Exchange filings and issuer disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical issuer lifecycle",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified longitudinal top-10 shareholder, actual controller, beneficial owner and control-change dataset."
+      ]
+    },
+    {
+      "dataset_id": "institutional_fund_holdings",
+      "domain": "ownership_flow",
+      "source": "Fund and exchange disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified PIT institutional, mutual-fund, QFII, insurance, social-security and other fund holding history."
+      ]
+    },
+    {
+      "dataset_id": "research_visits_history",
+      "domain": "ownership_flow",
+      "source": "Exchange investor-relations disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified full research-visit/investor-relations attendee, date, institution and transcript history."
+      ]
+    },
+    {
+      "dataset_id": "pledge_reduction_unlocks_history",
+      "domain": "ownership_flow",
+      "source": "Exchange filings and issuer disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified historical share pledge, pledge release, shareholder reduction, lockup expiry and actual unlock event timeline."
+      ]
+    },
+    {
+      "dataset_id": "lhb_institutional_trading_history",
+      "domain": "ownership_flow",
+      "source": "Exchange Dragon-Tiger list source required",
+      "source_url": null,
+      "requested_range": "Full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified longitudinal 龙虎榜, seat identity, institution classification and net-buy/sell history."
+      ]
+    },
+    {
+      "dataset_id": "company_product_patent_certification_history",
+      "domain": "company_evidence",
+      "source": "Issuer filings, patent registries and certification registries required",
+      "source_url": null,
+      "requested_range": "Full historical issuer lifecycle",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified longitudinal product, proprietary technology, patent, exclusive qualification, certification and substitutability evidence."
+      ]
+    },
+    {
+      "dataset_id": "company_customer_supplier_order_history",
+      "domain": "company_evidence",
+      "source": "Issuer filings and original disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical issuer lifecycle",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified customer/supplier identity, customer validation, order, contract, shipment and supplier concentration evidence."
+      ]
+    },
+    {
+      "dataset_id": "production_capacity_mass_production_yield_history",
+      "domain": "company_evidence",
+      "source": "Issuer filings and original disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical issuer lifecycle",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified capacity construction, commissioning, mass-production, utilization, yield, qualification and ramp timeline."
+      ]
+    },
+    {
+      "dataset_id": "industry_price_inventory_capacity_history",
+      "domain": "industry",
+      "source": "Industry associations and original issuer disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical industry cycles",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified longitudinal product price, inventory, capacity, utilization and supply-demand time series."
+      ]
+    },
+    {
+      "dataset_id": "industry_supply_demand_profit_pool_history",
+      "domain": "industry",
+      "source": "Industry research and issuer disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical industry cycles",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified value-chain profit pool, margin distribution, bottleneck, substitution and supply-demand cycle history."
+      ]
+    },
+    {
+      "dataset_id": "policy_news_original_source_archive",
+      "domain": "news_policy",
+      "source": "Government and regulator original source archives required",
+      "source_url": null,
+      "requested_range": "Full historical policy/news timeline",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "Existing snapshots are not a complete original-source policy/news archive; no complete publication-time and correction history."
       ]
     }
   ]
