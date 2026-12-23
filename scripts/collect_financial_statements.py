@@ -138,10 +138,10 @@ def main():
       "collection_started_at":collection_started_at,"collection_finished_at":datetime.now(timezone.utc).isoformat(),"shard_index":a.shard_index,"shard_count":a.shard_count,
       "universe_source":"BaoStock query_stock_basic type=1",
       "universe_count_provider_returned":len(universe),"assigned_security_count":len(selected),
-      "successful_security_count":len(successful),"empty_security_count":len(empty),
-      "statement_types":["资产负债表","利润表","现金流量表"],
-      "failed_security_count":len(failures),"record_count":len(rows),
-      "successful_codes":successful,"empty_codes":empty,"failures":failures,
+      "successful_security_count":len(successful),"partial_security_count":len(partial),"empty_security_count":len(empty),
+      "statement_types":list(STATEMENT_TYPES),"statement_record_counts":statement_record_counts,
+      "failed_security_count":len({x["code"] for x in failures}),"failed_statement_request_count":len(failures),"record_count":len(rows),
+      "successful_codes":successful,"partial_securities":partial,"empty_codes":empty,"failures":failures,
       "file":data_path.name,"sha256":sha256(data_path),
       "status":"partial" if failures or empty or partial else "acquired_unverified",
       "pit_ready":False,
@@ -155,7 +155,7 @@ def main():
     (out/f"financial-statements-summary-{a.shard_index}.json").write_text(
         json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({k:v for k,v in summary.items() if k not in ("successful_codes","empty_codes","failures")},ensure_ascii=False),flush=True)
-    if not successful or failures:
+    if not successful or failures or empty or partial:
         return 1
     return 0
 
