@@ -148,7 +148,7 @@ def fetch_notice_rows(ak, day: date):
     The AkShare adapter drops or assumes columns such as codes/columns and can
     raise for valid rows with missing classification fields. Preserve the raw
     source payload and classify explicit zero-hit responses as empty_unverified.
-    The ak argument is retained for backward-compatible call sites/tests.
+    The ak argument is retained for call-site compatibility; it is not the data source.
     """
     return fetch_eastmoney_notice_records(day)
 
@@ -295,7 +295,9 @@ def main():
             for x in conflicts: f.write(json.dumps(x,ensure_ascii=False)+"\n")
     manifest={
       "dataset":"company_announcements","run_id":run_id,"created_at":datetime.now(UTC).isoformat(),
-      "requested_start":a.start,"requested_end":a.end,"source":"AkShare stock_notice_report(symbol='全部')",
+      "requested_start":a.start,"requested_end":a.end,
+      "source":"Eastmoney np-anotice-stock.eastmoney.com/api/security/ann (raw JSON)",
+      "source_url":"https://np-anotice-stock.eastmoney.com/api/security/ann",
       "akshare_version":version,"requested_calendar_days":(end-start).days+1,
       "shard_index":a.shard_index,"shard_count":a.shard_count,
       "queried_calendar_days":len(assigned_dates),
