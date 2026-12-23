@@ -234,20 +234,20 @@
     {
       "dataset_id": "pledge_reduction_unlocks_history",
       "collector_pr": "PR #159; PR #171",
-      "status": "bounded resumable collector implemented; regression tests passed; live collection pending",
-      "limitation": "旧真实运行51373857119被取消；artifact仅保留183页质押checkpoint（压缩14.7MB、解压121.5MB），最终JSONL为空。PR #171已增加每feed每轮20页上限、跨Actions缓存续采、追加去重和部分页落盘；最新测试51382066389通过，更新后的真实采集仍待artifact核验。解禁旧样本29,122条；质押快照非PIT历史。",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "Run 51398401163 pytest passed and bounded real-source smoke collected 2,108 rows (2026-12-01 to 2026-12-23; max 1 page/feed), empty_unverified=0, failed=0, partial_pages_pending=2. Artifact 17691210588, 513,103 bytes, ZIP SHA256 d20a6a3bb6d6e947968b257bff1af8af8edfc99f4c76185efab68d5f3d859424. Two paged feeds remain incomplete; no full history, normalized contract layer, strict PIT or forced-kill recovery proof.",
       "contract": {
-        "C1": false,
+        "C1": true,
         "C2": false,
-        "C3": false,
+        "C3": true,
         "C4": false,
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "51398401163",
+        "artifact": "reduction-unlocks-bounded-smoke-51398401163 / 17691210588",
+        "blocker": "C2 blocked: bounded smoke only one page/feed, two feeds report partial_pages_pending=2. C4 normalized layer absent. C5 contract-complete manifest/field coverage not verified. C6 first-public/known-at unknown. C7 actual forced-kill cross-run recovery not demonstrated. Earlier run 51382066389 failed with KeyError partial_pages_pending; current branch fixes and bounded smoke passes."
       }
     },
     {
