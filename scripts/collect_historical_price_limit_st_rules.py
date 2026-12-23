@@ -54,32 +54,75 @@ def fetch_baostock_st(symbols,start,end,trade_dates,session=None):
             tasks.append({'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'candidate_rows_acquired' if n else 'empty_unverified','row_count':n})
         except Exception as e: tasks.append({'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'failed','error':f'{type(e).__name__}: {e}'})
     return out,tasks
+def _row_key(row):
+    return (row.get('dataset_id'), row.get('trade_date'), row.get('symbol'))
+
+def _load_existing(path):
+    rows=[]; keys=set()
+    if path.exists():
+        for line in path.read_text(encoding='utf-8').splitlines():
+            if not line.strip(): continue
+            row=json.loads(line); rows.append(row); keys.add(_row_key(row))
+    return rows,keys
+
+def _append_new(path,rows,keys):
+    added=0
+    if not rows: return added
+    with path.open('a',encoding='utf-8') as f:
+        for row in rows:
+            key=_row_key(row)
+            if key in keys: continue
+            f.write(json.dumps(row,ensure_ascii=False)+'\\n')
+            keys.add(key); added+=1
+        f.flush(); os.fsync(f.fileno())
+    return added
+
 def collect(dates,securities,outdir,token=None,baostock_session=None):
     if not dates or not securities: raise ValueError('dates and securities required')
     root=Path(outdir); root.mkdir(parents=True,exist_ok=True); data=root/'price_limit_st_status.jsonl'
+    state_path=root/'collector_state.json'
+    existing_rows,existing_keys=_load_existing(data)
+    try: state=json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists() else {'completed_tasks':[]}
+    except Exception: state={'completed_tasks':[]}
+    completed=set(state.get('completed_tasks',[]))
     token=token if token is not None else os.environ.get('TUSHARE_TOKEN','')
-    tasks=[]; counts={'price_limit_rows':0,'st_status_rows':0,'empty_unverified':0,'failed':0,'blocked_credentials':0}
+    tasks=[]; counts={'price_limit_rows':0,'st_status_rows':0,'empty_unverified':0,'failed':0,'blocked_credentials':0,'skipped_completed_tasks':0,'new_rows':0}
     st_start=datetime.strptime(min(dates),'%Y%m%d').date().isoformat(); st_end=datetime.strptime(max(dates),'%Y%m%d').date().isoformat()
-    st_rows,st_tasks=fetch_baostock_st(securities,st_start,st_end,dates,session=baostock_session)
-    for row in st_rows: counts['st_status_rows']+=1
-    for task in st_tasks:
+    for symbol in securities:
+        task_id=f'st:{symbol}:{st_start}:{st_end}'
+        if task_id in completed:
+            counts['skipped_completed_tasks']+=1; continue
+        st_rows,st_tasks=fetch_baostock_st([symbol],st_start,st_end,dates,session=baostock_session)
+        task=st_tasks[0] if st_tasks else {'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'failed','error':'missing task result'}
         tasks.append(task)
-        if task['status']=='failed': counts['failed']+=1
+        if st_rows:
+            added=_append_new(data,st_rows,existing_keys); counts['st_status_rows']+=len(st_rows); counts['new_rows']+=added
+            completed.add(task_id)
         elif task['status']=='empty_unverified': counts['empty_unverified']+=1
-    with data.open('w',encoding='utf-8') as f:
-      for row in st_rows: f.write(json.dumps(row,ensure_ascii=False)+'\n')
-      for d in dates:
+        else: counts['failed']+=1
+        state_path.write_text(json.dumps({'completed_tasks':sorted(completed)},ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+    for d in dates:
+        task_id=f'price_limit:{d}'
+        if task_id in completed:
+            counts['skipped_completed_tasks']+=1; continue
         if not token:
             tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'blocked_credentials','reason':'TUSHARE_TOKEN is not configured'}); counts['blocked_credentials']+=1; continue
         try:
             rows=post_all(token,'stk_limit',{'trade_date':d},'trade_date,ts_code,up_limit,down_limit')
-            if not rows: tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'empty_unverified','row_count':0}); counts['empty_unverified']+=1
+            if not rows:
+                tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'empty_unverified','row_count':0}); counts['empty_unverified']+=1
             else:
-                for row in rows: f.write(json.dumps({'dataset_id':'historical_price_limit_rules','trade_date':d,'symbol':row.get('ts_code'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'Tushare Pro.stk_limit','source_record':row},ensure_ascii=False)+'\n')
-                counts['price_limit_rows']+=len(rows); tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'candidate_rows_acquired','row_count':len(rows)})
-        except Exception as e: tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'failed','error':f'{type(e).__name__}: {e}'}); counts['failed']+=1
-    manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),'date_range':[min(dates),max(dates)],'security_count':len(securities),'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'limitations':['BaoStock ST status is collected per supplied security; full-market coverage requires the complete historical securities universe, including delisted securities and historical code aliases.','A missing BaoStock row is not interpreted as normal status.','Tushare stk_limit requires TUSHARE_TOKEN; missing credentials are blocked_credentials, not empty data.','The first workflow probes one date and a small security sample; full history requires all trading dates and full-universe pagination.','Daily price-limit observations do not replace official rulebook versions, IPO no-limit windows or board-rule effective-date evidence.','Provider dates are not verified first-public timestamps.']}
-    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
+                normalized=[{'dataset_id':'historical_price_limit_rules','trade_date':d,'symbol':row.get('ts_code'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'Tushare Pro.stk_limit','source_record':row} for row in rows]
+                added=_append_new(data,normalized,existing_keys)
+                counts['price_limit_rows']+=len(normalized); counts['new_rows']+=added
+                tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'candidate_rows_acquired','row_count':len(normalized),'new_rows':added})
+                completed.add(task_id)
+            state_path.write_text(json.dumps({'completed_tasks':sorted(completed)},ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+        except Exception as e:
+            tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'failed','error':f'{type(e).__name__}: {e}'}); counts['failed']+=1
+    all_rows,_=_load_existing(data)
+    manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),'date_range':[min(dates),max(dates)],'security_count':len(securities),'tasks':tasks,'counts':counts,'cumulative_rows':len(all_rows),'completed_task_count':len(completed),'pending_or_retryable_tasks':counts['empty_unverified']+counts['failed']+counts['blocked_credentials'],'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest() if data.exists() else hashlib.sha256(b'').hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'limitations':['Rows are appended and deduplicated by dataset_id/trade_date/symbol; completed tasks are checkpointed for reruns.','BaoStock ST status is collected per supplied security; full-market coverage requires the complete historical securities universe, including delisted securities and historical code aliases.','A missing BaoStock row is not interpreted as normal status.','Tushare stk_limit requires TUSHARE_TOKEN; missing credentials are blocked_credentials, not empty data.','The workflow probe is not a full-history acceptance; all trading dates and full historical securities universe are required.','Daily price-limit observations do not replace official rulebook versions, IPO no-limit windows or board-rule effective-date evidence.','Provider dates are not verified first-public timestamps.']}
+    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--trade-dates-file',required=True); p.add_argument('--securities-file',required=True); p.add_argument('--output-dir',default='artifacts/price-limit-st-rules'); a=p.parse_args()
  try: r=collect(read_dates(a.trade_dates_file),read_lines(a.securities_file),a.output_dir)
