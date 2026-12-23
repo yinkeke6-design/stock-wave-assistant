@@ -14,7 +14,9 @@ def test_read_dates_requires_date_column(tmp_path):
 
 
 def test_collect_persists_rows_and_marks_pit_unready(tmp_path):
-    def provider(date):
+    def provider(symbol, start_date, end_date):
+        assert symbol == "A股"
+        assert start_date == end_date == "20260102"
         return [{"证券代码": "600000", "成交金额": "1000000"}]
     result = collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
     assert result["counts"]["acquired_rows"] == 1
@@ -26,7 +28,7 @@ def test_collect_persists_rows_and_marks_pit_unready(tmp_path):
 
 def test_empty_is_not_zero_and_failure_retries(tmp_path):
     calls = {"n": 0}
-    def flaky(date):
+    def flaky(symbol, start_date, end_date):
         calls["n"] += 1
         if calls["n"] == 1:
             raise RuntimeError("temporary")
