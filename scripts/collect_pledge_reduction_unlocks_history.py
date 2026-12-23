@@ -188,8 +188,8 @@ def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.
             task={'feed':kind,'query':kwargs,'attempts':attempts}
             if kind in page_details: task['pagination']=page_details[kind]
             if rows is None: task.update(status='failed',error=error); counts['failed']+=1
-            elif error:
-                task.update(status='partial_failed',error=error,row_count=len(rows)); counts['failed']+=1
+            elif error and not rows:
+                task.update(status='partial_failed',error=error,row_count=0); counts['failed']+=1
             elif not rows and pages_pending:
                 task.update(status='partial_pages_pending',row_count=0); counts['partial_pages_pending']+=1
             elif not rows: task.update(status='empty_unverified',row_count=0); counts['empty_unverified']+=1
@@ -204,9 +204,11 @@ def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.
                     out.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
                     seen_records.add(key); written+=1
                 out.flush()
-                task.update(status='partial_pages_pending' if pages_pending else 'candidate_rows_acquired',row_count=written)
+                status='partial_failed' if error else ('partial_pages_pending' if pages_pending else 'candidate_rows_acquired')
+                task.update(status=status,row_count=written)
                 counts['rows']+=written
-                if pages_pending: counts['partial_pages_pending']+=1
+                if error: task['error']=error; counts['failed']+=1
+                elif pages_pending: counts['partial_pages_pending']+=1
             tasks.append(task); out.flush()
     manifest={'dataset_id':'pledge_reduction_unlocks_history','sources':['AkShare.stock_restricted_release_detail_em(start_date,end_date)','Eastmoney API RPTA_APP_ACCUMDETAILS (page checkpointed)','Eastmoney API RPT_SHARE_HOLDER_INCREASE (page checkpointed)'],'query_range':[start_date,end_date],'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'limitations':['Unlock feed is collected first so its acquired rows survive later feed failures. Pledge and reduction feeds are page-checkpointed and resumable.','Pledge detail feed is a current provider snapshot, not a verified point-in-time historical series.','Reduction period and announcement date are preserved raw, not normalized to verified first-public time.','Unlock date is an event date, not disclosure time.','Provider historical range and completeness require independent reconciliation.','Empty results are empty_unverified, not proof of no events.']}
     (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
