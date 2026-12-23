@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T05:25:00Z",
+  "generated_at": "2026-12-23T05:30:00Z",
   "timezone": "UTC",
   "policy": {
     "completeness_requires_verified_artifacts": true,
@@ -79,23 +79,24 @@
       "actual_range": null,
       "security_universe_count": null,
       "record_count": null,
-      "file_count": null,
+      "file_count": 1,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "unknown",
-      "status": "partial",
-      "run_id": "51007495901",
+      "status": "running",
+      "run_id": "51230193028",
       "limitations": [
-        "Correction from artifact audit: two separate historical announcement-index runs completed all 20/20 shard jobs and each has 20 shard artifacts: 50982078204 and 51007495901. The earlier ledger snapshot omitted both completed runs.",
-        "Downloaded and inspected shard 0 and shard 19 from run 51007495901. Their manifests report 404402 and 424369 deduplicated records respectively; these are sample shard counts only and must not be extrapolated to the full run. Whole-run record totals for both runs remain unverified until all 20 manifests per run are aggregated.",
-        "Sample manifests cover requested range 1990-12-19..2026-12-21 and report 518/658 and 513/657 successful calendar days, with 140 and 144 empty_unverified_days respectively. Empty dates are not proven no-disclosure dates.",
-        "Source is Eastmoney public announcement-index API, not CNINFO/exchange original full-text/PDF archive. Index records do not prove document body completeness, original PDF availability, or issuer lifecycle coverage.",
-        "Manifest explicitly sets strict_pit_ready=false. first_public_at and known_at remain null unless an exact source publication time is independently available; announcement date is not an exact first-publication timestamp.",
-        "A newer run 51230193028 is a separate rerun: latest audit found 6 shards in progress, 14 queued, no artifacts yet. It must not overwrite or be confused with the two completed older runs 50982078204 and 51007495901.",
-        "CNINFO per-security collector PR #133 repairs checkpoint/version integrity but is not yet merged, fully orchestrated across all securities, or verified as a complete official archive.",
-        "The 51007495901 artifact ZIPs contain more than one dated manifest/data generation per shard because they resume from prior checkpoint history. Do not sum repeated generations; aggregate only the final manifest and matching data file for each shard after verifying hashes."
+        "Two earlier full-universe announcement-index runs completed all 20/20 shard jobs and each has 20 shard artifacts: 50982078204 and 51007495901. These are completed workflow executions, not proof of a complete verified announcement corpus.",
+        "Current rerun 51230193028: latest job audit shows validation succeeded; shard 3 failed; 7 shards are in progress and 12 are queued. One shard-3 artifact is present. Other shards must be tracked until all jobs terminate.",
+        "Downloaded shard-3 artifact manifest reports 433250 deduplicated records, 517 successful dates and 141 failed dates out of 658 assigned calendar dates. Its data SHA-256 is 979f781cd213f13dcf32958396e5dd471a0304818575a4c767f9e8bf95660ff9. This is one shard only; whole-run record count remains unknown.",
+        "Shard 3 uploaded and verified files in Hugging Face at company-announcements/runs/51230193028/shard-03-of-20. Artifact upload verification succeeded, but the job exited failure because 141 dates raised KeyError('代码'); successful upload does not convert the shard to success.",
+        "AkShare 1.20.88 source inspection confirms stock_notice_report raises KeyError('代码') when Eastmoney total_hits is zero because it accesses a column on an empty DataFrame. PR #135 adds a direct API fallback that accepts only explicit zero-hit responses as empty_unverified and fails closed on malformed/non-zero pagination. Targeted resume workflow 51256578367 is queued to restore shard-3 checkpoint and retry only failed dates; no repaired result exists yet.",
+        "Source is Eastmoney public announcement-index API, not a complete CNINFO/exchange original full-text/PDF archive. The sampled manifests explicitly set strict_pit_ready=false; exact first_public_at and known_at remain unavailable.",
+        "Sampled prior manifests from run 51007495901 report 518/658 and 513/657 successful calendar days, with 140 and 144 empty_unverified_days. Empty dates are not proven no-disclosure dates.",
+        "Whole-run record totals for the two completed older runs remain unverified until all 20 manifests per run are aggregated. Some artifact ZIPs contain multiple checkpoint/retry generations; only final manifest/data-hash pairs may be counted.",
+        "CNINFO per-security collector PR #133 repairs checkpoint/version integrity but is not yet merged, fully orchestrated across all securities, or verified as a complete official archive."
       ]
     },
     {
