@@ -132,7 +132,7 @@ def fetch_kline(code, end_date):
         "klt": "101", "fqt": "0", "secid": "0." + code,
         "beg": "20210101", "end": end_date,
     }
-    payload = get_json(KLINE_FALLBACKS, params, attempts=6)
+    # Individual securities can be intermittently reset by Eastmoney;\n    # use a longer bounded retry window and keep the per-security checkpoint.\n    payload = get_json(KLINE_FALLBACKS, params, attempts=12)
     data = payload.get("data") or {}
     rows = data.get("klines") or []
     if not rows:
