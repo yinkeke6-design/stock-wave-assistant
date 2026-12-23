@@ -16,7 +16,7 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
 | 11 | `institutional_fund_holdings` | PR #156 | collector + tests | 季度机构持仓接口；全市场季度历史真实采集待核验 |
 | 12 | `research_visits_history` | PR #157 | real sample | 21,173条/4,718证券；实际仅约一年覆盖 |
-| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | bounded resumable collector implemented; regression tests passed; live collection pending | 旧运行51373857119取消；artifact保留183页质押checkpoint但最终JSONL为空。PR #171已加每feed每轮20页上限、Actions缓存续采、追加去重和部分页落盘；最新测试51382066389通过，真实产物待核验；旧解禁样本29,122条，质押快照非PIT历史 |
+| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | bounded live-source smoke passed (2,108 rows; 2 feeds pending) | run 51398401163：2026-12-01至23限量1页/feed，2,108行，empty_unverified=0、failed=0、partial_pages_pending=2；artifact 17691210588，513,103 bytes，ZIP SHA256 d20a6a3bb6d6e947968b257bff1af8af8edfc99f4c76185efab68d5f3d859424。两路分页未完成；raw/normalized、严格PIT、强杀续采仍未验收。 |
 | 14 | `lhb_institutional_trading_history` | PR #151 | collector + tests | 龙虎榜机构交易采集器；完整历史真实覆盖未验收 |
 | 15 | `company_product_patent_certification_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集50条公告候选；非专利登记数据，需事实核验 |
 | 16 | `company_customer_supplier_order_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集92条公告候选；不等于完整订单台账 |
