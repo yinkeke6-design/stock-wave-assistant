@@ -27,21 +27,24 @@
       "source": "BaoStock",
       "source_url": "https://www.baostock.com/",
       "requested_range": "1990-12-19..2026-12-23",
-      "actual_range": null,
-      "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
+      "actual_range": "1990-12-19..2026-12-22",
+      "security_universe_count": 1116,
+      "record_count": 3746457,
+      "file_count": 4,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "daily_bar_date",
-      "status": "running",
+      "status": "partial",
       "run_id": "51230066373",
       "limitations": [
-        "20 shards; currently only 4 collecting and 16 queued",
-        "No completed shard artifacts or merged dataset verified yet",
-        "BSE coverage must be audited separately"
+        "Downloaded and parsed four completed shard checkpoint artifacts: shards 0-3; 279 securities per shard, 1116 unique codes, 3746457 daily rows; ranges across artifacts 1990-12-19..2026-12-22.",
+        "At latest job check: 4/20 shards completed, 4 in progress, 12 queued. The other 16 shards are not complete.",
+        "These are per-security checkpoint artifacts, not a completed merged all-A dataset; no whole-run manifest or final merged dataset verified.",
+        "Separate BSE probe reported 369 securities but fetched only 169 list rows (pages 2 and 3 failed); six old checkpoints existed, but BSE daily CSV had header only because 11-column rows were rejected and stale checkpoint ranges were not checked. PR #132 fixes row parsing, page caching/resume, stale checkpoint detection, and failed-code accounting; latest PR validation/collection run 51252113526 is pending, not yet a new data result.",
+        "BaoStock security master historical completeness and delisted issuer coverage remain unverified.",
+        "Daily price-limit history, point-in-time ST/board rules, exchange calendar reconciliation and suspension completeness are not included."
       ]
     },
     {
@@ -51,25 +54,27 @@
       "source_url": "https://www.baostock.com/",
       "requested_range": "full available history",
       "actual_range": null,
-      "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
+      "security_universe_count": 1116,
+      "record_count": 12706,
+      "file_count": 4,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "unknown",
-      "status": "not_verified",
-      "run_id": null,
+      "status": "partial",
+      "run_id": "51230066373",
       "limitations": [
-        "Adjustment-factor continuity audit exists but full factor coverage not yet evidenced"
+        "Four completed shard checkpoint artifacts contain 12706 adjustment-factor rows for 1116 observed securities.",
+        "Only 4/20 market shards had completed at latest audit; no complete merged factor dataset.",
+        "Factor row count is not proof of continuous daily factor coverage; corporate-action event continuity and reconciliation against exchange distributions remain outstanding."
       ]
     },
     {
       "dataset_id": "historical_announcements",
       "domain": "disclosure",
-      "source": "AkShare announcement adapter; source provenance audit",
-      "source_url": "https://www.cninfo.com.cn/",
+      "source": "Eastmoney public announcement-index API (completed 20-shard run); CNINFO per-security collector is separate and not yet a verified full archive",
+      "source_url": "https://www.eastmoney.com/",
       "requested_range": "1990-12-19..2026-12-21",
       "actual_range": null,
       "security_universe_count": null,
@@ -80,12 +85,17 @@
       "known_at": null,
       "captured_at": null,
       "time_precision": "unknown",
-      "status": "running",
-      "run_id": "51230193028",
+      "status": "partial",
+      "run_id": "51007495901",
       "limitations": [
-        "20 shards; 8 collecting, remaining queued",
-        "No completed shard artifacts yet",
-        "Source first-public timestamp and full-text coverage must be independently validated"
+        "Correction from artifact audit: two separate historical announcement-index runs completed all 20/20 shard jobs and each has 20 shard artifacts: 50982078204 and 51007495901. The earlier ledger snapshot omitted both completed runs.",
+        "Downloaded and inspected shard 0 and shard 19 from run 51007495901. Their manifests report 404402 and 424369 deduplicated records respectively; these are sample shard counts only and must not be extrapolated to the full run. Whole-run record totals for both runs remain unverified until all 20 manifests per run are aggregated.",
+        "Sample manifests cover requested range 1990-12-19..2026-12-21 and report 518/658 and 513/657 successful calendar days, with 140 and 144 empty_unverified_days respectively. Empty dates are not proven no-disclosure dates.",
+        "Source is Eastmoney public announcement-index API, not CNINFO/exchange original full-text/PDF archive. Index records do not prove document body completeness, original PDF availability, or issuer lifecycle coverage.",
+        "Manifest explicitly sets strict_pit_ready=false. first_public_at and known_at remain null unless an exact source publication time is independently available; announcement date is not an exact first-publication timestamp.",
+        "A newer run 51230193028 is a separate rerun: latest audit found 6 shards in progress, 14 queued, no artifacts yet. It must not overwrite or be confused with the two completed older runs 50982078204 and 51007495901.",
+        "CNINFO per-security collector PR #133 repairs checkpoint/version integrity but is not yet merged, fully orchestrated across all securities, or verified as a complete official archive.",
+        "The 51007495901 artifact ZIPs contain more than one dated manifest/data generation per shard because they resume from prior checkpoint history. Do not sum repeated generations; aggregate only the final manifest and matching data file for each shard after verifying hashes."
       ]
     },
     {
@@ -95,19 +105,22 @@
       "source_url": null,
       "requested_range": "full historical A-share universe",
       "actual_range": null,
-      "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
+      "security_universe_count": 5568,
+      "record_count": 0,
+      "file_count": 8,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "unknown",
-      "status": "not_implemented",
-      "run_id": null,
+      "status": "failed",
+      "run_id": "51238638812",
       "limitations": [
-        "PIT admission validator exists but is not a full three-statement collector",
-        "No verified income statement, balance sheet, cash-flow statement universe coverage"
+        "Downloaded shard-0 artifact proves 696 assigned securities, 0 successful, 696 failed, 0 records; all failures were caused by calling stock_financial_report_sina with unsupported keyword stock.",
+        "All eight shard jobs in run 51238638812 concluded failure; all eight JSONL data files were empty.",
+        "Adapter signature and all-three-statement collection fix are in PR #130, including bounded retries and strict partial-response accounting. Corrected acquisition run 51251829471 is pending; validation run 51251853731 is pending. No corrected acquisition artifact exists yet.",
+        "Sina current report responses do not provide a complete historical restatement/PIT archive. first_public_at and known_at remain unset.",
+        "Older D2 financial acquisition runs 50982219544 and 51006880921 also failed all 8/8 collection shards. Downloaded shard artifacts from 51006880921 show 725/725 assigned failed, 0 completed and 0 rows in shard 0; sampled remaining shards show the same zero-row failure pattern. These are additional failed attempts, not successful coverage."
       ]
     },
     {
@@ -138,20 +151,23 @@
       "source": "BaoStock",
       "source_url": "https://www.baostock.com/",
       "requested_range": "monthly historical snapshots",
-      "actual_range": null,
-      "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
+      "actual_range": "2006-12-29..2026-12-10",
+      "security_universe_count": 5567,
+      "record_count": 820309,
+      "file_count": 4,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "monthly_snapshot",
-      "status": "running",
-      "run_id": "51230205836",
+      "status": "partial",
+      "run_id": null,
       "limitations": [
-        "4 collection shards running",
-        "No merged monthly snapshot artifact yet"
+        "Committed data/industry-history-summary.json reports 241 requested and 241 nonempty monthly snapshots, 820309 rows and 5567 unique codes across four gzip shard files.",
+        "Coverage begins 2006-12-29; sampled BaoStock query_stock_industry dates 1991, 1995, 2000 and 2005 returned zero rows.",
+        "BaoStock SDK does not expose query_stock_concept; no historical concept membership dataset is available from this adapter.",
+        "Monthly snapshots are not daily point-in-time membership; returned updateDate and historical revisions require source-level validation.",
+        "Historical ST/delisting and full-universe coverage remain incomplete; raw shard SHA-256 values and exact source run lineage are not recorded in the committed summary."
       ]
     },
     {
@@ -302,6 +318,31 @@
       "limitations": [
         "PIT requires verified first_public_at, known_at and captured_at",
         "Report period/query date cannot substitute for publication/knowledge timestamps"
+      ]
+    },
+    {
+      "dataset_id": "company_domain_event_candidates",
+      "domain": "company_evidence",
+      "source": "AkShare stock_notice_report(symbol='全部') keyword candidate extraction",
+      "source_url": "https://www.cninfo.com.cn/",
+      "requested_range": "1990-12-19..2026-12-21",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": 8,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "calendar_day",
+      "status": "partial",
+      "run_id": "50982078212",
+      "limitations": [
+        "An 8-shard D4-D8 domain-event candidate backfill exists, but workflow run 50982078212 concluded failure: five shard jobs failed and three were cancelled. Eight artifacts exist; artifact presence is not successful coverage.",
+        "Downloaded manifests from shards 0, 4, 5, 6 and 7 report 320267-327292 keyword candidate rows per shard, but each also reports 358-377 failed dates out of 1644 queried dates. The remaining shard artifacts 1-3 contain checkpoints rather than complete manifests; whole-run row total and complete date coverage are unknown.",
+        "Three checkpoint-only shards have last_attempted_date between 2026-01-13 and 2026-05-15, short of the requested 2026-12-21 end date.",
+        "Provider is AkShare stock_notice_report(symbol='全部'); output is keyword candidates, not verified event truth or complete announcement full text. Entity resolution, source completeness, exact first-public timestamps, and price/volume reaction joins are not established.",
+        "Manifest explicitly warns strict_pit_ready=false. D4-D8 candidates must not be treated as confirmed business/technology/customer/supply/capital/control/expectation events without original-document evidence."
       ]
     }
   ]
