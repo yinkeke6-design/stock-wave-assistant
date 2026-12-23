@@ -52,7 +52,7 @@ class BseProbeTests(unittest.TestCase):
         def flaky_open(request, timeout=25):
             calls.append(request.full_url)
             if len(calls) < 7:
-                raise OSError("Remote end closed connection without response")
+                raise MODULE.URLError("Remote end closed connection without response")
             return Response()
         MODULE.urlopen = flaky_open
         MODULE.time.sleep = lambda seconds: None
