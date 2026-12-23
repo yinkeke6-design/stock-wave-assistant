@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/baostock-corporate-action-history-collector-20261223
+      - fix/baostock-corporate-action-smoke-20261223
 
 permissions:
   contents: read
