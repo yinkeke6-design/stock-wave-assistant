@@ -43,6 +43,12 @@ REQUIRED_DATASETS = {
     "security_identifier_crosswalk_history",
     "security_board_st_risk_status_history",
     "macro_industry_market_time_series",
+    "historical_index_constituents_weights",
+    "margin_financing_short_selling_history",
+    "block_trade_history",
+    "share_capital_free_float_history",
+    "insider_management_share_trade_history",
+    "market_daily_breadth_turnover_sentiment_history",
 }
 STATUSES = {"not_implemented", "blocked_credentials", "running", "partial",
             "verified", "not_pit_ready", "failed", "not_verified"}
