@@ -6,7 +6,7 @@ proof that no corporate action existed. This is an event-source collector, not a
 corporate-action adjustment series.
 """
 from __future__ import annotations
-import argparse, csv, gzip, hashlib, json, socket, sys, time
+import argparse, gzip, hashlib, json, socket, sys, time
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -45,6 +45,20 @@ def safe_read(path: Path):
     try: return json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc: raise RuntimeError(f"Invalid checkpoint {path}: {exc}") from exc
 
+def build_code_year_tasks(universe, start_year, end_year, shard_index, shard_count):
+    if shard_count < 1 or not 0 <= shard_index < shard_count:
+        raise ValueError("Invalid shard index/count")
+    selected = [x for i, x in enumerate(sorted(universe, key=lambda x: x["code"]))
+                if i % shard_count == shard_index]
+    tasks = []
+    for sec in selected:
+        ipo = sec.get("ipoDate", "")
+        try: first = max(start_year, int(ipo[:4])) if len(ipo) >= 4 else start_year
+        except ValueError: first = start_year
+        for year in range(first, end_year + 1):
+            tasks.append((sec["code"], year))
+    return selected, tasks
+
 def collect(output: str, start_year: int, end_year: int, shard_index: int, shard_count: int,
             delay: float, max_securities: int = 0):
     if not (1900 <= start_year <= end_year <= date.today().year):
@@ -67,17 +81,11 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
             item = dict(zip(fields, row))
             if item.get("type") == "1" and item.get("code") and item["code"] not in seen:
                 seen.add(item["code"]); universe.append(item)
-        universe.sort(key=lambda x: x["code"])
-        universe = [x for i, x in enumerate(universe) if i % shard_count == shard_index]
+        universe, tasks = build_code_year_tasks(universe, start_year, end_year, shard_index, shard_count)
         if max_securities:
             universe = universe[:max_securities]
-        tasks = []
-        for sec in universe:
-            ipo = sec.get("ipoDate", "")
-            try: first = max(start_year, int(ipo[:4])) if len(ipo) >= 4 else start_year
-            except ValueError: first = start_year
-            for year in range(first, end_year + 1):
-                tasks.append((sec["code"], year))
+            allowed = {x["code"] for x in universe}
+            tasks = [t for t in tasks if t[0] in allowed]
         raw_path = root / f"corporate-actions-shard-{shard_index}.jsonl.gz"
         existing = {}
         if raw_path.exists():
