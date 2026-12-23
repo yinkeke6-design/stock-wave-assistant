@@ -92,9 +92,10 @@
         "C6": true,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": null,
+        "last_run_id": "51390609759",
         "artifact": null,
-        "blocker": "已补真实AkShare适配器、按日期任务checkpoint、失败/空响应重试、raw_provider_rows.jsonl与normalized_candidates.jsonl、manifest含参数/任务计数/哈希；但stock_tfp_em无分页参数，无法证明C2全历史分页；尚无真实live连通artifact及进程中断恢复实测，C7不通过。PIT首次公开时间/known_at目前UNKNOWN。"
+        "coverage_model": "full_dump_per_symbol_or_window",
+        "blocker": "C2 blocked:source_capability — AkShare stock_tfp_em(date)未暴露page/cursor；虽已在collector/docs/manifest模板记录coverage_model及2018/2020/2023/2026抽样日期，但当前无真实多年份/多证券抽样artifact，且窗口抽样不能证明连续全历史。C7 blocked:live_execution_evidence — run 51390609759的test job仅5 passed，live_smoke因当时仅workflow_dispatch触发而被skipped；无真实raw落盘artifact、无真实resume manifest。新加PR/push live workflow尚未产生可查询Actions run。首次公开时间与known_at继续UNKNOWN。"
       }
     },
     {
