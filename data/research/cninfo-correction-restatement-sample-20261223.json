@@ -1,0 +1,33 @@
+{
+  "dataset_id": [
+    "announcement_correction_version_history",
+    "financial_statement_restatement_versions"
+  ],
+  "source": "CNINFO fulltext query + original PDF archive",
+  "captured_at": "2026-12-23T13:14:45Z",
+  "date_range": [
+    "2026-12-01",
+    "2026-12-23"
+  ],
+  "markets": [
+    "sz",
+    "sh",
+    "bj"
+  ],
+  "counts": {
+    "announcement_correction_version_history": 193,
+    "financial_statement_restatement_versions": 15,
+    "total_candidate_rows": 208,
+    "downloaded_pdfs": 206,
+    "failed_tasks": 8,
+    "successful_or_empty_tasks": 16
+  },
+  "jsonl_sha256": "c4c04be52f11da3f99e1f374bfe716ab9f81493bcb683b07db3a3785a399ced9",
+  "artifact_id": 17665766796,
+  "strict_pit_ready": false,
+  "limitations": [
+    "Only 16 of 24 keyword-market tasks returned a normal result; eight tasks failed due unexpected CNINFO response schema.",
+    "Keyword candidates are not linked to original filings or report periods; no verified version chain.",
+    "Raw source publication time is not verified first_public_at/known_at."
+  ]
+}
