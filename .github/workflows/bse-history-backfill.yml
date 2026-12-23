@@ -1,0 +1,76 @@
+name: BSE historical daily backfill
+on:
+  pull_request:
+    paths:
+      - "scripts/probe_bse_eastmoney.py"
+      - "scripts/test_probe_bse_eastmoney.py"
+      - ".github/workflows/bse-history-backfill.yml"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bse-history-backfill-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and test BSE collector
+        run: |
+          python -m py_compile scripts/probe_bse_eastmoney.py scripts/test_probe_bse_eastmoney.py
+          python -m unittest scripts/test_probe_bse_eastmoney.py -v
+  collect:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Restore resumable BSE pages and security checkpoints
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            bse-output/bse-checkpoints
+            bse-output/bse-probe/bse-list-pages
+          key: bse-backfill-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            bse-backfill-${{ github.ref_name }}-
+      - name: Seed checkpoints from the first full-history run
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: baostock-checkpoint-bse
+          run-id: 51230066373
+          github-token: ${{ github.token }}
+          path: bse-seed-checkpoints
+      - name: Keep cached progress and fill only missing seed checkpoints
+        run: |
+          mkdir -p bse-output/bse-checkpoints
+          if [ -d bse-seed-checkpoints ]; then
+            cp -n bse-seed-checkpoints/*.json bse-output/bse-checkpoints/ 2>/dev/null || true
+          fi
+      - name: Collect BSE universe and daily history
+        run: python scripts/probe_bse_eastmoney.py --output bse-output/bse-probe --end-date 20261223
+      - name: Save resumable BSE progress even when collection is partial
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            bse-output/bse-checkpoints
+            bse-output/bse-probe/bse-list-pages
+          key: bse-backfill-${{ github.ref_name }}-${{ github.run_id }}
+      - name: Upload BSE raw data, page cache, checkpoints and manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bse-history-backfill-evidence
+          path: bse-output/
+          if-no-files-found: warn
+          retention-days: 90
