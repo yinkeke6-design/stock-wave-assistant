@@ -32,7 +32,7 @@ jobs:
           python -m py_compile scripts/probe_bse_eastmoney.py scripts/test_probe_bse_eastmoney.py
           python -m unittest scripts/test_probe_bse_eastmoney.py -v
   collect:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
