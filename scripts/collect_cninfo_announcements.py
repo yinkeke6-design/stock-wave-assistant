@@ -17,6 +17,7 @@ API = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
 BASE = "https://static.cninfo.com.cn/"
 UA = "Mozilla/5.0 (compatible; LongXingResearch/1.0)"
 MARKETS = ("sz", "sh", "bj")
+MARKET_COLUMNS = {"sz": "szse", "sh": "sse", "bj": "bjse"}
 
 def request_bytes(url, data=None, timeout=45, attempts=5):
     last = None
@@ -48,11 +49,10 @@ def month_ranges(start: date, end: date):
         else: m += 1
 
 def query_page(market, lo, hi, page, page_size):
-    plate = {"sz": "sz", "sh": "sh", "bj": "bj"}[market]
     fields = {
-        "column": "szse", "tabName": "fulltext", "pageNum": str(page),
+        "column": MARKET_COLUMNS[market], "tabName": "fulltext", "pageNum": str(page),
         "pageSize": str(page_size), "columnTitle": "历史公告查询",
-        "plate": plate, "stock": "", "searchkey": "", "secid": "",
+        "plate": "", "stock": "", "searchkey": "", "secid": "",
         "category": "", "trade": "",
         "seDate": f"{lo.isoformat()}~{hi.isoformat()}",
         "sortName": "公告时间", "sortType": "desc",
@@ -94,10 +94,10 @@ def main():
             if window in windows_done:
                 continue
             window_record = {"market": market, "start": window[1], "end": window[2],
-                             "pages_ok": 0, "records_seen": 0, "complete": False}
+                             "pages_ok": 0, "records_seen": 0, "next_page": 1, "complete": False}
             manifest["queried_windows"].append(window_record)
             try:
-                page = 1
+                page = int(window_record.get("next_page", 1))
                 while page <= a.max_pages:
                     payload = query_page(market, lo, hi, page, a.page_size)
                     rows = payload["announcements"]
@@ -125,17 +125,23 @@ def main():
                                 "announcementId": aid, "secCode": item.get("secCode"),
                                 "secName": item.get("secName"), "title": item.get("announcementTitle"),
                                 "publish_time_raw": published,
-                                "first_public_at": published, "known_at": published,
+                                "source_publish_timestamp": published,
+                                "first_public_at": None, "known_at": None,
+                                "time_semantics_verified": False,
                                 "captured_at": datetime.now(timezone.utc).isoformat(),
                                 "pdf_path": f"pdf/{name}", "pdf_url": pdf_url,
                                 "sha256": digest, "bytes": len(body), "source": "CNINFO"})
                             known.add(aid)
                         except Exception as exc:
                             manifest["errors"].append({"announcementId": aid, "url": pdf_url, "error": str(exc)})
-                    if not rows or (total_pages and page >= total_pages) or len(rows) < a.page_size:
+                    if not rows:
                         window_record["complete"] = True
                         break
                     page += 1
+                    window_record["next_page"] = page
+                    tmp = manifest_path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), "utf-8")
+                    tmp.replace(manifest_path)
                     time.sleep(a.delay)
                 if page > a.max_pages:
                     manifest["errors"].append({"window": window, "error": "max-pages reached"})
