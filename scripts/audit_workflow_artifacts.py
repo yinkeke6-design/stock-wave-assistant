@@ -63,7 +63,7 @@ def paginate(base: str, path: str, token: str, max_pages: int = 100):
         sep = "&" if "?" in path else "?"
         batch = api_get(base, f"{path}{sep}per_page=100&page={page}", token)
         if isinstance(batch, dict):
-            batch = batch.get("workflow_runs", batch.get("artifacts", []))
+            batch = batch.get("workflow_runs", batch.get("artifacts", batch.get("jobs", [])))
         if not batch:
             break
         rows.extend(batch)
@@ -196,6 +196,26 @@ def main():
         "runs_truncated": runs_truncated,
         "artifacts_truncated": artifacts_truncated,
     }
+    for row in report["runs"]:
+        jobs, jobs_truncated = paginate(
+            base, f"/actions/runs/{row['run_id']}/jobs", token, max_pages=5
+        )
+        status_counts = Counter(job.get("status", "unknown") for job in jobs)
+        conclusion_counts = Counter(
+            job.get("conclusion") or "none" for job in jobs
+        )
+        row["job_counts"] = {
+            "total": len(jobs),
+            "status": dict(status_counts),
+            "conclusion": dict(conclusion_counts),
+            "pagination_truncated": jobs_truncated,
+        }
+        if jobs_truncated:
+            report["findings"].append({
+                "severity": "error", "kind": "job_pagination_truncated",
+                "run_id": row["run_id"],
+                "message": "Job list exceeded the audit pagination limit.",
+            })
     if runs_truncated or artifacts_truncated:
         report["findings"].append({
             "severity": "error", "kind": "inventory_pagination_truncated",
