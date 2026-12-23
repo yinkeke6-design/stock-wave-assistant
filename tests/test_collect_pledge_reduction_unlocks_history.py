@@ -79,7 +79,7 @@ def test_eastmoney_pages_are_checkpointed_and_resume(tmp_path, monkeypatch):
 def test_saved_pages_survive_page_count_refresh_failure(tmp_path, monkeypatch):
     from scripts import collect_pledge_reduction_unlocks_history as mod
     checkpoint = tmp_path / "pledges.pages.jsonl"
-    checkpoint.write_text(json.dumps({"page_number": 1, "rows": [{"id": "saved-page-1"}]}) + "\\n")
+    checkpoint.write_text(json.dumps({"page_number": 1, "rows": [{"id": "saved-page-1"}]}) + "\n")
 
     import requests
     def always_fail(*args, **kwargs):
