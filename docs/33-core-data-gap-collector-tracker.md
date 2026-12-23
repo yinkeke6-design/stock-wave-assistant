@@ -10,7 +10,7 @@ Generated 2026-12-23 from the core-data ledger and open collector PRs. This trac
 | 4 | `industry_supply_demand_profit_chain` | PR #165 | partial real data | 624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖 |
 | 5 | `historical_suspension_resumption` | PR #152 | collector + tests | AkShare停复牌事件候选；全历史及交易所核验未完成 |
 | 6 | `historical_price_limit_rules` | PR #167 | credential blocked | Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收 |
-| 7 | `historical_st_board_rules` | PR #167; PR #166 | partial candidate | BaoStock isST + CNINFO风险警示公告；完整证券宇宙及规则有效期未验收 |
+| 7 | `historical_st_board_rules` | PR #167; PR #166 | partial real sample | BaoStock 已采集3只样本证券的日ST状态；完整证券宇宙及规则有效期未验收 |
 | 8 | `announcement_fulltext_pdf_archive` | PR #147; PR #142 | partial implementation | CNINFO PDF归档路径与分页；完整历史归档未验收 |
 | 9 | `announcement_correction_version_history` | PR #163 | candidate rows | 208条候选公告、206份PDF；8/24任务失败，版本链未关联 |
 | 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
