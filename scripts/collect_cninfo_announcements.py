@@ -163,7 +163,8 @@ def main():
                             manifest["errors"].append({"error_key": f"pdf:{aid}", "resolved": False, "announcementId": aid, "url": pdf_url, "window": window, "page": page, "error": str(exc)})
                     window_record["unique_announcement_ids"] = sorted(window_ids)
                     if not has_more_pages(rows, total_pages, page, a.page_size):
-                        total_record = int(payload.get("totalRecord") or -1)
+                        total_record_raw = payload.get("totalRecord")
+                        total_record = int(total_record_raw) if total_record_raw is not None else -1
                         window_has_errors = any(e.get("window") == window and e.get("resolved") is not True for e in manifest["errors"])
                         window_record["complete"] = total_record >= 0 and len(window_ids) == total_record and not window_has_errors
                         window_record["terminal_empty_page_seen"] = True
@@ -185,6 +186,7 @@ def main():
             except Exception as exc:
                 manifest["errors"].append({"window": window, "error": str(exc)})
             manifest["updated_at"] = datetime.now(timezone.utc).isoformat()
+            manifest["strict_pit_ready"] = False
             manifest["coverage_complete"] = bool(manifest["queried_windows"]) and all(
                 x["complete"] for x in manifest["queried_windows"]) and not any(e.get("resolved") is not True for e in manifest["errors"])
             tmp = manifest_path.with_suffix(".tmp")
