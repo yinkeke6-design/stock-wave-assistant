@@ -6,207 +6,654 @@
       "dataset_id": "shareholders_institutions_funds",
       "collector_pr": "PR #156; PR #158",
       "status": "collector + sample",
-      "limitation": "机构持仓季度接口及单证券前十大股东样本；未全市场回补"
+      "limitation": "机构持仓季度接口及单证券前十大股东样本；未全市场回补",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "company_products_technology_patents",
       "collector_pr": "PR #162",
       "status": "partial candidate acquisition + resumable collector verified",
-      "limitation": "PR #162真实采集173条候选/171 PDF；45任务中23项有候选、22项empty_unverified；文本172 extracted、1 no_text；PIT与事实核验未完成"
+      "limitation": "PR #162真实采集173条候选/171 PDF；45任务中23项有候选、22项empty_unverified；文本172 extracted、1 no_text；PIT与事实核验未完成",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "customers_suppliers_orders_capacity_yield",
       "collector_pr": "PR #162",
       "status": "partial candidate acquisition + resumable collector verified",
-      "limitation": "PR #162真实采集173条候选/171 PDF；23/45任务有候选、22项empty_unverified；需逐条结构化核验"
+      "limitation": "PR #162真实采集173条候选/171 PDF；23/45任务有候选、22项empty_unverified；需逐条结构化核验",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "industry_supply_demand_profit_chain",
       "collector_pr": "PR #165",
       "status": "partial real data",
-      "limitation": "624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖"
+      "limitation": "624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "historical_suspension_resumption",
       "collector_pr": "PR #152",
       "status": "collector + tests",
-      "limitation": "AkShare停复牌事件候选；全历史及交易所核验未完成"
+      "limitation": "AkShare停复牌事件候选；全历史及交易所核验未完成",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "PR #152当前仅逐日期候选JSONL；无跨run checkpoint/独立raw层/规范事件区间；manifest缺页数与完整源哈希；PIT公开时间未知；无live+杀进程恢复证据。"
+      }
     },
     {
       "dataset_id": "historical_price_limit_rules",
       "collector_pr": "PR #167",
       "status": "credential blocked",
-      "limitation": "Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收"
+      "limitation": "Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收",
+      "contract": {
+        "C1": true,
+        "C2": true,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "blocked",
+        "last_run_id": "51343134271",
+        "artifact": "historical-price-limit-st-rules / 17667001600",
+        "blocker": "TUSHARE_TOKEN缺失，stk_limit未请求；代码具备逐日任务/状态文件与BaoStock ST样本路径，但缺合同级raw/normalized双层、完整manifest、PIT与断网恢复实测。"
+      }
     },
     {
       "dataset_id": "historical_st_board_rules",
       "collector_pr": "PR #167; PR #166",
       "status": "partial real sample",
-      "limitation": "BaoStock isST/停牌状态已真实采集3只样本证券；完整证券宇宙、历史代码映射及交易所规则有效期仍未验收。"
+      "limitation": "BaoStock isST/停牌状态已真实采集3只样本证券；完整证券宇宙、历史代码映射及交易所规则有效期仍未验收。",
+      "contract": {
+        "C1": true,
+        "C2": true,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51343134271",
+        "artifact": "historical-price-limit-st-rules / 17667001600",
+        "blocker": "BaoStock仅3只证券真实样本；历史证券宇宙/交易日覆盖未证明；ST状态记录无已证首次公开时间，缺合同级live恢复测试及规则有效期。"
+      }
     },
     {
       "dataset_id": "announcement_fulltext_pdf_archive",
       "collector_pr": "PR #147; PR #142",
       "status": "partial implementation",
-      "limitation": "CNINFO PDF归档路径与分页；完整历史归档未验收"
+      "limitation": "CNINFO PDF归档路径与分页；完整历史归档未验收",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "announcement_correction_version_history",
       "collector_pr": "PR #163",
       "status": "partial candidate acquisition + resumable collector verified",
-      "limitation": "PR #163真实采集209条候选/207 PDF；24任务中16项有候选、8项empty_unverified；原公告版本链未关联"
+      "limitation": "PR #163真实采集209条候选/207 PDF；24任务中16项有候选、8项empty_unverified；原公告版本链未关联",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "shareholder_top10_and_control_changes",
       "collector_pr": "PR #158; PR #166",
       "status": "partial candidate",
-      "limitation": "单证券单季度前十大股东样本；控制权变更候选公告"
+      "limitation": "单证券单季度前十大股东样本；控制权变更候选公告",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "institutional_fund_holdings",
       "collector_pr": "PR #156",
       "status": "collector + tests",
-      "limitation": "季度机构持仓接口；全市场季度历史真实采集待核验"
+      "limitation": "季度机构持仓接口；全市场季度历史真实采集待核验",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "research_visits_history",
       "collector_pr": "PR #157",
       "status": "real sample",
-      "limitation": "21,173条/4,718证券；实际仅约一年覆盖"
+      "limitation": "21,173条/4,718证券；实际仅约一年覆盖",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "pledge_reduction_unlocks_history",
       "collector_pr": "PR #159; PR #171",
       "status": "bounded resumable collector implemented; regression tests passed; live collection pending",
-      "limitation": "旧真实运行51373857119被取消；artifact仅保留183页质押checkpoint（压缩14.7MB、解压121.5MB），最终JSONL为空。PR #171已增加每feed每轮20页上限、跨Actions缓存续采、追加去重和部分页落盘；最新测试51382066389通过，更新后的真实采集仍待artifact核验。解禁旧样本29,122条；质押快照非PIT历史。"
+      "limitation": "旧真实运行51373857119被取消；artifact仅保留183页质押checkpoint（压缩14.7MB、解压121.5MB），最终JSONL为空。PR #171已增加每feed每轮20页上限、跨Actions缓存续采、追加去重和部分页落盘；最新测试51382066389通过，更新后的真实采集仍待artifact核验。解禁旧样本29,122条；质押快照非PIT历史。",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "lhb_institutional_trading_history",
       "collector_pr": "PR #151",
       "status": "collector + tests",
-      "limitation": "龙虎榜机构交易采集器；完整历史真实覆盖未验收"
+      "limitation": "龙虎榜机构交易采集器；完整历史真实覆盖未验收",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "company_product_patent_certification_history",
       "collector_pr": "PR #162",
       "status": "partial candidate acquisition + resumable collector verified",
-      "limitation": "PR #162采集50条公告候选；172条PDF文本成功提取（全域），不等于专利登记/量产事实"
+      "limitation": "PR #162采集50条公告候选；172条PDF文本成功提取（全域），不等于专利登记/量产事实",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "company_customer_supplier_order_history",
       "collector_pr": "PR #162",
       "status": "partial candidate acquisition + resumable collector verified",
-      "limitation": "PR #162采集92条公告候选；需全文结构化核验，不等于完整订单台账"
+      "limitation": "PR #162采集92条公告候选；需全文结构化核验，不等于完整订单台账",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "production_capacity_mass_production_yield_history",
       "collector_pr": "PR #162",
       "status": "partial candidate acquisition + resumable collector verified",
-      "limitation": "PR #162采集31条公告候选；需结构化产能、量产、良率数据"
+      "limitation": "PR #162采集31条公告候选；需结构化产能、量产、良率数据",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "industry_price_inventory_capacity_history",
       "collector_pr": "PR #165",
       "status": "partial real data",
-      "limitation": "现货价格/基差/上期所仓单；产能利用率与行业全覆盖缺失"
+      "limitation": "现货价格/基差/上期所仓单；产能利用率与行业全覆盖缺失",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "industry_supply_demand_profit_pool_history",
       "collector_pr": "PR #165",
       "status": "partial real data",
-      "limitation": "部分价格和仓单样本；供需平衡与利润池尚未建立"
+      "limitation": "部分价格和仓单样本；供需平衡与利润池尚未建立",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "policy_news_original_source_archive",
       "collector_pr": "PR #154",
       "status": "collector + tests",
-      "limitation": "官方RSS/Atom来源归档；全政策来源覆盖未验收"
+      "limitation": "官方RSS/Atom来源归档；全政策来源覆盖未验收",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "financial_statement_restatement_versions",
       "collector_pr": "PR #163",
       "status": "partial candidate acquisition + resumable collector verified",
-      "limitation": "PR #163采集15条重述候选；原报告、报告期、重述数值和首次披露时点未关联"
+      "limitation": "PR #163采集15条重述候选；原报告、报告期、重述数值和首次披露时点未关联",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "corporate_action_event_history",
       "collector_pr": "PR #145",
       "status": "small sample",
-      "limitation": "3证券/2024–2026样本；不是全市场全历史"
+      "limitation": "3证券/2024–2026样本；不是全市场全历史",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "issuer_legal_entity_control_asset_history",
       "collector_pr": "PR #166",
       "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
-      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。"
+      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
+      "contract": {
+        "C1": true,
+        "C2": true,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "PR #166只有CNINFO候选公告与PDF；issuer_id必须保持UNRESOLVED，未证明法律主体/控制权/资产交割；PIT未知，缺合同级live恢复测试。"
+      }
     },
     {
       "dataset_id": "security_listing_delisting_name_change_history",
       "collector_pr": "PR #166",
       "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
-      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。"
+      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
+      "contract": {
+        "C1": true,
+        "C2": true,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "PR #166有分页与Actions跨run checkpoint、PDF raw及候选JSONL、任务状态；但manifest无逐源文件/全量raw+normalized完整哈希证明，源公告时间未验证为first_public_at/known_at，缺合同级live恢复测试。"
+      }
     },
     {
       "dataset_id": "security_identifier_crosswalk_history",
       "collector_pr": "PR #166",
       "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
-      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。"
+      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
+      "contract": {
+        "C1": true,
+        "C2": true,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "PR #166候选代码映射公告可续采，但没有经法律主体/交易所原始记录确认的规范crosswalk；PIT时间未知，缺合同级live恢复测试。"
+      }
     },
     {
       "dataset_id": "security_board_st_risk_status_history",
       "collector_pr": "PR #166; PR #167",
       "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
-      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。"
+      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "macro_industry_market_time_series",
       "collector_pr": "PR #164; PR #165",
       "status": "partial real data",
-      "limitation": "宏观788条 + 商品624条；行业/市场序列和修订时点未齐"
+      "limitation": "宏观788条 + 商品624条；行业/市场序列和修订时点未齐",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "historical_index_constituents_weights",
       "collector_pr": "PR #160",
       "status": "real sample",
-      "limitation": "4指数3,700条快照；历史生效日与全指数覆盖缺失"
+      "limitation": "4指数3,700条快照；历史生效日与全指数覆盖缺失",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "margin_financing_short_selling_history",
       "collector_pr": "PR #149",
       "status": "collector + tests",
-      "limitation": "融资融券采集器；全历史、北交所和证券出借范围未验收"
+      "limitation": "融资融券采集器；全历史、北交所和证券出借范围未验收",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "block_trade_history",
       "collector_pr": "PR #150",
       "status": "collector + tests",
-      "limitation": "大宗交易采集器；完整历史覆盖未验收"
+      "limitation": "大宗交易采集器；完整历史覆盖未验收",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "share_capital_free_float_history",
       "collector_pr": "PR #153",
       "status": "collector + tests",
-      "limitation": "股本流通股历史采集器；字段映射与全市场覆盖待验收"
+      "limitation": "股本流通股历史采集器；字段映射与全市场覆盖待验收",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "insider_management_share_trade_history",
       "collector_pr": "PR #155",
       "status": "collector + tests",
-      "limitation": "高管/股东增减持两类接口；公告原文及首次披露时点待验收"
+      "limitation": "高管/股东增减持两类接口；公告原文及首次披露时点待验收",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     },
     {
       "dataset_id": "market_daily_breadth_turnover_sentiment_history",
       "collector_pr": "PR #161",
       "status": "real sample",
-      "limitation": "113条单日情绪代理记录；不等于全市场涨跌家数和总成交额历史"
+      "limitation": "113条单日情绪代理记录；不等于全市场涨跌家数和总成交额历史",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
     }
   ],
   "global_gate": {
     "main_merged": false,
     "strict_pit_ready": false,
     "full_history_verified": false,
-    "live_strategy_approval": false
+    "live_strategy_approval": false,
+    "contract_v1_passed_domains": 0
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24"
+  "last_updated_at": "2026-12-24",
+  "calendar_dependency": {
+    "dataset_id": "exchange_trading_calendar",
+    "source_pr": 137,
+    "contract": {
+      "C1": true,
+      "C2": false,
+      "C3": false,
+      "C4": false,
+      "C5": false,
+      "C6": false,
+      "C7": false,
+      "contract_status": "partial",
+      "last_run_id": null,
+      "artifact": null,
+      "blocker": "BaoStock查询及单文件manifest已实现；没有跨run checkpoint、空/失败/部分状态逐页落盘、raw+normalized双层、完整页级manifest、PIT字段和杀进程恢复证据。"
+    }
+  }
 }
