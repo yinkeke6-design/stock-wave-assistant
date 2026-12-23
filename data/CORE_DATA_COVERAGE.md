@@ -147,3 +147,17 @@ The inventory audit found that several distinct historical evidence classes were
 - Macro/industry market time series: rates, FX, commodity/futures, product prices, inventory and utilization.
 
 These seven are explicitly marked not implemented until source-backed records exist. PR #128's validator and regression tests now require all 38 IDs; validation is queued for the latest commit.
+
+
+## Coverage ledger expanded to 44 mandatory datasets
+
+A second omission audit split out six market-structure/flow inputs that must not be hidden inside generic market data:
+
+- Historical index constituents and weights.
+- Margin financing and securities lending/short-selling history.
+- Exchange block-trade history.
+- Point-in-time share capital and free-float history.
+- Director, supervisor, executive and controller share-trading history.
+- Daily market breadth, turnover and sentiment series (advancers/decliners, limit-up/down, broken boards and limit-up ladder).
+
+All six are explicitly marked not implemented pending source-backed records. PR #128's exact required-ID set and regression test are being expanded accordingly; this is a completeness-control change, not a claim that these data have been collected.
