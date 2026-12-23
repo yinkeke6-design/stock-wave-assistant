@@ -161,3 +161,8 @@ A second omission audit split out six market-structure/flow inputs that must not
 - Daily market breadth, turnover and sentiment series (advancers/decliners, limit-up/down, broken boards and limit-up ladder).
 
 All six are explicitly marked not implemented pending source-backed records. PR #128's exact required-ID set and regression test are being expanded accordingly; this is a completeness-control change, not a claim that these data have been collected.
+
+
+## Current 44-domain status snapshot
+
+At the latest ledger snapshot: 44 mandatory datasets total; 6 partial, 4 running, 33 not implemented, 1 not PIT-ready, 0 verified complete. This is deliberately fail-closed. The validator's required-ID set and ledger each contain exactly 44 unique IDs, with no missing or extra IDs at the last comparison. No strategy is approved for live use.
