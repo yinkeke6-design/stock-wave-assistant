@@ -59,7 +59,8 @@ def collect(dates,securities,outdir,token=None,baostock_session=None):
     root=Path(outdir); root.mkdir(parents=True,exist_ok=True); data=root/'price_limit_st_status.jsonl'
     token=token if token is not None else os.environ.get('TUSHARE_TOKEN','')
     tasks=[]; counts={'price_limit_rows':0,'st_status_rows':0,'empty_unverified':0,'failed':0,'blocked_credentials':0}
-    st_rows,st_tasks=fetch_baostock_st(securities,min(dates),max(dates),dates,session=baostock_session)
+    st_start=datetime.strptime(min(dates),'%Y%m%d').date().isoformat(); st_end=datetime.strptime(max(dates),'%Y%m%d').date().isoformat()
+    st_rows,st_tasks=fetch_baostock_st(securities,st_start,st_end,dates,session=baostock_session)
     for row in st_rows: counts['st_status_rows']+=1
     for task in st_tasks:
         tasks.append(task)
