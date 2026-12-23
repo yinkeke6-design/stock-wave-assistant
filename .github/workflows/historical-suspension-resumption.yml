@@ -1,5 +1,12 @@
 name: Historical suspension resumption collector CONTRACT-v1 checks
 on:
+  push:
+    branches:
+      - "feat/historical-suspension-resumption-collector-20261223"
+    paths:
+      - "scripts/collect_historical_suspension_resumption.py"
+      - "tests/test_collect_historical_suspension_resumption.py"
+      - ".github/workflows/historical-suspension-resumption.yml"
   pull_request:
     paths:
       - "scripts/collect_historical_suspension_resumption.py"
