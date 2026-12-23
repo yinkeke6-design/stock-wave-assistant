@@ -32,3 +32,6 @@ The JSON records the observed run IDs and known limitations as of 2026-12-23. Up
 - Announcement run `51230193028`: validation succeeded, eight collection shards were in progress and twelve queued at the latest check; no data artifacts were available at audit time.
 
 These are observed partial results, not completion claims. The JSON ledger carries the per-domain status and limitations.
+
+- Corrected financial acquisition run `51251829471` and its regression-test run `51251853731` are pending; no corrected financial data is counted yet.
+- BSE parser/resume rerun and validation run `51252113526` are pending; no new BSE daily rows are counted yet.
