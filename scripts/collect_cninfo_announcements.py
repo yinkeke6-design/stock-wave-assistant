@@ -72,6 +72,17 @@ def fetch_page(s: requests.Session, *, stock_param: str, se_date: str,
     return body
 
 
+def announcement_version_key(announcement_id: Any, payload_hash: str) -> str:
+    identity = str(announcement_id) if announcement_id not in (None, "") else payload_hash
+    return f"{identity}:{payload_hash}"
+
+
+def stored_version_key(record: dict) -> str:
+    raw = record.get("raw_payload") or {}
+    payload_hash = record.get("raw_payload_hash") or stable_hash(raw)
+    return announcement_version_key(record.get("announcement_id") or stable_hash(raw), payload_hash)
+
+
 def normalize(row: dict, *, code: str, org: dict, captured: str) -> dict:
     ts=row.get("announcementTime")
     iso=None
@@ -129,8 +140,37 @@ def collect(code: str, start: str, end: str, out_root: Path, column: str,
     out=out_root/code; out.mkdir(parents=True,exist_ok=True)
     data_path=out/f"announcements_{code}_{start}_{end}.jsonl.gz"
     checkpoint=out/"checkpoint.json"; manifest_path=out/"manifest.json"
-    state=json.loads(checkpoint.read_text("utf-8")) if checkpoint.exists() else {"completed_pages":[],"seen_ids":[],"page_counts":{}}
-    seen=set(state.get("seen_ids",[])); completed=set(state.get("completed_pages",[]))
+    empty_state={"completed_pages":[],"seen_ids":[],"seen_version_keys":[],"page_counts":{},"page_fingerprints":{}}
+    state=json.loads(checkpoint.read_text("utf-8")) if checkpoint.exists() else dict(empty_state)
+    state.setdefault("page_fingerprints",{})
+    # The gzip data file is the source of truth. Never trust a checkpoint that
+    # claims pages/IDs were written when the corresponding data file is missing
+    # or unreadable; rebuild the archive from source pages instead.
+    seen=set(); seen_ids=set()
+    if data_path.exists():
+        try:
+            with gzip.open(data_path,"rt",encoding="utf-8") as saved:
+                for line in saved:
+                    if not line.strip(): continue
+                    record=json.loads(line)
+                    raw=record.get("raw_payload") or {}
+                    identity=str(record.get("announcement_id") or stable_hash(raw))
+                    seen_ids.add(identity)
+                    seen.add(stored_version_key(record))
+        except Exception:
+            data_path.unlink(missing_ok=True)
+            state=dict(empty_state)
+            seen=set(); seen_ids=set()
+    else:
+        state=dict(empty_state)
+    saved_versions=set(state.get("seen_version_keys",[]))
+    saved_ids=set(state.get("seen_ids",[]))
+    if (saved_versions and saved_versions != seen) or (not saved_versions and saved_ids and saved_ids != seen_ids):
+        state["completed_pages"]=[]
+        state["page_fingerprints"]={}
+    state["seen_ids"]=sorted(seen_ids)
+    state["seen_version_keys"]=sorted(seen)
+    completed=set(state.get("completed_pages",[]))
     s=make_session(); captured=datetime.now(timezone.utc).isoformat()
     org=resolve_org(s,code); stock_param=f"{code},{org['orgId']}"
     # CNINFO BJSE column has intermittent HTTP 500s. Empirical fallback for
@@ -164,15 +204,21 @@ def collect(code: str, start: str, end: str, out_root: Path, column: str,
                 if not page_rows:
                     empty_page=page
                     break
-                page_fingerprint=stable_hash([r.get("announcementId") or stable_hash(r) for r in page_rows])
+                page_fingerprint=stable_hash([
+                    announcement_version_key(r.get("announcementId"),stable_hash(r))
+                    for r in page_rows
+                ])
                 if state.get("page_fingerprints",{}).get(str(page))==page_fingerprint:
                     # Page was durably written before a crash; don't append twice.
                     page+=1; continue
                 for raw in page_rows:
-                    key=str(raw.get("announcementId") or stable_hash(raw))
+                    payload_hash=stable_hash(raw)
+                    identity=str(raw.get("announcementId") or payload_hash)
+                    key=announcement_version_key(identity,payload_hash)
                     if key in seen:
                         duplicate_count+=1; continue
                     seen.add(key)
+                    seen_ids.add(identity)
                     item=normalize(raw,code=code,org=org,captured=captured)
                     gz.write(json.dumps(item,ensure_ascii=False)+"\n"); rows_written+=1
                     if pdf_sample and not pdf_status and item.get("pdf_url"):
@@ -181,7 +227,8 @@ def collect(code: str, start: str, end: str, out_root: Path, column: str,
                 gz.flush()
                 state.setdefault("page_fingerprints",{})[str(page)]=page_fingerprint
                 state["completed_pages"]=sorted(set(state.get("completed_pages",[]))|{page})
-                state["seen_ids"]=sorted(seen)
+                state["seen_ids"]=sorted(seen_ids)
+                state["seen_version_keys"]=sorted(seen)
                 state["last_page"]=page
                 state["updated_at"]=datetime.now(timezone.utc).isoformat()
                 atomic_json(checkpoint,state)
@@ -195,8 +242,10 @@ def collect(code: str, start: str, end: str, out_root: Path, column: str,
       "column":actual_column,"requested_column":column,"start":start,"end":end,"page_size":page_size,
       "reported_total":total,"reported_totalpages":reported_pages,
       "pages_completed":len(state.get("completed_pages",[])),"last_page":state.get("last_page"),
-      "empty_terminating_page":empty_page,"unique_ids_seen":len(seen),
+      "empty_terminating_page":empty_page,"unique_ids_seen":len(seen_ids),
+      "unique_source_versions_seen":len(seen),
       "new_rows_this_run":rows_written,"duplicates_this_run":duplicate_count,
+      "duplicate_conflict_count":len(seen)-len(seen_ids),
       "failed_pages":failed_pages,"pdf_sample":pdf_status,"captured_at":captured,
       "data_file":str(data_path),"data_file_sha256":hashlib.sha256(data_path.read_bytes()).hexdigest() if data_path.exists() else None,
       "reconciliation":{"unique_vs_reported_total":len(seen)-total,"complete_by_empty_page":empty_page is not None and not failed_pages},
