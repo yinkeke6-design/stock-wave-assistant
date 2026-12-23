@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T05:55:00Z",
+  "generated_at": "2026-12-23T05:58:00Z",
   "timezone": "UTC",
   "policy": {
     "completeness_requires_verified_artifacts": true,
@@ -714,6 +714,153 @@
       "run_id": null,
       "limitations": [
         "Existing snapshots are not a complete original-source policy/news archive; no complete publication-time and correction history."
+      ]
+    },
+    {
+      "dataset_id": "financial_statement_restatement_versions",
+      "domain": "fundamental",
+      "source": "CNINFO original filings and issuer restatement disclosures required",
+      "source_url": null,
+      "requested_range": "Historical financial statement versions and correction timeline",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No versioned original/restated three-statement corpus with source announcement IDs and first-public timestamps."
+      ]
+    },
+    {
+      "dataset_id": "corporate_action_event_history",
+      "domain": "market",
+      "source": "SSE/SZSE/BSE and issuer original corporate-action disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical corporate actions",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "Adjustment factors are present only partially; raw dividend, rights issue, split/consolidation, allotment, buyback, share incentive, merger and ex-date event history is not independently complete."
+      ]
+    },
+    {
+      "dataset_id": "issuer_legal_entity_control_asset_history",
+      "domain": "company_identity",
+      "source": "Issuer filings, SAMR and exchange disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical legal-entity and control timeline",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified timeline for legal entity changes, actual controller changes, major asset injection/disposal, spin-off, merger, reorganization and business-scope changes."
+      ]
+    },
+    {
+      "dataset_id": "security_listing_delisting_name_change_history",
+      "domain": "security_identity",
+      "source": "SSE/SZSE/BSE official issuer and listing records required",
+      "source_url": null,
+      "requested_range": "Full historical listing lifecycle",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "Current security master is not a complete historical listing, suspension, delisting, relisting, code/name change and board-transfer event history."
+      ]
+    },
+    {
+      "dataset_id": "security_identifier_crosswalk_history",
+      "domain": "security_identity",
+      "source": "Exchange issuer IDs, CNINFO orgId and market-data provider mappings required",
+      "source_url": null,
+      "requested_range": "Full historical identifier crosswalk",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified effective-dated crosswalk among exchange security code, BaoStock code, Eastmoney code, CNINFO orgId, issuer legal entity and predecessor/successor identities."
+      ]
+    },
+    {
+      "dataset_id": "security_board_st_risk_status_history",
+      "domain": "market_rules",
+      "source": "SSE/SZSE/BSE original daily security status and rule records required",
+      "source_url": null,
+      "requested_range": "Full historical board/ST/risk-warning status",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "Rule tables alone do not prove per-security effective-dated ST/*ST, delisting-risk warning, board migration, listing regime and trading-status history."
+      ]
+    },
+    {
+      "dataset_id": "macro_industry_market_time_series",
+      "domain": "industry_macro",
+      "source": "Official macro, exchange and industry association sources required",
+      "source_url": null,
+      "requested_range": "Full historical macro and industry time series",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified longitudinal rates, FX, commodity/futures, freight, product price, inventory and industry utilization data with point-in-time source timestamps."
       ]
     }
   ]
