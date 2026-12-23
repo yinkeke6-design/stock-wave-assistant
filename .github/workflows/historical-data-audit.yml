@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   collect:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'schedule'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'schedule') && (matrix.shard == 0 || inputs.mode == 'full')
     name: BaoStock shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
