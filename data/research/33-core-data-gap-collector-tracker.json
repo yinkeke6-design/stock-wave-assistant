@@ -424,8 +424,8 @@
     {
       "dataset_id": "issuer_legal_entity_control_asset_history",
       "collector_pr": "PR #166",
-      "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
-      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
+      "status": "partial bounded historical candidate acquisition",
+      "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -435,16 +435,16 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": null,
-        "artifact": "17680454639（有限窗口候选）",
-        "blocker": "PR #166仅控制权/资产事项候选公告与PDF；不能证明法律主体身份、控制权生效及资产交割。issuer_id必须UNRESOLVED；现有有限窗口不能证明全历史，manifest/PIT/live恢复证据不齐。"
+        "last_run_id": "51382200143",
+        "artifact": "security-lifecycle-control-candidates / 17684638470",
+        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
       }
     },
     {
       "dataset_id": "security_listing_delisting_name_change_history",
       "collector_pr": "PR #166",
-      "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
-      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
+      "status": "partial bounded historical candidate acquisition",
+      "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -454,16 +454,16 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": null,
-        "artifact": "17680454639（2026-12-01至23有限窗口候选，不是全历史合同产物）",
-        "blocker": "PR #166有CNINFO候选公告分页/续采与PDF/JSONL，但现有产物仅近期窗口；未证明1990年至今完整证券生命周期覆盖；manifest逐文件哈希/PIT首次公开时间/合同级live恢复测试缺失。"
+        "last_run_id": "51382200143",
+        "artifact": "security-lifecycle-control-candidates / 17684638470",
+        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
       }
     },
     {
       "dataset_id": "security_identifier_crosswalk_history",
       "collector_pr": "PR #166",
-      "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
-      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
+      "status": "partial bounded historical candidate acquisition",
+      "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -473,16 +473,16 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": null,
-        "artifact": "17680454639（有限窗口候选）",
-        "blocker": "PR #166仅代码变更/简称变更公告候选，不能形成经交易所及法律主体核验的连续crosswalk；无全历史覆盖证据，manifest/PIT/live恢复证据不齐。"
+        "last_run_id": "51382200143",
+        "artifact": "security-lifecycle-control-candidates / 17684638470",
+        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
       }
     },
     {
       "dataset_id": "security_board_st_risk_status_history",
       "collector_pr": "PR #166; PR #167",
-      "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
-      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。",
+      "status": "partial bounded historical candidate acquisition",
+      "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -492,9 +492,9 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51343134271",
-        "artifact": "17667001600（3证券日ST样本；另有PR #166近期公告候选）",
-        "blocker": "可运行候选公告与BaoStock ST状态样本，但仅3只证券/有限近期公告；未建立完整证券宇宙的有效起止区间与官方核验，缺合同manifest哈希、首次公开PIT与live恢复测试。"
+        "last_run_id": "51382200143",
+        "artifact": "security-lifecycle-control-candidates / 17684638470",
+        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
       }
     },
     {
@@ -639,7 +639,7 @@
     "contract_v1_passed_domains": 0
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24",
+  "last_updated_at": "2026-12-24T02:00:00+08:00",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
