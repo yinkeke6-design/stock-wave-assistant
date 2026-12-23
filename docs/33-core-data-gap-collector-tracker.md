@@ -9,8 +9,8 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 3 | `customers_suppliers_orders_capacity_yield` | PR #162 | partial candidate acquisition + resumable collector verified | 173条候选；需全文结构化核验，非已验证订单/产能事实 |
 | 4 | `industry_supply_demand_profit_chain` | PR #165 | partial real data | 624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖 |
 | 5 | `historical_suspension_resumption` | PR #152 | collector + tests | AkShare停复牌事件候选；全历史及交易所核验未完成 |
-| 6 | `historical_price_limit_rules` | PR #167; PR #170 | run 51401870028 in progress | BaoStock交易日历/期末可用证券宇宙及限量ST样本正在真实采集；不是全历史涨跌停规则，Tushare stk_limit仍缺TUSHARE_TOKEN |
-| 7 | `historical_st_board_rules` | PR #167; PR #166; PR #170 | run 51401870028 in progress | 限量BaoStock日状态ST样本采集中；官方规则原文、退市证券、有效区间与PIT仍缺 |
+| 6 | `historical_price_limit_rules` | PR #167; PR #170 | run 51401870028 partial | 17交易日×3证券，ST状态51行、涨跌停0行；17项涨跌停任务因缺TUSHARE_TOKEN阻断；artifact 17692117553 |
+| 7 | `historical_st_board_rules` | PR #167; PR #166; PR #170 | run 51401870028 partial | BaoStock返回51条日状态ST样本；不等于官方规则手册/有效区间历史；artifact 17692117553 |
 | 8 | `announcement_fulltext_pdf_archive` | PR #147; PR #142 | run 51401501289 completed partial | 2026-12-16~23沪深北三市场共180条记录；每市场2页、3项errors，coverage_complete=false；artifact 17691259773（327,563,253 bytes），ZIP SHA256 64d33822bf5808965dff9feced45dc82e56511cccbe115c0d31d179bc891ecd5 |
 | 9 | `announcement_correction_version_history` | PR #163 | partial candidate acquisition + resumable collector verified | 209条候选/207 PDF；24任务中16项有候选、8项empty_unverified；原版本链未关联 |
 | 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
@@ -30,8 +30,8 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 24 | `security_listing_delisting_name_change_history` | PR #166 | bounded broad-window candidate run 51382200143; 633 rows | run 51382200143：该域633条候选；最多3页/任务；artifact 17684638470。上市/退市/更名有效日期仍需交易所对账；全历史、normalized、PIT、强杀续采未验收。 |
 | 25 | `security_identifier_crosswalk_history` | PR #166 | bounded broad-window candidate run 51382200143; 362 rows | run 51382200143：该域362条候选；最多3页/任务；artifact 17684638470。代码映射和法律主体连续性未确认；全历史、normalized、PIT、强杀续采未验收。 |
 | 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | bounded broad-window candidate run 51382200143; 365 rows | run 51382200143：该域365条候选；最多3页/任务；artifact 17684638470。ST状态起止区间和板块规则仍需官方核验；全历史、normalized、PIT、强杀续采未验收。 |
-| 27 | `macro_industry_market_time_series` | PR #164; PR #165 | run 51402075896 failed; retry 51402263712 queued | 首次真实采集因缺少akshare运行依赖失败；已补依赖推送重跑，待新run结果 |
-| 28 | `historical_index_constituents_weights` | PR #160 | run 51402149717 in progress | 四指数成分及权重真实快照采集中；完成后核对行数与artifact；历史生效日和全指数覆盖仍缺 |
+| 27 | `macro_industry_market_time_series` | PR #164; PR #165 | run 51402263712 partial source pass | 四个宏观feed共788行，0 empty/failed；artifact 17691793535；不含完整行业/市场序列与修订时点 |
+| 28 | `historical_index_constituents_weights` | PR #160 | retry run 51402523560 queued | 首次因代码文件换行转义错误失败（2个provider任务）；已修复输入并推送重跑 |
 | 29 | `margin_financing_short_selling_history` | PR #149 | bounded live-source smoke passed: 12,354 rows | run 51399641239：4个近期交易日、沪深两市12,354行，2任务empty_unverified、0 failed；artifact 17691061375；全历史、证券出借、normalized、PIT及强杀续采未验收 |
 | 30 | `block_trade_history` | PR #150 | bounded live-source smoke passed: 70 rows | run 51399166756：修正AkShare参数后，2026-12-23单日70行，artifact 17691300997；全历史、normalized、PIT及强杀续采未验收 |
 | 31 | `share_capital_free_float_history` | PR #153 | bounded live-source smoke passed: 16 rows | run 51398904222：3证券、2026-01-01至2026-12-23返回16条；artifact 17690179197；全市场历史、字段/公司行动核对、normalized、PIT及强杀续采未验收 |
