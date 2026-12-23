@@ -87,14 +87,14 @@
         "C1": true,
         "C2": false,
         "C3": true,
-        "C4": false,
-        "C5": false,
-        "C6": false,
+        "C4": true,
+        "C5": true,
+        "C6": true,
         "C7": false,
         "contract_status": "partial",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "PR #152当前仅逐日期候选JSONL；无跨run checkpoint/独立raw层/规范事件区间；manifest缺页数与完整源哈希；PIT公开时间未知；无live+杀进程恢复证据。"
+        "blocker": "已补真实AkShare适配器、按日期任务checkpoint、失败/空响应重试、raw_provider_rows.jsonl与normalized_candidates.jsonl、manifest含参数/任务计数/哈希；但stock_tfp_em无分页参数，无法证明C2全历史分页；尚无真实live连通artifact及进程中断恢复实测，C7不通过。PIT首次公开时间/known_at目前UNKNOWN。"
       }
     },
     {
