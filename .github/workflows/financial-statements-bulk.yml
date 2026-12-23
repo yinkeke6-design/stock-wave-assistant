@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - feat/financial-statements-bulk-collector-20261223
+      - fix/financial-three-statement-adapter-20261223
     paths:
       - "scripts/collect_financial_statements.py"
       - ".github/workflows/financial-statements-bulk.yml"
