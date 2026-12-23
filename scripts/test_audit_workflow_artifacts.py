@@ -68,6 +68,25 @@ class ArtifactInventoryTests(unittest.TestCase):
             for f in report["findings"]
         ))
 
+    def test_expired_artifacts_do_not_count_as_live_shards(self):
+        runs = [{
+            "id": 14,
+            "name": "Full-universe announcement backfill",
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": "2026-12-23T00:00:00Z",
+        }]
+        artifacts = [{
+            "name": f"company-announcements-shard-{i}-14",
+            "size_in_bytes": 10,
+            "expired": i != 0,
+            "workflow_run": {"id": 14},
+        } for i in range(20)]
+        report = build_inventory(runs, artifacts, "2026-12-23T00:00:00Z")
+        self.assertEqual(report["runs"][0]["artifact_count"], 20)
+        self.assertEqual(report["runs"][0]["unexpired_artifact_count"], 1)
+        self.assertEqual(report["runs"][0]["shard_artifact_counts"]["announcements"], 1)
+
     def test_non_data_runs_are_excluded(self):
         runs = [{
             "id": 13,
