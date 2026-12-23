@@ -14,7 +14,8 @@ def rows_of(x):
 def collect(outdir,providers=None):
     if providers is None:
         ak=importlib.import_module('akshare')
-        providers={'cpi':ak.macro_china_cpi,'ppi':ak.macro_china_ppi,'gdp':ak.macro_china_gdp,'money_supply':ak.macro_china_money_supply}
+        money_supply=getattr(ak,'macro_china_money_supply_em',None) or getattr(ak,'macro_china_money_supply')
+        providers={'cpi':ak.macro_china_cpi,'ppi':ak.macro_china_ppi,'gdp':ak.macro_china_gdp,'money_supply':money_supply}
     out=Path(outdir); out.mkdir(parents=True,exist_ok=True); data=out/'macro_economic_series.jsonl'
     tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0};
     with data.open('w',encoding='utf-8') as f:
