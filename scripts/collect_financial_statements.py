@@ -72,24 +72,32 @@ def normalize_records(df, code, captured_at, statement_type):
 
 STATEMENT_TYPES = ("资产负债表", "利润表", "现金流量表")
 
-def collect_security_statements(fetch, code):
-    """Fetch all three statements and report empty/error responses separately."""
+def collect_security_statements(fetch, code, retries=3, sleep=time.sleep):
+    """Fetch all three statements with bounded retries and explicit empty/error states."""
     symbol = code.replace(".", "")
     records, nonempty_types, empty_types, errors = [], [], [], []
     for statement_type in STATEMENT_TYPES:
-        try:
-            frame = fetch(symbol=symbol, indicator=statement_type)
-            captured_at = datetime.now(timezone.utc).isoformat()
-            if frame is None or not hasattr(frame, "to_dict"):
-                raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
-            statement_records = normalize_records(frame, code, captured_at, statement_type)
-            if statement_records:
-                records.extend(statement_records)
-                nonempty_types.append(statement_type)
-            else:
-                empty_types.append(statement_type)
-        except Exception as exc:
-            errors.append({"code": code, "statement_type": statement_type, "error": str(exc)})
+        last_error = None
+        for attempt in range(1, retries + 1):
+            try:
+                frame = fetch(symbol=symbol, indicator=statement_type)
+                captured_at = datetime.now(timezone.utc).isoformat()
+                if frame is None or not hasattr(frame, "to_dict"):
+                    raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
+                statement_records = normalize_records(frame, code, captured_at, statement_type)
+                if statement_records:
+                    records.extend(statement_records)
+                    nonempty_types.append(statement_type)
+                else:
+                    empty_types.append(statement_type)
+                last_error = None
+                break
+            except Exception as exc:
+                last_error = exc
+                if attempt < retries:
+                    sleep(min(2 ** (attempt - 1), 15))
+        if last_error is not None:
+            errors.append({"code": code, "statement_type": statement_type, "error": str(last_error), "attempts": retries})
     return records, nonempty_types, empty_types, errors
 
 def main():
@@ -98,7 +106,7 @@ def main():
     p.add_argument("--shard-index",type=int,required=True)
     p.add_argument("--shard-count",type=int,default=8)
     p.add_argument("--output",default="financial-output")
-    p.add_argument("--pause",type=float,default=0.25)
+    p.add_argument("--pause",type=float,default=0.25)\n    p.add_argument("--retries",type=int,default=3)
     a=p.parse_args()
     out=Path(a.output); out.mkdir(parents=True,exist_ok=True)
     universe=get_universe()
@@ -111,7 +119,7 @@ def main():
         raise RuntimeError("AkShare stock_financial_report_sina adapter unavailable; refusing silent empty output")
     for n,sec in enumerate(selected,1):
         code=sec["code"]
-        records, nonempty_types, empty_types, errors=collect_security_statements(fetch,code)
+        records, nonempty_types, empty_types, errors=collect_security_statements(fetch,code,retries=max(1,a.retries))
         rows.extend(records)
         for record in records:
             statement_record_counts[record["statement_type"]] += 1
@@ -134,7 +142,7 @@ def main():
         for item in rows: f.write(json.dumps(item,ensure_ascii=False,allow_nan=False)+"\n")
     summary={
       "schema_version":1,"dataset_id":"financial_statements_raw_sina",
-      "source":"AkShare stock_financial_report_sina","source_url":"https://finance.sina.com.cn/",
+      "source":"AkShare stock_financial_report_sina","source_url":"https://quotes.sina.cn/cn/api/openapi.php/CompanyFinanceService.getFinanceReport2022",\n      "akshare_version":getattr(ak,"__version__","unknown"),
       "collection_started_at":collection_started_at,"collection_finished_at":datetime.now(timezone.utc).isoformat(),"shard_index":a.shard_index,"shard_count":a.shard_count,
       "universe_source":"BaoStock query_stock_basic type=1",
       "universe_count_provider_returned":len(universe),"assigned_security_count":len(selected),
