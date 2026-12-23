@@ -1,4 +1,4 @@
-name: Pledge, reduction and unlock history collector
+name: Pledge, reduction and unlock history collector (source verification)
 on:
   pull_request:
     paths:
