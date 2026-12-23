@@ -35,3 +35,13 @@ These are observed partial results, not completion claims. The JSON ledger carri
 
 - Corrected financial acquisition run `51251829471` and its regression-test run `51251853731` are pending; no corrected financial data is counted yet.
 - BSE parser/resume rerun and validation run `51252113526` are pending; no new BSE daily rows are counted yet.
+
+
+## Correction — completed announcement-index run found in artifact audit (2026-12-23)
+
+- A broader Actions/artifact reconciliation found that announcement run `51007495901` completed all 20/20 shard jobs and produced 20 shard artifacts. The earlier snapshot incorrectly focused only on the newer run `51230193028` and omitted this completed run.
+- Artifacts from shard 0 and shard 19 were downloaded and inspected. Their manifests report 404,402 and 424,369 deduplicated records respectively. These are sample shard counts, not a whole-run total; the total remains unknown until all 20 manifests are aggregated.
+- The sampled manifests report 518/658 and 513/657 successful calendar days, and 140/658 and 144/657 `empty_unverified_days`. Those empty dates are not proof that no announcements existed.
+- The source is the Eastmoney public announcement-index API, not a complete CNINFO/exchange original full-text/PDF archive. Both inspected manifests explicitly set `strict_pit_ready=false`; exact `first_public_at` and `known_at` remain unavailable.
+- Newer run `51230193028` is separate and remains active: latest check showed 6 shards in progress, 14 queued, and no artifacts. Do not conflate its state with the completed older run.
+- This correction improves the inventory but does not upgrade the announcement dataset beyond `partial`. The complete 20-manifest aggregation, index-to-original-document reconciliation, PDF/full-text coverage, issuer lifecycle coverage, correction-version links and PIT timestamps remain outstanding.
