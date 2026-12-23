@@ -139,7 +139,7 @@
     {
       "dataset_id": "announcement_fulltext_pdf_archive",
       "collector_pr": "PR #147; PR #142",
-      "status": "partial implementation",
+      "status": "bounded live acquisition started; run queued",
       "limitation": "CNINFO PDF归档路径与分页；完整历史归档未验收",
       "contract": {
         "C1": false,
@@ -149,10 +149,17 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
+        "contract_status": "partial",
+        "last_run_id": "51401501289",
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "Bounded CNINFO run queued; wait for live source result. Page cap 2/month is deliberately not full-history coverage. Raw PDF + manifest acquisition only; normalized layer, complete cross-run resume, PIT validation and C7 forced-kill evidence remain unproven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51401501289",
+        "status": "queued",
+        "branch": "run/33-domain-collectors-first-batch-20261223",
+        "commit": "67e8beb6255b7c42607569da3892472a1cb87a81",
+        "page_cap_per_month": 2
       }
     },
     {
