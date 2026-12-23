@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install akshare
-      - run: printf '%s\\n' 20261223 > dates.txt
+      - run: printf '%s\n' 20261223 > dates.txt
       - run: python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file dates.txt --output-dir artifacts/market-breadth
       - uses: actions/upload-artifact@v4
         with:
