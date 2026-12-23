@@ -1,4 +1,4 @@
-name: Historical suspension resumption collector tests
+name: Historical suspension resumption collector CONTRACT-v1 checks
 on:
   pull_request:
     paths:
@@ -6,6 +6,11 @@ on:
       - "tests/test_collect_historical_suspension_resumption.py"
       - ".github/workflows/historical-suspension-resumption.yml"
   workflow_dispatch:
+    inputs:
+      smoke_date:
+        description: "One YYYYMMDD date for a real-source smoke test"
+        required: true
+        default: "20261223"
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,3 +21,26 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest akshare
       - run: python -m pytest -q tests/test_collect_historical_suspension_resumption.py
+  live_smoke:
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip akshare
+      - name: Create one-date request
+        run: printf '%s\n' "${{ inputs.smoke_date }}" > smoke-dates.txt
+      - name: Real-source smoke acquisition
+        run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption
+      - name: Upload raw, normalized, checkpoint and manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suspension-resumption-contract-smoke-${{ github.run_id }}
+          path: artifacts/suspension-resumption/
+          if-no-files-found: error
+          retention-days: 90
