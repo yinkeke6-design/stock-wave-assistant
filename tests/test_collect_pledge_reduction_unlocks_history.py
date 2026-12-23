@@ -12,7 +12,7 @@ def test_unlock_feed_runs_first_and_rows_survive_later_failures(tmp_path):
     r=collect('20240101','20241231',tmp_path,providers=p,retries=1,timeout_seconds=1)
     rows=[json.loads(x) for x in (tmp_path/'pledge_reduction_unlocks.jsonl').read_text().splitlines()]
     assert [t['feed'] for t in r['tasks']]==['unlocks','pledges','reductions']
-    assert r['counts']=={'rows':1,'empty_unverified':0,'failed':2}
+    assert r['counts']=={'rows':1,'empty_unverified':0,'failed':2,'partial_pages_pending':0}
     assert rows[0]['feed']=='unlocks'
     assert r['strict_pit_ready'] is False
     manifest=json.loads((tmp_path/'manifest.json').read_text())
@@ -42,7 +42,7 @@ def test_hung_provider_is_killed_and_later_feed_is_collected(tmp_path):
     elapsed=time.monotonic()-started
     rows=[json.loads(x) for x in (tmp_path/'pledge_reduction_unlocks.jsonl').read_text().splitlines()]
     assert elapsed < 4
-    assert r['counts']=={'rows':1,'empty_unverified':0,'failed':1}
+    assert r['counts']=={'rows':1,'empty_unverified':0,'failed':1,'partial_pages_pending':0}
     assert rows[0]['feed']=='unlocks'
     assert r['tasks'][1]['status']=='failed'
     assert 'hard limit' in r['tasks'][1]['error']
@@ -67,7 +67,6 @@ def test_eastmoney_pages_are_checkpointed_and_resume(tmp_path, monkeypatch):
     rows,detail=mod.collect_eastmoney_pages("reductions",tmp_path,retries=1,timeout=(1,1))
     assert [x["id"] for x in rows]==[1]
     assert detail["failed_pages"][0]["page_number"]==2
-    # A second run resumes at the first missing page and retains page 1.
     rows,detail=mod.collect_eastmoney_pages("reductions",tmp_path,retries=2,timeout=(1,1))
     assert [x["id"] for x in rows]==[1,2,3]
     assert detail["failed_pages"]==[]
@@ -80,18 +79,15 @@ def test_saved_pages_survive_page_count_refresh_failure(tmp_path, monkeypatch):
     from scripts import collect_pledge_reduction_unlocks_history as mod
     checkpoint = tmp_path / "pledges.pages.jsonl"
     checkpoint.write_text(json.dumps({"page_number": 1, "rows": [{"id": "saved-page-1"}]}) + "\n")
-
     import requests
     def always_fail(*args, **kwargs):
         raise TimeoutError("page-count metadata endpoint unavailable")
     monkeypatch.setattr(requests, "get", always_fail)
-
     rows, detail = mod.collect_eastmoney_pages("pledges", tmp_path, retries=1, timeout=(1, 1))
     assert rows == [{"id": "saved-page-1"}]
     assert detail["completed_pages"] == [1]
     assert detail["failed_pages"][0]["page_number"] == 1
     assert "page-count refresh failed" in detail["failed_pages"][0]["error"]
-
 
 
 def test_eastmoney_page_window_is_bounded_and_reports_pending_pages(tmp_path, monkeypatch):
