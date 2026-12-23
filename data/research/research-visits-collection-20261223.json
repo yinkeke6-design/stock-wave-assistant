@@ -1,0 +1,29 @@
+{
+  "dataset_id": "research_visits_history",
+  "source": "AkShare.stock_jgdy_tj_em",
+  "query_start_date": "19900101",
+  "captured_at": "2026-12-23T13:02:06.810908+00:00",
+  "status": "candidate_rows_acquired",
+  "row_count": 21173,
+  "unique_security_codes": 4718,
+  "visit_date_coverage": {
+    "min": "2025-12-24",
+    "max": "2026-12-23",
+    "missing": 0
+  },
+  "announcement_date_coverage": {
+    "min": "2025-12-24",
+    "max": "2026-12-24",
+    "missing": 0
+  },
+  "jsonl_sha256": "e5a3619131478510ef5f82130d18d106bb22d4c8b01e8a45d4afad69ae09ef5e",
+  "artifact_id": 17665257445,
+  "artifact_name": "research-visits-history",
+  "artifact_size_bytes": 1654491,
+  "strict_pit_ready": false,
+  "limitations": [
+    "Although the request start date was 1990-01-01, returned rows cover only 2025-12-24 through 2026-12-24; this is not full historical coverage.",
+    "Announcement date is not independently verified as first-public timestamp.",
+    "Original announcement versions and historical revisions are not yet linked."
+  ]
+}
