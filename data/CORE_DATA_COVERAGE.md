@@ -132,3 +132,18 @@ PR #137 adds a BaoStock `query_trade_dates` collector covering the requested his
 
 - Financial coverage now points at corrected acquisition run `51258239150` (rather than the obsolete failed run). PR validation for corrected commit `053d7b92` passed; at the latest job audit 3/8 shard jobs were active, 5 queued, and no artifacts had yet been published.
 - Original announcement run `51230193028` had 8 failed shards (0–7), 8 active shards (8–15), and 4 queued shards (16–19). The 8 failed shard retries are tracked separately; the original 20-shard run is not complete.
+
+
+## Coverage ledger expanded from 31 to 38 explicit subdomains
+
+The inventory audit found that several distinct historical evidence classes were still hidden inside broad labels. Seven mandatory subdomains were added to the ledger and exact validator set:
+
+- Financial statement restatement/version history.
+- Full corporate-action event history beyond adjustment factors.
+- Issuer legal-entity, controller and major-asset history.
+- Listing, delisting, name/code and board-transfer event history.
+- Effective-dated crosswalk among exchange code, BaoStock, Eastmoney, CNINFO orgId and legal entity.
+- Per-security ST/*ST, risk-warning and board-status history (separate from the rulebook itself).
+- Macro/industry market time series: rates, FX, commodity/futures, product prices, inventory and utilization.
+
+These seven are explicitly marked not implemented until source-backed records exist. PR #128's validator and regression tests now require all 38 IDs; validation is queued for the latest commit.
