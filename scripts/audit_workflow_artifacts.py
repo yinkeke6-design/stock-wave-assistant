@@ -107,11 +107,12 @@ def build_inventory(runs: list[dict], artifacts: list[dict], generated_at: str):
     for run_id, run in run_by_id.items():
         related_artifacts = artifact_groups.get(run_id, [])
         names = sorted(a.get("name", "") for a in related_artifacts)
+        live_names = sorted(a.get("name", "") for a in related_artifacts if not a.get("expired", False))
         families = family_for(run, names)
         if not families:
             continue
         shard_counts = {
-            family: len({name for name in names if pattern.search(name)})
+            family: len({name for name in live_names if pattern.search(name)})
             for family, pattern in SHARD_PATTERNS.items()
             if family in families
         }
@@ -129,6 +130,7 @@ def build_inventory(runs: list[dict], artifacts: list[dict], generated_at: str):
             "families": families,
             "artifact_count": len(related_artifacts),
             "unexpired_artifact_count": sum(not a.get("expired", False) for a in related_artifacts),
+            "expired_artifact_count": sum(bool(a.get("expired", False)) for a in related_artifacts),
             "artifact_bytes": sum(int(a.get("size_in_bytes", 0) or 0) for a in related_artifacts),
             "shard_artifact_counts": shard_counts,
             "artifact_names": names,
