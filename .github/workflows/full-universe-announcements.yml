@@ -5,6 +5,7 @@ on:
     branches:
       - research/cninfo-announcement-api-probe-20261222
       - fix/announcement-validator-require-explicit-range-20261222
+      - feat/announcement-full-backfill-start-20261223
     paths:
       - "scripts/collect_all_company_announcements.py"
       - "scripts/test_collect_all_company_announcements.py"
