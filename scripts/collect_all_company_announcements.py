@@ -143,18 +143,14 @@ def fetch_eastmoney_notice_records(day: date, opener=None):
 
 
 def fetch_notice_rows(ak, day: date):
-    """Use AkShare normally; recover its empty-result KeyError through direct API."""
-    try:
-        frame = ak.stock_notice_report(symbol="全部", date=day.strftime("%Y%m%d"))
-    except KeyError as exc:
-        if exc.args != ("代码",):
-            raise
-        return fetch_eastmoney_notice_records(day)
-    if frame is None:
-        return []
-    if getattr(frame, "empty", False):
-        return []
-    return frame.to_dict(orient="records")
+    """Query the source API directly to avoid AkShare's lossy DataFrame reshaping.
+
+    The AkShare adapter drops or assumes columns such as codes/columns and can
+    raise for valid rows with missing classification fields. Preserve the raw
+    source payload and classify explicit zero-hit responses as empty_unverified.
+    The ak argument is retained for backward-compatible call sites/tests.
+    """
+    return fetch_eastmoney_notice_records(day)
 
 
 def normalize(row, day, captured_at, source_version):
@@ -175,8 +171,8 @@ def normalize(row, day, captured_at, source_version):
     record_id=pick("公告ID","公告编号","信息ID","公告唯一标识","编码","art_code","id")
     identity=record_id or stable_hash([code,reported_date,day.isoformat(),title,url])
     return {
-      "source":"akshare.stock_notice_report",
-      "source_provider":"Eastmoney announcement index via AkShare",
+      "source":"eastmoney.security.ann",
+      "source_provider":"Eastmoney announcement index API",
       "source_version":source_version,
       "source_record_id":str(identity),
       "stock_code":str(code) if code is not None else None,
