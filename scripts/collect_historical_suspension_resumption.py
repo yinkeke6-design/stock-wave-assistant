@@ -50,7 +50,7 @@ def _write_json(path: Path, value: Any) -> None:
 
 def collect(dates: list[str], output_dir: Path,
             provider: Callable[..., Any] | None = None, retries: int = 3,
-            sleep_seconds: float = 1.0) -> dict[str, Any]:
+            sleep_seconds: float = 1.0, resume: bool = True, max_tasks: int | None = None) -> dict[str, Any]:
     if not dates:
         raise ValueError("at least one date is required")
     dates = sorted(set(normalize_date(d) for d in dates))
@@ -65,7 +65,7 @@ def collect(dates: list[str], output_dir: Path,
     checkpoint_path = output_dir / "checkpoint.json"
     raw_path.touch(exist_ok=True)
     normalized_path.touch(exist_ok=True)
-    state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {"tasks": {}}
+    checkpoint_existed = checkpoint_path.exists()\n    state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_existed and resume else {"tasks": {}}\n    resumed = bool(checkpoint_existed and resume and state.get("tasks"))\n    if max_tasks is not None and max_tasks < 1:\n        raise ValueError("max_tasks must be >= 1")\n    processed_this_run = 0
     task_state = state.setdefault("tasks", {})
     counts = {"successful_dates": 0, "rows": 0, "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
     tasks: list[dict[str, Any]] = []
@@ -149,7 +149,7 @@ def collect(dates: list[str], output_dir: Path,
         "contract_version": "CONTRACT-v1",
         "dataset_id": "historical_suspension_resumption",
         "source": "AkShare.stock_tfp_em",
-        "source_endpoint_pagination": "not_supported_by_endpoint; one date is one independent request task",
+        "source_endpoint_pagination": "not_supported_by_endpoint; one date is one independent request task",\n        "coverage_model": "full_dump_per_symbol_or_window",\n        "coverage_scope": "complete response for each explicitly queried date only; NOT complete historical coverage",\n        "sampled_years": sorted({d[:4] for d in dates}),\n        "sampled_dates": dates,\n        "resumed": resumed,\n        "skipped_completed_count": counts["skipped_completed"],\n        "processed_this_run": processed_this_run,
         "requested_dates": dates,
         "requested_start": dates[0],
         "requested_end": dates[-1],
@@ -187,12 +187,12 @@ def main() -> int:
     parser.add_argument("--dates-file", required=True, type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/suspension-resumption"))
     parser.add_argument("--retries", type=int, default=3)
-    parser.add_argument("--sleep-seconds", type=float, default=1.0)
+    parser.add_argument("--sleep-seconds", type=float, default=1.0)\n    parser.add_argument("--resume", action="store_true", help="resume completed date tasks from checkpoint")\n    parser.add_argument("--max-tasks", type=int, default=None, help="stop cleanly after N newly attempted date tasks (for checkpoint/restart validation)")
     args = parser.parse_args()
     try:
         dates = [line.strip() for line in args.dates_file.read_text(encoding="utf-8").splitlines()
                  if line.strip() and not line.lstrip().startswith("#")]
-        result = collect(dates, args.output_dir, retries=args.retries, sleep_seconds=args.sleep_seconds)
+        result = collect(dates, args.output_dir, retries=args.retries, sleep_seconds=args.sleep_seconds, resume=args.resume, max_tasks=args.max_tasks)
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
