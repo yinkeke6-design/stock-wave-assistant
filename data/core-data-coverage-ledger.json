@@ -27,21 +27,24 @@
       "source": "BaoStock",
       "source_url": "https://www.baostock.com/",
       "requested_range": "1990-12-19..2026-12-23",
-      "actual_range": null,
-      "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
+      "actual_range": "1990-12-19..2026-12-22",
+      "security_universe_count": 1116,
+      "record_count": 3746457,
+      "file_count": 4,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "daily_bar_date",
-      "status": "running",
+      "status": "partial",
       "run_id": "51230066373",
       "limitations": [
-        "20 shards; currently only 4 collecting and 16 queued",
-        "No completed shard artifacts or merged dataset verified yet",
-        "BSE coverage must be audited separately"
+        "Downloaded and parsed four completed shard checkpoint artifacts: shards 0-3; 279 securities per shard, 1116 unique codes, 3746457 daily rows; ranges across artifacts 1990-12-19..2026-12-22.",
+        "At latest job check: 4/20 shards completed, 4 in progress, 12 queued. The other 16 shards are not complete.",
+        "These are per-security checkpoint artifacts, not a completed merged all-A dataset; no whole-run manifest or final merged dataset verified.",
+        "Separate BSE probe reported 369 securities but fetched only 169 list rows (pages 2 and 3 failed); only 6 per-security checkpoints existed and the BSE daily CSV contained header only because 11-column rows were rejected by a 12-column parser. Fix and isolated rerun are in PR #132.",
+        "BaoStock security master historical completeness and delisted issuer coverage remain unverified.",
+        "Daily price-limit history, point-in-time ST/board rules, exchange calendar reconciliation and suspension completeness are not included."
       ]
     },
     {
@@ -51,18 +54,20 @@
       "source_url": "https://www.baostock.com/",
       "requested_range": "full available history",
       "actual_range": null,
-      "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
+      "security_universe_count": 1116,
+      "record_count": 12706,
+      "file_count": 4,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "unknown",
-      "status": "not_verified",
-      "run_id": null,
+      "status": "partial",
+      "run_id": "51230066373",
       "limitations": [
-        "Adjustment-factor continuity audit exists but full factor coverage not yet evidenced"
+        "Four completed shard checkpoint artifacts contain 12706 adjustment-factor rows for 1116 observed securities.",
+        "Only 4/20 market shards had completed at latest audit; no complete merged factor dataset.",
+        "Factor row count is not proof of continuous daily factor coverage; corporate-action event continuity and reconciliation against exchange distributions remain outstanding."
       ]
     },
     {
@@ -83,9 +88,9 @@
       "status": "running",
       "run_id": "51230193028",
       "limitations": [
-        "20 shards; 8 collecting, remaining queued",
-        "No completed shard artifacts yet",
-        "Source first-public timestamp and full-text coverage must be independently validated"
+        "20-shard announcement backfill run 51230193028: validation job succeeded; 8 collection shards in progress and 12 queued at latest check.",
+        "No announcement data artifacts were present at latest artifact inspection; no full-text record count or coverage can yet be asserted.",
+        "First-public timestamps, original PDFs, correction/version relationships and full historical issuer lifecycle coverage require independent verification."
       ]
     },
     {
@@ -95,19 +100,21 @@
       "source_url": null,
       "requested_range": "full historical A-share universe",
       "actual_range": null,
-      "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
+      "security_universe_count": 5568,
+      "record_count": 0,
+      "file_count": 8,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "unknown",
-      "status": "not_implemented",
-      "run_id": null,
+      "status": "failed",
+      "run_id": "51238638812",
       "limitations": [
-        "PIT admission validator exists but is not a full three-statement collector",
-        "No verified income statement, balance sheet, cash-flow statement universe coverage"
+        "Downloaded shard-0 artifact proves 696 assigned securities, 0 successful, 696 failed, 0 records; all failures were caused by calling stock_financial_report_sina with unsupported keyword stock.",
+        "All eight shard jobs in run 51238638812 concluded failure; all eight JSONL data files were empty.",
+        "Adapter signature fix and three-statement collection are under PR #130; PR validation is pending and no corrected acquisition artifact exists yet.",
+        "Sina current report responses do not provide a complete historical restatement/PIT archive. first_public_at and known_at remain unset."
       ]
     },
     {
