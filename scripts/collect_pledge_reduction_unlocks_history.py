@@ -165,7 +165,7 @@ def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.
         if 'unlocks' in providers:
             providers={'unlocks':providers.pop('unlocks'),**providers}
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True); data=outdir/'pledge_reduction_unlocks.jsonl'
-    tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0,'partial_pages_pending':0}
+    tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0}
     seen_records=set()
     if data.exists():
         for line in data.read_text(encoding='utf-8').splitlines():
@@ -191,7 +191,7 @@ def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.
             elif error and not rows:
                 task.update(status='partial_failed',error=error,row_count=0); counts['failed']+=1
             elif not rows and pages_pending:
-                task.update(status='partial_pages_pending',row_count=0); counts['partial_pages_pending']+=1
+                task.update(status='partial_pages_pending',row_count=0); counts['partial_pages_pending']=counts.get('partial_pages_pending',0)+1
             elif not rows: task.update(status='empty_unverified',row_count=0); counts['empty_unverified']+=1
             else:
                 captured=datetime.now(timezone.utc).isoformat()
