@@ -22,3 +22,13 @@ The JSON records the observed run IDs and known limitations as of 2026-12-23. Up
 - `not_pit_ready`: data exists but historical knowledge-time admission is not satisfied.
 - `not_verified`: evidence is insufficient to make a coverage claim.
 - `failed`: a real collection or validation attempt failed.
+
+## Evidence update — 2026-12-23 (downloaded artifact audit)
+
+- Market history run `51230066373`: four completed shards (0–3) were downloaded and parsed. They contain 1,116 distinct securities and 3,746,457 daily rows across 1990-12-19..2026-12-22. At the latest job check, four additional shards were in progress and twelve were queued. The 20-shard merge is not complete.
+- The same four market artifacts contain 12,706 adjustment-factor rows. This is partial evidence only; continuity and corporate-action reconciliation are not proven.
+- BSE probe inside market shard 0: reported universe 369, retrieved 169 (only two of four list pages); six security checkpoints existed, but the generated BSE daily file contained only a header. Root cause: the parser rejected 11-column K-lines when optional market-cap was absent. PR #132 fixes this and adds resumable page caching plus an isolated BSE backfill workflow; it is not yet validated by a completed acquisition.
+- Financial run `51238638812`: all eight shard jobs failed. Downloaded shard 0 had 696 assigned securities, 696 failures, zero records, and an empty JSONL because the collector used unsupported `stock=` instead of `symbol=` and did not select the three statement types. PR #130 fixes the adapter call and adds fail-closed coverage tests; no corrected data artifact exists yet.
+- Announcement run `51230193028`: validation succeeded, eight collection shards were in progress and twelve queued at the latest check; no data artifacts were available at audit time.
+
+These are observed partial results, not completion claims. The JSON ledger carries the per-domain status and limitations.
