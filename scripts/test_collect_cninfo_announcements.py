@@ -90,3 +90,24 @@ def test_same_announcement_id_revised_payload_is_preserved_as_new_version(tmp_pa
     assert result["unique_source_versions_seen"]==2
     assert result["duplicate_conflict_count"]==1
 
+
+def test_corrupt_checkpoint_rebuilds_seen_keys_from_valid_archive(tmp_path,monkeypatch):
+    code_dir=tmp_path/"600584"
+    code_dir.mkdir()
+    data_path=code_dir/"announcements_600584_2014-01-01_2014-12-31.jsonl.gz"
+    raw={"announcementId":"a1","announcementTitle":"年度报告"}
+    record=m.normalize(raw,code="600584",org={"orgId":"org1"},captured="now")
+    with gzip.open(data_path,"wt",encoding="utf-8") as f:
+        f.write(json.dumps(record)+"\\n")
+    (code_dir/"checkpoint.json").write_text("{broken json",encoding="utf-8")
+    monkeypatch.setattr(m,"make_session",lambda:object())
+    monkeypatch.setattr(m,"resolve_org",lambda s,c:{"orgId":"org1"})
+    pages={1:{"announcements":[raw]},2:{"announcements":[]}}
+    monkeypatch.setattr(m,"fetch_page",lambda s,**kw:pages[kw["page"]])
+    result=m.collect("600584","2014-01-01","2014-12-31",tmp_path,"sse",30,0,False)
+    with gzip.open(result["data_file"],"rt",encoding="utf-8") as f:
+        rows=[json.loads(x) for x in f]
+    assert len(rows)==1
+    assert result["unique_ids_seen"]==1
+    assert result["new_rows_this_run"]==0
+
