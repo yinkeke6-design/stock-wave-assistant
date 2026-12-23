@@ -27,7 +27,7 @@ def test_rejects_invalid_market(tmp_path):
 
 def test_cninfo_null_announcements_zero_total_is_empty_unverified(tmp_path,monkeypatch):
     import scripts.collect_company_operating_evidence_cninfo as mod
-    monkeypatch.setattr(mod,'query',lambda *a,**k:{'announcements':None,'totalRecordNum':0,'totalpages':0})
+    monkeypatch.setattr(mod,'request_bytes',lambda *a,**k:b'{"announcements":null,"totalRecordNum":0,"totalpages":0}')
     r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
     assert all(t['status']=='empty_unverified' for t in r['tasks'])
     assert r['coverage_complete'] is False
