@@ -1,5 +1,7 @@
 name: Raw financial statements bulk acquisition
 on:
+  schedule:
+    - cron: "0 18 * * 6" # weekly full financial acquisition; UTC Saturday 18:00 = Sunday 02:00 Beijing
   push:
     branches:
       - feat/financial-statements-bulk-collector-20261223
