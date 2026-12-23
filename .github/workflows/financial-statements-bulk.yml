@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - feat/financial-statements-bulk-collector-20261223
+      - fix/financial-three-statement-adapter-20261223
     paths:
       - "scripts/collect_financial_statements.py"
       - ".github/workflows/financial-statements-bulk.yml"
@@ -59,6 +60,11 @@ jobs:
       - name: Compile collector
         run: python -m py_compile scripts/collect_financial_statements.py
       - name: Collect assigned securities
+        env:
+          # All eight shards must use the same deterministic universe. BaoStock
+          # has returned account-level blacklist errors on some runners; do not
+          # mix a fallback shard with BaoStock-indexed shards.
+          LONGXING_UNIVERSE_SOURCE: akshare_current
         run: |
           python scripts/collect_financial_statements.py \
             --shard-index ${{ matrix.shard }} --shard-count 8 \
