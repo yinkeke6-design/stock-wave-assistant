@@ -11,14 +11,14 @@
     {
       "dataset_id": "company_products_technology_patents",
       "collector_pr": "PR #162",
-      "status": "candidate rows",
-      "limitation": "CNINFO关键词候选，非专利授权/产品量产事实验证"
+      "status": "candidate rows + resumable collector under live verification",
+      "limitation": "CNINFO关键词候选；PR #162新增任务断点续采和PDF页文本分隔修复，测试通过、真实采集待产物验收；非专利授权/产品量产事实验证"
     },
     {
       "dataset_id": "customers_suppliers_orders_capacity_yield",
       "collector_pr": "PR #162",
-      "status": "candidate rows",
-      "limitation": "客户/供应商/订单/产能/良率候选公告，需全文结构化核验"
+      "status": "candidate rows + resumable collector under live verification",
+      "limitation": "CNINFO候选公告；PR #162新增任务断点续采，测试通过、真实采集待产物验收；仍需全文结构化核验"
     },
     {
       "dataset_id": "industry_supply_demand_profit_chain",
@@ -53,8 +53,8 @@
     {
       "dataset_id": "announcement_correction_version_history",
       "collector_pr": "PR #163",
-      "status": "candidate rows",
-      "limitation": "208条候选公告、206份PDF；8/24任务失败，版本链未关联"
+      "status": "candidate rows + resumable collector under live verification",
+      "limitation": "208条候选公告、206份PDF；PR #163新增任务断点续采，测试通过、真实采集待产物验收；版本链未关联"
     },
     {
       "dataset_id": "shareholder_top10_and_control_changes",
@@ -78,7 +78,7 @@
       "dataset_id": "pledge_reduction_unlocks_history",
       "collector_pr": "PR #159; PR #171",
       "status": "partial real collection + resumable collector under live verification",
-      "limitation": "解禁曾真实返回29,122条；质押/减持曾超时失败。PR #171已增加逐页断点采集和失败隔离，测试通过，但最新真实采集仍运行中；质押源为快照，历史覆盖及PIT未验收。"
+      "limitation": "解禁曾真实返回29,122条；PR #171逐页断点采集已开发且测试通过，真实采集仍运行中；质押源为快照，历史覆盖及PIT未验收"
     },
     {
       "dataset_id": "lhb_institutional_trading_history",
@@ -89,20 +89,20 @@
     {
       "dataset_id": "company_product_patent_certification_history",
       "collector_pr": "PR #162",
-      "status": "candidate rows",
-      "limitation": "专利/新产品/认证公告候选，不等于专利登记数据"
+      "status": "candidate rows + resumable collector under live verification",
+      "limitation": "PR #162新增任务断点续采和PDF页文本分隔修复，测试通过、真实采集待产物验收；不等于专利登记数据"
     },
     {
       "dataset_id": "company_customer_supplier_order_history",
       "collector_pr": "PR #162",
-      "status": "candidate rows",
-      "limitation": "订单/客户/供应商公告候选，不等于完整订单台账"
+      "status": "candidate rows + resumable collector under live verification",
+      "limitation": "PR #162新增任务断点续采，测试通过、真实采集待产物验收；不等于完整订单台账"
     },
     {
       "dataset_id": "production_capacity_mass_production_yield_history",
       "collector_pr": "PR #162",
-      "status": "candidate rows",
-      "limitation": "投产/产能/量产/良率公告候选，未结构化量化"
+      "status": "candidate rows + resumable collector under live verification",
+      "limitation": "PR #162新增任务断点续采，测试通过、真实采集待产物验收；未结构化量化"
     },
     {
       "dataset_id": "industry_price_inventory_capacity_history",
@@ -125,8 +125,8 @@
     {
       "dataset_id": "financial_statement_restatement_versions",
       "collector_pr": "PR #163",
-      "status": "candidate rows",
-      "limitation": "15条候选重述公告；报告期/原版本/更正值尚未关联"
+      "status": "candidate rows + resumable collector under live verification",
+      "limitation": "15条候选重述公告；PR #163新增任务断点续采，测试通过、真实采集待产物验收；报告期/原版本/更正值尚未关联"
     },
     {
       "dataset_id": "corporate_action_event_history",
@@ -207,5 +207,6 @@
     "full_history_verified": false,
     "live_strategy_approval": false
   },
-  "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。"
+  "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
+  "last_updated_at": "2026-12-23T15:48:00Z"
 }
