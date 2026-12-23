@@ -75,3 +75,11 @@ These rows are explicitly `not_implemented`, not implied to exist. The existing 
 - Latest job audit: validation success; shard 3 failure; 7 shards in progress; 12 queued. Do not count this as a completed 20-shard rerun.
 - Root cause verified against AkShare 1.20.88 source: when Eastmoney returns `total_hits=0`, AkShare constructs an empty DataFrame and then accesses `big_df['代码']`, raising `KeyError('代码')`. PR #135 adds a narrow fallback: query the Eastmoney API directly, treat only explicit zero-hit responses as empty-unverified, and reject malformed or incomplete pagination.
 - Targeted checkpoint-resume workflow `51256578367` has been queued to restore the shard-3 artifact from run `51230193028` and retry only failed dates. It has not yet produced a repaired result.
+
+
+## Second failed announcement shard discovered — shard 0 (2026-12-23)
+
+- Run `51230193028` now has two failed shards, not one: shard 0 and shard 3. Latest job state: validation success, 2 failed, 7 in progress, 11 queued.
+- Shard 0 artifact: 404,402 deduplicated records, 518 successful dates, 140 failed dates; data SHA-256 `3361cdd8dbf1f2295cf85735c564ce50244d87e697ecd0656623848256753962`. Its Hugging Face upload was verified, but the shard job failed because the 140 dates were not collected.
+- Shard 3 remains 433,250 records, 517 successful dates, 141 failed dates; SHA-256 `979f781cd213f13dcf32958396e5dd471a0304818575a4c767f9e8bf95660ff9`.
+- Targeted recovery is running for shard 3 (`51256578367`) and queued for shard 0 (`51257098920`). Both use the saved shard checkpoints and retry only failed dates.
