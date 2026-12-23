@@ -50,27 +50,49 @@ def rows_from(payload):
     return data, rows
 
 
-def fetch_universe():
+def fetch_universe(cache_dir):
     params = {
         "pn": "1", "pz": "100", "po": "1", "np": "1",
         "fltt": "2", "invt": "2", "fid": "f3",
         "fs": "m:0+t:81+s:2048", "fields": "f12,f14,f26",
         "ut": "7eea3edcaed734bea9cbfc24409ed989",
     }
-    payload = get_json(BASE_FALLBACKS, params)
-    data, first_page = rows_from(payload)
-    total = int(data.get("total") or len(first_page))
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    page_errors = []
+    page_payloads = {}
+    def load_page(page):
+        cache_path = cache_dir / f"page-{page}.json"
+        if cache_path.exists():
+            try:
+                return json.loads(cache_path.read_text(encoding="utf-8"))
+            except Exception:
+                cache_path.unlink(missing_ok=True)
+        query = dict(params)
+        query["pn"] = str(page)
+        payload = get_json(BASE_FALLBACKS, query, attempts=12)
+        tmp = cache_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(cache_path)
+        return payload
+
+    try:
+        first_payload = load_page(1)
+    except Exception as exc:
+        raise RuntimeError(f"BSE universe first page failed: {exc}") from exc
+    first_data, first_page = rows_from(first_payload)
+    total = int(first_data.get("total") or len(first_page))
     page_size = 100
     pages = max(1, (total + page_size - 1) // page_size)
+    page_payloads[1] = first_payload
     all_rows = list(first_page)
-    page_errors = []
     pages_fetched = 1 if first_page else 0
 
     for page in range(2, pages + 1):
-        params["pn"] = str(page)
         time.sleep(1.0)
         try:
-            _, more = rows_from(get_json(BASE_FALLBACKS, params))
+            payload = load_page(page)
+            _, more = rows_from(payload)
+            page_payloads[page] = payload
             all_rows.extend(more)
             pages_fetched += 1
             print(json.dumps({"list_page": page, "pages": pages,
@@ -78,7 +100,6 @@ def fetch_universe():
         except Exception as exc:
             page_errors.append({"page": page, "error": str(exc)})
             print(f"[BSE LIST PAGE ERROR] page={page}: {exc}", flush=True)
-            # Continue to later pages; a failed page is retried on the next workflow attempt.
 
     raw_codes = {str(x.get("f12")): x for x in all_rows if x.get("f12")}
     # Strictly retain exchange-coded BSE securities only.
@@ -92,6 +113,7 @@ def fetch_universe():
         "unique_rows": len(securities),
         "pages_expected": pages,
         "pages_fetched": pages_fetched,
+        "missing_pages": sorted(set(range(1, pages + 1)) - set(page_payloads)),
         "page_errors": page_errors,
         # The API total describes all rows returned by the filter, before
         # the additional strict code-prefix check. Do not compare it to the
@@ -131,6 +153,16 @@ def load_checkpoint(path, code):
     return None
 
 
+def normalize_kline_row(line, code):
+    """Eastmoney may omit f116 market_cap; preserve the row and leave it blank."""
+    parts = line.split(",")
+    if len(parts) == len(FIELDS) - 2:
+        parts.append("")
+    if len(parts) != len(FIELDS) - 1:
+        raise ValueError(f"unexpected K-line column count: {len(parts)}")
+    return [parts[0], code] + parts[1:]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="bse-probe")
@@ -142,7 +174,7 @@ def main():
     checkpoint_dir = out.parent / "bse-checkpoints"
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
-    securities, list_report = fetch_universe()
+    securities, list_report = fetch_universe(out / "bse-list-pages")
     if not securities:
         raise RuntimeError("strict Eastmoney BSE filter returned no securities")
 
@@ -190,10 +222,11 @@ def main():
             success += 1
             for line in rows:
                 parts = line.split(",")
-                if len(parts) != len(FIELDS) - 1:
-                    errors.append({"code": code, "error": f"unexpected K-line column count: {len(parts)}"})
+                try:
+                    writer.writerow(normalize_kline_row(line, code))
+                except ValueError as exc:
+                    errors.append({"code": code, "error": str(exc)})
                     continue
-                writer.writerow([parts[0], code] + parts[1:])
                 daily_rows += 1
                 d = parts[0]
                 first_date = min(first_date, d) if first_date else d
