@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Collect Eastmoney/AkShare shareholder reductions and restricted-share unlocks."""
+"""Collect Eastmoney/AkShare shareholder reductions and restricted-share unlocks. Network calls are isolated in killable child processes."""
 from __future__ import annotations
-import argparse,hashlib,importlib,json,sys,time,signal
+import argparse,hashlib,importlib,json,sys,time,multiprocessing,tempfile,os
 from datetime import datetime,timezone
 from pathlib import Path
 
@@ -11,22 +11,47 @@ def rows_of(x):
     if isinstance(x,list): return [dict(v) for v in x]
     raise TypeError('unsupported provider response: '+type(x).__name__)
 
+def _provider_worker(fn,kwargs,result_path):
+    """Run an untrusted network provider in a killable child process."""
+    try:
+        payload={'ok':True,'rows':rows_of(fn(**kwargs))}
+    except BaseException as exc:
+        payload={'ok':False,'error':f'{type(exc).__name__}: {exc}'}
+    Path(result_path).write_text(json.dumps(payload,ensure_ascii=False,default=str),encoding='utf-8')
+
+
 def call_retry(fn,kwargs,retries,delay,timeout_seconds):
+    """Hard timeout: terminate a provider process even if its socket read hangs."""
     err=None
+    methods=multiprocessing.get_all_start_methods()
+    ctx=multiprocessing.get_context('fork' if 'fork' in methods else methods[0])
     for n in range(1,retries+1):
-        previous=None
+        fd,result_path=tempfile.mkstemp(prefix='lx-provider-',suffix='.json')
+        os.close(fd)
         try:
-            if hasattr(signal,'SIGALRM'):
-                previous=signal.signal(signal.SIGALRM,lambda *_: (_ for _ in ()).throw(TimeoutError(f'provider timed out after {timeout_seconds}s')))
-                signal.alarm(timeout_seconds)
-            return rows_of(fn(**kwargs)),n,None
-        except Exception as e:
-            err=f'{type(e).__name__}: {e}'
-            if n<retries: time.sleep(delay*n)
+            proc=ctx.Process(target=_provider_worker,args=(fn,kwargs,result_path),daemon=True)
+            proc.start()
+            proc.join(timeout_seconds)
+            if proc.is_alive():
+                proc.terminate()
+                proc.join(5)
+                if proc.is_alive() and hasattr(proc,'kill'):
+                    proc.kill()
+                    proc.join()
+                err=f'TimeoutError: provider process exceeded hard limit of {timeout_seconds}s'
+            elif not os.path.exists(result_path) or os.path.getsize(result_path)==0:
+                err=f'ProviderProcessError: child exited with code {proc.exitcode} without a result'
+            else:
+                payload=json.loads(Path(result_path).read_text(encoding='utf-8'))
+                if payload.get('ok'):
+                    return payload.get('rows') or [],n,None
+                err=payload.get('error','ProviderProcessError: unknown child failure')
+        except Exception as exc:
+            err=f'{type(exc).__name__}: {exc}'
         finally:
-            if hasattr(signal,'SIGALRM'):
-                signal.alarm(0)
-                if previous is not None: signal.signal(signal.SIGALRM,previous)
+            try: os.unlink(result_path)
+            except FileNotFoundError: pass
+        if n<retries: time.sleep(delay*n)
     return None,retries,err
 
 def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.0,timeout_seconds=90):
