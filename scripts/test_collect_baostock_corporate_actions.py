@@ -4,7 +4,7 @@ from scripts.collect_baostock_corporate_actions import build_code_year_tasks
 class CorporateActionCollectorTests(unittest.TestCase):
     def test_code_year_ranges_respect_ipo_year(self):
         universe = [
-            {"code": "sh.600001", "ipoDate": "1999-11-10"},
+            {"code": "sh.600001", "ipoDate": "1989-11-10"},
             {"code": "sz.000001", "ipoDate": "1991-04-03"},
             {"code": "bj.430001", "ipoDate": "2010-01-01"},
         ]
@@ -12,8 +12,8 @@ class CorporateActionCollectorTests(unittest.TestCase):
         self.assertEqual([x["code"] for x in selected],
                          ["bj.430001", "sh.600001", "sz.000001"])
         self.assertEqual(tasks, [
-            ("sz.000001", 1991), ("sz.000001", 1992),
-            ("sh.600001", 1990), ("sh.600001", 1991), ("sh.600001", 1992)
+            ("sh.600001", 1990), ("sh.600001", 1991), ("sh.600001", 1992),
+            ("sz.000001", 1991), ("sz.000001", 1992)
         ])
 
     def test_shards_are_disjoint_and_cover_universe(self):
