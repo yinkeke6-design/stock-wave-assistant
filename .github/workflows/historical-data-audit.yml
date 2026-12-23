@@ -267,3 +267,44 @@ jobs:
             -X POST "https://sctapi.ftqq.com/$SERVERCHAN_SENDKEY.send" \
             --data-urlencode "title=$TITLE" \
             --data-urlencode "desp=$BODY"
+
+  suspension_resumption_contract_smoke:
+    if: github.event_name == 'pull_request'
+    name: Suspension/resumption live contract smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install AkShare
+        run: python -m pip install --upgrade pip akshare
+      - name: Create bounded multi-year date sample
+        run: printf '%s\n' '20261223' '20230103' '20200102' '20180102' > smoke-dates.txt
+      - name: First real-source window and durable checkpoint
+        run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --max-tasks 1
+      - name: Resume remaining windows from checkpoint
+        run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --resume
+      - name: Validate live rows and resume manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('artifacts/suspension-resumption')
+          manifest = json.loads((root / 'manifest.json').read_text())
+          raw = root / 'raw_provider_rows.jsonl'
+          assert raw.exists() and raw.stat().st_size > 0, 'no raw provider rows persisted'
+          assert manifest['resumed'] is True
+          assert manifest['skipped_completed_count'] >= 1
+          assert manifest['sampled_years'] == ['2018', '2020', '2023', '2026']
+          print(json.dumps({'counts': manifest['counts'], 'raw_sha256': manifest['raw_sha256'], 'normalized_sha256': manifest['normalized_sha256'], 'resumed': manifest['resumed'], 'skipped_completed_count': manifest['skipped_completed_count']}, ensure_ascii=False))
+          PY
+      - name: Upload live evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suspension-resumption-contract-smoke-${{ github.run_id }}
+          path: artifacts/suspension-resumption/
+          if-no-files-found: warn
+          retention-days: 90
