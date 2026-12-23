@@ -1,30 +1,30 @@
 # 33 core data gaps — collector progress tracker
 
-Updated 2026-12-23 from the core-data ledger and open collector PRs; latest reliability repairs are reflected, while real-source collection remains pending. This tracker maps every original `not_implemented` dataset ID to an implementation/evidence PR. It is not a completion certificate.
+Updated 2026-12-23 from the core-data ledger and open collector PRs; latest CNINFO real-source candidate artifacts are inspected; pledge/reduction live verification remains pending. This tracker maps every original `not_implemented` dataset ID to an implementation/evidence PR. It is not a completion certificate.
 
 | # | Ledger dataset ID | Collector PR | Current evidence | Remaining boundary |
 |---:|---|---|---|---|
 | 1 | `shareholders_institutions_funds` | PR #156; PR #158 | collector + sample | 机构持仓季度接口及单证券前十大股东样本；未全市场回补 |
-| 2 | `company_products_technology_patents` | PR #162 | candidate rows + resumable collector under live verification | CNINFO候选；任务断点续采与PDF页文本修复测试通过，真实采集待验产物；非专利授权/量产事实 |
-| 3 | `customers_suppliers_orders_capacity_yield` | PR #162 | candidate rows + resumable collector under live verification | 任务断点续采测试通过，真实采集待验产物；仍需全文结构化核验 |
+| 2 | `company_products_technology_patents` | PR #162 | partial candidate acquisition + resumable collector verified | 173条候选/171 PDF；23/45任务有候选、22项empty_unverified；事实核验未完成 |
+| 3 | `customers_suppliers_orders_capacity_yield` | PR #162 | partial candidate acquisition + resumable collector verified | 173条候选；需全文结构化核验，非已验证订单/产能事实 |
 | 4 | `industry_supply_demand_profit_chain` | PR #165 | partial real data | 624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖 |
 | 5 | `historical_suspension_resumption` | PR #152 | collector + tests | AkShare停复牌事件候选；全历史及交易所核验未完成 |
 | 6 | `historical_price_limit_rules` | PR #167 | credential blocked | Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收 |
 | 7 | `historical_st_board_rules` | PR #167; PR #166 | partial real sample | BaoStock 已采集3只样本证券的日ST状态；完整证券宇宙及规则有效期未验收 |
 | 8 | `announcement_fulltext_pdf_archive` | PR #147; PR #142 | partial implementation | CNINFO PDF归档路径与分页；完整历史归档未验收 |
-| 9 | `announcement_correction_version_history` | PR #163 | candidate rows + resumable collector under live verification | 208条候选、206份PDF；新增任务断点续采，测试通过、真实采集待验产物；版本链未关联 |
+| 9 | `announcement_correction_version_history` | PR #163 | partial candidate acquisition + resumable collector verified | 209条候选/207 PDF；24任务中16项有候选、8项empty_unverified；原版本链未关联 |
 | 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
 | 11 | `institutional_fund_holdings` | PR #156 | collector + tests | 季度机构持仓接口；全市场季度历史真实采集待核验 |
 | 12 | `research_visits_history` | PR #157 | real sample | 21,173条/4,718证券；实际仅约一年覆盖 |
-| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | partial real collection + resumable collector under live verification | 解禁曾真实返回29,122条；质押/减持逐页断点采集测试通过，真实运行仍未完成；质押源为快照，历史覆盖/PIT未验收 |
+| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | partial real collection + resumable collector under live verification | 解禁曾真实返回29,122条；质押/减持分页断点代码已提交；新回归测试修复后待复跑，真实采集仍运行中；质押源为快照 |
 | 14 | `lhb_institutional_trading_history` | PR #151 | collector + tests | 龙虎榜机构交易采集器；完整历史真实覆盖未验收 |
-| 15 | `company_product_patent_certification_history` | PR #162 | candidate rows + resumable collector under live verification | 任务断点续采与PDF页文本修复测试通过，真实采集待验产物；不等于专利登记数据 |
-| 16 | `company_customer_supplier_order_history` | PR #162 | candidate rows + resumable collector under live verification | 任务断点续采测试通过，真实采集待验产物；不等于完整订单台账 |
-| 17 | `production_capacity_mass_production_yield_history` | PR #162 | candidate rows + resumable collector under live verification | 任务断点续采测试通过，真实采集待验产物；尚未结构化量化 |
+| 15 | `company_product_patent_certification_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集50条公告候选；非专利登记数据，需事实核验 |
+| 16 | `company_customer_supplier_order_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集92条公告候选；不等于完整订单台账 |
+| 17 | `production_capacity_mass_production_yield_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集31条公告候选；尚未结构化量化产能、量产、良率 |
 | 18 | `industry_price_inventory_capacity_history` | PR #165 | partial real data | 现货价格/基差/上期所仓单；产能利用率与行业全覆盖缺失 |
 | 19 | `industry_supply_demand_profit_pool_history` | PR #165 | partial real data | 部分价格和仓单样本；供需平衡与利润池尚未建立 |
 | 20 | `policy_news_original_source_archive` | PR #154 | collector + tests | 官方RSS/Atom来源归档；全政策来源覆盖未验收 |
-| 21 | `financial_statement_restatement_versions` | PR #163 | candidate rows + resumable collector under live verification | 15条候选；新增任务断点续采测试通过、真实采集待验产物；报告期/原版本/更正值未关联 |
+| 21 | `financial_statement_restatement_versions` | PR #163 | partial candidate acquisition + resumable collector verified | 已采集15条重述候选；原报告、报告期、更正值和首次披露时点未关联 |
 | 22 | `corporate_action_event_history` | PR #145 | small sample | 3证券/2024–2026样本；不是全市场全历史 |
 | 23 | `issuer_legal_entity_control_asset_history` | PR #166 | candidate rows | 168条候选公告；法律主体与控制权交割证据未验证 |
 | 24 | `security_listing_delisting_name_change_history` | PR #166 | candidate rows | 56条候选公告；交易所历史名录仍需对账 |
