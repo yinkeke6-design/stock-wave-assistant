@@ -176,6 +176,7 @@ def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.
     with data.open('a',encoding='utf-8') as out:
         ordered = list(providers.items()) + [(k, (None, {})) for k in ('pledges','reductions') if k in paged_feeds]
         for kind,(fn,kwargs) in ordered:
+            pages_pending=False
             if kind in paged_feeds:
                 rows,detail=collect_eastmoney_pages(kind,outdir,retries=max(1,retries),timeout=(10,min(45,timeout_seconds)),max_pages_per_run=max_pages_per_feed)
                 page_details[kind]=detail
