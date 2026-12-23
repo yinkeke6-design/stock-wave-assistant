@@ -24,3 +24,49 @@ def test_manifest_counts_include_restored_date_files(tmp_path):
     total,counts=m.summarize_candidate_files(tmp_path)
     assert total==1
     assert counts["D4_business_technology"]==1
+
+
+def test_eastmoney_zero_hit_response_is_an_empty_date():
+    from io import BytesIO
+    payload={"data":{"total_hits":0,"list":[]}}
+    rows=m.fetch_eastmoney_notice_records(
+        date(2024,3,20),
+        opener=lambda request,timeout=30: BytesIO(json.dumps(payload).encode("utf-8")),
+    )
+    assert rows==[]
+
+
+def test_eastmoney_record_keeps_code_title_and_raw_payload():
+    from io import BytesIO
+    item={
+        "art_code":"AN202403201234","title":"新产品公告","notice_date":"2024-03-20",
+        "codes":[{"ann_type":"A","stock_code":"600000","short_name":"浦发银行"}],
+        "columns":[{"column_name":"重大事项"}],
+    }
+    payload={"data":{"total_hits":1,"list":[item]}}
+    rows=m.fetch_eastmoney_notice_records(
+        date(2024,3,20),
+        opener=lambda request,timeout=30: BytesIO(json.dumps(payload).encode("utf-8")),
+    )
+    assert len(rows)==1
+    assert rows[0]["代码"]=="600000"
+    assert rows[0]["公告标题"]=="新产品公告"
+    assert rows[0]["公告ID"]=="AN202403201234"
+    assert rows[0]["_eastmoney_raw"]==item
+
+
+def test_only_akshare_missing_code_keyerror_uses_fallback():
+    from unittest.mock import patch
+    class EmptyAk:
+        def stock_notice_report(self,**kwargs): raise KeyError("代码")
+    with patch.object(m,"fetch_eastmoney_notice_records",return_value=[]) as fallback:
+        assert m.fetch_notice_rows(EmptyAk(),date(2024,3,20))==[]
+        fallback.assert_called_once()
+    class BrokenAk:
+        def stock_notice_report(self,**kwargs): raise KeyError("公告标题")
+    try:
+        m.fetch_notice_rows(BrokenAk(),date(2024,3,20))
+        assert False
+    except KeyError as exc:
+        assert exc.args==("公告标题",)
+
