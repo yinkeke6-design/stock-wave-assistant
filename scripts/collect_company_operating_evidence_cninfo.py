@@ -33,7 +33,7 @@ def query(keyword,market,start,end,page,page_size):
     fields={'column':'szse','tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':market,'stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
     raw=request_bytes(API+'?'+urlencode({'random':str(random.random())}),urlencode(fields).encode())
     x=json.loads(raw.decode('utf-8-sig'))
-    if not isinstance(x,dict) or not isinstance(x.get('announcements'),list): raise RuntimeError('unexpected CNINFO response schema')
+    if not isinstance(x,dict) or not isinstance(x.get('announcements'),list): raise RuntimeError(f'unexpected CNINFO response {type(x).__name__}: keys={list(x) if isinstance(x,dict) else None}; preview={str(x)[:300]}')
     return x
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200,delay=.2):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
