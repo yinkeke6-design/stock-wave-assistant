@@ -26,6 +26,7 @@ jobs:
           python-version: '3.11'
       - run: echo 20261223 > trade-dates.txt
       - run: printf '%s\n' sh.600000 sz.000001 sz.300750 > securities.txt
+      - run: python -m pip install baostock
       - run: python scripts/collect_historical_price_limit_st_rules.py --trade-dates-file trade-dates.txt --securities-file securities.txt --output-dir artifacts/price-limit-st-rules
         env:
           TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
