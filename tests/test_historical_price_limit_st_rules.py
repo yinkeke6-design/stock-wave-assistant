@@ -1,22 +1,32 @@
 import json
-from scripts.collect_historical_price_limit_st_rules import collect,read_dates
+from scripts.collect_historical_price_limit_st_rules import collect,fetch_baostock_st
 
-def test_collects_limit_and_st_rows(tmp_path):
-    def fake(token,api_name,params,fields):
-        if api_name=='stk_limit': return [{'trade_date':params['trade_date'],'ts_code':'600000.SH','up_limit':11,'down_limit':9}]
-        return [{'trade_date':params['trade_date'],'ts_code':'600000.SH','name':'ST浦发','type':'ST','type_name':'风险警示'}]
+class FakeRows:
+    error_code='0'; error_msg=''
+    def __init__(self,rows): self.rows=iter(rows)
+    def next(self):
+        try: self.current=next(self.rows); return True
+        except StopIteration: return False
+    def get_row_data(self): return self.current
+class FakeBao:
+    def query_history_k_data_plus(self,symbol,fields,**kwargs):
+        return FakeRows([['2026-12-23',symbol,'1','1'],['2026-12-23',symbol,'1','0']])
+
+def test_collects_baostock_st_and_tushare_limits(tmp_path,monkeypatch):
     import scripts.collect_historical_price_limit_st_rules as mod
-    mod.post=fake
-    r=collect(['20261223'],tmp_path,token='test-token')
+    monkeypatch.setattr(mod,'post_all',lambda token,api,params,fields:[{'trade_date':params['trade_date'],'ts_code':'sh.600000','up_limit':11,'down_limit':9}])
+    r=collect(['20261223'],['sh.600000'],tmp_path,token='test-token',baostock_session=FakeBao())
     rows=[json.loads(x) for x in (tmp_path/'price_limit_st_status.jsonl').read_text().splitlines()]
-    assert r['counts']['price_limit_rows']==1 and r['counts']['st_status_rows']==1
+    assert r['counts']['price_limit_rows']==1 and r['counts']['st_status_rows']==2
     assert {x['dataset_id'] for x in rows}=={'historical_price_limit_rules','historical_st_board_rules'}
     assert r['strict_pit_ready'] is False
 
-def test_missing_token_is_blocked_not_empty(tmp_path):
-    r=collect(['20261223'],tmp_path,token='')
-    assert r['status']=='blocked_credentials'
+def test_missing_tushare_token_does_not_block_baostock_st(tmp_path):
+    r=collect(['20261223'],['sh.600000'],tmp_path,token='',baostock_session=FakeBao())
+    assert r['counts']['st_status_rows']==2 and r['counts']['blocked_credentials']==1
 
-def test_date_file_validation(tmp_path):
-    p=tmp_path/'dates.txt'; p.write_text('20261223',encoding='utf-8')
-    assert read_dates(p)==['20261223']
+def test_empty_baostock_is_unverified(tmp_path):
+    class EmptyBao:
+        def query_history_k_data_plus(self,*a,**k): return FakeRows([])
+    r=collect(['20261223'],['sh.600000'],tmp_path,token='',baostock_session=EmptyBao())
+    assert r['counts']['empty_unverified']==1
