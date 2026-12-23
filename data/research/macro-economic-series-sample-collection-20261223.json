@@ -1,0 +1,29 @@
+{
+  "dataset_id": "macro_industry_market_time_series",
+  "source": [
+    "AkShare.macro_china_cpi",
+    "AkShare.macro_china_ppi",
+    "AkShare.macro_china_gdp",
+    "AkShare.macro_china_money_supply_em"
+  ],
+  "captured_at": "2026-12-23T13:13:41.913735+00:00",
+  "counts": {
+    "rows": 788,
+    "empty_unverified": 0,
+    "failed": 0
+  },
+  "feeds": {
+    "cpi": 227,
+    "ppi": 251,
+    "gdp": 83,
+    "money_supply": 227
+  },
+  "jsonl_sha256": "a1130b9dc34ee6c689b26ceeff65a815cf2ed06970117e902b06d76257b654e9",
+  "artifact_id": 17666511618,
+  "strict_pit_ready": false,
+  "limitations": [
+    "National macro subset only; not industry price, inventory, capacity, profit-pool or broad market series.",
+    "Provider period labels are not first-public or known-at timestamps.",
+    "Historical revisions and release calendars are not versioned."
+  ]
+}
