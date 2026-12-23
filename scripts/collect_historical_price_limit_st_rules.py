@@ -72,7 +72,7 @@ def _append_new(path,rows,keys):
         for row in rows:
             key=_row_key(row)
             if key in keys: continue
-            f.write(json.dumps(row,ensure_ascii=False)+'\\n')
+            f.write(json.dumps(row,ensure_ascii=False)+'\n')
             keys.add(key); added+=1
         f.flush(); os.fsync(f.fileno())
     return added
@@ -100,7 +100,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None):
             completed.add(task_id)
         elif task['status']=='empty_unverified': counts['empty_unverified']+=1
         else: counts['failed']+=1
-        state_path.write_text(json.dumps({'completed_tasks':sorted(completed)},ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+        state_path.write_text(json.dumps({'completed_tasks':sorted(completed)},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     for d in dates:
         task_id=f'price_limit:{d}'
         if task_id in completed:
@@ -117,12 +117,12 @@ def collect(dates,securities,outdir,token=None,baostock_session=None):
                 counts['price_limit_rows']+=len(normalized); counts['new_rows']+=added
                 tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'candidate_rows_acquired','row_count':len(normalized),'new_rows':added})
                 completed.add(task_id)
-            state_path.write_text(json.dumps({'completed_tasks':sorted(completed)},ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+            state_path.write_text(json.dumps({'completed_tasks':sorted(completed)},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         except Exception as e:
             tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'failed','error':f'{type(e).__name__}: {e}'}); counts['failed']+=1
     all_rows,_=_load_existing(data)
     manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),'date_range':[min(dates),max(dates)],'security_count':len(securities),'tasks':tasks,'counts':counts,'cumulative_rows':len(all_rows),'completed_task_count':len(completed),'pending_or_retryable_tasks':counts['empty_unverified']+counts['failed']+counts['blocked_credentials'],'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest() if data.exists() else hashlib.sha256(b'').hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'limitations':['Rows are appended and deduplicated by dataset_id/trade_date/symbol; completed tasks are checkpointed for reruns.','BaoStock ST status is collected per supplied security; full-market coverage requires the complete historical securities universe, including delisted securities and historical code aliases.','A missing BaoStock row is not interpreted as normal status.','Tushare stk_limit requires TUSHARE_TOKEN; missing credentials are blocked_credentials, not empty data.','The workflow probe is not a full-history acceptance; all trading dates and full historical securities universe are required.','Daily price-limit observations do not replace official rulebook versions, IPO no-limit windows or board-rule effective-date evidence.','Provider dates are not verified first-public timestamps.']}
-    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8'); return manifest
+    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--trade-dates-file',required=True); p.add_argument('--securities-file',required=True); p.add_argument('--output-dir',default='artifacts/price-limit-st-rules'); a=p.parse_args()
  try: r=collect(read_dates(a.trade_dates_file),read_lines(a.securities_file),a.output_dir)
