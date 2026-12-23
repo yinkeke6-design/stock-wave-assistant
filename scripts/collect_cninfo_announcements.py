@@ -48,6 +48,20 @@ def month_ranges(start: date, end: date):
         if m == 12: y, m = y + 1, 1
         else: m += 1
 
+def has_more_pages(rows, total_pages=None, page=None, page_size=None):
+    # Ignore totalpages and short non-empty pages; only an empty page terminates.
+    return bool(rows)
+
+
+def pit_fields(source_timestamp):
+    return {
+        "source_publish_timestamp": source_timestamp,
+        "first_public_at": None,
+        "known_at": None,
+        "time_semantics_verified": False,
+    }
+
+
 def query_page(market, lo, hi, page, page_size):
     fields = {
         "column": MARKET_COLUMNS[market], "tabName": "fulltext", "pageNum": str(page),
@@ -85,7 +99,7 @@ def main():
     manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {
         "schema_version": 1, "source": "CNINFO", "source_api": API,
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "queried_windows": [], "records": [], "errors": []}
+        "queried_windows": [], "records": [], "errors": [], "strict_pit_ready": False}
     known = {str(x["announcementId"]) for x in manifest["records"]}
     windows_by_key = {(x["market"], x["start"], x["end"]): x for x in manifest["queried_windows"]}
     for market in markets:
@@ -136,9 +150,7 @@ def main():
                                 "announcementId": aid, "secCode": item.get("secCode"),
                                 "secName": item.get("secName"), "title": item.get("announcementTitle"),
                                 "publish_time_raw": published,
-                                "source_publish_timestamp": published,
-                                "first_public_at": None, "known_at": None,
-                                "time_semantics_verified": False,
+                                **pit_fields(published),
                                 "captured_at": datetime.now(timezone.utc).isoformat(),
                                 "pdf_path": f"pdf/{name}", "pdf_url": pdf_url,
                                 "sha256": digest, "bytes": len(body), "source": "CNINFO"})
@@ -150,7 +162,7 @@ def main():
                             page_failed = True
                             manifest["errors"].append({"error_key": f"pdf:{aid}", "resolved": False, "announcementId": aid, "url": pdf_url, "window": window, "page": page, "error": str(exc)})
                     window_record["unique_announcement_ids"] = sorted(window_ids)
-                    if not rows:
+                    if not has_more_pages(rows, total_pages, page, a.page_size):
                         total_record = int(payload.get("totalRecord") or -1)
                         window_has_errors = any(e.get("window") == window and e.get("resolved") is not True for e in manifest["errors"])
                         window_record["complete"] = total_record >= 0 and len(window_ids) == total_record and not window_has_errors
@@ -185,6 +197,7 @@ def main():
     print(json.dumps({"records": len(manifest["records"]), "windows": len(manifest["queried_windows"]),
                       "errors": len(manifest["errors"]), "coverage_complete": manifest["coverage_complete"],
                       "manifest": str(manifest_path)}, ensure_ascii=False))
+    raise SystemExit(0 if manifest["coverage_complete"] else 2)
 
 if __name__ == "__main__":
     main()
