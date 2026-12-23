@@ -28,6 +28,7 @@ jobs:
       - run: echo 20261223 > dates.txt
       - run: python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file dates.txt --output-dir artifacts/market-breadth
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: market-breadth-sentiment-sample
           path: artifacts/market-breadth/
