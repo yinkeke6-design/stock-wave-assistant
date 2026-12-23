@@ -5,7 +5,9 @@ This is an acquisition adapter, not proof of exchange-complete coverage. Every q
 date is accounted for, raw rows are preserved, and failed dates remain explicit.
 """
 from __future__ import annotations
-import argparse, csv, gzip, hashlib, json, os, random, re, sys, time
+import argparse, csv, gzip, hashlib, json, os, random, re, sys, time, math
+import urllib.parse
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -39,6 +41,121 @@ def jsonable(v):
 def stable_hash(obj) -> str:
     raw=json.dumps(obj, ensure_ascii=False, sort_keys=True, default=str, separators=(",",":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+def fetch_eastmoney_notice_records(day: date, opener=None):
+    """Direct Eastmoney fallback for AkShare's empty-day KeyError('代码') bug.
+
+    A zero-hit response is a verified empty API response for that query date, not
+    a failed request. Non-zero responses with malformed payloads remain errors.
+    """
+    open_url = opener or urllib.request.urlopen
+    endpoint = "https://np-anotice-stock.eastmoney.com/api/security/ann"
+    page_size = 100
+    base_params = {
+        "sr": "-1",
+        "page_size": str(page_size),
+        "page_index": "1",
+        "ann_type": "A",
+        "client_source": "web",
+        "f_node": "0",
+        "s_node": "0",
+        "begin_time": day.isoformat(),
+        "end_time": day.isoformat(),
+    }
+
+    def fetch_page(page_index):
+        params = dict(base_params)
+        params["page_index"] = str(page_index)
+        url = endpoint + "?" + urllib.parse.urlencode(params)
+        request = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (compatible; LongxingResearch/1.0)",
+                "Accept": "application/json, text/plain, */*",
+                "Referer": "https://data.eastmoney.com/notices/hsa/5.html",
+            },
+        )
+        with open_url(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict) or "total_hits" not in data:
+            raise RuntimeError("Eastmoney announcement API response missing data.total_hits")
+        items = data.get("list")
+        if not isinstance(items, list):
+            raise RuntimeError("Eastmoney announcement API response data.list is not a list")
+        return int(data["total_hits"]), items
+
+    total_hits, first_page = fetch_page(1)
+    if total_hits == 0:
+        if first_page:
+            raise RuntimeError("Eastmoney API reports zero total_hits but returned rows")
+        return []
+    if not first_page:
+        raise RuntimeError("Eastmoney API reports positive total_hits but page 1 is empty")
+
+    raw_items = list(first_page)
+    total_pages = math.ceil(total_hits / page_size)
+    for page_index in range(2, total_pages + 1):
+        page_hits, items = fetch_page(page_index)
+        if page_hits != total_hits:
+            raise RuntimeError("Eastmoney total_hits changed during pagination")
+        if not items:
+            raise RuntimeError(f"Eastmoney page {page_index} is empty before expected end")
+        raw_items.extend(items)
+
+    records = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            raise RuntimeError("Eastmoney announcement list contains a non-object row")
+        codes = item.get("codes") or [{}]
+        if not isinstance(codes, list):
+            raise RuntimeError("Eastmoney announcement row codes is not a list")
+        code = next(
+            (x for x in codes if isinstance(x, dict) and str(x.get("ann_type", "")).startswith("A")),
+            next((x for x in codes if isinstance(x, dict)), {}),
+        )
+        columns = item.get("columns") or [{}]
+        if not isinstance(columns, list):
+            raise RuntimeError("Eastmoney announcement row columns is not a list")
+        column = next((x for x in columns if isinstance(x, dict)), {})
+        stock_code = code.get("stock_code") or code.get("SECURITY_CODE") or code.get("code")
+        art_code = item.get("art_code")
+        row = dict(item)
+        row.update({
+            "股票代码": stock_code,
+            "股票简称": code.get("short_name") or code.get("SECURITY_NAME_ABBR"),
+            "公告标题": item.get("title"),
+            "公告日期": item.get("notice_date"),
+            "公告类型": column.get("column_name"),
+            "公告ID": art_code,
+            "公告链接": (
+                f"https://data.eastmoney.com/notices/detail/{stock_code}/{art_code}.html"
+                if stock_code and art_code else None
+            ),
+            "_eastmoney_raw": item,
+        })
+        records.append(row)
+    if len(records) < total_hits:
+        raise RuntimeError(
+            f"Eastmoney pagination incomplete: expected {total_hits} rows, received {len(records)}"
+        )
+    return records
+
+
+def fetch_notice_rows(ak, day: date):
+    """Use AkShare normally; recover its empty-result KeyError through direct API."""
+    try:
+        frame = ak.stock_notice_report(symbol="全部", date=day.strftime("%Y%m%d"))
+    except KeyError as exc:
+        if exc.args != ("代码",):
+            raise
+        return fetch_eastmoney_notice_records(day)
+    if frame is None:
+        return []
+    if getattr(frame, "empty", False):
+        return []
+    return frame.to_dict(orient="records")
+
 
 def normalize(row, day, captured_at, source_version):
     r={str(k):jsonable(v) for k,v in row.items()}
@@ -132,11 +249,7 @@ def main():
         ok=False; rows=[]
         for attempt in range(1,a.retries+1):
             try:
-                frame=ak.stock_notice_report(symbol="全部",date=d.strftime("%Y%m%d"))
-                if frame is None:
-                    rows=[]
-                else:
-                    rows=frame.to_dict(orient="records")
+                rows=fetch_notice_rows(ak, d)
                 ok=True
                 break
             except Exception as e:
