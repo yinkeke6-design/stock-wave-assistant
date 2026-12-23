@@ -29,3 +29,28 @@ def test_empty_result_not_zero(tmp_path):
 def test_reject_reversed_range(tmp_path):
     with pytest.raises(ValueError):
         collect(["600000"], "20261223", "20200101", tmp_path, provider=lambda **kw: [])
+
+
+def test_successful_security_task_resumes_without_duplicates(tmp_path):
+    calls = {"n": 0}
+    def provider(symbol, start_date, end_date):
+        calls["n"] += 1
+        return [{"变更日期": "20240101", "总股本": "100", "流通股": "80"}]
+    first = collect(["600000"], "20200101", "20261223", tmp_path, provider=provider)
+    second = collect(["600000"], "20200101", "20261223", tmp_path, provider=provider)
+    assert calls["n"] == 1
+    assert first["counts"]["new_rows"] == 1
+    assert second["counts"]["skipped_completed"] == 1
+    assert len((tmp_path / "share_capital_change_candidates.jsonl").read_text().splitlines()) == 1
+
+
+def test_empty_security_task_is_retryable(tmp_path):
+    calls = {"n": 0}
+    def empty_then_rows(**kwargs):
+        calls["n"] += 1
+        return [] if calls["n"] == 1 else [{"变更日期": "20240101", "总股本": "100"}]
+    first = collect(["600000"], "20200101", "20261223", tmp_path, provider=empty_then_rows, retries=1)
+    second = collect(["600000"], "20200101", "20261223", tmp_path, provider=empty_then_rows, retries=1)
+    assert first["counts"]["empty_unverified"] == 1
+    assert second["counts"]["new_rows"] == 1
+    assert calls["n"] == 2
