@@ -30,3 +30,39 @@ def test_empty_baostock_is_unverified(tmp_path):
         def query_history_k_data_plus(self,*a,**k): return FakeRows([])
     r=collect(['20261223'],['sh.600000'],tmp_path,token='',baostock_session=EmptyBao())
     assert r['counts']['empty_unverified']==1
+
+def test_baostock_builds_trading_calendar_and_available_universe():
+    from scripts.collect_historical_price_limit_st_rules import fetch_baostock_inputs
+
+    class InputBao:
+        def query_trade_dates(self, **kwargs):
+            return FakeRows([
+                ["2026-12-22", "0"],
+                ["2026-12-23", "1"],
+            ])
+
+        def query_all_stock(self, **kwargs):
+            return FakeRows([
+                ["sh.600000", "1"],
+                ["sz.000001", "1"],
+                ["sh.600000", "1"],
+            ])
+
+    dates, securities = fetch_baostock_inputs("2026-12-22", "2026-12-23", session=InputBao())
+    assert dates == ["20261223"]
+    assert securities == ["sh.600000", "sz.000001"]
+
+
+def test_baostock_input_builder_rejects_empty_calendar():
+    from scripts.collect_historical_price_limit_st_rules import fetch_baostock_inputs
+
+    class EmptyCalendarBao:
+        def query_trade_dates(self, **kwargs):
+            return FakeRows([["2026-12-22", "0"]])
+
+        def query_all_stock(self, **kwargs):
+            return FakeRows([["sh.600000", "1"]])
+
+    import pytest
+    with pytest.raises(RuntimeError, match="no trading dates"):
+        fetch_baostock_inputs("2026-12-22", "2026-12-23", session=EmptyCalendarBao())
