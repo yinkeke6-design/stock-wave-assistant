@@ -66,7 +66,11 @@ def collect(dates: list[str], output_dir: Path, provider: Callable[..., Any] | N
     data_path = output_dir / "block_trade_detail.jsonl"
     checkpoint_path = output_dir / "collector_state.json"
     data_path.touch(exist_ok=True)
-    checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    if checkpoint_path.exists():
+        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+    else:
+        checkpoint = {"completed_dates": []}
+        checkpoint_path.write_text(json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
     completed = set(checkpoint.get("completed_dates", []))
     existing_keys = set()
     for line in data_path.read_text(encoding="utf-8").splitlines():
