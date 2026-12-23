@@ -60,7 +60,7 @@ jobs:
                         row=rs.get_row_data()
                         if len(row)>=1 and row[0]: f.write(row[0]+'\n')
             finally: bs.logout()
-            PY
+          PY
           fi
         env:
           START_DATE: ${{ github.event.inputs.start_date || '1990-12-19' }}
