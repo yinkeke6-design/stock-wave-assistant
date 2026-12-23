@@ -88,13 +88,14 @@
       "status": "partial",
       "run_id": "51007495901",
       "limitations": [
-        "Correction from artifact audit: run 51007495901 completed all 20/20 Announcement shard jobs and produced 20 shard artifacts. This completed run was previously omitted from the ledger audit.",
-        "Downloaded and inspected shard 0 and shard 19 artifacts. Their manifests report 404402 and 424369 deduplicated records respectively; these are sample shard counts only and must not be extrapolated to the full run. Whole-run record total remains unverified until all 20 manifests are aggregated.",
+        "Correction from artifact audit: two separate historical announcement-index runs completed all 20/20 shard jobs and each has 20 shard artifacts: 50982078204 and 51007495901. The earlier ledger snapshot omitted both completed runs.",
+        "Downloaded and inspected shard 0 and shard 19 from run 51007495901. Their manifests report 404402 and 424369 deduplicated records respectively; these are sample shard counts only and must not be extrapolated to the full run. Whole-run record totals for both runs remain unverified until all 20 manifests per run are aggregated.",
         "Sample manifests cover requested range 1990-12-19..2026-12-21 and report 518/658 and 513/657 successful calendar days, with 140 and 144 empty_unverified_days respectively. Empty dates are not proven no-disclosure dates.",
         "Source is Eastmoney public announcement-index API, not CNINFO/exchange original full-text/PDF archive. Index records do not prove document body completeness, original PDF availability, or issuer lifecycle coverage.",
         "Manifest explicitly sets strict_pit_ready=false. first_public_at and known_at remain null unless an exact source publication time is independently available; announcement date is not an exact first-publication timestamp.",
-        "A newer run 51230193028 is a separate rerun: latest audit found 6 shards in progress, 14 queued, no artifacts yet. It must not overwrite or be confused with completed run 51007495901.",
-        "CNINFO per-security collector PR #133 repairs checkpoint/version integrity but is not yet merged, fully orchestrated across all securities, or verified as a complete official archive."
+        "A newer run 51230193028 is a separate rerun: latest audit found 6 shards in progress, 14 queued, no artifacts yet. It must not overwrite or be confused with the two completed older runs 50982078204 and 51007495901.",
+        "CNINFO per-security collector PR #133 repairs checkpoint/version integrity but is not yet merged, fully orchestrated across all securities, or verified as a complete official archive.",
+        "The 51007495901 artifact ZIPs contain more than one dated manifest/data generation per shard because they resume from prior checkpoint history. Do not sum repeated generations; aggregate only the final manifest and matching data file for each shard after verifying hashes."
       ]
     },
     {
@@ -118,7 +119,8 @@
         "Downloaded shard-0 artifact proves 696 assigned securities, 0 successful, 696 failed, 0 records; all failures were caused by calling stock_financial_report_sina with unsupported keyword stock.",
         "All eight shard jobs in run 51238638812 concluded failure; all eight JSONL data files were empty.",
         "Adapter signature and all-three-statement collection fix are in PR #130, including bounded retries and strict partial-response accounting. Corrected acquisition run 51251829471 is pending; validation run 51251853731 is pending. No corrected acquisition artifact exists yet.",
-        "Sina current report responses do not provide a complete historical restatement/PIT archive. first_public_at and known_at remain unset."
+        "Sina current report responses do not provide a complete historical restatement/PIT archive. first_public_at and known_at remain unset.",
+        "Older D2 financial acquisition runs 50982219544 and 51006880921 also failed all 8/8 collection shards. Downloaded shard artifacts from 51006880921 show 725/725 assigned failed, 0 completed and 0 rows in shard 0; sampled remaining shards show the same zero-row failure pattern. These are additional failed attempts, not successful coverage."
       ]
     },
     {
@@ -316,6 +318,31 @@
       "limitations": [
         "PIT requires verified first_public_at, known_at and captured_at",
         "Report period/query date cannot substitute for publication/knowledge timestamps"
+      ]
+    },
+    {
+      "dataset_id": "company_domain_event_candidates",
+      "domain": "company_evidence",
+      "source": "AkShare stock_notice_report(symbol='全部') keyword candidate extraction",
+      "source_url": "https://www.cninfo.com.cn/",
+      "requested_range": "1990-12-19..2026-12-21",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": 8,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "calendar_day",
+      "status": "partial",
+      "run_id": "50982078212",
+      "limitations": [
+        "An 8-shard D4-D8 domain-event candidate backfill exists, but workflow run 50982078212 concluded failure: five shard jobs failed and three were cancelled. Eight artifacts exist; artifact presence is not successful coverage.",
+        "Downloaded manifests from shards 0, 4, 5, 6 and 7 report 320267-327292 keyword candidate rows per shard, but each also reports 358-377 failed dates out of 1644 queried dates. The remaining shard artifacts 1-3 contain checkpoints rather than complete manifests; whole-run row total and complete date coverage are unknown.",
+        "Three checkpoint-only shards have last_attempted_date between 2026-01-13 and 2026-05-15, short of the requested 2026-12-21 end date.",
+        "Provider is AkShare stock_notice_report(symbol='全部'); output is keyword candidates, not verified event truth or complete announcement full text. Entity resolution, source completeness, exact first-public timestamps, and price/volume reaction joins are not established.",
+        "Manifest explicitly warns strict_pit_ready=false. D4-D8 candidates must not be treated as confirmed business/technology/customer/supply/capital/control/expectation events without original-document evidence."
       ]
     }
   ]
