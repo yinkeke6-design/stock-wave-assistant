@@ -6,7 +6,9 @@ index exposes a calendar date rather than a trustworthy first-public timestamp a
 omit historical records. Original rows, hashes, source IDs and capture times are retained.
 """
 from __future__ import annotations
-import argparse, gzip, hashlib, json, os, random, time
+import argparse, gzip, hashlib, json, os, random, time, math
+import urllib.parse
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -47,6 +49,82 @@ def shard_dates(start,end,index,count):
   if ((d-start).days % count)==index: yield d
   d+=timedelta(days=1)
 
+def fetch_eastmoney_notice_records(day: date, opener=None):
+ """Direct fallback for AkShare's KeyError('代码') on zero-hit dates."""
+ open_url=opener or urllib.request.urlopen
+ endpoint="https://np-anotice-stock.eastmoney.com/api/security/ann"
+ page_size=100
+ base={
+  "sr":"-1","page_size":str(page_size),"page_index":"1","ann_type":"A",
+  "client_source":"web","f_node":"0","s_node":"0",
+  "begin_time":day.isoformat(),"end_time":day.isoformat()
+ }
+ def page(index):
+  params=dict(base); params["page_index"]=str(index)
+  req=urllib.request.Request(
+   endpoint+"?"+urllib.parse.urlencode(params),
+   headers={"User-Agent":"Mozilla/5.0 (compatible; LongxingResearch/1.0)",
+            "Accept":"application/json, text/plain, */*",
+            "Referer":"https://data.eastmoney.com/notices/hsa/5.html"}
+  )
+  with open_url(req,timeout=30) as response:
+   payload=json.loads(response.read().decode("utf-8"))
+  data=payload.get("data") if isinstance(payload,dict) else None
+  if not isinstance(data,dict) or "total_hits" not in data:
+   raise RuntimeError("Eastmoney response missing data.total_hits")
+  items=data.get("list")
+  if not isinstance(items,list):
+   raise RuntimeError("Eastmoney response data.list is not a list")
+  return int(data["total_hits"]),items
+ total,items=page(1)
+ if total==0:
+  if items: raise RuntimeError("Eastmoney zero total_hits returned rows")
+  return []
+ if not items: raise RuntimeError("Eastmoney positive total_hits but empty first page")
+ all_items=list(items)
+ for index in range(2,math.ceil(total/page_size)+1):
+  page_total,items=page(index)
+  if page_total!=total or not items:
+   raise RuntimeError(f"Eastmoney pagination inconsistent at page {index}")
+  all_items.extend(items)
+ if len(all_items)<total:
+  raise RuntimeError(f"Eastmoney pagination incomplete: {len(all_items)}/{total}")
+ rows=[]
+ for item in all_items:
+  if not isinstance(item,dict): raise RuntimeError("Eastmoney row is not an object")
+  codes=item.get("codes") or [{}]
+  if not isinstance(codes,list): raise RuntimeError("Eastmoney codes field is not a list")
+  code=next((x for x in codes if isinstance(x,dict) and str(x.get("ann_type","")).startswith("A")),
+            next((x for x in codes if isinstance(x,dict)),{}))
+  columns=item.get("columns") or [{}]
+  if not isinstance(columns,list): raise RuntimeError("Eastmoney columns field is not a list")
+  column=next((x for x in columns if isinstance(x,dict)),{})
+  stock_code=code.get("stock_code") or code.get("SECURITY_CODE") or code.get("code")
+  art_code=item.get("art_code")
+  row=dict(item)
+  row.update({
+   "代码":stock_code,"股票代码":stock_code,
+   "名称":code.get("short_name") or code.get("SECURITY_NAME_ABBR"),
+   "公告标题":item.get("title"),"公告日期":item.get("notice_date"),
+   "公告类型":column.get("column_name"),"公告ID":art_code,
+   "网址":(f"https://data.eastmoney.com/notices/detail/{stock_code}/{art_code}.html"
+           if stock_code and art_code else None),
+   "_eastmoney_raw":item
+  })
+  rows.append(row)
+ return rows
+
+
+def fetch_notice_rows(ak, day: date):
+ try:
+  frame=ak.stock_notice_report(symbol="全部",date=day.strftime("%Y%m%d"))
+ except KeyError as exc:
+  if exc.args != ("代码",): raise
+  return fetch_eastmoney_notice_records(day)
+ if frame is None or getattr(frame,"empty",False): return []
+ return frame.to_dict(orient="records")
+
+
 def clear_date_failure(state, ds):
  state["failed_dates"]=[x for x in state.get("failed_dates",[]) if x.get("date") != ds]
 
@@ -80,10 +158,10 @@ def main():
   ds=day.isoformat(); target=out/f"{ds}.jsonl.gz"
   if a.resume and ds in completed and target.exists():
    stats.append({"date":ds,"status":"restored"}); continue
-  captured=datetime.now(UTC).isoformat(); frame=None; last_error=None
+  captured=datetime.now(UTC).isoformat(); rows=[]; last_error=None
   for attempt in range(1,a.retries+1):
    try:
-    frame=ak.stock_notice_report(symbol="全部",date=day.strftime("%Y%m%d")); last_error=None; break
+    rows=fetch_notice_rows(ak,day); last_error=None; break
    except Exception as exc:
     last_error=repr(exc)
     if attempt<a.retries: time.sleep(min(30,2**attempt)+random.random())
@@ -92,7 +170,6 @@ def main():
    stats.append({"date":ds,"status":"failed","error":last_error})
    state["last_attempted_date"]=ds; state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
    time.sleep(max(0,a.sleep)); continue
-  rows=[] if frame is None else frame.to_dict(orient="records")
   records=[]
   for row in rows:
    raw={str(k):(v.isoformat() if hasattr(v,"isoformat") else (None if v is None else str(v) if not isinstance(v,(str,int,float,bool,list,dict)) else v)) for k,v in row.items()}
