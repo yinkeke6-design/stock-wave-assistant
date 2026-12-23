@@ -5,7 +5,7 @@ This preserves source-returned report fields without manufacturing PIT timestamp
 It is an acquisition adapter, not a claim of complete historical/PIT coverage.
 """
 from __future__ import annotations
-import argparse, hashlib, json, os, socket, sys, time
+import argparse, hashlib, json, os, socket, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 import baostock as bs
@@ -28,14 +28,11 @@ def get_universe():
     """
     mode = os.environ.get("LONGXING_UNIVERSE_SOURCE", "baostock").strip().lower()
 
-    def akshare_current_universe():
-        frame = ak.stock_info_a_code_name()
-        if frame is None or frame.empty:
-            raise RuntimeError("AkShare current-listed universe returned no securities")
+    def normalize_current_codes(rows, source):
         records = []
-        for row in frame.to_dict(orient="records"):
-            code = str(row.get("code", "")).strip()
-            name = str(row.get("名称", row.get("name", ""))).strip()
+        for row in rows:
+            code = str(row.get("code", row.get("f12", ""))).strip()
+            name = str(row.get("名称", row.get("name", row.get("f14", "")))).strip()
             if len(code) != 6 or not code.isdigit():
                 continue
             if code.startswith(("60", "68", "90")):
@@ -48,13 +45,56 @@ def get_universe():
                 continue
             records.append({
                 "code": f"{prefix}.{code}", "code_name": name, "type": "1",
-                "_universe_source": "AkShare stock_info_a_code_name",
-                "_universe_scope": "current_listed_only",
+                "_universe_source": source, "_universe_scope": "current_listed_only",
             })
         unique = {x["code"]: x for x in records}
         if not unique:
-            raise RuntimeError("AkShare fallback returned no recognized A-share codes")
+            raise RuntimeError(f"{source} returned no recognized A-share codes")
         return sorted(unique.values(), key=lambda x: x["code"])
+
+    def eastmoney_current_universe(opener=None):
+        # Independent raw JSON fallback: do not route through AkShare's SZSE HTML parser.
+        params = {
+            "pn": "1", "pz": "6000", "po": "1", "np": "1", "fltt": "2",
+            "invt": "2", "fid": "f3",
+            "fs": "m:1+t:2,m:1+t:23,m:0+t:6,m:0+t:80",
+            "fields": "f12,f14",
+        }
+        url = "https://push2.eastmoney.com/api/qt/clist/get?" + urllib.parse.urlencode(params)
+        request = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (compatible; LongxingResearch/1.0)",
+            "Accept": "application/json, text/plain, */*",
+            "Referer": "https://quote.eastmoney.com/center/gridlist.html",
+        })
+        open_url = opener or urllib.request.urlopen
+        with open_url(request, timeout=35) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        data = payload.get("data") if isinstance(payload, dict) else None
+        diff = data.get("diff") if isinstance(data, dict) else None
+        if not isinstance(diff, list) or not diff:
+            raise RuntimeError("Eastmoney current-listed universe response has no data.diff rows")
+        total = int(data.get("total", 0) or 0)
+        if total and len(diff) < total:
+            raise RuntimeError(f"Eastmoney universe truncated: expected {total}, received {len(diff)}")
+        return normalize_current_codes(diff, "Eastmoney push2 clist raw JSON")
+
+    def akshare_current_universe():
+        errors = []
+        for attempt in range(3):
+            try:
+                frame = ak.stock_info_a_code_name()
+                if frame is None or frame.empty:
+                    raise RuntimeError("AkShare current-listed universe returned no securities")
+                return normalize_current_codes(frame.to_dict(orient="records"), "AkShare stock_info_a_code_name")
+            except Exception as exc:
+                errors.append(f"AkShare attempt {attempt + 1}: {type(exc).__name__}: {exc}")
+                if attempt < 2:
+                    time.sleep(2 ** attempt)
+        try:
+            return eastmoney_current_universe()
+        except Exception as exc:
+            errors.append(f"Eastmoney raw fallback: {type(exc).__name__}: {exc}")
+            raise RuntimeError("all current-listed universe sources failed: " + " | ".join(errors)) from exc
 
     if mode == "akshare_current":
         return akshare_current_universe()
