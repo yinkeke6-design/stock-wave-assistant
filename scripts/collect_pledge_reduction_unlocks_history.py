@@ -54,21 +54,100 @@ def call_retry(fn,kwargs,retries,delay,timeout_seconds):
         if n<retries: time.sleep(delay*n)
     return None,retries,err
 
+
+def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size=500):
+    """Fetch Eastmoney pages independently; completed pages are durable checkpoints."""
+    import requests
+    url = "https://datacenter-web.eastmoney.com/api/data/v1/get"
+    if feed == "pledges":
+        base = {"sortColumns":"NOTICE_DATE","sortTypes":"-1","pageSize":str(page_size),
+                "reportName":"RPTA_APP_ACCUMDETAILS","columns":"ALL","quoteColumns":"",
+                "source":"WEB","client":"WEB"}
+    elif feed == "reductions":
+        base = {"sortColumns":"END_DATE,SECURITY_CODE,EITIME","sortTypes":"-1,-1,-1",
+                "pageSize":str(page_size),"reportName":"RPT_SHARE_HOLDER_INCREASE",
+                "quoteColumns":"f2~01~SECURITY_CODE~NEWEST_PRICE,f3~01~SECURITY_CODE~CHANGE_RATE_QUOTES",
+                "quoteType":"0","columns":"ALL","source":"WEB","client":"WEB",
+                "filter":'(DIRECTION="减持")'}
+    else:
+        raise ValueError("unsupported paged feed: "+feed)
+    outdir = Path(outdir)
+    checkpoint = outdir / f"{feed}.pages.jsonl"
+    completed = {}
+    if checkpoint.exists():
+        for line in checkpoint.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                item = json.loads(line)
+                completed[int(item["page_number"])] = item.get("rows") or []
+    def fetch_page(page):
+        params = dict(base, pageNumber=str(page))
+        last = None
+        for attempt in range(1, retries + 1):
+            try:
+                response = requests.get(url, params=params, timeout=timeout,
+                                        headers={"User-Agent":"Mozilla/5.0"})
+                response.raise_for_status()
+                payload = response.json()
+                result = payload.get("result") or {}
+                rows = result.get("data") or []
+                if not isinstance(rows, list):
+                    raise TypeError("Eastmoney result.data is not a list")
+                return result, rows
+            except Exception as exc:
+                last = f"{type(exc).__name__}: {exc}"
+                if attempt < retries:
+                    time.sleep(attempt)
+        raise RuntimeError(last or "page fetch failed")
+    # Page 1 establishes the provider's current page count and is itself checkpointed.
+    if 1 not in completed:
+        first_result, first_rows = fetch_page(1)
+        total_pages = int(first_result.get("pages") or 0)
+        if not total_pages and first_result.get("count") is not None:
+            total_pages = (int(first_result.get("count") or 0) + page_size - 1) // page_size
+        completed[1] = first_rows
+        with checkpoint.open("a", encoding="utf-8") as out:
+            out.write(json.dumps({"page_number":1,"rows":first_rows,
+                                  "captured_at":datetime.now(timezone.utc).isoformat()},
+                                 ensure_ascii=False,default=str)+"\n")
+    else:
+        first_result, _ = fetch_page(1)
+        total_pages = int(first_result.get("pages") or 0)
+        if not total_pages and first_result.get("count") is not None:
+            total_pages = (int(first_result.get("count") or 0) + page_size - 1) // page_size
+    failed_pages = []
+    for page in range(2, total_pages + 1):
+        if page in completed:
+            continue
+        try:
+            _, rows = fetch_page(page)
+            completed[page] = rows
+            with checkpoint.open("a", encoding="utf-8") as out:
+                out.write(json.dumps({"page_number":page,"rows":rows,
+                                      "captured_at":datetime.now(timezone.utc).isoformat()},
+                                     ensure_ascii=False,default=str)+"\n")
+        except Exception as exc:
+            failed_pages.append({"page_number":page,"error":str(exc)})
+            # Stop at first gap; next run resumes from this page without losing prior pages.
+            break
+    all_rows = []
+    for page in sorted(completed):
+        all_rows.extend(completed[page])
+    return all_rows, {"total_pages":total_pages,"completed_pages":sorted(completed),
+                      "failed_pages":failed_pages,"checkpoint_file":checkpoint.name}
+
 def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.0,timeout_seconds=90):
     for d in (start_date,end_date):
         if len(d)!=8 or not d.isdigit(): raise ValueError('dates must be YYYYMMDD')
         datetime.strptime(d,'%Y%m%d')
     if start_date>end_date: raise ValueError('start_date must not exceed end_date')
     if retries<1 or timeout_seconds<1: raise ValueError('retries and timeout_seconds must be >= 1')
+    paged_feeds = set()
+    page_details = {}
     if providers is None:
         ak=importlib.import_module('akshare')
-        # Acquire the bounded historical unlock feed first. A slow snapshot endpoint
-        # must not prevent already-available unlock rows from reaching the artifact.
-        providers={
-            'unlocks':(ak.stock_restricted_release_detail_em,{'start_date':start_date,'end_date':end_date}),
-            'pledges':(ak.stock_gpzy_pledge_ratio_detail_em,{}),
-            'reductions':(ak.stock_ggcg_em,{'symbol':'股东减持'})
-        }
+        # Unlocks remain first; pledge/reduction feeds use independently resumable pages.
+        providers={'unlocks':(ak.stock_restricted_release_detail_em,{'start_date':start_date,'end_date':end_date})}
+        paged_feeds = {'pledges','reductions'}
     else:
         # Preserve injected test/provider order except that unlocks are always first.
         providers=dict(providers)
@@ -77,19 +156,30 @@ def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True); data=outdir/'pledge_reduction_unlocks.jsonl'
     tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0}
     with data.open('w',encoding='utf-8') as out:
-        for kind,(fn,kwargs) in providers.items():
-            rows,attempts,error=call_retry(fn,kwargs,retries,sleep_seconds,timeout_seconds)
+        ordered = list(providers.items()) + [(k, (None, {})) for k in ('pledges','reductions') if k in paged_feeds]
+        for kind,(fn,kwargs) in ordered:
+            if kind in paged_feeds:
+                rows,detail=collect_eastmoney_pages(kind,outdir,retries=max(1,retries),timeout=(10,min(45,timeout_seconds)))
+                page_details[kind]=detail
+                attempts=1
+                error=(f"partial page failure: {detail['failed_pages'][0]}" if detail['failed_pages'] else None)
+            else:
+                rows,attempts,error=call_retry(fn,kwargs,retries,sleep_seconds,timeout_seconds)
             task={'feed':kind,'query':kwargs,'attempts':attempts}
+            if kind in page_details: task['pagination']=page_details[kind]
             if rows is None: task.update(status='failed',error=error); counts['failed']+=1
+            elif error:
+                task.update(status='partial_failed',error=error,row_count=len(rows)); counts['failed']+=1
             elif not rows: task.update(status='empty_unverified',row_count=0); counts['empty_unverified']+=1
             else:
                 captured=datetime.now(timezone.utc).isoformat()
                 for row in rows:
-                    event_date=(row.get('质押开始日期') or row.get('公告日期')) if kind=='pledges' else ((row.get('变动截止日') or row.get('公告日')) if kind=='reductions' else row.get('解禁时间'))
-                    out.write(json.dumps({'dataset_id':'pledge_reduction_unlocks_history','feed':kind,'event_date':event_date,'first_public_at':None,'known_at':None,'captured_at':captured,'source':'AkShare.'+fn.__name__,'source_record':row},ensure_ascii=False,default=str)+'\n')
-                task.update(status='candidate_rows_acquired',row_count=len(rows)); counts['rows']+=len(rows)
+                    event_date=(row.get('质押开始日期') or row.get('公告日期') or row.get('NOTICE_DATE')) if kind=='pledges' else ((row.get('变动截止日') or row.get('公告日') or row.get('END_DATE')) if kind=='reductions' else row.get('解禁时间'))
+                    out.write(json.dumps({'dataset_id':'pledge_reduction_unlocks_history','feed':kind,'event_date':event_date,'first_public_at':None,'known_at':None,'captured_at':captured,'source':('Eastmoney paginated API' if kind in paged_feeds else 'AkShare.'+fn.__name__),'source_record':row},ensure_ascii=False,default=str)+'\n')
+                task.update(status='candidate_rows_acquired' if not error else 'partial_failed',row_count=len(rows))
+                counts['rows']+=len(rows)
             tasks.append(task); out.flush()
-    manifest={'dataset_id':'pledge_reduction_unlocks_history','sources':['AkShare.stock_restricted_release_detail_em(start_date,end_date)','AkShare.stock_gpzy_pledge_ratio_detail_em()','AkShare.stock_ggcg_em(symbol=股东减持)'],'query_range':[start_date,end_date],'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'limitations':['Unlock feed is collected first so its acquired rows survive later feed failures.','Pledge detail feed is a current provider snapshot, not a verified point-in-time historical series.','Reduction period and announcement date are preserved raw, not normalized to verified first-public time.','Unlock date is an event date, not disclosure time.','Provider historical range and completeness require independent reconciliation.','Empty results are empty_unverified, not proof of no events.']}
+    manifest={'dataset_id':'pledge_reduction_unlocks_history','sources':['AkShare.stock_restricted_release_detail_em(start_date,end_date)','Eastmoney API RPTA_APP_ACCUMDETAILS (page checkpointed)','Eastmoney API RPT_SHARE_HOLDER_INCREASE (page checkpointed)'],'query_range':[start_date,end_date],'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'limitations':['Unlock feed is collected first so its acquired rows survive later feed failures. Pledge and reduction feeds are page-checkpointed and resumable.','Pledge detail feed is a current provider snapshot, not a verified point-in-time historical series.','Reduction period and announcement date are preserved raw, not normalized to verified first-public time.','Unlock date is an event date, not disclosure time.','Provider historical range and completeness require independent reconciliation.','Empty results are empty_unverified, not proof of no events.']}
     (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 
 def main():
