@@ -99,6 +99,7 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
                     time.sleep(attempt)
         raise RuntimeError(last or "page fetch failed")
     # Page 1 establishes the provider's current page count and is itself checkpointed.
+    failed_pages = []
     if 1 not in completed:
         first_result, first_rows = fetch_page(1)
         total_pages = int(first_result.get("pages") or 0)
@@ -108,13 +109,17 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
         with checkpoint.open("a", encoding="utf-8") as out:
             out.write(json.dumps({"page_number":1,"rows":first_rows,
                                   "captured_at":datetime.now(timezone.utc).isoformat()},
-                                 ensure_ascii=False,default=str)+"\n")
+                                 ensure_ascii=False,default=str)+"\\n")
     else:
-        first_result, _ = fetch_page(1)
-        total_pages = int(first_result.get("pages") or 0)
-        if not total_pages and first_result.get("count") is not None:
-            total_pages = (int(first_result.get("count") or 0) + page_size - 1) // page_size
-    failed_pages = []
+        try:
+            first_result, _ = fetch_page(1)
+            total_pages = int(first_result.get("pages") or 0)
+            if not total_pages and first_result.get("count") is not None:
+                total_pages = (int(first_result.get("count") or 0) + page_size - 1) // page_size
+        except Exception as exc:
+            # Never discard checkpointed pages because refreshing page-count metadata failed.
+            total_pages = max(completed)
+            failed_pages.append({"page_number":1,"error":f"page-count refresh failed: {exc}"})
     for page in range(2, total_pages + 1):
         if page in completed:
             continue
