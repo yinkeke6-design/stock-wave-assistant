@@ -12,6 +12,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/nightly-foundation-audit.yml"
+      - "scripts/audit_workflow_artifacts.py"
+      - "scripts/test_audit_workflow_artifacts.py"
 
 permissions:
   actions: read
@@ -212,6 +214,21 @@ jobs:
           print(json.dumps(report["summary"], ensure_ascii=False))
           print("Audit report:", out)
           PY
+      - name: Test workflow artifact inventory
+        run: python -m unittest discover -s scripts -p "test_audit_workflow_artifacts.py" -v
+      - name: Reconcile recent data workflow runs and artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: python scripts/audit_workflow_artifacts.py
+      - name: Upload workflow artifact inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: workflow-artifact-inventory-${{ github.run_id }}
+          path: nightly-audit/artifact-inventory.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Upload nightly audit report
         uses: actions/upload-artifact@v4
         with:
