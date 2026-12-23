@@ -1,0 +1,49 @@
+{
+  "dataset_id": "historical_index_constituents_weights",
+  "sources": [
+    "AkShare.index_stock_cons_csindex",
+    "AkShare.index_stock_cons_weight_csindex"
+  ],
+  "captured_at": "2026-12-23T13:04:56.670600+00:00",
+  "index_codes": [
+    "000016",
+    "000300",
+    "000852",
+    "000905"
+  ],
+  "counts": {
+    "rows": 3700,
+    "empty_unverified": 0,
+    "failed": 0
+  },
+  "per_index": {
+    "000016": {
+      "constituents": 50,
+      "weights": 50
+    },
+    "000300": {
+      "constituents": 300,
+      "weights": 300
+    },
+    "000852": {
+      "constituents": 1000,
+      "weights": 1000
+    },
+    "000905": {
+      "constituents": 500,
+      "weights": 500
+    }
+  },
+  "provider_date_coverage": {
+    "min": "2026-11-30",
+    "max": "2026-12-23"
+  },
+  "jsonl_sha256": "346c999c49379f6478633511f41797e1843fbb660361d264995cbeedf03fdb0d",
+  "artifact_id": 17665781268,
+  "strict_pit_ready": false,
+  "limitations": [
+    "Four indices only; not all CSI/sector indices.",
+    "This is current provider snapshot coverage, not historical effective constituent changes.",
+    "Provider date is not verified first-public time; index notices and effective dates remain to be reconciled."
+  ]
+}
