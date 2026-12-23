@@ -10,11 +10,11 @@ on:
       start_date:
         description: 'CNINFO start date (YYYY-MM-DD)'
         required: true
-        default: '2026-12-01'
+        default: '1990-01-01'
       end_date:
         description: 'CNINFO end date (YYYY-MM-DD)'
         required: true
-        default: '2026-12-23'
+        default: '2026-12-24'
       page_size:
         description: 'Rows per CNINFO page (1-100)'
         required: true
@@ -42,6 +42,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Restore resumable CNINFO checkpoints
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/security-lifecycle
+          key: cninfo-security-lifecycle-${{ inputs.start_date || '1990-01-01' }}-${{ inputs.end_date || '2026-12-24' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cninfo-security-lifecycle-${{ inputs.start_date || '1990-01-01' }}-${{ inputs.end_date || '2026-12-24' }}-
       - name: Collect bounded CNINFO page window
         env:
           START_DATE: ${{ inputs.start_date || '2026-12-01' }}
@@ -59,3 +66,9 @@ jobs:
           name: security-lifecycle-control-candidates
           path: artifacts/security-lifecycle/
           if-no-files-found: error
+      - name: Save resumable CNINFO checkpoints
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: artifacts/security-lifecycle
+          key: cninfo-security-lifecycle-${{ inputs.start_date || '1990-01-01' }}-${{ inputs.end_date || '2026-12-24' }}-${{ github.run_id }}-${{ github.run_attempt }}
