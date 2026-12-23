@@ -24,7 +24,7 @@ jobs:
       - run: python -m pytest -q tests/test_collect_index_constituents_weights_history.py
       - name: Collect four major index source snapshots
         run: |
-          printf '000016\\n000300\\n000852\\n000905\\n' > /tmp/index-codes.txt
+          printf '000016\n000300\n000852\n000905\n' > /tmp/index-codes.txt
           python scripts/collect_index_constituents_weights_history.py --index-codes-file /tmp/index-codes.txt --output-dir artifacts/index-constituents-source-smoke
       - name: Upload index source evidence
         if: always()
