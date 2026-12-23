@@ -1,0 +1,23 @@
+import json
+from scripts.collect_announcement_correction_restatement_history import collect
+
+def test_collects_both_candidate_domains(tmp_path,monkeypatch):
+    import scripts.collect_announcement_correction_restatement_history as mod
+    monkeypatch.setattr(mod,'query',lambda keyword,market,start,end,page,page_size:{'announcements':[{'announcementId':keyword+market,'adjunctUrl':'a.pdf','secCode':'600000','announcementTitle':keyword,'announcementTime':'2026-12-01'}],'totalpages':1})
+    monkeypatch.setattr(mod,'request',lambda url,**kw:b'%PDF-1.4 test')
+    r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
+    rows=[json.loads(x) for x in (tmp_path/'correction_restatement_candidates.jsonl').read_text().splitlines()]
+    assert len(rows)==sum(len(x) for x in mod.SEARCHES.values())
+    assert set(x['dataset_id'] for x in rows)==set(mod.SEARCHES)
+    assert r['strict_pit_ready'] is False
+
+def test_empty_results_are_unverified(tmp_path,monkeypatch):
+    import scripts.collect_announcement_correction_restatement_history as mod
+    monkeypatch.setattr(mod,'query',lambda *a,**k:{'announcements':[],'totalpages':0})
+    r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
+    assert all(x['status']=='empty_unverified' for x in r['tasks'])
+
+def test_invalid_market_rejected(tmp_path):
+    try: collect('2026-12-01','2026-12-02',tmp_path,markets=('xx',))
+    except ValueError: pass
+    else: assert False
