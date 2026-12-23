@@ -1,0 +1,31 @@
+{
+  "dataset_id": "industry_supply_demand_profit_chain",
+  "sources": [
+    "AkShare.futures_spot_price",
+    "AkShare.futures_warehouse_receipt_shfe",
+    "AkShare.futures_spot_sys"
+  ],
+  "captured_at": "2026-12-23T13:15:17.476482+00:00",
+  "query_trade_date": "20261223",
+  "commodities": [
+    "铜",
+    "铝",
+    "螺纹钢"
+  ],
+  "counts": {
+    "daily_spot_basis": 56,
+    "shfe_warehouse_receipt": 535,
+    "spot_history": 33,
+    "total": 624,
+    "failed": 0,
+    "empty_unverified": 0
+  },
+  "jsonl_sha256": "771ecc27fc7bdc01296f24e3f0faac208a63db3294cf4d6861760b19a33774d0",
+  "artifact_id": 17665991926,
+  "strict_pit_ready": false,
+  "limitations": [
+    "Partial commodity price/basis and SHFE warehouse receipt subset only.",
+    "No comprehensive industry price/inventory, capacity, utilization, cost or profit-pool history.",
+    "Provider dates are not verified first-public timestamps."
+  ]
+}
