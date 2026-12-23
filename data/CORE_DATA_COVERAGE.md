@@ -113,3 +113,11 @@ These rows are explicitly `not_implemented`, not implied to exist. The existing 
 A complete artifact audit of run `51230193028` found eight failed shards (0–7), not two. The failed calendar-date counts were shard 0=140, 1=151, 2=154, 3=141, 4=152, 5=150, 6=142, 7=149: 1,179 failed dates total. Shards 1 and 2 also showed AkShare's missing `公告类型` column error in addition to the zero-hit `代码` error.
 
 PR #135 has now been hardened further: it bypasses AkShare's DataFrame reshaping entirely and queries the raw Eastmoney endpoint, preserving source rows even when classification fields are absent. Explicit zero-hit responses remain `empty_unverified`, not verified no-announcement days. Shard 3 recovery succeeded; shard 0 was still running at last check. A matrix workflow has been added to recover shards 1,2,4,5,6,7 from their original checkpoints. No six-shard recovery result is claimed until artifacts and final manifests are inspected.
+
+
+## Shard 0 recovery completed — 2026-12-23
+
+- Recovery workflow `51257098920` completed successfully. It restored the source checkpoint from run `51230193028` and retried only the 140 failed dates.
+- Final manifest: 658 queried dates; 518 successful; 140 `empty_unverified`; 0 failed; 404,402 raw/deduplicated records; 0 duplicate conflicts.
+- Recovered data SHA-256: `12e2032bfe3b82acc0ee1c02097060aa0c509265152eb737da41ead3588d7032`.
+- Technical KeyError failures are cleared for shard 0. The 140 zero-hit dates remain unverified, not proof of no announcements. Remaining failed shards 1,2,4,5,6,7 are queued for matrix recovery; shard 3 has also recovered.
