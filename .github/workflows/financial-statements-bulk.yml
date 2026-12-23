@@ -1,0 +1,51 @@
+name: Raw financial statements bulk acquisition
+on:
+  push:
+    branches:
+      - feat/financial-statements-bulk-collector-20261223
+    paths:
+      - "scripts/collect_financial_statements.py"
+      - ".github/workflows/financial-statements-bulk.yml"
+  workflow_dispatch:
+    inputs:
+      shard_count:
+        description: Number of deterministic shards
+        required: true
+        default: "8"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: financial-statements-bulk-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install acquisition adapters
+        run: python -m pip install --disable-pip-version-check baostock akshare pandas
+      - name: Compile collector
+        run: python -m py_compile scripts/collect_financial_statements.py
+      - name: Collect assigned securities
+        run: |
+          python scripts/collect_financial_statements.py \
+            --shard-index ${{ matrix.shard }} --shard-count 8 \
+            --output financial-output
+      - name: Upload raw financial statement shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: financial-statements-shard-${{ matrix.shard }}
+          path: financial-output/
+          if-no-files-found: warn
+          retention-days: 90
