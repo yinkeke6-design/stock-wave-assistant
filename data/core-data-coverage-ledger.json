@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T05:46:00Z",
+  "generated_at": "2026-12-23T05:52:00Z",
   "timezone": "UTC",
   "policy": {
     "completeness_requires_verified_artifacts": true,
@@ -98,7 +98,9 @@
         "Original shard records / data SHA-256: shard0 404402 / 3361cdd8dbf1f2295cf85735c564ce50244d87e697ecd0656623848256753962; shard1 397709 / 235699b8057abf7bbe9999722348f31312350ff388d5da9ce9f85069fd97f938; shard2 409701 / 826a19e5f702bbdfb02f6fa90571f250446259a087ca3722678fb50934184b8c; shard3 433250 / 979f781cd213f13dcf32958396e5dd471a0304818575a4c767f9e8bf95660ff9; shard4 415786 / 29e57b5aee61ea5ea3c8186a4aaeb328ac89430ca1d73e6c694c709af6f28fa8; shard5 422927 / f7abdb95a52c2e7f6d1ed6e8e9a332ffe146c3ae683daba412d9647d577d4a95; shard6 429224 / 9952cc5f02efdd54307c9e8f08ac1bea00abc6ae9cb9db98477255c385297fe0; shard7 421957 / 8a4060dd1e26e331839167c1db140ff7d8879be059bf704a19b3e2b90859bcfb.",
         "Root causes: all eight shards contain AkShare KeyError('代码') on zero-hit days; shards 1 and 2 also contain KeyError for missing 公告类型 column on otherwise returned rows. PR #135 now bypasses AkShare's DataFrame reshaping and queries the raw Eastmoney API directly, preserving records even when classification columns are missing; explicit zero-hit responses remain empty_unverified.",
         "Shard 3 retry run 51256578367 succeeded: 517 successful dates, 141 empty_unverified, 0 failed; 433250 records; recovered SHA-256 1c0f40b9f65a1fdff2619b7fa6fa1d17e9adb1bd732162959b85173069a39796. Shard 0 retry run 51257098920 was still running at last audit. A matrix recovery workflow for shards 1,2,4,5,6,7 was added and its push run is queued; no successful recovery is yet claimed for those six.",
-        "No full-run record total is calculated by summing these shards until every retry is complete and final manifest/data files are independently deduplicated and checked. The Eastmoney index is not a CNINFO/exchange original full-text/PDF archive; exact first_public_at and known_at remain null, and strict_pit_ready=false."
+        "No full-run record total is calculated by summing these shards until every retry is complete and final manifest/data files are independently deduplicated and checked. The Eastmoney index is not a CNINFO/exchange original full-text/PDF archive; exact first_public_at and known_at remain null, and strict_pit_ready=false.",
+        "Shard 0 recovery run 51257098920 completed successfully. Final manifest: 658 queried dates, 518 successful, 140 empty_unverified, 0 failed, 404402 raw/deduplicated records, 0 duplicate conflicts; recovered data SHA-256 12e2032bfe3b82acc0ee1c02097060aa0c509265152eb737da41ead3588d7032. The old failed-date KeyErrors are technically cleared, but 140 dates remain unverified no-hit results.",
+        "Remaining shard recovery matrix workflow 51259186274 is queued for shards 1,2,4,5,6,7, using original per-shard checkpoints and the new direct raw Eastmoney API adapter. Shard 3 has already recovered in run 51256578367. Do not mark all 20 shards complete until remaining original jobs and retry jobs are reconciled."
       ]
     },
     {
