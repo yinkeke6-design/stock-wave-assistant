@@ -32,7 +32,7 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | bounded broad-window candidate run 51382200143; 365 rows | run 51382200143：该域365条候选；最多3页/任务；artifact 17684638470。ST状态起止区间和板块规则仍需官方核验；全历史、normalized、PIT、强杀续采未验收。 |
 | 27 | `macro_industry_market_time_series` | PR #164; PR #165 | partial real data | 宏观788条 + 商品624条；行业/市场序列和修订时点未齐 |
 | 28 | `historical_index_constituents_weights` | PR #160 | real sample | 4指数3,700条快照；历史生效日与全指数覆盖缺失 |
-| 29 | `margin_financing_short_selling_history` | PR #149 | collector + tests | 融资融券采集器；全历史、北交所和证券出借范围未验收 |
+| 29 | `margin_financing_short_selling_history` | PR #149 | bounded live-source smoke passed: 12,354 rows | run 51399641239：4个近期交易日、沪深两市12,354行，2任务empty_unverified、0 failed；artifact 17691061375；全历史、证券出借、normalized、PIT及强杀续采未验收 |
 | 30 | `block_trade_history` | PR #150 | bounded live-source smoke passed: 70 rows | run 51399166756：修正AkShare参数后，2026-12-23单日70行，artifact 17691300997；全历史、normalized、PIT及强杀续采未验收 |
 | 31 | `share_capital_free_float_history` | PR #153 | bounded live-source smoke passed: 16 rows | run 51398904222：3证券、2026-01-01至2026-12-23返回16条；artifact 17690179197；全市场历史、字段/公司行动核对、normalized、PIT及强杀续采未验收 |
 | 32 | `insider_management_share_trade_history` | PR #155 | bounded live-source smoke passed: 270 rows | run 51398916170：3证券两类接口共270条候选；artifact 17691052095；全证券历史、公告原文关联、normalized、PIT及强杀续采未验收 |
