@@ -35,7 +35,7 @@ def extract_pdf_text(body):
         from pypdf import PdfReader
         reader=PdfReader(io.BytesIO(body),strict=False)
         pages=[(p.extract_text() or '') for p in reader.pages]
-        return {'text':'\\n'.join(f'[PAGE {i+1}]\\n{value}' for i,value in enumerate(pages)),'pages':len(pages),'status':'extracted' if any(x.strip() for x in pages) else 'no_text'}
+        return {'text':'\n'.join(f'[PAGE {i+1}]\n{value}' for i,value in enumerate(pages)),'pages':len(pages),'status':'extracted' if any(x.strip() for x in pages) else 'no_text'}
     except Exception as exc:
         return {'text':'','pages':0,'status':'failed','error':f'{type(exc).__name__}: {exc}'}
 def query(keyword,market,start,end,page,page_size):
