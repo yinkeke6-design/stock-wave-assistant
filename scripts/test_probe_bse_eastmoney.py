@@ -37,6 +37,33 @@ class BseProbeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.normalize_kline_row("2026-01-02,10,11", "920000")
 
+
+    def test_kline_request_retries_transient_connection_resets(self):
+        original_urlopen = MODULE.urlopen
+        original_sleep = MODULE.time.sleep
+        calls = []
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return b'{"data":{"klines":["2026-01-02,10,11,12,9,1000,11000,2.0,1.0,0.1,3.0"]}}'
+        def flaky_open(request, timeout=25):
+            calls.append(request.full_url)
+            if len(calls) < 7:
+                raise OSError("Remote end closed connection without response")
+            return Response()
+        MODULE.urlopen = flaky_open
+        MODULE.time.sleep = lambda seconds: None
+        try:
+            rows = MODULE.fetch_kline("920000", "20261223")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(len(calls), 7)
+        finally:
+            MODULE.urlopen = original_urlopen
+            MODULE.time.sleep = original_sleep
+
     def test_duplicate_pages_do_not_claim_complete_universe(self):
         with tempfile.TemporaryDirectory() as temp:
             original = MODULE.get_json
