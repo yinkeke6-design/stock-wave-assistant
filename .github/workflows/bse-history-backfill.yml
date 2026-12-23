@@ -1,12 +1,5 @@
 name: BSE historical daily backfill
 on:
-  push:
-    branches:
-      - fix/bse-kline-schema-resumable-backfill-20261223
-    paths:
-      - "scripts/probe_bse_eastmoney.py"
-      - "scripts/test_probe_bse_eastmoney.py"
-      - ".github/workflows/bse-history-backfill.yml"
   pull_request:
     paths:
       - "scripts/probe_bse_eastmoney.py"
@@ -16,7 +9,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: bse-history-backfill
+  group: bse-history-backfill-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 jobs:
   validate:
@@ -32,7 +25,7 @@ jobs:
           python -m py_compile scripts/probe_bse_eastmoney.py scripts/test_probe_bse_eastmoney.py
           python -m unittest scripts/test_probe_bse_eastmoney.py -v
   collect:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
