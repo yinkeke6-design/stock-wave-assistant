@@ -39,6 +39,7 @@ jobs:
             --end-date "$END_DATE" \
             --markets sz,sh,bj \
             --page-size 30 \
+            --max-pages 2 \
             --delay 0.5 \
             --output cninfo-first-batch
       - name: Preserve raw PDFs and acquisition manifest
