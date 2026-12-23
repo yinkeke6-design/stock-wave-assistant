@@ -5,6 +5,11 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  push:
+    branches: [feat/financial-statements-bulk-collector-20261223]
+    paths:
+      - "scripts/collect_financial_statements.py"
+      - ".github/workflows/historical-data-audit.yml"
   # Weekday smoke checks validate provider connectivity without launching full-history backfill.
   schedule:
     - cron: "45 18 * * 1-5" # weekday smoke
@@ -267,3 +272,36 @@ jobs:
             -X POST "https://sctapi.ftqq.com/$SERVERCHAN_SENDKEY.send" \
             --data-urlencode "title=$TITLE" \
             --data-urlencode "desp=$BODY"
+
+  financial_statements:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/financial-statements-bulk-collector-20261223'
+    name: Financial statements shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install acquisition adapters
+        run: python -m pip install --disable-pip-version-check baostock akshare pandas
+      - name: Compile financial collector
+        run: python -m py_compile scripts/collect_financial_statements.py
+      - name: Collect assigned financial statements
+        run: |
+          python scripts/collect_financial_statements.py \
+            --shard-index ${{ matrix.shard }} --shard-count 8 \
+            --output financial-output
+      - name: Upload financial statement shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: financial-statements-shard-${{ matrix.shard }}
+          path: financial-output/
+          if-no-files-found: warn
+          retention-days: 90
