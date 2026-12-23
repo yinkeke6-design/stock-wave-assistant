@@ -44,7 +44,7 @@ def sha256(path):
             h.update(chunk)
     return h.hexdigest()
 
-def normalize_records(df, code, captured_at):
+def normalize_records(df, code, captured_at, statement_type):
     records=[]
     for row in df.to_dict(orient="records"):
         clean={}
@@ -61,8 +61,9 @@ def normalize_records(df, code, captured_at):
                     clean[str(key)]=str(value)
         # Preserve source columns verbatim; no synthetic announcement/knowledge timestamps.
         records.append({"security_code":code,"source":"AkShare stock_financial_report_sina",
+                        "statement_type":statement_type,
                         "captured_at":captured_at,"source_fields":clean,
-                        "report_period":next((clean[k] for k in clean if "报告日期" in k or "报告期" in k),None),
+                        "report_period":next((clean[k] for k in clean if "报告日" in k or "报告期" in k),None),
                         "source_announcement_date":next((clean[k] for k in clean if "公告日期" in k or "披露日期" in k),None),
                         "first_public_at":None,"known_at":None,
                         "pit_status":"not_pit_ready"})
@@ -88,21 +89,35 @@ def main():
         code=sec["code"]
         # BaoStock codes are e.g. sh.600000; Sina adapter expects sh600000/sz000001.
         symbol=code.replace(".","")
-        try:
-            frame=fetch(stock=symbol)
-            captured_at=datetime.now(timezone.utc).isoformat()
-            if frame is None or not hasattr(frame,"to_dict"):
-                raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
-            records=normalize_records(frame,code,captured_at)
-            if records:
-                rows.extend(records); successful.append(code)
-            else:
-                empty.append(code)
-            print(f"[FINANCIAL] {n}/{len(selected)} {code} rows={len(records)}",flush=True)
-        except Exception as exc:
-            failures.append({"code":code,"error":str(exc)})
-            print(f"[FINANCIAL ERROR] {code}: {exc}",flush=True)
-        time.sleep(max(0,a.pause))
+        code_records=0
+        statement_errors=[]
+        statement_nonempty=0
+        # Current AkShare API requires symbol=<exchange-prefixed code> and
+        # indicator=<one of the three statements>; the old stock= keyword
+        # silently broke every request. Acquire all three statements separately.
+        for statement_type in ("资产负债表","利润表","现金流量表"):
+            try:
+                frame=fetch(symbol=symbol,indicator=statement_type)
+                captured_at=datetime.now(timezone.utc).isoformat()
+                if frame is None or not hasattr(frame,"to_dict"):
+                    raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
+                records=normalize_records(frame,code,captured_at,statement_type)
+                if records:
+                    rows.extend(records)
+                    code_records += len(records)
+                    statement_nonempty += 1
+            except Exception as exc:
+                statement_errors.append({"code":code,"statement_type":statement_type,"error":str(exc)})
+            time.sleep(max(0,a.pause))
+        if statement_errors:
+            failures.extend(statement_errors)
+            print(f"[FINANCIAL ERROR] {code}: {len(statement_errors)} statement requests failed",flush=True)
+        elif statement_nonempty == 0:
+            empty.append(code)
+            print(f"[FINANCIAL EMPTY] {n}/{len(selected)} {code}",flush=True)
+        else:
+            successful.append(code)
+            print(f"[FINANCIAL] {n}/{len(selected)} {code} statements={statement_nonempty}/3 rows={code_records}",flush=True)
     data_path=out/f"financial-statements-shard-{a.shard_index}.jsonl"
     with data_path.open("w",encoding="utf-8") as f:
         for item in rows: f.write(json.dumps(item,ensure_ascii=False,allow_nan=False)+"\n")
@@ -113,6 +128,7 @@ def main():
       "universe_source":"BaoStock query_stock_basic type=1",
       "universe_count_provider_returned":len(universe),"assigned_security_count":len(selected),
       "successful_security_count":len(successful),"empty_security_count":len(empty),
+      "statement_types":["资产负债表","利润表","现金流量表"],
       "failed_security_count":len(failures),"record_count":len(rows),
       "successful_codes":successful,"empty_codes":empty,"failures":failures,
       "file":data_path.name,"sha256":sha256(data_path),
