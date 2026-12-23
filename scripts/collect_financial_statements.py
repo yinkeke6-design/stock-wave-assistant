@@ -20,17 +20,51 @@ def read_bs(rs):
     return fields, rows
 
 def get_universe():
+    """Prefer BaoStock; fall back to AkShare current-listed directory if blocked.
+
+    The fallback is explicitly current-listed-only and is never represented as
+    a historical universe or as including delisted issuers.
+    """
     rs=bs.login()
-    if rs.error_code != "0":
-        raise RuntimeError(f"BaoStock login failed: {rs.error_code} {rs.error_msg}")
-    try:
-        fields, rows=read_bs(bs.query_stock_basic())
-    finally:
-        bs.logout()
-    records=[dict(zip(fields,row)) for row in rows]
-    # Retain every common-stock record returned by the provider, including inactive rows.
-    return sorted({x["code"]:x for x in records if x.get("type")=="1" and x.get("code")}.values(),
-                  key=lambda x:x["code"])
+    if rs.error_code == "0":
+        try:
+            fields, rows=read_bs(bs.query_stock_basic())
+        finally:
+            bs.logout()
+        records=[dict(zip(fields,row)) for row in rows]
+        selected=[x for x in records if x.get("type")=="1" and x.get("code")]
+        for item in selected:
+            item["_universe_source"]="BaoStock query_stock_basic"
+            item["_universe_scope"]="provider_returned_common_stock"
+        if selected:
+            return sorted({x["code"]:x for x in selected}.values(),key=lambda x:x["code"])
+
+    frame=ak.stock_info_a_code_name()
+    if frame is None or frame.empty:
+        raise RuntimeError(
+            f"BaoStock unavailable ({rs.error_code} {rs.error_msg}); "
+            "AkShare stock_info_a_code_name returned no securities"
+        )
+    records=[]
+    for row in frame.to_dict(orient="records"):
+        code=str(row.get("code","")).strip()
+        name=str(row.get("名称",row.get("name",""))).strip()
+        if len(code)!=6 or not code.isdigit():
+            continue
+        if code.startswith(("60","68","90")):
+            pref="sh"
+        elif code.startswith(("00","30")):
+            pref="sz"
+        elif code.startswith(("4","8")):
+            pref="bj"
+        else:
+            continue
+        records.append({"code":f"{pref}.{code}","code_name":name,"type":"1",
+                        "_universe_source":"AkShare stock_info_a_code_name",
+                        "_universe_scope":"current_listed_only"})
+    if not records:
+        raise RuntimeError("AkShare fallback returned no recognized A-share codes")
+    return sorted({x["code"]:x for x in records}.values(),key=lambda x:x["code"])
 
 def shard(items,index,count):
     if count<1 or not 0<=index<count:
@@ -146,7 +180,9 @@ def main():
       "source":"AkShare stock_financial_report_sina","source_url":"https://quotes.sina.cn/cn/api/openapi.php/CompanyFinanceService.getFinanceReport2022",
       "akshare_version":getattr(ak,"__version__","unknown"),
       "collection_started_at":collection_started_at,"collection_finished_at":datetime.now(timezone.utc).isoformat(),"shard_index":a.shard_index,"shard_count":a.shard_count,
-      "universe_source":"BaoStock query_stock_basic type=1",
+      "universe_source":(selected[0].get("_universe_source","unknown") if selected else "unknown"),
+      "universe_scope":(selected[0].get("_universe_scope","unknown") if selected else "unknown"),
+      "historical_delisted_included":False,
       "universe_count_provider_returned":len(universe),"assigned_security_count":len(selected),
       "successful_security_count":len(successful),"partial_security_count":len(partial),"empty_security_count":len(empty),
       "statement_types":list(STATEMENT_TYPES),"statement_record_counts":statement_record_counts,
