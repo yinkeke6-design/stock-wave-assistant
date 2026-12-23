@@ -5,6 +5,9 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  # Weekday smoke checks validate provider connectivity without launching full-history backfill.
+  schedule:
+    - cron: "45 18 * * 1-5"
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -31,7 +34,7 @@ permissions:
 
 jobs:
   collect:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'schedule'
     name: BaoStock shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
