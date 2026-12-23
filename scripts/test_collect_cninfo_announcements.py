@@ -48,3 +48,45 @@ def test_pdf_requires_pdf_magic(tmp_path):
             return R()
     got=m.download_pdf(Fake(),"https://example.invalid/x",tmp_path/"x.pdf")
     assert got["status"]=="invalid_pdf"
+
+def test_checkpoint_without_data_file_does_not_suppress_records(tmp_path,monkeypatch):
+    code_dir=tmp_path/"600584"
+    code_dir.mkdir()
+    (code_dir/"checkpoint.json").write_text(json.dumps({
+        "completed_pages":[1],"seen_ids":["old-id"],
+        "page_fingerprints":{"1":"old-fingerprint"}
+    }),encoding="utf-8")
+    monkeypatch.setattr(m,"make_session",lambda:object())
+    monkeypatch.setattr(m,"resolve_org",lambda s,c:{"orgId":"org1"})
+    pages={
+        1:{"totalAnnouncement":1,"totalpages":1,"announcements":[
+            {"announcementId":"a1","announcementTitle":"年度报告"}]},
+        2:{"announcements":[]}
+    }
+    monkeypatch.setattr(m,"fetch_page",lambda s,**kw:pages[kw["page"]])
+    result=m.collect("600584","2014-01-01","2014-12-31",tmp_path,"sse",30,0,False)
+    with gzip.open(result["data_file"],"rt",encoding="utf-8") as f:
+        rows=[json.loads(x) for x in f]
+    assert len(rows)==1
+    assert result["unique_ids_seen"]==1
+
+
+def test_same_announcement_id_revised_payload_is_preserved_as_new_version(tmp_path,monkeypatch):
+    monkeypatch.setattr(m,"make_session",lambda:object())
+    monkeypatch.setattr(m,"resolve_org",lambda s,c:{"orgId":"org1"})
+    pages={
+        1:{"totalAnnouncement":1,"totalpages":1,"announcements":[
+            {"announcementId":"a1","announcementTitle":"原始公告"}]},
+        2:{"announcements":[
+            {"announcementId":"a1","announcementTitle":"更正公告"}]},
+        3:{"announcements":[]}
+    }
+    monkeypatch.setattr(m,"fetch_page",lambda s,**kw:pages[kw["page"]])
+    result=m.collect("600584","2014-01-01","2014-12-31",tmp_path,"sse",30,0,False)
+    with gzip.open(result["data_file"],"rt",encoding="utf-8") as f:
+        rows=[json.loads(x) for x in f]
+    assert len(rows)==2
+    assert result["unique_ids_seen"]==1
+    assert result["unique_source_versions_seen"]==2
+    assert result["duplicate_conflict_count"]==1
+
