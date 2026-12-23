@@ -121,3 +121,8 @@ PR #135 has now been hardened further: it bypasses AkShare's DataFrame reshaping
 - Final manifest: 658 queried dates; 518 successful; 140 `empty_unverified`; 0 failed; 404,402 raw/deduplicated records; 0 duplicate conflicts.
 - Recovered data SHA-256: `12e2032bfe3b82acc0ee1c02097060aa0c509265152eb737da41ead3588d7032`.
 - Technical KeyError failures are cleared for shard 0. The 140 zero-hit dates remain unverified, not proof of no announcements. Remaining failed shards 1,2,4,5,6,7 are queued for matrix recovery; shard 3 has also recovered.
+
+
+## Trading calendar collector added
+
+PR #137 adds a BaoStock `query_trade_dates` collector covering the requested historical range, with raw provider fields, capture metadata, SHA-256, and fail-closed checks for duplicates, sorting, date bounds and invalid flags. Push acquisition run `51260084863` is queued; no calendar data artifact has been verified yet. Even after acquisition, official SSE/SZSE/BSE calendar reconciliation and per-security suspension history remain separate requirements.
