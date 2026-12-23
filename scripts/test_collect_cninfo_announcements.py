@@ -98,7 +98,7 @@ def test_corrupt_checkpoint_rebuilds_seen_keys_from_valid_archive(tmp_path,monke
     raw={"announcementId":"a1","announcementTitle":"年度报告"}
     record=m.normalize(raw,code="600584",org={"orgId":"org1"},captured="now")
     with gzip.open(data_path,"wt",encoding="utf-8") as f:
-        f.write(json.dumps(record)+"\\n")
+        f.write(json.dumps(record)+"\n")
     (code_dir/"checkpoint.json").write_text("{broken json",encoding="utf-8")
     monkeypatch.setattr(m,"make_session",lambda:object())
     monkeypatch.setattr(m,"resolve_org",lambda s,c:{"orgId":"org1"})
