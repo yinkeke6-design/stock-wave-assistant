@@ -1,0 +1,24 @@
+name: Core data coverage ledger validation
+on:
+  pull_request:
+    paths:
+      - "data/core-data-coverage-ledger.json"
+      - "scripts/validate_core_data_coverage.py"
+      - "scripts/test_validate_core_data_coverage.py"
+      - ".github/workflows/core-data-ledger-validation.yml"
+  push:
+    branches: [feat/fail-closed-core-ledger-validator-20261223]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate complete domain registry
+        run: python scripts/validate_core_data_coverage.py
+      - name: Run validator tests
+        run: python -m unittest scripts/test_validate_core_data_coverage.py -v
