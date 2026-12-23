@@ -50,7 +50,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reduction-unlocks-bounded-smoke-\${{ github.run_id }}
+          name: reduction-unlocks-bounded-smoke-${{ github.run_id }}
           path: artifacts/reduction-unlocks-smoke/
           if-no-files-found: warn
           retention-days: 14
