@@ -16,7 +16,7 @@ Generated 2026-12-23 from the core-data ledger and open collector PRs. This trac
 | 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
 | 11 | `institutional_fund_holdings` | PR #156 | collector + tests | 季度机构持仓接口；全市场季度历史真实采集待核验 |
 | 12 | `research_visits_history` | PR #157 | real sample | 21,173条/4,718证券；实际仅约一年覆盖 |
-| 13 | `pledge_reduction_unlocks_history` | PR #159 | partial real collection | 解禁29,122条；质押/减持接口超时失败，未当作空数据 |
+| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | partial real collection + resumable collector under live verification | 解禁曾真实返回29,122条；质押/减持逐页断点采集已开发且测试通过，最新真实运行仍未完成；质押源为快照，历史覆盖/PIT未验收 |
 | 14 | `lhb_institutional_trading_history` | PR #151 | collector + tests | 龙虎榜机构交易采集器；完整历史真实覆盖未验收 |
 | 15 | `company_product_patent_certification_history` | PR #162 | candidate rows | 专利/新产品/认证公告候选，不等于专利登记数据 |
 | 16 | `company_customer_supplier_order_history` | PR #162 | candidate rows | 订单/客户/供应商公告候选，不等于完整订单台账 |
