@@ -26,10 +26,10 @@ Updated 2026-12-23 from the core-data ledger and open collector PRs; latest CNIN
 | 20 | `policy_news_original_source_archive` | PR #154 | collector + tests | 官方RSS/Atom来源归档；全政策来源覆盖未验收 |
 | 21 | `financial_statement_restatement_versions` | PR #163 | partial candidate acquisition + resumable collector verified | 已采集15条重述候选；原报告、报告期、更正值和首次披露时点未关联 |
 | 22 | `corporate_action_event_history` | PR #145 | small sample | 3证券/2024–2026样本；不是全市场全历史 |
-| 23 | `issuer_legal_entity_control_asset_history` | PR #166 | first-page candidate sample only | 168条候选；54任务33项有候选、21项empty_unverified；每任务只采第1页，法律主体/控制权交割未核验 |
-| 24 | `security_listing_delisting_name_change_history` | PR #166 | first-page candidate sample only | 56条候选；每任务只采第1页，交易所历史名录及生效区间未对账 |
-| 25 | `security_identifier_crosswalk_history` | PR #166 | first-page candidate sample only | 7条代码映射候选；每任务只采第1页，不能确认证券代码/法律主体连续性 |
-| 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | first-page candidate sample only | 42条风险警示候选；每任务只采第1页，ST有效区间与交易所规则未核验 |
+| 23 | `issuer_legal_entity_control_asset_history` | PR #166 | resumable multi-page collector implemented; test passed; real artifact pending | 原168条仅第一页候选；新增跨运行分页断点，测试通过；真实多页产物待验，法律主体未核验 |
+| 24 | `security_listing_delisting_name_change_history` | PR #166 | resumable multi-page collector implemented; test passed; real artifact pending | 原56条仅第一页候选；新增跨运行分页断点，真实多页产物待验，交易所生效区间未对账 |
+| 25 | `security_identifier_crosswalk_history` | PR #166 | resumable multi-page collector implemented; test passed; real artifact pending | 原7条仅第一页候选；新增跨运行分页断点，真实多页产物待验，代码/法律主体连续性未确认 |
+| 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | resumable multi-page collector implemented; test passed; real artifact pending | 原42条仅第一页候选；新增跨运行分页断点，真实多页产物待验，ST有效区间未核验 |
 | 27 | `macro_industry_market_time_series` | PR #164; PR #165 | partial real data | 宏观788条 + 商品624条；行业/市场序列和修订时点未齐 |
 | 28 | `historical_index_constituents_weights` | PR #160 | real sample | 4指数3,700条快照；历史生效日与全指数覆盖缺失 |
 | 29 | `margin_financing_short_selling_history` | PR #149 | collector + tests | 融资融券采集器；全历史、北交所和证券出借范围未验收 |
