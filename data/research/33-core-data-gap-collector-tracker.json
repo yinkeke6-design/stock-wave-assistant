@@ -101,8 +101,8 @@
     {
       "dataset_id": "historical_price_limit_rules",
       "collector_pr": "PR #167; PR #170",
-      "status": "collector + BaoStock calendar/universe discovery + bounded manual source-smoke workflow added; smoke not yet run",
-      "limitation": "PR #170 adds BaoStock query_trade_dates calendar discovery and query_all_stock(end_date) available-universe discovery with bounded manual smoke workflow; not yet dispatched. Tushare stk_limit remains blocked without TUSHARE_TOKEN; delisted universe, full history, dual-layer CONTRACT manifest and PIT not accepted.",
+      "status": "bounded BaoStock live-source acquisition in progress",
+      "limitation": "BaoStock交易日历/可用证券宇宙及限量ST样本采集中；当前不代表历史涨跌停规则完整。",
       "contract": {
         "C1": true,
         "C2": false,
@@ -111,17 +111,22 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "blocked",
-        "last_run_id": "51343134271",
+        "contract_status": "partial",
+        "last_run_id": "51401870028",
         "artifact": "17667001600（部分ST支路样本；价格限制支路无采集）",
-        "blocker": "TUSHARE_TOKEN missing, so Tushare stk_limit has not been queried. PR #170 now adds a bounded manual BaoStock calendar/universe source-smoke path, but it has not been dispatched and is not evidence of acquisition. End-date available universe does not prove delisted coverage; no full-history coverage, raw+normalized CONTRACT artifact, strict PIT or forced-kill resume evidence."
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51401870028",
+        "status": "in_progress",
+        "branch": "feat/expand-st-all-universe-date-calendar-20261223"
       }
     },
     {
       "dataset_id": "historical_st_board_rules",
       "collector_pr": "PR #167; PR #170",
-      "status": "ST daily-status collector + BaoStock calendar/universe source-smoke path added; manual smoke not yet run",
-      "limitation": "PR #167 provides BaoStock daily isST/停牌样本; PR #170 adds trading-date and end-date available-universe discovery plus bounded manual smoke workflow, not yet dispatched. Official rulebook versions, delisted universe, effective intervals and PIT remain missing.",
+      "status": "bounded BaoStock live-source acquisition in progress",
+      "limitation": "当前采集的是限量日状态ST样本，不是官方ST/板块规则有效区间历史。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -130,17 +135,22 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "blocked",
-        "last_run_id": "51343134271",
+        "contract_status": "partial",
+        "last_run_id": "51401870028",
         "artifact": "17667001600（3证券ST状态样本，不是规则手册）",
-        "blocker": "BaoStock isST daily status is not an official historical ST/board/price-limit rulebook. PR #170 adds a bounded manual source-smoke workflow but it has not run. Full universe including delisted securities, official rule effective intervals, raw+normalized artifact, strict PIT and forced-kill resume evidence remain missing."
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51401870028",
+        "status": "in_progress",
+        "branch": "feat/expand-st-all-universe-date-calendar-20261223"
       }
     },
     {
       "dataset_id": "announcement_fulltext_pdf_archive",
       "collector_pr": "PR #147; PR #142",
-      "status": "bounded live acquisition started; run queued",
-      "limitation": "CNINFO PDF归档路径与分页；完整历史归档未验收",
+      "status": "partial bounded real acquisition completed",
+      "limitation": "2026-12-16~2026-12-23，沪深北三市场各2页，合计180条公告记录；每市场窗口coverage_complete=false，manifest errors=3。PDF/raw归档artifact已上传；不能视为完整公告历史。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -151,15 +161,18 @@
         "C7": false,
         "contract_status": "partial",
         "last_run_id": "51401501289",
-        "artifact": null,
-        "blocker": "Bounded CNINFO run queued; wait for live source result. Page cap 2/month is deliberately not full-history coverage. Raw PDF + manifest acquisition only; normalized layer, complete cross-run resume, PIT validation and C7 forced-kill evidence remain unproven."
+        "artifact": "17691259773",
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
       },
       "latest_bounded_source_run": {
         "run": "51401501289",
-        "status": "queued",
-        "branch": "run/33-domain-collectors-first-batch-20261223",
-        "commit": "67e8beb6255b7c42607569da3892472a1cb87a81",
-        "page_cap_per_month": 2
+        "records": 180,
+        "windows": 3,
+        "errors": 3,
+        "coverage_complete": false,
+        "artifact": "17691259773",
+        "artifact_bytes": 327563253,
+        "zip_sha256": "64d33822bf5808965dff9feced45dc82e56511cccbe115c0d31d179bc891ecd5"
       }
     },
     {
@@ -222,8 +235,8 @@
     {
       "dataset_id": "research_visits_history",
       "collector_pr": "PR #157",
-      "status": "real sample",
-      "limitation": "21,173条/4,718证券；实际仅约一年覆盖",
+      "status": "partial bounded real acquisition completed",
+      "limitation": "单日2026-12-23真实接口返回19条候选；AkShare测试及采集成功。仍非全历史覆盖，first_public_at/known_at未确认，PIT未通过。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -232,10 +245,17 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "51402018678",
+        "artifact": "17692027628",
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51402018678",
+        "status": "candidate_rows_acquired",
+        "rows": 19,
+        "artifact": "17692027628",
+        "zip_sha256": "2d7f1a19c652404b3d3c4eaa653f282d1df972209ea8b5f9fe595549a5213e2d"
       }
     },
     {
@@ -513,8 +533,8 @@
     {
       "dataset_id": "macro_industry_market_time_series",
       "collector_pr": "PR #164; PR #165",
-      "status": "partial real data",
-      "limitation": "宏观788条 + 商品624条；行业/市场序列和修订时点未齐",
+      "status": "bounded live-source acquisition retry queued",
+      "limitation": "首次采集因workflow缺少akshare运行依赖失败；已补依赖并推送重跑，等待新run真实结果。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -523,17 +543,23 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
+        "contract_status": "partial",
+        "last_run_id": "51402075896",
         "artifact": null,
-        "blocker": "本轮未审计"
-      }
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51402075896",
+        "status": "failed",
+        "reason": "ModuleNotFoundError: No module named 'akshare'"
+      },
+      "next_run": "51402263712"
     },
     {
       "dataset_id": "historical_index_constituents_weights",
       "collector_pr": "PR #160",
-      "status": "real sample",
-      "limitation": "4指数3,700条快照；历史生效日与全指数覆盖缺失",
+      "status": "bounded live-source acquisition in progress",
+      "limitation": "四个指数成分及权重真实源快照采集中；尚未完成落盘和artifact核验，不能报告行数。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -542,10 +568,20 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
+        "contract_status": "partial",
+        "last_run_id": "51402149717",
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51402149717",
+        "status": "in_progress",
+        "index_codes": [
+          "000016",
+          "000300",
+          "000852",
+          "000905"
+        ]
       }
     },
     {
