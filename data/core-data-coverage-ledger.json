@@ -73,8 +73,8 @@
     {
       "dataset_id": "historical_announcements",
       "domain": "disclosure",
-      "source": "AkShare announcement adapter; source provenance audit",
-      "source_url": "https://www.cninfo.com.cn/",
+      "source": "Eastmoney public announcement-index API (completed 20-shard run); CNINFO per-security collector is separate and not yet a verified full archive",
+      "source_url": "https://www.eastmoney.com/",
       "requested_range": "1990-12-19..2026-12-21",
       "actual_range": null,
       "security_universe_count": null,
@@ -85,12 +85,16 @@
       "known_at": null,
       "captured_at": null,
       "time_precision": "unknown",
-      "status": "running",
-      "run_id": "51230193028",
+      "status": "partial",
+      "run_id": "51007495901",
       "limitations": [
-        "20-shard announcement backfill run 51230193028: validation job succeeded; 8 collection shards in progress and 12 queued at latest check.",
-        "No announcement data artifacts were present at latest artifact inspection; no full-text record count or coverage can yet be asserted.",
-        "First-public timestamps, original PDFs, correction/version relationships and full historical issuer lifecycle coverage require independent verification."
+        "Correction from artifact audit: run 51007495901 completed all 20/20 Announcement shard jobs and produced 20 shard artifacts. This completed run was previously omitted from the ledger audit.",
+        "Downloaded and inspected shard 0 and shard 19 artifacts. Their manifests report 404402 and 424369 deduplicated records respectively; these are sample shard counts only and must not be extrapolated to the full run. Whole-run record total remains unverified until all 20 manifests are aggregated.",
+        "Sample manifests cover requested range 1990-12-19..2026-12-21 and report 518/658 and 513/657 successful calendar days, with 140 and 144 empty_unverified_days respectively. Empty dates are not proven no-disclosure dates.",
+        "Source is Eastmoney public announcement-index API, not CNINFO/exchange original full-text/PDF archive. Index records do not prove document body completeness, original PDF availability, or issuer lifecycle coverage.",
+        "Manifest explicitly sets strict_pit_ready=false. first_public_at and known_at remain null unless an exact source publication time is independently available; announcement date is not an exact first-publication timestamp.",
+        "A newer run 51230193028 is a separate rerun: latest audit found 6 shards in progress, 14 queued, no artifacts yet. It must not overwrite or be confused with completed run 51007495901.",
+        "CNINFO per-security collector PR #133 repairs checkpoint/version integrity but is not yet merged, fully orchestrated across all securities, or verified as a complete official archive."
       ]
     },
     {
