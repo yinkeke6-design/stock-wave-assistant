@@ -119,7 +119,7 @@ def fetch_universe(cache_dir):
         # the additional strict code-prefix check. Do not compare it to the
         # smaller filtered BSE-only universe.
         "list_complete": (not page_errors and pages_fetched == pages
-                         and len(all_rows) == total),
+                         and len(all_rows) == total and len(raw_codes) == total),
     }
     return securities, report
 
