@@ -101,8 +101,8 @@
     {
       "dataset_id": "historical_price_limit_rules",
       "collector_pr": "PR #167; PR #170",
-      "status": "bounded BaoStock live-source acquisition in progress",
-      "limitation": "BaoStock交易日历/可用证券宇宙及限量ST样本采集中；当前不代表历史涨跌停规则完整。",
+      "status": "partial bounded BaoStock source pass; Tushare limit feed blocked",
+      "limitation": "BaoStock sample: 17 trade dates x 3 securities, 51 ST status rows, 0 price-limit rows; 17 price-limit tasks blocked by missing TUSHARE_TOKEN. End-date available universe only; no delisted coverage.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -113,20 +113,27 @@
         "C7": false,
         "contract_status": "partial",
         "last_run_id": "51401870028",
-        "artifact": "17667001600（部分ST支路样本；价格限制支路无采集）",
-        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+        "artifact": "17692117553",
+        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
       },
       "latest_bounded_source_run": {
         "run": "51401870028",
-        "status": "in_progress",
-        "branch": "feat/expand-st-all-universe-date-calendar-20261223"
+        "trade_dates": 17,
+        "securities": 3,
+        "price_limit_rows": 0,
+        "st_status_rows": 51,
+        "empty_unverified": 0,
+        "failed": 0,
+        "blocked_credentials": 17,
+        "artifact": "17692117553",
+        "zip_sha256": "0d15021720513f17a20bb93f555e86d92cf19fa39eb5d7ec72442791c44614bd"
       }
     },
     {
       "dataset_id": "historical_st_board_rules",
       "collector_pr": "PR #167; PR #170",
-      "status": "bounded BaoStock live-source acquisition in progress",
-      "limitation": "当前采集的是限量日状态ST样本，不是官方ST/板块规则有效区间历史。",
+      "status": "partial bounded BaoStock ST source pass",
+      "limitation": "51 daily ST status sample rows; not official rulebook/effective interval history, no full universe or PIT.",
       "contract": {
         "C1": false,
         "C2": false,
@@ -137,13 +144,15 @@
         "C7": false,
         "contract_status": "partial",
         "last_run_id": "51401870028",
-        "artifact": "17667001600（3证券ST状态样本，不是规则手册）",
-        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+        "artifact": "17692117553",
+        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
       },
       "latest_bounded_source_run": {
         "run": "51401870028",
-        "status": "in_progress",
-        "branch": "feat/expand-st-all-universe-date-calendar-20261223"
+        "trade_dates": 17,
+        "securities": 3,
+        "st_status_rows": 51,
+        "artifact": "17692117553"
       }
     },
     {
@@ -533,8 +542,8 @@
     {
       "dataset_id": "macro_industry_market_time_series",
       "collector_pr": "PR #164; PR #165",
-      "status": "bounded live-source acquisition retry queued",
-      "limitation": "首次采集因workflow缺少akshare运行依赖失败；已补依赖并推送重跑，等待新run真实结果。",
+      "status": "partial bounded live-source pass",
+      "limitation": "Four macro feeds yielded 788 rows; national macro only, not full industry/market series; no revision history or PIT.",
       "contract": {
         "C1": false,
         "C2": false,
@@ -544,22 +553,25 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51402075896",
-        "artifact": null,
-        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+        "last_run_id": "51402263712",
+        "artifact": "17691793535",
+        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
       },
       "latest_bounded_source_run": {
-        "run": "51402075896",
-        "status": "failed",
-        "reason": "ModuleNotFoundError: No module named 'akshare'"
+        "run": "51402263712",
+        "rows": 788,
+        "empty_unverified": 0,
+        "failed": 0,
+        "artifact": "17691793535",
+        "zip_sha256": "95ba6636bcb9f0d6fb3e84674d59ecfd83457f24cdfe3e236a02ec0378c6f864"
       },
       "next_run": "51402263712"
     },
     {
       "dataset_id": "historical_index_constituents_weights",
       "collector_pr": "PR #160",
-      "status": "bounded live-source acquisition in progress",
-      "limitation": "四个指数成分及权重真实源快照采集中；尚未完成落盘和artifact核验，不能报告行数。",
+      "status": "bounded source retry queued after input formatting failure",
+      "limitation": "First attempt passed unit tests but input file encoded index codes as one line due shell escape bug; two provider calls failed. Fixed newline delimiter and pushed real-source retry.",
       "contract": {
         "C1": false,
         "C2": false,
@@ -570,19 +582,17 @@
         "C7": false,
         "contract_status": "partial",
         "last_run_id": "51402149717",
-        "artifact": null,
-        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+        "artifact": "17692585877",
+        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
       },
       "latest_bounded_source_run": {
         "run": "51402149717",
-        "status": "in_progress",
-        "index_codes": [
-          "000016",
-          "000300",
-          "000852",
-          "000905"
-        ]
-      }
+        "status": "failed",
+        "rows": 0,
+        "failed": 2,
+        "artifact": "17692585877"
+      },
+      "next_run": "51402523560"
     },
     {
       "dataset_id": "margin_financing_short_selling_history",
