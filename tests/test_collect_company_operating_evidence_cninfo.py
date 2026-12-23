@@ -63,3 +63,22 @@ def test_failed_tasks_resume_without_recollecting_completed_tasks(tmp_path, monk
     # The 14 completed keyword-market tasks were skipped on the second run.
     assert sum(calls.values())==first_success_calls+1
     assert second["coverage_complete"] is True
+
+
+def test_pdf_text_extraction_uses_real_page_separators(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import scripts.collect_company_operating_evidence_cninfo as mod
+
+    class FakePage:
+        def __init__(self, value): self.value = value
+        def extract_text(self): return self.value
+
+    class FakeReader:
+        def __init__(self, stream, strict=False):
+            self.pages = [FakePage("第一页文本"), FakePage("第二页文本")]
+
+    monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=FakeReader))
+    result = mod.extract_pdf_text(b"%PDF-test")
+    assert result["status"] == "extracted"
+    assert result["text"] == "[PAGE 1]\n第一页文本\n[PAGE 2]\n第二页文本"
