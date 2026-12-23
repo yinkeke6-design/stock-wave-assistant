@@ -5,7 +5,7 @@ This preserves source-returned report fields without manufacturing PIT timestamp
 It is an acquisition adapter, not a claim of complete historical/PIT coverage.
 """
 from __future__ import annotations
-import argparse, hashlib, json, socket, sys, time
+import argparse, hashlib, json, os, socket, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 import baostock as bs
@@ -20,17 +20,64 @@ def read_bs(rs):
     return fields, rows
 
 def get_universe():
-    rs=bs.login()
+    """Return a deterministic universe selected identically by every shard.
+
+    LONGXING_UNIVERSE_SOURCE=akshare_current forces the documented current-listed
+    fallback on every shard. It must not be mixed with BaoStock shards because
+    different universe ordering/counts would change modulo shard assignment.
+    """
+    mode = os.environ.get("LONGXING_UNIVERSE_SOURCE", "baostock").strip().lower()
+
+    def akshare_current_universe():
+        frame = ak.stock_info_a_code_name()
+        if frame is None or frame.empty:
+            raise RuntimeError("AkShare current-listed universe returned no securities")
+        records = []
+        for row in frame.to_dict(orient="records"):
+            code = str(row.get("code", "")).strip()
+            name = str(row.get("名称", row.get("name", ""))).strip()
+            if len(code) != 6 or not code.isdigit():
+                continue
+            if code.startswith(("60", "68", "90")):
+                prefix = "sh"
+            elif code.startswith(("00", "30")):
+                prefix = "sz"
+            elif code.startswith(("4", "8")):
+                prefix = "bj"
+            else:
+                continue
+            records.append({
+                "code": f"{prefix}.{code}", "code_name": name, "type": "1",
+                "_universe_source": "AkShare stock_info_a_code_name",
+                "_universe_scope": "current_listed_only",
+            })
+        unique = {x["code"]: x for x in records}
+        if not unique:
+            raise RuntimeError("AkShare fallback returned no recognized A-share codes")
+        return sorted(unique.values(), key=lambda x: x["code"])
+
+    if mode == "akshare_current":
+        return akshare_current_universe()
+    if mode != "baostock":
+        raise ValueError(f"unsupported LONGXING_UNIVERSE_SOURCE: {mode}")
+
+    rs = bs.login()
     if rs.error_code != "0":
-        raise RuntimeError(f"BaoStock login failed: {rs.error_code} {rs.error_msg}")
+        raise RuntimeError(
+            f"BaoStock login failed ({rs.error_code} {rs.error_msg}); "
+            "rerun all shards with LONGXING_UNIVERSE_SOURCE=akshare_current, "
+            "never mix fallback and BaoStock shard universes"
+        )
     try:
-        fields, rows=read_bs(bs.query_stock_basic())
+        fields, rows = read_bs(bs.query_stock_basic())
     finally:
         bs.logout()
-    records=[dict(zip(fields,row)) for row in rows]
-    # Retain every common-stock record returned by the provider, including inactive rows.
-    return sorted({x["code"]:x for x in records if x.get("type")=="1" and x.get("code")}.values(),
-                  key=lambda x:x["code"])
+    records = [dict(zip(fields, row)) for row in rows]
+    selected = [x for x in records if x.get("type") == "1" and x.get("code")]
+    for item in selected:
+        item["_universe_source"] = "BaoStock query_stock_basic type=1"
+        item["_universe_scope"] = "provider_returned_common_stock"
+    return sorted({x["code"]: x for x in selected}.values(), key=lambda x: x["code"])
 
 def shard(items,index,count):
     if count<1 or not 0<=index<count:
@@ -146,7 +193,8 @@ def main():
       "source":"AkShare stock_financial_report_sina","source_url":"https://quotes.sina.cn/cn/api/openapi.php/CompanyFinanceService.getFinanceReport2022",
       "akshare_version":getattr(ak,"__version__","unknown"),
       "collection_started_at":collection_started_at,"collection_finished_at":datetime.now(timezone.utc).isoformat(),"shard_index":a.shard_index,"shard_count":a.shard_count,
-      "universe_source":"BaoStock query_stock_basic type=1",
+      "universe_source":selected[0].get("_universe_source", "unknown") if selected else "unknown",
+      "universe_scope":selected[0].get("_universe_scope", "unknown") if selected else "unknown",
       "universe_count_provider_returned":len(universe),"assigned_security_count":len(selected),
       "successful_security_count":len(successful),"partial_security_count":len(partial),"empty_security_count":len(empty),
       "statement_types":list(STATEMENT_TYPES),"statement_record_counts":statement_record_counts,
