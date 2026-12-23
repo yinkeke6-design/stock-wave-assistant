@@ -111,11 +111,16 @@ def build_inventory(runs: list[dict], artifacts: list[dict], generated_at: str):
         families = family_for(run, names)
         if not families:
             continue
-        shard_counts = {
-            family: len({name for name in live_names if pattern.search(name)})
-            for family, pattern in SHARD_PATTERNS.items()
-            if family in families
-        }
+        shard_counts = {}
+        for family, pattern in SHARD_PATTERNS.items():
+            if family not in families:
+                continue
+            shard_ids = set()
+            for name in live_names:
+                match = pattern.search(name)
+                if match:
+                    shard_ids.add(match.group(0))
+            shard_counts[family] = len(shard_ids)
         row = {
             "run_id": int(run_id),
             "workflow": run.get("name"),
@@ -139,7 +144,7 @@ def build_inventory(runs: list[dict], artifacts: list[dict], generated_at: str):
         rows.append(row)
         if run.get("status") == "completed" and run.get("conclusion") != "success":
             findings.append({
-                "severity": "warning", "kind": "data_workflow_failed_or_cancelled",
+                "severity": "warning", "kind": "data_workflow_non_success",
                 "run_id": int(run_id), "conclusion": run.get("conclusion"),
                 "artifact_count": len(related_artifacts),
             })
@@ -171,7 +176,7 @@ def build_inventory(runs: list[dict], artifacts: list[dict], generated_at: str):
             "data_related_run_count": len(rows),
             "runs_with_artifacts": sum(r["artifact_count"] > 0 for r in rows),
             "artifact_count": sum(r["artifact_count"] for r in rows),
-            "failed_or_cancelled_runs": sum(r["conclusion"] not in (None, "success") for r in rows),
+            "non_success_completed_runs": sum(r["status"] == "completed" and r["conclusion"] not in ("success", "skipped") for r in rows),
             "warning_count": len(findings),
             "coverage_claimed_complete": False,
             "strategy_live_approval": False,
