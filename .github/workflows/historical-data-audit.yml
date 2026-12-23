@@ -282,9 +282,42 @@ jobs:
         run: python -m pip install --upgrade pip akshare
       - name: Create bounded multi-year date sample
         run: printf '%s\n' '20261223' '20230103' '20200102' '20180102' > smoke-dates.txt
-      - name: First real-source window and durable checkpoint
-        run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --max-tasks 1
-      - name: Resume remaining windows from checkpoint
+      - name: Start collector and forcibly kill after first durable checkpoint
+        run: |
+          python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption > first-run.log 2>&1 &
+          collector_pid=$!
+          killed=0
+          for attempt in $(seq 1 180); do
+            if python - <<'PY'
+          import json
+          from pathlib import Path
+          checkpoint = Path('artifacts/suspension-resumption/checkpoint.json')
+          if checkpoint.exists():
+              tasks = json.loads(checkpoint.read_text()).get('tasks', {})
+              raise SystemExit(0 if tasks.get('20261223', {}).get('status') == 'candidate_rows_acquired' else 1)
+          raise SystemExit(1)
+          PY
+            then
+              kill -9 "$collector_pid" 2>/dev/null || true
+              wait "$collector_pid" 2>/dev/null || true
+              killed=1
+              break
+            fi
+            if ! kill -0 "$collector_pid" 2>/dev/null; then
+              cat first-run.log
+              echo 'collector exited before durable checkpoint could be killed' >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$killed" -ne 1 ]; then
+            kill -9 "$collector_pid" 2>/dev/null || true
+            cat first-run.log
+            echo 'timed out waiting for first durable checkpoint' >&2
+            exit 1
+          fi
+          echo 'collector process killed after first task checkpoint was persisted'
+      - name: Resume after forced process kill
         run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --resume
       - name: Validate live rows and resume manifest
         run: |
@@ -298,6 +331,10 @@ jobs:
           assert manifest['resumed'] is True
           assert manifest['skipped_completed_count'] >= 1
           assert manifest['sampled_years'] == ['2018', '2020', '2023', '2026']
+          assert manifest['cumulative_counts']['raw_rows'] == sum(1 for _ in raw.open())
+          assert manifest['cumulative_counts']['normalized_rows'] == sum(1 for _ in (root / 'normalized_candidates.jsonl').open())
+          assert manifest['persisted_raw_rows'] == manifest['cumulative_counts']['raw_rows']
+          assert manifest['persisted_normalized_rows'] == manifest['cumulative_counts']['normalized_rows']
           print(json.dumps({'counts': manifest['counts'], 'raw_sha256': manifest['raw_sha256'], 'normalized_sha256': manifest['normalized_sha256'], 'resumed': manifest['resumed'], 'skipped_completed_count': manifest['skipped_completed_count']}, ensure_ascii=False))
           PY
       - name: Upload live evidence
