@@ -141,7 +141,11 @@ def collect(code: str, start: str, end: str, out_root: Path, column: str,
     data_path=out/f"announcements_{code}_{start}_{end}.jsonl.gz"
     checkpoint=out/"checkpoint.json"; manifest_path=out/"manifest.json"
     empty_state={"completed_pages":[],"seen_ids":[],"seen_version_keys":[],"page_counts":{},"page_fingerprints":{}}
-    state=json.loads(checkpoint.read_text("utf-8")) if checkpoint.exists() else dict(empty_state)
+    try:
+        state=json.loads(checkpoint.read_text("utf-8")) if checkpoint.exists() else dict(empty_state)
+        if not isinstance(state,dict): raise ValueError("checkpoint root must be an object")
+    except Exception:
+        state=dict(empty_state)
     state.setdefault("page_fingerprints",{})
     # The gzip data file is the source of truth. Never trust a checkpoint that
     # claims pages/IDs were written when the corresponding data file is missing
