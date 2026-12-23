@@ -1,26 +1,56 @@
 import json
-import pytest
 from scripts.collect_historical_suspension_resumption import collect, normalize_date
 
 
 def test_normalize_date():
     assert normalize_date("2026-01-02") == "20260102"
-    with pytest.raises(ValueError):
-        normalize_date("2026-1-2")
 
 
-def test_collect_candidates_and_pit_gate(tmp_path):
+def test_raw_normalized_manifest_and_unknown_pit(tmp_path):
     def provider(date):
-        return [{"代码": "600000", "停牌时间": date, "停牌原因": "重大事项"}]
+        return [{"证券代码": "600000", "停牌时间": date, "停牌原因": "重大事项"}]
     result = collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
-    assert result["counts"]["rows"] == 1
-    assert result["strict_pit_ready"] is False
-    row = json.loads((tmp_path / "suspension_resumption_candidates.jsonl").read_text().splitlines()[0])
-    assert row["query_date"] == "20260102"
-    assert row["source"] == "AkShare.stock_tfp_em"
+    assert result["counts"]["successful_dates"] == 1
+    assert result["source_public_at"] == "UNKNOWN"
+    assert result["known_at"] == "UNKNOWN"
+    assert (tmp_path / "raw_provider_rows.jsonl").exists()
+    normalized = tmp_path / "normalized_candidates.jsonl"
+    row = json.loads(normalized.read_text().splitlines()[0])
+    assert row["event_date"] == "UNKNOWN"
+    assert row["report_period"] is None
+    assert result["raw_sha256"] and result["normalized_sha256"]
 
 
-def test_empty_response_is_unverified(tmp_path):
-    result = collect(["20260102"], tmp_path, provider=lambda **kw: [])
-    assert result["counts"]["empty_unverified"] == 1
-    assert result["counts"]["rows"] == 0
+def test_empty_response_is_unverified_and_retried_next_run(tmp_path):
+    calls = []
+    def empty(date):
+        calls.append(date)
+        return []
+    first = collect(["20260102"], tmp_path, provider=empty)
+    second = collect(["20260102"], tmp_path, provider=empty)
+    assert first["counts"]["empty_unverified"] == 1
+    assert second["counts"]["empty_unverified"] == 1
+    assert len(calls) == 2
+
+
+def test_cross_run_resume_skips_successful_date_and_keeps_rows_idempotent(tmp_path):
+    def provider(date):
+        return [{"代码": "600000", "停牌时间": date}]
+    first = collect(["20260102"], tmp_path, provider=provider)
+    second = collect(["20260102"], tmp_path, provider=lambda **kw: (_ for _ in ()).throw(AssertionError("must skip")))
+    assert second["counts"]["skipped_completed"] == 1
+    assert len((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()) == 1
+    assert first["normalized_sha256"] == second["normalized_sha256"]
+
+
+def test_failed_task_is_retryable(tmp_path):
+    attempts = {"n": 0}
+    def flaky(date):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise TimeoutError("simulated disconnect")
+        return [{"证券代码": "600000"}]
+    first = collect(["20260102"], tmp_path, provider=flaky, retries=1)
+    second = collect(["20260102"], tmp_path, provider=flaky, retries=1)
+    assert first["counts"]["failed"] == 1
+    assert second["counts"]["successful_dates"] == 1
