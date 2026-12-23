@@ -140,16 +140,19 @@ def fetch_kline(code, end_date):
     return rows
 
 
-def load_checkpoint(path, code):
+def load_checkpoint(path, code, requested_end_date):
     if not path.exists():
         return None
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-        if payload.get("code") == code and isinstance(payload.get("rows"), list) and payload["rows"]:
+        # Older checkpoints had no requested range and may stop at an earlier date.
+        # Re-fetch them instead of silently presenting stale bars as current.
+        if (payload.get("code") == code
+                and payload.get("requested_end_date", "") >= requested_end_date
+                and isinstance(payload.get("rows"), list) and payload["rows"]):
             return payload["rows"]
     except Exception:
         pass
-    path.unlink(missing_ok=True)
     return None
 
 
@@ -187,7 +190,7 @@ def main():
     errors = []
     for index, (code, item) in enumerate(sorted(securities.items()), start=1):
         checkpoint = checkpoint_dir / f"{code}.json"
-        cached = load_checkpoint(checkpoint, code)
+        cached = load_checkpoint(checkpoint, code, args.end_date)
         if cached is not None:
             if index % 25 == 0:
                 print(json.dumps({"processed": index, "total": len(securities),
@@ -196,7 +199,8 @@ def main():
         try:
             klines = fetch_kline(code, args.end_date)
             tmp = checkpoint.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps({"code": code, "rows": klines},
+            tmp.write_text(json.dumps({"code": code, "requested_start_date": "20210101",
+                                      "requested_end_date": args.end_date, "rows": klines},
                                       ensure_ascii=False), encoding="utf-8")
             tmp.replace(checkpoint)
         except Exception as exc:
@@ -216,7 +220,7 @@ def main():
         writer = csv.writer(f)
         writer.writerow(FIELDS)
         for code in sorted(securities):
-            rows = load_checkpoint(checkpoint_dir / f"{code}.json", code)
+            rows = load_checkpoint(checkpoint_dir / f"{code}.json", code, args.end_date)
             if rows is None:
                 continue
             success += 1
