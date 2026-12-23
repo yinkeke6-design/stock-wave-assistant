@@ -1,0 +1,108 @@
+name: Full-universe announcement backfill
+
+on:
+  push:
+    branches: [research/source-registry-pit-gaps-20261221]
+  pull_request:
+    branches: [main, research/source-registry-pit-gaps-20261221]
+  workflow_dispatch:
+    inputs:
+      start:
+        description: Inclusive start date (YYYY-MM-DD)
+        required: true
+        default: '1990-12-19'
+      end:
+        description: Inclusive end date (YYYY-MM-DD)
+        required: true
+        default: '2026-12-21'
+      resume:
+        description: Resume completed dates from checkpoint
+        type: boolean
+        required: true
+        default: true
+      upload_hf:
+        description: Upload each shard to Hugging Face when HF_TOKEN exists
+        type: boolean
+        required: true
+        default: true
+  schedule:
+    - cron: '35 19 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-universe-announcements-v3-${{ github.event_name == 'pull_request' && 'pr' || 'backfill' }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Validate announcement collector and shard partition
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install test dependency
+        run: python -m pip install --upgrade pytest requests
+      - name: Compile and test collector
+        run: |
+          python -m py_compile scripts/collect_all_company_announcements.py
+          python -m pytest -q scripts/test_collect_all_company_announcements.py
+
+  collect:
+    if: github.event_name != 'pull_request'
+    needs: test
+    name: Announcement shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install collector dependencies
+        run: python -m pip install --upgrade pip requests huggingface_hub
+      - name: Restore shard checkpoint
+        uses: actions/cache@v4
+        with:
+          path: artifacts/announcements/shard-${{ matrix.shard }}-of-20/
+          key: announcements-${{ github.ref_name }}-shard-${{ matrix.shard }}-${{ inputs.start || 'full' }}-${{ github.run_id }}
+          save-always: true
+          restore-keys: |
+            announcements-${{ github.ref_name }}-shard-${{ matrix.shard }}-${{ inputs.start || 'full' }}-
+      - name: Run assigned date shard
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: yinkaka2024/longxing-stock-data
+          RESUME: ${{ inputs.resume || 'true' }}
+          UPLOAD_HF: ${{ inputs.upload_hf || 'true' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            START_DATE='${{ inputs.start }}'
+            END_DATE='${{ inputs.end }}'
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            START_DATE='1990-12-19'
+            END_DATE='2026-12-21'
+          else
+            START_DATE=$(date -u +%F)
+            END_DATE=$START_DATE
+          fi
+          ARGS="--start $START_DATE --end $END_DATE --out artifacts/announcements --sleep 1.0 --shard-index ${{ matrix.shard }} --shard-count 20"
+          if [ "$RESUME" = "true" ]; then ARGS="$ARGS --resume"; fi
+          if [ "$UPLOAD_HF" = "true" ] && [ -n "$HF_TOKEN" ]; then ARGS="$ARGS --upload-hf"; fi
+          python scripts/collect_all_company_announcements.py $ARGS
+      - name: Upload shard audit artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: company-announcements-shard-${{ matrix.shard }}-${{ github.run_id }}
+          path: artifacts/announcements/shard-${{ matrix.shard }}-of-20/
+          if-no-files-found: warn
+          retention-days: 90

@@ -1,0 +1,111 @@
+# Re-trigger the D6 point-in-time industry-history backfill on the repaired branch.
+name: Eight-domain dossier - industry history (D6)
+
+on:
+  push:
+    branches: [research/source-registry-pit-gaps-20261221]
+    paths:
+      - "scripts/collect_baostock_industry_history.py"
+      - "scripts/merge_industry_summaries.py"
+      - "scripts/test_collect_baostock_industry_history.py"
+      - "scripts/test_merge_industry_summaries.py"
+      - ".github/workflows/eight-domain-industry-history.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dossier-industry-history
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: D6 industry history shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install BaoStock
+        run: python -m pip install --disable-pip-version-check baostock
+      - name: Compile and test collector
+        if: matrix.shard == 0
+        run: |
+          python -m py_compile scripts/collect_baostock_industry_history.py scripts/merge_industry_summaries.py
+          python -m unittest -v scripts.test_collect_baostock_industry_history scripts.test_merge_industry_summaries
+      - name: Collect monthly point-in-time industry snapshots
+        run: |
+          python scripts/collect_baostock_industry_history.py \
+            --output "industry-output/industry-snapshots-${{ matrix.shard }}.csv.gz" \
+            --summary "industry-output/industry-summary-${{ matrix.shard }}.json" \
+            --shard-index "${{ matrix.shard }}" --shard-count 4
+      - name: Upload immutable shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dossier-d6-industry-shard-${{ matrix.shard }}-${{ github.run_id }}
+          path: industry-output/
+          if-no-files-found: warn
+          retention-days: 90
+
+  assemble:
+    needs: collect
+    if: always() && needs.collect.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download all four shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dossier-d6-industry-shard-*-${{ github.run_id }}
+          merge-multiple: true
+          path: industry-shards
+      - name: Validate and merge full monthly history
+        run: |
+          python -m py_compile scripts/merge_industry_summaries.py scripts/test_merge_industry_summaries.py
+          python -m unittest -v scripts.test_merge_industry_summaries
+          python scripts/merge_industry_summaries.py --input industry-shards --output industry-output/industry-summary.json --expected-shards 4
+      - name: Upload merged audit artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dossier-d6-industry-history-${{ github.run_id }}
+          path: |
+            industry-shards/industry-snapshots-*.csv.gz
+            industry-output/industry-summary.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish immutable dataset batch to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: yinkaka2024/longxing-stock-data
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "HF_TOKEN unavailable; retained Actions artifact only."; exit 0; fi
+          python -m pip install --disable-pip-version-check huggingface_hub
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          repo = os.environ["HF_DATASET_REPO"]
+          run_id = os.environ["GITHUB_RUN_ID"]
+          api.create_repo(repo_id=repo, repo_type="dataset", exist_ok=True)
+          result = api.upload_folder(
+              repo_id=repo, repo_type="dataset", folder_path="industry-shards",
+              path_in_repo=f"industry-history/runs/{run_id}"
+          )
+          print({"hf_upload": "success", "repo": repo,
+                 "path": f"industry-history/runs/{run_id}",
+                 "commit_url": getattr(result, "commit_url", None)})
+          PY

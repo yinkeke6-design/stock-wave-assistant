@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Longxing issuer dossier manifest",
+  "type": "object",
+  "required": [
+    "manifest_version",
+    "issuer_id",
+    "identity_resolution_status",
+    "domains",
+    "updated_at"
+  ],
+  "properties": {
+    "manifest_version": {
+      "type": "string"
+    },
+    "issuer_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "legal_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "identity_resolution_status": {
+      "enum": [
+        "unresolved",
+        "candidate",
+        "resolved",
+        "conflicted"
+      ]
+    },
+    "identifiers": {
+      "type": "object",
+      "properties": {
+        "unified_social_credit_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "registration_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "securities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "security_observation_id",
+          "exchange",
+          "code",
+          "valid_from",
+          "valid_to"
+        ],
+        "properties": {
+          "security_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "security_observation_id": {
+            "type": "string"
+          },
+          "exchange": {
+            "type": "string"
+          },
+          "board": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "short_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "listing_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "domains": {
+      "type": "object",
+      "required": [
+        "market_identity",
+        "financials",
+        "disclosures",
+        "business_technology",
+        "customers_supply_capacity",
+        "industry_policy",
+        "capital_control",
+        "events_expectations_reaction"
+      ],
+      "properties": {
+        "market_identity": {
+          "$ref": "#/$defs/domainStatus"
+        },
+        "financials": {
+          "$ref": "#/$defs/domainStatus"
+        },
+        "disclosures": {
+          "$ref": "#/$defs/domainStatus"
+        },
+        "business_technology": {
+          "$ref": "#/$defs/domainStatus"
+        },
+        "customers_supply_capacity": {
+          "$ref": "#/$defs/domainStatus"
+        },
+        "industry_policy": {
+          "$ref": "#/$defs/domainStatus"
+        },
+        "capital_control": {
+          "$ref": "#/$defs/domainStatus"
+        },
+        "events_expectations_reaction": {
+          "$ref": "#/$defs/domainStatus"
+        }
+      }
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "unresolved_links": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "license_notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "domainStatus": {
+      "type": "object",
+      "required": [
+        "status",
+        "record_count",
+        "quality_status",
+        "missing_reasons"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "planned",
+            "implemented",
+            "sampling",
+            "partial_history",
+            "backfilling",
+            "needs_audit",
+            "research_ready",
+            "blocked"
+          ]
+        },
+        "coverage_start": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coverage_end": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "record_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "last_captured_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "quality_status": {
+          "enum": [
+            "Q0",
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4",
+            "not_assessed"
+          ]
+        },
+        "missing_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence_manifest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

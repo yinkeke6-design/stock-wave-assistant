@@ -1,0 +1,66 @@
+# Re-trigger the full D2 historical financial-statement backfill on the repaired branch.
+name: Eight-domain dossier - financial statements (D2)
+on:
+  push:
+    branches: [research/source-registry-pit-gaps-20261221]
+    paths:
+      - "scripts/collect_financial_statement_history.py"
+      - ".github/workflows/eight-domain-financial-statements.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dossier-financial-statements-v2
+  cancel-in-progress: false
+jobs:
+  test:
+    name: Validate financial collector
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile and test
+        run: |
+          python -m pip install --disable-pip-version-check pytest
+          python -m py_compile scripts/collect_financial_statement_history.py
+          python -m pytest -q scripts/test_collect_financial_statement_history.py
+  collect:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check akshare pandas huggingface_hub
+      - name: Restore shard checkpoint
+        uses: actions/cache@v4
+        with:
+          path: artifacts/financials/shard-${{ matrix.shard }}/
+          key: financials-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: financials-${{ matrix.shard }}-
+      - name: Collect statement history
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: yinkaka2024/longxing-stock-data
+        run: |
+          ARGS="--shard-index ${{ matrix.shard }} --shard-count 8 --out artifacts/financials --resume --sleep 0.35"
+          if [ -n "$HF_TOKEN" ]; then ARGS="$ARGS --upload-hf"; fi
+          python scripts/collect_financial_statement_history.py $ARGS
+      - name: Preserve shard output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dossier-d2-financial-shard-${{ matrix.shard }}-${{ github.run_id }}
+          path: artifacts/financials/shard-${{ matrix.shard }}/
+          if-no-files-found: warn
+          retention-days: 90
