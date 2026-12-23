@@ -70,7 +70,7 @@ def collect(dates: list[str], output_dir: Path, provider: Callable[..., Any] | N
         checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
     else:
         checkpoint = {"completed_dates": []}
-        checkpoint_path.write_text(json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        checkpoint_path.write_text(json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     completed = set(checkpoint.get("completed_dates", []))
     existing_keys = set()
     for line in data_path.read_text(encoding="utf-8").splitlines():
