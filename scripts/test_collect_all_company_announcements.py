@@ -125,22 +125,34 @@ def test_eastmoney_fallback_flattens_raw_announcement_without_losing_payload():
     assert normalized["raw_payload"]["_eastmoney_raw"]==item
 
 
-def test_akshare_empty_result_keyerror_uses_direct_fallback_only_for_code_column():
+def test_notice_rows_use_raw_eastmoney_api_without_akshare_dataframe_reshaping():
     from unittest.mock import patch
     day=date(2024,3,20)
-    class EmptyDayAk:
+    class BrokenAkAdapter:
         def stock_notice_report(self, **kwargs):
-            raise KeyError("代码")
-    with patch.object(m,"fetch_eastmoney_notice_records",return_value=[]) as fallback:
-        assert m.fetch_notice_rows(EmptyDayAk(),day)==[]
-        fallback.assert_called_once_with(day)
+            raise AssertionError("AkShare DataFrame adapter must not be called")
+    with patch.object(m,"fetch_eastmoney_notice_records",return_value=[]) as direct:
+        assert m.fetch_notice_rows(BrokenAkAdapter(),day)==[]
+        direct.assert_called_once_with(day)
 
-    class UnexpectedSchemaAk:
-        def stock_notice_report(self, **kwargs):
-            raise KeyError("公告标题")
-    try:
-        m.fetch_notice_rows(UnexpectedSchemaAk(),day)
-        assert False, "unexpected KeyError must not be treated as an empty day"
-    except KeyError as exc:
-        assert exc.args==("公告标题",)
+
+def test_eastmoney_row_without_classification_column_is_preserved():
+    import json
+    from io import BytesIO
+    day=date(2024,3,20)
+    item={
+        "art_code":"AN202403201235","title":"无分类字段公告","notice_date":"2024-03-20",
+        "codes":[{"ann_type":"A","stock_code":"600000","short_name":"浦发银行"}],
+        "columns":[],
+    }
+    payload={"data":{"total_hits":1,"list":[item]}}
+    rows=m.fetch_eastmoney_notice_records(
+        day,
+        opener=lambda request,timeout=30: BytesIO(json.dumps(payload).encode("utf-8")),
+    )
+    normalized=m.normalize(rows[0],day,"2024-03-20T12:00:00+00:00","test")
+    assert normalized["stock_code"]=="600000"
+    assert normalized["title"]=="无分类字段公告"
+    assert normalized["announcement_type"] is None
+    assert normalized["raw_payload"]["_eastmoney_raw"]==item
 
