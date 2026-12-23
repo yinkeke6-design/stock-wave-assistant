@@ -44,7 +44,7 @@ jobs:
       - name: Create one-date smoke calendar
         run: printf 'date\n20261223\n' > smoke-calendar.csv
       - name: Query both exchange feeds for one trading date
-        run: python scripts/collect_margin_financing_history.py --calendar smoke-calendar.csv --retries 1 --sleep-seconds 0 --output-dir artifacts/margin-financing-smoke
+        run: python scripts/collect_margin_financing_history.py --calendar smoke-calendar.csv --retries 3 --sleep-seconds 1 --output-dir artifacts/margin-financing-smoke
       - name: Upload bounded source evidence
         if: always()
         uses: actions/upload-artifact@v4
