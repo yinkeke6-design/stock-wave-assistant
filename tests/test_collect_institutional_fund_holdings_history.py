@@ -29,3 +29,10 @@ def test_empty_is_not_zero(tmp_path):
 def test_reject_unknown_category(tmp_path):
     with pytest.raises(ValueError):
         collect(["20241231"], ("未知",), tmp_path, provider=lambda **kw: [])
+
+
+def test_quarter_ends_excludes_future_reporting_periods():
+    from datetime import date
+    assert quarter_ends(2026, 2026, as_of=date(2026, 12, 24)) == [
+        "20260331", "20260630", "20260930"
+    ]
