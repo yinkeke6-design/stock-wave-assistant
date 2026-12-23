@@ -6,23 +6,9 @@ on:
       - 'tests/test_collect_index_constituents_weights_history.py'
       - '.github/workflows/index-constituents-weights-history.yml'
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  collect:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: python -m pip install akshare
-      - run: printf '000300\n000016\n000905\n000852\n' > index-codes.txt
-      - run: python scripts/collect_index_constituents_weights_history.py --index-codes-file index-codes.txt --output-dir artifacts/index-constituents
-      - uses: actions/upload-artifact@v4
-        with:
-          name: index-constituents-weights
-          path: artifacts/index-constituents/
-          if-no-files-found: error
   test:
     runs-on: ubuntu-latest
     steps:
