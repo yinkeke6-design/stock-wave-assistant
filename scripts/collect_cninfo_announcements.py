@@ -87,15 +87,18 @@ def main():
         "created_at": datetime.now(timezone.utc).isoformat(),
         "queried_windows": [], "records": [], "errors": []}
     known = {str(x["announcementId"]) for x in manifest["records"]}
-    windows_done = {(x["market"], x["start"], x["end"]) for x in manifest["queried_windows"]}
+    windows_by_key = {(x["market"], x["start"], x["end"]): x for x in manifest["queried_windows"]}
     for market in markets:
         for lo, hi in month_ranges(start, end):
             window = (market, lo.isoformat(), hi.isoformat())
-            if window in windows_done:
+            window_record = windows_by_key.get(window)
+            if window_record and window_record.get("complete") is True:
                 continue
-            window_record = {"market": market, "start": window[1], "end": window[2],
-                             "pages_ok": 0, "records_seen": 0, "next_page": 1, "complete": False}
-            manifest["queried_windows"].append(window_record)
+            if window_record is None:
+                window_record = {"market": market, "start": window[1], "end": window[2],
+                                 "pages_ok": 0, "records_seen": 0, "next_page": 1, "complete": False}
+                manifest["queried_windows"].append(window_record)
+                windows_by_key[window] = window_record
             try:
                 page = int(window_record.get("next_page", 1))
                 while page <= a.max_pages:
