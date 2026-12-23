@@ -1,0 +1,36 @@
+name: Historical price limit and ST status collector
+on:
+  pull_request:
+    paths:
+      - 'scripts/collect_historical_price_limit_st_rules.py'
+      - 'tests/test_historical_price_limit_st_rules.py'
+      - '.github/workflows/historical-price-limit-st-rules.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests/test_historical_price_limit_st_rules.py
+  collect:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: echo 20261223 > trade-dates.txt
+      - run: python scripts/collect_historical_price_limit_st_rules.py --trade-dates-file trade-dates.txt --output-dir artifacts/price-limit-st-rules
+        env:
+          TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-price-limit-st-rules
+          path: artifacts/price-limit-st-rules/
+          if-no-files-found: error
