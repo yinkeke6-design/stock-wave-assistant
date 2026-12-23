@@ -140,8 +140,7 @@ def main():
         time.sleep(max(0,a.pause))
     data_path=out/f"financial-statements-shard-{a.shard_index}.jsonl"
     with data_path.open("w",encoding="utf-8") as f:
-        for item in rows: f.write(json.dumps(item,ensure_ascii=False,allow_nan=False)+"
-")
+        for item in rows: f.write(json.dumps(item,ensure_ascii=False,allow_nan=False)+"\n")
     summary={
       "schema_version":1,"dataset_id":"financial_statements_raw_sina",
       "source":"AkShare stock_financial_report_sina","source_url":"https://quotes.sina.cn/cn/api/openapi.php/CompanyFinanceService.getFinanceReport2022",
