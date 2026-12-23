@@ -7,7 +7,7 @@ corporate-action adjustment series.
 """
 from __future__ import annotations
 import argparse, gzip, hashlib, json, socket, sys, time
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 import baostock as bs
@@ -119,7 +119,7 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
                     failed += 1
                     errors.append({"task_id": task_id, "error": last})
                     continue
-                captured_at = date.today().isoformat()
+                captured_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
                 payload = {
                     "task_id": task_id, "code": code, "year": year,
                     "query_type": "report", "source": "BaoStock query_dividend_data",
