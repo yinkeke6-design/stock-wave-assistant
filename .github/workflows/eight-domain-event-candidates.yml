@@ -12,9 +12,17 @@ on:
         description: Inclusive end date (YYYY-MM-DD)
         required: true
         default: "2026-12-21"
+  pull_request:
+    branches:
+      - research/source-registry-pit-gaps-20261221
+    paths:
+      - "scripts/collect_domain_event_candidates.py"
+      - "scripts/test_collect_domain_event_candidates.py"
+      - ".github/workflows/eight-domain-event-candidates.yml"
   push:
     branches:
       - research/source-registry-pit-gaps-20261221
+      - fix/d4d8-eastmoney-empty-day-fallback-20261223
     paths:
       - "scripts/collect_domain_event_candidates.py"
       - ".github/workflows/eight-domain-event-candidates.yml"
@@ -42,6 +50,7 @@ jobs:
           python -m py_compile scripts/collect_domain_event_candidates.py
           python -m pytest -q scripts/test_collect_domain_event_candidates.py
   collect:
+    if: github.event_name != 'pull_request'
     needs: test
     name: Candidate backfill shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
