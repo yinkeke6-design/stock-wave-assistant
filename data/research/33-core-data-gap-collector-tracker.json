@@ -538,20 +538,20 @@
     {
       "dataset_id": "margin_financing_short_selling_history",
       "collector_pr": "PR #149",
-      "status": "collector + tests",
-      "limitation": "融资融券采集器；全历史、北交所和证券出借范围未验收",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "Run 51399641239: four recent trading dates across SSE/SZSE acquired 12,354 rows; 2 tasks remain empty_unverified; 0 failed. Artifact 17691061375, 497,763 bytes, ZIP SHA256 67062397118963c5d8d737d9a2305244210b20784039f1275bffc518fe8cbfc7. Bounded connectivity only; all-history coverage, securities-lending completeness, normalized layer, strict PIT and forced-kill resume remain missing.",
       "contract": {
-        "C1": false,
+        "C1": true,
         "C2": false,
-        "C3": false,
+        "C3": true,
         "C4": false,
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "51399641239",
+        "artifact": "margin-financing-bounded-smoke / 17691061375",
+        "blocker": "C2 all-history exchange calendar and cross-run recovery not proven; C4 normalized layer absent; C5 complete CONTRACT manifest/field coverage not verified; C6 first_public_at/known_at absent; C7 forced-kill cross-run resume not tested. Two tasks remain empty_unverified."
       }
     },
     {
