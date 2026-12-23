@@ -20,7 +20,7 @@ class LedgerValidatorTests(unittest.TestCase):
         data["datasets"] = [x for x in data["datasets"] if x["dataset_id"] != "security_master_lifecycle"]
         self.assertTrue(any("security_master_lifecycle" in e for e in MODULE.validate(data)))
 
-    def test_verified_without_artifact_provenance_fails(self):
+    def test_verified_with_complete_artifact_evidence_passes(self):
         data = copy.deepcopy(self.ledger)
         item = data["datasets"][0]
         item.update(status="verified", security_universe_count=5000, record_count=100000,
@@ -28,6 +28,24 @@ class LedgerValidatorTests(unittest.TestCase):
                     actual_range="1990-01-01..2026-12-22")
         errors = MODULE.validate(data)
         self.assertTrue(any("verified" in e for e in errors) is False)
+
+    def test_verified_missing_sha256_fails(self):
+        data = copy.deepcopy(self.ledger)
+        item = data["datasets"][0]
+        item.update(status="verified", security_universe_count=5000, record_count=100000,
+                    file_count=1, sha256=None, captured_at="2026-12-23T00:00:00Z",
+                    actual_range="1990-01-01..2026-12-22")
+        errors = MODULE.validate(data)
+        self.assertTrue(any("verified requires sha256" in e for e in errors))
+
+    def test_verified_rejects_zero_record_count(self):
+        data = copy.deepcopy(self.ledger)
+        item = data["datasets"][0]
+        item.update(status="verified", security_universe_count=5000, record_count=0,
+                    file_count=1, sha256="a" * 64, captured_at="2026-12-23T00:00:00Z",
+                    actual_range="1990-01-01..2026-12-22")
+        errors = MODULE.validate(data)
+        self.assertTrue(any("positive integer record_count" in e for e in errors))
 
     def test_running_without_run_id_fails(self):
         data = copy.deepcopy(self.ledger)
