@@ -26,10 +26,10 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 20 | `policy_news_original_source_archive` | PR #154 | collector + tests | 官方RSS/Atom来源归档；全政策来源覆盖未验收 |
 | 21 | `financial_statement_restatement_versions` | PR #163 | partial candidate acquisition + resumable collector verified | 已采集15条重述候选；原报告、报告期、更正值和首次披露时点未关联 |
 | 22 | `corporate_action_event_history` | PR #145 | small sample | 3证券/2024–2026样本；不是全市场全历史 |
-| 23 | `issuer_legal_entity_control_asset_history` | PR #166 | cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted | 旧artifact 2026-12-01至23窗口，54任务、33有候选/21 empty_unverified、740条按任务候选统计、685 PDF；仅4任务多页。已加Actions跨运行checkpoint缓存，宽历史运行待验，法律主体/控制权有效区间未核验。 |
-| 24 | `security_listing_delisting_name_change_history` | PR #166 | cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted | 旧artifact仅2026-12-01至23，54任务的同一采集结果；跨运行缓存已加，宽历史运行待验，上市/退市/更名有效日期需交易所对账。 |
-| 25 | `security_identifier_crosswalk_history` | PR #166 | cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted | 旧artifact仅近期窗口候选；跨运行缓存已加，宽历史运行待验，代码映射和法律主体连续性未确认。 |
-| 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted | 旧artifact仅近期窗口候选；跨运行缓存已加，宽历史运行待验，ST状态起止区间和板块规则仍需官方核验。 |
+| 23 | `issuer_legal_entity_control_asset_history` | PR #166 | bounded broad-window candidate run 51382200143; 799 rows | run 51382200143：该域799条候选；四域合计2,159条，最多3页/任务；artifact 17684638470（632,601,745 bytes）。候选不等于法律事实；全历史、normalized、PIT、强杀续采未验收。 |
+| 24 | `security_listing_delisting_name_change_history` | PR #166 | bounded broad-window candidate run 51382200143; 633 rows | run 51382200143：该域633条候选；最多3页/任务；artifact 17684638470。上市/退市/更名有效日期仍需交易所对账；全历史、normalized、PIT、强杀续采未验收。 |
+| 25 | `security_identifier_crosswalk_history` | PR #166 | bounded broad-window candidate run 51382200143; 362 rows | run 51382200143：该域362条候选；最多3页/任务；artifact 17684638470。代码映射和法律主体连续性未确认；全历史、normalized、PIT、强杀续采未验收。 |
+| 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | bounded broad-window candidate run 51382200143; 365 rows | run 51382200143：该域365条候选；最多3页/任务；artifact 17684638470。ST状态起止区间和板块规则仍需官方核验；全历史、normalized、PIT、强杀续采未验收。 |
 | 27 | `macro_industry_market_time_series` | PR #164; PR #165 | partial real data | 宏观788条 + 商品624条；行业/市场序列和修订时点未齐 |
 | 28 | `historical_index_constituents_weights` | PR #160 | real sample | 4指数3,700条快照；历史生效日与全指数覆盖缺失 |
 | 29 | `margin_financing_short_selling_history` | PR #149 | collector + tests | 融资融券采集器；全历史、北交所和证券出借范围未验收 |
@@ -64,3 +64,13 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 | `historical_price_limit_rules` (#6, PR #167/#170) | 是 | 否 | 是 | 否 | 否 | 否 | 否 | blocked | 51343134271 | 17667001600（价格源未采；PR #170 source-smoke未触发） | TUSHARE_TOKEN缺失，stk_limit未请求；PR #170仅新增BaoStock交易日历/期末可用宇宙发现和手动限量探测入口，尚无真实运行产物；退市覆盖、raw+normalized、合同manifest/PIT/恢复证据缺失。 |
 | `historical_st_board_rules` (#7, PR #167/#170) | 是 | 否 | 是 | 否 | 否 | 否 | 否 | blocked | 51343134271 | 17667001600（仅3证券ST状态；PR #170 source-smoke未触发） | PR #170新增日历/可用证券宇宙发现入口但尚未运行；isST日状态样本不等于官方规则手册及有效区间；退市全宇宙、raw+normalized、合同manifest/PIT/强杀续采证据缺失。 |
 | `security_board_st_risk_status_history` (#26, PR #166/#167) | 是 | 否 | 是 | 是 | 否 | 否 | 否 | partial | 51343134271 | 17667001600（3证券样本） | 仅3证券日ST样本及近期候选公告；全证券宇宙、有效起止区间、官方核验、合同manifest/PIT/live恢复均未通过。 |
+
+
+## 并行审计复核 — 25条开放PR（2026-12-24）
+
+- 22条代码PR（#149–#167共19条，另有#169/#171/#172）的采集器pytest job均有success run；#168/#173为文档PR；#170尚无Actions run。
+- #152另有真实接口小样本及checkpoint续采run `51393465005`，但AkShare接口无连续分页能力，C2仍blocked。
+- #149–#151、#153–#167、#169、#171、#172的PR workflow为pytest-only；#170的真实source-smoke仅手动dispatch；#152的PR workflow执行四个离散日期真实smoke，不是正式批量回补。
+- #166宽窗口run `51382200143`已完成：四域候选行799/633/362/365，共2,159行，最多3页/任务；artifact `17684638470`，632,601,745 bytes，ZIP SHA-256 `fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525`。它不证明全历史、法律事实、PIT或强杀恢复。
+- #171旧run `51382066389`真实采集失败，日志明确为 `KeyError: 'partial_pages_pending'`；已在当前分支加入单页/每feed限量真实source-smoke push workflow，等待本轮Actions结果。
+- #175共享validator测试run `51396530685`为8 passed，仅证明validator自身测试通过。严格验收仍为0/33。
