@@ -28,3 +28,37 @@ def test_cninfo_null_announcements_zero_total_are_empty_unverified(monkeypatch):
  monkeypatch.setattr(mod,'request',lambda *a,**k:b'{"announcements":null,"totalRecordNum":0,"totalpages":0}')
  payload=mod.query('测试','sh','2026-12-01','2026-12-02',1,20)
  assert payload['announcements']==[]
+
+
+def test_page_windows_resume_until_all_pages_collected(tmp_path, monkeypatch):
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    calls = []
+    def fake_query(keyword, market, start, end, page, page_size):
+        calls.append((keyword, market, page))
+        return {
+            'announcements': [{
+                'announcementId': f'{keyword}-{market}-p{page}',
+                'adjunctUrl': 'x.pdf',
+                'secCode': '600000',
+                'announcementTitle': f'{keyword} page {page}',
+                'announcementTime': '2026-12-01'
+            }],
+            'totalpages': 3
+        }
+    monkeypatch.setattr(mod, 'query', fake_query)
+    monkeypatch.setattr(mod, 'request', lambda url, **kw: b'%PDF-1.4 test')
+
+    first = mod.collect('2026-12-01', '2026-12-02', tmp_path, markets=('sh',), max_pages=1)
+    assert all(t['status'] == 'partial_pages_pending' for t in first['tasks'])
+    assert all(t['completed_pages'] == [1] for t in first['tasks'])
+
+    second = mod.collect('2026-12-01', '2026-12-02', tmp_path, markets=('sh',), max_pages=1)
+    assert all(t['status'] == 'partial_pages_pending' for t in second['tasks'])
+    assert all(t['completed_pages'] == [1, 2] for t in second['tasks'])
+
+    third = mod.collect('2026-12-01', '2026-12-02', tmp_path, markets=('sh',), max_pages=1)
+    assert all(t['status'] == 'candidate_rows_acquired' for t in third['tasks'])
+    assert all(t['completed_pages'] == [1, 2, 3] for t in third['tasks'])
+    rows = [json.loads(x) for x in (tmp_path / 'security_lifecycle_control_candidates.jsonl').read_text().splitlines()]
+    assert len(rows) == 3 * sum(len(v) for v in mod.DOMAINS.values())
+    assert len({(x['dataset_id'], x['announcement_id']) for x in rows}) == len(rows)
