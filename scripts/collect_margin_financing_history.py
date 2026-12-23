@@ -142,7 +142,7 @@ def collect(
                         if key in existing_keys:
                             duplicates+=1
                             continue
-                        data_file.write(json.dumps(payload,ensure_ascii=False,default=str)+"\\n")
+                        data_file.write(json.dumps(payload,ensure_ascii=False,default=str)+"\n")
                         existing_keys.add(key); added+=1
                     data_file.flush()
                     import os
@@ -153,7 +153,7 @@ def collect(
                     task.update(status="acquired_unverified",attempts=attempt,row_count=len(records),new_rows=added,duplicate_rows=duplicates)
                     completed.add(task_id)
                 tasks.append(task)
-                state_path.write_text(json.dumps({"completed_tasks":sorted(completed)},ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+                state_path.write_text(json.dumps({"completed_tasks":sorted(completed)},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 
     manifest = {
         "dataset_id": "margin_financing_short_selling_history",
@@ -181,7 +181,7 @@ def collect(
             "Rows are deduplicated by exchange, trade date and security code, or stable source-record hash when code is absent.",
         ],
     }
-    manifest_path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     return manifest
 
 def main() -> int:
