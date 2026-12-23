@@ -1,27 +1,44 @@
-# 33项数据采集器统一验收契约
+# 33项数据采集器统一验收契约（CONTRACT-v1）
 
-本契约是只读验收门禁，不执行网络请求、不调用数据源、不启动采集。
+本门禁只读本地artifact，不发网络请求、不调用数据源、不启动正式采集。它是33个数据域共用的准入标准；门禁脚本通过不等于任何数据域通过。
 
-## 每个数据域的 manifest 必须提供
-- `dataset_id`：与Issue #174中的33个键完全一致。
-- `tasks`：逐任务状态清单；不得只给总数。
-- `counts`：至少包含 `failed`、`empty_unverified`。
-- `coverage_complete: true`：必须有可复核的范围与来源证据支撑，不能因为任务无报错就设为true。
-- `strict_pit_ready: true`：必须验证首次公开时间/当时可知时间；抓取时间、报告期、事件发生日不能替代。
-- `data_file`、`data_sha256`：相对manifest目录的数据文件及其SHA-256。
+## C1–C7 必需证据
 
-## 通过规则
-- 每个任务状态必须是明确成功状态；failed、empty_unverified、partial_failed、partial_pages_pending均阻断。
-- failed和empty_unverified计数必须为0。
-- 覆盖完整性与严格PIT必须同时为true。
-- 数据文件必须存在且SHA-256一致。
-- 任何字段缺失均为BLOCKED，不推断通过。
+| 条款 | 必需内容 | 阻断条件 |
+|---|---|---|
+| C1 真实采集器 | \`collector_entrypoint\`、真实来源标识 | 只有空脚本/文档/模拟数据 |
+| C2 全历史与续采 | \`time_window\`、\`coverage\`、\`pagination\`、持久checkpoint | 日期/证券宇宙不完整；无跨run断点；未证明强制中断后恢复 |
+| C3 状态化结果 | \`tasks\`逐任务状态；\`counts.failed\`、\`counts.empty_unverified\` | 失败、空响应未核实、部分页丢失 |
+| C4 双层归档 | \`files.raw\`与\`files.normalized\`，各自路径和SHA-256 | 只有单层JSONL或缺少hash |
+| C5 可复现manifest | dataset/run ID、采集器入口、创建时间、source、parameters、time_window、逐任务与计数 | 缺参数、时间窗、来源、计数或文件hash |
+| C6 严格PIT | normalized每行必须分开保存\`report_period\`、\`source_public_at\`、\`known_at\`、\`captured_at\` | 首次公开/当时可知时间未知，或用抓取时间冒充公开时间 |
+| C7 实测恢复 | 单测run、真实API run、强制kill后跨run resume证据 | 只有单测或普通成功运行，没有强杀恢复证据 |
 
-## 使用
-```bash
+## Manifest结构
+
+- \`dataset_id\`：必须与Issue #174的33个数据域键完全一致。
+- \`run_id\`、\`collector_entrypoint\`、\`created_at\`。
+- \`source.name\`、\`parameters\`、\`time_window.start/end\`。
+- \`tasks\`：逐任务状态；允许的成功状态为 acquired、acquired_unverified、candidate_rows_acquired、completed。
+- \`counts\`：至少包含failed、empty_unverified，二者必须为0。
+- \`coverage.complete=true\`，并提供证券宇宙与可复核coverage evidence。
+- \`pagination.mode\`、\`pagination.resumed=true\`、\`pagination.resume_verified=true\`及checkpoint文件/hash。
+- \`files.raw\`、\`files.normalized\`：相对manifest目录的路径与SHA-256。
+- \`tests.unit_tests_passed\`、\`unit_test_run_id\`、\`live_api_passed\`、\`live_run_id\`、\`forced_kill_resume_passed\`。
+- \`strict_pit_ready=true\`；validator逐行检查normalized JSONL中的四个PIT字段，且source_public_at、known_at、captured_at不得为UNKNOWN/空值。report_period字段必须存在，但非财务事件允许为null。
+
+## 使用与退出码
+
+\`\`\`bash
 python scripts/validate_collector_artifact.py path/to/manifest.json
-```
+\`\`\`
 
-退出码：0=通过；2=阻断。工具只校验现有文件，不采集数据。
+退出码：0=PASS；2=BLOCKED。路径越界、文件缺失、SHA不匹配、空数据、PIT字段缺失、coverage不完整、checkpoint未恢复、测试证据不足均阻断。
 
-注意：当前已有采集器manifest未必符合本契约；必须逐域适配并用真实证据证明覆盖/PIT后，才能计入33项验收。该工具自身通过测试不代表任何数据域通过。
+## 红线
+
+- 候选公告行不是已核实公司事实；空响应不是零事件。
+- report_period、source_public_at、known_at、captured_at必须独立，不得互相代替。
+- 不得仅凭任务无报错或声明字段为true就认定全历史覆盖。
+- 33项必须逐域使用真实来源和真实artifact验收；不得用一个域的样本替代其他域。
+- 未全部通过前，不得将任何策略标记为可实盘，不得合并main或部署生产。
