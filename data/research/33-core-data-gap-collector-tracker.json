@@ -41,8 +41,8 @@
     {
       "dataset_id": "historical_st_board_rules",
       "collector_pr": "PR #167; PR #166",
-      "status": "partial candidate",
-      "limitation": "BaoStock isST + CNINFO风险警示公告；完整证券宇宙及规则有效期未验收"
+      "status": "partial real sample",
+      "limitation": "BaoStock isST/停牌状态已真实采集3只样本证券；完整证券宇宙、历史代码映射及交易所规则有效期仍未验收。"
     },
     {
       "dataset_id": "announcement_fulltext_pdf_archive",
