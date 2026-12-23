@@ -23,7 +23,8 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     if retries<1: raise ValueError('retries must be >= 1')
     if providers is None:
         ak=importlib.import_module('akshare')
-        providers={'limit_up':lambda date:ak.stock_zt_pool_em(date=date),'limit_down':lambda date:ak.stock_zt_pool_dtgc_em(date=date),'broken_board':lambda date:ak.stock_zt_pool_zbgc_em(date=date),'previous_limit_up':lambda date:ak.stock_zt_pool_previous_em(date=date),'sse_turnover':lambda date:ak.stock_sse_deal_daily(date=date)}
+        sse_daily=getattr(ak,'stock_deal_daily_sse',None) or getattr(ak,'stock_sse_deal_daily')
+        providers={'limit_up':lambda date:ak.stock_zt_pool_em(date=date),'limit_down':lambda date:ak.stock_zt_pool_dtgc_em(date=date),'broken_board':lambda date:ak.stock_zt_pool_zbgc_em(date=date),'previous_limit_up':lambda date:ak.stock_zt_pool_previous_em(date=date),'sse_turnover':lambda date:sse_daily(date=date)}
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True); data=outdir/'market_daily_breadth_sentiment.jsonl'
     tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0}
     with data.open('w',encoding='utf-8') as out:
