@@ -79,7 +79,7 @@ def main():
     out=Path(a.output); out.mkdir(parents=True,exist_ok=True)
     universe=get_universe()
     selected=shard(universe,a.shard_index,a.shard_count)
-    captured=datetime.now(timezone.utc).isoformat()
+    collection_started_at=datetime.now(timezone.utc).isoformat()
     rows=[]; failures=[]; successful=[]; empty=[]
     fetch=getattr(ak,"stock_financial_report_sina",None)
     if not callable(fetch):
@@ -90,6 +90,7 @@ def main():
         symbol=code.replace(".","")
         try:
             frame=fetch(stock=symbol)
+            captured_at=datetime.now(timezone.utc).isoformat()
             if frame is None or not hasattr(frame,"to_dict"):
                 raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
             records=normalize_records(frame,code,captured_at)
