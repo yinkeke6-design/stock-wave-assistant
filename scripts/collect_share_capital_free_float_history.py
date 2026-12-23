@@ -6,7 +6,7 @@ coverage, float-share semantics, and original disclosure timestamps require
 independent verification before strict PIT use.
 """
 from __future__ import annotations
-import argparse, hashlib, importlib, json, sys, time
+import argparse, hashlib, importlib, json, os, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -47,9 +47,10 @@ def sha256(path: Path) -> str:
 def collect(codes: list[str], start_date: str, end_date: str, output_dir: Path,
             provider: Callable[..., Any] | None = None, retries: int = 3,
             sleep_seconds: float = 1.0) -> dict[str, Any]:
-    for name, value in (("start_date", start_date), ("end_date", end_date)):
-        if len(value) != 8 or not value.isdigit():
-            raise ValueError(f"{name} must be YYYYMMDD")
+    if not codes:
+        raise ValueError("at least one security code is required")
+    if len(start_date) != 8 or not start_date.isdigit() or len(end_date) != 8 or not end_date.isdigit():
+        raise ValueError("dates must be YYYYMMDD")
     if start_date > end_date:
         raise ValueError("start_date must not exceed end_date")
     if retries < 1:
@@ -58,9 +59,28 @@ def collect(codes: list[str], start_date: str, end_date: str, output_dir: Path,
         provider = getattr(importlib.import_module("akshare"), "stock_share_change_cninfo")
     output_dir.mkdir(parents=True, exist_ok=True)
     data_path = output_dir / "share_capital_change_candidates.jsonl"
-    tasks, counts = [], {"rows": 0, "empty_unverified": 0, "failed": 0}
+    checkpoint_path = output_dir / "collector_state.json"
+    data_path.touch(exist_ok=True)
+    checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    completed = set(checkpoint.get("completed_tasks", []))
+    existing_keys = set()
+    for line in data_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        record = item.get("source_record", {})
+        digest = hashlib.sha256(json.dumps(record, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+        existing_keys.add(f"{item.get('security_code')}|{digest}")
+
+    tasks, counts = [], {"rows": 0, "new_rows": 0, "duplicate_rows": 0,
+                         "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
     with data_path.open("a", encoding="utf-8") as out:
         for code in sorted(set(codes)):
+            task_key = f"{code}:{start_date}:{end_date}"
+            if task_key in completed:
+                tasks.append({"security_code": code, "status": "skipped_completed"})
+                counts["skipped_completed"] += 1
+                continue
             result, error, attempt = None, None, 0
             for attempt in range(1, retries + 1):
                 try:
@@ -79,37 +99,55 @@ def collect(codes: list[str], start_date: str, end_date: str, output_dir: Path,
                 task.update(status="empty_unverified", row_count=0)
                 counts["empty_unverified"] += 1
             else:
+                new_rows, duplicates = 0, 0
                 for record in result:
+                    digest = hashlib.sha256(json.dumps(record, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+                    key = f"{code}|{digest}"
+                    if key in existing_keys:
+                        duplicates += 1
+                        continue
                     out.write(json.dumps({
                         "security_code": code, "requested_start_date": start_date,
                         "requested_end_date": end_date, "captured_at": captured,
                         "source": "AkShare.stock_share_change_cninfo",
                         "source_record": record
                     }, ensure_ascii=False, default=str) + "\n")
-                task.update(status="candidate_rows_acquired", row_count=len(result))
+                    existing_keys.add(key)
+                    new_rows += 1
+                out.flush()
+                os.fsync(out.fileno())
+                completed.add(task_key)
+                checkpoint_path.write_text(
+                    json.dumps({"completed_tasks": sorted(completed)}, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                task.update(status="candidate_rows_acquired", row_count=len(result),
+                            new_rows=new_rows, duplicate_rows=duplicates)
                 counts["rows"] += len(result)
+                counts["new_rows"] += new_rows
+                counts["duplicate_rows"] += duplicates
             tasks.append(task)
-            out.flush()
     manifest = {
         "dataset_id": "share_capital_free_float_history",
         "source": "AkShare.stock_share_change_cninfo (CNINFO adapter)",
         "requested_codes": sorted(set(codes)),
         "requested_range": {"start_date": start_date, "end_date": end_date},
         "tasks": tasks, "counts": counts,
+        "completed_task_count": len(completed),
         "data_file": data_path.name, "data_sha256": sha256(data_path),
+        "checkpoint_file": checkpoint_path.name, "checkpoint_sha256": sha256(checkpoint_path),
         "strict_pit_ready": False, "first_public_at": None, "known_at": None,
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "limitations": [
             "Provider fields must be mapped and validated to distinguish total, circulating, and free-float shares.",
             "Corporate-action effective dates and announcement publication times require separate reconciliation.",
-            "Empty responses are unverified, not proof that share capital did not change.",
+            "Empty responses are unverified, not proof that share capital did not change; empty tasks remain retryable.",
             "Historical coverage and code-reuse/issuer identity boundaries remain to be validated."
         ]
     }
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
-
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
