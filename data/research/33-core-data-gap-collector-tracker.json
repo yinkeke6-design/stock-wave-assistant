@@ -137,26 +137,26 @@
     {
       "dataset_id": "issuer_legal_entity_control_asset_history",
       "collector_pr": "PR #166",
-      "status": "candidate rows",
-      "limitation": "168条候选公告；法律主体与控制权交割证据未验证"
+      "status": "first-page candidate sample only",
+      "limitation": "273条候选中的168条；PR #166真实任务54项中33项有候选、21项empty_unverified；workflow只采每个关键词/市场第1页，法律主体/控制权交割未核验"
     },
     {
       "dataset_id": "security_listing_delisting_name_change_history",
       "collector_pr": "PR #166",
-      "status": "candidate rows",
-      "limitation": "56条候选公告；交易所历史名录仍需对账"
+      "status": "first-page candidate sample only",
+      "limitation": "273条候选中的56条；PR #166仅采每个关键词/市场第1页；交易所历史名录及生效区间未对账"
     },
     {
       "dataset_id": "security_identifier_crosswalk_history",
       "collector_pr": "PR #166",
-      "status": "candidate rows",
-      "limitation": "7条代码映射候选；永久issuer身份仍不能据此确认"
+      "status": "first-page candidate sample only",
+      "limitation": "273条候选中的7条；PR #166仅采每个关键词/市场第1页；不能据此确认前后证券代码/法律主体连续性"
     },
     {
       "dataset_id": "security_board_st_risk_status_history",
       "collector_pr": "PR #166; PR #167",
-      "status": "partial candidate",
-      "limitation": "42条风险警示候选 + BaoStock ST日标记采集待核验"
+      "status": "first-page candidate sample only",
+      "limitation": "273条候选中的42条；PR #166仅采每个关键词/市场第1页；ST历史有效区间与交易所规则未核验"
     },
     {
       "dataset_id": "macro_industry_market_time_series",
@@ -208,5 +208,5 @@
     "live_strategy_approval": false
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-23T15:52:00Z"
+  "last_updated_at": "2026-12-23T15:53:00Z"
 }
