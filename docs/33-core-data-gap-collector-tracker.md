@@ -1,0 +1,49 @@
+# 33 core data gaps — collector progress tracker
+
+Generated 2026-12-23 from the core-data ledger and open collector PRs. This tracker maps every original `not_implemented` dataset ID to an implementation/evidence PR. It is not a completion certificate.
+
+| # | Ledger dataset ID | Collector PR | Current evidence | Remaining boundary |
+|---:|---|---|---|---|
+| 1 | `shareholders_institutions_funds` | PR #156; PR #158 | collector + sample | 机构持仓季度接口及单证券前十大股东样本；未全市场回补 |
+| 2 | `company_products_technology_patents` | PR #162 | candidate rows | CNINFO关键词候选，非专利授权/产品量产事实验证 |
+| 3 | `customers_suppliers_orders_capacity_yield` | PR #162 | candidate rows | 客户/供应商/订单/产能/良率候选公告，需全文结构化核验 |
+| 4 | `industry_supply_demand_profit_chain` | PR #165 | partial real data | 624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖 |
+| 5 | `historical_suspension_resumption` | PR #152 | collector + tests | AkShare停复牌事件候选；全历史及交易所核验未完成 |
+| 6 | `historical_price_limit_rules` | PR #167 | credential blocked | Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收 |
+| 7 | `historical_st_board_rules` | PR #167; PR #166 | partial candidate | BaoStock isST + CNINFO风险警示公告；完整证券宇宙及规则有效期未验收 |
+| 8 | `announcement_fulltext_pdf_archive` | PR #147; PR #142 | partial implementation | CNINFO PDF归档路径与分页；完整历史归档未验收 |
+| 9 | `announcement_correction_version_history` | PR #163 | candidate rows | 208条候选公告、206份PDF；8/24任务失败，版本链未关联 |
+| 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
+| 11 | `institutional_fund_holdings` | PR #156 | collector + tests | 季度机构持仓接口；全市场季度历史真实采集待核验 |
+| 12 | `research_visits_history` | PR #157 | real sample | 21,173条/4,718证券；实际仅约一年覆盖 |
+| 13 | `pledge_reduction_unlocks_history` | PR #159 | running | 三类接口真实采集任务运行中；已加入每接口超时和部分产物保留 |
+| 14 | `lhb_institutional_trading_history` | PR #151 | collector + tests | 龙虎榜机构交易采集器；完整历史真实覆盖未验收 |
+| 15 | `company_product_patent_certification_history` | PR #162 | candidate rows | 专利/新产品/认证公告候选，不等于专利登记数据 |
+| 16 | `company_customer_supplier_order_history` | PR #162 | candidate rows | 订单/客户/供应商公告候选，不等于完整订单台账 |
+| 17 | `production_capacity_mass_production_yield_history` | PR #162 | candidate rows | 投产/产能/量产/良率公告候选，未结构化量化 |
+| 18 | `industry_price_inventory_capacity_history` | PR #165 | partial real data | 现货价格/基差/上期所仓单；产能利用率与行业全覆盖缺失 |
+| 19 | `industry_supply_demand_profit_pool_history` | PR #165 | partial real data | 部分价格和仓单样本；供需平衡与利润池尚未建立 |
+| 20 | `policy_news_original_source_archive` | PR #154 | collector + tests | 官方RSS/Atom来源归档；全政策来源覆盖未验收 |
+| 21 | `financial_statement_restatement_versions` | PR #163 | candidate rows | 15条候选重述公告；报告期/原版本/更正值尚未关联 |
+| 22 | `corporate_action_event_history` | PR #145 | small sample | 3证券/2024–2026样本；不是全市场全历史 |
+| 23 | `issuer_legal_entity_control_asset_history` | PR #166 | candidate rows | 168条候选公告；法律主体与控制权交割证据未验证 |
+| 24 | `security_listing_delisting_name_change_history` | PR #166 | candidate rows | 56条候选公告；交易所历史名录仍需对账 |
+| 25 | `security_identifier_crosswalk_history` | PR #166 | candidate rows | 7条代码映射候选；永久issuer身份仍不能据此确认 |
+| 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | partial candidate | 42条风险警示候选 + BaoStock ST日标记采集待核验 |
+| 27 | `macro_industry_market_time_series` | PR #164; PR #165 | partial real data | 宏观788条 + 商品624条；行业/市场序列和修订时点未齐 |
+| 28 | `historical_index_constituents_weights` | PR #160 | real sample | 4指数3,700条快照；历史生效日与全指数覆盖缺失 |
+| 29 | `margin_financing_short_selling_history` | PR #149 | collector + tests | 融资融券采集器；全历史、北交所和证券出借范围未验收 |
+| 30 | `block_trade_history` | PR #150 | collector + tests | 大宗交易采集器；完整历史覆盖未验收 |
+| 31 | `share_capital_free_float_history` | PR #153 | collector + tests | 股本流通股历史采集器；字段映射与全市场覆盖待验收 |
+| 32 | `insider_management_share_trade_history` | PR #155 | collector + tests | 高管/股东增减持两类接口；公告原文及首次披露时点待验收 |
+| 33 | `market_daily_breadth_turnover_sentiment_history` | PR #161 | real sample | 113条单日情绪代理记录；不等于全市场涨跌家数和总成交额历史 |
+
+## Global acceptance gate
+
+- None of these draft PRs is counted as merged into `main`.
+- A collector/test pass is not the same as successful source acquisition.
+- Candidate announcement rows are not verified business facts.
+- Missing responses are not interpreted as zero events.
+- `report_period`, source publication time, `known_at` and `captured_at` remain separate.
+- Full historical universe/date coverage, source reconciliation, corrections and PIT are still required.
+- Live strategy approval remains false until every required data domain and strategy gate passes.
