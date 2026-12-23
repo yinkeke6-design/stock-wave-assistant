@@ -1,4 +1,4 @@
-name: CNINFO correction and restatement history collector
+name: CNINFO correction and restatement history collector tests
 on:
   pull_request:
     paths:
@@ -6,6 +6,8 @@ on:
       - 'tests/test_announcement_correction_restatement_history.py'
       - '.github/workflows/announcement-correction-restatement.yml'
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -14,20 +16,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install pytest
+      - run: python -m pip install --upgrade pip pytest
       - run: python -m pytest -q tests/test_announcement_correction_restatement_history.py
-  collect:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: python scripts/collect_announcement_correction_restatement_history.py --start-date 2026-12-01 --end-date 2026-12-23 --markets sz,sh,bj --max-pages 1 --output-dir artifacts/correction-restatement
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: cninfo-correction-restatement-candidates
-          path: artifacts/correction-restatement/
-          if-no-files-found: error
