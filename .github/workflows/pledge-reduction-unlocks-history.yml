@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 jobs:
   collect:
-    timeout-minutes: 10
+    timeout-minutes: 15
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install akshare
-      - run: python scripts/collect_pledge_reduction_unlocks_history.py --start-date 19900101 --end-date 20261223 --retries 1 --timeout-seconds 90 --output-dir artifacts/reduction-unlocks
+      - run: python scripts/collect_pledge_reduction_unlocks_history.py --start-date 19900101 --end-date 20261223 --retries 2 --timeout-seconds 120 --output-dir artifacts/reduction-unlocks
       - uses: actions/upload-artifact@v4
         if: always()
         with:
