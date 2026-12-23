@@ -46,3 +46,31 @@ def test_hung_provider_is_killed_and_later_feed_is_collected(tmp_path):
     assert rows[0]['feed']=='unlocks'
     assert r['tasks'][1]['status']=='failed'
     assert 'hard limit' in r['tasks'][1]['error']
+
+
+def test_eastmoney_pages_are_checkpointed_and_resume(tmp_path, monkeypatch):
+    from scripts import collect_pledge_reduction_unlocks_history as mod
+    class Response:
+        def __init__(self, page):
+            self.page=page
+        def raise_for_status(self): pass
+        def json(self):
+            return {"result":{"pages":3,"data":[{"page":self.page,"id":self.page}]}}
+    calls=[]
+    def fake_get(url,params,timeout,headers):
+        page=int(params["pageNumber"]); calls.append(page)
+        if page==2 and calls.count(2)==1:
+            raise TimeoutError("temporary page timeout")
+        return Response(page)
+    import requests
+    monkeypatch.setattr(requests,"get",fake_get)
+    rows,detail=mod.collect_eastmoney_pages("reductions",tmp_path,retries=1,timeout=(1,1))
+    assert [x["id"] for x in rows]==[1]
+    assert detail["failed_pages"][0]["page_number"]==2
+    # A second run resumes at the first missing page and retains page 1.
+    rows,detail=mod.collect_eastmoney_pages("reductions",tmp_path,retries=2,timeout=(1,1))
+    assert [x["id"] for x in rows]==[1,2,3]
+    assert detail["failed_pages"]==[]
+    assert calls.count(1)==2
+    assert calls.count(2)==2
+    assert calls.count(3)==1
