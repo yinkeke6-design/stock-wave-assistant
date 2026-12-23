@@ -53,7 +53,7 @@ jobs:
       - name: Compile research scripts
         if: matrix.shard == 0
         run: |
-          python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py scripts/backtest_historical.py scripts/backtest_historical.py
+          python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py scripts/backtest_historical.py
           python scripts/test_merge_baostock_shards.py
       - name: Restore same-run shard checkpoint
         if: inputs.mode == 'full'
@@ -67,15 +67,24 @@ jobs:
         run: python -m pip install --upgrade pip baostock
       - name: Collect historical data
         if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || matrix.shard == 0)
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_START_DATE: ${{ inputs.start_date }}
+          INPUT_END_DATE: ${{ inputs.end_date }}
+          MATRIX_SHARD: ${{ matrix.shard }}
         run: |
-          END_DATE="${{ inputs.end_date }}"
+          START_DATE="$INPUT_START_DATE"
+          END_DATE="$INPUT_END_DATE"
+          if [[ -z "$START_DATE" ]]; then
+            START_DATE="1990-12-19"
+          fi
           if [[ -z "$END_DATE" ]]; then
             END_DATE="$(date -u +%F)"
           fi
-          if [[ "${{ inputs.mode == 'full' }}" == "true" ]]; then
-            timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "$END_DATE" --shard-index "${{ matrix.shard }}" --shard-count 20 --output "baostock-output/shard-${{ matrix.shard }}"
+          if [[ "$INPUT_MODE" == "full" ]]; then
+            timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "$START_DATE" --end-date "$END_DATE" --shard-index "$MATRIX_SHARD" --shard-count 20 --output "baostock-output/shard-$MATRIX_SHARD"
           else
-            timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "$END_DATE" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
+            timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "$START_DATE" --end-date "$END_DATE" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
       - name: Restore same-run BSE checkpoints
         if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' )
