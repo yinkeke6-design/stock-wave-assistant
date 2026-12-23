@@ -109,7 +109,7 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
         with checkpoint.open("a", encoding="utf-8") as out:
             out.write(json.dumps({"page_number":1,"rows":first_rows,
                                   "captured_at":datetime.now(timezone.utc).isoformat()},
-                                 ensure_ascii=False,default=str)+"\\n")
+                                 ensure_ascii=False,default=str)+"\n")
     else:
         try:
             first_result, _ = fetch_page(1)
