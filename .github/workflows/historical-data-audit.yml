@@ -68,10 +68,14 @@ jobs:
       - name: Collect historical data
         if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || matrix.shard == 0)
         run: |
+          END_DATE="${{ inputs.end_date }}"
+          if [[ -z "$END_DATE" ]]; then
+            END_DATE="$(date -u +%F)"
+          fi
           if [[ "${{ inputs.mode == 'full' }}" == "true" ]]; then
-            timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index "${{ matrix.shard }}" --shard-count 20 --output "baostock-output/shard-${{ matrix.shard }}"
+            timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "$END_DATE" --shard-index "${{ matrix.shard }}" --shard-count 20 --output "baostock-output/shard-${{ matrix.shard }}"
           else
-            timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "${{ inputs.end_date || '2026-12-09' }}" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
+            timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "${{ inputs.start_date || '1990-12-19' }}" --end-date "$END_DATE" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
           fi
       - name: Restore same-run BSE checkpoints
         if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' )
