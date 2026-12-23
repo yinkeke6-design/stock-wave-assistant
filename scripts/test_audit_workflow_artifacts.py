@@ -42,7 +42,7 @@ class ArtifactInventoryTests(unittest.TestCase):
         report = build_inventory(runs, artifacts, "2026-12-23T00:00:00Z")
         self.assertEqual(report["runs"][0]["artifact_count"], 8)
         self.assertTrue(any(
-            f["kind"] == "data_workflow_failed_or_cancelled"
+            f["kind"] == "data_workflow_non_success"
             for f in report["findings"]
         ))
 
@@ -86,6 +86,38 @@ class ArtifactInventoryTests(unittest.TestCase):
         self.assertEqual(report["runs"][0]["artifact_count"], 20)
         self.assertEqual(report["runs"][0]["unexpired_artifact_count"], 1)
         self.assertEqual(report["runs"][0]["shard_artifact_counts"]["announcements"], 1)
+
+    def test_retry_artifacts_for_same_shard_count_once(self):
+        runs = [{
+            "id": 15,
+            "name": "Historical A-share data audit",
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": "2026-12-23T00:00:00Z",
+        }]
+        artifacts = [
+            {
+                "name": "baostock-audit-shard-0-attempt-1",
+                "size_in_bytes": 10,
+                "expired": False,
+                "workflow_run": {"id": 15},
+            },
+            {
+                "name": "baostock-audit-shard-0-attempt-2",
+                "size_in_bytes": 10,
+                "expired": False,
+                "workflow_run": {"id": 15},
+            },
+            {
+                "name": "baostock-audit-shard-1-attempt-1",
+                "size_in_bytes": 10,
+                "expired": False,
+                "workflow_run": {"id": 15},
+            },
+        ]
+        report = build_inventory(runs, artifacts, "2026-12-23T00:00:00Z")
+        self.assertEqual(report["runs"][0]["artifact_count"], 3)
+        self.assertEqual(report["runs"][0]["shard_artifact_counts"]["market"], 2)
 
     def test_non_data_runs_are_excluded(self):
         runs = [{
