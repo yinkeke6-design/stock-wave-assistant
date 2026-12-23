@@ -18,3 +18,11 @@ python scripts/collect_margin_financing_history.py --calendar data/verified-trad
 - `strict_pit_ready=false`，采集时间不冒充原始披露时间。
 
 此PR交付采集器代码与测试，不宣称已完成真实历史采集。真实批量运行必须另行提供并核验交易日历输入。
+
+
+## 断点续采与幂等性（新增）
+- `collector_state.json` 保存已成功取得非空数据的 `exchange:trade_date` 任务。
+- 重跑时跳过已完成任务；`empty_unverified` 和 `failed` 不写入完成checkpoint，后续运行会重试。
+- JSONL按交易所、交易日、证券代码去重；源记录缺少证券代码时使用稳定源记录哈希。
+- 追加数据后执行flush/fsync；manifest报告累计行数、新增/重复行数、已完成任务数和待重试任务数。
+- 这仍是代码层的可恢复性，不代表供应商全历史覆盖，也不代表PIT通过。
