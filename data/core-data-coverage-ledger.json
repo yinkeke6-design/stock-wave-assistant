@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T05:58:00Z",
+  "generated_at": "2026-12-23T05:59:00Z",
   "timezone": "UTC",
   "policy": {
     "completeness_requires_verified_artifacts": true,
@@ -861,6 +861,132 @@
       "run_id": null,
       "limitations": [
         "No verified longitudinal rates, FX, commodity/futures, freight, product price, inventory and industry utilization data with point-in-time source timestamps."
+      ]
+    },
+    {
+      "dataset_id": "historical_index_constituents_weights",
+      "domain": "market_structure",
+      "source": "SSE/SZSE/CNI index official constituent and weight archives required",
+      "source_url": null,
+      "requested_range": "Full historical index constituent and weight changes",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified effective-dated index membership and weight history for broad-market, sector and thematic indices."
+      ]
+    },
+    {
+      "dataset_id": "margin_financing_short_selling_history",
+      "domain": "market_flow",
+      "source": "SSE/SZSE/BSE margin financing and securities lending disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical margin and short-selling records",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No complete per-security financing balance, financing buy, securities lending, short interest and daily changes history."
+      ]
+    },
+    {
+      "dataset_id": "block_trade_history",
+      "domain": "market_flow",
+      "source": "Exchange block-trade disclosures and original market records required",
+      "source_url": null,
+      "requested_range": "Full historical block-trade records",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified full historical block trades with date, security, price, volume, buyer/seller seats and source evidence."
+      ]
+    },
+    {
+      "dataset_id": "share_capital_free_float_history",
+      "domain": "company_fundamental",
+      "source": "Issuer filings and exchange share-capital records required",
+      "source_url": null,
+      "requested_range": "Full historical share capital and free-float changes",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified point-in-time total shares, tradable float, restricted shares, unlock and share-capital change series."
+      ]
+    },
+    {
+      "dataset_id": "insider_management_share_trade_history",
+      "domain": "company_governance",
+      "source": "Exchange and issuer director/supervisor/executive disclosures required",
+      "source_url": null,
+      "requested_range": "Full historical insider and management trading timeline",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified director, supervisor, executive and controlling-shareholder shareholding/trading changes with disclosure timestamps."
+      ]
+    },
+    {
+      "dataset_id": "market_daily_breadth_turnover_sentiment_history",
+      "domain": "market_regime",
+      "source": "Exchange daily market statistics and source-backed market breadth archives required",
+      "source_url": null,
+      "requested_range": "Full historical market breadth and sentiment series",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No complete daily market-wide up/down counts, limit-up/down counts, broken-board counts, turnover, limit-up ladder and market regime inputs with source provenance."
       ]
     }
   ]
