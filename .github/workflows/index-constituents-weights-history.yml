@@ -1,0 +1,36 @@
+name: Index constituents and weights collector tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/collect_index_constituents_weights_history.py'
+      - 'tests/test_collect_index_constituents_weights_history.py'
+      - '.github/workflows/index-constituents-weights-history.yml'
+  push:
+    paths:
+      - 'scripts/collect_index_constituents_weights_history.py'
+      - '.github/workflows/index-constituents-weights-history.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest akshare
+      - run: python -m pytest -q tests/test_collect_index_constituents_weights_history.py
+      - name: Collect four major index source snapshots
+        run: |
+          printf '000016\n000300\n000852\n000905\n' > /tmp/index-codes.txt
+          python scripts/collect_index_constituents_weights_history.py --index-codes-file /tmp/index-codes.txt --output-dir artifacts/index-constituents-source-smoke
+      - name: Upload index source evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: index-constituents-source-smoke
+          path: artifacts/index-constituents-source-smoke/
+          if-no-files-found: warn
+          retention-days: 14
