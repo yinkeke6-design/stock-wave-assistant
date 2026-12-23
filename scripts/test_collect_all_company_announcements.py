@@ -87,3 +87,72 @@ def test_offset_timestamp_is_not_claimed_semantically_verified():
     r=m.normalize(row,date(2024,3,20),"2024-03-20T11:00:00+00:00","test")
     assert r["source_time_precision"] == "offset_timestamp_unverified_semantics"
     assert r["known_at"] is None
+
+
+def test_eastmoney_fallback_accepts_explicit_zero_hit_day():
+    import json
+    from io import BytesIO
+    day=date(2024,3,20)
+    payload={"data":{"total_hits":0,"list":[]}}
+    rows=m.fetch_eastmoney_notice_records(
+        day,
+        opener=lambda request, timeout=30: BytesIO(json.dumps(payload).encode("utf-8")),
+    )
+    assert rows == []
+
+
+def test_eastmoney_fallback_flattens_raw_announcement_without_losing_payload():
+    import json
+    from io import BytesIO
+    day=date(2024,3,20)
+    item={
+        "art_code":"AN202403201234",
+        "title":"年度报告",
+        "notice_date":"2024-03-20",
+        "codes":[{"ann_type":"A","stock_code":"600000","short_name":"浦发银行"}],
+        "columns":[{"column_name":"财务报告"}],
+    }
+    payload={"data":{"total_hits":1,"list":[item]}}
+    rows=m.fetch_eastmoney_notice_records(
+        day,
+        opener=lambda request, timeout=30: BytesIO(json.dumps(payload).encode("utf-8")),
+    )
+    assert len(rows)==1
+    normalized=m.normalize(rows[0],day,"2024-03-20T12:00:00+00:00","test")
+    assert normalized["stock_code"]=="600000"
+    assert normalized["title"]=="年度报告"
+    assert normalized["source_record_id"]=="AN202403201234"
+    assert normalized["raw_payload"]["_eastmoney_raw"]==item
+
+
+def test_notice_rows_use_raw_eastmoney_api_without_akshare_dataframe_reshaping():
+    from unittest.mock import patch
+    day=date(2024,3,20)
+    class BrokenAkAdapter:
+        def stock_notice_report(self, **kwargs):
+            raise AssertionError("AkShare DataFrame adapter must not be called")
+    with patch.object(m,"fetch_eastmoney_notice_records",return_value=[]) as direct:
+        assert m.fetch_notice_rows(BrokenAkAdapter(),day)==[]
+        direct.assert_called_once_with(day)
+
+
+def test_eastmoney_row_without_classification_column_is_preserved():
+    import json
+    from io import BytesIO
+    day=date(2024,3,20)
+    item={
+        "art_code":"AN202403201235","title":"无分类字段公告","notice_date":"2024-03-20",
+        "codes":[{"ann_type":"A","stock_code":"600000","short_name":"浦发银行"}],
+        "columns":[],
+    }
+    payload={"data":{"total_hits":1,"list":[item]}}
+    rows=m.fetch_eastmoney_notice_records(
+        day,
+        opener=lambda request,timeout=30: BytesIO(json.dumps(payload).encode("utf-8")),
+    )
+    normalized=m.normalize(rows[0],day,"2024-03-20T12:00:00+00:00","test")
+    assert normalized["stock_code"]=="600000"
+    assert normalized["title"]=="无分类字段公告"
+    assert normalized["announcement_type"] is None
+    assert normalized["raw_payload"]["_eastmoney_raw"]==item
+

@@ -1,0 +1,76 @@
+name: Resume failed historical announcement shard 0
+
+on:
+  push:
+    branches:
+      - fix/eastmoney-empty-day-fallback-20261223
+    paths:
+      - ".github/workflows/resume-failed-announcement-shard0.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: announcement-shard-0-resume-51230193028
+  cancel-in-progress: false
+
+jobs:
+  resume:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install collector dependencies
+        run: python -m pip install --disable-pip-version-check --upgrade akshare huggingface_hub pandas pytest
+      - name: Test repaired collector
+        run: |
+          python -m py_compile scripts/collect_all_company_announcements.py
+          python -m pytest -q scripts/test_collect_all_company_announcements.py scripts/test_validate_announcement_shards.py
+      - name: Restore exact failed shard-0 artifact from source run
+        uses: actions/download-artifact@v4
+        with:
+          name: company-announcements-shard-0-51230193028
+          run-id: 51230193028
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/announcements/shard-0-of-20
+      - name: Verify resumable checkpoint before retry
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("artifacts/announcements/shard-0-of-20/checkpoint.json")
+          if not p.is_file():
+              raise SystemExit("source shard checkpoint is missing")
+          state = json.loads(p.read_text(encoding="utf-8"))
+          failed = state.get("failed_dates", [])
+          if not failed:
+              raise SystemExit("source checkpoint has no failed dates; refusing an unnecessary replay")
+          print(json.dumps({
+              "source_run_id": "51230193028",
+              "shard_index": 0,
+              "completed_dates_to_restore": len(state.get("completed_dates", [])),
+              "failed_dates_to_retry": len(failed),
+              "last_attempted_date": state.get("last_attempted_date"),
+          }, ensure_ascii=False))
+          PY
+      - name: Retry only failed dates for shard 0 and verify Hugging Face persistence
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: yinkaka2024/longxing-stock-data
+        run: |
+          python scripts/collect_all_company_announcements.py \
+            --start 1990-12-19 --end 2026-12-21 \
+            --out artifacts/announcements --sleep 1.0 \
+            --shard-index 0 --shard-count 20 --resume --upload-hf
+      - name: Upload repaired shard evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: company-announcements-shard-0-resume-${{ github.run_id }}
+          path: artifacts/announcements/shard-0-of-20/
+          if-no-files-found: error
+          retention-days: 90
