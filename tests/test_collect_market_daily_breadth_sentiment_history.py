@@ -13,5 +13,5 @@ def test_empty_is_unverified(tmp_path):
     assert r['counts']['empty_unverified']==1
 
 def test_read_dates_validates(tmp_path):
-    p=tmp_path/'dates.txt'; p.write_text('20261223\\n',encoding='utf-8')
+    p=tmp_path/'dates.txt'; p.write_text('20261223\n',encoding='utf-8')
     assert read_dates(p)==['20261223']
