@@ -1,0 +1,211 @@
+{
+  "generated_at": "2026-12-23",
+  "ledger_not_implemented_count": 33,
+  "items": [
+    {
+      "dataset_id": "shareholders_institutions_funds",
+      "collector_pr": "PR #156; PR #158",
+      "status": "collector + sample",
+      "limitation": "机构持仓季度接口及单证券前十大股东样本；未全市场回补"
+    },
+    {
+      "dataset_id": "company_products_technology_patents",
+      "collector_pr": "PR #162",
+      "status": "candidate rows",
+      "limitation": "CNINFO关键词候选，非专利授权/产品量产事实验证"
+    },
+    {
+      "dataset_id": "customers_suppliers_orders_capacity_yield",
+      "collector_pr": "PR #162",
+      "status": "candidate rows",
+      "limitation": "客户/供应商/订单/产能/良率候选公告，需全文结构化核验"
+    },
+    {
+      "dataset_id": "industry_supply_demand_profit_chain",
+      "collector_pr": "PR #165",
+      "status": "partial real data",
+      "limitation": "624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖"
+    },
+    {
+      "dataset_id": "historical_suspension_resumption",
+      "collector_pr": "PR #152",
+      "status": "collector + tests",
+      "limitation": "AkShare停复牌事件候选；全历史及交易所核验未完成"
+    },
+    {
+      "dataset_id": "historical_price_limit_rules",
+      "collector_pr": "PR #167",
+      "status": "credential blocked",
+      "limitation": "Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收"
+    },
+    {
+      "dataset_id": "historical_st_board_rules",
+      "collector_pr": "PR #167; PR #166",
+      "status": "partial candidate",
+      "limitation": "BaoStock isST + CNINFO风险警示公告；完整证券宇宙及规则有效期未验收"
+    },
+    {
+      "dataset_id": "announcement_fulltext_pdf_archive",
+      "collector_pr": "PR #147; PR #142",
+      "status": "partial implementation",
+      "limitation": "CNINFO PDF归档路径与分页；完整历史归档未验收"
+    },
+    {
+      "dataset_id": "announcement_correction_version_history",
+      "collector_pr": "PR #163",
+      "status": "candidate rows",
+      "limitation": "208条候选公告、206份PDF；8/24任务失败，版本链未关联"
+    },
+    {
+      "dataset_id": "shareholder_top10_and_control_changes",
+      "collector_pr": "PR #158; PR #166",
+      "status": "partial candidate",
+      "limitation": "单证券单季度前十大股东样本；控制权变更候选公告"
+    },
+    {
+      "dataset_id": "institutional_fund_holdings",
+      "collector_pr": "PR #156",
+      "status": "collector + tests",
+      "limitation": "季度机构持仓接口；全市场季度历史真实采集待核验"
+    },
+    {
+      "dataset_id": "research_visits_history",
+      "collector_pr": "PR #157",
+      "status": "real sample",
+      "limitation": "21,173条/4,718证券；实际仅约一年覆盖"
+    },
+    {
+      "dataset_id": "pledge_reduction_unlocks_history",
+      "collector_pr": "PR #159",
+      "status": "running",
+      "limitation": "三类接口真实采集任务运行中；已加入每接口超时和部分产物保留"
+    },
+    {
+      "dataset_id": "lhb_institutional_trading_history",
+      "collector_pr": "PR #151",
+      "status": "collector + tests",
+      "limitation": "龙虎榜机构交易采集器；完整历史真实覆盖未验收"
+    },
+    {
+      "dataset_id": "company_product_patent_certification_history",
+      "collector_pr": "PR #162",
+      "status": "candidate rows",
+      "limitation": "专利/新产品/认证公告候选，不等于专利登记数据"
+    },
+    {
+      "dataset_id": "company_customer_supplier_order_history",
+      "collector_pr": "PR #162",
+      "status": "candidate rows",
+      "limitation": "订单/客户/供应商公告候选，不等于完整订单台账"
+    },
+    {
+      "dataset_id": "production_capacity_mass_production_yield_history",
+      "collector_pr": "PR #162",
+      "status": "candidate rows",
+      "limitation": "投产/产能/量产/良率公告候选，未结构化量化"
+    },
+    {
+      "dataset_id": "industry_price_inventory_capacity_history",
+      "collector_pr": "PR #165",
+      "status": "partial real data",
+      "limitation": "现货价格/基差/上期所仓单；产能利用率与行业全覆盖缺失"
+    },
+    {
+      "dataset_id": "industry_supply_demand_profit_pool_history",
+      "collector_pr": "PR #165",
+      "status": "partial real data",
+      "limitation": "部分价格和仓单样本；供需平衡与利润池尚未建立"
+    },
+    {
+      "dataset_id": "policy_news_original_source_archive",
+      "collector_pr": "PR #154",
+      "status": "collector + tests",
+      "limitation": "官方RSS/Atom来源归档；全政策来源覆盖未验收"
+    },
+    {
+      "dataset_id": "financial_statement_restatement_versions",
+      "collector_pr": "PR #163",
+      "status": "candidate rows",
+      "limitation": "15条候选重述公告；报告期/原版本/更正值尚未关联"
+    },
+    {
+      "dataset_id": "corporate_action_event_history",
+      "collector_pr": "PR #145",
+      "status": "small sample",
+      "limitation": "3证券/2024–2026样本；不是全市场全历史"
+    },
+    {
+      "dataset_id": "issuer_legal_entity_control_asset_history",
+      "collector_pr": "PR #166",
+      "status": "candidate rows",
+      "limitation": "168条候选公告；法律主体与控制权交割证据未验证"
+    },
+    {
+      "dataset_id": "security_listing_delisting_name_change_history",
+      "collector_pr": "PR #166",
+      "status": "candidate rows",
+      "limitation": "56条候选公告；交易所历史名录仍需对账"
+    },
+    {
+      "dataset_id": "security_identifier_crosswalk_history",
+      "collector_pr": "PR #166",
+      "status": "candidate rows",
+      "limitation": "7条代码映射候选；永久issuer身份仍不能据此确认"
+    },
+    {
+      "dataset_id": "security_board_st_risk_status_history",
+      "collector_pr": "PR #166; PR #167",
+      "status": "partial candidate",
+      "limitation": "42条风险警示候选 + BaoStock ST日标记采集待核验"
+    },
+    {
+      "dataset_id": "macro_industry_market_time_series",
+      "collector_pr": "PR #164; PR #165",
+      "status": "partial real data",
+      "limitation": "宏观788条 + 商品624条；行业/市场序列和修订时点未齐"
+    },
+    {
+      "dataset_id": "historical_index_constituents_weights",
+      "collector_pr": "PR #160",
+      "status": "real sample",
+      "limitation": "4指数3,700条快照；历史生效日与全指数覆盖缺失"
+    },
+    {
+      "dataset_id": "margin_financing_short_selling_history",
+      "collector_pr": "PR #149",
+      "status": "collector + tests",
+      "limitation": "融资融券采集器；全历史、北交所和证券出借范围未验收"
+    },
+    {
+      "dataset_id": "block_trade_history",
+      "collector_pr": "PR #150",
+      "status": "collector + tests",
+      "limitation": "大宗交易采集器；完整历史覆盖未验收"
+    },
+    {
+      "dataset_id": "share_capital_free_float_history",
+      "collector_pr": "PR #153",
+      "status": "collector + tests",
+      "limitation": "股本流通股历史采集器；字段映射与全市场覆盖待验收"
+    },
+    {
+      "dataset_id": "insider_management_share_trade_history",
+      "collector_pr": "PR #155",
+      "status": "collector + tests",
+      "limitation": "高管/股东增减持两类接口；公告原文及首次披露时点待验收"
+    },
+    {
+      "dataset_id": "market_daily_breadth_turnover_sentiment_history",
+      "collector_pr": "PR #161",
+      "status": "real sample",
+      "limitation": "113条单日情绪代理记录；不等于全市场涨跌家数和总成交额历史"
+    }
+  ],
+  "global_gate": {
+    "main_merged": false,
+    "strict_pit_ready": false,
+    "full_history_verified": false,
+    "live_strategy_approval": false
+  },
+  "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。"
+}
