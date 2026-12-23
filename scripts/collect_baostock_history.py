@@ -232,6 +232,23 @@ def main():
         if missing_checkpoints:
             errors.extend({"code": code, "stage": "checkpoint", "error": "no completed checkpoint"} for code in missing_checkpoints)
 
+        if a.mode == "smoke":
+            if not selected:
+                errors.append({
+                    "stage": "smoke",
+                    "error": "No configured smoke securities were found in the BaoStock security master."
+                })
+            elif daily_count == 0 or with_rows == 0:
+                errors.append({
+                    "stage": "smoke",
+                    "error": "Smoke securities were selected but no daily history rows were returned."
+                })
+            elif last_seen and (end - date.fromisoformat(last_seen)).days > 14:
+                errors.append({
+                    "stage": "smoke",
+                    "error": f"Latest smoke daily row {last_seen} is more than 14 days older than requested end date {end.isoformat()}."
+                })
+
         columns = sorted({k for x in universe for k in x})
         with open(out / "securities.csv", "w", newline="", encoding="utf-8-sig") as f:
             w = csv.DictWriter(f, fieldnames=columns)
