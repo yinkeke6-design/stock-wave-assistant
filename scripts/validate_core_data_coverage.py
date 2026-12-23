@@ -11,7 +11,7 @@ REQUIRED_DATASETS = {
     "historical_concept_membership", "market_news_policy_archive",
     "shareholders_institutions_funds", "company_products_technology_patents",
     "customers_suppliers_orders_capacity_yield", "industry_supply_demand_profit_chain",
-    "pit_evidence_chain",
+    "pit_evidence_chain", "company_domain_event_candidates",
 }
 STATUSES = {"not_implemented", "blocked_credentials", "running", "partial",
             "verified", "not_pit_ready", "failed", "not_verified"}
