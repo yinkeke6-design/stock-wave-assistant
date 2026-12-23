@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T06:01:00Z",
+  "generated_at": "2026-12-23T08:10:00Z",
   "timezone": "UTC",
   "policy": {
     "completeness_requires_verified_artifacts": true,
@@ -102,7 +102,8 @@
         "Shard 0 recovery run 51257098920 completed successfully. Final manifest: 658 queried dates, 518 successful, 140 empty_unverified, 0 failed, 404402 raw/deduplicated records, 0 duplicate conflicts; recovered data SHA-256 12e2032bfe3b82acc0ee1c02097060aa0c509265152eb737da41ead3588d7032. The old failed-date KeyErrors are technically cleared, but 140 dates remain unverified no-hit results.",
         "Remaining shard recovery matrix workflow 51259186274 is queued for shards 1,2,4,5,6,7, using original per-shard checkpoints and the new direct raw Eastmoney API adapter. Shard 3 has already recovered in run 51256578367. Do not mark all 20 shards complete until remaining original jobs and retry jobs are reconciled.",
         "At latest source-run audit, original run 51230193028 had 8 failed shards (0-7), 8 active shards (8-15) and 4 queued (16-19); the 8 failed shard retries are tracked separately. Original run still has not completed.",
-        "The repaired collector no longer relies on AkShare's DataFrame adapter; it preserves the raw Eastmoney JSON rows and does not discard announcements lacking optional classification fields."
+        "The repaired collector no longer relies on AkShare's DataFrame adapter; it preserves the raw Eastmoney JSON rows and does not discard announcements lacking optional classification fields.",
+        "Recovery run 51259186274 completed all six retry jobs successfully and uploaded six shard artifacts for shards 1,2,4,5,6,7. Earlier retry runs recovered shards 0 and 3. The original 20-shard run remains unfinished: at latest check shards 8-15 were active and 16-19 queued; retry success does not establish the entire original 20-shard corpus is complete."
       ]
     },
     {
@@ -113,8 +114,8 @@
       "requested_range": "full historical A-share universe",
       "actual_range": null,
       "security_universe_count": 5568,
-      "record_count": 0,
-      "file_count": 0,
+      "record_count": 638524,
+      "file_count": 5,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
@@ -123,13 +124,11 @@
       "status": "running",
       "run_id": "51258239150",
       "limitations": [
-        "Downloaded shard-0 artifact proves 696 assigned securities, 0 successful, 696 failed, 0 records; all failures were caused by calling stock_financial_report_sina with unsupported keyword stock.",
-        "All eight shard jobs in run 51238638812 concluded failure; all eight JSONL data files were empty.",
-        "Adapter signature and all-three-statement collection fix are in PR #130, including bounded retries and strict partial-response accounting. Corrected acquisition run 51251829471 is pending; validation run 51251853731 is pending. No corrected acquisition artifact exists yet.",
-        "Sina current report responses do not provide a complete historical restatement/PIT archive. first_public_at and known_at remain unset.",
-        "Older D2 financial acquisition runs 50982219544 and 51006880921 also failed all 8/8 collection shards. Downloaded shard artifacts from 51006880921 show 725/725 assigned failed, 0 completed and 0 rows in shard 0; sampled remaining shards show the same zero-row failure pattern. These are additional failed attempts, not successful coverage.",
-        "PR #130 exposed a literal-newline syntax defect in the collector source; it has been corrected in commit 053d7b92. The latest push acquisition run 51258239150 is pending with no job started yet; previous PR validation run 51258119260 failed on the earlier commit and must not be treated as validation of the fix.",
-        "Corrected acquisition push run 51258239150 has started its matrix: 3 of 8 shard jobs active, 5 queued at latest audit; no shard artifacts yet. PR validation for commit 053d7b92 passed, but full acquisition is not complete."
+        "Downloaded and inspected five shard artifacts: shards 0,1,2,5,6; each assigned 696 securities; combined 638,524 rows, 3,477 securities with all three statement types nonempty, and 3 securities with statement-request failures.",
+        "Shards 0,1,6 completed with acquired_unverified status; shards 2 and 5 uploaded partial data but exited nonzero due to 2 and 1 failed securities respectively. Shard 7 failed before collection because BaoStock returned 10001011 blacklist; shards 3 and 4 were still running at latest check.",
+        "All observed shard manifests used BaoStock query_stock_basic type=1 and reported 5,568 provider-returned securities. The current provider universe is not a complete historical listed/delisted universe.",
+        "A deterministic AkShare current-listed fallback mode has been committed to PR #130 (commits a5d2fef and 65b1ee8) and a unit test added (7afc4ac). A new eight-shard run is queued; its results must not be mixed with BaoStock-universe shards.",
+        "Sina/AkShare statement coverage, restatements, original publication timestamps and historical PIT completeness remain unverified; first_public_at and known_at are not inferred."
       ]
     },
     {
@@ -362,21 +361,21 @@
       "source": "Trading calendar source not yet validated",
       "source_url": null,
       "requested_range": "All exchange sessions and holidays",
-      "actual_range": null,
+      "actual_range": "1990-12-19..2026-12-23",
       "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
-      "sha256": null,
+      "record_count": 13154,
+      "file_count": 2,
+      "sha256": "e54a766b37b18de922260b4f07f2bded2523a16d103ddd03c02b7b08d78278b4",
       "first_public_at": null,
       "known_at": null,
-      "captured_at": null,
-      "time_precision": "unknown",
-      "status": "running",
-      "run_id": "51260084863",
+      "captured_at": "2026-12-23T07:52:37.419774+00:00",
+      "time_precision": "calendar_date",
+      "status": "partial",
+      "run_id": "51280071600",
       "limitations": [
-        "PR #137 adds a BaoStock query_trade_dates collector with duplicate/date-order/flag/range fail-closed checks and mocked tests.",
-        "Push acquisition run 51260084863 is queued; no real calendar artifact or row count exists yet.",
-        "BaoStock output will remain acquired_unverified until reconciled against official SSE/SZSE/BSE calendars and emergency closures.",
+        "Downloaded and independently inspected the latest run artifact: 13,154 calendar dates from 1990-12-19 through 2026-12-23, 8,791 marked trading days and 4,363 marked non-trading days.",
+        "Artifact manifest SHA-256: e54a766b37b18de922260b4f07f2bded2523a16d103ddd03c02b7b08d78278b4; records SHA-256: a236c228ce16c0671b3c3aa3147b0082479cc03c81919484e4623c468479d3e9.",
+        "The source is BaoStock; the calendar remains partial until reconciled against official SSE, SZSE and BSE calendars, statutory holiday changes and emergency closures.",
         "Calendar data does not replace per-security suspension/resumption history."
       ]
     },
