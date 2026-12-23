@@ -54,3 +54,23 @@ def test_failed_task_is_retryable(tmp_path):
     second = collect(["20260102"], tmp_path, provider=flaky, retries=1)
     assert first["counts"]["failed"] == 1
     assert second["counts"]["successful_dates"] == 1
+
+
+def test_partial_stop_then_resume_records_skips_and_is_idempotent(tmp_path):
+    calls = []
+    def provider(date):
+        calls.append(date)
+        return [{"证券代码": "600000", "停牌时间": date}]
+    dates = ["20261223", "20230103"]
+    first = collect(dates, tmp_path, provider=provider, max_tasks=1)
+    assert first["processed_this_run"] == 1
+    assert first["resumed"] is False
+    assert len(calls) == 1
+
+    second = collect(dates, tmp_path, provider=provider, resume=True)
+    assert second["resumed"] is True
+    assert second["skipped_completed_count"] == 1
+    assert second["counts"]["skipped_completed"] == 1
+    assert second["processed_this_run"] == 1
+    assert len(calls) == 2
+    assert len((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()) == 2
