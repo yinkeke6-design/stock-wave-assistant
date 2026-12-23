@@ -11,6 +11,7 @@ def test_collects_lifecycle_domains(tmp_path,monkeypatch):
     assert set(x['dataset_id'] for x in rows)==set(mod.DOMAINS)
     assert all(x['first_public_at'] is None for x in rows)
     assert r['strict_pit_ready'] is False
+    assert (tmp_path / 'manifest.json').read_text(encoding='utf-8').endswith('\n')
 
 def test_empty_search_is_unverified(tmp_path,monkeypatch):
     import scripts.collect_security_lifecycle_control_events_cninfo as mod
