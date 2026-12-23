@@ -78,7 +78,7 @@
       "dataset_id": "pledge_reduction_unlocks_history",
       "collector_pr": "PR #159; PR #171",
       "status": "partial real collection + resumable collector under live verification",
-      "limitation": "解禁曾真实返回29,122条；质押/减持分页断点采集代码完成，上一轮测试4项通过；最新回归测试已修复JSONL换行后待复跑，真实采集仍运行中；质押源为快照"
+      "limitation": "解禁曾真实返回29,122条；PR #171逐页断点代码已提交；新回归测试运行51373857119通过（含JSONL换行与页数元数据失败保留断点测试）；最新真实采集仍运行中，尚无产物；质押源为快照，历史覆盖/PIT未验收"
     },
     {
       "dataset_id": "lhb_institutional_trading_history",
@@ -208,5 +208,5 @@
     "live_strategy_approval": false
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-23T15:53:00Z"
+  "last_updated_at": "2026-12-23T15:54:00Z"
 }
