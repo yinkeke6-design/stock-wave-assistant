@@ -31,3 +31,24 @@ def test_invalid_range_rejected(tmp_path):
     try: collect('20250101','20240101',tmp_path,providers={})
     except ValueError as e: assert 'exceed' in str(e)
     else: assert False
+
+
+def test_hung_provider_is_killed_and_later_feed_is_collected(tmp_path):
+    import time
+    calls=[]
+    def hangs():
+        time.sleep(5)
+        return [{'late':'must not be used'}]
+    def unlocks(start_date,end_date):
+        calls.append('unlocks')
+        return [{'股票代码':'000001','解禁时间':'2024-03-01'}]
+    p={'pledges':(hangs,{}),'unlocks':(unlocks,{'start_date':'20240101','end_date':'20241231'})}
+    started=time.monotonic()
+    r=collect('20240101','20241231',tmp_path,providers=p,retries=1,timeout_seconds=1)
+    elapsed=time.monotonic()-started
+    rows=[json.loads(x) for x in (tmp_path/'pledge_reduction_unlocks.jsonl').read_text().splitlines()]
+    assert elapsed < 4
+    assert r['counts']=={'rows':1,'empty_unverified':0,'failed':1}
+    assert rows[0]['feed']=='unlocks'
+    assert r['tasks'][1]['status']=='failed'
+    assert 'hard limit' in r['tasks'][1]['error']
