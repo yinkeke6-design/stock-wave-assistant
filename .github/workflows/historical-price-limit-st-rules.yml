@@ -6,10 +6,24 @@ on:
       - 'tests/test_historical_price_limit_st_rules.py'
       - '.github/workflows/historical-price-limit-st-rules.yml'
   workflow_dispatch:
+    inputs:
+      start_date:
+        description: 'Source smoke start date (YYYY-MM-DD)'
+        required: true
+        default: '2026-12-01'
+      end_date:
+        description: 'Source smoke end date (YYYY-MM-DD)'
+        required: true
+        default: '2026-12-23'
+      max_securities:
+        description: 'Maximum BaoStock securities for smoke test; keep small'
+        required: true
+        default: '3'
 permissions:
   contents: read
 jobs:
   test:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,3 +32,34 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest baostock
       - run: python -m pytest -q tests/test_historical_price_limit_st_rules.py
+
+  live-source-smoke:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip baostock
+      - name: Build trading calendar and available end-date universe, then collect bounded ST sample
+        env:
+          START_DATE: \${{ inputs.start_date }}
+          END_DATE: \${{ inputs.end_date }}
+          MAX_SECURITIES: \${{ inputs.max_securities }}
+        run: >-
+          python scripts/collect_historical_price_limit_st_rules.py
+          --build-inputs-from-baostock
+          --start-date "$START_DATE"
+          --end-date "$END_DATE"
+          --max-securities "$MAX_SECURITIES"
+          --output-dir artifacts/price-limit-st-rules-source-smoke
+      - name: Upload source-smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: price-limit-st-rules-source-smoke
+          path: artifacts/price-limit-st-rules-source-smoke/
+          if-no-files-found: warn
+          retention-days: 14
