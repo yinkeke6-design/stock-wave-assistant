@@ -34,7 +34,7 @@ class BseProbeTests(unittest.TestCase):
                 calls.append(page)
                 if page == 2 and calls.count(2) == 1:
                     raise RuntimeError("temporary 502")
-                rows = [{"f12": f"920{i:03d}", "f14": "sample", "f26": "20210101"} for i in range(100)]
+                rows = [{"f12": f"92{page}{i:03d}", "f14": "sample", "f26": "20210101"} for i in range(100)]
                 return {"data": {"total": 200, "diff": rows}}
             MODULE.get_json = fake_get_json
             try:
