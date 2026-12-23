@@ -6,19 +6,25 @@ treated as publication date; original disclosure dates must be resolved.
 """
 from __future__ import annotations
 import argparse, hashlib, importlib, json, sys, time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 CATEGORIES = ("基金持仓", "QFII持仓", "社保持仓", "券商持仓", "保险持仓", "信托持仓")
 
 
-def quarter_ends(start_year: int, end_year: int) -> list[str]:
+def quarter_ends(start_year: int, end_year: int, as_of: date | None = None) -> list[str]:
     if start_year < 1990 or end_year < start_year or end_year > 2100:
         raise ValueError("invalid year range")
-    return [f"{year}{month:02d}{day:02d}"
-            for year in range(start_year, end_year + 1)
-            for month, day in ((3, 31), (6, 30), (9, 30), (12, 31))]
+    # Do not request a quarter-end that has not occurred yet: some provider
+    # responses for future periods are malformed lists rather than empty frames.
+    if as_of is None:
+        as_of = datetime.now(timezone.utc).date()
+    values = [f"{year}{month:02d}{day:02d}"
+              for year in range(start_year, end_year + 1)
+              for month, day in ((3, 31), (6, 30), (9, 30), (12, 31))]
+    return [value for value in values
+            if datetime.strptime(value, "%Y%m%d").date() <= as_of]
 
 
 def to_records(frame: Any) -> list[dict[str, Any]]:
