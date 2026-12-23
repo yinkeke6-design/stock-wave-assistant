@@ -91,3 +91,37 @@ def test_saved_pages_survive_page_count_refresh_failure(tmp_path, monkeypatch):
     assert detail["completed_pages"] == [1]
     assert detail["failed_pages"][0]["page_number"] == 1
     assert "page-count refresh failed" in detail["failed_pages"][0]["error"]
+
+
+
+def test_eastmoney_page_window_is_bounded_and_reports_pending_pages(tmp_path, monkeypatch):
+    from scripts import collect_pledge_reduction_unlocks_history as mod
+    class Response:
+        def __init__(self, page):
+            self.page=page
+        def raise_for_status(self): pass
+        def json(self):
+            return {"result":{"pages":4,"data":[{"id":self.page}]}}
+    calls=[]
+    import requests
+    monkeypatch.setattr(requests,"get",lambda url,params,timeout,headers:(calls.append(int(params["pageNumber"])) or Response(int(params["pageNumber"]))))
+    rows,detail=mod.collect_eastmoney_pages("pledges",tmp_path,retries=1,timeout=(1,1),max_pages_per_run=1)
+    assert [x["id"] for x in rows]==[1]
+    assert detail["pending_pages"]==[2,3,4]
+    assert detail["coverage_complete"] is False
+    rows,detail=mod.collect_eastmoney_pages("pledges",tmp_path,retries=1,timeout=(1,1),max_pages_per_run=1)
+    assert [x["id"] for x in rows]==[1,2]
+    assert detail["pending_pages"]==[3,4]
+    assert calls.count(1)==2 and calls.count(2)==1
+
+
+def test_collect_appends_and_deduplicates_provider_rows_between_runs(tmp_path):
+    def unlocks(start_date,end_date):
+        return [{"股票代码":"600000","解禁时间":"2024-02-01","公告编号":"A1"}]
+    providers={"unlocks":(unlocks,{"start_date":"20240101","end_date":"20241231"})}
+    first=collect("20240101","20241231",tmp_path,providers=providers)
+    second=collect("20240101","20241231",tmp_path,providers=providers)
+    rows=[json.loads(x) for x in (tmp_path/"pledge_reduction_unlocks.jsonl").read_text().splitlines()]
+    assert first["counts"]["rows"]==1
+    assert second["counts"]["rows"]==0
+    assert len(rows)==1
