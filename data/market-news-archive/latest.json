@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-23T06-54Z",
-  "captured_at_utc": "2026-12-23T06:54:48.099718+00:00",
+  "snapshot_id": "2026-12-23T20-27Z",
+  "captured_at_utc": "2026-12-23T20:27:48.361940+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -13,9 +13,9 @@
     },
     "limitup": {
       "ok": true,
-      "count": 52,
-      "limit_up_count": 31,
-      "limit_down_count": 21
+      "count": 56,
+      "limit_up_count": 32,
+      "limit_down_count": 24
     },
     "movers": {
       "ok": false,
@@ -52,25 +52,25 @@
     },
     "themes": {
       "ok": true,
-      "count": 3,
-      "requested_codes": 46
+      "count": 7,
+      "requested_codes": 49
     },
     "announcements": {
       "ok": true,
-      "count": 29,
-      "requested_codes": 46,
+      "count": 25,
+      "requested_codes": 49,
       "sentiment_counts": {
-        "positive": 4,
-        "negative": 21,
+        "positive": 2,
+        "negative": 18,
         "mixed": 0,
-        "unclear": 4
+        "unclear": 5
       },
       "event_category_counts": {
-        "其他待核实": 15,
-        "股东资本运作": 6,
-        "监管诉讼": 3,
-        "债务流动性": 2,
-        "并购股权": 3
+        "并购股权": 4,
+        "股东资本运作": 3,
+        "其他待核实": 12,
+        "债务流动性": 3,
+        "监管诉讼": 3
       }
     }
   }
