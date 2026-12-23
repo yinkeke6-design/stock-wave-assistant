@@ -1,0 +1,20 @@
+name: CNINFO security lifecycle and control events collector tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/collect_security_lifecycle_control_events_cninfo.py'
+      - 'tests/test_security_lifecycle_control_events_cninfo.py'
+      - '.github/workflows/security-lifecycle-control-events.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest
+      - run: python -m pytest -q tests/test_security_lifecycle_control_events_cninfo.py
