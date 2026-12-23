@@ -117,6 +117,10 @@ def main():
                 page = int(window_record.get("next_page", 1))
                 while page <= a.max_pages:
                     payload = query_page(market, lo, hi, page, a.page_size)
+                    query_error_key = f"query:{market}:{lo}:{hi}:{page}"
+                    for old_error in manifest["errors"]:
+                        if old_error.get("error_key") == query_error_key:
+                            old_error["resolved"] = True
                     rows = payload["announcements"]
                     total_pages = int(payload.get("totalpages") or 0)
                     window_record["pages_ok"] += 1
@@ -168,6 +172,9 @@ def main():
                         window_has_errors = any(e.get("window") == window and e.get("resolved") is not True for e in manifest["errors"])
                         window_record["complete"] = total_record >= 0 and len(window_ids) == total_record and not window_has_errors
                         window_record["terminal_empty_page_seen"] = True
+                        for old_error in manifest["errors"]:
+                            if old_error.get("error_key") == f"max-pages:{market}:{lo}:{hi}":
+                                old_error["resolved"] = True
                         break
                     if page_failed:
                         window_record["next_page"] = page
@@ -182,9 +189,10 @@ def main():
                     tmp.replace(manifest_path)
                     time.sleep(a.delay)
                 if page > a.max_pages:
-                    manifest["errors"].append({"window": window, "error": "max-pages reached"})
+                    manifest["errors"].append({"error_key": f"max-pages:{market}:{lo}:{hi}", "resolved": False, "window": window, "error": "max-pages reached"})
             except Exception as exc:
-                manifest["errors"].append({"window": window, "error": str(exc)})
+                error_page = int(window_record.get("next_page", 1))
+                manifest["errors"].append({"error_key": f"query:{market}:{lo}:{hi}:{error_page}", "resolved": False, "window": window, "page": error_page, "error": str(exc)})
             manifest["updated_at"] = datetime.now(timezone.utc).isoformat()
             manifest["strict_pit_ready"] = False
             manifest["coverage_complete"] = bool(manifest["queried_windows"]) and all(
