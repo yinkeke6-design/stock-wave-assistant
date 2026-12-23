@@ -20,6 +20,22 @@ class LedgerValidatorTests(unittest.TestCase):
         data["datasets"] = [x for x in data["datasets"] if x["dataset_id"] != "security_master_lifecycle"]
         self.assertTrue(any("security_master_lifecycle" in e for e in MODULE.validate(data)))
 
+    def test_missing_explicit_restatement_and_identity_subdomains_fail(self):
+        data = copy.deepcopy(self.ledger)
+        required = {
+            "financial_statement_restatement_versions",
+            "corporate_action_event_history",
+            "issuer_legal_entity_control_asset_history",
+            "security_listing_delisting_name_change_history",
+            "security_identifier_crosswalk_history",
+            "security_board_st_risk_status_history",
+            "macro_industry_market_time_series",
+        }
+        data["datasets"] = [x for x in data["datasets"] if x["dataset_id"] not in required]
+        errors = MODULE.validate(data)
+        for dataset_id in required:
+            self.assertTrue(any(dataset_id in error for error in errors), dataset_id)
+
     def test_verified_without_artifact_provenance_fails(self):
         data = copy.deepcopy(self.ledger)
         item = data["datasets"][0]
