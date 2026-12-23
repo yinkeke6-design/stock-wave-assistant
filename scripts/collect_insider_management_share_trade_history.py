@@ -5,7 +5,7 @@ Both management and shareholder change feeds are retained separately. Provider
 coverage and announcement-time semantics must be validated before strict PIT.
 """
 from __future__ import annotations
-import argparse, hashlib, importlib, json, sys, time
+import argparse, hashlib, importlib, json, os, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -60,10 +60,29 @@ def collect(codes: list[str], output_dir: Path,
         providers = tuple((kind, getattr(ak, fn)) for kind, fn in FEEDS)
     output_dir.mkdir(parents=True, exist_ok=True)
     data_path = output_dir / "insider_management_share_trades.jsonl"
-    tasks, counts = [], {"rows": 0, "empty_unverified": 0, "failed": 0}
+    checkpoint_path = output_dir / "collector_state.json"
+    data_path.touch(exist_ok=True)
+    checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    completed = set(checkpoint.get("completed_tasks", []))
+    existing_keys = set()
+    for line in data_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        record = item.get("source_record", {})
+        digest = hashlib.sha256(json.dumps(record, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+        existing_keys.add(f"{item.get('security_code')}|{item.get('feed')}|{digest}")
+
+    tasks, counts = [], {"rows": 0, "new_rows": 0, "duplicate_rows": 0,
+                         "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
     with data_path.open("a", encoding="utf-8") as out:
         for code in sorted(set(codes)):
             for kind, provider in providers:
+                task_key = f"{code}:{kind}"
+                if task_key in completed:
+                    tasks.append({"security_code": code, "feed": kind, "status": "skipped_completed"})
+                    counts["skipped_completed"] += 1
+                    continue
                 result, error, attempt = None, None, 0
                 for attempt in range(1, retries + 1):
                     try:
@@ -82,36 +101,54 @@ def collect(codes: list[str], output_dir: Path,
                     task.update(status="empty_unverified", row_count=0)
                     counts["empty_unverified"] += 1
                 else:
+                    new_rows, duplicates = 0, 0
                     for row in result:
+                        digest = hashlib.sha256(json.dumps(row, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+                        key = f"{code}|{kind}|{digest}"
+                        if key in existing_keys:
+                            duplicates += 1
+                            continue
                         out.write(json.dumps({
                             "security_code": code, "feed": kind,
                             "captured_at": captured,
-                            "source_function": provider.__name__,
+                            "source_function": getattr(provider, "__name__", kind),
                             "source_record": row
                         }, ensure_ascii=False, default=str) + "\n")
-                    task.update(status="candidate_rows_acquired", row_count=len(result))
+                        existing_keys.add(key)
+                        new_rows += 1
+                    out.flush()
+                    os.fsync(out.fileno())
+                    completed.add(task_key)
+                    checkpoint_path.write_text(
+                        json.dumps({"completed_tasks": sorted(completed)}, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
+                    task.update(status="candidate_rows_acquired", row_count=len(result),
+                                new_rows=new_rows, duplicate_rows=duplicates)
                     counts["rows"] += len(result)
+                    counts["new_rows"] += new_rows
+                    counts["duplicate_rows"] += duplicates
                 tasks.append(task)
-                out.flush()
     manifest = {
         "dataset_id": "insider_management_share_trade_history",
         "sources": ["AkShare.stock_management_change_ths", "AkShare.stock_shareholder_change_ths"],
         "requested_codes": sorted(set(codes)), "tasks": tasks, "counts": counts,
+        "completed_task_count": len(completed),
         "data_file": data_path.name, "data_sha256": sha256(data_path),
+        "checkpoint_file": checkpoint_path.name, "checkpoint_sha256": sha256(checkpoint_path),
         "strict_pit_ready": False, "first_public_at": None, "known_at": None,
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "limitations": [
             "THS interfaces provide per-security candidate history; coverage by code and time must be measured.",
             "Management changes and shareholder changes are distinct event classes and are not conflated.",
             "Event date is not necessarily first-publication date; announcement evidence must be linked.",
-            "Empty responses are unverified, not proof of no insider/shareholder trades.",
+            "Empty responses are unverified, not proof of no insider/shareholder trades; empty tasks remain retryable.",
             "Shareholder transactions may not include every management/personnel transaction category."
         ]
     }
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
-
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
