@@ -36,6 +36,13 @@ REQUIRED_DATASETS = {
     "industry_price_inventory_capacity_history",
     "industry_supply_demand_profit_pool_history",
     "policy_news_original_source_archive",
+    "financial_statement_restatement_versions",
+    "corporate_action_event_history",
+    "issuer_legal_entity_control_asset_history",
+    "security_listing_delisting_name_change_history",
+    "security_identifier_crosswalk_history",
+    "security_board_st_risk_status_history",
+    "macro_industry_market_time_series",
 }
 STATUSES = {"not_implemented", "blocked_credentials", "running", "partial",
             "verified", "not_pit_ready", "failed", "not_verified"}
