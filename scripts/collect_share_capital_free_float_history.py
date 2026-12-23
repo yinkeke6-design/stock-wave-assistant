@@ -65,7 +65,7 @@ def collect(codes: list[str], start_date: str, end_date: str, output_dir: Path,
         checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
     else:
         checkpoint = {"completed_tasks": []}
-        checkpoint_path.write_text(json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        checkpoint_path.write_text(json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     completed = set(checkpoint.get("completed_tasks", []))
     existing_keys = set()
     for line in data_path.read_text(encoding="utf-8").splitlines():
