@@ -74,3 +74,20 @@ def test_eastmoney_pages_are_checkpointed_and_resume(tmp_path, monkeypatch):
     assert calls.count(1)==2
     assert calls.count(2)==2
     assert calls.count(3)==1
+
+
+def test_saved_pages_survive_page_count_refresh_failure(tmp_path, monkeypatch):
+    from scripts import collect_pledge_reduction_unlocks_history as mod
+    checkpoint = tmp_path / "pledges.pages.jsonl"
+    checkpoint.write_text(json.dumps({"page_number": 1, "rows": [{"id": "saved-page-1"}]}) + "\\n")
+
+    import requests
+    def always_fail(*args, **kwargs):
+        raise TimeoutError("page-count metadata endpoint unavailable")
+    monkeypatch.setattr(requests, "get", always_fail)
+
+    rows, detail = mod.collect_eastmoney_pages("pledges", tmp_path, retries=1, timeout=(1, 1))
+    assert rows == [{"id": "saved-page-1"}]
+    assert detail["completed_pages"] == [1]
+    assert detail["failed_pages"][0]["page_number"] == 1
+    assert "page-count refresh failed" in detail["failed_pages"][0]["error"]
