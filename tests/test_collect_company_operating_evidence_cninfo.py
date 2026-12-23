@@ -1,0 +1,26 @@
+import json
+from scripts.collect_company_operating_evidence_cninfo import collect
+
+def test_collects_and_classifies_candidate_pdfs(tmp_path,monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    def fake_query(keyword,market,start,end,page,page_size):
+        return {'announcements':[{'announcementId':keyword+market,'adjunctUrl':'x.pdf','secCode':'600000','secName':'浦发银行','announcementTitle':keyword+'公告','announcementTime':'2026-12-01'}],'totalpages':1}
+    monkeypatch.setattr(mod,'query',fake_query)
+    monkeypatch.setattr(mod,'request_bytes',lambda url,**kw:b'%PDF-1.4 test')
+    r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',),page_size=30)
+    rows=[json.loads(x) for x in (tmp_path/'company_operating_evidence.jsonl').read_text().splitlines()]
+    assert len(rows)==sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
+    assert set(x['dataset_id'] for x in rows)==set(mod.DOMAIN_KEYWORDS)
+    assert all(x['first_public_at'] is None and x['known_at'] is None for x in rows)
+    assert r['strict_pit_ready'] is False
+
+def test_empty_search_is_unverified(tmp_path,monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    monkeypatch.setattr(mod,'query',lambda *a,**k:{'announcements':[],'totalpages':0})
+    r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
+    assert all(t['status']=='empty_unverified' for t in r['tasks'])
+
+def test_rejects_invalid_market(tmp_path):
+    try: collect('2026-12-01','2026-12-02',tmp_path,markets=('xx',))
+    except ValueError: pass
+    else: assert False
