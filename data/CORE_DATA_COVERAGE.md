@@ -126,3 +126,9 @@ PR #135 has now been hardened further: it bypasses AkShare's DataFrame reshaping
 ## Trading calendar collector added
 
 PR #137 adds a BaoStock `query_trade_dates` collector covering the requested historical range, with raw provider fields, capture metadata, SHA-256, and fail-closed checks for duplicates, sorting, date bounds and invalid flags. Push acquisition run `51260084863` is queued; no calendar data artifact has been verified yet. Even after acquisition, official SSE/SZSE/BSE calendar reconciliation and per-security suspension history remain separate requirements.
+
+
+## Financial acquisition and original announcement run state refresh
+
+- Financial coverage now points at corrected acquisition run `51258239150` (rather than the obsolete failed run). PR validation for corrected commit `053d7b92` passed; at the latest job audit 3/8 shard jobs were active, 5 queued, and no artifacts had yet been published.
+- Original announcement run `51230193028` had 8 failed shards (0–7), 8 active shards (8–15), and 4 queued shards (16–19). The 8 failed shard retries are tracked separately; the original 20-shard run is not complete.
