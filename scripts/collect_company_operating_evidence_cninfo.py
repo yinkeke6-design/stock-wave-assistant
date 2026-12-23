@@ -52,12 +52,28 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
     if not markets or any(m not in MARKETS for m in markets): raise ValueError('markets must be sz, sh or bj')
     root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
-    data=root/'company_operating_evidence.jsonl'; seen=set(); tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
-    with data.open('w',encoding='utf-8') as out:
+    data=root/'company_operating_evidence.jsonl'; task_file=root/'tasks.jsonl'; seen=set(); tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
+    # Existing rows and completed tasks are durable checkpoints. Failed tasks are retried.
+    if data.exists():
+        for line in data.read_text(encoding='utf-8').splitlines():
+            if not line.strip(): continue
+            saved=json.loads(line); seen.add((saved.get('dataset_id'),str(saved.get('announcement_id'))))
+            if saved.get('dataset_id') in counts: counts[saved['dataset_id']]+=1
+    previous_tasks={}
+    if task_file.exists():
+        for line in task_file.read_text(encoding='utf-8').splitlines():
+            if line.strip():
+                saved=json.loads(line); key=(saved.get('dataset_id'),saved.get('keyword'),saved.get('market'),saved.get('start'),saved.get('end'))
+                previous_tasks[key]=saved
+    with data.open('a',encoding='utf-8') as out:
       for domain,keywords in DOMAIN_KEYWORDS.items():
        for keyword in keywords:
         for market in markets:
-         page=1; seen_rows=0; task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'pages_ok':0,'rows_seen':0,'status':'running'}
+         task_key=(domain,keyword,market,start,end)
+         prior=previous_tasks.get(task_key)
+         if prior and prior.get('status')=='candidate_rows_acquired':
+          tasks.append(prior); continue
+         page=1; seen_rows=0; task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior)}
          try:
           while page<=max_pages:
            payload=query(keyword,market,start,end,page,page_size); rows=payload['announcements']; total=int(payload.get('totalpages') or 0); task['pages_ok']+=1; task['rows_seen']+=len(rows)
@@ -84,7 +100,9 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
           task['status']='candidate_rows_acquired' if task['rows_seen'] else 'empty_unverified'
          except Exception as e: task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
          tasks.append(task)
-    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
+         with task_file.open('a',encoding='utf-8') as checkpoint:
+          checkpoint.write(json.dumps(task,ensure_ascii=False)+'\\n')
+    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
     (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/company-operating-evidence'); p.add_argument('--page-size',type=int,default=30); p.add_argument('--max-pages',type=int,default=200); a=p.parse_args()
