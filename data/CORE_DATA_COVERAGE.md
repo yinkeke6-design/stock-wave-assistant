@@ -67,3 +67,11 @@ The ledger has been expanded from 14 to 31 explicit dataset rows so that broad l
 - Policy/news: original government/regulator source archive and publication/correction timeline.
 
 These rows are explicitly `not_implemented`, not implied to exist. The existing 13 required domains remain, with the D4-D8 event-candidate domain added as a separate partial dataset. The validator's required ID set and its ledger were synchronized to the same 31 IDs.
+
+
+## Live announcement rerun update — shard 3 (2026-12-23)
+
+- Current run `51230193028` now has a shard-3 artifact: 433,250 deduplicated records, 517 successful dates, 141 failed dates. The data file SHA-256 is `979f781cd213f13dcf32958396e5dd471a0304818575a4c767f9e8bf95660ff9`. The artifact's files were uploaded and verified on Hugging Face under `company-announcements/runs/51230193028/shard-03-of-20`, but the shard job correctly ended as failed because the 141 dates were not collected.
+- Latest job audit: validation success; shard 3 failure; 7 shards in progress; 12 queued. Do not count this as a completed 20-shard rerun.
+- Root cause verified against AkShare 1.20.88 source: when Eastmoney returns `total_hits=0`, AkShare constructs an empty DataFrame and then accesses `big_df['代码']`, raising `KeyError('代码')`. PR #135 adds a narrow fallback: query the Eastmoney API directly, treat only explicit zero-hit responses as empty-unverified, and reject malformed or incomplete pagination.
+- Targeted checkpoint-resume workflow `51256578367` has been queued to restore the shard-3 artifact from run `51230193028` and retry only failed dates. It has not yet produced a repaired result.
