@@ -96,7 +96,7 @@ def main():
                 continue
             if window_record is None:
                 window_record = {"market": market, "start": window[1], "end": window[2],
-                                 "pages_ok": 0, "records_seen": 0, "next_page": 1, "complete": False}
+                                 "pages_ok": 0, "records_seen": 0, "next_page": 1, "unique_announcement_ids": [], "complete": False}
                 manifest["queried_windows"].append(window_record)
                 windows_by_key[window] = window_record
             try:
@@ -107,13 +107,21 @@ def main():
                     total_pages = int(payload.get("totalpages") or 0)
                     window_record["pages_ok"] += 1
                     window_record["records_seen"] += len(rows)
+                    page_failed = False
+                    window_ids = set(window_record.get("unique_announcement_ids", []))
                     for item in rows:
                         aid = str(item.get("announcementId") or "").strip()
-                        if not aid or aid in known:
+                        if not aid:
+                            page_failed = True
+                            manifest["errors"].append({"error_key": f"missing-id:{market}:{lo}:{page}", "resolved": False, "window": window, "page": page, "error": "missing announcementId"})
+                            continue
+                        window_ids.add(aid)
+                        if aid in known:
                             continue
                         relative = str(item.get("adjunctUrl") or "").lstrip("/")
                         if not relative:
-                            manifest["errors"].append({"announcementId": aid, "error": "missing adjunctUrl"})
+                            page_failed = True
+                            manifest["errors"].append({"error_key": f"pdf:{aid}", "resolved": False, "announcementId": aid, "window": window, "page": page, "error": "missing adjunctUrl"})
                             continue
                         pdf_url = BASE + relative
                         try:
@@ -135,10 +143,24 @@ def main():
                                 "pdf_path": f"pdf/{name}", "pdf_url": pdf_url,
                                 "sha256": digest, "bytes": len(body), "source": "CNINFO"})
                             known.add(aid)
+                            for old_error in manifest["errors"]:
+                                if old_error.get("error_key") == f"pdf:{aid}":
+                                    old_error["resolved"] = True
                         except Exception as exc:
-                            manifest["errors"].append({"announcementId": aid, "url": pdf_url, "error": str(exc)})
+                            page_failed = True
+                            manifest["errors"].append({"error_key": f"pdf:{aid}", "resolved": False, "announcementId": aid, "url": pdf_url, "window": window, "page": page, "error": str(exc)})
+                    window_record["unique_announcement_ids"] = sorted(window_ids)
                     if not rows:
-                        window_record["complete"] = True
+                        total_record = int(payload.get("totalRecord") or -1)
+                        window_has_errors = any(e.get("window") == window and e.get("resolved") is not True for e in manifest["errors"])
+                        window_record["complete"] = total_record >= 0 and len(window_ids) == total_record and not window_has_errors
+                        window_record["terminal_empty_page_seen"] = True
+                        break
+                    if page_failed:
+                        window_record["next_page"] = page
+                        tmp = manifest_path.with_suffix(".tmp")
+                        tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), "utf-8")
+                        tmp.replace(manifest_path)
                         break
                     page += 1
                     window_record["next_page"] = page
@@ -152,7 +174,7 @@ def main():
                 manifest["errors"].append({"window": window, "error": str(exc)})
             manifest["updated_at"] = datetime.now(timezone.utc).isoformat()
             manifest["coverage_complete"] = bool(manifest["queried_windows"]) and all(
-                x["complete"] for x in manifest["queried_windows"]) and not manifest["errors"]
+                x["complete"] for x in manifest["queried_windows"]) and not any(e.get("resolved") is not True for e in manifest["errors"])
             tmp = manifest_path.with_suffix(".tmp")
             tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), "utf-8")
             tmp.replace(manifest_path)
