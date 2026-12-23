@@ -77,8 +77,8 @@
     {
       "dataset_id": "pledge_reduction_unlocks_history",
       "collector_pr": "PR #159",
-      "status": "running",
-      "limitation": "三类接口真实采集任务运行中；已加入每接口超时和部分产物保留"
+      "status": "partial real collection",
+      "limitation": "解禁接口真实返回29,122条；质押和减持接口超时失败，未当作空数据。"
     },
     {
       "dataset_id": "lhb_institutional_trading_history",
