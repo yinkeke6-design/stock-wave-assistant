@@ -69,7 +69,7 @@ def collect(dates: list[str], output_dir: Path, provider: Callable[..., Any] | N
             result, error, attempt = None, None, 0
             for attempt in range(1, retries + 1):
                 try:
-                    result = records_of(provider(date=date))
+                    result = records_of(provider(symbol="A股", start_date=date, end_date=date))
                     break
                 except Exception as exc:
                     error = f"{type(exc).__name__}: {exc}"
