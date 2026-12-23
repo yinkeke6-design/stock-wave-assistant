@@ -71,6 +71,10 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
              body=request_bytes(pdf_url,timeout=60);
              if not body.startswith(b'%PDF'): raise RuntimeError('not a PDF')
              digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
+             extracted=extract_pdf_text(body)
+             text_name=None
+             if extracted['status']=='extracted':
+              text_name=f'{aid}_{digest[:12]}.txt'; (pdfdir/text_name).write_text(extracted['text'],encoding='utf-8')
              published=item.get('announcementTime') or item.get('announcementTimeStr')
              row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'text_path':text_name if extracted['status']=='extracted' else None,'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],'text_extraction_error':extracted.get('error'),'source':'CNINFO'}
              out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); counts[domain]+=1
