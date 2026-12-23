@@ -49,23 +49,18 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 - Live strategy approval remains false until every required data domain and strategy gate passes.
 
 
-## CONTRACT-v1 audit — Wave A (2026-12-24)
 
-Boolean columns mean implementation/evidence is present for the stated contract item; a `false` is a hard failure, not a soft warning. None of these rows is CONTRACT-v1 complete.
+## CONTRACT-v1 audit — Wave A (2026-12-24, rechecked)
+
+Boolean columns mean the contract requirement has implementation plus evidence; an implementation stub or unrelated candidate feed is not enough. None of the Wave A entries passes CONTRACT-v1.
 
 | dataset_id / dependency | C1 | C2 | C3 | C4 | C5 | C6 | C7 | contract_status | last_run_id | artifact | blocker |
 |---|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|
-| `exchange_trading_calendar` (PR #137 dependency) | 是 | 否 | 否 | 否 | 否 | 否 | 否 | partial | UNKNOWN | UNKNOWN | BaoStock单文件快照；无续采/状态化失败/双层落盘/合同manifest/PIT/恢复测试。 |
-| `historical_suspension_resumption` (#5, PR #152) | 是 | 否 | 是 | 是 | 是 | 是 | 否 | partial | 51390609759 | 无 | C2 blocked:source_capability（stock_tfp_em无page/cursor；多年份抽样代码已加但无真实样本证据，不能证明全历史）；C7 blocked:live_execution_evidence（该run 5 tests passed，但live_smoke skipped；无raw live artifact、无真实resume manifest；新push workflow无run记录）。PIT公开时间/known_at=UNKNOWN。 |
-| `historical_price_limit_rules` (#6, PR #167) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | blocked | 51343134271 (仅ST支路样本) | historical-price-limit-st-rules / 17667001600 | TUSHARE_TOKEN缺失，价格限制源未请求；合同级manifest/PIT/恢复证据缺失。 |
-| `historical_st_board_rules` (#7, PR #167/#166) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | partial | 51343134271 | historical-price-limit-st-rules / 17667001600 | 仅3证券ST样本；历史证券宇宙、规则有效区间、PIT和恢复实测缺失。 |
-| `issuer_legal_entity_control_asset_history` (#23, PR #166) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | partial | 51376059378 (旧窗口) | 17680454639 (旧窗口) | 54任务中21 empty_unverified；仅2026-12-01至23窗口；法律主体/控制权/资产交割未核实；issuer_id保持UNRESOLVED。 |
-| `security_listing_delisting_name_change_history` (#24, PR #166/#148) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | partial | 51376059378 (旧窗口) | 17680454639 (旧窗口) | 旧artifact仅近期窗口；跨run续采已编码但无合同级完整raw/normalized哈希、PIT与恢复验收。 |
-| `security_identifier_crosswalk_history` (#25, PR #166) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | partial | 51376059378 (旧窗口) | 17680454639 (旧窗口) | 公告候选不构成已验证crosswalk；无交易所/法律主体证据链，PIT和恢复验收缺失。 |
-| `security_board_st_risk_status_history` (#26, PR #166/#167) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | partial | 51376059378 (旧窗口) | 17680454639 (旧窗口) | 候选公告+3证券ST样本；ST状态区间/规则版本/完整证券历史宇宙未验证，PIT和恢复验收缺失。 |
-
-**Wave A decision:** #5 is selected as the single implementation target because its current collector lacks cross-run checkpointing and the raw/normalized + contract-manifest layers. Calendar PR #137 is only a provider snapshot and is not CONTRACT-v1 complete; it remains a dependency blocker for authoritative trade-date enumeration. No formal batch acquisition is authorized.
-
-## CONTRACT-v1 columns for all 33 domains
-
-The JSON tracker now carries `contract.C1..C7`, `contract.contract_status`, `contract.last_run_id`, `contract.artifact`, and `contract.blocker` for every domain. Unreviewed domains are explicitly all-false / `not_started`; no inherited PR/test claim is promoted to a contract pass.
+| `exchange_trading_calendar` (PR #137 dependency) | 是 | 否 | 否 | 否 | 否 | 否 | 否 | partial | UNKNOWN | 无合同artifact | 仅BaoStock单文件快照；无跨run checkpoint、状态化失败/空/部分、raw+normalized、合同manifest/PIT/恢复测。 |
+| `security_listing_delisting_name_change_history` (#24, PR #166) | 是 | 否 | 是 | 是 | 否 | 否 | 否 | partial | UNKNOWN | 17680454639（有限窗口） | 仅2026-12-01至23候选窗口；无1990年至今完整覆盖证据；manifest逐文件哈希、PIT和合同级live恢复缺失。 |
+| `security_identifier_crosswalk_history` (#25, PR #166) | 是 | 否 | 是 | 是 | 否 | 否 | 否 | partial | UNKNOWN | 17680454639（有限窗口） | 代码变更公告候选未形成经交易所/法律主体核验的连续crosswalk；全历史、PIT、manifest及恢复证据缺失。 |
+| `issuer_legal_entity_control_asset_history` (#23, PR #166) | 是 | 否 | 是 | 是 | 否 | 否 | 否 | partial | UNKNOWN | 17680454639（有限窗口） | 控制权/资产公告候选不证明法律主体、控制权生效或资产交割；issuer_id保持UNRESOLVED；全历史/PIT/恢复证据缺失。 |
+| `historical_suspension_resumption` (#5, PR #152) | 是 | 否 | 是 | 是 | 是 | 是 | 否 | partial | 51392187250 | 无 | C2：AkShare stock_tfp_em无page/cursor，日期dump不证明全历史。C7：test通过；live_smoke在请求前因printf转义错误导致日期解析失败，无artifact/真实计数/resume证据。修复提交57e2b6c待运行。PIT公开时间与known_at=UNKNOWN。 |
+| `historical_price_limit_rules` (#6, PR #167) | 是 | 否 | 是 | 否 | 否 | 否 | 否 | blocked | 51343134271 | 17667001600（价格源未采） | TUSHARE_TOKEN缺失，stk_limit未请求；缺全历史证明、raw+normalized、合同manifest/PIT/恢复证据。blocked:credential。 |
+| `historical_st_board_rules` (#7, PR #167) | 否 | 否 | 否 | 否 | 否 | 否 | 否 | blocked | 51343134271 | 17667001600（仅3证券ST状态） | isST日状态样本不等于历史板块/涨跌幅规则版本采集器；规则原文及有效区间未采。 |
+| `security_board_st_risk_status_history` (#26, PR #166/#167) | 是 | 否 | 是 | 是 | 否 | 否 | 否 | partial | 51343134271 | 17667001600（3证券样本） | 仅3证券日ST样本及近期候选公告；全证券宇宙、有效起止区间、官方核验、合同manifest/PIT/live恢复均未通过。 |
