@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23",
+  "generated_at": "2026-12-24",
   "ledger_not_implemented_count": 33,
   "items": [
     {
@@ -77,8 +77,8 @@
     {
       "dataset_id": "pledge_reduction_unlocks_history",
       "collector_pr": "PR #159; PR #171",
-      "status": "partial real collection + resumable collector under live verification",
-      "limitation": "解禁曾真实返回29,122条；PR #171逐页断点代码已提交；新回归测试运行51373857119通过（含JSONL换行与页数元数据失败保留断点测试）；最新真实采集仍运行中，尚无产物；质押源为快照，历史覆盖/PIT未验收"
+      "status": "bounded resumable collector implemented; regression tests passed; live collection pending",
+      "limitation": "旧真实运行51373857119被取消；artifact仅保留183页质押checkpoint（压缩14.7MB、解压121.5MB），最终JSONL为空。PR #171已增加每feed每轮20页上限、跨Actions缓存续采、追加去重和部分页落盘；最新测试51382066389通过，更新后的真实采集仍待artifact核验。解禁旧样本29,122条；质押快照非PIT历史。"
     },
     {
       "dataset_id": "lhb_institutional_trading_history",
@@ -137,26 +137,26 @@
     {
       "dataset_id": "issuer_legal_entity_control_asset_history",
       "collector_pr": "PR #166",
-      "status": "resumable multi-page collector implemented; test passed; real multi-page artifact pending",
-      "limitation": "此前273条候选仅来自每任务第一页。PR #166新增日期/页大小/每次页数控制、追加式JSONL断点和跨运行续采；测试运行51376000757通过；真实多页产物尚未验收，法律主体/有效区间仍需核验"
+      "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
+      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。"
     },
     {
       "dataset_id": "security_listing_delisting_name_change_history",
       "collector_pr": "PR #166",
-      "status": "resumable multi-page collector implemented; test passed; real multi-page artifact pending",
-      "limitation": "此前273条候选仅来自每任务第一页。PR #166新增日期/页大小/每次页数控制、追加式JSONL断点和跨运行续采；测试运行51376000757通过；真实多页产物尚未验收，法律主体/有效区间仍需核验"
+      "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
+      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。"
     },
     {
       "dataset_id": "security_identifier_crosswalk_history",
       "collector_pr": "PR #166",
-      "status": "resumable multi-page collector implemented; test passed; real multi-page artifact pending",
-      "limitation": "此前273条候选仅来自每任务第一页。PR #166新增日期/页大小/每次页数控制、追加式JSONL断点和跨运行续采；测试运行51376000757通过；真实多页产物尚未验收，法律主体/有效区间仍需核验"
+      "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
+      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。"
     },
     {
       "dataset_id": "security_board_st_risk_status_history",
       "collector_pr": "PR #166; PR #167",
-      "status": "resumable multi-page collector implemented; test passed; real multi-page artifact pending",
-      "limitation": "此前273条候选仅来自每任务第一页。PR #166新增日期/页大小/每次页数控制、追加式JSONL断点和跨运行续采；测试运行51376000757通过；真实多页产物尚未验收，法律主体/有效区间仍需核验"
+      "status": "cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted",
+      "limitation": "PR #166旧artifact 17680454639：2026-12-01至2026-12-23窗口，54任务、33有候选、21 empty_unverified，按任务统计740条候选、685份PDF；仅4任务多页，不能代表完整历史。现已加入Actions跨运行checkpoint缓存，默认1990-01-01起、每任务每轮3页；新宽历史运行待产物核验，法律主体/代码连续性/ST有效区间仍需官方原文对账。"
     },
     {
       "dataset_id": "macro_industry_market_time_series",
@@ -208,5 +208,5 @@
     "live_strategy_approval": false
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-23T16:02:00Z"
+  "last_updated_at": "2026-12-24"
 }
