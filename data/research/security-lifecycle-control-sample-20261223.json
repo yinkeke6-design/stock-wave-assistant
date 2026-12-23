@@ -1,0 +1,37 @@
+{
+  "datasets": [
+    "issuer_legal_entity_control_asset_history",
+    "security_listing_delisting_name_change_history",
+    "security_identifier_crosswalk_history",
+    "security_board_st_risk_status_history"
+  ],
+  "source": "CNINFO fulltext query + original PDF archive",
+  "captured_at": "2026-12-23T13:18:39Z",
+  "date_range": [
+    "2026-12-01",
+    "2026-12-23"
+  ],
+  "markets": [
+    "sz",
+    "sh",
+    "bj"
+  ],
+  "counts": {
+    "issuer_control_asset": 168,
+    "listing_delisting_name_change": 56,
+    "identifier_crosswalk": 7,
+    "board_st_risk_status": 42,
+    "total_candidate_rows": 273,
+    "downloaded_pdfs": 267,
+    "failed_tasks": 21,
+    "successful_tasks": 33
+  },
+  "jsonl_sha256": "bfe3e8613a010eaa2a61768cb9178316e109126e15aa85b19600766af783d966",
+  "artifact_id": 17664284978,
+  "strict_pit_ready": false,
+  "limitations": [
+    "21 of 54 keyword-market tasks failed due unexpected CNINFO schema; 33 tasks returned candidates.",
+    "Candidate notices do not establish legal entity identity, effective security-status intervals or completed control transfers.",
+    "No official exchange rulebook versions or verified first-public timestamps are linked."
+  ]
+}
