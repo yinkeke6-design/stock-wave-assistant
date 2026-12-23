@@ -56,7 +56,7 @@ Boolean columns mean implementation/evidence is present for the stated contract 
 | dataset_id / dependency | C1 | C2 | C3 | C4 | C5 | C6 | C7 | contract_status | last_run_id | artifact | blocker |
 |---|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|
 | `exchange_trading_calendar` (PR #137 dependency) | 是 | 否 | 否 | 否 | 否 | 否 | 否 | partial | UNKNOWN | UNKNOWN | BaoStock单文件快照；无续采/状态化失败/双层落盘/合同manifest/PIT/恢复测试。 |
-| `historical_suspension_resumption` (#5, PR #152) | 是 | 否 | 是 | 是 | 是 | 是 | 否 | partial | UNKNOWN | pending | 已加按日期跨run checkpoint、空/失败重试、raw+normalized双层、任务状态/计数/哈希；AkShare端点不支持分页，故C2否；无真实live artifact及进程中断恢复实测，C7否；PIT公开时间/known_at保持UNKNOWN。 |
+| `historical_suspension_resumption` (#5, PR #152) | 是 | 否 | 是 | 是 | 是 | 是 | 否 | partial | 51390609759 | 无 | C2 blocked:source_capability（stock_tfp_em无page/cursor；多年份抽样代码已加但无真实样本证据，不能证明全历史）；C7 blocked:live_execution_evidence（该run 5 tests passed，但live_smoke skipped；无raw live artifact、无真实resume manifest；新push workflow无run记录）。PIT公开时间/known_at=UNKNOWN。 |
 | `historical_price_limit_rules` (#6, PR #167) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | blocked | 51343134271 (仅ST支路样本) | historical-price-limit-st-rules / 17667001600 | TUSHARE_TOKEN缺失，价格限制源未请求；合同级manifest/PIT/恢复证据缺失。 |
 | `historical_st_board_rules` (#7, PR #167/#166) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | partial | 51343134271 | historical-price-limit-st-rules / 17667001600 | 仅3证券ST样本；历史证券宇宙、规则有效区间、PIT和恢复实测缺失。 |
 | `issuer_legal_entity_control_asset_history` (#23, PR #166) | 是 | 是 | 是 | 是 | 否 | 否 | 否 | partial | 51376059378 (旧窗口) | 17680454639 (旧窗口) | 54任务中21 empty_unverified；仅2026-12-01至23窗口；法律主体/控制权/资产交割未核实；issuer_id保持UNRESOLVED。 |
