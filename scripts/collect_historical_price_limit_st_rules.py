@@ -17,6 +17,35 @@ def read_dates(path):
         if len(x)!=8 or not x.isdigit(): raise ValueError('dates must be YYYYMMDD')
         datetime.strptime(x,'%Y%m%d')
     return xs
+def fetch_baostock_inputs(start,end,session=None):
+    """Build trading dates and the provider's available end-date universe.
+
+    The returned universe is explicitly not a delisted-security-complete universe.
+    """
+    if session is None:
+        bs=importlib.import_module('baostock'); login=bs.login()
+        if getattr(login,'error_code','0')!='0': raise RuntimeError('BaoStock login failed: '+str(getattr(login,'error_msg','unknown')))
+        session=bs
+    calendar=session.query_trade_dates(start_date=start,end_date=end)
+    if getattr(calendar,'error_code','0')!='0': raise RuntimeError('BaoStock trading calendar failed: '+str(getattr(calendar,'error_msg','unknown')))
+    dates=[]
+    while calendar.next():
+        row=calendar.get_row_data()
+        if len(row)<2: raise RuntimeError('malformed BaoStock trading-calendar row')
+        day,is_trading=row[0],row[1]
+        if is_trading=='1': dates.append(day.replace('-',''))
+        elif is_trading not in ('0',''): raise RuntimeError('unknown BaoStock is_trading value: '+str(is_trading))
+    universe=session.query_all_stock(day=end)
+    if getattr(universe,'error_code','0')!='0': raise RuntimeError('BaoStock security universe failed: '+str(getattr(universe,'error_msg','unknown')))
+    securities=[]
+    while universe.next():
+        row=universe.get_row_data()
+        if len(row)<1 or not row[0]: raise RuntimeError('malformed BaoStock security-universe row')
+        securities.append(row[0])
+    dates=sorted(set(dates)); securities=sorted(set(securities))
+    if not dates: raise RuntimeError('BaoStock returned no trading dates for requested range')
+    if not securities: raise RuntimeError('BaoStock returned no securities for requested end date')
+    return dates,securities
 def post(token,api_name,params,fields,timeout=45):
     body=json.dumps({'api_name':api_name,'token':token,'params':params,'fields':fields}).encode()
     req=Request(API,data=body,headers={'Content-Type':'application/json','User-Agent':'LongXingResearch/1.0'})
@@ -81,8 +110,27 @@ def collect(dates,securities,outdir,token=None,baostock_session=None):
     manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),'date_range':[min(dates),max(dates)],'security_count':len(securities),'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'limitations':['BaoStock ST status is collected per supplied security; full-market coverage requires the complete historical securities universe, including delisted securities and historical code aliases.','A missing BaoStock row is not interpreted as normal status.','Tushare stk_limit requires TUSHARE_TOKEN; missing credentials are blocked_credentials, not empty data.','The first workflow probes one date and a small security sample; full history requires all trading dates and full-universe pagination.','Daily price-limit observations do not replace official rulebook versions, IPO no-limit windows or board-rule effective-date evidence.','Provider dates are not verified first-public timestamps.']}
     (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
- p=argparse.ArgumentParser(description=__doc__); p.add_argument('--trade-dates-file',required=True); p.add_argument('--securities-file',required=True); p.add_argument('--output-dir',default='artifacts/price-limit-st-rules'); a=p.parse_args()
- try: r=collect(read_dates(a.trade_dates_file),read_lines(a.securities_file),a.output_dir)
+ p=argparse.ArgumentParser(description=__doc__)
+ p.add_argument('--trade-dates-file'); p.add_argument('--securities-file')
+ p.add_argument('--build-inputs-from-baostock',action='store_true')
+ p.add_argument('--start-date'); p.add_argument('--end-date')
+ p.add_argument('--max-securities',type=int,default=0,help='optional smoke-test cap; 0 means provider-returned universe')
+ p.add_argument('--output-dir',default='artifacts/price-limit-st-rules')
+ a=p.parse_args()
+ try:
+  if a.build_inputs_from_baostock:
+   if not a.start_date or not a.end_date: raise ValueError('--start-date and --end-date are required with --build-inputs-from-baostock')
+   datetime.strptime(a.start_date,'%Y-%m-%d'); datetime.strptime(a.end_date,'%Y-%m-%d')
+   dates,securities=fetch_baostock_inputs(a.start_date,a.end_date)
+   if a.max_securities>0: securities=securities[:a.max_securities]
+   root=Path(a.output_dir); root.mkdir(parents=True,exist_ok=True)
+   (root/'trade_dates.txt').write_text('\\n'.join(dates)+'\\n',encoding='utf-8')
+   (root/'securities.txt').write_text('\\n'.join(securities)+'\\n',encoding='utf-8')
+  else:
+   if not a.trade_dates_file or not a.securities_file: raise ValueError('provide input files or --build-inputs-from-baostock')
+   dates=read_dates(a.trade_dates_file); securities=read_lines(a.securities_file)
+  r=collect(dates,securities,a.output_dir)
  except Exception as e: print(f'collector failed: {type(e).__name__}: {e}',file=sys.stderr); return 1
- print(json.dumps(r['counts'],ensure_ascii=False)); return 1 if r['counts']['failed'] else 0
+ print(json.dumps({'counts':r['counts'],'trade_dates':len(dates),'securities':len(securities),'universe_boundary':'BaoStock end-date available universe; delisted universe not proven'},ensure_ascii=False))
+ return 1 if r['counts']['failed'] else 0
 if __name__=='__main__': raise SystemExit(main())
