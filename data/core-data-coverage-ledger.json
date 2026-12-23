@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T05:52:00Z",
+  "generated_at": "2026-12-23T05:53:00Z",
   "timezone": "UTC",
   "policy": {
     "completeness_requires_verified_artifacts": true,
@@ -368,10 +368,13 @@
       "known_at": null,
       "captured_at": null,
       "time_precision": "unknown",
-      "status": "not_implemented",
-      "run_id": null,
+      "status": "running",
+      "run_id": "51260084863",
       "limitations": [
-        "No verified exchange-by-exchange historical trading calendar with session semantics."
+        "PR #137 adds a BaoStock query_trade_dates collector with duplicate/date-order/flag/range fail-closed checks and mocked tests.",
+        "Push acquisition run 51260084863 is queued; no real calendar artifact or row count exists yet.",
+        "BaoStock output will remain acquired_unverified until reconciled against official SSE/SZSE/BSE calendars and emergency closures.",
+        "Calendar data does not replace per-security suspension/resumption history."
       ]
     },
     {
