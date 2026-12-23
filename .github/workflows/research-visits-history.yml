@@ -1,0 +1,38 @@
+name: Research visits history collector
+on:
+  pull_request:
+    paths:
+      - 'scripts/collect_research_visits_history.py'
+      - 'tests/test_collect_research_visits_history.py'
+      - '.github/workflows/research-visits-history.yml'
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: 'Query start date YYYYMMDD'
+        required: true
+        default: '19900101'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest akshare
+      - run: python -m pytest -q tests/test_collect_research_visits_history.py
+  collect:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install akshare
+      - run: python scripts/collect_research_visits_history.py --start-date '19900101' --output-dir artifacts/research-visits
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research-visits-history
+          path: artifacts/research-visits/
+          if-no-files-found: error
