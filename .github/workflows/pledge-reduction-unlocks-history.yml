@@ -1,4 +1,4 @@
-name: Pledge, reduction and unlock history collector (source verification)
+name: Pledge, reduction and unlock history collector tests
 on:
   pull_request:
     paths:
@@ -6,24 +6,9 @@ on:
       - 'tests/test_collect_pledge_reduction_unlocks_history.py'
       - '.github/workflows/pledge-reduction-unlocks-history.yml'
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  collect:
-    timeout-minutes: 15
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: python -m pip install akshare
-      - run: python scripts/collect_pledge_reduction_unlocks_history.py --start-date 19900101 --end-date 20261223 --retries 3 --timeout-seconds 180 --output-dir artifacts/reduction-unlocks
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reduction-unlocks-history
-          path: artifacts/reduction-unlocks/
-          if-no-files-found: error
   test:
     runs-on: ubuntu-latest
     steps:
