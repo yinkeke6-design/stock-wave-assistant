@@ -69,6 +69,29 @@ def normalize_records(df, code, captured_at, statement_type):
                         "pit_status":"not_pit_ready"})
     return records
 
+
+STATEMENT_TYPES = ("资产负债表", "利润表", "现金流量表")
+
+def collect_security_statements(fetch, code):
+    """Fetch all three statements and report empty/error responses separately."""
+    symbol = code.replace(".", "")
+    records, nonempty_types, empty_types, errors = [], [], [], []
+    for statement_type in STATEMENT_TYPES:
+        try:
+            frame = fetch(symbol=symbol, indicator=statement_type)
+            captured_at = datetime.now(timezone.utc).isoformat()
+            if frame is None or not hasattr(frame, "to_dict"):
+                raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
+            statement_records = normalize_records(frame, code, captured_at, statement_type)
+            if statement_records:
+                records.extend(statement_records)
+                nonempty_types.append(statement_type)
+            else:
+                empty_types.append(statement_type)
+        except Exception as exc:
+            errors.append({"code": code, "statement_type": statement_type, "error": str(exc)})
+    return records, nonempty_types, empty_types, errors
+
 def main():
     socket.setdefaulttimeout(35)
     p=argparse.ArgumentParser()
@@ -81,43 +104,31 @@ def main():
     universe=get_universe()
     selected=shard(universe,a.shard_index,a.shard_count)
     collection_started_at=datetime.now(timezone.utc).isoformat()
-    rows=[]; failures=[]; successful=[]; empty=[]
+    rows=[]; failures=[]; successful=[]; partial=[]; empty=[]
+    statement_record_counts={name:0 for name in STATEMENT_TYPES}
     fetch=getattr(ak,"stock_financial_report_sina",None)
     if not callable(fetch):
         raise RuntimeError("AkShare stock_financial_report_sina adapter unavailable; refusing silent empty output")
     for n,sec in enumerate(selected,1):
         code=sec["code"]
-        # BaoStock codes are e.g. sh.600000; Sina adapter expects sh600000/sz000001.
-        symbol=code.replace(".","")
-        code_records=0
-        statement_errors=[]
-        statement_nonempty=0
-        # Current AkShare API requires symbol=<exchange-prefixed code> and
-        # indicator=<one of the three statements>; the old stock= keyword
-        # silently broke every request. Acquire all three statements separately.
-        for statement_type in ("资产负债表","利润表","现金流量表"):
-            try:
-                frame=fetch(symbol=symbol,indicator=statement_type)
-                captured_at=datetime.now(timezone.utc).isoformat()
-                if frame is None or not hasattr(frame,"to_dict"):
-                    raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
-                records=normalize_records(frame,code,captured_at,statement_type)
-                if records:
-                    rows.extend(records)
-                    code_records += len(records)
-                    statement_nonempty += 1
-            except Exception as exc:
-                statement_errors.append({"code":code,"statement_type":statement_type,"error":str(exc)})
-            time.sleep(max(0,a.pause))
-        if statement_errors:
-            failures.extend(statement_errors)
-            print(f"[FINANCIAL ERROR] {code}: {len(statement_errors)} statement requests failed",flush=True)
-        elif statement_nonempty == 0:
+        records, nonempty_types, empty_types, errors=collect_security_statements(fetch,code)
+        rows.extend(records)
+        for record in records:
+            statement_record_counts[record["statement_type"]] += 1
+        failures.extend(errors)
+        if errors:
+            # A security is failed if any statement request errored, even if other statements returned rows.
+            print(f"[FINANCIAL ERROR] {code}: failed={len(errors)}/3 empty={len(empty_types)} rows={len(records)}",flush=True)
+        elif len(nonempty_types)==3:
+            successful.append(code)
+            print(f"[FINANCIAL] {n}/{len(selected)} {code} statements=3/3 rows={len(records)}",flush=True)
+        elif nonempty_types:
+            partial.append({"code":code,"nonempty_statements":nonempty_types,"empty_statements":empty_types})
+            print(f"[FINANCIAL PARTIAL] {n}/{len(selected)} {code} statements={len(nonempty_types)}/3 rows={len(records)}",flush=True)
+        else:
             empty.append(code)
             print(f"[FINANCIAL EMPTY] {n}/{len(selected)} {code}",flush=True)
-        else:
-            successful.append(code)
-            print(f"[FINANCIAL] {n}/{len(selected)} {code} statements={statement_nonempty}/3 rows={code_records}",flush=True)
+        time.sleep(max(0,a.pause))
     data_path=out/f"financial-statements-shard-{a.shard_index}.jsonl"
     with data_path.open("w",encoding="utf-8") as f:
         for item in rows: f.write(json.dumps(item,ensure_ascii=False,allow_nan=False)+"\n")
@@ -132,7 +143,7 @@ def main():
       "failed_security_count":len(failures),"record_count":len(rows),
       "successful_codes":successful,"empty_codes":empty,"failures":failures,
       "file":data_path.name,"sha256":sha256(data_path),
-      "status":"partial" if failures or empty else "acquired_unverified",
+      "status":"partial" if failures or empty or partial else "acquired_unverified",
       "pit_ready":False,
       "limitations":[
         "BaoStock's current security master is not a complete historical listed/delisted universe.",
