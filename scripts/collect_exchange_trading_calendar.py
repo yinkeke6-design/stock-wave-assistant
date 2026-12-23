@@ -51,6 +51,14 @@ def collect(start: str, end: str, output: Path, client=bs):
 
     records = [dict(zip(fields, row)) for row in raw_rows]
     dates = [r.get("calendar_date") for r in records]
+    expected_days = (end_day - start_day).days + 1
+    if len(records) != expected_days:
+        raise RuntimeError(f"incomplete calendar range: expected {expected_days} dates, received {len(records)}")
+    try:
+        for value in dates:
+            date.fromisoformat(value)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(f"invalid calendar_date value: {value!r}") from exc
     if len(dates) != len(set(dates)):
         raise RuntimeError("duplicate calendar_date rows")
     if dates != sorted(dates):
@@ -74,6 +82,8 @@ def collect(start: str, end: str, output: Path, client=bs):
         "collection_started_at": started,
         "provider_fields": fields,
         "row_count": len(records),
+        "expected_calendar_days": expected_days,
+        "records_sha256": hashlib.sha256(json.dumps(records, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest(),
         "trading_day_count": sum(r["is_trading_day"] == "1" for r in records),
         "non_trading_day_count": sum(r["is_trading_day"] == "0" for r in records),
         "records": records,
@@ -86,6 +96,19 @@ def collect(start: str, end: str, output: Path, client=bs):
         ]
     }
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    artifact_manifest = {
+        "dataset_id": payload["dataset_id"],
+        "file": output.name,
+        "sha256": sha256(output),
+        "records_sha256": payload["records_sha256"],
+        "row_count": payload["row_count"],
+        "requested_start": payload["requested_start"],
+        "requested_end": payload["requested_end"],
+        "captured_at": payload["captured_at"],
+        "status": payload["status"],
+    }
+    manifest_path = output.with_name("trading-calendar-manifest.json")
+    manifest_path.write_text(json.dumps(artifact_manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
         "dataset_id": payload["dataset_id"],
         "requested_start": payload["requested_start"],
@@ -94,6 +117,8 @@ def collect(start: str, end: str, output: Path, client=bs):
         "trading_day_count": payload["trading_day_count"],
         "non_trading_day_count": payload["non_trading_day_count"],
         "sha256": sha256(output),
+        "records_sha256": payload["records_sha256"],
+        "manifest": str(manifest_path),
         "output": str(output),
         "status": payload["status"]
     }
