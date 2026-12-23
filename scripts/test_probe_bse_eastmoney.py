@@ -21,6 +21,18 @@ class BseProbeTests(unittest.TestCase):
         result = MODULE.normalize_kline_row(row, "920000")
         self.assertEqual(result[-1], "999999")
 
+    def test_stale_checkpoint_is_not_reused_for_new_end_date(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "920000.json"
+            path.write_text('{"code":"920000","rows":["2026-12-09,10,10,10,10,1,10,0,0,0,0"]}', encoding="utf-8")
+            self.assertIsNone(MODULE.load_checkpoint(path, "920000", "2026-12-23"))
+
+    def test_checkpoint_with_sufficient_end_date_is_reused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "920000.json"
+            path.write_text('{"code":"920000","requested_end_date":"2026-12-23","rows":["2026-12-22,10,10,10,10,1,10,0,0,0,0"]}', encoding="utf-8")
+            self.assertEqual(len(MODULE.load_checkpoint(path, "920000", "2026-12-23")), 1)
+
     def test_unexpected_kline_schema_is_rejected(self):
         with self.assertRaises(ValueError):
             MODULE.normalize_kline_row("2026-01-02,10,11", "920000")
