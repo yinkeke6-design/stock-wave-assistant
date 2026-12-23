@@ -89,3 +89,11 @@ These rows are explicitly `not_implemented`, not implied to exist. The existing 
 
 - The D4-D8 candidate collector used the same AkShare 1.20.88 empty-DataFrame path that caused `KeyError('代码')` in the announcement index collector.
 - PR #136 applies the narrow explicit-zero-hit Eastmoney fallback to D4-D8, preserves raw source rows, and keeps unrelated schema errors fatal. Its PR test workflow is queued; the 8-shard historical rerun has not started and no repaired candidate artifact is claimed.
+
+
+## Shard 3 recovery completed — 2026-12-23
+
+- Recovery workflow `51256578367` completed successfully after restoring the original shard-3 checkpoint from run `51230193028` and retrying only its 141 failed dates.
+- Final manifest: 658 queried calendar dates; 517 successful; 141 `empty_unverified`; 0 failed; 433,250 raw and deduplicated records; 0 duplicate conflicts.
+- Recovered data SHA-256: `1c0f40b9f65a1fdff2619b7fa6fa1d17e9adb1bd732162959b85173069a39796`.
+- Important: the technical KeyError failures are cleared for shard 3, but the 141 zero-hit dates are still unverified absence, not proof of no disclosures. This shard is not PIT-ready. Shard 0 recovery and the remaining 18 shards are still outstanding.
