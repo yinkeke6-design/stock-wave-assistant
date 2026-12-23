@@ -20,25 +20,11 @@ def test_market_allowlist():
     assert set(m.MARKETS) == {"sz", "sh", "bj"}
 
 
-def test_market_columns_are_exchange_specific(monkeypatch):
-    from urllib.parse import parse_qs
-    seen = []
-    def fake_request(url, data=None, **kwargs):
-        seen.append(parse_qs(data.decode("utf-8")))
-        return b'{"announcements":[],"totalRecord":0,"totalpages":0}'
-    monkeypatch.setattr(m, "request_bytes", fake_request)
-    for market, column in (("sz", "szse"), ("sh", "sse"), ("bj", "bjse")):
-        m.query_page(market, date(2024, 1, 1), date(2024, 1, 31), 1, 30)
-    assert [x[0]["column"][0] for x in seen] == ["szse", "sse", "bjse"]
-    assert all(x[0]["plate"] == [""] for x in seen)
-
-
-
 def test_exchange_specific_column_mapping(monkeypatch):
     from urllib.parse import parse_qs
     seen = []
     def fake_request(url, data=None, **kwargs):
-        seen.append(parse_qs(data.decode("utf-8")))
+        seen.append(parse_qs(data.decode("utf-8"), keep_blank_values=True))
         return b'{"announcements":[],"totalRecord":0,"totalpages":0}'
     monkeypatch.setattr(m, "request_bytes", fake_request)
     for market in ("sz", "sh", "bj"):
