@@ -6,6 +6,23 @@ on:
       - 'tests/test_security_lifecycle_control_events_cninfo.py'
       - '.github/workflows/security-lifecycle-control-events.yml'
   workflow_dispatch:
+    inputs:
+      start_date:
+        description: 'CNINFO start date (YYYY-MM-DD)'
+        required: true
+        default: '2026-12-01'
+      end_date:
+        description: 'CNINFO end date (YYYY-MM-DD)'
+        required: true
+        default: '2026-12-23'
+      page_size:
+        description: 'Rows per CNINFO page (1-100)'
+        required: true
+        default: '20'
+      max_pages:
+        description: 'Maximum new pages per task in this run'
+        required: true
+        default: '20'
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,12 +36,23 @@ jobs:
   collect:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python scripts/collect_security_lifecycle_control_events_cninfo.py --start-date 2026-12-01 --end-date 2026-12-23 --markets sz,sh,bj --max-pages 1 --output-dir artifacts/security-lifecycle
+      - name: Collect bounded CNINFO page window
+        env:
+          START_DATE: ${{ inputs.start_date || '2026-12-01' }}
+          END_DATE: ${{ inputs.end_date || '2026-12-23' }}
+          PAGE_SIZE: ${{ inputs.page_size || '20' }}
+          MAX_PAGES: ${{ inputs.max_pages || '20' }}
+        run: >-
+          python scripts/collect_security_lifecycle_control_events_cninfo.py
+          --start-date "$START_DATE" --end-date "$END_DATE"
+          --markets sz,sh,bj --page-size "$PAGE_SIZE"
+          --max-pages "$MAX_PAGES" --output-dir artifacts/security-lifecycle
       - uses: actions/upload-artifact@v4
         if: always()
         with:
