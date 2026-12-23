@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect CNINFO announcement candidates for products, orders and capacity evidence."""
 from __future__ import annotations
-import argparse,hashlib,json,random,time
+import argparse,hashlib,json,random,time,io
 from datetime import date,datetime,timezone
 from pathlib import Path
 from urllib.error import HTTPError,URLError
@@ -29,6 +29,15 @@ def request_bytes(url,data=None,timeout=45,retries=4):
             last=e
             if n+1<retries: time.sleep(min(2**n+random.random(),12))
     raise RuntimeError(f'request failed after {retries} attempts: {last}')
+def extract_pdf_text(body):
+    """Extract searchable text without OCR; preserve page boundaries and fail soft."""
+    try:
+        from pypdf import PdfReader
+        reader=PdfReader(io.BytesIO(body),strict=False)
+        pages=[(p.extract_text() or '') for p in reader.pages]
+        return {'text':'\\n'.join(f'[PAGE {i+1}]\\n{value}' for i,value in enumerate(pages)),'pages':len(pages),'status':'extracted' if any(x.strip() for x in pages) else 'no_text'}
+    except Exception as exc:
+        return {'text':'','pages':0,'status':'failed','error':f'{type(exc).__name__}: {exc}'}
 def query(keyword,market,start,end,page,page_size):
     fields={'column':'szse','tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':market,'stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
     raw=request_bytes(API+'?'+urlencode({'random':str(random.random())}),urlencode(fields).encode())
@@ -63,7 +72,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
              if not body.startswith(b'%PDF'): raise RuntimeError('not a PDF')
              digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
              published=item.get('announcementTime') or item.get('announcementTimeStr')
-             row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
+             row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'text_path':text_name if extracted['status']=='extracted' else None,'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],'text_extraction_error':extracted.get('error'),'source':'CNINFO'}
              out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); counts[domain]+=1
             except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'error':str(e)})
            if not rows or (total and page>=total) or len(rows)<page_size: break
@@ -71,7 +80,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
           task['status']='candidate_rows_acquired' if task['rows_seen'] else 'empty_unverified'
          except Exception as e: task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
          tasks.append(task)
-    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
+    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
     (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/company-operating-evidence'); p.add_argument('--page-size',type=int,default=30); p.add_argument('--max-pages',type=int,default=200); a=p.parse_args()
