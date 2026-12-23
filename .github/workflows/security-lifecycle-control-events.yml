@@ -51,8 +51,8 @@ jobs:
             cninfo-security-lifecycle-${{ inputs.start_date || '1990-01-01' }}-${{ inputs.end_date || '2026-12-24' }}-
       - name: Collect bounded CNINFO page window
         env:
-          START_DATE: ${{ inputs.start_date || '2026-12-01' }}
-          END_DATE: ${{ inputs.end_date || '2026-12-23' }}
+          START_DATE: ${{ inputs.start_date || '1990-01-01' }}
+          END_DATE: ${{ inputs.end_date || '2026-12-24' }}
           PAGE_SIZE: ${{ inputs.page_size || '20' }}
           MAX_PAGES: ${{ inputs.max_pages || '20' }}
         run: >-
