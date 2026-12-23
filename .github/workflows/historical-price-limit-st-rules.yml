@@ -45,9 +45,9 @@ jobs:
       - run: python -m pip install --upgrade pip baostock
       - name: Build trading calendar and available end-date universe, then collect bounded ST sample
         env:
-          START_DATE: \${{ inputs.start_date }}
-          END_DATE: \${{ inputs.end_date }}
-          MAX_SECURITIES: \${{ inputs.max_securities }}
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+          MAX_SECURITIES: ${{ inputs.max_securities }}
         run: >-
           python scripts/collect_historical_price_limit_st_rules.py
           --build-inputs-from-baostock
