@@ -49,11 +49,15 @@ class LedgerValidatorTests(unittest.TestCase):
                     file_count=1, sha256="a" * 64, captured_at="2026-12-23T00:00:00Z",
                     actual_range="1990-01-01..2026-12-22")
         errors = MODULE.validate(data)
-        self.assertTrue(any("verified" in e for e in errors) is False)
+        self.assertFalse(any("verified" in e for e in errors))
 
     def test_running_without_run_id_fails(self):
         data = copy.deepcopy(self.ledger)
-        item = next(x for x in data["datasets"] if x["status"] == "running")
+        # Do not assume the live ledger currently has a running domain. Build the
+        # exact state under test from an existing required domain deterministically.
+        item = data["datasets"][0]
+        item["status"] = "running"
+        item["run_id"] = "fixture-run-1"
         item["run_id"] = None
         self.assertTrue(any("running requires run_id" in e for e in MODULE.validate(data)))
 
