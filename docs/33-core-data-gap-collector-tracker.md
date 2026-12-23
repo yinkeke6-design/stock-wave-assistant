@@ -16,7 +16,7 @@ Updated 2026-12-23 from the core-data ledger and open collector PRs; latest CNIN
 | 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
 | 11 | `institutional_fund_holdings` | PR #156 | collector + tests | 季度机构持仓接口；全市场季度历史真实采集待核验 |
 | 12 | `research_visits_history` | PR #157 | real sample | 21,173条/4,718证券；实际仅约一年覆盖 |
-| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | partial real collection + resumable collector under live verification | 解禁曾真实返回29,122条；质押/减持分页断点代码已提交；新回归测试修复后待复跑，真实采集仍运行中；质押源为快照 |
+| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | partial real collection + resumable collector under live verification | 解禁曾真实返回29,122条；PR #171最新回归测试51373857119通过；真实采集仍运行中、无新产物；质押源为快照，PIT未验收 |
 | 14 | `lhb_institutional_trading_history` | PR #151 | collector + tests | 龙虎榜机构交易采集器；完整历史真实覆盖未验收 |
 | 15 | `company_product_patent_certification_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集50条公告候选；非专利登记数据，需事实核验 |
 | 16 | `company_customer_supplier_order_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集92条公告候选；不等于完整订单台账 |
