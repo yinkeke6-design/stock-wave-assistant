@@ -148,14 +148,14 @@ def build_inventory(runs: list[dict], artifacts: list[dict], generated_at: str):
                 "run_id": int(run_id), "conclusion": run.get("conclusion"),
                 "artifact_count": len(related_artifacts),
             })
-        if run.get("status") == "completed" and not related_artifacts:
+        if run.get("event") != "pull_request" and run.get("status") == "completed" and not related_artifacts:
             findings.append({
                 "severity": "warning", "kind": "completed_data_run_without_artifacts",
                 "run_id": int(run_id), "workflow": run.get("name"),
             })
         for family, count in shard_counts.items():
             expected = EXPECTED_SHARDS.get(family)
-            if run.get("status") == "completed" and expected and count < expected:
+            if run.get("event") != "pull_request" and run.get("status") == "completed" and expected and count < expected and "smoke" not in str(run.get("display_title", "")).lower():
                 findings.append({
                     "severity": "warning", "kind": "shard_artifact_set_incomplete",
                     "run_id": int(run_id), "family": family,
