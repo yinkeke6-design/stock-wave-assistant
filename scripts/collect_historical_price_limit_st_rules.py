@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Collect Tushare daily price-limit prices and ST designation snapshots."""
+"""Collect historical price-limit prices (Tushare) and daily ST flags (BaoStock)."""
 from __future__ import annotations
-import argparse,hashlib,json,os,sys,time
+import argparse,hashlib,importlib,json,os,sys,time
 from datetime import datetime,timezone
 from pathlib import Path
 from urllib.request import Request,urlopen
 
-API='https://api.tushare.pro'
-def read_dates(path):
+API='https://api.tushare.pro'; ST_FIELDS='date,code,tradestatus,isST'
+def read_lines(path):
     xs=sorted(set(x.strip() for x in Path(path).read_text(encoding='utf-8-sig').splitlines() if x.strip() and not x.lstrip().startswith('#')))
-    if not xs: raise ValueError('trade date file is empty')
+    if not xs: raise ValueError('input file is empty')
+    return xs
+def read_dates(path):
+    xs=read_lines(path)
     for x in xs:
         if len(x)!=8 or not x.isdigit(): raise ValueError('dates must be YYYYMMDD')
         datetime.strptime(x,'%Y%m%d')
@@ -21,11 +24,7 @@ def post(token,api_name,params,fields,timeout=45):
     if not isinstance(payload,dict) or payload.get('code') not in (0,'0'): raise RuntimeError(str(payload.get('msg') if isinstance(payload,dict) else payload))
     data=payload.get('data')
     if not isinstance(data,dict) or not isinstance(data.get('fields'),list) or not isinstance(data.get('items'),list): raise RuntimeError('invalid Tushare data envelope')
-    names=data['fields']; rows=[]
-    for item in data['items']:
-        if not isinstance(item,list) or len(item)!=len(names): raise RuntimeError('malformed Tushare row')
-        rows.append(dict(zip(names,item)))
-    return rows
+    return [dict(zip(data['fields'],item)) for item in data['items'] if isinstance(item,list) and len(item)==len(data['fields'])]
 def post_all(token,api_name,params,fields,page_size=5000):
     rows=[]; offset=0
     while True:
@@ -34,34 +33,56 @@ def post_all(token,api_name,params,fields,page_size=5000):
         if len(batch)<page_size: break
         offset+=page_size
     return rows
-def collect(dates,outdir,token=None,sleep_seconds=.25):
+def fetch_baostock_st(symbols,start,end,trade_dates,session=None):
+    if session is None:
+        bs=importlib.import_module('baostock'); login=bs.login()
+        if getattr(login,'error_code','0')!='0': raise RuntimeError('BaoStock login failed: '+str(getattr(login,'error_msg','unknown')))
+        session=bs
+    out=[]; tasks=[]; target=set(trade_dates)
+    for symbol in symbols:
+        try:
+            rs=session.query_history_k_data_plus(symbol,ST_FIELDS,start_date=start,end_date=end,frequency='d',adjustflag='3')
+            if getattr(rs,'error_code','0')!='0': raise RuntimeError(str(getattr(rs,'error_msg','BaoStock query failed')))
+            n=0
+            while rs.next():
+                row=rs.get_row_data()
+                if len(row)!=4: raise RuntimeError('malformed BaoStock ST row')
+                day,code,tradestatus,is_st=row
+                if day.replace('-','') not in target: continue
+                if tradestatus not in ('0','1') or is_st not in ('0','1'): raise RuntimeError('unknown BaoStock tradestatus/isST value')
+                out.append({'dataset_id':'historical_st_board_rules','trade_date':day,'symbol':code,'risk_warning':is_st=='1','is_trading':tradestatus=='1','status':'suspended' if tradestatus=='0' else ('st' if is_st=='1' else 'normal'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'BaoStock.isST','source_record':{'date':day,'code':code,'tradestatus':tradestatus,'isST':is_st}}); n+=1
+            tasks.append({'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'candidate_rows_acquired' if n else 'empty_unverified','row_count':n})
+        except Exception as e: tasks.append({'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'failed','error':f'{type(e).__name__}: {e}'})
+    return out,tasks
+def collect(dates,securities,outdir,token=None,baostock_session=None):
+    if not dates or not securities: raise ValueError('dates and securities required')
     root=Path(outdir); root.mkdir(parents=True,exist_ok=True); data=root/'price_limit_st_status.jsonl'
     token=token if token is not None else os.environ.get('TUSHARE_TOKEN','')
-    tasks=[]; counts={'price_limit_rows':0,'st_status_rows':0,'empty_unverified':0,'failed':0}
-    if not token:
-        manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],'status':'blocked_credentials','reason':'TUSHARE_TOKEN is not configured','tasks':[],'counts':counts,'strict_pit_ready':False,'captured_at':datetime.now(timezone.utc).isoformat()}
-        (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
+    tasks=[]; counts={'price_limit_rows':0,'st_status_rows':0,'empty_unverified':0,'failed':0,'blocked_credentials':0}
+    st_rows,st_tasks=fetch_baostock_st(securities,min(dates),max(dates),dates,session=baostock_session)
+    for row in st_rows: counts['st_status_rows']+=1
+    for task in st_tasks:
+        tasks.append(task)
+        if task['status']=='failed': counts['failed']+=1
+        elif task['status']=='empty_unverified': counts['empty_unverified']+=1
     with data.open('w',encoding='utf-8') as f:
+      for row in st_rows: f.write(json.dumps(row,ensure_ascii=False)+'\n')
       for d in dates:
-        for dataset,api_name,fields in [('historical_price_limit_rules','stk_limit','trade_date,ts_code,up_limit,down_limit'),('historical_st_board_rules','stock_st','ts_code,name,trade_date,type,type_name')]:
-          try:
-            rows=post_all(token,api_name,{'trade_date':d},fields)
-            if not rows:
-              tasks.append({'date':d,'dataset_id':dataset,'status':'empty_unverified','row_count':0}); counts['empty_unverified']+=1
+        if not token:
+            tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'blocked_credentials','reason':'TUSHARE_TOKEN is not configured'}); counts['blocked_credentials']+=1; continue
+        try:
+            rows=post_all(token,'stk_limit',{'trade_date':d},'trade_date,ts_code,up_limit,down_limit')
+            if not rows: tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'empty_unverified','row_count':0}); counts['empty_unverified']+=1
             else:
-              captured=datetime.now(timezone.utc).isoformat()
-              for row in rows:
-                f.write(json.dumps({'dataset_id':dataset,'trade_date':d,'first_public_at':None,'known_at':None,'captured_at':captured,'source':'Tushare Pro.'+api_name,'source_record':row},ensure_ascii=False,default=str)+'\n')
-              f.flush(); tasks.append({'date':d,'dataset_id':dataset,'status':'candidate_rows_acquired','row_count':len(rows)})
-              counts['price_limit_rows' if dataset=='historical_price_limit_rules' else 'st_status_rows']+=len(rows)
-          except Exception as e:
-            tasks.append({'date':d,'dataset_id':dataset,'status':'failed','error':f'{type(e).__name__}: {e}'}); counts['failed']+=1
-          time.sleep(sleep_seconds)
-    manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],'source':'Tushare Pro','date_count':len(dates),'date_range':[min(dates),max(dates)],'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'limitations':['Tushare token and endpoint permissions are required; missing token is blocked_credentials, not an empty dataset.','The first probe uses supplied trading dates only; full coverage requires all exchange trading dates and pagination across every returned page.','The stk_limit endpoint supplies actual daily upper/lower prices, not a complete narrative rulebook or IPO no-limit window explanation.','stock_st provides positive ST designation snapshots; negative/normal status requires complete source coverage and must not be inferred from a missing row.','Official exchange rule-change documents, board membership effective dates and first-public timestamps still require separate reconciliation.']}
+                for row in rows: f.write(json.dumps({'dataset_id':'historical_price_limit_rules','trade_date':d,'symbol':row.get('ts_code'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'Tushare Pro.stk_limit','source_record':row},ensure_ascii=False)+'\n')
+                counts['price_limit_rows']+=len(rows); tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'candidate_rows_acquired','row_count':len(rows)})
+        except Exception as e: tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'failed','error':f'{type(e).__name__}: {e}'}); counts['failed']+=1
+    f.flush()
+    manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),'date_range':[min(dates),max(dates)],'security_count':len(securities),'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'limitations':['BaoStock ST status is collected per supplied security; full-market coverage requires the complete historical securities universe, including delisted securities and historical code aliases.','A missing BaoStock row is not interpreted as normal status.','Tushare stk_limit requires TUSHARE_TOKEN; missing credentials are blocked_credentials, not empty data.','The first workflow probes one date and a small security sample; full history requires all trading dates and full-universe pagination.','Daily price-limit observations do not replace official rulebook versions, IPO no-limit windows or board-rule effective-date evidence.','Provider dates are not verified first-public timestamps.']}
     (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
- p=argparse.ArgumentParser(description=__doc__); p.add_argument('--trade-dates-file',required=True); p.add_argument('--output-dir',default='artifacts/price-limit-st-rules'); a=p.parse_args()
- try: r=collect(read_dates(a.trade_dates_file),a.output_dir)
+ p=argparse.ArgumentParser(description=__doc__); p.add_argument('--trade-dates-file',required=True); p.add_argument('--securities-file',required=True); p.add_argument('--output-dir',default='artifacts/price-limit-st-rules'); a=p.parse_args()
+ try: r=collect(read_dates(a.trade_dates_file),read_lines(a.securities_file),a.output_dir)
  except Exception as e: print(f'collector failed: {type(e).__name__}: {e}',file=sys.stderr); return 1
- print(json.dumps({'status':r.get('status','collected'),'counts':r['counts']},ensure_ascii=False)); return 1 if r['counts']['failed'] else 0
+ print(json.dumps(r['counts'],ensure_ascii=False)); return 1 if r['counts']['failed'] else 0
 if __name__=='__main__': raise SystemExit(main())
