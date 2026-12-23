@@ -215,6 +215,7 @@ def main():
 
     daily_path = out / "bse_daily.csv.gz"
     daily_rows = success = 0
+    successful_codes = set()
     first_date = last_date = None
     with gzip.open(daily_path, "wt", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
@@ -224,6 +225,7 @@ def main():
             if rows is None:
                 continue
             success += 1
+            successful_codes.add(code)
             for line in rows:
                 parts = line.split(",")
                 try:
@@ -236,9 +238,7 @@ def main():
                 first_date = min(first_date, d) if first_date else d
                 last_date = max(last_date, d) if last_date else d
 
-    failed_codes = sorted(set(securities) - {
-        p.stem for p in checkpoint_dir.glob("*.json")
-    })
+    failed_codes = sorted(set(securities) - successful_codes)
     for code in failed_codes:
         if not any(x.get("code") == code for x in errors):
             errors.append({"code": code, "name": securities[code].get("f14", ""),
