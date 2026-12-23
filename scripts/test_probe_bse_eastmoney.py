@@ -25,6 +25,21 @@ class BseProbeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.normalize_kline_row("2026-01-02,10,11", "920000")
 
+    def test_duplicate_pages_do_not_claim_complete_universe(self):
+        with tempfile.TemporaryDirectory() as temp:
+            original = MODULE.get_json
+            def fake_get_json(urls, params, attempts=8):
+                rows = [{"f12": f"920{i:03d}", "f14": "sample", "f26": "20210101"} for i in range(100)]
+                return {"data": {"total": 200, "diff": rows}}
+            MODULE.get_json = fake_get_json
+            try:
+                _, report = MODULE.fetch_universe(Path(temp))
+                self.assertEqual(report["raw_rows_fetched"], 200)
+                self.assertEqual(report["raw_unique_rows"], 100)
+                self.assertFalse(report["list_complete"])
+            finally:
+                MODULE.get_json = original
+
     def test_failed_universe_page_is_resumable(self):
         with tempfile.TemporaryDirectory() as temp:
             original = MODULE.get_json
