@@ -39,34 +39,60 @@ def query(keyword,market,start,end,page,page_size):
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
  lo=date.fromisoformat(start); hi=date.fromisoformat(end)
  if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
- if any(m not in ('sz','sh','bj') for m in markets): raise ValueError('invalid market')
- root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True); data=root/'security_lifecycle_control_candidates.jsonl'
- tasks=[]; errors=[]; counts={k:0 for k in DOMAINS}; seen=set()
- with data.open('w',encoding='utf-8') as out:
+ if not markets or any(m not in ('sz','sh','bj') for m in markets): raise ValueError('invalid market')
+ root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
+ data=root/'security_lifecycle_control_candidates.jsonl'; task_file=root/'tasks.jsonl'
+ tasks=[]; errors=[]; counts={k:0 for k in DOMAINS}; seen=set(); prior_tasks={}
+ if data.exists():
+  for line in data.read_text(encoding='utf-8').splitlines():
+   if not line.strip(): continue
+   row=json.loads(line); seen.add((row.get('dataset_id'),str(row.get('announcement_id'))))
+   if row.get('dataset_id') in counts: counts[row['dataset_id']]+=1
+ if task_file.exists():
+  for line in task_file.read_text(encoding='utf-8').splitlines():
+   if line.strip():
+    t=json.loads(line); prior_tasks[(t.get('dataset_id'),t.get('keyword'),t.get('market'),t.get('start'),t.get('end'))]=t
+ with data.open('a',encoding='utf-8') as out:
   for domain,keywords in DOMAINS.items():
    for keyword in keywords:
     for market in markets:
-     page=1; task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'pages_ok':0,'rows_seen':0,'status':'running'}
+     key=(domain,keyword,market,start,end); prior=prior_tasks.get(key)
+     if prior and prior.get('status')=='candidate_rows_acquired' and prior.get('pages_ok',0)>=prior.get('pages_target',0):
+      tasks.append(prior); continue
+     task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
+           'pages_ok':0,'pages_target':max_pages,'rows_seen':0,'status':'running','resumed':bool(prior)}
      try:
-      while page<=max_pages:
-       x=query(keyword,market,start,end,page,page_size); rows=x['announcements']; total=int(x.get('totalpages') or 0); task['pages_ok']+=1; task['rows_seen']+=len(rows)
+      # Resume from the first page not already completed for this task.
+      done_pages=set()
+      if prior:
+       done_pages=set(prior.get('completed_pages',[]))
+      total_pages=None
+      for page in range(1,max_pages+1):
+       if page in done_pages: continue
+       x=query(keyword,market,start,end,page,page_size); rows=x['announcements']
+       total=int(x.get('totalpages') or 0); total_pages=total or total_pages
+       task['pages_ok']+=1; task['rows_seen']+=len(rows); task.setdefault('completed_pages',[]).append(page)
        for item in rows:
         aid=str(item.get('announcementId') or '').strip(); rel=str(item.get('adjunctUrl') or '').lstrip('/')
         if not aid or not rel or (domain,aid) in seen: continue
-        seen.add((domain,aid)); url=BASE+rel
+        url=BASE+rel
         try:
          body=request(url,timeout=60)
          if not body.startswith(b'%PDF'): raise RuntimeError('download is not PDF')
          digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
-         out.write(json.dumps({'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'},ensure_ascii=False)+'\n'); out.flush(); counts[domain]+=1
-        except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'error':str(e)})
-       if not rows or (total and page>=total) or len(rows)<page_size: break
-       page+=1; time.sleep(.2)
+         row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
+         out.write(json.dumps(row,ensure_ascii=False)+'\\n'); out.flush(); seen.add((domain,aid)); counts[domain]+=1
+        except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'market':market,'error':str(e)})
+       task['pages_target']=min(max_pages,total_pages) if total_pages else max_pages
+       if not rows or (total_pages and page>=total_pages) or len(rows)<page_size: break
+       time.sleep(.2)
       task['status']='candidate_rows_acquired' if task['rows_seen'] else 'empty_unverified'
-     except Exception as e: task.update(status='failed',error=str(e)); errors.append({'task':task})
+     except Exception as e:
+      task.update(status='failed',error=f'{type(e).__name__}: {e}'); errors.append({'task':task})
      tasks.append(task)
- manifest={'datasets':list(DOMAINS),'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'limitations':['Keyword hits are candidate notices, not validated issuer/legal events or effective security status intervals.','Issuer identity, predecessor/successor security codes, legal entity IDs, control-transfer completion and asset delivery require separate source-document verification.','Raw announcement timestamp is not promoted to verified first_public_at or known_at.','Search results are not exhaustive; empty results are empty_unverified.']}
- (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
+     with task_file.open('a',encoding='utf-8') as checkpoint: checkpoint.write(json.dumps(task,ensure_ascii=False)+'\\n')
+ manifest={'datasets':list(DOMAINS),'date_range':{'start':start,'end':end},'markets':list(markets),'page_size':page_size,'max_pages':max_pages,'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'strict_pit_ready':False,'limitations':['Keyword hits are candidate notices, not validated issuer/legal events or effective security status intervals.','Issuer identity, predecessor/successor security codes, legal entity IDs, control-transfer completion and asset delivery require separate source-document verification.','Raw announcement timestamp is not promoted to verified first_public_at or known_at.','Search results are not exhaustive; empty results are empty_unverified.','Page windows are bounded by max_pages; full historical coverage is not implied.']}
+ (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/security-lifecycle'); p.add_argument('--max-pages',type=int,default=1); a=p.parse_args()
  try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),max_pages=a.max_pages)
