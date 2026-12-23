@@ -39,6 +39,11 @@ def test_cross_run_resume_skips_successful_date_and_keeps_rows_idempotent(tmp_pa
     first = collect(["20260102"], tmp_path, provider=provider)
     second = collect(["20260102"], tmp_path, provider=lambda **kw: (_ for _ in ()).throw(AssertionError("must skip")))
     assert second["counts"]["skipped_completed"] == 1
+    assert second["cumulative_counts"]["successful_dates"] == 1
+    assert second["cumulative_counts"]["raw_rows"] == 1
+    assert second["cumulative_counts"]["normalized_rows"] == 1
+    assert second["persisted_raw_rows"] == 1
+    assert second["persisted_normalized_rows"] == 1
     assert len((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()) == 1
     assert first["normalized_sha256"] == second["normalized_sha256"]
 
