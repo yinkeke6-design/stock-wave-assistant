@@ -264,9 +264,15 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51398852720",
-        "artifact": "lhb-bounded-smoke / 17691590059",
-        "blocker": "Bounded source smoke only; C2 full history and cross-run resume not proven; C4 normalized layer absent; C5 complete CONTRACT manifest not verified; C6 source_public_at/known_at unavailable; C7 forced-kill recovery not proven. One-day source smoke 2026-12-23 returned 75 rows; one-day connectivity only. Full history/pagination, seat identity reconciliation, normalized layer, PIT and forced-kill resume missing."
+        "last_run_id": "51400415198",
+        "artifact": "17689259771",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51400415198",
+        "rows": 75,
+        "artifact": "17689259771",
+        "sha": "abd34792dda9395a958c8158ca1785d3be57588014270abad71154d5c8622dee"
       }
     },
     {
@@ -550,8 +556,15 @@
         "C7": false,
         "contract_status": "partial",
         "last_run_id": "51399641239",
-        "artifact": "margin-financing-bounded-smoke / 17691061375",
-        "blocker": "C2 all-history exchange calendar and cross-run recovery not proven; C4 normalized layer absent; C5 complete CONTRACT manifest/field coverage not verified; C6 first_public_at/known_at absent; C7 forced-kill cross-run resume not tested. Two tasks remain empty_unverified."
+        "artifact": "17691061375",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51399641239",
+        "rows": 12354,
+        "empty": 2,
+        "artifact": "17691061375",
+        "sha": "67062397118963c5d8d737d9a2305244210b20784039f1275bffc518fe8cbfc7"
       }
     },
     {
@@ -568,9 +581,15 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51399166756",
-        "artifact": "block-trade-bounded-smoke / 17691300997",
-        "blocker": "C2 full historical pagination/coverage and cross-run resume not proven; C4 normalized layer absent; C5 complete contract manifest not verified; C6 first-public/known-at missing; C7 forced-kill recovery missing."
+        "last_run_id": "51400701393",
+        "artifact": "17692035421",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51400701393",
+        "rows": 70,
+        "artifact": "17692035421",
+        "sha": "f625926f5339573df63ae5d4cdc7016d5ac1a77b95555186ef1b69ba0e54b905"
       }
     },
     {
@@ -587,9 +606,15 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51398904222",
-        "artifact": "share-capital-bounded-smoke / 17690179197",
-        "blocker": "Bounded source smoke only; C2 full history and cross-run resume not proven; C4 normalized layer absent; C5 complete CONTRACT manifest not verified; C6 source_public_at/known_at unavailable; C7 forced-kill recovery not proven. Three-security smoke returned 16 rows for 2026-01-01 to 2026-12-23. Full universe/history, field semantics/corporate-action reconciliation, normalized layer, PIT and forced-kill resume missing."
+        "last_run_id": "51400710110",
+        "artifact": "17691423015",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51400710110",
+        "rows": 16,
+        "artifact": "17691423015",
+        "sha": "4a570dd988f4093c85243193604e562424130ab9a8c78880df83bd6e2e33d34c"
       }
     },
     {
@@ -606,9 +631,15 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51398916170",
-        "artifact": "insider-trades-bounded-smoke / 17691052095",
-        "blocker": "Bounded source smoke only; C2 full history and cross-run resume not proven; C4 normalized layer absent; C5 complete CONTRACT manifest not verified; C6 source_public_at/known_at unavailable; C7 forced-kill recovery not proven. Three-security smoke returned 270 candidate rows across management and shareholder feeds. Full code/date coverage, original announcement linkage, normalized layer, PIT and forced-kill resume missing."
+        "last_run_id": "51400770871",
+        "artifact": "17690508642",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51400770871",
+        "rows": 270,
+        "artifact": "17690508642",
+        "sha": "63a6b11f551b65166bdf387cd01af3d3e8e92b573b203c6e97edd6e522f1d6a0"
       }
     },
     {
