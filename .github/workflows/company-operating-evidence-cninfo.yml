@@ -6,6 +6,27 @@ on:
       - 'tests/test_collect_company_operating_evidence_cninfo.py'
       - '.github/workflows/company-operating-evidence-cninfo.yml'
   workflow_dispatch:
+    inputs:
+      start_date:
+        description: '采集开始日期 YYYY-MM-DD；建议按月/季度分批'
+        required: true
+        default: '2026-12-01'
+        type: string
+      end_date:
+        description: '采集结束日期 YYYY-MM-DD；建议按月/季度分批'
+        required: true
+        default: '2026-12-23'
+        type: string
+      page_size:
+        description: '每页记录数（1-100）'
+        required: true
+        default: '10'
+        type: string
+      max_pages:
+        description: '每个关键词/市场最大页数'
+        required: true
+        default: '2'
+        type: string
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,6 +38,7 @@ jobs:
       - run: python -m pip install pytest pypdf
       - run: python -m pytest -q tests/test_collect_company_operating_evidence_cninfo.py
   collect:
+    timeout-minutes: 45
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +47,15 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install pypdf
-      - run: python scripts/collect_company_operating_evidence_cninfo.py --start-date 2026-12-01 --end-date 2026-12-23 --markets sz,sh,bj --page-size 10 --max-pages 2 --output-dir artifacts/company-operating-evidence
+      - name: Collect selected historical window
+        run: >-
+          python scripts/collect_company_operating_evidence_cninfo.py
+          --start-date "${{ inputs.start_date || '2026-12-01' }}"
+          --end-date "${{ inputs.end_date || '2026-12-23' }}"
+          --markets sz,sh,bj
+          --page-size "${{ inputs.page_size || '10' }}"
+          --max-pages "${{ inputs.max_pages || '2' }}"
+          --output-dir artifacts/company-operating-evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
