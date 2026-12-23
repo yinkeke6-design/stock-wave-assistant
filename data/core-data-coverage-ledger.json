@@ -138,20 +138,23 @@
       "source": "BaoStock",
       "source_url": "https://www.baostock.com/",
       "requested_range": "monthly historical snapshots",
-      "actual_range": null,
-      "security_universe_count": null,
-      "record_count": null,
-      "file_count": null,
+      "actual_range": "2006-12-29..2026-12-10",
+      "security_universe_count": 5567,
+      "record_count": 820309,
+      "file_count": 4,
       "sha256": null,
       "first_public_at": null,
       "known_at": null,
       "captured_at": null,
       "time_precision": "monthly_snapshot",
-      "status": "running",
-      "run_id": "51230205836",
+      "status": "partial",
+      "run_id": null,
       "limitations": [
-        "4 collection shards running",
-        "No merged monthly snapshot artifact yet"
+        "Committed data/industry-history-summary.json reports 241 requested and 241 nonempty monthly snapshots, 820309 rows and 5567 unique codes across four gzip shard files.",
+        "Coverage begins 2006-12-29; sampled BaoStock query_stock_industry dates 1991, 1995, 2000 and 2005 returned zero rows.",
+        "BaoStock SDK does not expose query_stock_concept; no historical concept membership dataset is available from this adapter.",
+        "Monthly snapshots are not daily point-in-time membership; returned updateDate and historical revisions require source-level validation.",
+        "Historical ST/delisting and full-universe coverage remain incomplete; raw shard SHA-256 values and exact source run lineage are not recorded in the committed summary."
       ]
     },
     {
