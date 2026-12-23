@@ -92,7 +92,7 @@ def main():
             frame=fetch(stock=symbol)
             if frame is None or not hasattr(frame,"to_dict"):
                 raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
-            records=normalize_records(frame,code,captured)
+            records=normalize_records(frame,code,captured_at)
             if records:
                 rows.extend(records); successful.append(code)
             else:
@@ -108,7 +108,7 @@ def main():
     summary={
       "schema_version":1,"dataset_id":"financial_statements_raw_sina",
       "source":"AkShare stock_financial_report_sina","source_url":"https://finance.sina.com.cn/",
-      "captured_at":captured,"shard_index":a.shard_index,"shard_count":a.shard_count,
+      "collection_started_at":collection_started_at,"collection_finished_at":datetime.now(timezone.utc).isoformat(),"shard_index":a.shard_index,"shard_count":a.shard_count,
       "universe_source":"BaoStock query_stock_basic type=1",
       "universe_count_provider_returned":len(universe),"assigned_security_count":len(selected),
       "successful_security_count":len(successful),"empty_security_count":len(empty),
