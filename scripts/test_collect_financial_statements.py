@@ -31,5 +31,38 @@ class FinancialCollectorTests(unittest.TestCase):
         self.assertIsNone(rows[0]["known_at"])
         self.assertEqual(rows[0]["captured_at"], "2026-12-23T00:00:00+00:00")
 
+    def test_collects_all_three_statements_with_current_api_signature(self):
+        calls = []
+        def fake_fetch(*, symbol, indicator):
+            calls.append((symbol, indicator))
+            return pd.DataFrame([{"报告日": "2024-12-31", "公告日期": "2025-03-20", "项目值": 1}])
+        rows, nonempty, empty, errors = MODULE.collect_security_statements(fake_fetch, "sh.600000")
+        self.assertEqual(calls, [("sh600000", x) for x in MODULE.STATEMENT_TYPES])
+        self.assertEqual(set(nonempty), set(MODULE.STATEMENT_TYPES))
+        self.assertEqual(empty, [])
+        self.assertEqual(errors, [])
+        self.assertEqual(len(rows), 3)
+
+    def test_empty_statement_is_partial_not_success(self):
+        def fake_fetch(*, symbol, indicator):
+            if indicator == "现金流量表":
+                return pd.DataFrame()
+            return pd.DataFrame([{"报告日": "2024-12-31"}])
+        rows, nonempty, empty, errors = MODULE.collect_security_statements(fake_fetch, "sz.000001")
+        self.assertEqual(len(nonempty), 2)
+        self.assertEqual(empty, ["现金流量表"])
+        self.assertEqual(errors, [])
+        self.assertEqual(len(rows), 2)
+
+    def test_statement_request_error_is_not_silently_counted_as_success(self):
+        def fake_fetch(*, symbol, indicator):
+            if indicator == "利润表":
+                raise RuntimeError("source unavailable")
+            return pd.DataFrame([{"报告日": "2024-12-31"}])
+        rows, nonempty, empty, errors = MODULE.collect_security_statements(fake_fetch, "sz.000001")
+        self.assertEqual(len(nonempty), 2)
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(errors[0]["statement_type"], "利润表")
+
 if __name__ == "__main__":
     unittest.main()
