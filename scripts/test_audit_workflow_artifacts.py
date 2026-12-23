@@ -119,6 +119,25 @@ class ArtifactInventoryTests(unittest.TestCase):
         self.assertEqual(report["runs"][0]["artifact_count"], 3)
         self.assertEqual(report["runs"][0]["shard_artifact_counts"]["market"], 2)
 
+    def test_pull_request_validation_is_not_expected_to_upload_full_data_shards(self):
+        runs = [{
+            "id": 16,
+            "name": "Historical A-share data audit",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": "2026-12-23T00:00:00Z",
+        }]
+        report = build_inventory(runs, [], "2026-12-23T00:00:00Z")
+        self.assertFalse(any(
+            f["kind"] == "completed_data_run_without_artifacts"
+            for f in report["findings"]
+        ))
+        self.assertFalse(any(
+            f["kind"] == "shard_artifact_set_incomplete"
+            for f in report["findings"]
+        ))
+
     def test_non_data_runs_are_excluded(self):
         runs = [{
             "id": 13,
