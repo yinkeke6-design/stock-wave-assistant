@@ -106,3 +106,10 @@ These rows are explicitly `not_implemented`, not implied to exist. The existing 
 - D4-D8 repaired 8-shard backfill `51258197484`: started after adding push trigger; validator passed; 4 shards active and 4 queued at last audit. No complete artifact set yet.
 - Financial collector: found and corrected a literal-newline syntax defect in commit `053d7b92`; latest push acquisition `51258239150` is pending and has not started a job. Do not count prior failed run `51258119260` as validation of the correction.
 - CNINFO collector: corrected invalid newline in test fixture; latest test run `51258130500` passed. This proves the test suite, not full archive completeness.
+
+
+## Full eight-shard announcement failure audit — 2026-12-23
+
+A complete artifact audit of run `51230193028` found eight failed shards (0–7), not two. The failed calendar-date counts were shard 0=140, 1=151, 2=154, 3=141, 4=152, 5=150, 6=142, 7=149: 1,179 failed dates total. Shards 1 and 2 also showed AkShare's missing `公告类型` column error in addition to the zero-hit `代码` error.
+
+PR #135 has now been hardened further: it bypasses AkShare's DataFrame reshaping entirely and queries the raw Eastmoney endpoint, preserving source rows even when classification fields are absent. Explicit zero-hit responses remain `empty_unverified`, not verified no-announcement days. Shard 3 recovery succeeded; shard 0 was still running at last check. A matrix workflow has been added to recover shards 1,2,4,5,6,7 from their original checkpoints. No six-shard recovery result is claimed until artifacts and final manifests are inspected.
