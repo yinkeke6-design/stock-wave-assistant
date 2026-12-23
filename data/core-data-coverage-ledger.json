@@ -42,7 +42,7 @@
         "Downloaded and parsed four completed shard checkpoint artifacts: shards 0-3; 279 securities per shard, 1116 unique codes, 3746457 daily rows; ranges across artifacts 1990-12-19..2026-12-22.",
         "At latest job check: 4/20 shards completed, 4 in progress, 12 queued. The other 16 shards are not complete.",
         "These are per-security checkpoint artifacts, not a completed merged all-A dataset; no whole-run manifest or final merged dataset verified.",
-        "Separate BSE probe reported 369 securities but fetched only 169 list rows (pages 2 and 3 failed); only 6 per-security checkpoints existed and the BSE daily CSV contained header only because 11-column rows were rejected by a 12-column parser. Fix and isolated rerun are in PR #132.",
+        "Separate BSE probe reported 369 securities but fetched only 169 list rows (pages 2 and 3 failed); six old checkpoints existed, but BSE daily CSV had header only because 11-column rows were rejected and stale checkpoint ranges were not checked. PR #132 fixes row parsing, page caching/resume, stale checkpoint detection, and failed-code accounting; latest PR validation/collection run 51252113526 is pending, not yet a new data result.",
         "BaoStock security master historical completeness and delisted issuer coverage remain unverified.",
         "Daily price-limit history, point-in-time ST/board rules, exchange calendar reconciliation and suspension completeness are not included."
       ]
@@ -113,7 +113,7 @@
       "limitations": [
         "Downloaded shard-0 artifact proves 696 assigned securities, 0 successful, 696 failed, 0 records; all failures were caused by calling stock_financial_report_sina with unsupported keyword stock.",
         "All eight shard jobs in run 51238638812 concluded failure; all eight JSONL data files were empty.",
-        "Adapter signature fix and three-statement collection are under PR #130; PR validation is pending and no corrected acquisition artifact exists yet.",
+        "Adapter signature and all-three-statement collection fix are in PR #130, including bounded retries and strict partial-response accounting. Corrected acquisition run 51251829471 is pending; validation run 51251853731 is pending. No corrected acquisition artifact exists yet.",
         "Sina current report responses do not provide a complete historical restatement/PIT archive. first_public_at and known_at remain unset."
       ]
     },
