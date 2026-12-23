@@ -83,3 +83,9 @@ These rows are explicitly `not_implemented`, not implied to exist. The existing 
 - Shard 0 artifact: 404,402 deduplicated records, 518 successful dates, 140 failed dates; data SHA-256 `3361cdd8dbf1f2295cf85735c564ce50244d87e697ecd0656623848256753962`. Its Hugging Face upload was verified, but the shard job failed because the 140 dates were not collected.
 - Shard 3 remains 433,250 records, 517 successful dates, 141 failed dates; SHA-256 `979f781cd213f13dcf32958396e5dd471a0304818575a4c767f9e8bf95660ff9`.
 - Targeted recovery is running for shard 3 (`51256578367`) and queued for shard 0 (`51257098920`). Both use the saved shard checkpoints and retry only failed dates.
+
+
+## D4-D8 collector repair linked to inventory
+
+- The D4-D8 candidate collector used the same AkShare 1.20.88 empty-DataFrame path that caused `KeyError('代码')` in the announcement index collector.
+- PR #136 applies the narrow explicit-zero-hit Eastmoney fallback to D4-D8, preserves raw source rows, and keeps unrelated schema errors fatal. Its PR test workflow is queued; the 8-shard historical rerun has not started and no repaired candidate artifact is claimed.
