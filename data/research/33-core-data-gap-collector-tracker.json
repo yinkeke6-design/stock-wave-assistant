@@ -137,26 +137,26 @@
     {
       "dataset_id": "issuer_legal_entity_control_asset_history",
       "collector_pr": "PR #166",
-      "status": "first-page candidate sample only",
-      "limitation": "273条候选中的168条；PR #166真实任务54项中33项有候选、21项empty_unverified；workflow只采每个关键词/市场第1页，法律主体/控制权交割未核验"
+      "status": "resumable multi-page collector implemented; test passed; real multi-page artifact pending",
+      "limitation": "此前273条候选仅来自每任务第一页。PR #166新增日期/页大小/每次页数控制、追加式JSONL断点和跨运行续采；测试运行51376000757通过；真实多页产物尚未验收，法律主体/有效区间仍需核验"
     },
     {
       "dataset_id": "security_listing_delisting_name_change_history",
       "collector_pr": "PR #166",
-      "status": "first-page candidate sample only",
-      "limitation": "273条候选中的56条；PR #166仅采每个关键词/市场第1页；交易所历史名录及生效区间未对账"
+      "status": "resumable multi-page collector implemented; test passed; real multi-page artifact pending",
+      "limitation": "此前273条候选仅来自每任务第一页。PR #166新增日期/页大小/每次页数控制、追加式JSONL断点和跨运行续采；测试运行51376000757通过；真实多页产物尚未验收，法律主体/有效区间仍需核验"
     },
     {
       "dataset_id": "security_identifier_crosswalk_history",
       "collector_pr": "PR #166",
-      "status": "first-page candidate sample only",
-      "limitation": "273条候选中的7条；PR #166仅采每个关键词/市场第1页；不能据此确认前后证券代码/法律主体连续性"
+      "status": "resumable multi-page collector implemented; test passed; real multi-page artifact pending",
+      "limitation": "此前273条候选仅来自每任务第一页。PR #166新增日期/页大小/每次页数控制、追加式JSONL断点和跨运行续采；测试运行51376000757通过；真实多页产物尚未验收，法律主体/有效区间仍需核验"
     },
     {
       "dataset_id": "security_board_st_risk_status_history",
       "collector_pr": "PR #166; PR #167",
-      "status": "first-page candidate sample only",
-      "limitation": "273条候选中的42条；PR #166仅采每个关键词/市场第1页；ST历史有效区间与交易所规则未核验"
+      "status": "resumable multi-page collector implemented; test passed; real multi-page artifact pending",
+      "limitation": "此前273条候选仅来自每任务第一页。PR #166新增日期/页大小/每次页数控制、追加式JSONL断点和跨运行续采；测试运行51376000757通过；真实多页产物尚未验收，法律主体/有效区间仍需核验"
     },
     {
       "dataset_id": "macro_industry_market_time_series",
@@ -208,5 +208,5 @@
     "live_strategy_approval": false
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-23T15:54:00Z"
+  "last_updated_at": "2026-12-23T16:02:00Z"
 }
