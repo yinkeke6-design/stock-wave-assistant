@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 import pandas as pd
 
@@ -15,6 +16,20 @@ class FinancialCollectorTests(unittest.TestCase):
         flattened = [x["code"] for part in parts for x in part]
         self.assertEqual(len(flattened), len(set(flattened)))
         self.assertEqual(set(flattened), {x["code"] for x in universe})
+
+
+    def test_forced_fallback_universe_is_current_listed_and_source_labelled(self):
+        frame = pd.DataFrame([
+            {"code": "600000", "名称": "浦发银行"},
+            {"code": "000001", "名称": "平安银行"},
+            {"code": "430047", "名称": "诺思兰德"},
+        ])
+        with patch.dict(MODULE.os.environ, {"LONGXING_UNIVERSE_SOURCE": "akshare_current"}), \
+             unittest.mock.patch.object(MODULE.ak, "stock_info_a_code_name", return_value=frame):
+            universe = MODULE.get_universe()
+        self.assertEqual([x["code"] for x in universe], ["bj.430047", "sh.600000", "sz.000001"])
+        self.assertTrue(all(x["_universe_scope"] == "current_listed_only" for x in universe))
+        self.assertTrue(all(x["_universe_source"] == "AkShare stock_info_a_code_name" for x in universe))
 
     def test_invalid_shard_rejected(self):
         with self.assertRaises(ValueError):
