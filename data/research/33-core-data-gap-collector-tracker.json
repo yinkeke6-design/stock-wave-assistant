@@ -92,10 +92,10 @@
         "C6": true,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51392187250",
+        "last_run_id": "51392651982",
         "artifact": null,
         "coverage_model": "full_dump_per_symbol_or_window",
-        "blocker": "C2 blocked:source_capability — AkShare stock_tfp_em(date)无page/cursor；日期窗口dump不证明连续全历史。C7 blocked:live_execution_failure — run 51392187250 test job成功，但live_smoke在源请求前因workflow printf把\\n写成字面量而日期解析失败；artifact无、真实成功/空/失败计数无、无真实resume manifest。已定位并修复workflow，修复提交57e2b6c，待新Actions证据。PIT source_public_at/known_at=UNKNOWN。"
+        "blocker": "C2 blocked:source_capability — AkShare stock_tfp_em(date)无page/cursor；日期窗口dump不证明连续全历史。C7 blocked:live_execution_evidence — run 51392651982 test job成功6 passed，但live_smoke因push事件未包含在当时job条件中而skipped；run 51392187250曾因printf转义错误在真实请求前失败。修复printf的commit 57e2b6c已验证日期生成，live条件加入push的commit e08f5cc；但当前head未见该collector workflow的live运行/artifact。真实行/空/失败计数与真实resume manifest仍缺。PIT source_public_at/known_at=UNKNOWN。"
       }
     },
     {
