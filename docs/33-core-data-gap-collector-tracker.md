@@ -1,6 +1,6 @@
 # 33 core data gaps — collector progress tracker
 
-Updated 2026-12-23 from the core-data ledger and open collector PRs; latest CNINFO real-source candidate artifacts are inspected; pledge/reduction live verification remains pending. This tracker maps every original `not_implemented` dataset ID to an implementation/evidence PR. It is not a completion certificate.
+Updated 2026-12-24 from the core-data ledger, inspected real artifacts and latest collector changes. This tracker maps every original `not_implemented` dataset ID to an implementation/evidence PR; it is not a completion certificate. This tracker maps every original `not_implemented` dataset ID to an implementation/evidence PR. It is not a completion certificate.
 
 | # | Ledger dataset ID | Collector PR | Current evidence | Remaining boundary |
 |---:|---|---|---|---|
@@ -16,7 +16,7 @@ Updated 2026-12-23 from the core-data ledger and open collector PRs; latest CNIN
 | 10 | `shareholder_top10_and_control_changes` | PR #158; PR #166 | partial candidate | 单证券单季度前十大股东样本；控制权变更候选公告 |
 | 11 | `institutional_fund_holdings` | PR #156 | collector + tests | 季度机构持仓接口；全市场季度历史真实采集待核验 |
 | 12 | `research_visits_history` | PR #157 | real sample | 21,173条/4,718证券；实际仅约一年覆盖 |
-| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | partial real collection + resumable collector under live verification | 解禁曾真实返回29,122条；PR #171最新回归测试51373857119通过；真实采集仍运行中、无新产物；质押源为快照，PIT未验收 |
+| 13 | `pledge_reduction_unlocks_history` | PR #159; PR #171 | bounded resumable collector implemented; regression tests passed; live collection pending | 旧运行51373857119取消；artifact保留183页质押checkpoint但最终JSONL为空。PR #171已加每feed每轮20页上限、Actions缓存续采、追加去重和部分页落盘；最新测试51382066389通过，真实产物待核验；旧解禁样本29,122条，质押快照非PIT历史 |
 | 14 | `lhb_institutional_trading_history` | PR #151 | collector + tests | 龙虎榜机构交易采集器；完整历史真实覆盖未验收 |
 | 15 | `company_product_patent_certification_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集50条公告候选；非专利登记数据，需事实核验 |
 | 16 | `company_customer_supplier_order_history` | PR #162 | partial candidate acquisition + resumable collector verified | 已采集92条公告候选；不等于完整订单台账 |
@@ -26,10 +26,10 @@ Updated 2026-12-23 from the core-data ledger and open collector PRs; latest CNIN
 | 20 | `policy_news_original_source_archive` | PR #154 | collector + tests | 官方RSS/Atom来源归档；全政策来源覆盖未验收 |
 | 21 | `financial_statement_restatement_versions` | PR #163 | partial candidate acquisition + resumable collector verified | 已采集15条重述候选；原报告、报告期、更正值和首次披露时点未关联 |
 | 22 | `corporate_action_event_history` | PR #145 | small sample | 3证券/2024–2026样本；不是全市场全历史 |
-| 23 | `issuer_legal_entity_control_asset_history` | PR #166 | resumable multi-page collector implemented; test passed; real artifact pending | 原168条仅第一页候选；新增跨运行分页断点，测试通过；真实多页产物待验，法律主体未核验 |
-| 24 | `security_listing_delisting_name_change_history` | PR #166 | resumable multi-page collector implemented; test passed; real artifact pending | 原56条仅第一页候选；新增跨运行分页断点，真实多页产物待验，交易所生效区间未对账 |
-| 25 | `security_identifier_crosswalk_history` | PR #166 | resumable multi-page collector implemented; test passed; real artifact pending | 原7条仅第一页候选；新增跨运行分页断点，真实多页产物待验，代码/法律主体连续性未确认 |
-| 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | resumable multi-page collector implemented; test passed; real artifact pending | 原42条仅第一页候选；新增跨运行分页断点，真实多页产物待验，ST有效区间未核验 |
+| 23 | `issuer_legal_entity_control_asset_history` | PR #166 | cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted | 旧artifact 2026-12-01至23窗口，54任务、33有候选/21 empty_unverified、740条按任务候选统计、685 PDF；仅4任务多页。已加Actions跨运行checkpoint缓存，宽历史运行待验，法律主体/控制权有效区间未核验。 |
+| 24 | `security_listing_delisting_name_change_history` | PR #166 | cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted | 旧artifact仅2026-12-01至23，54任务的同一采集结果；跨运行缓存已加，宽历史运行待验，上市/退市/更名有效日期需交易所对账。 |
+| 25 | `security_identifier_crosswalk_history` | PR #166 | cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted | 旧artifact仅近期窗口候选；跨运行缓存已加，宽历史运行待验，代码映射和法律主体连续性未确认。 |
+| 26 | `security_board_st_risk_status_history` | PR #166; PR #167 | cross-run checkpoint cache added; broad-history run queued; historical artifact not yet accepted | 旧artifact仅近期窗口候选；跨运行缓存已加，宽历史运行待验，ST状态起止区间和板块规则仍需官方核验。 |
 | 27 | `macro_industry_market_time_series` | PR #164; PR #165 | partial real data | 宏观788条 + 商品624条；行业/市场序列和修订时点未齐 |
 | 28 | `historical_index_constituents_weights` | PR #160 | real sample | 4指数3,700条快照；历史生效日与全指数覆盖缺失 |
 | 29 | `margin_financing_short_selling_history` | PR #149 | collector + tests | 融资融券采集器；全历史、北交所和证券出借范围未验收 |
