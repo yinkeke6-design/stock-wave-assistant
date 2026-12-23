@@ -10,7 +10,7 @@ def file_ref(path):
 
 def write_artifact(root, manifest):
     raw = root / "raw.jsonl"
-    raw.write_text('{"source_id":"raw-1"}\\n', encoding="utf-8")
+    raw.write_text('{"source_id":"raw-1"}\n', encoding="utf-8")
     normalized = root / "normalized.jsonl"
     normalized.write_text(
         json.dumps({
@@ -19,7 +19,7 @@ def write_artifact(root, manifest):
             "source_public_at": "2026-10-28T18:00:00+08:00",
             "known_at": "2026-10-28T18:00:00+08:00",
             "captured_at": "2026-12-24T00:00:00+08:00",
-        }) + "\\n",
+        }) + "\n",
         encoding="utf-8",
     )
     checkpoint = root / "checkpoint.json"
@@ -105,7 +105,7 @@ def test_missing_pit_or_coverage_blocks(tmp_path):
     manifest["coverage"]["complete"] = False
     path = write_artifact(tmp_path, manifest)
     normalized = tmp_path / "normalized.jsonl"
-    normalized.write_text('{"id":"row-1","captured_at":"2026-12-24"}\\n', encoding="utf-8")
+    normalized.write_text('{"id":"row-1","captured_at":"2026-12-24"}\n', encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
@@ -118,7 +118,7 @@ def test_missing_pit_or_coverage_blocks(tmp_path):
 def test_hash_mismatch_is_blocked(tmp_path):
     manifest = complete_manifest()
     path = write_artifact(tmp_path, manifest)
-    (tmp_path / "raw.jsonl").write_text('{"source_id":"tampered"}\\n', encoding="utf-8")
+    (tmp_path / "raw.jsonl").write_text('{"source_id":"tampered"}\n', encoding="utf-8")
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert "raw SHA-256 mismatch" in result["errors"]
