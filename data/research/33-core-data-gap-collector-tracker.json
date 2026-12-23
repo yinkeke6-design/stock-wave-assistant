@@ -557,20 +557,20 @@
     {
       "dataset_id": "block_trade_history",
       "collector_pr": "PR #150",
-      "status": "collector + tests",
-      "limitation": "大宗交易采集器；完整历史覆盖未验收",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "AkShare stock_dzjy_mrmx adapter corrected to documented symbol/start_date/end_date parameters. Run 51399166756: 2026-12-23 returned 70 rows, empty_unverified=0, failed=0; artifact 17691300997, 5,314 bytes, ZIP SHA256 da316a59ff1562004e6592e2cfd7541b238f98c45551a334aa9aa069cdb246bb. One-day smoke only; full history, normalized layer, PIT and forced-kill resume missing.",
       "contract": {
-        "C1": false,
+        "C1": true,
         "C2": false,
-        "C3": false,
+        "C3": true,
         "C4": false,
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "51399166756",
+        "artifact": "block-trade-bounded-smoke / 17691300997",
+        "blocker": "C2 full historical pagination/coverage and cross-run resume not proven; C4 normalized layer absent; C5 complete contract manifest not verified; C6 first-public/known-at missing; C7 forced-kill recovery missing."
       }
     },
     {
