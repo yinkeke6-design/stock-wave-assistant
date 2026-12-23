@@ -25,7 +25,7 @@ def test_invalid_market_rejected(tmp_path):
 
 def test_cninfo_null_announcements_zero_total_are_empty_unverified(tmp_path,monkeypatch):
  import scripts.collect_security_lifecycle_control_events_cninfo as mod
- monkeypatch.setattr(mod,'query',lambda *a,**k:{'announcements':None,'totalRecordNum':0,'totalpages':0})
+ monkeypatch.setattr(mod,'request',lambda *a,**k:b'{"announcements":null,"totalRecordNum":0,"totalpages":0}')
  r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
  assert all(t['status']=='empty_unverified' for t in r['tasks'])
  assert r['strict_pit_ready'] is False
