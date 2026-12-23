@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install --upgrade pip pytest
+      - run: python -m pip install --upgrade pip pytest akshare
       - run: python -m pytest -q tests/test_collect_macro_economic_time_series.py
       - name: Collect four macro source feeds
         run: python scripts/collect_macro_economic_time_series.py --output-dir artifacts/macro-source-smoke
