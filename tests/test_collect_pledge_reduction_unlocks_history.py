@@ -106,13 +106,13 @@ def test_eastmoney_page_window_is_bounded_and_reports_pending_pages(tmp_path, mo
     import requests
     monkeypatch.setattr(requests,"get",lambda url,params,timeout,headers:(calls.append(int(params["pageNumber"])) or Response(int(params["pageNumber"]))))
     rows,detail=mod.collect_eastmoney_pages("pledges",tmp_path,retries=1,timeout=(1,1),max_pages_per_run=1)
-    assert [x["id"] for x in rows]==[1]
-    assert detail["pending_pages"]==[2,3,4]
-    assert detail["coverage_complete"] is False
-    rows,detail=mod.collect_eastmoney_pages("pledges",tmp_path,retries=1,timeout=(1,1),max_pages_per_run=1)
     assert [x["id"] for x in rows]==[1,2]
     assert detail["pending_pages"]==[3,4]
-    assert calls.count(1)==2 and calls.count(2)==1
+    assert detail["coverage_complete"] is False
+    rows,detail=mod.collect_eastmoney_pages("pledges",tmp_path,retries=1,timeout=(1,1),max_pages_per_run=1)
+    assert [x["id"] for x in rows]==[1,2,3]
+    assert detail["pending_pages"]==[4]
+    assert calls.count(1)==2 and calls.count(2)==1 and calls.count(3)==1
 
 
 def test_collect_appends_and_deduplicates_provider_rows_between_runs(tmp_path):
