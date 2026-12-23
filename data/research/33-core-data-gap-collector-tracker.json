@@ -100,9 +100,9 @@
     },
     {
       "dataset_id": "historical_price_limit_rules",
-      "collector_pr": "PR #167",
-      "status": "credential blocked",
-      "limitation": "Tushare stk_limit因缺TUSHARE_TOKEN未请求；规则手册/全历史未验收",
+      "collector_pr": "PR #167; PR #170",
+      "status": "collector + BaoStock calendar/universe discovery + bounded manual source-smoke workflow added; smoke not yet run",
+      "limitation": "PR #170 adds BaoStock query_trade_dates calendar discovery and query_all_stock(end_date) available-universe discovery with bounded manual smoke workflow; not yet dispatched. Tushare stk_limit remains blocked without TUSHARE_TOKEN; delisted universe, full history, dual-layer CONTRACT manifest and PIT not accepted.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -114,14 +114,14 @@
         "contract_status": "blocked",
         "last_run_id": "51343134271",
         "artifact": "17667001600（部分ST支路样本；价格限制支路无采集）",
-        "blocker": "TUSHARE_TOKEN缺失，stk_limit源请求未执行；现有代码有逐日/分页设计但无全历史覆盖证明；无完整raw+normalized双层、manifest/PIT及live恢复测试。blocked:credential。"
+        "blocker": "TUSHARE_TOKEN missing, so Tushare stk_limit has not been queried. PR #170 now adds a bounded manual BaoStock calendar/universe source-smoke path, but it has not been dispatched and is not evidence of acquisition. End-date available universe does not prove delisted coverage; no full-history coverage, raw+normalized CONTRACT artifact, strict PIT or forced-kill resume evidence."
       }
     },
     {
       "dataset_id": "historical_st_board_rules",
-      "collector_pr": "PR #167; PR #166",
-      "status": "partial real sample",
-      "limitation": "BaoStock isST/停牌状态已真实采集3只样本证券；完整证券宇宙、历史代码映射及交易所规则有效期仍未验收。",
+      "collector_pr": "PR #167; PR #170",
+      "status": "ST daily-status collector + BaoStock calendar/universe source-smoke path added; manual smoke not yet run",
+      "limitation": "PR #167 provides BaoStock daily isST/停牌样本; PR #170 adds trading-date and end-date available-universe discovery plus bounded manual smoke workflow, not yet dispatched. Official rulebook versions, delisted universe, effective intervals and PIT remain missing.",
       "contract": {
         "C1": false,
         "C2": false,
@@ -133,7 +133,7 @@
         "contract_status": "blocked",
         "last_run_id": "51343134271",
         "artifact": "17667001600（3证券ST状态样本，不是规则手册）",
-        "blocker": "现有BaoStock isST只提供3证券日状态样本，不等于历史板块/涨跌幅规则版本采集器；规则原文、板块适用区间、IPO窗口及PIT未建立。不得把状态样本冒充规则采集器。"
+        "blocker": "BaoStock isST daily status is not an official historical ST/board/price-limit rulebook. PR #170 adds a bounded manual source-smoke workflow but it has not run. Full universe including delisted securities, official rule effective intervals, raw+normalized artifact, strict PIT and forced-kill resume evidence remain missing."
       }
     },
     {
