@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python scripts/collect_company_operating_evidence_cninfo.py --start-date 2026-12-01 --end-date 2026-12-23 --markets sz,sh,bj --output-dir artifacts/company-operating-evidence
+      - run: python scripts/collect_company_operating_evidence_cninfo.py --start-date 2026-12-01 --end-date 2026-12-23 --markets sz,sh,bj --page-size 10 --max-pages 2 --output-dir artifacts/company-operating-evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
