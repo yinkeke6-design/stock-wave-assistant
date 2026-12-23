@@ -25,7 +25,7 @@ def collect(start_date,end_date,outdir,providers=None,retries=3,sleep_seconds=1.
     if start_date>end_date: raise ValueError('start_date must not exceed end_date')
     if retries<1: raise ValueError('retries must be >= 1')
     if providers is None:
-        ak=importlib.import_module('akshare'); providers={'reductions':(ak.stock_ggcg_em,{'symbol':'股东减持'}),'unlocks':(ak.stock_restricted_release_detail_em,{'start_date':start_date,'end_date':end_date})}
+        ak=importlib.import_module('akshare'); providers={'pledges':(ak.stock_gpzy_pledge_ratio_detail_em,{}),'reductions':(ak.stock_ggcg_em,{'symbol':'股东减持'}),'unlocks':(ak.stock_restricted_release_detail_em,{'start_date':start_date,'end_date':end_date})}
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True); data=outdir/'pledge_reduction_unlocks.jsonl'
     tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0}
     with data.open('w',encoding='utf-8') as out:
@@ -37,11 +37,11 @@ def collect(start_date,end_date,outdir,providers=None,retries=3,sleep_seconds=1.
             else:
                 captured=datetime.now(timezone.utc).isoformat()
                 for row in rows:
-                    event_date=row.get('变动截止日') or row.get('公告日') if kind=='reductions' else row.get('解禁时间')
+                    event_date=(row.get('质押开始日期') or row.get('公告日期')) if kind=='pledges' else ((row.get('变动截止日') or row.get('公告日')) if kind=='reductions' else row.get('解禁时间'))
                     out.write(json.dumps({'dataset_id':'pledge_reduction_unlocks_history','feed':kind,'event_date':event_date,'first_public_at':None,'known_at':None,'captured_at':captured,'source':'AkShare.'+fn.__name__,'source_record':row},ensure_ascii=False,default=str)+'\n')
                 task.update(status='candidate_rows_acquired',row_count=len(rows)); counts['rows']+=len(rows)
             tasks.append(task); out.flush()
-    manifest={'dataset_id':'pledge_reduction_unlocks_history','sources':['AkShare.stock_ggcg_em(symbol=股东减持)','AkShare.stock_restricted_release_detail_em(start_date,end_date)'],'query_range':[start_date,end_date],'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'limitations':['This collector covers shareholder reduction candidates and restricted-share unlocks; it does not yet collect pledge creation/release history.','Reduction change period and announcement date are preserved as source fields, not normalized to verified first-public time.','Unlock date is an event date, not disclosure time.','Provider historical range and completeness require independent reconciliation.','Empty results are empty_unverified, not proof of no events.']}
+    manifest={'dataset_id':'pledge_reduction_unlocks_history','sources':['AkShare.stock_gpzy_pledge_ratio_detail_em()','AkShare.stock_ggcg_em(symbol=股东减持)','AkShare.stock_restricted_release_detail_em(start_date,end_date)'],'query_range':[start_date,end_date],'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'limitations':['Pledge detail feed is a current provider snapshot of all records, not a verified point-in-time historical snapshot series.','Reduction change period and announcement date are preserved as source fields, not normalized to verified first-public time.','Unlock date is an event date, not disclosure time.','Provider historical range and completeness require independent reconciliation.','Empty results are empty_unverified, not proof of no events.']}
     (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--output-dir',default='artifacts/reduction-unlocks'); p.add_argument('--retries',type=int,default=3); a=p.parse_args()
