@@ -182,7 +182,7 @@ def main():
       "collection_started_at":collection_started_at,"collection_finished_at":datetime.now(timezone.utc).isoformat(),"shard_index":a.shard_index,"shard_count":a.shard_count,
       "universe_source":(selected[0].get("_universe_source","unknown") if selected else "unknown"),
       "universe_scope":(selected[0].get("_universe_scope","unknown") if selected else "unknown"),
-      "historical_delisted_included":false,
+      "historical_delisted_included":False,
       "universe_count_provider_returned":len(universe),"assigned_security_count":len(selected),
       "successful_security_count":len(successful),"partial_security_count":len(partial),"empty_security_count":len(empty),
       "statement_types":list(STATEMENT_TYPES),"statement_record_counts":statement_record_counts,
