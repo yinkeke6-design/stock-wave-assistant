@@ -1,4 +1,4 @@
-name: Pledge reduction and unlock history collector tests
+name: Pledge, reduction and unlock history collector
 on:
   pull_request:
     paths:
