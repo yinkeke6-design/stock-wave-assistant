@@ -19,6 +19,57 @@ def read_bs(rs):
         rows.append(list(rs.get_row_data()))
     return fields, rows
 
+def normalize_current_codes(rows, source):
+    records = []
+    for row in rows:
+        code = str(row.get("code", row.get("f12", ""))).strip()
+        name = str(row.get("名称", row.get("name", row.get("f14", "")))).strip()
+        if len(code) != 6 or not code.isdigit():
+            continue
+        if code.startswith(("60", "68", "90")):
+            prefix = "sh"
+        elif code.startswith(("00", "30")):
+            prefix = "sz"
+        elif code.startswith(("4", "8")):
+            prefix = "bj"
+        else:
+            continue
+        records.append({
+            "code": f"{prefix}.{code}", "code_name": name, "type": "1",
+            "_universe_source": source, "_universe_scope": "current_listed_only",
+        })
+    unique = {x["code"]: x for x in records}
+    if not unique:
+        raise RuntimeError(f"{source} returned no recognized A-share codes")
+    return sorted(unique.values(), key=lambda x: x["code"])
+
+def eastmoney_current_universe(opener=None):
+    # Independent raw JSON fallback: do not route through AkShare's SZSE HTML parser.
+    params = {
+        "pn": "1", "pz": "6000", "po": "1", "np": "1", "fltt": "2",
+        "invt": "2", "fid": "f3",
+        "fs": "m:1+t:2,m:1+t:23,m:0+t:6,m:0+t:80",
+        "fields": "f12,f14",
+    }
+    url = "https://push2.eastmoney.com/api/qt/clist/get?" + urllib.parse.urlencode(params)
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (compatible; LongxingResearch/1.0)",
+        "Accept": "application/json, text/plain, */*",
+        "Referer": "https://quote.eastmoney.com/center/gridlist.html",
+    })
+    open_url = opener or urllib.request.urlopen
+    with open_url(request, timeout=35) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    data = payload.get("data") if isinstance(payload, dict) else None
+    diff = data.get("diff") if isinstance(data, dict) else None
+    if not isinstance(diff, list) or not diff:
+        raise RuntimeError("Eastmoney current-listed universe response has no data.diff rows")
+    total = int(data.get("total", 0) or 0)
+    if total and len(diff) < total:
+        raise RuntimeError(f"Eastmoney universe truncated: expected {total}, received {len(diff)}")
+    return normalize_current_codes(diff, "Eastmoney push2 clist raw JSON")
+
+
 def get_universe():
     """Return a deterministic universe selected identically by every shard.
 
@@ -27,56 +78,6 @@ def get_universe():
     different universe ordering/counts would change modulo shard assignment.
     """
     mode = os.environ.get("LONGXING_UNIVERSE_SOURCE", "baostock").strip().lower()
-
-    def normalize_current_codes(rows, source):
-        records = []
-        for row in rows:
-            code = str(row.get("code", row.get("f12", ""))).strip()
-            name = str(row.get("名称", row.get("name", row.get("f14", "")))).strip()
-            if len(code) != 6 or not code.isdigit():
-                continue
-            if code.startswith(("60", "68", "90")):
-                prefix = "sh"
-            elif code.startswith(("00", "30")):
-                prefix = "sz"
-            elif code.startswith(("4", "8")):
-                prefix = "bj"
-            else:
-                continue
-            records.append({
-                "code": f"{prefix}.{code}", "code_name": name, "type": "1",
-                "_universe_source": source, "_universe_scope": "current_listed_only",
-            })
-        unique = {x["code"]: x for x in records}
-        if not unique:
-            raise RuntimeError(f"{source} returned no recognized A-share codes")
-        return sorted(unique.values(), key=lambda x: x["code"])
-
-    def eastmoney_current_universe(opener=None):
-        # Independent raw JSON fallback: do not route through AkShare's SZSE HTML parser.
-        params = {
-            "pn": "1", "pz": "6000", "po": "1", "np": "1", "fltt": "2",
-            "invt": "2", "fid": "f3",
-            "fs": "m:1+t:2,m:1+t:23,m:0+t:6,m:0+t:80",
-            "fields": "f12,f14",
-        }
-        url = "https://push2.eastmoney.com/api/qt/clist/get?" + urllib.parse.urlencode(params)
-        request = urllib.request.Request(url, headers={
-            "User-Agent": "Mozilla/5.0 (compatible; LongxingResearch/1.0)",
-            "Accept": "application/json, text/plain, */*",
-            "Referer": "https://quote.eastmoney.com/center/gridlist.html",
-        })
-        open_url = opener or urllib.request.urlopen
-        with open_url(request, timeout=35) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-        data = payload.get("data") if isinstance(payload, dict) else None
-        diff = data.get("diff") if isinstance(data, dict) else None
-        if not isinstance(diff, list) or not diff:
-            raise RuntimeError("Eastmoney current-listed universe response has no data.diff rows")
-        total = int(data.get("total", 0) or 0)
-        if total and len(diff) < total:
-            raise RuntimeError(f"Eastmoney universe truncated: expected {total}, received {len(diff)}")
-        return normalize_current_codes(diff, "Eastmoney push2 clist raw JSON")
 
     def akshare_current_universe():
         errors = []
