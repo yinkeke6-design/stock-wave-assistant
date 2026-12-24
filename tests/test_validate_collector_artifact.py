@@ -62,7 +62,7 @@ def complete_manifest():
         "parameters": {"start": "1990-01-01", "end": "2026-12-23"},
         "time_window": {"start": "1990-01-01", "end": "2026-12-23"},
         "tasks": [{"status": "completed"}],
-        "counts": {"failed": 0, "empty_unverified": 0},
+        "counts": {"failed": 0, "empty_unverified": 0, "duplicate_primary_keys": 0},
         "coverage": {
             "complete": True,
             "universe": "all-covered-securities",
