@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Live audit of BaoStock's historical breadth source and its universe/PIT limits."""
 from __future__ import annotations
-import json, socket
+import json, socket, time
 from collections import Counter
 import baostock as bs
 
@@ -13,25 +13,46 @@ def read_all(result):
         rows.append(dict(zip(result.fields,result.get_row_data())))
     return rows
 
+def query_with_retry(label, query, attempts=4):
+    last_error=None
+    for attempt in range(1, attempts+1):
+        result=query()
+        try:
+            rows=read_all(result)
+            return result, rows
+        except Exception as exc:
+            last_error=f"{type(exc).__name__}: {exc}"
+            print(json.dumps({"probe":label,"attempt":attempt,"attempts":attempts,"error":last_error},ensure_ascii=False),flush=True)
+            if attempt < attempts:
+                try:
+                    bs.logout()
+                except Exception:
+                    pass
+                time.sleep(min(2 * attempt, 8))
+                login=bs.login()
+                if login.error_code != "0":
+                    last_error=f"relogin failed: {login.error_code} {login.error_msg}; prior={last_error}"
+    raise RuntimeError(f"{label} failed after {attempts} attempts: {last_error}")
+
 def main():
-    socket.setdefaulttimeout(30)
+    socket.setdefaulttimeout(45)
     login=bs.login()
     if login.error_code != "0":
         raise RuntimeError(f"BaoStock login failed: {login.error_code} {login.error_msg}")
     try:
-        master_result=bs.query_stock_basic()
-        master=read_all(master_result)
+        master_result, master=query_with_retry("query_stock_basic", bs.query_stock_basic)
         equities=[r for r in master if r.get("type")=="1" and r.get("code")]
         unique={r["code"]:r for r in equities}
         exchanges=Counter(code.split(".",1)[0] for code in unique)
         statuses=Counter(r.get("status","UNKNOWN") for r in unique.values())
         known_delisted=("sh.600002","sz.000003")
-        history=bs.query_history_k_data_plus(
-            "sh.600000",
-            "date,code,open,high,low,close,preclose,volume,amount,adjustflag,turn,tradestatus,pctChg,isST",
-            start_date="2026-12-23",end_date="2026-12-23",
-            frequency="d",adjustflag="3")
-        sample_rows=read_all(history)
+        history, sample_rows=query_with_retry(
+            "query_history_k_data_plus",
+            lambda: bs.query_history_k_data_plus(
+                "sh.600000",
+                "date,code,open,high,low,close,preclose,volume,amount,adjustflag,turn,tradestatus,pctChg,isST",
+                start_date="2026-12-23",end_date="2026-12-23",
+                frequency="d",adjustflag="3"))
         fields=list(history.fields)
         result={
             "source":"BaoStock public SDK",
