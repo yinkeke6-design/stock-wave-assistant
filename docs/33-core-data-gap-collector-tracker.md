@@ -96,3 +96,12 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 
 
 - Follow-up retry hardening advanced PR #161 to HEAD `14ab8f1ae80c2197440c8158c8f4cd07c6d0d319`: BaoStock probe retries capped at 2 attempts with a 20-second socket timeout; the probe step is capped at 210 seconds and the job at 12 minutes. The prior run `51571175337` was still stuck at probe step when checked; no Actions result is available for the latest HEAD. Tracker JSON records this as UNKNOWN, not PASS.
+
+
+### PR #161 — successful BaoStock retry and checkpoint evidence (run 51571175337)
+
+- Run `51571175337` completed all steps successfully on prior retry HEAD `9360b524bc2d6ad2e8c397368fe7d025531cc675`; 9 tests passed.
+- BaoStock probe: 5,569 security-master rows (SH 2,469, SZ 3,100; status 0=345, 1=5,224); both sampled delisted codes present; daily history fields still have no official publication timestamp; BSE/historical delisted-BSE completeness remains unverified.
+- Forced-kill/resume smoke: 103 total rows, 81 added after resume, 0 failed, 0 empty-unverified, 0 duplicate primary keys, resumed=1; strict PIT false.
+- Artifact [17762705216](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571175337/artifacts/17762705216), ZIP SHA256 `a6a87a0845091eb01b04034044370b9f1e3fdb6cefcba6f6e1846043fb727376`.
+- Latest bounded-runtime HEAD `14ab8f1ae80c2197440c8158c8f4cd07c6d0d319` has a separate run `51571510134` in progress; do not transfer the prior run's PASS to this HEAD. C2/C6 remain unpassed.
