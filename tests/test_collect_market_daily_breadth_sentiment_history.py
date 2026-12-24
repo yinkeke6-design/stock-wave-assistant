@@ -45,3 +45,11 @@ def test_failed_task_is_not_checkpointed(tmp_path):
 def test_read_dates_validates(tmp_path):
     p=tmp_path/'dates.txt'; p.write_text('20261223',encoding='utf-8')
     assert read_dates(p)==['20261223']
+
+
+def test_empty_or_failed_run_still_writes_checkpoint(tmp_path):
+    result = collect(['20261223'], tmp_path, providers={'limit_up': lambda date: []})
+    checkpoint = json.loads((tmp_path / 'checkpoint.json').read_text())
+    assert checkpoint == {'completed': []}
+    assert (tmp_path / 'manifest.json').is_file()
+    assert result['counts']['empty_unverified'] == 1
