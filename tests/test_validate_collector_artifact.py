@@ -260,3 +260,33 @@ def test_pit_provenance_rejects_evidence_for_different_raw_content(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("not cryptographically bound" in item for item in result["errors"])
+
+def test_duplicate_normalized_primary_key_blocks(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    first = json.loads(normalized.read_text(encoding="utf-8"))
+    duplicate = dict(first)
+    duplicate["source_record_id"] = "report-1"
+    normalized.write_text(json.dumps(first) + "\\n" + json.dumps(duplicate) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("duplicate normalized primary key" in item for item in result["errors"])
+
+
+def test_missing_primary_key_contract_blocks(tmp_path):
+    manifest = complete_manifest()
+    manifest.pop("primary_key_fields")
+    result = validate(write_artifact(tmp_path, manifest))
+    assert result["status"] == "BLOCKED"
+    assert any("primary_key_fields" in item for item in result["errors"])
+
+
+def test_nonzero_duplicate_count_blocks(tmp_path):
+    manifest = complete_manifest()
+    manifest["counts"]["duplicate_primary_keys"] = 1
+    result = validate(write_artifact(tmp_path, manifest))
+    assert result["status"] == "BLOCKED"
+    assert any("counts.duplicate_primary_keys" in item for item in result["errors"])
