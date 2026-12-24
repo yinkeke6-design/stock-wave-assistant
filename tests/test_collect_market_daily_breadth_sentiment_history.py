@@ -28,6 +28,7 @@ def test_successful_task_resumes_without_duplicate_rows(tmp_path):
     collect(['20261223'],tmp_path,providers={'limit_up':source})
     r=collect(['20261223'],tmp_path,providers={'limit_up':source})
     assert calls['n']==1 and r['counts']['resumed']==1
+    assert r['tasks'][0]['resumed_from_checkpoint'] is True
     assert len((tmp_path/'raw.jsonl').read_text().splitlines())==1
 
 def test_failed_task_is_not_checkpointed(tmp_path):
