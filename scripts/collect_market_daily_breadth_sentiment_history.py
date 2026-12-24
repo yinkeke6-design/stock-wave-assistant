@@ -91,8 +91,8 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                             continue
                         seen_keys.add(pk)
                         known_at=captured
-                        record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'known_at':known_at,'captured_at':captured,'source_record':row}
-                        normalized_record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'known_at':known_at,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}}
+                        record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'source_public_at_verified':row.get('source_public_at_verified') is True,'source_publication_evidence':row.get('source_publication_evidence') or {},'known_at':known_at,'captured_at':captured,'source_record':row}
+                        normalized_record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'source_public_at_verified':row.get('source_public_at_verified') is True,'source_publication_evidence':row.get('source_publication_evidence') or {},'known_at':known_at,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}}
                         rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
                         nout.write(json.dumps(normalized_record,ensure_ascii=False,default=str)+'\n')
                         written+=1
@@ -132,6 +132,8 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
             and len(str(evidence.get('source_payload_sha256') or '')) == 64
             and bool(evidence.get('publisher'))
             and bool(evidence.get('url'))
+            and (outdir / str(evidence.get('source_payload_path') or '__missing__')).is_file()
+            and digest(outdir / str(evidence.get('source_payload_path') or '__missing__')) == evidence.get('source_payload_sha256')
         )
     pit_source_public_count=sum(1 for row in raw_records if has_publication_provenance(row))
     pit_known_count=sum(1 for row in raw_records if row.get('known_at'))
