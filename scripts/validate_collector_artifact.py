@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import ast
+import os
 import hashlib
 import ipaddress
 import json
 from pathlib import Path
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 from typing import Any
 
 GOOD_STATUSES = {"acquired", "completed"}
@@ -328,7 +330,46 @@ def validate_coverage_evidence(
 
 
 
-def validate(manifest_path: Path) -> dict[str, Any]:
+def verify_github_action_run(
+    run_id: str, repository: str, token: str, label: str,
+    errors: list[str], urlopen_fn: Any = None,
+) -> None:
+    opener = urlopen_fn or urlopen
+    url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}"
+    request = Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "longxing-contract-validator/1.0",
+    })
+    try:
+        with opener(request, timeout=15) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        errors.append(f"{label} GitHub Actions run verification failed: {exc}")
+        return
+    if not isinstance(payload, dict):
+        errors.append(f"{label} GitHub Actions run response is not an object")
+        return
+    if payload.get("id") != int(run_id):
+        errors.append(f"{label} GitHub Actions API returned a different run id")
+    if payload.get("status") != "completed" or payload.get("conclusion") != "success":
+        errors.append(f"{label} GitHub Actions run is not completed with success conclusion")
+    if payload.get("html_url") != f"https://github.com/{repository}/actions/runs/{run_id}":
+        errors.append(f"{label} GitHub Actions run URL does not match repository and run id")
+    repo_data = payload.get("repository")
+    if not isinstance(repo_data, dict) or repo_data.get("full_name", "").lower() != repository.lower():
+        errors.append(f"{label} GitHub Actions run belongs to a different repository")
+    head_sha = payload.get("head_sha")
+    if not isinstance(head_sha, str) or len(head_sha) != 40 or any(ch not in "0123456789abcdef" for ch in head_sha.lower()):
+        errors.append(f"{label} GitHub Actions run has invalid head_sha")
+
+
+def validate(
+    manifest_path: Path, *, verify_github_runs: bool = True,
+    repository: str | None = None, token: str | None = None,
+    urlopen_fn: Any = None,
+) -> dict[str, Any]:
     errors: list[str] = []
     manifest_path = manifest_path.resolve()
     root = manifest_path.parent
@@ -500,6 +541,16 @@ def validate(manifest_path: Path) -> dict[str, Any]:
             value = tests.get(key)
             if not isinstance(value, str) or not value.isdigit():
                 errors.append(f"tests.{key} must be a numeric GitHub Actions run id")
+        if verify_github_runs:
+            repository = repository or os.environ.get("GITHUB_REPOSITORY")
+            token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+            if not repository or not token:
+                errors.append("GitHub Actions run authenticity requires GITHUB_REPOSITORY and GITHUB_TOKEN (actions:read)")
+            else:
+                for key in ("unit_test_run_id", "live_run_id", "forced_kill_resume_run_id"):
+                    value = tests.get(key)
+                    if isinstance(value, str) and value.isdigit():
+                        verify_github_action_run(value, repository, token, f"tests.{key}", errors, urlopen_fn)
         resume_payload = load_json_evidence(
             root, tests.get("forced_kill_resume_evidence"),
             "tests.forced_kill_resume_evidence", errors,
