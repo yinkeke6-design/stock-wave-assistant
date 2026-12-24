@@ -4,7 +4,7 @@
   "stage": "S2",
   "pr": 161,
   "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-  "head_sha_before_this_ledger_commit": "03ceccf6f7fd04b0cdd16a7abfc86cabb4ea8809",
+  "head_sha_before_this_ledger_commit": "9b0633d347b80f5423c31d3c7f27657471d9b3f6",
   "status": "partial",
   "gate_status": "BLOCKED",
   "contract_pass": false,
@@ -32,6 +32,16 @@
         "run_id": "51595267008",
         "result": "FAILURE",
         "failure": "page=3 page_size=100: 10 attempts HTTP 502; workflow step timed out at 5 minutes"
+      },
+      {
+        "run_id": "51598461244",
+        "result": "FAILURE",
+        "failure": "BSE universe step completed failure; page=4 page_size=100 returned 10 attempts HTTP 502; fallback request ended HTTP 502 after 8 attempts; artifact uploaded successfully."
+      },
+      {
+        "run_id": "51599039195",
+        "result": "FAILURE",
+        "failure": "BSE universe step completed failure; same Eastmoney BSE listing source returned HTTP 502 (exact failed page not asserted from available log excerpt); artifact uploaded successfully."
       }
     ],
     "same_source_retry_prohibited": true,
@@ -45,7 +55,29 @@
       "duplicate_primary_keys": 0,
       "raw_rows": 113,
       "normalized_rows": 113,
-      "rows_new_this_process": 81
+      "rows_new_this_process": 81,
+      "latest_repeated_runs": [
+        {
+          "run_id": "51598461244",
+          "rows": 113,
+          "empty_unverified": 0,
+          "failed": 0,
+          "duplicate_primary_keys": 0,
+          "raw_rows": 113,
+          "normalized_rows": 113,
+          "rows_new_this_process": 81
+        },
+        {
+          "run_id": "51599039195",
+          "rows": 113,
+          "empty_unverified": 0,
+          "failed": 0,
+          "duplicate_primary_keys": 0,
+          "raw_rows": 113,
+          "normalized_rows": 113,
+          "rows_new_this_process": 81
+        }
+      ]
     },
     "cninfo_delisting_candidates": {
       "candidate_rows": 2,
@@ -74,6 +106,13 @@
           "page": 3,
           "http_502_attempts": 10
         }
+      ],
+      "failed_run_ids": [
+        "51593735870",
+        "51593746141",
+        "51595267008",
+        "51598461244",
+        "51599039195"
       ]
     }
   },
@@ -90,7 +129,14 @@
     "source_public_at_present": 0,
     "source_public_at_missing": 113,
     "known_at_present": 113,
-    "strict_pit_ready": false
+    "strict_pit_ready": false,
+    "latest_repeated_runs": {
+      "records": 113,
+      "source_public_at_present": 0,
+      "source_public_at_missing": 113,
+      "known_at_present": 113,
+      "strict_pit_ready": false
+    }
   },
   "artifacts": [
     {
@@ -112,6 +158,20 @@
       "artifact_id": "17772702609",
       "size_bytes": 269838,
       "sha256": "515e22cc9cd343199684f1b1426d0aac8847b676eeb2cbd484dff546ab0d0832",
+      "local_sha256_verified": true
+    },
+    {
+      "run_id": "51598461244",
+      "artifact_id": "17772843858",
+      "size_bytes": 269870,
+      "sha256": "f877e85a0b60c20eed1232802d05c24beec28e304efcb1959a80372cc62e8783",
+      "local_sha256_verified": true
+    },
+    {
+      "run_id": "51599039195",
+      "artifact_id": "17772819230",
+      "size_bytes": 269882,
+      "sha256": "ef53b37411766430888dea16c4eb29187aa2fb219ec779cc3045d9a99d3f7735",
       "local_sha256_verified": true
     }
   ],
@@ -224,5 +284,6 @@
         "2026-12-24T13:39:12.6304203Z Artifact market-breadth-contract-smoke.zip successfully finalized. Artifact ID 17772702609"
       ]
     }
-  ]
+  ],
+  "same_source_retry_prohibited": true
 }
