@@ -1,7 +1,13 @@
 import hashlib
+import io
 import json
 
-from scripts.validate_collector_artifact import validate
+from scripts.validate_collector_artifact import validate as validate_with_github
+from scripts.validate_collector_artifact import verify_github_action_run
+
+
+def validate(path):
+    return validate_with_github(path, verify_github_runs=False)
 
 
 def file_ref(path):
@@ -509,3 +515,43 @@ def test_coverage_reconciliation_requires_hashed_authoritative_universe_snapshot
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("universe_source_snapshot" in item for item in result["errors"])
+
+
+def test_github_run_verification_rejects_fake_numeric_run_id():
+    errors = []
+    payload = {
+        "id": 999,
+        "status": "completed",
+        "conclusion": "success",
+        "html_url": "https://github.com/owner/repo/actions/runs/1001",
+        "repository": {"full_name": "owner/repo"},
+        "head_sha": "a" * 40,
+    }
+    opener = lambda request, timeout: io.BytesIO(json.dumps(payload).encode("utf-8"))
+    verify_github_action_run("1001", "owner/repo", "token", "unit_test", errors, opener)
+    assert any("different run id" in item for item in errors)
+
+
+def test_github_run_verification_requires_success_run_from_same_repository():
+    errors = []
+    payload = {
+        "id": 1001,
+        "status": "completed",
+        "conclusion": "failure",
+        "html_url": "https://github.com/other/repo/actions/runs/1001",
+        "repository": {"full_name": "other/repo"},
+        "head_sha": "a" * 40,
+    }
+    opener = lambda request, timeout: io.BytesIO(json.dumps(payload).encode("utf-8"))
+    verify_github_action_run("1001", "owner/repo", "token", "unit_test", errors, opener)
+    assert any("not completed with success" in item for item in errors)
+    assert any("different repository" in item for item in errors)
+    assert any("URL does not match" in item for item in errors)
+
+
+def test_strict_validation_blocks_when_github_run_authentication_is_not_available(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    result = validate_with_github(path, verify_github_runs=True, repository=None, token=None)
+    assert result["status"] == "BLOCKED"
+    assert any("GITHUB_REPOSITORY and GITHUB_TOKEN" in item for item in result["errors"])
