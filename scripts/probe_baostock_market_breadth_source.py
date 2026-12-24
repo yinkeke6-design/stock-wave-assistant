@@ -35,7 +35,7 @@ def query_with_retry(label, query, attempts=2):
     raise RuntimeError(f"{label} failed after {attempts} attempts: {last_error}")
 
 def main():
-    socket.setdefaulttimeout(20)
+    socket.setdefaulttimeout(60)
     login=bs.login()
     if login.error_code != "0":
         raise RuntimeError(f"BaoStock login failed: {login.error_code} {login.error_msg}")
