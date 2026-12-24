@@ -69,6 +69,20 @@ def select_sample_codes(master_rows):
         selected.append(str(matches[0]["code"]))
     return selected
 
+def assess_contract_gate(report, bse_manifest=None, session_reconciliation=None):
+    """Fail closed unless historical BSE and per-session universe evidence are proven."""
+    bse_ok = bool(bse_manifest and bse_manifest.get("coverage_complete") is True and bse_manifest.get("historical_delisted_bse_coverage") is True)
+    reconciliation_ok = bool(session_reconciliation and session_reconciliation.get("all_sessions_reconciled") is True and session_reconciliation.get("missing_unexplained", 1) == 0)
+    c2_blockers = []
+    if not bse_ok:
+        c2_blockers.append("current BSE list/daily bars do not prove historical delisted-BSE coverage")
+    if not reconciliation_ok:
+        c2_blockers.append("per-session expected/observed/suspended/missing reconciliation is absent or incomplete")
+    c2 = not c2_blockers
+    c6 = report.get("source_public_at_verified") is True
+    return {"C2": {"pass": c2, "blockers": c2_blockers}, "C6": {"pass": c6, "blocker": None if c6 else "official source_public_at is not verified; retrieval known_at cannot substitute"}, "contract_pass": c2 and c6}
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--output",default="artifacts/market-breadth/source-audit")
@@ -141,6 +155,7 @@ def main():
             "official_publication_time_field_present":official_time_fields,
             "source_public_at":"UNKNOWN" if not official_time_fields else "FIELD_PRESENT_REQUIRES_SEMANTIC_REVIEW",
             "coverage_complete":False,
+            "source_public_at_verified":False,
             "blockers":[
                 "BaoStock master is a source snapshot, not independently authenticated as the complete historical SH/SZ/BSE issuer universe.",
                 "BaoStock master and daily samples do not include BSE securities.",
