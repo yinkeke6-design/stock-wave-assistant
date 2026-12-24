@@ -40,10 +40,20 @@ def audit(source_dir, bse_dir, market_dir):
 
     historical_path = bse_dir / "bse_historical_identity.jsonl"
     historical_rows = load_jsonl(historical_path) if historical_path.exists() else []
-    historical_official = bool(historical_rows) and all(
-        r.get("code") and r.get("ipoDate") and r.get("outDate")
-        and official_url(r.get("source_url")) and aware_timestamp(r.get("source_public_at"))
-        for r in historical_rows
+    historical_manifest_path = bse_dir / "bse_historical_identity_manifest.json"
+    historical_manifest = json.loads(historical_manifest_path.read_text(encoding="utf-8")) if historical_manifest_path.exists() else {}
+    historical_official = (
+        bool(historical_rows)
+        and historical_manifest.get("source_authenticity_verified") is True
+        and historical_manifest.get("coverage_complete") is True
+        and historical_manifest.get("reported_total") == len(historical_rows)
+        and historical_manifest.get("pages_fetched") == historical_manifest.get("pages_expected")
+        and historical_manifest.get("source_url") and official_url(historical_manifest.get("source_url"))
+        and all(
+            r.get("code") and r.get("ipoDate") and r.get("outDate")
+            and official_url(r.get("source_url")) and aware_timestamp(r.get("source_public_at"))
+            for r in historical_rows
+        )
     )
     delisted_rows = [r for r in historical_rows if str(r.get("outDate", "")).strip()]
     reconciliation_path = bse_dir / "session_reconciliation.json"
@@ -73,6 +83,10 @@ def audit(source_dir, bse_dir, market_dir):
             and evidence.get("published_at") == timestamp
             and evidence.get("publisher")
             and evidence.get("document_id")
+            and evidence.get("source_field")
+            and isinstance(evidence.get("source_payload_sha256"), str)
+            and len(evidence.get("source_payload_sha256", "")) == 64
+            and all(ch in "0123456789abcdef" for ch in evidence.get("source_payload_sha256", "").lower())
             and official_url(evidence.get("url"))
         )
         if valid:
@@ -93,6 +107,7 @@ def audit(source_dir, bse_dir, market_dir):
         "historical_bse_roster_rows": len(historical_rows),
         "historical_bse_delisted_rows": len(delisted_rows),
         "historical_bse_roster_official_and_timestamped": historical_official,
+        "historical_bse_manifest": historical_manifest,
         "per_session_reconciliation_present": reconciliation_ok,
         "C2": {"pass": c2_pass, "blockers": c2_blockers},
         "live_records": len(normalized),
