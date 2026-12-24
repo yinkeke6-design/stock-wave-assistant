@@ -38,14 +38,43 @@ def write_artifact(root, manifest):
         "known_at": "2026-10-28T18:00:00+08:00",
     }
     evidence.write_text(json.dumps(evidence_payload), encoding="utf-8")
+    coverage = root / "coverage.json"
+    coverage.write_text(json.dumps({
+        "coverage_schema": "longxing.coverage-reconciliation.v1",
+        "method": "cursor",
+        "requested_start": "1990-01-01",
+        "requested_end": "2026-12-23",
+        "expected_units": 2,
+        "observed_units": 2,
+        "missing_units": 0,
+        "sampled_years": [1990, 2026],
+        "sampled_units": ["000001", "600000"],
+        "source_url": "https://www.sse.com.cn/report",
+    }), encoding="utf-8")
+    resume_evidence = root / "resume-evidence.json"
+    resume_evidence.write_text(json.dumps({
+        "resume_schema": "longxing.forced-resume-evidence.v1",
+        "run_id": "resume-run-2",
+        "forced_kill": True,
+        "resumed": True,
+        "duplicate_primary_keys": 0,
+        "pre_kill_checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+        "post_resume_checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+    }), encoding="utf-8")
     row = json.loads(normalized.read_text(encoding="utf-8"))
     row_evidence = {**file_ref(evidence), "source_url": evidence_payload["source_url"], "source_record_id": "report-1"}
     row["source_public_at_evidence"] = row_evidence
     row["known_at_evidence"] = row_evidence
     normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"] = {"raw": file_ref(raw), "normalized": file_ref(normalized)}
+    manifest["pagination"].update({
+        "pages_fetched": 2,
+        "end_of_stream": True,
+    })
     manifest["pagination"]["checkpoint"] = file_ref(checkpoint)
-    manifest["coverage"]["evidence"] = [file_ref(evidence)]
+    manifest["coverage"]["evidence"] = [file_ref(coverage)]
+    manifest["tests"]["forced_kill_resume_run_id"] = "resume-run-2"
+    manifest["tests"]["forced_kill_resume_evidence"] = file_ref(resume_evidence)
     for task in manifest.get("tasks", []):
         if isinstance(task, dict):
             task["evidence"] = file_ref(evidence)
@@ -375,9 +404,21 @@ def test_evidence_timestamp_mismatch_is_rejected(tmp_path):
 
 
 def test_coverage_claim_without_reconciliation_evidence_is_blocked(tmp_path):
-    """A hashed generic evidence file plus coverage.complete=true is not C2 proof."""
+    """A generic hashed file cannot stand in for structured C2 reconciliation."""
     manifest = complete_manifest()
     path = write_artifact(tmp_path, manifest)
+    manifest["coverage"]["evidence"] = [file_ref(tmp_path / "checkpoint.json")]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("coverage reconciliation evidence" in item for item in result["errors"])
+
+
+def test_forced_resume_boolean_without_evidence_file_is_blocked(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    manifest["tests"].pop("forced_kill_resume_evidence", None)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("forced_kill_resume_evidence" in item for item in result["errors"])
