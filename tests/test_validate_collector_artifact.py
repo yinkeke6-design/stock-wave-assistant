@@ -446,3 +446,53 @@ def test_coverage_counts_cannot_hide_missing_expected_units(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("reconciliation mismatch" in item or "observed_units count" in item for item in result["errors"])
+
+
+def test_collector_entrypoint_string_without_hashed_source_file_is_blocked(tmp_path):
+    manifest = complete_manifest()
+    manifest["collector_entrypoint"] = "scripts/collect_example.py"
+    result = validate(write_artifact(tmp_path, manifest))
+    assert result["status"] == "BLOCKED"
+    assert any("collector_entrypoint" in item for item in result["errors"])
+
+
+def test_pit_publication_time_must_match_timestamp_in_raw_record(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    raw = tmp_path / "raw.jsonl"
+    raw.write_text(json.dumps({
+        "source_record_id": "report-1",
+        "published_at": "2026-10-27T18:00:00+08:00",
+    }) + "\\n", encoding="utf-8")
+    manifest["files"]["raw"] = file_ref(raw)
+    evidence = tmp_path / "evidence.json"
+    payload = json.loads(evidence.read_text(encoding="utf-8"))
+    payload["raw_timestamp_field"] = "published_at"
+    payload["source_public_at"] = "2026-10-28T18:00:00+08:00"
+    payload["raw_record_sha256"] = hashlib.sha256(raw.read_bytes()).hexdigest()
+    evidence.write_text(json.dumps(payload), encoding="utf-8")
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row_ref = {**file_ref(evidence), "source_url": payload["source_url"], "source_record_id": "report-1"}
+    row["source_public_at_evidence"] = row_ref
+    row["known_at_evidence"] = row_ref
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("raw source timestamp" in item for item in result["errors"])
+
+
+def test_coverage_reconciliation_requires_hashed_authoritative_universe_snapshot(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    coverage_path = tmp_path / "coverage.json"
+    coverage = json.loads(coverage_path.read_text(encoding="utf-8"))
+    coverage.pop("universe_source_snapshot", None)
+    coverage_path.write_text(json.dumps(coverage), encoding="utf-8")
+    manifest["coverage"]["evidence"] = [file_ref(coverage_path)]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("universe_source_snapshot" in item for item in result["errors"])
