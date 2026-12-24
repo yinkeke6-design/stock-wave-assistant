@@ -93,3 +93,19 @@ def test_baostock_probe_filters_equities_and_selects_historical_delisted_samples
         {"code":"sh.113042","type":"4","status":"0","ipoDate":"2021-02-10","outDate":"2027-01-25"},
     ]
     assert select_sample_codes(master) == ["sh.600000", "sz.000001", "sh.600200", "sz.000851"]
+
+def test_breadth_gate_rejects_current_only_bse_and_missing_daily_reconciliation():
+    from scripts.probe_baostock_market_breadth_source import assess_contract_gate
+    gate = assess_contract_gate({"source_public_at_verified": False}, bse_manifest={"coverage_complete": True, "historical_delisted_bse_coverage": False})
+    assert gate["C2"]["pass"] is False
+    assert gate["C6"]["pass"] is False
+    assert gate["contract_pass"] is False
+    assert any("historical delisted-BSE" in x for x in gate["C2"]["blockers"])
+    assert any("per-session" in x for x in gate["C2"]["blockers"])
+
+
+def test_breadth_gate_requires_official_publication_time_not_retrieval_time():
+    from scripts.probe_baostock_market_breadth_source import assess_contract_gate
+    gate = assess_contract_gate({"source_public_at_verified": False})
+    assert gate["C6"]["pass"] is False
+    assert "known_at cannot substitute" in gate["C6"]["blocker"]
