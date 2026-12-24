@@ -207,3 +207,11 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - 当前代码未提供历史 BSE 退市证券名录及有效上市/退市区间，也没有逐交易日 expected/observed/suspended/missing 对账。
 - 对仓库执行的代码检索未找到已实现且可核验的官方 `source_public_at` 发布时间字段绑定。该结果仅描述当前仓库，不推断外部不存在数据源。
 - 因此 C2、C6 继续为 false；不将当前名单、行情起始日期、抓取时间冒充历史覆盖或官方发布时间。
+
+
+## 2026-12-24 逐交易日对账工具
+
+- PR #161 新增 `scripts/reconcile_market_breadth_sessions.py`：以证券上市/退市有效区间和逐日 bars 为输入，逐交易日分别统计 expected、observed、traded、显式停牌、未解释缺失、意外出现证券，并检测重复 `(date, code)` 主键。
+- 新增 `tests/test_reconcile_market_breadth_sessions.py`，覆盖正常成交、明确停牌、缺失不能冒充停牌、退市区间外意外记录及重复键。
+- 工具输出会保存输入文件 SHA-256，但明确标记 `source_authenticity_verified=false`、`contract_c2_pass=false`。没有权威历史全市场证券快照/交易日历和真实全市场行情输入，不会因工具运行成功而宣称 C2 通过。
+- CI run `51584302355`（head `56c231219982af55a66e9ed91d9f6173a927c838`）正在执行；结果未出前不报告测试通过。
