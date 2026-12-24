@@ -38,6 +38,68 @@ def contained_file(root: Path, value: Any, label: str, errors: list[str]) -> Pat
     return target
 
 
+def load_raw_record_hashes(path: Path, errors: list[str]) -> dict[str, str]:
+    """Index immutable raw JSONL records by source_record_id and exact line hash."""
+    records: dict[str, str] = {}
+    try:
+        with path.open("rb") as stream:
+            for line_no, raw_line in enumerate(stream, 1):
+                if not raw_line.strip():
+                    continue
+                try:
+                    row = json.loads(raw_line)
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    errors.append(f"raw row {line_no} is not valid JSON")
+                    continue
+                if not isinstance(row, dict):
+                    errors.append(f"raw row {line_no} must be an object")
+                    continue
+                record_id = row.get("source_record_id")
+                if not isinstance(record_id, str) or not record_id.strip():
+                    errors.append(f"raw row {line_no} missing source_record_id")
+                    continue
+                if record_id in records:
+                    errors.append(f"duplicate raw source_record_id: {record_id}")
+                    continue
+                records[record_id] = hashlib.sha256(raw_line).hexdigest()
+    except OSError as exc:
+        errors.append(f"raw file unreadable: {exc}")
+    return records
+
+
+def validate_row_provenance(
+    root: Path, evidence: Any, label: str, source_record_id: Any,
+    raw_hashes: dict[str, str], errors: list[str],
+) -> None:
+    if not isinstance(evidence, dict):
+        errors.append(f"{label} must reference a hashed evidence file")
+        return
+    evidence_path = contained_file(root, evidence, label, errors)
+    source_url = evidence.get("source_url")
+    record_id = evidence.get("source_record_id")
+    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+        errors.append(f"{label} source_url must be an HTTPS URL")
+    if not isinstance(record_id, str) or not record_id.strip():
+        errors.append(f"{label} source_record_id must be non-empty")
+    if not isinstance(source_record_id, str) or record_id != source_record_id:
+        errors.append(f"{label} source_record_id does not match normalized row")
+    if evidence_path is None:
+        return
+    try:
+        payload = json.loads(evidence_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"{label} evidence is not readable JSON: {exc}")
+        return
+    if not isinstance(payload, dict):
+        errors.append(f"{label} evidence must be a JSON object")
+        return
+    if payload.get("source_url") != source_url or payload.get("source_record_id") != record_id:
+        errors.append(f"{label} evidence payload does not match manifest reference")
+    expected_raw_hash = raw_hashes.get(record_id) if isinstance(record_id, str) else None
+    if not expected_raw_hash or payload.get("raw_record_sha256") != expected_raw_hash:
+        errors.append(f"{label} evidence is not cryptographically bound to a raw source record")
+
+
 def validate(manifest_path: Path) -> dict[str, Any]:
     errors: list[str] = []
     manifest_path = manifest_path.resolve()
@@ -118,7 +180,9 @@ def validate(manifest_path: Path) -> dict[str, Any]:
         raw_path = contained_file(root, files.get("raw"), "raw", errors)
         normalized_path = contained_file(root, files.get("normalized"), "normalized", errors)
 
-    # C6: inspect every normalized row; capture time cannot substitute for PIT time.
+    # C6: every PIT claim must bind to a hashed source-evidence document and
+    # to the exact immutable raw JSONL record; a URL string alone is not evidence.
+    raw_hashes = load_raw_record_hashes(raw_path, errors) if raw_path is not None else {}
     if normalized_path is not None:
         try:
             with normalized_path.open(encoding="utf-8") as stream:
@@ -142,10 +206,12 @@ def validate(manifest_path: Path) -> dict[str, Any]:
                         value = row.get(field)
                         if not isinstance(value, str) or not value.strip() or value.upper() in {"UNKNOWN", "UNAVAILABLE", "NULL"}:
                             errors.append(f"normalized row {line_no} has no evidenced {field}")
+                    source_record_id = row.get("source_record_id")
                     for field in ("source_public_at_evidence", "known_at_evidence"):
-                        evidence = row.get(field)
-                        if not isinstance(evidence, dict) or not evidence.get("source_url") or not evidence.get("source_record_id"):
-                            errors.append(f"normalized row {line_no} missing auditable {field}")
+                        validate_row_provenance(
+                            root, row.get(field), f"normalized row {line_no} {field}",
+                            source_record_id, raw_hashes, errors,
+                        )
                 if row_count == 0:
                     errors.append("normalized data contains no rows")
         except OSError as exc:
