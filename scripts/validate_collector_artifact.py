@@ -170,7 +170,7 @@ def validate_coverage_evidence(
     required = (
         "coverage_schema", "method", "requested_start", "requested_end",
         "expected_units", "observed_units", "missing_units",
-        "sampled_years", "sampled_units", "source_url",
+        "expected_units_file", "observed_units_file", "source_url",
     )
     for field in required:
         if field not in payload:
@@ -191,16 +191,68 @@ def validate_coverage_evidence(
     for field, value in (("expected_units", expected), ("observed_units", observed), ("missing_units", missing)):
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
             errors.append(f"{label} {field} must be a non-negative integer")
+    if expected == 0:
+        errors.append(f"{label} expected_units must be positive")
     if isinstance(expected, int) and isinstance(observed, int) and observed != expected:
         errors.append(f"{label} observed_units does not reconcile to expected_units")
     if missing != 0:
         errors.append(f"{label} missing_units must be zero")
-    years = payload.get("sampled_years")
-    if not isinstance(years, list) or len({y for y in years if isinstance(y, int) and not isinstance(y, bool)}) < 2:
-        errors.append(f"{label} must contain multi-year coverage samples (at least two distinct years)")
-    units = payload.get("sampled_units")
-    if not isinstance(units, list) or len({u for u in units if isinstance(u, str) and u.strip()}) < 2:
-        errors.append(f"{label} must contain multi-unit coverage samples (at least two distinct units)")
+    expected_path = contained_file(root, payload.get("expected_units_file"), f"{label}.expected_units_file", errors)
+    observed_path = contained_file(root, payload.get("observed_units_file"), f"{label}.observed_units_file", errors)
+
+    def read_units(path: Path | None, field_name: str) -> dict[str, tuple[int, str]]:
+        units: dict[str, tuple[int, str]] = {}
+        if path is None:
+            return units
+        try:
+            with path.open(encoding="utf-8") as stream:
+                for line_no, line in enumerate(stream, 1):
+                    if not line.strip():
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError:
+                        errors.append(f"{label}.{field_name} row {line_no} is invalid JSON")
+                        continue
+                    if not isinstance(row, dict):
+                        errors.append(f"{label}.{field_name} row {line_no} must be an object")
+                        continue
+                    unit_id, year, entity_id = row.get("unit_id"), row.get("year"), row.get("entity_id")
+                    if not isinstance(unit_id, str) or not unit_id.strip():
+                        errors.append(f"{label}.{field_name} row {line_no} missing unit_id")
+                        continue
+                    if unit_id in units:
+                        errors.append(f"{label}.{field_name} contains duplicate unit_id: {unit_id}")
+                        continue
+                    if not isinstance(year, int) or isinstance(year, bool) or not isinstance(entity_id, str) or not entity_id.strip():
+                        errors.append(f"{label}.{field_name} row {line_no} requires integer year and non-empty entity_id")
+                        continue
+                    units[unit_id] = (year, entity_id)
+        except OSError as exc:
+            errors.append(f"{label}.{field_name} unreadable: {exc}")
+        return units
+
+    expected_rows = read_units(expected_path, "expected_units_file")
+    observed_rows = read_units(observed_path, "observed_units_file")
+    if expected_rows and observed_rows:
+        if len(expected_rows) != expected:
+            errors.append(f"{label} expected_units count does not match expected_units_file")
+        if len(observed_rows) != observed:
+            errors.append(f"{label} observed_units count does not match observed_units_file")
+        missing_ids = set(expected_rows) - set(observed_rows)
+        unexpected_ids = set(observed_rows) - set(expected_rows)
+        if missing_ids or unexpected_ids:
+            errors.append(f"{label} expected/observed unit reconciliation mismatch: missing={len(missing_ids)}, unexpected={len(unexpected_ids)}")
+        start_year = int(str(window.get("start"))[:4]) if isinstance(window, dict) and str(window.get("start", ""))[:4].isdigit() else None
+        end_year = int(str(window.get("end"))[:4]) if isinstance(window, dict) and str(window.get("end", ""))[:4].isdigit() else None
+        years = {year for year, _ in expected_rows.values()}
+        entities = {entity for _, entity in expected_rows.values()}
+        if len(years) < 2:
+            errors.append(f"{label} expected-unit evidence must span at least two distinct years")
+        if len(entities) < 2:
+            errors.append(f"{label} expected-unit evidence must span at least two distinct entities")
+        if start_year is not None and any(year < start_year or (end_year is not None and year > end_year) for year in years):
+            errors.append(f"{label} sampled expected-unit years fall outside manifest time_window")
     source_url = payload.get("source_url")
     try:
         parsed = urlsplit(source_url) if isinstance(source_url, str) else None
