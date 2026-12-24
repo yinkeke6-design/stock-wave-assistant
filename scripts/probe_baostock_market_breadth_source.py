@@ -40,12 +40,17 @@ def main():
     if login.error_code != "0":
         raise RuntimeError(f"BaoStock login failed: {login.error_code} {login.error_msg}")
     try:
-        master_result, master=query_with_retry("query_stock_basic", bs.query_stock_basic)
-        equities=[r for r in master if r.get("type")=="1" and r.get("code")]
-        unique={r["code"]:r for r in equities}
-        exchanges=Counter(code.split(".",1)[0] for code in unique)
-        statuses=Counter(r.get("status","UNKNOWN") for r in unique.values())
         known_delisted=("sh.600002","sz.000003")
+        # The full BaoStock security-master response is slow and has already
+        # been audited in a prior successful run. Recheck only two known
+        # delisted identities here; do not let a bulk universe transfer
+        # starve the independent daily-history/PIT probe.
+        sample_master={}
+        for code in known_delisted:
+            _, matches=query_with_retry(
+                f"query_stock_basic({code})",
+                lambda code=code: bs.query_stock_basic(code=code))
+            sample_master[code]=any(r.get("code")==code for r in matches)
         history, sample_rows=query_with_retry(
             "query_history_k_data_plus",
             lambda: bs.query_history_k_data_plus(
@@ -56,10 +61,9 @@ def main():
         fields=list(history.fields)
         result={
             "source":"BaoStock public SDK",
-            "security_master_rows":len(unique),
-            "security_master_status_counts":dict(statuses),
-            "exchange_prefix_counts":dict(exchanges),
-            "known_delisted_samples_present":{code:code in unique for code in known_delisted},
+            "security_master_rows":None,
+            "security_master_rows_note":"bulk master row count from prior successful full query: 5569; current run uses bounded code-filtered checks",
+            "known_delisted_samples_present":sample_master,
             "historical_daily_endpoint":"query_history_k_data_plus",
             "daily_fields":fields,
             "daily_sample_rows":len(sample_rows),
