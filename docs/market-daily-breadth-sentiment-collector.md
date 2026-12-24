@@ -1,5 +1,24 @@
 # Daily market breadth and sentiment proxy collector
 
-Uses documented AkShare Eastmoney pools for limit-up (`stock_zt_pool_em`), limit-down (`stock_zt_pool_dtgc_em`), broken-board (`stock_zt_pool_zbgc_em`), previous-day limit-up (`stock_zt_pool_previous_em`), and SSE daily turnover (`stock_sse_deal_daily`). Supply a list of YYYYMMDD dates.
+The collector queries AkShare/Eastmoney limit-up, limit-down, broken-board and previous-limit-up pools plus the SSE daily turnover feed. These feeds are **sentiment proxies only**; they do not establish all-A-share advancing/declining breadth or total A-share turnover.
 
-This is a partial proxy, not full-market advancing/declining breadth: limit-pool feeds are recent-only, and SSE turnover is Shanghai-only from 2021-12-27. Complete breadth still requires complete all-A daily bars with listing/suspension/limit-rule controls. Empty results are `empty_unverified`; strict PIT is false.
+## Persistence and recovery
+
+- Writes separate `raw.jsonl` and `normalized.jsonl` layers.
+- Writes `checkpoint.json` after each successful non-empty date/feed task. A later run skips checkpointed successes and retries failed or empty tasks.
+- Writes a manifest containing requested dates, per-task statuses, counts, SHA-256 hashes, row counts, coverage and PIT flags.
+- Empty responses remain `empty_unverified`; they are not interpreted as zero events.
+- `first_public_at` and `known_at` remain null because this collector has no defensible source evidence for those timestamps.
+- `coverage_complete=false` and `strict_pit_ready=false` are hard-coded until a complete all-A source, PIT evidence, and forced-interruption recovery test are supplied.
+
+## Known source limits
+
+- Eastmoney limit-pool feeds are recent-only.
+- SSE turnover is Shanghai-only, not total A-share turnover.
+- Complete market breadth requires complete all-A daily bars plus listing, suspension, board and historical price-limit controls.
+
+## Command
+
+```bash
+python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file dates.txt --output-dir artifacts/market-breadth --retries 3
+```
