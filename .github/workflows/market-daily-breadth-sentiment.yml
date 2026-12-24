@@ -7,6 +7,8 @@ on:
       - 'scripts/collect_market_daily_breadth_sentiment_history.py'
       - 'scripts/probe_baostock_market_breadth_source.py'
       - 'scripts/probe_bse_eastmoney.py'
+      - 'scripts/audit_market_breadth_identity_and_pit.py'
+      - 'tests/test_audit_market_breadth_identity_and_pit.py'
       - 'tests/test_collect_market_daily_breadth_sentiment_history.py'
       - 'scripts/reconcile_market_breadth_sessions.py'
       - 'tests/test_reconcile_market_breadth_sessions.py'
@@ -15,6 +17,8 @@ on:
     paths:
       - 'scripts/collect_market_daily_breadth_sentiment_history.py'
       - 'scripts/probe_baostock_market_breadth_source.py'
+      - 'scripts/audit_market_breadth_identity_and_pit.py'
+      - 'tests/test_audit_market_breadth_identity_and_pit.py'
       - 'tests/test_collect_market_daily_breadth_sentiment_history.py'
       - '.github/workflows/market-daily-breadth-sentiment.yml'
   workflow_dispatch:
