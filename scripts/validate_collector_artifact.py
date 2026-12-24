@@ -146,9 +146,12 @@ def validate(manifest_path: Path) -> dict[str, Any]:
     if not isinstance(counts, dict):
         errors.append("counts must be an object")
     else:
-        for key in ("failed", "empty_unverified"):
-            if counts.get(key, 0) != 0:
-                errors.append(f"counts.{key} must be zero, got {counts.get(key)}")
+        for key in ("failed", "empty_unverified", "duplicate_primary_keys"):
+            value = counts.get(key)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                errors.append(f"counts.{key} must be a non-negative integer")
+            elif value != 0:
+                errors.append(f"counts.{key} must be zero, got {value}")
 
     # C2: full requested range plus a persisted, verified cross-run resume checkpoint.
     coverage = manifest.get("coverage")
@@ -183,10 +186,16 @@ def validate(manifest_path: Path) -> dict[str, Any]:
     # C6: every PIT claim must bind to a hashed source-evidence document and
     # to the exact immutable raw JSONL record; a URL string alone is not evidence.
     raw_hashes = load_raw_record_hashes(raw_path, errors) if raw_path is not None else {}
+    primary_key_fields = manifest.get("primary_key_fields")
+    if (not isinstance(primary_key_fields, list) or not primary_key_fields
+            or any(not isinstance(field, str) or not field.strip() for field in primary_key_fields)):
+        errors.append("primary_key_fields must declare the normalized dataset's natural primary key")
+        primary_key_fields = []
     if normalized_path is not None:
         try:
             with normalized_path.open(encoding="utf-8") as stream:
                 row_count = 0
+                seen_primary_keys: set[tuple[str, ...]] = set()
                 for line_no, line in enumerate(stream, 1):
                     if not line.strip():
                         continue
@@ -206,6 +215,14 @@ def validate(manifest_path: Path) -> dict[str, Any]:
                         value = row.get(field)
                         if not isinstance(value, str) or not value.strip() or value.upper() in {"UNKNOWN", "UNAVAILABLE", "NULL"}:
                             errors.append(f"normalized row {line_no} has no evidenced {field}")
+                    if primary_key_fields:
+                        key_values = tuple(str(row.get(field, "")) for field in primary_key_fields)
+                        if any(not value for value in key_values):
+                            errors.append(f"normalized row {line_no} missing one or more primary key fields: {primary_key_fields}")
+                        elif key_values in seen_primary_keys:
+                            errors.append(f"duplicate normalized primary key at row {line_no}: {key_values}")
+                        else:
+                            seen_primary_keys.add(key_values)
                     source_record_id = row.get("source_record_id")
                     for field in ("source_public_at_evidence", "known_at_evidence"):
                         validate_row_provenance(
