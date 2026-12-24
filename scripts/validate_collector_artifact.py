@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import ipaddress
 import json
@@ -57,9 +58,9 @@ def contained_file(root: Path, value: Any, label: str, errors: list[str]) -> Pat
     return target
 
 
-def load_raw_record_hashes(path: Path, errors: list[str]) -> dict[str, str]:
+def load_raw_record_hashes(path: Path, errors: list[str]) -> dict[str, tuple[str, dict[str, Any]]]:
     """Index immutable raw JSONL records by source_record_id and exact line hash."""
-    records: dict[str, str] = {}
+    records: dict[str, tuple[str, dict[str, Any]]] = {}
     try:
         with path.open("rb") as stream:
             for line_no, raw_line in enumerate(stream, 1):
@@ -80,7 +81,7 @@ def load_raw_record_hashes(path: Path, errors: list[str]) -> dict[str, str]:
                 if record_id in records:
                     errors.append(f"duplicate raw source_record_id: {record_id}")
                     continue
-                records[record_id] = hashlib.sha256(raw_line).hexdigest()
+                records[record_id] = (hashlib.sha256(raw_line).hexdigest(), row)
     except OSError as exc:
         errors.append(f"raw file unreadable: {exc}")
     return records
@@ -139,9 +140,19 @@ def validate_row_provenance(
     expected_timestamp = parse_timestamp(expected_timestamp)
     if evidence_timestamp is None or expected_timestamp is None or evidence_timestamp != expected_timestamp:
         errors.append(f"{label} {timestamp_field} evidence timestamp missing, invalid, or mismatched")
-    expected_raw_hash = raw_hashes.get(record_id) if isinstance(record_id, str) else None
+    raw_entry = raw_hashes.get(record_id) if isinstance(record_id, str) else None
+    expected_raw_hash = raw_entry[0] if raw_entry else None
+    raw_record = raw_entry[1] if raw_entry else None
     if not expected_raw_hash or payload.get("raw_record_sha256") != expected_raw_hash:
         errors.append(f"{label} evidence is not cryptographically bound to a raw source record")
+    if timestamp_field == "source_public_at" and raw_record is not None:
+        raw_timestamp_field = payload.get("raw_timestamp_field")
+        if not isinstance(raw_timestamp_field, str) or not raw_timestamp_field.strip():
+            errors.append(f"{label} source_public_at evidence must name raw_timestamp_field")
+        else:
+            raw_timestamp = parse_timestamp(raw_record.get(raw_timestamp_field))
+            if raw_timestamp is None or evidence_timestamp is None or raw_timestamp != evidence_timestamp:
+                errors.append(f"{label} raw source timestamp does not match source_public_at evidence")
 
 
 
@@ -171,6 +182,7 @@ def validate_coverage_evidence(
         "coverage_schema", "method", "requested_start", "requested_end",
         "expected_units", "observed_units", "missing_units",
         "expected_units_file", "observed_units_file", "source_url",
+        "universe_source_snapshot",
     )
     for field in required:
         if field not in payload:
@@ -234,6 +246,39 @@ def validate_coverage_evidence(
 
     expected_rows = read_units(expected_path, "expected_units_file")
     observed_rows = read_units(observed_path, "observed_units_file")
+    snapshot_path = contained_file(
+        root, payload.get("universe_source_snapshot"),
+        f"{label}.universe_source_snapshot", errors,
+    )
+    snapshot_rows: dict[str, tuple[int, str]] = {}
+    if snapshot_path is not None:
+        try:
+            snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+            if not isinstance(snapshot, dict) or snapshot.get("snapshot_schema") != "longxing.official-universe-snapshot.v1":
+                errors.append(f"{label} universe_source_snapshot has invalid schema")
+            elif snapshot.get("source_url") != payload.get("source_url"):
+                errors.append(f"{label} universe snapshot source_url does not match coverage source_url")
+            else:
+                units = snapshot.get("units")
+                if not isinstance(units, list) or not units:
+                    errors.append(f"{label} universe snapshot must contain non-empty units")
+                else:
+                    for index, unit in enumerate(units):
+                        if not isinstance(unit, dict):
+                            errors.append(f"{label} universe snapshot unit {index} must be an object")
+                            continue
+                        unit_id, year, entity_id = unit.get("unit_id"), unit.get("year"), unit.get("entity_id")
+                        if (not isinstance(unit_id, str) or not unit_id.strip()
+                                or not isinstance(year, int) or isinstance(year, bool)
+                                or not isinstance(entity_id, str) or not entity_id.strip()):
+                            errors.append(f"{label} universe snapshot unit {index} has invalid identity fields")
+                            continue
+                        if unit_id in snapshot_rows:
+                            errors.append(f"{label} universe snapshot contains duplicate unit_id: {unit_id}")
+                            continue
+                        snapshot_rows[unit_id] = (year, entity_id)
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"{label} universe_source_snapshot is unreadable JSON: {exc}")
     if expected_path is not None and observed_path is not None:
         if len(expected_rows) != expected:
             errors.append(f"{label} expected_units count does not match expected_units_file")
@@ -247,6 +292,8 @@ def validate_coverage_evidence(
                 f"{label} expected/observed unit reconciliation mismatch: "
                 f"missing={len(missing_ids)}, unexpected={len(unexpected_ids)}, changed={len(changed_ids)}"
             )
+        if snapshot_path is not None and snapshot_rows != expected_rows:
+            errors.append(f"{label} expected-unit ledger does not match authoritative universe snapshot units")
         start_year = int(str(window.get("start"))[:4]) if isinstance(window, dict) and str(window.get("start", ""))[:4].isdigit() else None
         end_year = int(str(window.get("end"))[:4]) if isinstance(window, dict) and str(window.get("end", ""))[:4].isdigit() else None
         years = {year for year, _ in expected_rows.values()}
@@ -298,8 +345,18 @@ def validate(manifest_path: Path) -> dict[str, Any]:
             errors.append(f"missing required manifest field: {field}")
     if not isinstance(manifest.get("dataset_id"), str) or not manifest.get("dataset_id", "").strip():
         errors.append("dataset_id must be a non-empty string")
-    if not isinstance(manifest.get("collector_entrypoint"), str) or not manifest.get("collector_entrypoint", "").strip():
-        errors.append("collector_entrypoint must be a non-empty string")
+    entrypoint_path = contained_file(root, manifest.get("collector_entrypoint"), "collector_entrypoint", errors)
+    if entrypoint_path is not None:
+        if entrypoint_path.suffix != ".py":
+            errors.append("collector_entrypoint must reference a Python source file")
+        else:
+            try:
+                source_text = entrypoint_path.read_text(encoding="utf-8")
+                parsed_source = ast.parse(source_text, filename=str(entrypoint_path))
+                if not parsed_source.body:
+                    errors.append("collector_entrypoint source file is empty")
+            except (OSError, SyntaxError, UnicodeDecodeError) as exc:
+                errors.append(f"collector_entrypoint source is not runnable Python: {exc}")
     if not isinstance(manifest.get("parameters"), dict) or not manifest.get("parameters"):
         errors.append("parameters must be a non-empty object")
     if not isinstance(manifest.get("source"), dict) or not manifest.get("source", {}).get("name"):
