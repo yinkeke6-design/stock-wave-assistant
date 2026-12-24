@@ -23,8 +23,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install --upgrade pip pytest akshare
+      - run: python -m pip install --upgrade pip pytest akshare baostock
       - run: python -m pytest -q tests/test_collect_market_daily_breadth_sentiment_history.py
+      - name: Probe BaoStock historical universe and PIT metadata
+        run: python scripts/probe_baostock_market_breadth_source.py
       - name: Live-source forced-kill and checkpoint-resume smoke
         shell: bash
         run: |
