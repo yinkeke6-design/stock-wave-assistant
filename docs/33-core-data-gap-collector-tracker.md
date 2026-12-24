@@ -230,3 +230,14 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - 依赖安装与 focused pytest（`tests/test_collect_market_daily_breadth_sentiment_history.py` + `tests/test_reconcile_market_breadth_sessions.py`）均 SUCCESS。
 - workflow 当前仍 `in_progress`：BaoStock full-universe/cross-year source audit 正在运行；forced-kill/resume smoke 与 artifact upload 尚未执行。
 - 此证据只证明单测通过，不代表真实全市场覆盖；C2/C6 保持 false。
+
+
+## S2 run 51584302355 完整结果
+
+- Actions run：`51584302355`，PR #161，head SHA `56c231219982af55a66e9ed91d9f6173a927c838`，全流程 SUCCESS。
+- focused pytest：`15 passed in 0.35s`，覆盖市场宽度采集器与逐交易日对账工具。
+- BaoStock 源审计：全证券/指数等 9,086 条唯一代码；其中股票证券 5,569 只（在市 5,224、退市 345），无重复代码。抽样 4 个沪深证券，覆盖 2010/2018/2024 三个窗口，共 60 条真实日线。
+- 该源审计不含北交所，不能证明历史退市北交所证券覆盖；尚未生成权威 universe + 交易日历驱动的全历史逐交易日 expected/observed/停牌/缺失对账，故 C2=false。
+- 强杀恢复 smoke：确认持久 checkpoint 后 kill -9，再恢复成功；112 raw + 112 normalized，resumed=1，failed=0，empty_unverified=0，duplicate_primary_keys=0，恢复进程新增 81 行。
+- Artifact：`17767881643`，248,721 bytes，ZIP SHA256 `d13b449625456fb6e4043d7b6f8e8e47877f59551c838e45fd69cc71066a56c0`。raw SHA256 `29574add2a2eee324040215876ecc2eb7a045aaf922e40132fdad65a12c182ab`；normalized SHA256 `89cfc3114b133fef74e952dedec640fd477ab29a26f287f83725764252423ec7`；checkpoint SHA256 `7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798`。
+- 官方发布时间字段不存在于本次 BaoStock 日线字段；112 条情绪记录 source_public_at 均缺失，故 C6=false、strict_pit_ready=false。单日 smoke 不等于全历史覆盖，域合同仍 partial。
