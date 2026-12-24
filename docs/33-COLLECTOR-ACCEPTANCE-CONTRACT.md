@@ -21,10 +21,10 @@
 - \`source.name\`、\`parameters\`、\`time_window.start/end\`。
 - \`tasks\`：逐任务状态；允许的成功状态为 acquired、acquired_unverified、candidate_rows_acquired、completed。
 - \`counts\`：至少包含failed、empty_unverified，二者必须为0。
-- \`coverage.complete=true\`，并提供证券宇宙与可复核coverage evidence。
+- \`coverage.complete=true\`，并提供结构化 \`longxing.coverage-reconciliation.v1\` 证据：请求起止日必须与manifest一致，expected/observed单位数必须对平、missing=0，至少两个年份及两个覆盖单位抽样；cursor须证明多页及end-of-stream，full_dump须证明dump_complete。仅有哈希文件或complete=true不构成覆盖证明。
 - \`pagination.mode\`、\`pagination.resumed=true\`、\`pagination.resume_verified=true\`及checkpoint文件/hash。
 - \`files.raw\`、\`files.normalized\`：相对manifest目录的路径与SHA-256。
-- \`tests.unit_tests_passed\`、\`unit_test_run_id\`、\`live_api_passed\`、\`live_run_id\`、\`forced_kill_resume_passed\`。
+- \`tests.unit_tests_passed\`、\`unit_test_run_id\`、\`live_api_passed\`、\`live_run_id\`、\`forced_kill_resume_passed\`，另须提供 \`forced_kill_resume_run_id\` 和哈希绑定的 \`longxing.forced-resume-evidence.v1\` 文件，核验强杀、恢复、前后checkpoint哈希及零重复主键。
 - \`strict_pit_ready=true\`；validator逐行检查normalized JSONL中的四个PIT字段，且source_public_at、known_at、captured_at不得为UNKNOWN/空值。report_period字段必须存在，但非财务事件允许为null。
 
 ## 使用与退出码
