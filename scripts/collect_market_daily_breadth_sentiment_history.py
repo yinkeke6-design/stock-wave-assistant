@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Collect daily limit-pool sentiment proxies and SSE turnover snapshots."""
+"""Collect daily market sentiment proxies with resumable raw/normalized outputs."""
 from __future__ import annotations
-import argparse,hashlib,importlib,json,sys,time
-from datetime import datetime,timezone
+import argparse, hashlib, importlib, json, sys, time
+from datetime import datetime, timezone
 from pathlib import Path
 
+DATASET='market_daily_breadth_turnover_sentiment_history'
 FEEDS=('limit_up','limit_down','broken_board','previous_limit_up','sse_turnover')
 def read_dates(path):
     xs=sorted(set(x.strip() for x in Path(path).read_text(encoding='utf-8-sig').splitlines() if x.strip() and not x.lstrip().startswith('#')))
@@ -18,6 +19,7 @@ def rows_of(x):
     if hasattr(x,'to_dict'): return x.to_dict(orient='records')
     if isinstance(x,list): return [dict(v) for v in x]
     raise TypeError('unsupported response: '+type(x).__name__)
+def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     if not dates: raise ValueError('dates required')
     if retries<1: raise ValueError('retries must be >= 1')
@@ -25,11 +27,17 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         ak=importlib.import_module('akshare')
         sse_daily=getattr(ak,'stock_deal_daily_sse',None) or getattr(ak,'stock_sse_deal_daily')
         providers={'limit_up':lambda date:ak.stock_zt_pool_em(date=date),'limit_down':lambda date:ak.stock_zt_pool_dtgc_em(date=date),'broken_board':lambda date:ak.stock_zt_pool_zbgc_em(date=date),'previous_limit_up':lambda date:ak.stock_zt_pool_previous_em(date=date),'sse_turnover':lambda date:sse_daily(date=date)}
-    outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True); data=outdir/'market_daily_breadth_sentiment.jsonl'
-    tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0}
-    with data.open('w',encoding='utf-8') as out:
+    outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True)
+    raw=outdir/'raw.jsonl'; normalized=outdir/'normalized.jsonl'; checkpoint=outdir/'checkpoint.json'
+    state=json.loads(checkpoint.read_text(encoding='utf-8')) if checkpoint.exists() else {'completed':[]}
+    completed=set(state.get('completed',[])); tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0,'resumed':0}
+    mode='a' if raw.exists() else 'w'
+    with raw.open(mode,encoding='utf-8') as rout, normalized.open(mode,encoding='utf-8') as nout:
         for date in sorted(set(dates)):
             for kind,fn in providers.items():
+                key=f'{date}:{kind}'
+                if key in completed:
+                    counts['resumed']+=1; tasks.append({'date':date,'feed':kind,'status':'resumed_from_checkpoint'}); continue
                 result=None; error=None; attempts=0
                 for attempts in range(1,retries+1):
                     try: result=rows_of(fn(date)); break
@@ -37,16 +45,23 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                         error=f'{type(exc).__name__}: {exc}'
                         if attempts<retries: time.sleep(sleep_seconds*attempts)
                 task={'date':date,'feed':kind,'attempts':attempts}
-                if result is None: task.update(status='failed',error=error); counts['failed']+=1
-                elif not result: task.update(status='empty_unverified',row_count=0); counts['empty_unverified']+=1
+                if result is None:
+                    task.update(status='failed',error=error); counts['failed']+=1
+                elif not result:
+                    task.update(status='empty_unverified',row_count=0); counts['empty_unverified']+=1
                 else:
                     captured=datetime.now(timezone.utc).isoformat()
-                    for row in result:
-                        out.write(json.dumps({'dataset_id':'market_daily_breadth_turnover_sentiment_history','trade_date':date,'feed':kind,'first_public_at':None,'known_at':None,'captured_at':captured,'source_record':row},ensure_ascii=False,default=str)+'\n')
+                    for index,row in enumerate(result):
+                        record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'first_public_at':None,'known_at':None,'captured_at':captured,'source_record':row}
+                        rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\\n')
+                        nout.write(json.dumps({'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'first_public_at':None,'known_at':None,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}},ensure_ascii=False,default=str)+'\\n')
+                    rout.flush(); nout.flush()
                     task.update(status='candidate_rows_acquired',row_count=len(result)); counts['rows']+=len(result)
-                tasks.append(task); out.flush()
-    manifest={'dataset_id':'market_daily_breadth_turnover_sentiment_history','sources':['AkShare.stock_zt_pool_em','AkShare.stock_zt_pool_dtgc_em','AkShare.stock_zt_pool_zbgc_em','AkShare.stock_zt_pool_previous_em','AkShare.stock_deal_daily_sse (renamed from stock_sse_deal_daily)'],'dates':sorted(set(dates)),'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'limitations':['Limit-up, limit-down, broken-board and previous-limit-up pools are sentiment proxies, not full-market advancing/declining breadth.','Eastmoney limit-pool interfaces document recent-data-only availability; do not infer full historical coverage.','SSE turnover is Shanghai-only and the documented interface supports dates from 2021-12-27; it is not total A-share turnover.','A complete market breadth series must be derived from complete all-A daily OHLCV with listing, suspension and limit-rule controls.','Empty responses are empty_unverified.']}
-    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
+                    completed.add(key)
+                    checkpoint.write_text(json.dumps({'completed':sorted(completed)},indent=2)+'\\n',encoding='utf-8')
+                tasks.append(task)
+    manifest={'dataset_id':DATASET,'sources':['AkShare Eastmoney limit pools','SSE daily turnover'],'requested_dates':sorted(set(dates)),'tasks':tasks,'counts':counts,'coverage_complete':False,'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'files':{'raw':{'path':raw.name,'sha256':digest(raw),'rows':sum(1 for _ in raw.open(encoding='utf-8'))},'normalized':{'path':normalized.name,'sha256':digest(normalized),'rows':sum(1 for _ in normalized.open(encoding='utf-8'))},'checkpoint':checkpoint.name},'limitations':['Sentiment pools are not full-market advancing/declining breadth.','Eastmoney limit-pool feeds are recent-only.','SSE turnover is Shanghai-only, not total A-share turnover.','Complete breadth requires complete all-A daily bars and listing/suspension/limit-rule controls.','Empty responses remain empty_unverified and are retried on later runs.']}
+    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8'); return manifest
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--dates-file',required=True); p.add_argument('--output-dir',default='artifacts/market-breadth'); p.add_argument('--retries',type=int,default=3); a=p.parse_args()
     try: r=collect(read_dates(a.dates_file),a.output_dir,retries=a.retries)
