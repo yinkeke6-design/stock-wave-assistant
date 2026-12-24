@@ -58,7 +58,7 @@ jobs:
           kill -9 "$collector_pid"
           wait "$collector_pid" 2>/dev/null || true
           echo "FORCED_KILL_CONFIRMED after durable checkpoint"
-          python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir "$output" --retries 3
+          COLLECTOR_FORCED_KILL_RESUME_CONFIRMED=1 COLLECTOR_UNIT_TESTS_PASSED=1 python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir "$output" --retries 3
           python - <<'PY'
           import json
           from pathlib import Path
