@@ -76,6 +76,9 @@ def validate(manifest_path: Path) -> dict[str, Any]:
     ]
     if bad_tasks:
         errors.append(f"tasks not positively acquired: {bad_tasks[:20]}")
+    for index, task in enumerate(tasks):
+        if isinstance(task, dict):
+            contained_file(root, task.get("evidence"), f"tasks[{index}].evidence", errors)
 
     counts = manifest.get("counts")
     if not isinstance(counts, dict):
@@ -89,8 +92,13 @@ def validate(manifest_path: Path) -> dict[str, Any]:
     coverage = manifest.get("coverage")
     if not isinstance(coverage, dict) or coverage.get("complete") is not True:
         errors.append("coverage.complete is not true")
-    if not isinstance(coverage, dict) or not coverage.get("universe") or not coverage.get("evidence"):
-        errors.append("coverage must identify universe and auditable coverage evidence")
+    if not isinstance(coverage, dict) or not coverage.get("universe"):
+        errors.append("coverage must identify the covered universe")
+    elif not isinstance(coverage.get("evidence"), list) or not coverage["evidence"]:
+        errors.append("coverage.evidence must contain hashed evidence files")
+    else:
+        for index, evidence in enumerate(coverage["evidence"]):
+            contained_file(root, evidence, f"coverage.evidence[{index}]", errors)
     pagination = manifest.get("pagination")
     if not isinstance(pagination, dict):
         errors.append("pagination must be an object")
@@ -134,6 +142,10 @@ def validate(manifest_path: Path) -> dict[str, Any]:
                         value = row.get(field)
                         if not isinstance(value, str) or not value.strip() or value.upper() in {"UNKNOWN", "UNAVAILABLE", "NULL"}:
                             errors.append(f"normalized row {line_no} has no evidenced {field}")
+                    for field in ("source_public_at_evidence", "known_at_evidence"):
+                        evidence = row.get(field)
+                        if not isinstance(evidence, dict) or not evidence.get("source_url") or not evidence.get("source_record_id"):
+                            errors.append(f"normalized row {line_no} missing auditable {field}")
                 if row_count == 0:
                     errors.append("normalized data contains no rows")
         except OSError as exc:
