@@ -92,9 +92,9 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                         seen_keys.add(pk)
                         known_at=captured
                         record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'known_at':known_at,'captured_at':captured,'source_record':row}
-                        normalized={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'known_at':known_at,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}}
+                        normalized_record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'known_at':known_at,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}}
                         rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
-                        nout.write(json.dumps(normalized,ensure_ascii=False,default=str)+'\n')
+                        nout.write(json.dumps(normalized_record,ensure_ascii=False,default=str)+'\n')
                         written+=1
                     rout.flush(); nout.flush()
                     task.update(status='candidate_rows_acquired',row_count=written,source_rows=len(result)); counts['rows']+=written
