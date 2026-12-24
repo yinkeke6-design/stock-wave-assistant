@@ -62,7 +62,7 @@ def write_artifact(root, manifest):
     resume_evidence = root / "resume-evidence.json"
     resume_evidence.write_text(json.dumps({
         "resume_schema": "longxing.forced-resume-evidence.v1",
-        "run_id": "resume-run-2",
+        "run_id": "1003",
         "forced_kill": True,
         "resumed": True,
         "duplicate_primary_keys": 0,
@@ -81,7 +81,7 @@ def write_artifact(root, manifest):
     })
     manifest["pagination"]["checkpoint"] = file_ref(checkpoint)
     manifest["coverage"]["evidence"] = [file_ref(coverage)]
-    manifest["tests"]["forced_kill_resume_run_id"] = "resume-run-2"
+    manifest["tests"]["forced_kill_resume_run_id"] = "1003"
     manifest["tests"]["forced_kill_resume_evidence"] = file_ref(resume_evidence)
     for task in manifest.get("tasks", []):
         if isinstance(task, dict):
@@ -116,9 +116,9 @@ def complete_manifest():
         "primary_key_fields": ["id"],
         "tests": {
             "unit_tests_passed": True,
-            "unit_test_run_id": "unit-run-1",
+            "unit_test_run_id": "1001",
             "live_api_passed": True,
-            "live_run_id": "live-run-1",
+            "live_run_id": "1002",
             "forced_kill_resume_passed": True,
         },
         "strict_pit_ready": True,
