@@ -724,23 +724,23 @@
     "latest_validator_audit": {
       "pr": 175,
       "branch": "feat/33-collector-contract-gate-20261224",
-      "sha": "0c7e46d30a2f063073b90c1f0b29ec8c9e934ea0",
-      "run_id": "51563189384",
-      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51563189384",
+      "sha": "88208136a4a352f1086f938fa31f9af7d29e355b",
+      "run_id": "51564363247",
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51564363247",
       "test_result": "success",
       "evidence_changes": [
-        "PIT evidence file SHA-256, HTTPS URL/reference consistency, source_record_id linkage and raw-record byte-hash binding",
-        "CONTRACT-v1 now requires explicit primary_key_fields for the normalized dataset",
-        "normalized rows are checked for missing and duplicate natural primary keys",
-        "counts.duplicate_primary_keys must be a non-negative integer and exactly zero",
-        "negative regressions cover duplicate primary keys, missing primary-key declaration, nonzero duplicate count, and prior PIT provenance attacks"
+        "PIT evidence URL must parse as canonical HTTPS without credentials, fragments, or nonstandard ports",
+        "Reserved/example/test/localhost hostnames are rejected",
+        "Private, loopback, link-local, reserved and multicast IP literals are rejected",
+        "Regression tests cover reserved example host and loopback IP URL attacks",
+        "Existing raw-record hash binding, normalized natural primary-key uniqueness, and explicit zero duplicate count remain enforced"
       ],
-      "limitation": "This validator verifies local evidence integrity, row linkage, and normalized key uniqueness. It does not prove source URL reachability, source authority, timestamp semantics, or full-history coverage of any domain. No domain C1-C7 acceptance is implied.",
-      "test_summary": "19 passed in 0.06s; job 159363211622"
+      "limitation": "21 validator unit tests passed. This remains a local structural/security gate: it does not perform DNS resolution or an HTTP request, prove URL reachability, establish source authority, validate publication-time semantics, or prove any domain's full-history coverage. No real business-source artifact was generated; no domain C1-C7 acceptance is implied.",
+      "test_summary": "21 passed in 0.50s; job 159367130687"
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24T18:30:00+08:00",
+  "last_updated_at": "2026-12-24T18:35:00+08:00",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
