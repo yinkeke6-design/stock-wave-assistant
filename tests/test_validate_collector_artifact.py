@@ -39,6 +39,14 @@ def write_artifact(root, manifest):
     }
     evidence.write_text(json.dumps(evidence_payload), encoding="utf-8")
     coverage = root / "coverage.json"
+    expected_units = root / "expected-units.jsonl"
+    observed_units = root / "observed-units.jsonl"
+    unit_rows = [
+        {"unit_id": "1990:000001", "year": 1990, "entity_id": "000001"},
+        {"unit_id": "2026:600000", "year": 2026, "entity_id": "600000"},
+    ]
+    expected_units.write_text("".join(json.dumps(row) + "\\n" for row in unit_rows), encoding="utf-8")
+    observed_units.write_text("".join(json.dumps(row) + "\\n" for row in unit_rows), encoding="utf-8")
     coverage.write_text(json.dumps({
         "coverage_schema": "longxing.coverage-reconciliation.v1",
         "method": "cursor",
@@ -47,8 +55,8 @@ def write_artifact(root, manifest):
         "expected_units": 2,
         "observed_units": 2,
         "missing_units": 0,
-        "sampled_years": [1990, 2026],
-        "sampled_units": ["000001", "600000"],
+        "expected_units_file": file_ref(expected_units),
+        "observed_units_file": file_ref(observed_units),
         "source_url": "https://www.sse.com.cn/report",
     }), encoding="utf-8")
     resume_evidence = root / "resume-evidence.json"
@@ -422,3 +430,19 @@ def test_forced_resume_boolean_without_evidence_file_is_blocked(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("forced_kill_resume_evidence" in item for item in result["errors"])
+
+
+def test_coverage_counts_cannot_hide_missing_expected_units(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    coverage_path = tmp_path / "coverage.json"
+    coverage = json.loads(coverage_path.read_text(encoding="utf-8"))
+    observed = tmp_path / "observed-units.jsonl"
+    observed.write_text("", encoding="utf-8")
+    coverage["observed_units_file"] = file_ref(observed)
+    coverage_path.write_text(json.dumps(coverage), encoding="utf-8")
+    manifest["coverage"]["evidence"] = [file_ref(coverage_path)]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("reconciliation mismatch" in item or "observed_units count" in item for item in result["errors"])
