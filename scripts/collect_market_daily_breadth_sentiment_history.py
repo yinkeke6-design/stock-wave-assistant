@@ -117,6 +117,10 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         checkpoint_tmp.replace(checkpoint)
     captured_at=datetime.now(timezone.utc).isoformat()
     run_id=os.environ.get('GITHUB_RUN_ID')
+    raw_records=[json.loads(line) for line in raw.open(encoding='utf-8') if line.strip()]
+    pit_source_public_count=sum(1 for row in raw_records if row.get('source_public_at'))
+    pit_known_count=sum(1 for row in raw_records if row.get('known_at'))
+    strict_pit_ready=bool(raw_records) and pit_source_public_count==len(raw_records) and pit_known_count==len(raw_records)
     forced_kill=os.environ.get('COLLECTOR_FORCED_KILL_RESUME_CONFIRMED')=='1' and counts['resumed']>0
     unit_tests=os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1'
     manifest={
@@ -133,8 +137,10 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         'counts':counts,
         'coverage':{'complete':False,'universe':'five sentiment feeds; not all A-share securities','evidence':['one bounded trading-date smoke only','Eastmoney limit pools are recent-only','SSE turnover covers Shanghai only, not total A-share turnover']},
         'coverage_complete':False,
+        'historical_breadth_source_candidate':{'source':'BaoStock full-history daily bars','source_run_id':48123450347,'artifact_id':16282360967,'artifact_sha256':'617862abfdaf26107e091d17c4c1175ac19b80101d59aa3ce4a16723cf6496d2','reported_securities':5568,'reported_daily_rows':18767274,'reported_exchange_sessions':8781,'reported_breadth_days':8721,'date_range':['1990-12-19','2026-12-09'],'bse_included':False,'historical_delisted_bse_coverage':False,'eligible_for_c2_pass':False},
         'pagination':{'mode':'per-date-per-feed durable checkpoint','resumed':counts['resumed']>0,'resume_verified':forced_kill,'checkpoint':{'path':checkpoint.name,'sha256':digest(checkpoint)}},
-        'strict_pit_ready':bool(seen_keys) and all(json.loads(line).get('source_public_at') and json.loads(line).get('known_at') for line in raw.open(encoding='utf-8')),
+        'strict_pit_ready':strict_pit_ready,
+        'pit_evidence':{'records':len(raw_records),'source_public_at_present':pit_source_public_count,'source_public_at_missing':len(raw_records)-pit_source_public_count,'known_at_present':pit_known_count,'known_at_missing':len(raw_records)-pit_known_count,'known_at_semantics':'first_observed_and_persisted_at_utc','captured_at_semantics':'retrieval_time_only','strict_pit_ready':strict_pit_ready},
         'first_public_at':None,
         'known_at':None,
         'captured_at':captured_at,
