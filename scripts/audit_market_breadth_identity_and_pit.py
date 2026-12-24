@@ -49,9 +49,14 @@ def audit(source_dir, bse_dir, market_dir):
     source_dir, bse_dir, market_dir = map(Path, (source_dir, bse_dir, market_dir))
     master = load_jsonl(source_dir / "security-master-all-instruments.jsonl")
     equity = load_jsonl(source_dir / "equity-universe.jsonl")
-    bse_manifest = json.loads((bse_dir / "bse_probe_manifest.json").read_text(encoding="utf-8"))
-    with (bse_dir / "bse_securities.csv").open(encoding="utf-8-sig", newline="") as f:
-        bse_rows = list(csv.DictReader(f))
+    bse_manifest_path = bse_dir / "bse_probe_manifest.json"
+    bse_manifest = json.loads(bse_manifest_path.read_text(encoding="utf-8")) if bse_manifest_path.exists() else {}
+    bse_csv_path = bse_dir / "bse_securities.csv"
+    if bse_csv_path.exists():
+        with bse_csv_path.open(encoding="utf-8-sig", newline="") as f:
+            bse_rows = list(csv.DictReader(f))
+    else:
+        bse_rows = []
     bse_codes = {str(r.get("code", "")).strip() for r in bse_rows if r.get("code")}
     master_codes = {str(r.get("code", "")).strip() for r in master}
     equity_codes = {str(r.get("code", "")).strip() for r in equity}
