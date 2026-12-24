@@ -698,8 +698,8 @@
     {
       "dataset_id": "market_daily_breadth_turnover_sentiment_history",
       "collector_pr": "PR #161",
-      "status": "partial — full BaoStock instrument/equity source audit and cross-year stock samples archived; C2/C6 remain blocked",
-      "limitation": "Run 51579884315 (tested SHA 4b54235d9eea4bfae6695e2c54b35bfdad345fbf): 10 tests passed; source-audit artifact 17766190639 contains 9,086 all-instrument rows and a type=1 equity-only universe of 5,569 unique codes (5,224 active + 345 delisted), zero duplicate equity codes; four SH/SZ identities sampled across 2010/2018/2024, 60 real daily rows. BaoStock-only snapshot excludes BSE; no per-session expected/observed/suspended/missing reconciliation. No official publication-time field; source_public_at=UNKNOWN and strict_pit_ready=false. Existing sentiment collector forced-kill resume remains 111 rows, resumed=1, 0 empty, 0 failed, 0 duplicate keys.",
+      "status": "partial — fail-closed C2/C6 gate added and 12 focused tests passed; live source probe still running; historical BSE/session coverage and official publication time remain absent",
+      "limitation": "Run 51579884315 (tested SHA 4b54235d9eea4bfae6695e2c54b35bfdad345fbf): 10 tests passed; source-audit artifact 17766190639 contains 9,086 all-instrument rows and a type=1 equity-only universe of 5,569 unique codes (5,224 active + 345 delisted), zero duplicate equity codes; four SH/SZ identities sampled across 2010/2018/2024, 60 real daily rows. BaoStock-only snapshot excludes BSE; no per-session expected/observed/suspended/missing reconciliation. No official publication-time field; source_public_at=UNKNOWN and strict_pit_ready=false. Existing sentiment collector forced-kill resume remains 111 rows, resumed=1, 0 empty, 0 failed, 0 duplicate keys. New commit f37621421f1f89718bca5f01a6895357ce50bfe9 adds assess_contract_gate(): C2 requires both historical delisted-BSE coverage and complete per-session expected/observed/suspended/missing reconciliation; C6 requires verified official source_public_at and explicitly rejects known_at substitution. Two negative tests cover current-only BSE plus absent reconciliation and unknown publication time. Focused test step in Actions run 51581196246 succeeded (12 tests); at tracker update time the same workflow's live BaoStock source-audit step remained in_progress, so no new artifact/hash or full-run success is claimed.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -711,7 +711,7 @@
         "contract_status": "partial",
         "last_run_id": "51579884315",
         "artifact": "market-breadth-contract-smoke / artifact 17765108335 / zip sha256:60746f09c97f01b0c71ea444fca79d488d46dc9a3df5a8981be88c2df7e99ba1",
-        "blocker": "C2 BLOCKED: BaoStock all-instrument snapshot yields 5,569 type=1 SH/SZ equity codes (5,224 active + 345 delisted), but no BSE universe or historical delisted-BSE coverage; no per-trading-session expected/observed/suspended/missing reconciliation against an authoritative SH/SZ/BSE identity master. C6 BLOCKED: daily endpoint exposes trade date only; official source_public_at is UNKNOWN, known_at is first-observed retrieval time, strict_pit_ready=false."
+        "blocker": "C2 BLOCKED: BaoStock master remains SH/SZ-only; current BSE probe explicitly sets historical_delisted_bse_coverage=false; no per-session expected/observed/suspended/missing reconciliation against an authoritative historical SH/SZ/BSE identity master. C6 BLOCKED: BaoStock daily endpoint exposes trade date only; official source_public_at is UNKNOWN; known_at is retrieval/first-observed time and cannot substitute. New fail-closed gate tests reject both incomplete evidence cases."
       },
       "latest_source_audit": {
         "run_id": "51579884315",
@@ -746,6 +746,23 @@
         "per_session_reconciliation": false,
         "source_public_at": "UNKNOWN",
         "strict_pit_ready": false
+      },
+      "latest_contract_gate_test": {
+        "run_id": "51581196246",
+        "tested_sha": "f37621421f1f89718bca5f01a6895357ce50bfe9",
+        "focused_test_result": "SUCCESS",
+        "tests_passed": 12,
+        "tests_failed": 0,
+        "workflow_status": "in_progress",
+        "workflow_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51581196246",
+        "artifact_id": null,
+        "artifact_sha256": null,
+        "gate_assertions": {
+          "C2_rejects_current_only_BSE": true,
+          "C2_requires_per_session_reconciliation": true,
+          "C6_rejects_known_at_substitution": true
+        },
+        "domain_contract_pass": false
       }
     }
   ],
@@ -919,7 +936,7 @@
     }
   },
   "phase": "phase_2_market_breadth_collector",
-  "active_task": "PR #161 / market_daily_breadth_turnover_sentiment_history: continue C2 with BSE + official historical issuer universe and per-session coverage reconciliation; C6 source_public_at remains UNKNOWN.",
+  "active_task": "PR #161: retain S2 lock; finish Actions run 51581196246 and archive artifact/hash, then pursue historical delisted-BSE identity/bar coverage, per-session universe reconciliation, and official publication-time evidence without weakening strict PIT.",
   "latest_market_breadth_audit": {
     "pr": 161,
     "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
