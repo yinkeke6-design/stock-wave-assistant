@@ -698,8 +698,8 @@
     {
       "dataset_id": "market_daily_breadth_turnover_sentiment_history",
       "collector_pr": "PR #161",
-      "status": "partial — latest rerun succeeded; 5/5 feeds acquired bounded one-date sample; C2/C6 remain false",
-      "limitation": "Run 51579884315 (tested SHA 4b54235d9eea4bfae6695e2c54b35bfdad345fbf): 10 tests passed; source-audit artifact 17766190639 contains 9,086 all-instrument rows and a type=1 equity-only universe of 5,569 unique codes (5,224 active + 345 delisted), zero duplicate equity codes; four SH/SZ identities sampled across 2010/2018/2024, 60 real daily rows. BaoStock-only snapshot excludes BSE; no per-session expected/observed/suspended/missing reconciliation. No official publication-time field; source_public_at=UNKNOWN and strict_pit_ready=false. Existing sentiment collector forced-kill resume remains 111 rows, resumed=1, 0 empty, 0 failed, 0 duplicate keys. New commit f37621421f1f89718bca5f01a6895357ce50bfe9 adds assess_contract_gate(): C2 requires both historical delisted-BSE coverage and complete per-session expected/observed/suspended/missing reconciliation; C6 requires verified official source_public_at and explicitly rejects known_at substitution. Two negative tests cover current-only BSE plus absent reconciliation and unknown publication time. Focused test step in Actions run 51581196246 succeeded (12 tests); at tracker update time the same workflow's live BaoStock source-audit step remained in_progress, so no new artifact/hash or full-run success is claimed. Latest run 51581196246 completed FAILURE on PR head f37621421f1f89718bca5f01a6895357ce50bfe9. Artifact 17765159667 (248,387 bytes; ZIP SHA256 2227477a4ed07f8b407449d851ac1b749841030fd9644715eb482d4fa601e823) was inspected: 105 raw + 105 normalized rows; 4 feeds acquired, SSE turnover failed after 3 retries with ConnectionError [Errno 101] Network is unreachable; counts failed=1, empty_unverified=0, resumed=1, duplicate_primary_keys=0, rows_new_this_process=73. The forced-kill marker and resumed task are verified; failure is the SSE source network request, not a checkpoint-resume failure. Manifest strict_pit_ready=false; source_public_at missing on all 105 rows. Artifact's BaoStock audit reconfirms 9,086 instruments / 5,569 SH/SZ equities (5,224 active + 345 delisted), no BSE, no historical delisted-BSE coverage, no per-session reconciliation, and no official publication timestamp. SSE turnover subtask explicitly BLOCKED: run 51581196246 exhausted 3 configured attempts with ConnectionError [Errno 101] Network is unreachable; reproduction command and job-log tail excerpt recorded at docs/evidence/market-breadth-sse-blocker-51581196246.log. The rerun of the failed Actions job is currently in progress; no result claimed yet. Latest completed attempt 2 of run 51581196246 (job 159428399681) succeeded. Inspected artifact 17767191622 (248,904 bytes; ZIP SHA256 9d74c76116169cf8268d73a3a7caea7aba02f729cff04b15b553607a34ddb6d5): 113 raw + 113 normalized rows; five feed tasks candidate_rows_acquired for 2026-12-23; failed=0, empty_unverified=0, resumed=1, duplicate_primary_keys=0, rows_new_this_process=81. SSE turnover recovered on retry. Still only one bounded date, sentiment feeds not full-market breadth, SSE is Shanghai-only, and Eastmoney pools are recent-only. Manifest raw SHA256 cb85b4c35fb735e283491f8679fce857cd24f0e845ec24087c3130d9fb819511; normalized SHA256 b674d40b57f5e076caa82f839a7be2281bbbac3dad6e67636fd47e58bbf06c85; checkpoint SHA256 7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798. C2 remains false: BaoStock breadth candidate excludes BSE and historical delisted BSE, no per-session reconciliation. C6 remains false: source_public_at missing on all 113 records; known_at is first-observed/persisted time, not official publication time. strict_pit_ready=false; coverage_complete=false. 追加代码审计（2026-12-24）：main 上 scripts/probe_bse_eastmoney.py 的证券列表过滤为 m:0+t:81+s:2048（当前北交所 universe），列表字段仅 f12/f14/f26；日线请求 beg 固定为 20210101，不能证明 2021 年前历史覆盖，也没有历史退市证券名单/区间。仓库代码搜索未发现可绑定 source_public_at 的已实现官方发布时间字段；这不是证明外部不存在该源，只说明当前仓库没有可验证实现。故不伪造历史 BSE 或 PIT 数据，不放宽 coverage_complete/strict_pit_ready。 2026-12-24 新增 scripts/reconcile_market_breadth_sessions.py 与 tests/test_reconcile_market_breadth_sessions.py：按逐日上市区间将 traded / explicit suspended / unexplained missing / unexpected 分开核算，拒绝重复 bar 主键；该工具只提供机械核对，不认证 universe/calendar 真源。CI run 51584302355（PR #161 SHA 56c231219982af55a66e9ed91d9f6173a927c838）中，新旧 focused pytest step 已 SUCCESS；BaoStock live source-audit step仍在运行，forced-kill/resume smoke 尚未执行。 Latest incremental CI evidence: run 51584302355 on SHA 56c231219982af55a66e9ed91d9f6173a927c838; dependencies and focused pytest SUCCESS. BaoStock source audit still in_progress; forced-kill/resume smoke and artifact upload pending. This proves tests only, not source coverage.",
+      "status": "partial — run 51584302355 completed successfully with 15 focused tests, BaoStock source audit, and forced-kill/resume artifact; C2/C6 remain false",
+      "limitation": "Run 51579884315 (tested SHA 4b54235d9eea4bfae6695e2c54b35bfdad345fbf): 10 tests passed; source-audit artifact 17766190639 contains 9,086 all-instrument rows and a type=1 equity-only universe of 5,569 unique codes (5,224 active + 345 delisted), zero duplicate equity codes; four SH/SZ identities sampled across 2010/2018/2024, 60 real daily rows. BaoStock-only snapshot excludes BSE; no per-session expected/observed/suspended/missing reconciliation. No official publication-time field; source_public_at=UNKNOWN and strict_pit_ready=false. Existing sentiment collector forced-kill resume remains 111 rows, resumed=1, 0 empty, 0 failed, 0 duplicate keys. New commit f37621421f1f89718bca5f01a6895357ce50bfe9 adds assess_contract_gate(): C2 requires both historical delisted-BSE coverage and complete per-session expected/observed/suspended/missing reconciliation; C6 requires verified official source_public_at and explicitly rejects known_at substitution. Two negative tests cover current-only BSE plus absent reconciliation and unknown publication time. Focused test step in Actions run 51581196246 succeeded (12 tests); at tracker update time the same workflow's live BaoStock source-audit step remained in_progress, so no new artifact/hash or full-run success is claimed. Latest run 51581196246 completed FAILURE on PR head f37621421f1f89718bca5f01a6895357ce50bfe9. Artifact 17765159667 (248,387 bytes; ZIP SHA256 2227477a4ed07f8b407449d851ac1b749841030fd9644715eb482d4fa601e823) was inspected: 105 raw + 105 normalized rows; 4 feeds acquired, SSE turnover failed after 3 retries with ConnectionError [Errno 101] Network is unreachable; counts failed=1, empty_unverified=0, resumed=1, duplicate_primary_keys=0, rows_new_this_process=73. The forced-kill marker and resumed task are verified; failure is the SSE source network request, not a checkpoint-resume failure. Manifest strict_pit_ready=false; source_public_at missing on all 105 rows. Artifact's BaoStock audit reconfirms 9,086 instruments / 5,569 SH/SZ equities (5,224 active + 345 delisted), no BSE, no historical delisted-BSE coverage, no per-session reconciliation, and no official publication timestamp. SSE turnover subtask explicitly BLOCKED: run 51581196246 exhausted 3 configured attempts with ConnectionError [Errno 101] Network is unreachable; reproduction command and job-log tail excerpt recorded at docs/evidence/market-breadth-sse-blocker-51581196246.log. The rerun of the failed Actions job is currently in progress; no result claimed yet. Latest completed attempt 2 of run 51581196246 (job 159428399681) succeeded. Inspected artifact 17767191622 (248,904 bytes; ZIP SHA256 9d74c76116169cf8268d73a3a7caea7aba02f729cff04b15b553607a34ddb6d5): 113 raw + 113 normalized rows; five feed tasks candidate_rows_acquired for 2026-12-23; failed=0, empty_unverified=0, resumed=1, duplicate_primary_keys=0, rows_new_this_process=81. SSE turnover recovered on retry. Still only one bounded date, sentiment feeds not full-market breadth, SSE is Shanghai-only, and Eastmoney pools are recent-only. Manifest raw SHA256 cb85b4c35fb735e283491f8679fce857cd24f0e845ec24087c3130d9fb819511; normalized SHA256 b674d40b57f5e076caa82f839a7be2281bbbac3dad6e67636fd47e58bbf06c85; checkpoint SHA256 7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798. C2 remains false: BaoStock breadth candidate excludes BSE and historical delisted BSE, no per-session reconciliation. C6 remains false: source_public_at missing on all 113 records; known_at is first-observed/persisted time, not official publication time. strict_pit_ready=false; coverage_complete=false. 追加代码审计（2026-12-24）：main 上 scripts/probe_bse_eastmoney.py 的证券列表过滤为 m:0+t:81+s:2048（当前北交所 universe），列表字段仅 f12/f14/f26；日线请求 beg 固定为 20210101，不能证明 2021 年前历史覆盖，也没有历史退市证券名单/区间。仓库代码搜索未发现可绑定 source_public_at 的已实现官方发布时间字段；这不是证明外部不存在该源，只说明当前仓库没有可验证实现。故不伪造历史 BSE 或 PIT 数据，不放宽 coverage_complete/strict_pit_ready。 2026-12-24 新增 scripts/reconcile_market_breadth_sessions.py 与 tests/test_reconcile_market_breadth_sessions.py：按逐日上市区间将 traded / explicit suspended / unexplained missing / unexpected 分开核算，拒绝重复 bar 主键；该工具只提供机械核对，不认证 universe/calendar 真源。CI run 51584302355（PR #161 SHA 56c231219982af55a66e9ed91d9f6173a927c838）中，新旧 focused pytest step 已 SUCCESS；BaoStock live source-audit step仍在运行，forced-kill/resume smoke 尚未执行。 Latest incremental CI evidence: run 51584302355 on SHA 56c231219982af55a66e9ed91d9f6173a927c838; dependencies and focused pytest SUCCESS. BaoStock source audit still in_progress; forced-kill/resume smoke and artifact upload pending. This proves tests only, not source coverage. Run 51584302355 completed SUCCESS on SHA 56c231219982af55a66e9ed91d9f6173a927c838: 15 focused tests passed; source audit recorded 9,086 all instruments / 5,569 SH/SZ equities (5,224 active, 345 delisted), 60 sampled bars across 2010/2018/2024; no BSE and no official publication timestamp. Forced-kill/resume succeeded: one date, 112 raw+normalized rows, resumed=1, failed=0, empty_unverified=0, duplicate_primary_keys=0. Artifact 17767881643 ZIP SHA256 d13b449625456fb6e4043d7b6f8e8e47877f59551c838e45fd69cc71066a56c0; raw SHA256 29574add2a2eee324040215876ecc2eb7a045aaf922e40132fdad65a12c182ab; normalized SHA256 89cfc3114b133fef74e952dedec640fd477ab29a26f287f83725764252423ec7. Still coverage_complete=false, strict_pit_ready=false; C2/C6 false.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -709,9 +709,9 @@
         "C6": false,
         "C7": true,
         "contract_status": "partial",
-        "last_run_id": "51581196246",
-        "artifact": "market-breadth-contract-smoke / artifact 17767191622 / zip sha256:9d74c76116169cf8268d73a3a7caea7aba02f729cff04b15b553607a34ddb6d5",
-        "blocker": "C2 BLOCKED: BaoStock daily-bar candidate excludes BSE and historical delisted-BSE coverage; no per-session expected/observed/suspended/missing reconciliation. C6 BLOCKED: source_public_at missing on all 113 records; known_at is first-observed/persisted retrieval time, not official publication time. Latest bounded one-date live smoke now succeeds with 5 feeds, failed=0, empty_unverified=0, resumed=1, duplicate_primary_keys=0, but coverage_complete=false and strict_pit_ready=false; this does not pass the domain contract. 追加审计：scripts/probe_bse_eastmoney.py 仅拉取当前 BSE 过滤列表，K线 beg=20210101；当前实现无历史退市 BSE roster/上市退市区间。 新增逐交易日对账工具尚未获得真实、权威的 BSE+全市场 universe、交易日历和行情输入；工具单测/机械结果不能替代 C2 真源及覆盖证明。 新增逐日对账单测虽通过，但权威历史全市场证券快照、BSE 退市历史和真实逐日数据尚未接入；C2 仍 false。"
+        "last_run_id": "51584302355",
+        "artifact": "market-breadth-contract-smoke / artifact 17767881643 / ZIP sha256:d13b449625456fb6e4043d7b6f8e8e47877f59551c838e45fd69cc71066a56c0",
+        "blocker": "C2 false: BaoStock source audit contains 9,086 all-instrument rows and 5,569 SH/SZ equities (5,224 active + 345 delisted), but BSE is excluded; historical delisted-BSE coverage is UNKNOWN; per-session expected/observed/explicit-suspended/unexplained-missing reconciliation against an authoritative complete SH/SZ/BSE universe and exchange calendar is still absent. C6 false: no official publication-time field; source_public_at UNKNOWN on all 112 sentiment rows; known_at is first-observed time and captured_at is retrieval time, neither substitutes for official publication time."
       },
       "latest_source_audit": {
         "run_id": "51579884315",
@@ -823,19 +823,56 @@
         "run_id": 51584302355,
         "tested_sha": "56c231219982af55a66e9ed91d9f6173a927c838",
         "job_id": 159433763865,
-        "focused_pytest_step": "SUCCESS",
-        "workflow_status": "in_progress",
-        "completed_steps": [
-          "dependency_install",
-          "focused_pytest"
-        ],
-        "pending_steps": [
-          "BaoStock full-universe/cross-year source audit",
-          "live forced-kill/checkpoint-resume smoke",
-          "artifact upload"
-        ],
-        "tests_scope": "tests/test_collect_market_daily_breadth_sentiment_history.py + tests/test_reconcile_market_breadth_sessions.py",
-        "result": "New session reconciliation utility tests passed; not a completed live acquisition run and not a C2 pass."
+        "workflow_conclusion": "success",
+        "focused_pytest": "15 passed in 0.35s",
+        "source_audit": {
+          "all_instrument_rows": 9086,
+          "all_instrument_unique_codes": 9086,
+          "all_instrument_duplicates": 0,
+          "all_instrument_sha256": "ce209d85fe2dff9806fe3694fa6537d8cc2e56573df8c2c8dd3f1aac4ab7d23e",
+          "equity_rows": 5569,
+          "equity_unique_codes": 5569,
+          "equity_duplicates": 0,
+          "active": 5224,
+          "delisted": 345,
+          "equity_sha256": "927f7961ec38a9117627ead0e6233e5b6d1e29d2d45a1f17531892eb96ba8147",
+          "historical_sample_rows": 60,
+          "historical_sample_windows": [
+            "2010-01-04..2010-01-08",
+            "2018-01-02..2018-01-08",
+            "2024-01-02..2024-01-08"
+          ],
+          "historical_samples_sha256": "b5616380f78c6dcab06b2fdcc4b19f4fe6ff8967dab8526f79256415fb66cd58",
+          "bse_included": false,
+          "historical_delisted_bse_coverage": "UNKNOWN",
+          "official_publication_time_field_present": false,
+          "source_public_at": "UNKNOWN",
+          "coverage_complete": false
+        },
+        "live_smoke": {
+          "requested_dates": [
+            "20261223"
+          ],
+          "raw_rows": 112,
+          "normalized_rows": 112,
+          "failed": 0,
+          "empty_unverified": 0,
+          "resumed": 1,
+          "duplicate_primary_keys": 0,
+          "rows_new_after_resume": 81,
+          "forced_kill": true,
+          "strict_pit_ready": false,
+          "coverage_complete": false,
+          "raw_sha256": "29574add2a2eee324040215876ecc2eb7a045aaf922e40132fdad65a12c182ab",
+          "normalized_sha256": "89cfc3114b133fef74e952dedec640fd477ab29a26f287f83725764252423ec7",
+          "checkpoint_sha256": "7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798"
+        },
+        "artifact": {
+          "id": 17767881643,
+          "bytes": 248721,
+          "zip_sha256": "d13b449625456fb6e4043d7b6f8e8e47877f59551c838e45fd69cc71066a56c0"
+        },
+        "result": "All CI steps completed SUCCESS. This proves bounded live source acquisition and checkpoint resume for one date plus sampled SH/SZ history, not historical all-market coverage or PIT readiness. Domain CONTRACT remains partial."
       }
     }
   ],
@@ -1009,7 +1046,7 @@
     }
   },
   "phase": "phase_2_market_breadth_collector",
-  "active_task": "S2 PR #161：run 51584302355 的 focused pytest 已成功；等待 BaoStock full-universe/cross-year source audit、live forced-kill/resume smoke 和 artifact。C2/C6 未通过前保持本锁项。",
+  "active_task": "S2 PR #161：已完成 run 51584302355 并核验 artifact 17767881643。继续锁定本域：先接入权威完整 SH/SZ/BSE 历史证券身份快照与交易日历，生成全历史逐交易日 expected/observed/explicit-suspended/unexplained-missing 对账；并找到有官方文档支持的 source_public_at 字段。当前 C2/C6=false，不得跳域。",
   "latest_market_breadth_audit": {
     "pr": 161,
     "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
