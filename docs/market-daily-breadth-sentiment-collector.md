@@ -35,3 +35,12 @@ C2 remaining work: reconcile the 5,568 BaoStock codes against the official histo
 ## PIT timestamp semantics
 
 For each raw/normalized record, `known_at` is the first time this collector observed and persisted that source record (UTC retrieval time); it is never represented as the source publication time. `source_public_at` is populated only from an explicit timezone-aware source field such as an official publish-time field. No trade-date, report-date, or captured-at fallback is permitted. The Eastmoney limit-pool and SSE daily-overview rows used by this collector do not provide a verified official publication timestamp, so those live rows retain `source_public_at=null` and strict PIT remains false. A fixture test with a timezone-aware publication field validates binding logic; it is not evidence that the current live sources supply such a field.
+
+
+## C2 evidence acquisition upgrade (2026-12-24)
+
+The bounded probe now saves a hash-addressed full BaoStock `query_stock_basic(code='', code_name='')` response as `source-audit/security-master.jsonl`, records unique/duplicate security-code counts and status distribution, and saves daily-history samples for four SH/SZ identities over three separated historical windows (2010, 2018, 2024). The source-audit manifest binds both JSONL files by SHA-256 and records every sample task, including empty results.
+
+This is an evidence improvement, **not C2 PASS**. The snapshot is BaoStock-only and cannot establish the complete historical SH/SZ/BSE issuer universe; it does not contain BSE securities or verified historical delisted-BSE coverage. It also does not yet reconcile every exchange-calendar session against expected/observed/suspended/missing securities. The workflow must retain the resulting source-audit artifact and its hashes; missing BSE and per-session reconciliation remain open C2 blockers.
+
+PIT boundary remains explicit: BaoStock daily history exposes `date` (trade date), not a source-publication timestamp. `source_public_at=UNKNOWN`, `known_at` is first-observed retrieval time, and `strict_pit_ready=false`. Do not convert this bounded source probe into a strict-PIT claim.
