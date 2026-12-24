@@ -44,3 +44,63 @@ The bounded probe now saves the full BaoStock `query_stock_basic(code='', code_n
 This is an evidence improvement, **not C2 PASS**. The corrected snapshot is BaoStock-only and cannot establish the complete historical SH/SZ/BSE issuer universe; it does not contain BSE securities or verified historical delisted-BSE coverage. It also does not yet reconcile every exchange-calendar session against expected/observed/suspended/missing securities. The workflow must retain the resulting source-audit artifact and its hashes; missing BSE and per-session reconciliation remain open C2 blockers.
 
 PIT boundary remains explicit: BaoStock daily history exposes `date` (trade date), not a source-publication timestamp. `source_public_at=UNKNOWN`, `known_at` is first-observed retrieval time, and `strict_pit_ready=false`. Do not convert this bounded source probe into a strict-PIT claim.
+
+
+## S2 B(BLOCKED) stop record — 2026-12-24 (PR #161 only)
+
+**Decision: B(BLOCKED). Stop further live pagination retries for this source in this task.** This is a reproducible upstream/source-access blocker, not a PASS and not permission to switch domains. Do not increase page-size fallbacks, retry counts, or pagination depth again until a materially different authenticated/official source path is available. Keep PR #161 open and unmerged; no production deployment.
+
+### Reproduction evidence
+
+- Run `51593735870`, job `159465152752`: terminal FAILURE. Page 2 and page 3 of the BSE current-universe query returned 100 rows each; page 4 failed after 10 attempts with HTTP 502. The probe then exited nonzero after its fallback request also failed after 8 attempts with HTTP 502.
+- Run `51593746141`, job `159465187626`: same terminal FAILURE and same page-4 HTTP 502 pattern; page 2 and page 3 returned 100 rows each. This independently reproduces the failure on the same PR head.
+- Both runs used head `0543bee7dc33e2425426dcc51c477998b3900388`. Unit tests: 23 passed; BaoStock audit and forced-kill/checkpoint-resume smoke passed. The BSE/C2/C6 acquisition step failed.
+- CNINFO candidate collector wrote `bse_delisted_candidates.jsonl`: 2 candidates, SHA-256 `fc65ab83a2bad5517e4568322c9e8b73b15aad3028612c88ae488b4e578be504`. Manifest records multiple pages but `reported_total=null`; collector emitted `CNINFO candidate probe incomplete`. These are discovery candidates only, not a complete official historical roster or effective delisting-date source.
+- Artifact run 51593735870: ID `17772190445`, 269897 bytes, ZIP SHA-256 `fefd6f6230d685890c2016f12930b3bc7abd52b9e75e710b34a7791c8dddd7a7` (downloaded and locally verified).
+- Artifact run 51593746141: ID `17771539279`, 269903 bytes, ZIP SHA-256 `82bb89045494648bd326a7664c0ad116012ba35cefbaa02ab8b65440a112ad05` (downloaded and locally verified).
+- The repeated 502 and CNINFO incomplete pagination are classified **B(BLOCKED)** for this S2 evidence path. No more pagination/retry expansion is authorized by this stop record.
+
+### Tail log excerpt (30 lines; exact Actions output)
+
+```text
+2026-12-24T13:24:40.4537818Z {"list_page": 2, "pages": 4, "page_size": 100, "rows_received": 100}
+2026-12-24T13:24:44.6268810Z {"list_page": 3, "pages": 4, "page_size": 100, "rows_received": 100}
+2026-12-24T13:27:03.4314711Z [BSE LIST PAGE ERROR] page=4 page_size=100: request failed after 10 attempts: HTTP Error 502: Bad Gateway
+2026-12-24T13:28:36.2916555Z Traceback (most recent call last):
+2026-12-24T13:28:36.2926408Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 268, in <module>
+2026-12-24T13:28:36.2932941Z     sys.exit(main())
+2026-12-24T13:28:36.2933884Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 164, in main
+2026-12-24T13:28:36.2934390Z     securities, list_report = fetch_universe()
+2026-12-24T13:28:36.2935121Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 110, in fetch_universe
+2026-12-24T13:28:36.2935644Z     securities, report = fetch_universe_page_size(page_size)
+2026-12-24T13:28:36.3026028Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 63, in fetch_universe_page_size
+2026-12-24T13:28:36.3026609Z     payload = get_json(BASE_FALLBACKS, params)
+2026-12-24T13:28:36.3027875Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 46, in get_json
+2026-12-24T13:28:36.3028276Z RuntimeError: request failed after 8 attempts: HTTP Error 502: Bad Gateway
+2026-12-24T13:28:36.3036430Z ##[error]Process completed with exit code 1.
+2026-12-24T13:28:37.0442990Z SHA256 digest of uploaded artifact zip is fefd6f6230d685890c2016f12930b3bc7abd52b9e75e710b34a7791c8dddd7a7
+2026-12-24T13:28:37.3756562Z Artifact market-breadth-contract-smoke.zip successfully finalized. Artifact ID 17772190445
+2026-12-24T13:25:04.0594786Z {"list_page": 3, "pages": 4, "page_size": 100, "rows_received": 100}
+2026-12-24T13:27:24.0556089Z [BSE LIST PAGE ERROR] page=4 page_size=100: request failed after 10 attempts: HTTP Error 502: Bad Gateway
+2026-12-24T13:28:58.6677275Z Traceback (most recent call last):
+2026-12-24T13:28:58.6684928Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 268, in <module>
+2026-12-24T13:28:58.6685639Z     sys.exit(main())
+2026-12-24T13:28:58.6686006Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 164, in main
+2026-12-24T13:28:58.6688086Z     securities, list_report = fetch_universe()
+2026-12-24T13:28:58.6689844Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 110, in fetch_universe
+2026-12-24T13:28:58.6691351Z     securities, report = fetch_universe_page_size(page_size)
+2026-12-24T13:28:58.6693234Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 63, in fetch_universe_page_size
+2026-12-24T13:28:58.6693933Z     payload = get_json(BASE_FALLBACKS, params)
+2026-12-24T13:28:58.6695655Z   File "/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py", line 46, in get_json
+2026-12-24T13:28:58.6696215Z RuntimeError: request failed after 8 attempts: HTTP Error 502: Bad Gateway
+2026-12-24T13:28:58.6824314Z ##[error]Process completed with exit code 1.
+2026-12-24T13:28:59.2100519Z SHA256 digest of uploaded artifact zip is 82bb89045494648bd326a7664c0ad116012ba35cefbaa02ab8b65440a112ad05
+2026-12-24T13:28:59.5383414Z Artifact market-breadth-contract-smoke.zip successfully finalized. Artifact ID 17771539279
+```
+
+### Gate state and resumption condition
+
+- C2 remains FAIL: no verified complete historical BSE identity roster with effective IPO/delisting intervals and per-session expected/observed/suspended/missing reconciliation.
+- C6 remains FAIL: official first-public timestamps and verified source payload evidence remain absent for the 113 market records.
+- C1/C3/C4/C5/C7 remain as last audited; no claim of overall domain contract completion. `coverage_complete=false`, `strict_pit_ready=false`.
+- Resume only after a materially different, documented source-access route or official historical dataset is available; then rerun the gate once with bounded pagination. Until then status remains **B(BLOCKED)**.
