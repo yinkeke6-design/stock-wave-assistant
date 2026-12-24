@@ -25,6 +25,26 @@ def aware_timestamp(value):
     except (TypeError, ValueError):
         return False
 
+def sha256_file(path):
+    import hashlib
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def publisher_matches_url(publisher, url):
+    host = (urlparse(str(url)).hostname or "").lower()
+    expected = {
+        "bse": (".bse.cn",),
+        "sse": (".sse.com.cn",),
+        "szse": (".szse.cn",),
+        "cninfo": (".cninfo.com.cn",),
+        "csrc": (".csrc.gov.cn",),
+    }
+    key = str(publisher or "").strip().lower()
+    return key in expected and any(host.endswith(suffix) for suffix in expected[key])
+
 def audit(source_dir, bse_dir, market_dir):
     source_dir, bse_dir, market_dir = map(Path, (source_dir, bse_dir, market_dir))
     master = load_jsonl(source_dir / "security-master-all-instruments.jsonl")
@@ -81,17 +101,23 @@ def audit(source_dir, bse_dir, market_dir):
     for index, row in enumerate(normalized):
         evidence = row.get("source_publication_evidence") or {}
         timestamp = row.get("source_public_at")
+        payload_path = market_dir / str(evidence.get("source_payload_path") or "__missing_source_payload__")
+        try:
+            payload_hash_matches = (
+                payload_path.is_file()
+                and evidence.get("source_payload_sha256") == sha256_file(payload_path)
+            )
+        except OSError:
+            payload_hash_matches = False
         valid = (
             row.get("source_public_at_verified") is True
             and aware_timestamp(timestamp)
             and evidence.get("published_at") == timestamp
-            and evidence.get("publisher")
             and evidence.get("document_id")
             and evidence.get("source_field")
-            and isinstance(evidence.get("source_payload_sha256"), str)
-            and len(evidence.get("source_payload_sha256", "")) == 64
-            and all(ch in "0123456789abcdef" for ch in evidence.get("source_payload_sha256", "").lower())
+            and payload_hash_matches
             and official_url(evidence.get("url"))
+            and publisher_matches_url(evidence.get("publisher"), evidence.get("url"))
         )
         if valid:
             verified_publications += 1
