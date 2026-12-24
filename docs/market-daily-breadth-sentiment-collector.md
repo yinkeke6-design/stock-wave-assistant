@@ -22,3 +22,16 @@ The collector queries AkShare/Eastmoney limit-up, limit-down, broken-board and p
 ```bash
 python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file dates.txt --output-dir artifacts/market-breadth --retries 3
 ```
+
+
+## Historical all-market breadth source audit (2026-12-24)
+
+A previously retained real BaoStock full-history artifact is available from Actions run `48123450347` (artifact `baostock-full-dataset`, 594,124,777 bytes, ZIP SHA-256 `617862abfdaf26107e091d17c4c1175ac19b80101d59aa3ce4a16723cf6496d2`). Its checked-in audit summary reports 5,568 securities, 18,767,274 daily rows, 8,781 exchange-calendar sessions and 8,721 derived market-breadth days over 1990-12-19 through 2026-12-09.
+
+This is a real historical daily-bars base and is materially better than the five sentiment feeds. It is **not yet C2-complete**: the audit explicitly records `bse_included=false`; the BaoStock merge manifest says historical delisted BSE coverage is not validated; and the source collector itself warns that security-master completeness, especially delisted stocks, needs independent audit. Existing breadth derivation excludes ST rows and only includes securities with 60 observations and required lagged closes, so its daily denominator is not a verified full listed universe. It cannot be relabeled full A-share breadth.
+
+C2 remaining work: reconcile the 5,568 BaoStock codes against the official historical security identity master (including IPO/outDate intervals and delisted securities), add historical BSE and delisted BSE bars from a separately verified source, reconcile every requested trading session against the exchange calendar and suspension status, and publish per-date expected/observed/missing security counts plus source pagination/window evidence. Until those checks pass, `coverage_complete=false`.
+
+## PIT timestamp semantics
+
+For each raw/normalized record, `known_at` is the first time this collector observed and persisted that source record (UTC retrieval time); it is never represented as the source publication time. `source_public_at` is populated only from an explicit timezone-aware source field such as an official publish-time field. No trade-date, report-date, or captured-at fallback is permitted. The Eastmoney limit-pool and SSE daily-overview rows used by this collector do not provide a verified official publication timestamp, so those live rows retain `source_public_at=null` and strict PIT remains false. A fixture test with a timezone-aware publication field validates binding logic; it is not evidence that the current live sources supply such a field.
