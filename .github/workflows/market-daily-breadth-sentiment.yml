@@ -1,4 +1,5 @@
 name: Market daily breadth sentiment collector tests and bounded smoke
+# Gate raw/normalized natural-key uniqueness and strict source-publication-time semantics.
 on:
   push:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
