@@ -89,13 +89,13 @@
         "C3": true,
         "C4": true,
         "C5": true,
-        "C6": true,
+        "C6": false,
         "C7": true,
         "contract_status": "partial",
         "last_run_id": "51393465005",
         "artifact": "suspension-resumption-contract-smoke-51393465005 / artifact 17689055365 / zip sha256:b76bbe55af4d2199ec72602401abebf1c0a318a76a3288e062fe29c7534d1e05",
         "coverage_model": "full_dump_per_symbol_or_window",
-        "blocker": "C2 blocked: source_capability / continuous_full_history_coverage_missing。AkShare stock_tfp_em(date)无page/cursor；真实抽样仅2018/2020/2023/2026四日期、2,792只证券，不证明1990年至今连续覆盖。C7通过：真实源run 51393465005，4个日期任务成功，raw/normalized各6,086行，0 empty、0 failed，raw/normalized主键重复均0；强制SIGKILL后跨进程--resume，resumed=true、skipped_completed_count=1。source_public_at/known_at=UNKNOWN，strict_pit_ready=false。"
+        "blocker": "C2 blocked: source_capability / continuous_full_history_coverage_missing。AkShare stock_tfp_em(date)无page/cursor；真实抽样仅2018/2020/2023/2026四日期、2,792只证券，不证明1990年至今连续覆盖。C6不通过：source_public_at/known_at仍UNKNOWN，strict_pit_ready=false。C7通过：真实源run 51393465005，4个日期任务成功，raw/normalized各6,086行，0 empty、0 failed，raw/normalized主键重复均0；强制SIGKILL后跨进程--resume，resumed=true、skipped_completed_count=1。"
       }
     },
     {
