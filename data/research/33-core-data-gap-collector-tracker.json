@@ -745,6 +745,38 @@
       },
       "limitation": "CI proves the SSE homepage is reachable and the sampled response bytes are hashable; it does not prove individual record URLs, record identity, official publication timestamps, historical completeness, or any dataset C1-C7 acceptance.",
       "test_summary": "24 passed in 0.05s; live SSE homepage probe HTTP 200; sampled 65,780 bytes; response sample SHA256 b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa"
+    },
+    "phase1_pr175_release_record": {
+      "status": "released_to_domain_collector_phase_with_explicit_residuals_not_a_data_pass",
+      "recorded_at": "2026-12-24",
+      "rationale": "PR #175 is a read-only local-artifact validator. It cannot independently establish live reachability, official publication-time semantics, or full-history completeness without each domain collector's source-specific retrieval and reconciliation evidence. A single homepage probe is explicitly insufficient.",
+      "required_before_any_domain_can_pass": [
+        "Each normalized row must carry a canonical record-specific source URL/locator and stable source_record_id, not a generic homepage URL.",
+        "CI/domain run must fetch each referenced source URL, validate redirects and destination safety at every hop, bind response bytes/hash to the same record_id, and reject missing/unreachable/mismatched records.",
+        "source_public_at must be derived from a documented official publication-time field or official source evidence; known_at must represent when the information became available to the system; captured_at is only retrieval time. Unknown or inferred timestamps block strict PIT.",
+        "Coverage must reconcile requested date intervals and the historically correct security universe, explicitly including delisted securities where applicable; counts, missing dates, missing securities, pagination completion, and cross-run resume must be independently evidenced.",
+        "Raw-to-normalized record identity and row hashes, duplicate primary keys, PIT chronology, and forced-kill resume must be verified by domain artifact tests."
+      ],
+      "pr175_residuals": [
+        "Current PR #175 URL checks are static syntax/host checks; no per-record network retrieval, redirect-hop/DNS rebinding validation, or record-content identity verification.",
+        "Current validator does not independently prove official publication-time semantics; it checks timestamps and evidence-file consistency only.",
+        "Current coverage evidence is artifact-file presence/hash plus declarative complete flag; domain-specific universe/date reconciliation remains collector-owned.",
+        "Current PR #175 code contains an unaddressed suspicious expected_timestamp function attribute pattern in validate_row_provenance; must be corrected and regression-tested before treating validator as stable."
+      ],
+      "release_boundary": "This is a scope boundary to allow work on PR #161; it does not mark PR #175 merged, approved, or any domain C1-C7 PASS. PR #175 remains open and unmerged."
+    },
+    "phase": "phase_2_market_breadth_collector",
+    "active_task": "PR #161: fix empty/failed-task checkpoint JSON corruption; rerun tests and inspect live collector evidence",
+    "latest_market_breadth_audit": {
+      "pr": 161,
+      "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
+      "prior_head_sha": "270ee81d7fa9abf338ea81d25cf53c5e2f9b06ef",
+      "failing_run_id": 51560289621,
+      "failing_job_id": 159353554889,
+      "failure": "3 failed, 3 passed; checkpoint.json contained literal backslash-n (`{\\n  \"completed\": []\\n}\\\\n`), causing JSONDecodeError Extra data on retry after all-empty/failed run.",
+      "fix_commit": "6bcd1d79e713d92550eceeee7f0dd6d13008af01",
+      "fix": "empty/failed-only checkpoint now writes a real newline, restoring valid JSON for subsequent resume attempts.",
+      "next_validation": "Rerun PR workflow, verify unit tests and live forced-kill/resume; do not claim full-market breadth or strict PIT from bounded five-feed smoke."
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
