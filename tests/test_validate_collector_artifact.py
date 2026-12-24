@@ -19,13 +19,21 @@ def write_artifact(root, manifest):
             "source_public_at": "2026-10-28T18:00:00+08:00",
             "known_at": "2026-10-28T18:00:00+08:00",
             "captured_at": "2026-12-24T00:00:00+08:00",
+            "source_public_at_evidence": {"source_url": "https://example.test/report", "source_record_id": "report-1"},
+            "known_at_evidence": {"source_url": "https://example.test/report", "source_record_id": "report-1"},
         }) + "\n",
         encoding="utf-8",
     )
     checkpoint = root / "checkpoint.json"
     checkpoint.write_text('{"cursor":"next-page"}', encoding="utf-8")
+    evidence = root / "evidence.json"
+    evidence.write_text('{"source":"official-example-api","record_id":"evidence-1"}', encoding="utf-8")
     manifest["files"] = {"raw": file_ref(raw), "normalized": file_ref(normalized)}
     manifest["pagination"]["checkpoint"] = file_ref(checkpoint)
+    manifest["coverage"]["evidence"] = [file_ref(evidence)]
+    for task in manifest.get("tasks", []):
+        if isinstance(task, dict):
+            task["evidence"] = file_ref(evidence)
     path = root / "manifest.json"
     path.write_text(json.dumps(manifest), encoding="utf-8")
     return path
@@ -156,3 +164,38 @@ def test_acquired_unverified_does_not_pass_contract(tmp_path):
     result = validate(write_artifact(tmp_path, manifest))
     assert result["status"] == "BLOCKED"
     assert any("acquired_unverified" in item for item in result["errors"])
+
+
+def test_missing_coverage_evidence_file_blocks(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    manifest["coverage"]["evidence"] = [{"path": "missing.json", "sha256": "0" * 64}]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("coverage.evidence[0] file missing" in item for item in result["errors"])
+
+
+def test_task_without_evidence_file_blocks(tmp_path):
+    manifest = complete_manifest()
+    manifest["tasks"] = [{"status": "completed"}]
+    path = write_artifact(tmp_path, manifest)
+    manifest["tasks"][0]["evidence"] = None
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("tasks[0].evidence" in item for item in result["errors"])
+
+
+def test_pit_timestamp_without_provenance_blocks(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row.pop("known_at_evidence")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("known_at_evidence" in item for item in result["errors"])
