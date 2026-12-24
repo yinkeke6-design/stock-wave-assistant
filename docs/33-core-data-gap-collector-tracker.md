@@ -36,7 +36,7 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 30 | `block_trade_history` | PR #150 | bounded live-source smoke passed: 70 rows | run 51399166756：修正AkShare参数后，2026-12-23单日70行，artifact 17691300997；全历史、normalized、PIT及强杀续采未验收 |
 | 31 | `share_capital_free_float_history` | PR #153 | bounded live-source smoke passed: 16 rows | run 51398904222：3证券、2026-01-01至2026-12-23返回16条；artifact 17690179197；全市场历史、字段/公司行动核对、normalized、PIT及强杀续采未验收 |
 | 32 | `insider_management_share_trade_history` | PR #155 | bounded live-source smoke passed: 270 rows | run 51398916170：3证券两类接口共270条候选；artifact 17691052095；全证券历史、公告原文关联、normalized、PIT及强杀续采未验收 |
-| 33 | `market_daily_breadth_turnover_sentiment_history` | PR #161 | partial / GATE_33=BLOCKED | Run 51570155985 SUCCESS（PR HEAD b5a6c45）：9 tests passed；BaoStock security master 5,569 rows（SH 2,469 / SZ 3,100；status 0=345, 1=5,224），已知退市样本 sh.600002、sz.000003存在，但未证明BSE及历史退市证券完整覆盖；历史日线字段无官方发布时间。强杀恢复成功：总113行、恢复新增81行、0失败/0空/0重复主键、resumed=1，strict_pit_ready=false；artifact 17761547211，ZIP SHA256 68d88db5a77b717461ab048ce498c7533cc83332529f9295c555395be17de13d。C2/C6仍否。 |
+| 33 | `market_daily_breadth_turnover_sentiment_history` | PR #161 | partial / GATE_33=BLOCKED | 最新HEAD `78f55428c6341e523e80c09bd2f3ea35db99abb9`，run `51571932009` SUCCESS，9 tests passed；限量实时探针确认两个已知退市代码及1条日线，之前全证券主表查询5,569行（仅沪深，非历史无幸存者偏差宇宙）；BSE/历史退市证券及逐日expected/observed/suspended/missing对账未证明。强杀恢复：artifact总113行、恢复新增81行、0失败/0空/0重复主键、resumed=1。日线字段无官方发布时间，`known_at`只是首次观察时间，`strict_pit_ready=false`。artifact [17762670424](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009/artifacts/17762670424)，ZIP SHA256 `5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7`。C2/C6仍否。 |
 
 ## Global acceptance gate
 
@@ -114,3 +114,11 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - Forced-kill/resume smoke: 113 total rows, 81 added after resume, 0 failed, 0 empty-unverified, 0 duplicate primary keys, resumed=1; strict PIT false.
 - Artifact [17762670424](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009/artifacts/17762670424), ZIP SHA256 `5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7`.
 - C2 remains false: historical BSE and historical delisted-BSE universe plus date-level expected/observed/missing reconciliation not delivered. C6 remains false: no official publication timestamp for BaoStock daily records; `known_at` is retrieval time only. No full backfill authorized.
+
+
+### PR #161 — final bounded probe recheck (2026-12-24)
+
+- Confirmed workflow run `51571932009` on HEAD `78f55428c6341e523e80c09bd2f3ea35db99abb9`: SUCCESS, 9 tests; bounded BaoStock live probe returned two known delisted-code identity matches and one daily-history sample.
+- Checkpoint recovery remained successful: 113 artifact rows, 81 newly added after resume, zero failed / empty_unverified / duplicate primary keys, `resumed=1`.
+- This run does not close C2: historical SH/SZ/BSE identity universe, historical delisted securities, and per-session expected/observed/suspended/missing reconciliation remain absent. It does not close C6: no source publication timestamp exists in the sampled BaoStock daily response; retrieval `known_at` is not `source_public_at`.
+- Artifact `17762670424`; ZIP SHA256 `5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7`. `strict_pit_ready=false`; no full-history backfill authorized.
