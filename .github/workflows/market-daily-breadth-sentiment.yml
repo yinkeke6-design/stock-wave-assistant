@@ -5,6 +5,7 @@ on:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
     paths:
       - 'scripts/collect_market_daily_breadth_sentiment_history.py'
+      - 'scripts/probe_baostock_market_breadth_source.py'
       - 'tests/test_collect_market_daily_breadth_sentiment_history.py'
       - '.github/workflows/market-daily-breadth-sentiment.yml'
   pull_request:
