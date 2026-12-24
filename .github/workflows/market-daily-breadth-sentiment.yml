@@ -99,7 +99,7 @@ jobs:
         run: |
           python -m py_compile scripts/probe_bse_eastmoney.py scripts/probe_bse_delisted_cninfo.py scripts/audit_market_breadth_identity_and_pit.py
           python scripts/probe_bse_delisted_cninfo.py --output artifacts/market-breadth/bse-current || echo 'CNINFO candidate probe incomplete; manifest retained and C2 remains fail-closed'
-          python scripts/probe_bse_eastmoney.py --universe-only --output artifacts/market-breadth/bse-current
+          echo 'Eastmoney BSE universe probe intentionally skipped: five same-source HTTP 502 failures are recorded in the domain ledger; do not retry without an independent official source.'
           python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir artifacts/market-breadth/bse-current --market-dir artifacts/market-breadth/output
       - uses: actions/upload-artifact@v4
         if: always()
