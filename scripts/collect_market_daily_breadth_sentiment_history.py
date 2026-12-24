@@ -67,6 +67,13 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                     pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0'))
                     if pause>0: time.sleep(pause)
                 tasks.append(task)
+    # A run with only failed/empty tasks still needs a durable, hashable checkpoint.
+    if not checkpoint.exists():
+        checkpoint_tmp=checkpoint.with_suffix('.json.tmp')
+        with checkpoint_tmp.open('w',encoding='utf-8') as stream:
+            stream.write(json.dumps({'completed':sorted(completed)},indent=2)+'\\n')
+            stream.flush(); os.fsync(stream.fileno())
+        checkpoint_tmp.replace(checkpoint)
     captured_at=datetime.now(timezone.utc).isoformat()
     run_id=os.environ.get('GITHUB_RUN_ID')
     forced_kill=os.environ.get('COLLECTOR_FORCED_KILL_RESUME_CONFIRMED')=='1' and counts['resumed']>0
