@@ -698,8 +698,8 @@
     {
       "dataset_id": "market_daily_breadth_turnover_sentiment_history",
       "collector_pr": "PR #161",
-      "status": "partial — latest HEAD live probe and checkpoint-resume evidence verified; C2/C6 remain unpassed",
-      "limitation": "PR #161 HEAD b5a6c45ee624d98255dba040462eb877a37689c7. Run 51570155985 SUCCESS: 9 tests passed; BaoStock query_stock_basic returned 5,569 rows (SH 2,469; SZ 3,100; status 0=345, 1=5,224), known delisted samples sh.600002 and sz.000003 present, but not an independently verified historical all-A universe; BSE/historical delisted BSE coverage remains unverified. query_history_k_data_plus fields include date/code/OHLCV/tradestatus/pctChg/isST but no official publication timestamp. Forced-kill/resume succeeded: 113 total raw+normalized rows, 81 added after resume, failed=0, empty_unverified=0, duplicate_primary_keys=0, resumed=1; strict_pit_ready=false. Artifact 17761547211 ZIP SHA256 68d88db5a77b717461ab048ce498c7533cc83332529f9295c555395be17de13d. Retry hardening HEAD is now 14ab8f1ae80c2197440c8158c8f4cd07c6d0d319: BaoStock retries reduced to 2 with 20s socket timeout; workflow probe capped at 210s and job at 12m. No Actions run result for this latest HEAD is yet visible. Additional completed run on prior retry HEAD 9360b524: run 51571175337 SUCCESS, 9 tests passed, BaoStock live probe succeeded (5,569 master rows; no official publication timestamp), forced-kill/resume succeeded with 103 total records, 81 added after resume, 0 failed/empty/duplicate; artifact 17762705216 SHA256 a6a87a0845091eb01b04034044370b9f1e3fdb6cefcba6f6e1846043fb727376. Latest bounded-runtime HEAD 14ab8f1 is separately running as 51571510134; not yet a PASS. Latest attempt 51571510134 on HEAD 14ab8f1 remained at probe step 6; likely 20s socket timeout too short for paginated security-master response. Corrected latest HEAD to c1300fe84ec8f4f037c7b2b8ccab54b38ff1c801 with 60s socket timeout; workflow HEAD to 5296085b1e009aa47651479abaa02056df41038b; probe timeout extended to 270s/5m. Awaiting fresh run. Two subsequent full-master probe runs (51571510134, 51571793887) remained in step 6 without completing; reduced probe scope to two filtered known-delisted identity lookups plus one daily history sample, relying on prior successful full-master count (5,569) as historical evidence. New PR HEAD 78f55428c6341e523e80c09bd2f3ea35db99abb9; awaiting run. Latest PR HEAD 78f55428c6341e523e80c09bd2f3ea35db99abb9; Actions run 51571932009 SUCCESS, 9 tests passed. Bounded live probe verified known delisted samples sh.600002 and sz.000003 and daily history fields (no official publication timestamp); prior full master query count remains 5,569. Forced-kill/resume: 113 total rows, 81 added after resume, failed=0, empty_unverified=0, duplicate_primary_keys=0, resumed=1; strict_pit_ready=false. Artifact 17762670424 ZIP SHA256 5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7.",
+      "status": "partial — latest HEAD/run verified; C2/C6 BLOCKED",
+      "limitation": "Run 51571932009 on HEAD 78f55428c6341e523e80c09bd2f3ea35db99abb9: 9 tests passed; bounded live BaoStock checks confirmed two known delisted samples and one daily row, while prior full query returned 5,569 SH/SZ rows. This does not prove complete historical all-A/BSE/delisted universe or daily expected-vs-observed reconciliation. Daily fields have no official publication timestamp. Forced-kill/resume: 113 artifact rows, 81 newly added after resume, 0 failed, 0 empty_unverified, 0 duplicate keys, resumed=1. strict_pit_ready=false.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -711,7 +711,7 @@
         "contract_status": "partial",
         "last_run_id": "51571932009",
         "artifact": "17762670424 / sha256:5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7",
-        "blocker": "C2: full historical A-share security universe including BSE and historical delisted BSE not independently reconciled; latest bounded probe only rechecked two known delisted samples, and prior 5,569 master count is not a survivorship-free historical universe. C6: BaoStock daily endpoint has no official publication timestamp; known_at remains first-observed retrieval time; strict_pit_ready=false."
+        "blocker": "C2 BLOCKED: no authoritative historical SH/SZ/BSE security identity universe with listing/delisting intervals and per-session expected/observed/suspended/missing reconciliation; BaoStock 5,569 current/available master plus two delisted examples is insufficient. C6 BLOCKED: BaoStock daily endpoint has no official publication timestamp; known_at is retrieval/first-observed time and cannot substitute for source_public_at. Strict PIT remains false."
       }
     }
   ],
@@ -842,5 +842,56 @@
       "artifact": null,
       "blocker": "仅BaoStock单文件日历快照；没有跨run checkpoint、失败/空/部分状态、raw+normalized双层、合同级manifest/PIT/杀进程恢复证据。"
     }
+  },
+  "phase": "phase_2_market_breadth_collector",
+  "active_task": "PR #161: C2 historical all-A/BSE/delisted universe reconciliation and C6 official publication-time source discovery; latest bounded live probe verified, neither blocker resolved.",
+  "latest_market_breadth_audit": {
+    "pr": 161,
+    "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
+    "sha": "78f55428c6341e523e80c09bd2f3ea35db99abb9",
+    "run_id": 51571932009,
+    "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009",
+    "conclusion": "SUCCESS",
+    "tests": "9 passed",
+    "source_probe": {
+      "prior_full_security_master_rows": 5569,
+      "latest_probe_scope": "filtered code checks",
+      "known_delisted_samples_present": {
+        "sh.600002": true,
+        "sz.000003": true
+      },
+      "daily_fields": [
+        "date",
+        "code",
+        "open",
+        "high",
+        "low",
+        "close",
+        "preclose",
+        "volume",
+        "amount",
+        "adjustflag",
+        "turn",
+        "tradestatus",
+        "pctChg",
+        "isST"
+      ],
+      "daily_sample_rows": 1,
+      "official_publication_time_field_present": false,
+      "coverage_complete": false
+    },
+    "real_source_smoke": {
+      "forced_kill": true,
+      "resumed_tasks": 1,
+      "rows_total_artifact": 113,
+      "rows_new_after_resume": 81,
+      "failed": 0,
+      "empty_unverified": 0,
+      "duplicate_primary_keys": 0,
+      "strict_pit_ready": false
+    },
+    "artifact_id": 17762670424,
+    "artifact_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009/artifacts/17762670424",
+    "artifact_sha256": "5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7"
   }
 }
