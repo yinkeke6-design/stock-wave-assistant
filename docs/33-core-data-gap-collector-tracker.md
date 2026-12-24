@@ -36,7 +36,7 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 30 | `block_trade_history` | PR #150 | bounded live-source smoke passed: 70 rows | run 51399166756：修正AkShare参数后，2026-12-23单日70行，artifact 17691300997；全历史、normalized、PIT及强杀续采未验收 |
 | 31 | `share_capital_free_float_history` | PR #153 | bounded live-source smoke passed: 16 rows | run 51398904222：3证券、2026-01-01至2026-12-23返回16条；artifact 17690179197；全市场历史、字段/公司行动核对、normalized、PIT及强杀续采未验收 |
 | 32 | `insider_management_share_trade_history` | PR #155 | bounded live-source smoke passed: 270 rows | run 51398916170：3证券两类接口共270条候选；artifact 17691052095；全证券历史、公告原文关联、normalized、PIT及强杀续采未验收 |
-| 33 | `market_daily_breadth_turnover_sentiment_history` | PR #161 | partial / GATE_33=BLOCKED | run 51340283163：2026-12-23单日113条候选情绪代理（涨停32/跌停24/炸板18/昨日涨停31/SSE概况8），0失败/0空；artifact 17665407327。统一validator对真实artifact执行返回BLOCKED：缺coverage_complete、coverage_complete=false、strict_pit_ready=false；仅近期情绪池+沪市成交额，不是全A历史广度/总成交额；无normalized、跨run checkpoint、PIT首发时间。COLLECT=SKIPPED。 |
+| 33 | `market_daily_breadth_turnover_sentiment_history` | PR #161 | partial / GATE_33=BLOCKED | Run 51570155985 SUCCESS（PR HEAD b5a6c45）：9 tests passed；BaoStock security master 5,569 rows（SH 2,469 / SZ 3,100；status 0=345, 1=5,224），已知退市样本 sh.600002、sz.000003存在，但未证明BSE及历史退市证券完整覆盖；历史日线字段无官方发布时间。强杀恢复成功：总113行、恢复新增81行、0失败/0空/0重复主键、resumed=1，strict_pit_ready=false；artifact 17761547211，ZIP SHA256 68d88db5a77b717461ab048ce498c7533cc83332529f9295c555395be17de13d。C2/C6仍否。 |
 
 ## Global acceptance gate
 
@@ -74,3 +74,14 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - #166宽窗口run `51382200143`已完成：四域候选行799/633/362/365，共2,159行，最多3页/任务；artifact `17684638470`，632,601,745 bytes，ZIP SHA-256 `fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525`。它不证明全历史、法律事实、PIT或强杀恢复。
 - #171旧run `51382066389`真实采集失败，日志明确为 `KeyError: 'partial_pages_pending'`；已在当前分支加入单页/每feed限量真实source-smoke push workflow，等待本轮Actions结果。
 - #175共享validator测试run `51396530685`为8 passed，仅证明validator自身测试通过。严格验收仍为0/33。
+
+
+### PR #161 — BaoStock live probe follow-up (2026-12-24)
+
+- PR head: `b5a6c45ee624d98255dba040462eb877a37689c7`; PR remains open/draft, not merged.
+- Actions run `51570155985`: SUCCESS; 9 tests passed; live BaoStock probe and forced-kill/resume completed.
+- Source probe: `query_stock_basic` returned 5,569 rows (SH 2,469, SZ 3,100; status 0=345, status 1=5,224); known delisted samples `sh.600002` and `sz.000003` are present. This does not prove historical all-A universe completeness; BSE and historical delisted BSE coverage remain unverified.
+- Historical daily endpoint `query_history_k_data_plus` returned fields `date, code, open, high, low, close, preclose, volume, amount, adjustflag, turn, tradestatus, pctChg, isST`; no official publication timestamp field was present. `known_at` remains first-observed retrieval time, not official publication time; `strict_pit_ready=false`.
+- Recovery smoke: forced kill after durable checkpoint, resume succeeded; total rows 113, rows added after resume 81, failed 0, empty_unverified 0, duplicate primary keys 0, resumed 1.
+- Artifact [17761547211](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51570155985/artifacts/17761547211), ZIP SHA256 `68d88db5a77b717461ab048ce498c7533cc83332529f9295c555395be17de13d`.
+- Next: resolve C2 with authoritative historical SH/SZ/BSE listing-delisting universe and date-level reconciliation; resolve C6 with a source that exposes verifiable official publication time. Do not mark #33 PASS or start full-market backfill.
