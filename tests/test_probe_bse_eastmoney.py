@@ -15,14 +15,14 @@ def test_universe_falls_back_to_smaller_pages_after_transient_page_error(monkeyp
         if size == 100 and page == 2:
             raise RuntimeError("HTTP Error 502: Bad Gateway")
         start=(page-1)*size
-        count=min(size,100-start)
-        return payload(rows(start,count),100)
+        count=min(size,150-start)
+        return payload(rows(start,count),150)
     monkeypatch.setattr(probe,"get_json",fake_get_json)
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
     securities, report=probe.fetch_universe()
     assert report["list_complete"] is True
     assert report["page_size"] == 50
-    assert len(securities) == 100
+    assert len(securities) == 150
     assert report["pagination_attempts"][0]["list_complete"] is False
     assert report["pagination_attempts"][1]["list_complete"] is True
     assert (100,2,10) in calls
@@ -33,7 +33,7 @@ def test_universe_does_not_claim_complete_if_both_page_sizes_fail(monkeypatch):
         if params["pn"] != "1":
             raise RuntimeError("HTTP Error 502: Bad Gateway")
         size=int(params["pz"])
-        return payload(rows(0,min(size,100)),100)
+        return payload(rows(0,min(size,150)),150)
     monkeypatch.setattr(probe,"get_json",fake_get_json)
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
     _securities, report=probe.fetch_universe()
