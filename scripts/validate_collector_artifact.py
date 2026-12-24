@@ -241,8 +241,12 @@ def validate_coverage_evidence(
             errors.append(f"{label} observed_units count does not match observed_units_file")
         missing_ids = set(expected_rows) - set(observed_rows)
         unexpected_ids = set(observed_rows) - set(expected_rows)
-        if missing_ids or unexpected_ids:
-            errors.append(f"{label} expected/observed unit reconciliation mismatch: missing={len(missing_ids)}, unexpected={len(unexpected_ids)}")
+        changed_ids = {unit_id for unit_id in set(expected_rows) & set(observed_rows) if expected_rows[unit_id] != observed_rows[unit_id]}
+        if missing_ids or unexpected_ids or changed_ids:
+            errors.append(
+                f"{label} expected/observed unit reconciliation mismatch: "
+                f"missing={len(missing_ids)}, unexpected={len(unexpected_ids)}, changed={len(changed_ids)}"
+            )
         start_year = int(str(window.get("start"))[:4]) if isinstance(window, dict) and str(window.get("start", ""))[:4].isdigit() else None
         end_year = int(str(window.get("end"))[:4]) if isinstance(window, dict) and str(window.get("end", ""))[:4].isdigit() else None
         years = {year for year, _ in expected_rows.values()}
@@ -436,8 +440,9 @@ def validate(manifest_path: Path) -> dict[str, Any]:
             if tests.get(key) is not True:
                 errors.append(f"tests.{key} is not true")
         for key in ("unit_test_run_id", "live_run_id", "forced_kill_resume_run_id"):
-            if not isinstance(tests.get(key), str) or not tests.get(key).strip():
-                errors.append(f"tests.{key} is required")
+            value = tests.get(key)
+            if not isinstance(value, str) or not value.isdigit():
+                errors.append(f"tests.{key} must be a numeric GitHub Actions run id")
         resume_payload = load_json_evidence(
             root, tests.get("forced_kill_resume_evidence"),
             "tests.forced_kill_resume_evidence", errors,
@@ -447,10 +452,13 @@ def validate(manifest_path: Path) -> dict[str, Any]:
                 errors.append("tests forced-resume evidence schema is invalid")
             if resume_payload.get("forced_kill") is not True or resume_payload.get("resumed") is not True:
                 errors.append("tests forced-resume evidence must prove forced_kill and resumed")
-            if resume_payload.get("duplicate_primary_keys") != 0:
-                errors.append("tests forced-resume evidence must report zero duplicate primary keys")
-            if not resume_payload.get("pre_kill_checkpoint_sha256") or not resume_payload.get("post_resume_checkpoint_sha256"):
-                errors.append("tests forced-resume evidence must bind pre-kill and post-resume checkpoint hashes")
+            duplicate_count = resume_payload.get("duplicate_primary_keys")
+            if not isinstance(duplicate_count, int) or isinstance(duplicate_count, bool) or duplicate_count != 0:
+                errors.append("tests forced-resume evidence must report integer zero duplicate primary keys")
+            for hash_field in ("pre_kill_checkpoint_sha256", "post_resume_checkpoint_sha256"):
+                digest = resume_payload.get(hash_field)
+                if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+                    errors.append(f"tests forced-resume evidence requires a valid {hash_field}")
             if resume_payload.get("run_id") != tests.get("forced_kill_resume_run_id"):
                 errors.append("tests forced-resume evidence run_id does not match manifest")
 
