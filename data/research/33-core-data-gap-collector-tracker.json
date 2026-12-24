@@ -698,8 +698,8 @@
     {
       "dataset_id": "market_daily_breadth_turnover_sentiment_history",
       "collector_pr": "PR #161",
-      "status": "partial — empty/failed checkpoint corruption fixed; six tests and live forced-kill/resume passed; still only bounded five-feed sentiment proxies",
-      "limitation": "Run 51568925523 on PR #161 head 6bcd1d79: 6 tests passed; live run 2026-12-23 yielded 81 rows, failed=0, empty_unverified=0; forced SIGKILL after durable checkpoint then resumed=1. Artifact 17761177364, ZIP SHA256 f45ea85bb8a987e51c29fc9556a5b195b660275d6657a6663e2ebc59b8ade901. This remains five sentiment proxy feeds, not full-market advancers/decliners or total-market turnover history; no row-level official publication-time PIT.",
+      "status": "partial — natural-key de-duplication enforced and verified; historical all-A source and live official publication-time evidence remain incomplete",
+      "limitation": "Run 51570062033 on PR #161 commit 4188ad28: 9 tests passed; live five-feed sample produced 113 total raw/normalized records (81 newly fetched after resuming one durable feed), failed=0, empty_unverified=0, duplicate_primary_keys=0; forced SIGKILL/resume verified. Artifact 17760204848 SHA256 e3895b1b4110414a9d0f94b6c78a4091dd8ac09809cd59c07452d9a34199fd27. BaoStock historical candidate audit: retained run 48123450347 artifact 16282360967 reports 5,568 securities/18,767,274 rows/8,721 breadth days (1990-12-19..2026-12-09), but excludes BSE and does not verify historical delisted universe. Eastmoney limit pools are recent-only; SSE turnover is Shanghai-only. Live rows have known_at=first observed UTC but no verified official source_public_at.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -709,9 +709,9 @@
         "C6": false,
         "C7": true,
         "contract_status": "partial",
-        "last_run_id": "51568925523",
-        "artifact": "market-breadth-contract-smoke / 17761177364 / sha256:f45ea85bb8a987e51c29fc9556a5b195b660275d6657a6663e2ebc59b8ade901",
-        "blocker": "C2 blocked: bounded single trading date and proxy feed coverage only; no all-A historical security universe/date reconciliation. C6 blocked: source_public_at/known_at remain unknown; captured_at is retrieval time only. C7 verified only for this bounded smoke via real SIGKILL and cross-process resume."
+        "last_run_id": "51570062033",
+        "artifact": "market-breadth-contract-smoke / 17760204848 / sha256:e3895b1b4110414a9d0f94b6c78a4091dd8ac09809cd59c07452d9a34199fd27",
+        "blocker": "C2: BaoStock full-history candidate covers 5,568 securities and 8,721 breadth days but excludes BSE; historical delisted coverage and all-security/date reconciliation are unverified. BSE Eastmoney collector only enumerates current BSE universe and explicitly reports historical_delisted_bse_coverage=false. C6: Eastmoney/SSE/BaoStock live sources have no verified official publication timestamp; known_at is first-observed retrieval time only, so strict PIT remains false."
       }
     }
   ],
@@ -766,28 +766,50 @@
       "release_boundary": "This is a scope boundary to allow work on PR #161; it does not mark PR #175 merged, approved, or any domain C1-C7 PASS. PR #175 remains open and unmerged."
     },
     "phase": "phase_2_market_breadth_collector",
-    "active_task": "PR #161: continue from successful checkpoint recovery; expand source/data coverage without representing five proxy feeds as full-market breadth; then enforce domain-level contract evidence",
+    "active_task": "PR #161: complete live BaoStock source probe; then resolve C2 historical BSE/delisted universe and C6 official publication-time source or record evidenced BLOCKED after source alternatives exhausted",
     "latest_market_breadth_audit": {
       "pr": 161,
       "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-      "sha": "6bcd1d79e713d92550eceeee7f0dd6d13008af01",
-      "run_id": 51568925523,
-      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51568925523",
+      "sha": "4188ad28e722cbb52bfde4ec7f21d5afcab1b7e7",
+      "run_id": 51570062033,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51570062033",
       "conclusion": "SUCCESS",
-      "tests": "6 passed in 0.12s",
+      "tests": "9 passed in 0.10s",
       "real_source_smoke": {
         "forced_kill": true,
         "resumed_tasks": 1,
-        "rows": 81,
+        "rows_total_artifact": 113,
+        "rows_new_after_resume": 81,
         "failed": 0,
         "empty_unverified": 0,
-        "duplicate_primary_keys": "not separately reported in this run"
+        "duplicate_primary_keys": 0,
+        "strict_pit_ready": false
       },
-      "artifact_id": 17761177364,
-      "artifact_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51568925523/artifacts/17761177364",
-      "artifact_zip_sha256": "f45ea85bb8a987e51c29fc9556a5b195b660275d6657a6663e2ebc59b8ade901",
-      "fix_commit": "6bcd1d79e713d92550eceeee7f0dd6d13008af01",
-      "limitation": "81 rows are bounded five-feed sentiment proxy records for one trading date; not full-market breadth, full-history coverage, or strict PIT."
+      "artifact_id": 17760204848,
+      "artifact_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51570062033/artifacts/17760204848",
+      "artifact_sha256": "e3895b1b4110414a9d0f94b6c78a4091dd8ac09809cd59c07452d9a34199fd27",
+      "historical_source_candidate": {
+        "source": "BaoStock",
+        "run_id": 48123450347,
+        "artifact_id": 16282360967,
+        "artifact_sha256": "617862abfdaf26107e091d17c4c1175ac19b80101d59aa3ce4a16723cf6496d2",
+        "securities": 5568,
+        "daily_rows": 18767274,
+        "exchange_sessions": 8781,
+        "breadth_days": 8721,
+        "first_date": "1990-12-19",
+        "last_date": "2026-12-09",
+        "bse_included": false,
+        "historical_delisted_bse_coverage": false
+      },
+      "limitations": "Natural-key uniqueness is now enforced and independently asserted for raw and normalized layers. Current market-width collector remains five proxy feeds; BaoStock historical breadth base is incomplete for full A-share/delisted coverage. Current live sources provide no official source_public_at; known_at records first observation only."
+    },
+    "pending_baostock_live_probe": {
+      "run_id": 51570155985,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51570155985",
+      "job_id": 159386605230,
+      "status": "in_progress",
+      "purpose": "live query_stock_basic and one historical daily-bar row; measure BaoStock universe/exchange/status counts and whether daily response exposes official publication time"
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
