@@ -110,7 +110,8 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
             'Empty responses remain empty_unverified and are retried on later runs.'
         ]
     }
-    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')return manifest
+    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    return manifest
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--dates-file',required=True); p.add_argument('--output-dir',default='artifacts/market-breadth'); p.add_argument('--retries',type=int,default=3); a=p.parse_args()
     try: r=collect(read_dates(a.dates_file),a.output_dir,retries=a.retries)
