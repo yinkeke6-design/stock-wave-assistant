@@ -132,6 +132,11 @@ def validate_row_provenance(
         return
     if payload.get("source_url") != source_url or payload.get("source_record_id") != record_id:
         errors.append(f"{label} evidence payload does not match manifest reference")
+    timestamp_field = "source_public_at" if "source_public_at" in label else "known_at"
+    evidence_timestamp = parse_timestamp(payload.get(timestamp_field))
+    expected_timestamp = parse_timestamp(validate_row_provenance.expected_timestamp)
+    if evidence_timestamp is None or expected_timestamp is None or evidence_timestamp != expected_timestamp:
+        errors.append(f"{label} {timestamp_field} evidence timestamp missing, invalid, or mismatched")
     expected_raw_hash = raw_hashes.get(record_id) if isinstance(record_id, str) else None
     if not expected_raw_hash or payload.get("raw_record_sha256") != expected_raw_hash:
         errors.append(f"{label} evidence is not cryptographically bound to a raw source record")
@@ -261,7 +266,17 @@ def validate(manifest_path: Path) -> dict[str, Any]:
                         else:
                             seen_primary_keys.add(key_values)
                     source_record_id = row.get("source_record_id")
+                    public_at = parse_timestamp(row.get("source_public_at"))
+                    known_at = parse_timestamp(row.get("known_at"))
+                    captured_at = parse_timestamp(row.get("captured_at"))
+                    if public_at is None or known_at is None or captured_at is None:
+                        errors.append(f"normalized row {line_no} PIT timestamps must be timezone-aware ISO-8601")
+                    if public_at and known_at and known_at < public_at:
+                        errors.append(f"normalized row {line_no} known_at precedes source_public_at")
+                    if known_at and captured_at and captured_at < known_at:
+                        errors.append(f"normalized row {line_no} captured_at precedes known_at")
                     for field in ("source_public_at_evidence", "known_at_evidence"):
+                        validate_row_provenance.expected_timestamp = row.get("source_public_at" if field == "source_public_at_evidence" else "known_at")
                         validate_row_provenance(
                             root, row.get(field), f"normalized row {line_no} {field}",
                             source_record_id, raw_hashes, errors,
