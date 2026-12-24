@@ -10,7 +10,6 @@ from pathlib import Path
 from collections import Counter
 import baostock as bs
 
-SAMPLE_CODES = ("sh.600000", "sz.000001", "sh.600002", "sz.000003")
 SAMPLE_WINDOWS = (
     ("2010-01-04", "2010-01-08"),
     ("2018-01-02", "2018-01-08"),
@@ -50,8 +49,25 @@ def write_jsonl(path, rows):
     path.parent.mkdir(parents=True,exist_ok=True)
     with path.open("w",encoding="utf-8") as stream:
         for row in rows:
-            stream.write(json.dumps(row,ensure_ascii=False,sort_keys=True)+"\\n")
+            stream.write(json.dumps(row,ensure_ascii=False,sort_keys=True)+"\n")
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def select_sample_codes(master_rows):
+    equities=[row for row in master_rows if str(row.get("type"))=="1"]
+    active={str(row.get("code")) for row in equities if str(row.get("status"))=="1"}
+    selected=["sh.600000","sz.000001"]
+    if not set(selected).issubset(active):
+        raise RuntimeError("expected active SH/SZ sample securities missing from BaoStock equity universe")
+    candidates=[row for row in equities if str(row.get("status"))=="0"
+                and str(row.get("ipoDate",""))<="2010-01-01"
+                and str(row.get("outDate",""))>="2020-01-01"]
+    for prefix in ("sh.","sz."):
+        matches=sorted((row for row in candidates if str(row.get("code","")).startswith(prefix)),
+                       key=lambda row:str(row.get("outDate","")),reverse=True)
+        if not matches:
+            raise RuntimeError(f"no delisted {prefix} equity with 2010+ historical span in BaoStock master")
+        selected.append(str(matches[0]["code"]))
+    return selected
 
 def main():
     parser=argparse.ArgumentParser()
@@ -71,12 +87,18 @@ def main():
         master_codes=[str(row.get("code","")).strip() for row in master_rows]
         duplicate_codes=len(master_codes)-len(set(master_codes))
         status_counts=dict(Counter(str(row.get("status","UNKNOWN")) for row in master_rows))
-        master_sha=write_jsonl(output/"security-master.jsonl",master_rows)
+        master_sha=write_jsonl(output/"security-master-all-instruments.jsonl",master_rows)
+        equity_rows=[row for row in master_rows if str(row.get("type"))=="1"]
+        equity_codes=[str(row.get("code","")).strip() for row in equity_rows]
+        equity_duplicates=len(equity_codes)-len(set(equity_codes))
+        equity_status_counts=dict(Counter(str(row.get("status","UNKNOWN")) for row in equity_rows))
+        equity_sha=write_jsonl(output/"equity-universe.jsonl",equity_rows)
+        sample_codes=select_sample_codes(master_rows)
 
         sample_rows=[]
         sample_results=[]
         fields="date,code,open,high,low,close,preclose,volume,amount,adjustflag,turn,tradestatus,pctChg,isST"
-        for code in SAMPLE_CODES:
+        for code in sample_codes:
             for start_date,end_date in SAMPLE_WINDOWS:
                 label=f"history:{code}:{start_date}:{end_date}"
                 result,rows=query_with_retry(
@@ -98,13 +120,18 @@ def main():
             "schema":"longxing.market-breadth-source-audit.v1",
             "source":"BaoStock public SDK",
             "query":"query_stock_basic(code='', code_name='')",
-            "security_master_rows":len(master_rows),
-            "unique_security_codes":len(set(master_codes)),
-            "duplicate_security_codes":duplicate_codes,
-            "status_counts":status_counts,
+            "all_instrument_rows":len(master_rows),
+            "unique_all_instrument_codes":len(set(master_codes)),
+            "duplicate_all_instrument_codes":duplicate_codes,
+            "all_instrument_status_counts":status_counts,
             "master_fields":master_fields,
-            "security_master_sha256":master_sha,
-            "historical_sample_codes":list(SAMPLE_CODES),
+            "all_instrument_snapshot_sha256":master_sha,
+            "equity_universe_rows":len(equity_rows),
+            "unique_equity_codes":len(set(equity_codes)),
+            "duplicate_equity_codes":equity_duplicates,
+            "equity_status_counts":equity_status_counts,
+            "equity_universe_sha256":equity_sha,
+            "historical_sample_codes":sample_codes,
             "historical_sample_windows":[list(x) for x in SAMPLE_WINDOWS],
             "historical_sample_tasks":sample_results,
             "historical_sample_rows":len(sample_rows),
@@ -122,10 +149,10 @@ def main():
                 "Daily endpoint exposes trade date but no official publication timestamp; source_public_at remains UNKNOWN and strict PIT is false."
             ]
         }
-        (output/"source-audit-manifest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+        (output/"source-audit-manifest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         print(json.dumps(report,ensure_ascii=False,sort_keys=True))
-        if not master_rows or duplicate_codes:
-            raise RuntimeError("full BaoStock master is empty or contains duplicate security codes")
+        if not master_rows or duplicate_codes or equity_duplicates:
+            raise RuntimeError("full BaoStock master/equity universe is empty or contains duplicate security codes")
         if not sample_rows:
             raise RuntimeError("all BaoStock historical cross-year sample windows returned no rows")
     finally:
