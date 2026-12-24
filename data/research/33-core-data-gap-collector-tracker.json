@@ -725,21 +725,22 @@
       "pr": 175,
       "branch": "feat/33-collector-contract-gate-20261224",
       "sha": "c2c541f80c2c68d825fc3f7316d62938b1c91bb7",
-      "run_id": "51561377479",
-      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51561377479",
-      "test_result": "not_run_yet",
+      "run_id": "51562256696",
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51562256696",
+      "test_result": "success",
       "evidence_changes": [
-        "PIT provenance evidence must be a contained file with verified SHA-256",
-        "source_url must be HTTPS and match the evidence payload",
-        "source_record_id must match the normalized row and evidence payload",
-        "evidence payload raw_record_sha256 must match the exact raw JSONL record bytes",
-        "added regression cases for mismatched record IDs, non-HTTPS URLs and altered raw-record hashes"
+        "PIT evidence file containment and SHA-256 verification",
+        "HTTPS source URL and payload/reference consistency",
+        "source_record_id linkage to normalized row and evidence payload",
+        "raw_record_sha256 linkage to exact raw JSONL line bytes",
+        "regressions: mismatched IDs, non-HTTPS URL, altered raw-record hash"
       ],
-      "limitation": "HTTPS scheme and local evidence integrity/linkage are checked, but this does not prove that a public URL is reachable, authoritative, or that the source actually published the claimed timestamp. No domain C1-C7 acceptance is implied."
+      "limitation": "Local integrity and row linkage are verified; URL reachability, source authority, and semantic truth of publication timestamps remain unverified. No domain C1-C7 acceptance is implied.",
+      "test_summary": "16 passed in 0.07s; job 159360105336"
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24T17:00:00+08:00",
+  "last_updated_at": "2026-12-24T18:00:00+08:00",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
