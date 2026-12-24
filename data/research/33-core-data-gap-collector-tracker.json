@@ -724,23 +724,29 @@
     "latest_validator_audit": {
       "pr": 175,
       "branch": "feat/33-collector-contract-gate-20261224",
-      "sha": "88208136a4a352f1086f938fa31f9af7d29e355b",
-      "run_id": "51564363247",
-      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51564363247",
+      "sha": "abc7f286969a922ad8bda2c4c8dad7e4e96404c1",
+      "run_id": "51564557151",
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51564557151",
       "test_result": "success",
       "evidence_changes": [
-        "PIT evidence URL must parse as canonical HTTPS without credentials, fragments, or nonstandard ports",
-        "Reserved/example/test/localhost hostnames are rejected",
-        "Private, loopback, link-local, reserved and multicast IP literals are rejected",
-        "Regression tests cover reserved example host and loopback IP URL attacks",
-        "Existing raw-record hash binding, normalized natural primary-key uniqueness, and explicit zero duplicate count remain enforced"
+        "PIT evidence URLs require canonical HTTPS and reject reserved/example/test/localhost hosts and non-public IP literals",
+        "Natural primary-key declaration, row uniqueness, explicit duplicate count zero, PIT-to-raw byte-hash binding remain enforced",
+        "CI performed a live HTTPS request to the official SSE website and verified HTTP 200, final host, response bytes and SHA-256"
       ],
-      "limitation": "21 validator unit tests passed. This remains a local structural/security gate: it does not perform DNS resolution or an HTTP request, prove URL reachability, establish source authority, validate publication-time semantics, or prove any domain's full-history coverage. No real business-source artifact was generated; no domain C1-C7 acceptance is implied.",
-      "test_summary": "21 passed in 0.50s; job 159367130687"
+      "live_source_probe": {
+        "source_url": "https://www.sse.com.cn/",
+        "final_url": "https://www.sse.com.cn/",
+        "http_status": 200,
+        "response_bytes_sampled": 65780,
+        "response_sample_sha256": "b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
+        "job_id": "159367770936"
+      },
+      "limitation": "The live probe proves only that the SSE homepage was reachable from GitHub Actions. It does not validate each artifact's source URL or record payload, prove source authority for all 33 domains, validate first-public/known-at semantics, or establish full-history coverage. No business data artifact was collected; no domain C1-C7 acceptance is implied.",
+      "test_summary": "21 passed in 0.07s; live SSE HTTP 200; job 159367770936"
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24T18:35:00+08:00",
+  "last_updated_at": "2026-12-24T18:40:00+08:00",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
