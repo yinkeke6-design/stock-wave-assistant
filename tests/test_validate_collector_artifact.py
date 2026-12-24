@@ -15,19 +15,32 @@ def write_artifact(root, manifest):
     normalized.write_text(
         json.dumps({
             "id": "row-1",
+            "source_record_id": "report-1",
             "report_period": "2026Q3",
             "source_public_at": "2026-10-28T18:00:00+08:00",
             "known_at": "2026-10-28T18:00:00+08:00",
             "captured_at": "2026-12-24T00:00:00+08:00",
-            "source_public_at_evidence": {"source_url": "https://example.test/report", "source_record_id": "report-1"},
-            "known_at_evidence": {"source_url": "https://example.test/report", "source_record_id": "report-1"},
+            "source_public_at_evidence": {},
+            "known_at_evidence": {},
         }) + "\n",
         encoding="utf-8",
     )
     checkpoint = root / "checkpoint.json"
     checkpoint.write_text('{"cursor":"next-page"}', encoding="utf-8")
+    raw_line = raw.read_bytes()
+    raw_record_hash = hashlib.sha256(raw_line).hexdigest()
     evidence = root / "evidence.json"
-    evidence.write_text('{"source":"official-example-api","record_id":"evidence-1"}', encoding="utf-8")
+    evidence_payload = {
+        "source_url": "https://data.example.gov/report",
+        "source_record_id": "report-1",
+        "raw_record_sha256": raw_record_hash,
+    }
+    evidence.write_text(json.dumps(evidence_payload), encoding="utf-8")
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row_evidence = {**file_ref(evidence), "source_url": evidence_payload["source_url"], "source_record_id": "report-1"}
+    row["source_public_at_evidence"] = row_evidence
+    row["known_at_evidence"] = row_evidence
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
     manifest["files"] = {"raw": file_ref(raw), "normalized": file_ref(normalized)}
     manifest["pagination"]["checkpoint"] = file_ref(checkpoint)
     manifest["coverage"]["evidence"] = [file_ref(evidence)]
@@ -199,3 +212,50 @@ def test_pit_timestamp_without_provenance_blocks(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("known_at_evidence" in item for item in result["errors"])
+
+def test_pit_provenance_must_bind_to_raw_record(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row["source_record_id"] = "fabricated-record"
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("does not match normalized row" in item for item in result["errors"])
+
+
+def test_pit_provenance_rejects_unhashed_or_non_https_source(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row["known_at_evidence"]["source_url"] = "file:///tmp/fake"
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("must be an HTTPS URL" in item for item in result["errors"])
+
+
+def test_pit_provenance_rejects_evidence_for_different_raw_content(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    evidence = tmp_path / "evidence.json"
+    payload = json.loads(evidence.read_text(encoding="utf-8"))
+    payload["raw_record_sha256"] = "0" * 64
+    evidence.write_text(json.dumps(payload), encoding="utf-8")
+    row_path = tmp_path / "normalized.jsonl"
+    row = json.loads(row_path.read_text(encoding="utf-8"))
+    evidence_ref = {**file_ref(evidence), "source_url": payload["source_url"], "source_record_id": "report-1"}
+    row["source_public_at_evidence"] = evidence_ref
+    row["known_at_evidence"] = evidence_ref
+    row_path.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(row_path)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("not cryptographically bound" in item for item in result["errors"])
