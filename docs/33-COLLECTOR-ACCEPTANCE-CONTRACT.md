@@ -1,17 +1,17 @@
 # 33项数据采集器统一验收契约（CONTRACT-v1）
 
-本门禁只读本地artifact，不发网络请求、不调用数据源、不启动正式采集。它是33个数据域共用的准入标准；门禁脚本通过不等于任何数据域通过。当前URL检查只做语法与危险目标拦截，不发起DNS/HTTP请求，不证明来源可达、权威或发布时间语义。
+本门禁只读本地artifact，不发网络请求、不调用数据源、不启动正式采集。它是33个数据域共用的准入标准；门禁脚本通过不等于任何数据域通过。URL检查只做语法与危险目标拦截，不发起DNS/HTTP请求。C1会校验入口脚本的文件存在性、SHA-256与Python语法；C2会校验预期证券/年份单元账本与哈希绑定的官方宇宙快照一致；C6会校验source_public_at与raw记录中明确指定的时间字段一致。仍不能仅凭本地文件独立证明快照真实来自官方服务器、官方页面内容未被伪造或source_url当前可达。
 
 ## C1–C7 必需证据
 
 | 条款 | 必需内容 | 阻断条件 |
 |---|---|---|
-| C1 真实采集器 | \`collector_entrypoint\`、真实来源标识 | 只有空脚本/文档/模拟数据 |
-| C2 全历史与续采 | \`time_window\`、\`coverage\`、\`pagination\`、持久checkpoint | 日期/证券宇宙不完整；无跨run断点；未证明强制中断后恢复 |
+| C1 真实采集器 | \`collector_entrypoint\`必须是含相对\`path\`和\`sha256\`的文件引用；入口文件必须存在、哈希匹配、为非空且语法有效的Python源码；另需真实来源标识 | 仅字符串路径、空文件、哈希不符或语法错误 |
+| C2 全历史与续采 | \`time_window\`、\`coverage\`、\`pagination\`、持久checkpoint；expected/observed账本逐项对账；另需SHA-256绑定的\`longxing.official-universe-snapshot.v1\`，其unit_id/year/entity_id必须与expected账本完全一致 | 日期/证券宇宙不完整；缺官方宇宙快照；快照与expected账本不一致；无跨run断点；未证明强制中断后恢复 |
 | C3 状态化结果 | \`tasks\`逐任务状态；\`counts.failed\`、\`counts.empty_unverified\` | 失败、空响应未核实、部分页丢失 |
 | C4 双层归档 | \`files.raw\`与\`files.normalized\`，各自路径和SHA-256 | 只有单层JSONL或缺少hash |
 | C5 可复现manifest | dataset/run ID、采集器入口、创建时间、source、parameters、time_window、逐任务与计数 | 缺参数、时间窗、来源、计数或文件hash |
-| C6 严格PIT | normalized每行必须分开保存\`report_period\`、\`source_public_at\`、\`known_at\`、\`captured_at\` | 首次公开/当时可知时间未知，或用抓取时间冒充公开时间 |
+| C6 严格PIT | normalized每行必须分开保存\`report_period\`、\`source_public_at\`、\`known_at\`、\`captured_at\`；source_public_at证据须声明raw_timestamp_field，且与对应raw记录字段解析后的时间一致 | 首次公开/当时可知时间未知；raw记录无对应时间字段；证据时间与raw时间不一致；或用抓取时间冒充公开时间 |
 | C7 实测恢复 | 单测run、真实API run、强制kill后跨run resume证据 | 只有单测或普通成功运行，没有强杀恢复证据 |
 
 ## Manifest结构
@@ -42,3 +42,11 @@ python scripts/validate_collector_artifact.py path/to/manifest.json
 - 不得仅凭任务无报错或声明字段为true就认定全历史覆盖。
 - 33项必须逐域使用真实来源和真实artifact验收；不得用一个域的样本替代其他域。
 - 未全部通过前，不得将任何策略标记为可实盘，不得合并main或部署生产。
+
+
+## 已知独立认证边界（不得误报PASS）
+
+- C1入口源码的存在、哈希和语法可核，但这不等于在隔离环境中完成真实采集执行。
+- C2的宇宙快照与expected ledger一致性可机械核验；快照本身的官方来源真实性仍需域级源响应、采集日志或独立对账证明。
+- C6的source_public_at可绑定raw记录内的时间字段；若数据源没有官方发布时间字段，必须标UNKNOWN并保持strict_pit_ready=false。不能由证据JSON自填时间。
+- C7当前只校验GitHub Actions run id为数字字符串、forced-resume证据中的run_id一致，以及强杀/恢复/checkpoint哈希/重复数声明。validator尚未在线调用GitHub API核验run id真实存在、所属仓库、workflow、结论及对应job；因此不得把C7自声明当成已独立认证。
