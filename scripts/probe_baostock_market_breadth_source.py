@@ -164,6 +164,7 @@ def main():
                 "Daily endpoint exposes trade date but no official publication timestamp; source_public_at remains UNKNOWN and strict PIT is false."
             ]
         }
+        report["contract_gate"] = assess_contract_gate(report)
         (output/"source-audit-manifest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         print(json.dumps(report,ensure_ascii=False,sort_keys=True))
         if not master_rows or duplicate_codes or equity_duplicates:
