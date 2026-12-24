@@ -105,3 +105,12 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - Forced-kill/resume smoke: 103 total rows, 81 added after resume, 0 failed, 0 empty-unverified, 0 duplicate primary keys, resumed=1; strict PIT false.
 - Artifact [17762705216](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571175337/artifacts/17762705216), ZIP SHA256 `a6a87a0845091eb01b04034044370b9f1e3fdb6cefcba6f6e1846043fb727376`.
 - Latest bounded-runtime HEAD `14ab8f1ae80c2197440c8158c8f4cd07c6d0d319` has a separate run `51571510134` in progress; do not transfer the prior run's PASS to this HEAD. C2/C6 remain unpassed.
+
+
+### PR #161 — latest bounded live probe PASS (2026-12-24)
+
+- Latest PR HEAD `78f55428c6341e523e80c09bd2f3ea35db99abb9`; Actions run [51571932009](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009) SUCCESS; 9 tests passed.
+- Live BaoStock probe completed using filtered checks: known delisted samples `sh.600002` and `sz.000003` both present; one real `sh.600000` daily row returned; fields `date, code, open, high, low, close, preclose, volume, amount, adjustflag, turn, tradestatus, pctChg, isST`; no official publication timestamp field. Prior successful full security-master query returned 5,569 rows, but this is not proof of a survivorship-free historical all-A universe.
+- Forced-kill/resume smoke: 113 total rows, 81 added after resume, 0 failed, 0 empty-unverified, 0 duplicate primary keys, resumed=1; strict PIT false.
+- Artifact [17762670424](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009/artifacts/17762670424), ZIP SHA256 `5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7`.
+- C2 remains false: historical BSE and historical delisted-BSE universe plus date-level expected/observed/missing reconciliation not delivered. C6 remains false: no official publication timestamp for BaoStock daily records; `known_at` is retrieval time only. No full backfill authorized.
