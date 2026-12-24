@@ -118,7 +118,22 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     captured_at=datetime.now(timezone.utc).isoformat()
     run_id=os.environ.get('GITHUB_RUN_ID')
     raw_records=[json.loads(line) for line in raw.open(encoding='utf-8') if line.strip()]
-    pit_source_public_count=sum(1 for row in raw_records if row.get('source_public_at'))
+    # A timestamp string alone is not publication evidence. Match the C6
+    # auditor's minimum provenance contract before allowing strict PIT readiness.
+    def has_publication_provenance(row):
+        evidence=row.get('source_publication_evidence') or {}
+        return (
+            row.get('source_public_at_verified') is True
+            and bool(row.get('source_public_at'))
+            and evidence.get('published_at') == row.get('source_public_at')
+            and bool(evidence.get('document_id'))
+            and bool(evidence.get('source_field'))
+            and bool(evidence.get('source_payload_path'))
+            and len(str(evidence.get('source_payload_sha256') or '')) == 64
+            and bool(evidence.get('publisher'))
+            and bool(evidence.get('url'))
+        )
+    pit_source_public_count=sum(1 for row in raw_records if has_publication_provenance(row))
     pit_known_count=sum(1 for row in raw_records if row.get('known_at'))
     strict_pit_ready=bool(raw_records) and pit_source_public_count==len(raw_records) and pit_known_count==len(raw_records)
     counts['rows_new_this_process']=counts['rows']
