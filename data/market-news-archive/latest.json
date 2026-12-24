@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-23T20-27Z",
-  "captured_at_utc": "2026-12-23T20:27:48.361940+00:00",
+  "snapshot_id": "2026-12-24T07-01Z",
+  "captured_at_utc": "2026-12-24T07:01:52.422846+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -13,9 +13,9 @@
     },
     "limitup": {
       "ok": true,
-      "count": 56,
-      "limit_up_count": 32,
-      "limit_down_count": 24
+      "count": 76,
+      "limit_up_count": 62,
+      "limit_down_count": 14
     },
     "movers": {
       "ok": false,
@@ -47,30 +47,30 @@
       "error": "HTTP 502: {\"ok\":false,\"error\":\"获取机构调研排名失败：数据源未返回可识别的调研记录\"}"
     },
     "changes": {
-      "ok": true,
-      "count": 200
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"盘中异动暂不可用：The operation was aborted due to timeout\"}"
     },
     "themes": {
       "ok": true,
-      "count": 7,
-      "requested_codes": 49
+      "count": 0,
+      "requested_codes": 39
     },
     "announcements": {
       "ok": true,
-      "count": 25,
-      "requested_codes": 49,
+      "count": 30,
+      "requested_codes": 39,
       "sentiment_counts": {
-        "positive": 2,
-        "negative": 18,
+        "positive": 0,
+        "negative": 17,
         "mixed": 0,
-        "unclear": 5
+        "unclear": 13
       },
       "event_category_counts": {
-        "并购股权": 4,
-        "股东资本运作": 3,
+        "并购股权": 10,
         "其他待核实": 12,
-        "债务流动性": 3,
-        "监管诉讼": 3
+        "债务流动性": 6,
+        "监管诉讼": 2
       }
     }
   }
