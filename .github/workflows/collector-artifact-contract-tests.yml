@@ -21,3 +21,23 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest
       - run: python -m pytest -q tests/test_validate_collector_artifact.py
+      - name: Live official source reachability smoke (SSE)
+        run: |
+          python - <<'PY'
+          import hashlib
+          import urllib.request
+          url = "https://www.sse.com.cn/"
+          request = urllib.request.Request(url, headers={"User-Agent": "longxing-contract-source-probe/1.0"})
+          with urllib.request.urlopen(request, timeout=20) as response:
+              final_host = response.url.split("/")[2].lower()
+              if not (final_host == "sse.com.cn" or final_host.endswith(".sse.com.cn")):
+                  raise SystemExit(f"unexpected redirect host: {final_host}")
+              body = response.read(1024 * 1024)
+              if response.status != 200 or not body:
+                  raise SystemExit(f"source probe failed: HTTP {response.status}, bytes={len(body)}")
+              print(f"source_url={url}")
+              print(f"final_url={response.url}")
+              print(f"http_status={response.status}")
+              print(f"response_bytes_sampled={len(body)}")
+              print(f"response_sample_sha256={hashlib.sha256(body).hexdigest()}")
+          PY
