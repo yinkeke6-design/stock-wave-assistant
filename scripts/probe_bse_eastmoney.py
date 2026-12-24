@@ -24,6 +24,9 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
     "Referer": "https://quote.eastmoney.com/",
 }
+BSE_DAILY_HISTORY_START_DATE = "20210101"
+BSE_HISTORICAL_DELISTED_COVERAGE_VERIFIED = False
+
 FIELDS = ["date", "code", "open", "close", "high", "low", "volume",
           "amount", "amplitude", "pct_change", "change", "turnover", "market_cap"]
 
@@ -108,7 +111,7 @@ def fetch_kline(code, end_date):
         "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f116",
         "ut": "7eea3edcaed734bea9cbfc24409ed989",
         "klt": "101", "fqt": "0", "secid": "0." + code,
-        "beg": "20210101", "end": end_date,
+        "beg": BSE_DAILY_HISTORY_START_DATE, "end": end_date,
     }
     payload = get_json(KLINE_FALLBACKS, params, attempts=6)
     data = payload.get("data") or {}
@@ -219,7 +222,8 @@ def main():
         "daily_errors": errors,
         "coverage_complete": (list_report["list_complete"]
                               and success == len(securities) and not failed_codes and not errors),
-        "historical_delisted_bse_coverage": False,
+        "historical_daily_start_date": BSE_DAILY_HISTORY_START_DATE,
+        "historical_delisted_bse_coverage": BSE_HISTORICAL_DELISTED_COVERAGE_VERIFIED,
         "warning": "This is the current BSE universe only. Historical BSE delisted securities are not yet covered."
     }
     (out / "bse_probe_manifest.json").write_text(
