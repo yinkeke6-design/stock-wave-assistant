@@ -29,20 +29,32 @@ def test_c6_rejects_timestamp_without_official_provenance(tmp_path):
 
 def test_c6_accepts_only_explicit_official_document_evidence(tmp_path):
     timestamp="2026-12-23T16:00:00+08:00"
+    src,bse,market=setup_inputs(tmp_path,[])
+    payload=b'{"publishTime":"2026-12-23T16:00:00+08:00","documentId":"daily-20261223"}'
+    (market/"official-payload.json").write_bytes(payload)
+    import hashlib
     row={"source_public_at":timestamp,"source_public_at_verified":True,
-         "source_publication_evidence":{"published_at":timestamp,"publisher":"SSE","document_id":"daily-20261223","source_field":"publishTime","source_payload_sha256":"a"*64,
+         "source_publication_evidence":{"published_at":timestamp,"publisher":"sse","document_id":"daily-20261223",
+                                        "source_field":"publishTime","source_payload_path":"official-payload.json",
+                                        "source_payload_sha256":hashlib.sha256(payload).hexdigest(),
                                         "url":"https://www.sse.com.cn/market/stockdata/overview/"}}
-    src,bse,market=setup_inputs(tmp_path,[row])
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is True
     assert report["records_with_verified_official_source_public_at"] == 1
 
 def test_c6_rejects_non_official_host_even_with_verification_flag(tmp_path):
     timestamp="2026-12-23T16:00:00+08:00"
+    src,bse,market=setup_inputs(tmp_path,[])
+    payload=b'{"publishTime":"2026-12-23T16:00:00+08:00"}'
+    (market/"official-payload.json").write_bytes(payload)
+    import hashlib
     row={"source_public_at":timestamp,"source_public_at_verified":True,
-         "source_publication_evidence":{"published_at":timestamp,"publisher":"SSE","document_id":"fake","source_field":"publishTime","source_payload_sha256":"b"*64,
+         "source_publication_evidence":{"published_at":timestamp,"publisher":"sse","document_id":"fake",
+                                        "source_field":"publishTime","source_payload_path":"official-payload.json",
+                                        "source_payload_sha256":hashlib.sha256(payload).hexdigest(),
                                         "url":"https://example.com/fake"}}
-    src,bse,market=setup_inputs(tmp_path,[row])
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is False
 
