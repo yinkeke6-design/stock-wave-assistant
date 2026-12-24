@@ -1,0 +1,228 @@
+{
+  "schema": "longxing.domain-contract-ledger.v1",
+  "dataset_id": "market_daily_breadth_turnover_sentiment_history",
+  "stage": "S2",
+  "pr": 161,
+  "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
+  "head_sha_before_this_ledger_commit": "03ceccf6f7fd04b0cdd16a7abfc86cabb4ea8809",
+  "status": "partial",
+  "gate_status": "BLOCKED",
+  "contract_pass": false,
+  "coverage_complete": false,
+  "strict_pit_ready": false,
+  "blocker": {
+    "type": "external_source_http_502_and_incomplete_official_history",
+    "service": "Eastmoney public quote BSE current-universe listing endpoint",
+    "root_cause": "BSE list pagination repeatedly returned HTTP 502 on later pages; the alternate page-size fallback also returned HTTP 502. CNINFO official disclosure search produced candidate rows but no reported_total and explicitly incomplete pagination; it is not a complete historical BSE issuer roster.",
+    "reproduction_command": "python scripts/probe_bse_eastmoney.py --universe-only --output artifacts/market-breadth/bse-current",
+    "workflow_step": "Acquire current BSE universe and run fail-closed C2/C6 audit",
+    "step_timeout": "5 minutes",
+    "attempts": [
+      {
+        "run_id": "51593735870",
+        "result": "FAILURE",
+        "failure": "page=4 page_size=100: 10 attempts HTTP 502; fallback request: 8 attempts HTTP 502"
+      },
+      {
+        "run_id": "51593746141",
+        "result": "FAILURE",
+        "failure": "page=4 page_size=100: 10 attempts HTTP 502; fallback request: 8 attempts HTTP 502"
+      },
+      {
+        "run_id": "51595267008",
+        "result": "FAILURE",
+        "failure": "page=3 page_size=100: 10 attempts HTTP 502; workflow step timed out at 5 minutes"
+      }
+    ],
+    "same_source_retry_prohibited": true,
+    "resume_condition": "Only resume after a materially different independently documented official source or official historical BSE roster is available; do not increase pagination or repeat same-source retries."
+  },
+  "counts": {
+    "daily_sentiment_artifact": {
+      "rows_success": 113,
+      "empty_unverified": 0,
+      "failed": 0,
+      "duplicate_primary_keys": 0,
+      "raw_rows": 113,
+      "normalized_rows": 113,
+      "rows_new_this_process": 81
+    },
+    "cninfo_delisting_candidates": {
+      "candidate_rows": 2,
+      "candidate_unique_codes": 2,
+      "reported_total": null,
+      "pagination_complete": false
+    },
+    "bse_listing": {
+      "complete": false,
+      "successful_pages_before_failure": "run 51593735870/51593746141: pages 1-3; run 51595267008: pages 1-2",
+      "failed_page_attempts": [
+        {
+          "run_id": "51593735870",
+          "page": 4,
+          "http_502_attempts": 10,
+          "fallback_http_502_attempts": 8
+        },
+        {
+          "run_id": "51593746141",
+          "page": 4,
+          "http_502_attempts": 10,
+          "fallback_http_502_attempts": 8
+        },
+        {
+          "run_id": "51595267008",
+          "page": 3,
+          "http_502_attempts": 10
+        }
+      ]
+    }
+  },
+  "c1_c7": {
+    "C1": true,
+    "C2": false,
+    "C3": true,
+    "C4": true,
+    "C5": true,
+    "C6": false,
+    "C7": true
+  },
+  "pit": {
+    "source_public_at_present": 0,
+    "source_public_at_missing": 113,
+    "known_at_present": 113,
+    "strict_pit_ready": false
+  },
+  "artifacts": [
+    {
+      "run_id": "51593735870",
+      "artifact_id": "17772190445",
+      "size_bytes": 269897,
+      "sha256": "fefd6f6230d685890c2016f12930b3bc7abd52b9e75e710b34a7791c8dddd7a7",
+      "local_sha256_verified": true
+    },
+    {
+      "run_id": "51593746141",
+      "artifact_id": "17771539279",
+      "size_bytes": 269903,
+      "sha256": "82bb89045494648bd326a7664c0ad116012ba35cefbaa02ab8b65440a112ad05",
+      "local_sha256_verified": true
+    },
+    {
+      "run_id": "51595267008",
+      "artifact_id": "17772702609",
+      "size_bytes": 269838,
+      "sha256": "515e22cc9cd343199684f1b1426d0aac8847b676eeb2cbd484dff546ab0d0832",
+      "local_sha256_verified": true
+    }
+  ],
+  "exact_30_line_failure_log_excerpts": [
+    {
+      "run_id": "51593735870",
+      "job_id": "159465152752",
+      "lines": [
+        "2026-12-24T13:24:33.1588781Z       \"reported_total\": null",
+        "2026-12-24T13:24:33.1588959Z     }",
+        "2026-12-24T13:24:33.1589102Z   ],",
+        "2026-12-24T13:24:33.1589251Z   \"errors\": [],",
+        "2026-12-24T13:24:33.1589423Z   \"candidate_jsonl\": {",
+        "2026-12-24T13:24:33.1589624Z     \"path\": \"bse_delisted_candidates.jsonl\",",
+        "2026-12-24T13:24:33.1589834Z     \"rows\": 2,",
+        "2026-12-24T13:24:33.1590094Z     \"sha256\": \"fc65ab83a2bad5517e4568322c9e8b73b15aad3028612c88ae488b4e578be504\"",
+        "2026-12-24T13:24:33.1590387Z   }",
+        "2026-12-24T13:24:33.1590528Z }",
+        "2026-12-24T13:24:33.1648029Z CNINFO candidate probe incomplete; manifest retained and C2 remains fail-closed",
+        "2026-12-24T13:24:40.4537818Z {\"list_page\": 2, \"pages\": 4, \"page_size\": 100, \"rows_received\": 100}",
+        "2026-12-24T13:24:44.6268810Z {\"list_page\": 3, \"pages\": 4, \"page_size\": 100, \"rows_received\": 100}",
+        "2026-12-24T13:27:03.4314711Z [BSE LIST PAGE ERROR] page=4 page_size=100: request failed after 10 attempts: HTTP Error 502: Bad Gateway",
+        "2026-12-24T13:28:36.2916555Z Traceback (most recent call last):",
+        "2026-12-24T13:28:36.2926408Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 268, in <module>",
+        "2026-12-24T13:28:36.2932941Z     sys.exit(main())",
+        "2026-12-24T13:28:36.2933206Z              ^^^^^^",
+        "2026-12-24T13:28:36.2933884Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 164, in main",
+        "2026-12-24T13:28:36.2934390Z     securities, list_report = fetch_universe()",
+        "2026-12-24T13:28:36.2934644Z                               ^^^^^^^^^^^^^^^^",
+        "2026-12-24T13:28:36.2935121Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 110, in fetch_universe",
+        "2026-12-24T13:28:36.2935640Z     securities, report = fetch_universe_page_size(page_size)",
+        "2026-12-24T13:28:36.2935920Z                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "2026-12-24T13:28:36.3026028Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 63, in fetch_universe_page_size",
+        "2026-12-24T13:28:36.3026609Z     payload = get_json(BASE_FALLBACKS, params)",
+        "2026-12-24T13:28:36.3026853Z               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "2026-12-24T13:28:36.3027301Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 46, in get_json",
+        "2026-12-24T13:28:36.3027875Z     raise RuntimeError(f\"request failed after {attempts} attempts: {last_error}\")",
+        "2026-12-24T13:28:36.3028276Z RuntimeError: request failed after 8 attempts: HTTP Error 502: Bad Gateway"
+      ]
+    },
+    {
+      "run_id": "51593746141",
+      "job_id": "159465187626",
+      "lines": [
+        "2026-12-24T13:24:48.6811276Z       \"reported_total\": null",
+        "2026-12-24T13:24:48.6811631Z     }",
+        "2026-12-24T13:24:48.6811927Z   ],",
+        "2026-12-24T13:24:48.6812195Z   \"errors\": [],",
+        "2026-12-24T13:24:48.6812489Z   \"candidate_jsonl\": {",
+        "2026-12-24T13:24:48.6812843Z     \"path\": \"bse_delisted_candidates.jsonl\",",
+        "2026-12-24T13:24:48.6813227Z     \"rows\": 2,",
+        "2026-12-24T13:24:48.6813658Z     \"sha256\": \"fc65ab83a2bad5517e4568322c9e8b73b15aad3028612c88ae488b4e578be504\"",
+        "2026-12-24T13:24:48.6814097Z   }",
+        "2026-12-24T13:24:48.6814348Z }",
+        "2026-12-24T13:24:48.6869120Z CNINFO candidate probe incomplete; manifest retained and C2 remains fail-closed",
+        "2026-12-24T13:24:56.8925330Z {\"list_page\": 2, \"pages\": 4, \"page_size\": 100, \"rows_received\": 100}",
+        "2026-12-24T13:25:04.0594786Z {\"list_page\": 3, \"pages\": 4, \"page_size\": 100, \"rows_received\": 100}",
+        "2026-12-24T13:27:24.0556089Z [BSE LIST PAGE ERROR] page=4 page_size=100: request failed after 10 attempts: HTTP Error 502: Bad Gateway",
+        "2026-12-24T13:28:58.6677275Z Traceback (most recent call last):",
+        "2026-12-24T13:28:58.6684928Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 268, in <module>",
+        "2026-12-24T13:28:58.6685639Z     sys.exit(main())",
+        "2026-12-24T13:28:58.6686006Z              ^^^^^^",
+        "2026-12-24T13:28:58.6686622Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 164, in main",
+        "2026-12-24T13:28:58.6688086Z     securities, list_report = fetch_universe()",
+        "2026-12-24T13:28:58.6688776Z                               ^^^^^^^^^^^^^^^^",
+        "2026-12-24T13:28:58.6689844Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 110, in fetch_universe",
+        "2026-12-24T13:28:58.6691351Z     securities, report = fetch_universe_page_size(page_size)",
+        "2026-12-24T13:28:58.6691989Z                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "2026-12-24T13:28:58.6693234Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 63, in fetch_universe_page_size",
+        "2026-12-24T13:28:58.6693933Z     payload = get_json(BASE_FALLBACKS, params)",
+        "2026-12-24T13:28:58.6694316Z               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "2026-12-24T13:28:58.6694938Z   File \"/home/runner/work/stock-wave-assistant/stock-wave-assistant/scripts/probe_bse_eastmoney.py\", line 46, in get_json",
+        "2026-12-24T13:28:58.6695655Z     raise RuntimeError(f\"request failed after {attempts} attempts: {last_error}\")",
+        "2026-12-24T13:28:58.6696215Z RuntimeError: request failed after 8 attempts: HTTP Error 502: Bad Gateway"
+      ]
+    },
+    {
+      "run_id": "51595267008",
+      "job_id": "159470289108",
+      "lines": [
+        "2026-12-24T13:36:58.2977107Z [BSE LIST PAGE ERROR] page=3 page_size=100: request failed after 10 attempts: HTTP Error 502: Bad Gateway",
+        "2026-12-24T13:39:11.7631023Z ##[error]The action 'Acquire current BSE universe and run fail-closed C2/C6 audit' has timed out after 5 minutes.",
+        "2026-12-24T13:39:11.7687188Z ##[group]Run actions/upload-artifact@v4",
+        "2026-12-24T13:39:11.7687374Z with:",
+        "2026-12-24T13:39:11.7687516Z   name: market-breadth-contract-smoke",
+        "2026-12-24T13:39:11.7687688Z   path: artifacts/market-breadth/",
+        "2026-12-24T13:39:11.7687867Z   if-no-files-found: warn",
+        "2026-12-24T13:39:11.7688018Z   compression-level: 6",
+        "2026-12-24T13:39:11.7688148Z   overwrite: false",
+        "2026-12-24T13:39:11.7688284Z   include-hidden-files: false",
+        "2026-12-24T13:39:11.7688428Z env:",
+        "2026-12-24T13:39:11.7688587Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64",
+        "2026-12-24T13:39:11.7688842Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig",
+        "2026-12-24T13:39:11.7689091Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64",
+        "2026-12-24T13:39:11.7689316Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64",
+        "2026-12-24T13:39:11.7689540Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64",
+        "2026-12-24T13:39:11.7689791Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib",
+        "2026-12-24T13:39:11.7689986Z ##[endgroup]",
+        "2026-12-24T13:39:11.8908123Z (node:2390) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.",
+        "2026-12-24T13:39:11.8909522Z (Use `node --trace-deprecation ...` to show where the warning was created)",
+        "2026-12-24T13:39:11.9009958Z With the provided path, there will be 21 files uploaded",
+        "2026-12-24T13:39:11.9011034Z Artifact name is valid!",
+        "2026-12-24T13:39:11.9011380Z Root directory input is valid!",
+        "2026-12-24T13:39:12.1425927Z Beginning upload of artifact content to blob storage",
+        "2026-12-24T13:39:12.1872284Z (node:2390) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.",
+        "2026-12-24T13:39:12.3014052Z Uploaded bytes 269838",
+        "2026-12-24T13:39:12.3122187Z Finished uploading artifact content to blob storage!",
+        "2026-12-24T13:39:12.3122843Z SHA256 digest of uploaded artifact zip is 515e22cc9cd343199684f1b1426d0aac8847b676eeb2cbd484dff546ab0d0832",
+        "2026-12-24T13:39:12.3123395Z Finalizing artifact upload",
+        "2026-12-24T13:39:12.6304203Z Artifact market-breadth-contract-smoke.zip successfully finalized. Artifact ID 17772702609"
+      ]
+    }
+  ]
+}
