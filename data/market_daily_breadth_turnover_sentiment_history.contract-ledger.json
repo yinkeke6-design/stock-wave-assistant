@@ -285,5 +285,28 @@
       ]
     }
   ],
-  "same_source_retry_prohibited": true
+  "same_source_retry_prohibited": true,
+  "engineering_fixes": [
+    {
+      "date": "2026-12-24",
+      "issue": "Collector previously marked strict_pit_ready true from a timestamp string alone, while the C6 auditor required verifiable official publication provenance and a hash-matched source payload.",
+      "change": "Collector now requires source_public_at_verified, matching published_at, document_id, source_field, publisher, official URL, payload path and matching SHA-256 before counting a publication record toward strict_pit_ready; the evidence fields are carried into raw and normalized layers.",
+      "commits": [
+        "d3b7bc0e4581baf81cf0cf4cbbda5e0a1254e3e2",
+        "9a0b70b24d9f0a5ee8b7b852bb4ecc82c42a92ea",
+        "a1cd4174c69ee05407da6d9e118673ee4679835d"
+      ],
+      "regression_test": "test_official_publication_time_and_known_at_are_bound_without_substitution now asserts strict_pit_ready=false without provenance; test_strict_pit_requires_hash_verified_official_publication_payload asserts true only with a hash-matched payload.",
+      "validation": {
+        "run_id": "51615047941",
+        "status": "IN_PROGRESS",
+        "pytest": "PASS (all selected tests)",
+        "contract_pass": false
+      },
+      "remaining_blockers": [
+        "C2: no complete independently authenticated official historical BSE roster with delisted securities and full-session reconciliation.",
+        "C6: existing 113 source rows have no verified official publication evidence; known_at remains retrieval time."
+      ]
+    }
+  ]
 }
