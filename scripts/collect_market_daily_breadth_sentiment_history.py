@@ -71,7 +71,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     if not checkpoint.exists():
         checkpoint_tmp=checkpoint.with_suffix('.json.tmp')
         with checkpoint_tmp.open('w',encoding='utf-8') as stream:
-            stream.write(json.dumps({'completed':sorted(completed)},indent=2)+'\\n')
+            stream.write(json.dumps({'completed':sorted(completed)},indent=2)+'\n')
             stream.flush(); os.fsync(stream.fileno())
         checkpoint_tmp.replace(checkpoint)
     captured_at=datetime.now(timezone.utc).isoformat()
