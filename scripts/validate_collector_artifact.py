@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Any
 
 GOOD_STATUSES = {"acquired", "completed"}
@@ -77,8 +79,27 @@ def validate_row_provenance(
     evidence_path = contained_file(root, evidence, label, errors)
     source_url = evidence.get("source_url")
     record_id = evidence.get("source_record_id")
-    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+    if not isinstance(source_url, str):
         errors.append(f"{label} source_url must be an HTTPS URL")
+    else:
+        try:
+            parsed = urlsplit(source_url)
+            host = parsed.hostname
+            if (parsed.scheme != "https" or not host or parsed.username or parsed.password
+                    or parsed.fragment or parsed.port not in (None, 443)):
+                errors.append(f"{label} source_url must be a canonical HTTPS URL without credentials, fragment, or nonstandard port")
+            elif host.lower().endswith((".example", ".example.com", ".example.net", ".example.org",
+                                        ".example.gov", ".invalid", ".test", ".localhost")):
+                errors.append(f"{label} source_url uses a reserved/example hostname, not a verifiable source")
+            else:
+                try:
+                    address = ipaddress.ip_address(host)
+                except ValueError:
+                    address = None
+                if address is not None and (not address.is_global or address.is_multicast):
+                    errors.append(f"{label} source_url must not target a private, loopback, link-local, or reserved IP")
+        except ValueError:
+            errors.append(f"{label} source_url is malformed")
     if not isinstance(record_id, str) or not record_id.strip():
         errors.append(f"{label} source_record_id must be non-empty")
     if not isinstance(source_record_id, str) or record_id != source_record_id:
