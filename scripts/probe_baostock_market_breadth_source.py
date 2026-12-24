@@ -13,7 +13,7 @@ def read_all(result):
         rows.append(dict(zip(result.fields,result.get_row_data())))
     return rows
 
-def query_with_retry(label, query, attempts=4):
+def query_with_retry(label, query, attempts=2):
     last_error=None
     for attempt in range(1, attempts+1):
         result=query()
@@ -35,7 +35,7 @@ def query_with_retry(label, query, attempts=4):
     raise RuntimeError(f"{label} failed after {attempts} attempts: {last_error}")
 
 def main():
-    socket.setdefaulttimeout(45)
+    socket.setdefaulttimeout(20)
     login=bs.login()
     if login.error_code != "0":
         raise RuntimeError(f"BaoStock login failed: {login.error_code} {login.error_msg}")
