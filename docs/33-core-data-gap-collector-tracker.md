@@ -222,3 +222,11 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - run `51584302355` / job `159433763865`：依赖安装 SUCCESS，新旧 focused pytest step SUCCESS。
 - BaoStock live source-audit step仍在运行；后续 forced-kill/resume smoke 尚未执行。当前不报告整条 workflow 通过。
 - PR #161 已评论记录实现范围和证据边界（评论 ID `8032792906`）。
+
+
+## 2026-12-24 对账 CI 最新状态
+
+- run `51584302355`，PR #161 head `56c231219982af55a66e9ed91d9f6173a927c838`，job `159433763865`。
+- 依赖安装与 focused pytest（`tests/test_collect_market_daily_breadth_sentiment_history.py` + `tests/test_reconcile_market_breadth_sessions.py`）均 SUCCESS。
+- workflow 当前仍 `in_progress`：BaoStock full-universe/cross-year source audit 正在运行；forced-kill/resume smoke 与 artifact upload 尚未执行。
+- 此证据只证明单测通过，不代表真实全市场覆盖；C2/C6 保持 false。
