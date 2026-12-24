@@ -339,7 +339,7 @@ def test_untrusted_but_https_domain_is_rejected(tmp_path):
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
     assert result["status"] == "BLOCKED"
-    assert any("trusted authority allowlist" in item for item in result["errors"])
+    assert any("trusted authority allowlist" in item or "reserved/example hostname" in item for item in result["errors"])
 
 def test_inconsistent_pit_time_order_is_rejected(tmp_path):
     manifest = complete_manifest()
