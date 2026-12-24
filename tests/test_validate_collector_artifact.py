@@ -372,3 +372,12 @@ def test_evidence_timestamp_mismatch_is_rejected(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("evidence timestamp" in item for item in result["errors"])
+
+
+def test_coverage_claim_without_reconciliation_evidence_is_blocked(tmp_path):
+    """A hashed generic evidence file plus coverage.complete=true is not C2 proof."""
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("coverage reconciliation evidence" in item for item in result["errors"])
