@@ -74,6 +74,7 @@ def complete_manifest():
             "resume_verified": True,
         },
         "files": {},
+        "primary_key_fields": ["id"],
         "tests": {
             "unit_tests_passed": True,
             "unit_test_run_id": "unit-run-1",
