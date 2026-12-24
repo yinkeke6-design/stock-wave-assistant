@@ -79,3 +79,17 @@ def test_missing_official_publication_time_stays_unknown(tmp_path):
     assert raw['source_public_at'] is None
     assert raw['known_at'] and raw['captured_at']
     assert result['strict_pit_ready'] is False
+
+
+def test_baostock_probe_filters_equities_and_selects_historical_delisted_samples():
+    from scripts.probe_baostock_market_breadth_source import select_sample_codes
+
+    master = [
+        {"code":"sh.600000","type":"1","status":"1","ipoDate":"1999-11-10","outDate":""},
+        {"code":"sz.000001","type":"1","status":"1","ipoDate":"1991-04-03","outDate":""},
+        {"code":"sh.600200","type":"1","status":"0","ipoDate":"1999-05-27","outDate":"2025-12-31"},
+        {"code":"sz.000851","type":"1","status":"0","ipoDate":"1998-06-09","outDate":"2025-11-11"},
+        {"code":"sh.000002","type":"2","status":"1","ipoDate":"1992-02-21","outDate":""},
+        {"code":"sh.113042","type":"4","status":"0","ipoDate":"2021-02-10","outDate":"2027-01-25"},
+    ]
+    assert select_sample_codes(master) == ["sh.600000", "sz.000001", "sh.600200", "sz.000851"]
