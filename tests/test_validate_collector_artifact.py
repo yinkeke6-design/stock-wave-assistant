@@ -140,3 +140,19 @@ def test_missing_live_kill_resume_evidence_blocks(tmp_path):
     result = validate(write_artifact(tmp_path, manifest))
     assert result["status"] == "BLOCKED"
     assert any("forced_kill_resume_passed" in item for item in result["errors"])
+
+
+def test_candidate_rows_acquired_does_not_pass_contract(tmp_path):
+    manifest = complete_manifest()
+    manifest["tasks"] = [{"status": "candidate_rows_acquired"}]
+    result = validate(write_artifact(tmp_path, manifest))
+    assert result["status"] == "BLOCKED"
+    assert any("candidate_rows_acquired" in item for item in result["errors"])
+
+
+def test_acquired_unverified_does_not_pass_contract(tmp_path):
+    manifest = complete_manifest()
+    manifest["tasks"] = [{"status": "acquired_unverified"}]
+    result = validate(write_artifact(tmp_path, manifest))
+    assert result["status"] == "BLOCKED"
+    assert any("acquired_unverified" in item for item in result["errors"])
