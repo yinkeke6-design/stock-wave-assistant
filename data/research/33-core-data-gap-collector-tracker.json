@@ -81,8 +81,8 @@
     {
       "dataset_id": "historical_suspension_resumption",
       "collector_pr": "PR #152",
-      "status": "collector + tests",
-      "limitation": "AkShare停复牌事件候选；全历史及交易所核验未完成",
+      "status": "partial — C7 verified with live forced-kill resume; C2 source capability limitation",
+      "limitation": "AkShare stock_tfp_em(date)无page/cursor。真实run 51393465005抽样2018/2020/2023/2026四日期、2,792只证券，raw/normalized各6,086行；0 empty、0 failed、重复主键0。跨run强杀恢复resumed=true、skipped_completed_count=1。抽样不证明连续全历史覆盖。",
       "contract": {
         "C1": true,
         "C2": false,
@@ -95,7 +95,7 @@
         "last_run_id": "51393465005",
         "artifact": "suspension-resumption-contract-smoke-51393465005 / artifact 17689055365 / zip sha256:b76bbe55af4d2199ec72602401abebf1c0a318a76a3288e062fe29c7534d1e05",
         "coverage_model": "full_dump_per_symbol_or_window",
-        "blocker": "C2 blocked:source_capability — AkShare stock_tfp_em(date)无page/cursor；目前仅对4个离散日期窗口做了真实采集和checkpoint续采，未证明1990年至今连续日期覆盖，不能宣称全历史分页/覆盖。C7通过证据：单测run 51393426799为6 passed；真实接口run 51393465005执行强制kill（首个日期checkpoint落盘后SIGKILL）再--resume成功，manifest resumed=true、skipped_completed_count=1；artifact含raw/normalized/checkpoint/manifest。PIT source_public_at/known_at=UNKNOWN，captured_at独立。"
+        "blocker": "C2 blocked: source_capability / continuous_full_history_coverage_missing。AkShare stock_tfp_em(date)无page/cursor；真实抽样仅2018/2020/2023/2026四日期、2,792只证券，不证明1990年至今连续覆盖。C7通过：真实源run 51393465005，4个日期任务成功，raw/normalized各6,086行，0 empty、0 failed，raw/normalized主键重复均0；强制SIGKILL后跨进程--resume，resumed=true、skipped_completed_count=1。source_public_at/known_at=UNKNOWN，strict_pit_ready=false。"
       }
     },
     {
