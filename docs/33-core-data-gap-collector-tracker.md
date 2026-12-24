@@ -85,3 +85,11 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - Recovery smoke: forced kill after durable checkpoint, resume succeeded; total rows 113, rows added after resume 81, failed 0, empty_unverified 0, duplicate primary keys 0, resumed 1.
 - Artifact [17761547211](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51570155985/artifacts/17761547211), ZIP SHA256 `68d88db5a77b717461ab048ce498c7533cc83332529f9295c555395be17de13d`.
 - Next: resolve C2 with authoritative historical SH/SZ/BSE listing-delisting universe and date-level reconciliation; resolve C6 with a source that exposes verifiable official publication time. Do not mark #33 PASS or start full-market backfill.
+
+
+### PR #161 — transient BaoStock probe failure and retry hardening
+
+- A second Actions invocation on the prior probe code, run `51570163987`, failed at the BaoStock security-master request after login with SDK error `10002007: 网络接收错误`; pytest had passed (9/9). This is a transient source/network failure, not evidence that the endpoint lacks data.
+- The same probe completed successfully in run `51570155985` and produced artifact `17761547211`; the successful output is retained separately and does not erase the flaky failure.
+- Current PR HEAD advanced to `9360b524bc2d6ad2e8c397368fe7d025531cc675`. Probe script now retries failed query/read attempts up to four times, re-logs in between attempts, and uses a 45-second socket timeout. Workflow path filters now include the probe script for both push and pull_request events.
+- This retry hardening is not yet backed by a run on the new HEAD; C2/C6 remain false. Next action: execute/verify the workflow on current HEAD and continue C2/C6 source reconciliation.
