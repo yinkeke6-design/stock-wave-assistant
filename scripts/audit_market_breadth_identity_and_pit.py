@@ -1,14 +1,29 @@
 #!/usr/bin/env python3
-"""Fail-closed cross-check of current BSE universe and live publication-time evidence."""
+"""Fail-closed C2/C6 evidence audit for market breadth data."""
 from __future__ import annotations
 import argparse, csv, json
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlparse
 
-PUBLICATION_FIELDS = {"source_public_at", "first_public_at", "publish_time", "publishdate",
-                      "publication_time", "官方发布时间", "发布时间", "公告时间"}
+OFFICIAL_HOSTS = (".bse.cn", ".sse.com.cn", ".szse.cn", ".cninfo.com.cn", ".csrc.gov.cn")
 
 def load_jsonl(path):
     return [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+
+def official_url(value):
+    try:
+        host = (urlparse(str(value)).hostname or "").lower()
+        return any(host == item.lstrip(".") or host.endswith(item) for item in OFFICIAL_HOSTS)
+    except Exception:
+        return False
+
+def aware_timestamp(value):
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed.tzinfo is not None and parsed.utcoffset() is not None
+    except (TypeError, ValueError):
+        return False
 
 def audit(source_dir, bse_dir, market_dir):
     source_dir, bse_dir, market_dir = map(Path, (source_dir, bse_dir, market_dir))
@@ -20,24 +35,53 @@ def audit(source_dir, bse_dir, market_dir):
     bse_codes = {str(r.get("code", "")).strip() for r in bse_rows if r.get("code")}
     master_codes = {str(r.get("code", "")).strip() for r in master}
     equity_codes = {str(r.get("code", "")).strip() for r in equity}
-    bao_bse_codes = {c for c in master_codes if c.lower().startswith("bj.")}
+    bao_bse_codes = {c for c in master_codes if c.lower().startswith(("bj.", "bj"))}
     normalized = load_jsonl(market_dir / "normalized.jsonl")
-    pit_present = sum(1 for row in normalized if row.get("source_public_at") or row.get("first_public_at"))
-    explicit_time_fields = set()
-    for row in normalized:
-        source = row.get("source_record") or row.get("fields") or {}
-        if isinstance(source, dict):
-            explicit_time_fields.update(k for k in source if k in PUBLICATION_FIELDS)
-    c2_blockers = [
-        "Eastmoney endpoint returned the current BSE universe only; no authoritative historical/delisted-BSE issuer master was supplied.",
-        "BaoStock master has no BSE code rows, so it cannot bridge historical BSE identities or outDate intervals.",
-        "No complete per-session expected/observed/suspended/missing reconciliation artifact was supplied."
-    ]
-    if bse_manifest.get("current_universe_complete") is not True:
-        c2_blockers.insert(0, "Current BSE pagination itself is incomplete.")
-    c6_pass = bool(normalized) and pit_present == len(normalized)
+
+    historical_path = bse_dir / "bse_historical_identity.jsonl"
+    historical_rows = load_jsonl(historical_path) if historical_path.exists() else []
+    historical_official = bool(historical_rows) and all(
+        r.get("code") and r.get("ipoDate") and r.get("outDate")
+        and official_url(r.get("source_url")) and aware_timestamp(r.get("source_public_at"))
+        for r in historical_rows
+    )
+    delisted_rows = [r for r in historical_rows if str(r.get("outDate", "")).strip()]
+    reconciliation_path = bse_dir / "session_reconciliation.json"
+    reconciliation = json.loads(reconciliation_path.read_text(encoding="utf-8")) if reconciliation_path.exists() else {}
+    reconciliation_ok = (
+        reconciliation.get("all_sessions_reconciled") is True
+        and reconciliation.get("missing_unexplained") == 0
+        and reconciliation.get("unexpected_total") == 0
+        and reconciliation.get("source_authenticity_verified") is True
+        and all((v.get("sha256") and len(v["sha256"]) == 64) for v in reconciliation.get("inputs", {}).values())
+    )
+    c2_blockers = []
+    if not historical_official or not delisted_rows:
+        c2_blockers.append("Missing official, timestamped historical BSE issuer roster containing delisted securities.")
+    if not reconciliation_ok:
+        c2_blockers.append("Missing hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation with authenticated source inputs.")
+    c2_pass = not c2_blockers
+
+    verified_publications = 0
+    invalid_publication_examples = []
+    for index, row in enumerate(normalized):
+        evidence = row.get("source_publication_evidence") or {}
+        timestamp = row.get("source_public_at")
+        valid = (
+            row.get("source_public_at_verified") is True
+            and aware_timestamp(timestamp)
+            and evidence.get("published_at") == timestamp
+            and evidence.get("publisher")
+            and evidence.get("document_id")
+            and official_url(evidence.get("url"))
+        )
+        if valid:
+            verified_publications += 1
+        elif len(invalid_publication_examples) < 5:
+            invalid_publication_examples.append({"row": index, "source_public_at": timestamp, "evidence": evidence})
+    c6_pass = bool(normalized) and verified_publications == len(normalized)
     report = {
-        "schema": "longxing.market-breadth-c2-c6-cross-audit.v1",
+        "schema": "longxing.market-breadth-c2-c6-cross-audit.v2",
         "bse_source": bse_manifest.get("source"),
         "bse_current_rows": len(bse_rows),
         "bse_current_unique_codes": len(bse_codes),
@@ -46,15 +90,18 @@ def audit(source_dir, bse_dir, market_dir):
         "baostock_equities": len(equity),
         "baostock_bse_codes": len(bao_bse_codes),
         "baostock_equity_codes": len(equity_codes),
-        "historical_delisted_bse_coverage": False,
-        "per_session_reconciliation_present": False,
-        "C2": {"pass": False, "blockers": c2_blockers},
-        "official_publication_fields_seen_in_live_records": sorted(explicit_time_fields),
+        "historical_bse_roster_rows": len(historical_rows),
+        "historical_bse_delisted_rows": len(delisted_rows),
+        "historical_bse_roster_official_and_timestamped": historical_official,
+        "per_session_reconciliation_present": reconciliation_ok,
+        "C2": {"pass": c2_pass, "blockers": c2_blockers},
         "live_records": len(normalized),
-        "records_with_source_public_at": pit_present,
-        "C6": {"pass": c6_pass, "blocker": None if c6_pass else "No verified per-record official publication timestamp is present; retrieval known_at/captured_at are not substitutes."},
-        "contract_pass": False,
-        "decision": "PARTIAL_NOT_ACCEPTED"
+        "records_with_verified_official_source_public_at": verified_publications,
+        "records_missing_verified_official_source_public_at": len(normalized) - verified_publications,
+        "invalid_publication_examples": invalid_publication_examples,
+        "C6": {"pass": c6_pass, "blocker": None if c6_pass else "Every normalized row must carry a timezone-aware official publication timestamp plus matching official publisher URL, document ID and explicit verification flag."},
+        "contract_pass": c2_pass and c6_pass,
+        "decision": "PASS" if c2_pass and c6_pass else "PARTIAL_NOT_ACCEPTED"
     }
     out = bse_dir / "c2-c6-cross-audit.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
