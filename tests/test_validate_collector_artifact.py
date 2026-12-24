@@ -9,6 +9,9 @@ def file_ref(path):
 
 
 def write_artifact(root, manifest):
+    collector = root / "collector.py"
+    collector.write_text("def main():\\n    return 0\\n", encoding="utf-8")
+    manifest["collector_entrypoint"] = file_ref(collector)
     raw = root / "raw.jsonl"
     raw.write_text('{"source_record_id":"report-1"}\n', encoding="utf-8")
     normalized = root / "normalized.jsonl"
