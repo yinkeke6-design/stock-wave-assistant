@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-GOOD_STATUSES = {"acquired", "acquired_unverified", "candidate_rows_acquired", "completed"}
+GOOD_STATUSES = {"acquired", "completed"}
 PIT_FIELDS = ("report_period", "source_public_at", "known_at", "captured_at")
 
 
