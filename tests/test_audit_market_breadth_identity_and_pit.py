@@ -38,7 +38,7 @@ def test_c6_accepts_only_explicit_official_document_evidence(tmp_path):
                                         "source_field":"publishTime","source_payload_path":"official-payload.json",
                                         "source_payload_sha256":hashlib.sha256(payload).hexdigest(),
                                         "url":"https://www.sse.com.cn/market/stockdata/overview/"}}
-    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is True
     assert report["records_with_verified_official_source_public_at"] == 1
@@ -54,7 +54,7 @@ def test_c6_rejects_non_official_host_even_with_verification_flag(tmp_path):
                                         "source_field":"publishTime","source_payload_path":"official-payload.json",
                                         "source_payload_sha256":hashlib.sha256(payload).hexdigest(),
                                         "url":"https://example.com/fake"}}
-    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is False
 
