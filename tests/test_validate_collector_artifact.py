@@ -461,8 +461,10 @@ def test_coverage_counts_cannot_hide_missing_expected_units(tmp_path):
 
 def test_collector_entrypoint_string_without_hashed_source_file_is_blocked(tmp_path):
     manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
     manifest["collector_entrypoint"] = "scripts/collect_example.py"
-    result = validate(write_artifact(tmp_path, manifest))
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("collector_entrypoint" in item for item in result["errors"])
 
