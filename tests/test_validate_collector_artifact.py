@@ -45,8 +45,8 @@ def write_artifact(root, manifest):
         {"unit_id": "1990:000001", "year": 1990, "entity_id": "000001"},
         {"unit_id": "2026:600000", "year": 2026, "entity_id": "600000"},
     ]
-    expected_units.write_text("".join(json.dumps(row) + "\\n" for row in unit_rows), encoding="utf-8")
-    observed_units.write_text("".join(json.dumps(row) + "\\n" for row in unit_rows), encoding="utf-8")
+    expected_units.write_text("".join(json.dumps(row) + "\n" for row in unit_rows), encoding="utf-8")
+    observed_units.write_text("".join(json.dumps(row) + "\n" for row in unit_rows), encoding="utf-8")
     coverage.write_text(json.dumps({
         "coverage_schema": "longxing.coverage-reconciliation.v1",
         "method": "cursor",
