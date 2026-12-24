@@ -215,3 +215,10 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - 新增 `tests/test_reconcile_market_breadth_sessions.py`，覆盖正常成交、明确停牌、缺失不能冒充停牌、退市区间外意外记录及重复键。
 - 工具输出会保存输入文件 SHA-256，但明确标记 `source_authenticity_verified=false`、`contract_c2_pass=false`。没有权威历史全市场证券快照/交易日历和真实全市场行情输入，不会因工具运行成功而宣称 C2 通过。
 - CI run `51584302355`（head `56c231219982af55a66e9ed91d9f6173a927c838`）正在执行；结果未出前不报告测试通过。
+
+
+## 2026-12-24 逐交易日对账 CI 进度
+
+- run `51584302355` / job `159433763865`：依赖安装 SUCCESS，新旧 focused pytest step SUCCESS。
+- BaoStock live source-audit step仍在运行；后续 forced-kill/resume smoke 尚未执行。当前不报告整条 workflow 通过。
+- PR #161 已评论记录实现范围和证据边界（评论 ID `8032792906`）。
