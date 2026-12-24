@@ -63,13 +63,14 @@ jobs:
             --shard-index ${{ matrix.shard }} --shard-count 8 \
             --start-year 2007 --end-year 2026 --delay 0.25 \
             --checkpoint "financial-output/checkpoint-shard-${{ matrix.shard }}.sqlite"
-      - name: Upload financial collection shard
+      - name: Upload financial collection shard and failure checkpoint
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: financial-pit-shard-${{ matrix.shard }}
           path: financial-output/
           retention-days: 90
-          if-no-files-found: error
+          if-no-files-found: warn
 
   merge:
     needs: collect
