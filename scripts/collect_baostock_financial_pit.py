@@ -44,11 +44,37 @@ def export_atomic(db,path):
     finally:
         if os.path.exists(tmp): os.unlink(tmp)
 
+def persist_login_failure(db,output,summary_path,cp,error,shard_index,shard_count,start_year,end_year,assigned_count,universe_count):
+    message=str(error)
+    with db:
+        db.execute("INSERT OR REPLACE INTO requests(request_key,status,row_count,error,updated_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)",("provider|login","failed",0,message))
+    export_atomic(db,output)
+    counts=dict(db.execute("SELECT status,COUNT(*) FROM requests GROUP BY status").fetchall())
+    summary={"schema_version":2,"source":"BaoStock financial PIT APIs","shard_index":shard_index,"shard_count":shard_count,
+             "universe_codes":universe_count,"assigned_codes":assigned_count,"start_year":start_year,"end_year":end_year,
+             "tables":list(TABLES),"request_states":counts,"requests_expected":assigned_count*(end_year-start_year+1)*4*len(TABLES),
+             "requests_attempted_this_run":0,"requests_skipped_from_checkpoint":0,"rows_written":db.execute("SELECT COUNT(*) FROM rows").fetchone()[0],
+             "checkpoint":Path(cp).name,"csv_gzip":Path(output).name,"provider_login_status":"failed","provider_login_error":message,
+             "error_samples":[{"request":"provider|login","error":message}],
+             "empty_response_semantics":"empty means API returned successfully with zero valid rows; it is not proof that no filing existed.",
+             "point_in_time_rule":"Use only pubDate <= event_date; select latest eligible pubDate per code/table/statDate."}
+    sp=Path(summary_path); sp.parent.mkdir(parents=True,exist_ok=True)
+    sp.write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
+    return summary
+
 def collect(linkage_path,output,summary_path,shard_index=0,shard_count=8,start_year=2007,end_year=2026,delay=0.25,checkpoint=None):
     if shard_count<1 or not 0<=shard_index<shard_count or start_year>end_year: raise ValueError("invalid shard/year range")
     codes=load_codes(linkage_path); assigned=[c for i,c in enumerate(codes) if i%shard_count==shard_index]
     cp=Path(checkpoint or (str(output)+".sqlite")); cp.parent.mkdir(parents=True,exist_ok=True)
-    db=init_checkpoint(cp); socket.setdefaulttimeout(30); login()
+    db=init_checkpoint(cp); socket.setdefaulttimeout(30)
+    try:
+        login()
+    except Exception as exc:
+        try:
+            persist_login_failure(db,output,summary_path,cp,exc,shard_index,shard_count,start_year,end_year,len(assigned),len(codes))
+        finally:
+            db.close()
+        raise SystemExit(f"BaoStock provider login blocked; checkpoint and failure summary saved: {exc}")
     errors=[]; attempted=skipped=0
     try:
         for ci,code in enumerate(assigned,1):
