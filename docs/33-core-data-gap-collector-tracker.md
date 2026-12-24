@@ -122,3 +122,14 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - Checkpoint recovery remained successful: 113 artifact rows, 81 newly added after resume, zero failed / empty_unverified / duplicate primary keys, `resumed=1`.
 - This run does not close C2: historical SH/SZ/BSE identity universe, historical delisted securities, and per-session expected/observed/suspended/missing reconciliation remain absent. It does not close C6: no source publication timestamp exists in the sampled BaoStock daily response; retrieval `known_at` is not `source_public_at`.
 - Artifact `17762670424`; ZIP SHA256 `5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7`. `strict_pit_ready=false`; no full-history backfill authorized.
+
+
+## PR #175 — CONTRACT-v1 gate hardening follow-up (2026-12-24)
+
+- Locked work item: PR #175, branch `feat/33-collector-contract-gate-20261224`; latest head `82fd35c2a08b2e5d7b635e7513a1aeb373616d89`. PR remains OPEN/DRAFT and unmerged.
+- Regression red: [run 51573287018](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51573287018) — 24 passed, 1 failed. New test `test_coverage_claim_without_reconciliation_evidence_is_blocked` exposed a false PASS: a generic hashed evidence file plus `coverage.complete=true` was accepted.
+- Corrected green: [run 51573997073](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51573997073) — 27 passed in 0.09s. SSE homepage probe HTTP 200, 65,780 sampled bytes; response SHA256 `b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa`.
+- C2 now requires structured `longxing.coverage-reconciliation.v1` evidence with manifest-matching requested dates, hashed expected/observed JSONL unit ledgers, exact unit-ID/year/entity reconciliation, zero missing/unexpected/changed/duplicate units, at least two years and two entities, plus cursor multi-page/end-of-stream or full-dump completion proof.
+- C7 now requires structured `longxing.forced-resume-evidence.v1`, numeric Actions run IDs, forced-kill and resume flags, valid pre/post checkpoint SHA-256, and integer zero duplicate primary keys. PIT evidence timestamp is passed explicitly; mutable function-attribute state was removed.
+- Regression suite retains negative tests for missing hash, missing PIT, candidate-only/acquired-unverified tasks, path traversal, duplicate keys, and missing forced-resume evidence.
+- Evidence boundary: the green run proves validator tests and SSE homepage reachability only. It does not fetch every record URL or independently authenticate record identity/publication-time semantics. Each domain must still prove authoritative expected-universe completeness and source-specific PIT. No dataset C1–C7 PASS is implied; global accepted domains remains 0/33. No merge, full-history collection, or deployment.
