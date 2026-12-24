@@ -555,3 +555,18 @@ def test_strict_validation_blocks_when_github_run_authentication_is_not_availabl
     result = validate_with_github(path, verify_github_runs=True, repository=None, token=None)
     assert result["status"] == "BLOCKED"
     assert any("GITHUB_REPOSITORY and GITHUB_TOKEN" in item for item in result["errors"])
+
+
+def test_github_run_verification_accepts_verified_success_run():
+    errors = []
+    payload = {
+        "id": 1001,
+        "status": "completed",
+        "conclusion": "success",
+        "html_url": "https://github.com/owner/repo/actions/runs/1001",
+        "repository": {"full_name": "owner/repo"},
+        "head_sha": "a" * 40,
+    }
+    opener = lambda request, timeout: io.BytesIO(json.dumps(payload).encode("utf-8"))
+    verify_github_action_run("1001", "owner/repo", "token", "unit_test", errors, opener)
+    assert errors == []
