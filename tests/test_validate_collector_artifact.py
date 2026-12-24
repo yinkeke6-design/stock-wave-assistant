@@ -10,7 +10,7 @@ def file_ref(path):
 
 def write_artifact(root, manifest):
     raw = root / "raw.jsonl"
-    raw.write_text('{"source_id":"raw-1"}\n', encoding="utf-8")
+    raw.write_text('{"source_record_id":"report-1"}\n', encoding="utf-8")
     normalized = root / "normalized.jsonl"
     normalized.write_text(
         json.dumps({
