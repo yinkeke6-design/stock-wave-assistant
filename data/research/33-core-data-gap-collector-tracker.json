@@ -724,21 +724,22 @@
     "latest_validator_audit": {
       "pr": 175,
       "branch": "feat/33-collector-contract-gate-20261224",
-      "sha": "4feaea7f9f1e9cf014745a52868d26289d8e6c0e",
+      "sha": "c2c541f80c2c68d825fc3f7316d62938b1c91bb7",
       "run_id": "51561377479",
       "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51561377479",
-      "test_result": "success",
+      "test_result": "not_run_yet",
       "evidence_changes": [
-        "candidate_rows_acquired and acquired_unverified rejected",
-        "coverage evidence files must be present and SHA-256 verified",
-        "each completed task must reference a present SHA-256 verified evidence file",
-        "normalized PIT rows require source_url and source_record_id for source_public_at and known_at"
+        "PIT provenance evidence must be a contained file with verified SHA-256",
+        "source_url must be HTTPS and match the evidence payload",
+        "source_record_id must match the normalized row and evidence payload",
+        "evidence payload raw_record_sha256 must match the exact raw JSONL record bytes",
+        "added regression cases for mismatched record IDs, non-HTTPS URLs and altered raw-record hashes"
       ],
-      "limitation": "Validator now requires evidence references and hashes, but source_url/source_record_id authenticity and semantic completeness still require independent source-level verification; full C1-C7 domain acceptance is not implied."
+      "limitation": "HTTPS scheme and local evidence integrity/linkage are checked, but this does not prove that a public URL is reachable, authoritative, or that the source actually published the claimed timestamp. No domain C1-C7 acceptance is implied."
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24T10:06:00Z",
+  "last_updated_at": "2026-12-24T17:00:00+08:00",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
