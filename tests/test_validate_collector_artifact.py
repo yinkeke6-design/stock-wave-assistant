@@ -40,7 +40,7 @@ def write_artifact(root, manifest):
     row_evidence = {**file_ref(evidence), "source_url": evidence_payload["source_url"], "source_record_id": "report-1"}
     row["source_public_at_evidence"] = row_evidence
     row["known_at_evidence"] = row_evidence
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"] = {"raw": file_ref(raw), "normalized": file_ref(normalized)}
     manifest["pagination"]["checkpoint"] = file_ref(checkpoint)
     manifest["coverage"]["evidence"] = [file_ref(evidence)]
@@ -219,7 +219,7 @@ def test_pit_provenance_must_bind_to_raw_record(tmp_path):
     normalized = tmp_path / "normalized.jsonl"
     row = json.loads(normalized.read_text(encoding="utf-8"))
     row["source_record_id"] = "fabricated-record"
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
@@ -233,7 +233,7 @@ def test_pit_provenance_rejects_unhashed_or_non_https_source(tmp_path):
     normalized = tmp_path / "normalized.jsonl"
     row = json.loads(normalized.read_text(encoding="utf-8"))
     row["known_at_evidence"]["source_url"] = "file:///tmp/fake"
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
@@ -253,7 +253,7 @@ def test_pit_provenance_rejects_evidence_for_different_raw_content(tmp_path):
     evidence_ref = {**file_ref(evidence), "source_url": payload["source_url"], "source_record_id": "report-1"}
     row["source_public_at_evidence"] = evidence_ref
     row["known_at_evidence"] = evidence_ref
-    row_path.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    row_path.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(row_path)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
