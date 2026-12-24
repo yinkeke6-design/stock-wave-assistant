@@ -31,7 +31,7 @@ def write_artifact(root, manifest):
     raw_record_hash = hashlib.sha256(raw_line).hexdigest()
     evidence = root / "evidence.json"
     evidence_payload = {
-        "source_url": "https://data.example.gov/report",
+        "source_url": "https://www.sse.com.cn/report",
         "source_record_id": "report-1",
         "raw_record_sha256": raw_record_hash,
     }
@@ -290,3 +290,38 @@ def test_nonzero_duplicate_count_blocks(tmp_path):
     result = validate(write_artifact(tmp_path, manifest))
     assert result["status"] == "BLOCKED"
     assert any("counts.duplicate_primary_keys" in item for item in result["errors"])
+
+
+def test_reserved_example_source_hostname_is_rejected(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    evidence = tmp_path / "evidence.json"
+    payload = json.loads(evidence.read_text(encoding="utf-8"))
+    payload["source_url"] = "https://data.example.gov/report"
+    evidence.write_text(json.dumps(payload), encoding="utf-8")
+    reference = {**file_ref(evidence), "source_url": payload["source_url"], "source_record_id": "report-1"}
+    row["source_public_at_evidence"] = reference
+    row["known_at_evidence"] = reference
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("reserved/example hostname" in item for item in result["errors"])
+
+
+def test_private_ip_source_url_is_rejected(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    reference = row["known_at_evidence"]
+    reference["source_url"] = "https://127.0.0.1/private"
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("private, loopback" in item for item in result["errors"])
