@@ -34,6 +34,8 @@ def write_artifact(root, manifest):
         "source_url": "https://www.sse.com.cn/report",
         "source_record_id": "report-1",
         "raw_record_sha256": raw_record_hash,
+        "source_public_at": "2026-10-28T18:00:00+08:00",
+        "known_at": "2026-10-28T18:00:00+08:00",
     }
     evidence.write_text(json.dumps(evidence_payload), encoding="utf-8")
     row = json.loads(normalized.read_text(encoding="utf-8"))
@@ -325,3 +327,48 @@ def test_private_ip_source_url_is_rejected(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("private, loopback" in item for item in result["errors"])
+
+def test_untrusted_but_https_domain_is_rejected(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row["known_at_evidence"]["source_url"] = "https://sse.com.cn.attacker.example/report"
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("trusted authority allowlist" in item for item in result["errors"])
+
+def test_inconsistent_pit_time_order_is_rejected(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row["known_at"] = "2026-10-27T18:00:00+08:00"
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("known_at precedes source_public_at" in item for item in result["errors"])
+
+def test_evidence_timestamp_mismatch_is_rejected(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    evidence = tmp_path / "evidence.json"
+    payload = json.loads(evidence.read_text(encoding="utf-8"))
+    payload["known_at"] = "2026-10-29T18:00:00+08:00"
+    evidence.write_text(json.dumps(payload), encoding="utf-8")
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    reference = {**file_ref(evidence), "source_url": payload["source_url"], "source_record_id": "report-1"}
+    row["known_at_evidence"] = reference
+    row["source_public_at_evidence"] = reference
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("evidence timestamp" in item for item in result["errors"])
