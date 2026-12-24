@@ -147,3 +147,14 @@ After the stop record commit, GitHub automatically ran the PR workflow on the sa
 ```
 
 The canonical `data/core-data-coverage-ledger.json` is present on PR #128's head, not on PR #161's tree; PR #161 is deliberately kept isolated and PR #128 was not modified. This S2 domain ledger record is maintained in this PR's collector documentation until the canonical ledger change can be made within its owning PR/authorized stack. No merge or deployment.
+
+
+### S2 supplemental domain ledger and exact BSE failure reproduction (2026-12-24)
+
+The machine-readable S2 domain ledger is `data/market_daily_breadth_turnover_sentiment_history.contract-ledger.json`. It records `gate_status=BLOCKED`, C1-C7, explicit counts, all three run IDs, artifact hashes, the exact reproduction command, and three separate exact 30-line failure-log excerpts. The BSE list command used by the workflow is:
+
+```bash
+python scripts/probe_bse_eastmoney.py --universe-only --output artifacts/market-breadth/bse-current
+```
+
+The workflow invokes it in step `Acquire current BSE universe and run fail-closed C2/C6 audit`, with a 5-minute step timeout. The same-source BSE route is stopped; no pagination expansion or additional retry is authorized. The canonical cross-domain `data/core-data-coverage-ledger.json` is owned by stacked PR #128 and is not present in PR #161's base tree; this PR therefore adds a scoped S2 domain ledger without modifying PR #128 or PR #168. No merge or deployment.
