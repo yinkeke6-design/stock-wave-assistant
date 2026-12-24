@@ -199,3 +199,11 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - Raw SHA-256 `cb85b4c35fb735e283491f8679fce857cd24f0e845ec24087c3130d9fb819511`; normalized SHA-256 `b674d40b57f5e076caa82f839a7be2281bbbac3dad6e67636fd47e58bbf06c85`; checkpoint SHA-256 `7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798`.
 - This is a bounded one-date smoke only: `coverage_complete=false`; Eastmoney pools are recent-only and not all-A breadth; SSE turnover is Shanghai-only. C2 remains false because BSE/historical delisted-BSE and per-session reconciliation are absent. C6 remains false because `source_public_at` is missing on all 113 rows; `known_at` is first-observed/persisted time, not official publication time. `strict_pit_ready=false`.
 - Domain state remains C1/C3/C4/C5/C7=true, C2/C6=false; global accepted domains remains 0/33. The previous SSE transient is cleared, but S2 is not contract_pass. Continue PR #161; no main merge, formal full-history collection, or deployment.
+
+
+## 2026-12-24 S2 源码审计补充
+
+- 检查 main 的 `scripts/probe_bse_eastmoney.py`：证券列表过滤 `m:0+t:81+s:2048`，字段仅 `f12/f14/f26`；K 线请求 `beg=20210101`。这只能证明当前北交所列表及 2021-01-01 起的行情请求，不能证明更早历史或退市证券覆盖。
+- 当前代码未提供历史 BSE 退市证券名录及有效上市/退市区间，也没有逐交易日 expected/observed/suspended/missing 对账。
+- 对仓库执行的代码检索未找到已实现且可核验的官方 `source_public_at` 发布时间字段绑定。该结果仅描述当前仓库，不推断外部不存在数据源。
+- 因此 C2、C6 继续为 false；不将当前名单、行情起始日期、抓取时间冒充历史覆盖或官方发布时间。
