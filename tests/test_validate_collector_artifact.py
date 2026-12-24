@@ -35,6 +35,7 @@ def write_artifact(root, manifest):
         "source_record_id": "report-1",
         "raw_record_sha256": raw_record_hash,
         "source_public_at": "2026-10-28T18:00:00+08:00",
+        "raw_timestamp_field": "published_at",
         "known_at": "2026-10-28T18:00:00+08:00",
     }
     evidence.write_text(json.dumps(evidence_payload), encoding="utf-8")
@@ -47,6 +48,12 @@ def write_artifact(root, manifest):
     ]
     expected_units.write_text("".join(json.dumps(row) + "\n" for row in unit_rows), encoding="utf-8")
     observed_units.write_text("".join(json.dumps(row) + "\n" for row in unit_rows), encoding="utf-8")
+    universe_snapshot = root / "universe-snapshot.json"
+    universe_snapshot.write_text(json.dumps({
+        "snapshot_schema": "longxing.official-universe-snapshot.v1",
+        "source_url": "https://www.sse.com.cn/report",
+        "units": unit_rows,
+    }), encoding="utf-8")
     coverage.write_text(json.dumps({
         "coverage_schema": "longxing.coverage-reconciliation.v1",
         "method": "cursor",
@@ -57,6 +64,7 @@ def write_artifact(root, manifest):
         "missing_units": 0,
         "expected_units_file": file_ref(expected_units),
         "observed_units_file": file_ref(observed_units),
+        "universe_source_snapshot": file_ref(universe_snapshot),
         "source_url": "https://www.sse.com.cn/report",
     }), encoding="utf-8")
     resume_evidence = root / "resume-evidence.json"
