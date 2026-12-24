@@ -234,7 +234,7 @@ def validate_coverage_evidence(
 
     expected_rows = read_units(expected_path, "expected_units_file")
     observed_rows = read_units(observed_path, "observed_units_file")
-    if expected_rows and observed_rows:
+    if expected_path is not None and observed_path is not None:
         if len(expected_rows) != expected:
             errors.append(f"{label} expected_units count does not match expected_units_file")
         if len(observed_rows) != observed:
