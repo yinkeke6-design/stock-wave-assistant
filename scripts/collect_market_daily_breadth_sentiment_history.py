@@ -53,15 +53,15 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                     captured=datetime.now(timezone.utc).isoformat()
                     for index,row in enumerate(result):
                         record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'first_public_at':None,'known_at':None,'captured_at':captured,'source_record':row}
-                        rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\\n')
-                        nout.write(json.dumps({'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'first_public_at':None,'known_at':None,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}},ensure_ascii=False,default=str)+'\\n')
+                        rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
+                        nout.write(json.dumps({'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'first_public_at':None,'known_at':None,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}},ensure_ascii=False,default=str)+'\n')
                     rout.flush(); nout.flush()
                     task.update(status='candidate_rows_acquired',row_count=len(result)); counts['rows']+=len(result)
                     completed.add(key)
-                    checkpoint.write_text(json.dumps({'completed':sorted(completed)},indent=2)+'\\n',encoding='utf-8')
+                    checkpoint.write_text(json.dumps({'completed':sorted(completed)},indent=2)+'\n',encoding='utf-8')
                 tasks.append(task)
     manifest={'dataset_id':DATASET,'sources':['AkShare Eastmoney limit pools','SSE daily turnover'],'requested_dates':sorted(set(dates)),'tasks':tasks,'counts':counts,'coverage_complete':False,'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'files':{'raw':{'path':raw.name,'sha256':digest(raw),'rows':sum(1 for _ in raw.open(encoding='utf-8'))},'normalized':{'path':normalized.name,'sha256':digest(normalized),'rows':sum(1 for _ in normalized.open(encoding='utf-8'))},'checkpoint':checkpoint.name},'limitations':['Sentiment pools are not full-market advancing/declining breadth.','Eastmoney limit-pool feeds are recent-only.','SSE turnover is Shanghai-only, not total A-share turnover.','Complete breadth requires complete all-A daily bars and listing/suspension/limit-rule controls.','Empty responses remain empty_unverified and are retried on later runs.']}
-    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8'); return manifest
+    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--dates-file',required=True); p.add_argument('--output-dir',default='artifacts/market-breadth'); p.add_argument('--retries',type=int,default=3); a=p.parse_args()
     try: r=collect(read_dates(a.dates_file),a.output_dir,retries=a.retries)
