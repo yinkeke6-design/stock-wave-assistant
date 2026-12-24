@@ -307,6 +307,36 @@
         "C2: no complete independently authenticated official historical BSE roster with delisted securities and full-session reconciliation.",
         "C6: existing 113 source rows have no verified official publication evidence; known_at remains retrieval time."
       ]
+    },
+    {
+      "date": "2026-12-24",
+      "issue": "CI kept invoking the same Eastmoney BSE universe endpoint despite five recorded HTTP 502 failures and same_source_retry_prohibited=true; audit also crashed if the unavailable current-universe files were absent.",
+      "change": "Workflow now skips the prohibited Eastmoney call and runs the C2/C6 audit against available BaoStock, CNINFO candidate and market artifacts; auditor treats missing current BSE snapshot as unavailable evidence and fails C2 closed instead of crashing.",
+      "commits": [
+        "ee7ee8b79255b6253d09a7e6dab3e31b30d549bd",
+        "947a1351c32efa52401464647ac2bd301a863f46"
+      ],
+      "validation": {
+        "run_ids": [
+          "51617204900",
+          "51617211904"
+        ],
+        "status": "IN_PROGRESS",
+        "contract_pass": false
+      },
+      "remaining_blockers": [
+        "C2: no complete independently authenticated official historical BSE roster with delisted securities and full-session reconciliation.",
+        "C6: all 113 existing market proxy rows lack verified official publication evidence; known_at remains retrieval time."
+      ]
     }
-  ]
+  ],
+  "latest_validation": {
+    "run_ids": [
+      "51617204900",
+      "51617211904"
+    ],
+    "status": "IN_PROGRESS",
+    "updated_at": "2026-12-24T15:42:13Z",
+    "note": "No PASS claim until both runs reach terminal state; earlier run 51615223734 failed at repeated Eastmoney HTTP 502 and 5-minute timeout."
+  }
 }
