@@ -12,7 +12,7 @@
 | C4 双层归档 | \`files.raw\`与\`files.normalized\`，各自路径和SHA-256 | 只有单层JSONL或缺少hash |
 | C5 可复现manifest | dataset/run ID、采集器入口、创建时间、source、parameters、time_window、逐任务与计数 | 缺参数、时间窗、来源、计数或文件hash |
 | C6 严格PIT | normalized每行必须分开保存\`report_period\`、\`source_public_at\`、\`known_at\`、\`captured_at\`；source_public_at证据须声明raw_timestamp_field，且与对应raw记录字段解析后的时间一致 | 首次公开/当时可知时间未知；raw记录无对应时间字段；证据时间与raw时间不一致；或用抓取时间冒充公开时间 |
-| C7 实测恢复 | 单测run、真实API run、强制kill后跨run resume证据 | 只有单测或普通成功运行，没有强杀恢复证据 |
+| C7 实测恢复 | 单测run、真实API run、强制kill后跨run resume证据；严格CLI通过GitHub API逐个核验三个run id在指定仓库真实存在、状态completed/conclusion=success、仓库/URL/head SHA一致 | 只有单测或普通成功运行，没有强杀恢复证据；run id伪造、不存在、失败或属于其他仓库 |
 
 ## Manifest结构
 
@@ -30,7 +30,7 @@
 ## 使用与退出码
 
 \`\`\`bash
-python scripts/validate_collector_artifact.py path/to/manifest.json
+GITHUB_REPOSITORY=owner/repo GITHUB_TOKEN=$GITHUB_TOKEN python scripts/validate_collector_artifact.py path/to/manifest.json
 \`\`\`
 
 退出码：0=PASS；2=BLOCKED。路径越界、文件缺失、SHA不匹配、空数据、PIT字段缺失、coverage不完整、checkpoint未恢复、测试证据不足均阻断。
@@ -44,9 +44,9 @@ python scripts/validate_collector_artifact.py path/to/manifest.json
 - 未全部通过前，不得将任何策略标记为可实盘，不得合并main或部署生产。
 
 
-## 已知独立认证边界（不得误报PASS）
+严格验收必须提供只读GitHub Actions权限（`actions:read`）的 `GITHUB_TOKEN`，以及 `GITHUB_REPOSITORY=owner/repo`。缺少任一项时，run真实性验证失败，CLI退出BLOCKED。单元测试可关闭网络核验以测试纯本地规则，但这不构成严格验收PASS。\n\n## 已知独立认证边界（不得误报PASS）
 
 - C1入口源码的存在、哈希和语法可核，但这不等于在隔离环境中完成真实采集执行。
 - C2的宇宙快照与expected ledger一致性可机械核验；快照本身的官方来源真实性仍需域级源响应、采集日志或独立对账证明。
 - C6的source_public_at可绑定raw记录内的时间字段；若数据源没有官方发布时间字段，必须标UNKNOWN并保持strict_pit_ready=false。不能由证据JSON自填时间。
-- C7当前只校验GitHub Actions run id为数字字符串、forced-resume证据中的run_id一致，以及强杀/恢复/checkpoint哈希/重复数声明。validator尚未在线调用GitHub API核验run id真实存在、所属仓库、workflow、结论及对应job；因此不得把C7自声明当成已独立认证。
+- C7严格CLI会在线查询GitHub Actions API，核验run id、仓库、URL、completed/success结论和head SHA；它仍不替代对具体job步骤、数据采集日志和artifact内容的域级复核。
