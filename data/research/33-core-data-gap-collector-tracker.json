@@ -720,10 +720,25 @@
     "strict_pit_ready": false,
     "full_history_verified": false,
     "live_strategy_approval": false,
-    "contract_v1_passed_domains": 0
+    "contract_v1_passed_domains": 0,
+    "latest_validator_audit": {
+      "pr": 175,
+      "branch": "feat/33-collector-contract-gate-20261224",
+      "sha": "4feaea7f9f1e9cf014745a52868d26289d8e6c0e",
+      "run_id": "51561377479",
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51561377479",
+      "test_result": "success",
+      "evidence_changes": [
+        "candidate_rows_acquired and acquired_unverified rejected",
+        "coverage evidence files must be present and SHA-256 verified",
+        "each completed task must reference a present SHA-256 verified evidence file",
+        "normalized PIT rows require source_url and source_record_id for source_public_at and known_at"
+      ],
+      "limitation": "Validator now requires evidence references and hashes, but source_url/source_record_id authenticity and semantic completeness still require independent source-level verification; full C1-C7 domain acceptance is not implied."
+    }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24T02:15:00+08:00",
+  "last_updated_at": "2026-12-24T10:06:00Z",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
