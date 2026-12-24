@@ -1,17 +1,47 @@
 import json
 from scripts.audit_market_breadth_identity_and_pit import audit
 
-def test_c2_c6_fail_closed_without_delisted_bse_and_official_publish_time(tmp_path):
+def setup_inputs(tmp_path, normalized):
     src=tmp_path/"source"; bse=tmp_path/"bse"; market=tmp_path/"market"
     src.mkdir(); bse.mkdir(); market.mkdir()
     (src/"security-master-all-instruments.jsonl").write_text(json.dumps({"code":"sh.600000","type":"1"})+"\n")
     (src/"equity-universe.jsonl").write_text(json.dumps({"code":"sh.600000","type":"1"})+"\n")
     (bse/"bse_probe_manifest.json").write_text(json.dumps({"source":"Eastmoney","current_universe_complete":True}))
     (bse/"bse_securities.csv").write_text("code,name,list_date\n830001,Example,20200101\n")
-    (market/"normalized.jsonl").write_text(json.dumps({"source_public_at":None,"known_at":"2026-12-24T00:00:00Z","source_record":{"trade_date":"20261223"}})+"\n")
+    (market/"normalized.jsonl").write_text("".join(json.dumps(row)+"\n" for row in normalized))
+    return src,bse,market
+
+def test_c2_c6_fail_closed_without_delisted_bse_and_official_publish_time(tmp_path):
+    src,bse,market=setup_inputs(tmp_path,[{"source_public_at":None,"known_at":"2026-12-24T00:00:00Z","source_record":{"trade_date":"20261223"}}])
     report=audit(src,bse,market)
     assert report["bse_current_unique_codes"] == 1
-    assert report["historical_delisted_bse_coverage"] is False
+    assert report["historical_bse_delisted_rows"] == 0
     assert report["C2"]["pass"] is False
     assert report["C6"]["pass"] is False
     assert report["contract_pass"] is False
+
+def test_c6_rejects_timestamp_without_official_provenance(tmp_path):
+    row={"source_public_at":"2026-12-23T16:00:00+08:00","known_at":"2026-12-24T00:00:00Z"}
+    src,bse,market=setup_inputs(tmp_path,[row])
+    report=audit(src,bse,market)
+    assert report["C6"]["pass"] is False
+    assert report["records_with_verified_official_source_public_at"] == 0
+
+def test_c6_accepts_only_explicit_official_document_evidence(tmp_path):
+    timestamp="2026-12-23T16:00:00+08:00"
+    row={"source_public_at":timestamp,"source_public_at_verified":True,
+         "source_publication_evidence":{"published_at":timestamp,"publisher":"SSE","document_id":"daily-20261223",
+                                        "url":"https://www.sse.com.cn/market/stockdata/overview/"}}
+    src,bse,market=setup_inputs(tmp_path,[row])
+    report=audit(src,bse,market)
+    assert report["C6"]["pass"] is True
+    assert report["records_with_verified_official_source_public_at"] == 1
+
+def test_c6_rejects_non_official_host_even_with_verification_flag(tmp_path):
+    timestamp="2026-12-23T16:00:00+08:00"
+    row={"source_public_at":timestamp,"source_public_at_verified":True,
+         "source_publication_evidence":{"published_at":timestamp,"publisher":"SSE","document_id":"fake",
+                                        "url":"https://example.com/fake"}}
+    src,bse,market=setup_inputs(tmp_path,[row])
+    report=audit(src,bse,market)
+    assert report["C6"]["pass"] is False
