@@ -53,3 +53,29 @@ def test_empty_or_failed_run_still_writes_checkpoint(tmp_path):
     assert checkpoint == {'completed': []}
     assert (tmp_path / 'manifest.json').is_file()
     assert result['counts']['empty_unverified'] == 1
+
+def test_duplicate_primary_keys_are_counted_and_not_written_twice(tmp_path):
+    row={'代码':'600000','名称':'浦发银行','涨跌幅':1.2}
+    result=collect(['20261223'],tmp_path,providers={'limit_up':lambda date:[row,dict(row,涨跌幅=1.3)]})
+    raw=[json.loads(x) for x in (tmp_path/'raw.jsonl').read_text().splitlines()]
+    norm=[json.loads(x) for x in (tmp_path/'normalized.jsonl').read_text().splitlines()]
+    assert result['counts']['duplicate_primary_keys']==1
+    assert len(raw)==len(norm)==1
+    assert raw[0]['primary_key']==norm[0]['primary_key']
+
+def test_official_publication_time_and_known_at_are_bound_without_substitution(tmp_path):
+    published='2026-12-23T16:30:00+08:00'
+    result=collect(['20261223'],tmp_path,providers={'limit_up':lambda date:[{'代码':'600000','发布时间':published}]})
+    raw=json.loads((tmp_path/'raw.jsonl').read_text().splitlines()[0])
+    norm=json.loads((tmp_path/'normalized.jsonl').read_text().splitlines()[0])
+    assert raw['source_public_at']=='2026-12-23T08:30:00+00:00'
+    assert raw['source_public_at']==norm['source_public_at']
+    assert raw['known_at']==norm['known_at'] and raw['known_at']
+    assert raw['captured_at'] and result['strict_pit_ready'] is True
+
+def test_missing_official_publication_time_stays_unknown(tmp_path):
+    result=collect(['20261223'],tmp_path,providers={'limit_up':lambda date:[{'代码':'600000','涨跌幅':1.2}]})
+    raw=json.loads((tmp_path/'raw.jsonl').read_text().splitlines()[0])
+    assert raw['source_public_at'] is None
+    assert raw['known_at'] and raw['captured_at']
+    assert result['strict_pit_ready'] is False
