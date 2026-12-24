@@ -239,7 +239,7 @@ def test_pit_provenance_rejects_unhashed_or_non_https_source(tmp_path):
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
     assert result["status"] == "BLOCKED"
-    assert any("must be an HTTPS URL" in item for item in result["errors"])
+    assert any("canonical HTTPS URL" in item for item in result["errors"])
 
 
 def test_pit_provenance_rejects_evidence_for_different_raw_content(tmp_path):
@@ -304,7 +304,7 @@ def test_reserved_example_source_hostname_is_rejected(tmp_path):
     reference = {**file_ref(evidence), "source_url": payload["source_url"], "source_record_id": "report-1"}
     row["source_public_at_evidence"] = reference
     row["known_at_evidence"] = reference
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
@@ -319,7 +319,7 @@ def test_private_ip_source_url_is_rejected(tmp_path):
     row = json.loads(normalized.read_text(encoding="utf-8"))
     reference = row["known_at_evidence"]
     reference["source_url"] = "https://127.0.0.1/private"
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
