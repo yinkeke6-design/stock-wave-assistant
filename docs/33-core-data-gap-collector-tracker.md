@@ -8,7 +8,7 @@ Updated 2026-12-24 from the core-data ledger, inspected real artifacts and lates
 | 2 | `company_products_technology_patents` | PR #162 | partial candidate acquisition + resumable collector verified | 173条候选/171 PDF；23/45任务有候选、22项empty_unverified；事实核验未完成 |
 | 3 | `customers_suppliers_orders_capacity_yield` | PR #162 | partial candidate acquisition + resumable collector verified | 173条候选；需全文结构化核验，非已验证订单/产能事实 |
 | 4 | `industry_supply_demand_profit_chain` | PR #165 | partial real data | 624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖 |
-| 5 | `historical_suspension_resumption` | PR #152 | collector + tests | AkShare停复牌事件候选；全历史及交易所核验未完成 |
+| 5 | `historical_suspension_resumption` | PR #152 | C7 live forced-kill resume verified: run 51393465005, 6,086 raw + 6,086 normalized rows, 2,792 securities, 4 sampled years, 0 empty/failed, 0 duplicate keys; resumed=true, skipped_completed_count=1; artifact 17689055365 | C2 BLOCKED: AkShare stock_tfp_em(date) has no page/cursor; four discrete dates (2018/2020/2023/2026) do not establish continuous full-history coverage; source_public_at/known_at UNKNOWN |
 | 6 | `historical_price_limit_rules` | PR #167; PR #170 | run 51401870028 partial | 17交易日×3证券，ST状态51行、涨跌停0行；17项涨跌停任务因缺TUSHARE_TOKEN阻断；artifact 17692117553 |
 | 7 | `historical_st_board_rules` | PR #167; PR #166; PR #170 | run 51401870028 partial | BaoStock返回51条日状态ST样本；不等于官方规则手册/有效区间历史；artifact 17692117553 |
 | 8 | `announcement_fulltext_pdf_archive` | PR #147; PR #142 | run 51401501289 completed partial | 2026-12-16~23沪深北三市场共180条记录；每市场2页、3项errors，coverage_complete=false；artifact 17691259773（327,563,253 bytes），ZIP SHA256 64d33822bf5808965dff9feced45dc82e56511cccbe115c0d31d179bc891ecd5 |
