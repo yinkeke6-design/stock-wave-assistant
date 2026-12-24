@@ -104,3 +104,46 @@ PIT boundary remains explicit: BaoStock daily history exposes `date` (trade date
 - C6 remains FAIL: official first-public timestamps and verified source payload evidence remain absent for the 113 market records.
 - C1/C3/C4/C5/C7 remain as last audited; no claim of overall domain contract completion. `coverage_complete=false`, `strict_pit_ready=false`.
 - Resume only after a materially different, documented source-access route or official historical dataset is available; then rerun the gate once with bounded pagination. Until then status remains **B(BLOCKED)**.
+
+
+### Subsequent automatic PR validation run (2026-12-24; evidence only, no retry initiated)
+
+After the stop record commit, GitHub automatically ran the PR workflow on the same head. This was not a manually requested retry. Run `51595267008` reached terminal FAILURE; job `159470289108` passed unit tests, BaoStock universe audit and forced-kill/checkpoint-resume smoke, then the BSE/C2/C6 acquisition step timed out. The log shows page 2 returned 100 rows, then page 3 failed after 10 attempts with HTTP 502; the action timed out at its 5-minute limit. CNINFO still returned `reported_total=null` across candidate pages and retained only 2 candidates, so it remains incomplete. This independently reinforces B(BLOCKED); do not initiate further same-source runs, pagination expansion or retries.
+
+- Artifact ID `17772702609`, 269838 bytes; GitHub digest `sha256:515e22cc9cd343199684f1b1426d0aac8847b676eeb2cbd484dff546ab0d0832`; downloaded and locally verified with the same SHA-256.
+- Exact 30-line tail from job `159470289108`:
+
+```text
+2026-12-24T13:39:11.8909522Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-24T13:39:11.9009958Z With the provided path, there will be 21 files uploaded
+2026-12-24T13:39:11.9011034Z Artifact name is valid!
+2026-12-24T13:39:11.9011380Z Root directory input is valid!
+2026-12-24T13:39:12.1425927Z Beginning upload of artifact content to blob storage
+2026-12-24T13:39:12.1872284Z (node:2390) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-24T13:39:12.3014052Z Uploaded bytes 269838
+2026-12-24T13:39:12.3122187Z Finished uploading artifact content to blob storage!
+2026-12-24T13:39:12.3122843Z SHA256 digest of uploaded artifact zip is 515e22cc9cd343199684f1b1426d0aac8847b676eeb2cbd484dff546ab0d0832
+2026-12-24T13:39:12.3123395Z Finalizing artifact upload
+2026-12-24T13:39:12.6304203Z Artifact market-breadth-contract-smoke.zip successfully finalized. Artifact ID 17772702609
+2026-12-24T13:39:12.6305721Z Artifact market-breadth-contract-smoke has been successfully uploaded! Final size is 269838 bytes. Artifact ID is 17772702609
+2026-12-24T13:39:12.6306928Z Artifact download URL: https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51595267008/artifacts/17772702609
+2026-12-24T13:39:12.6508638Z Post job cleanup.
+2026-12-24T13:39:12.7164787Z [command]/usr/bin/git version
+2026-12-24T13:39:12.7204134Z git version 2.56.1
+2026-12-24T13:39:12.7232154Z Temporarily overriding HOME='/home/runner/work/_temp/a9bdb64d-fed6-4734-ab57-fb1683957a71' before making global git config changes
+2026-12-24T13:39:12.7232888Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-24T13:39:12.7236139Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/stock-wave-assistant/stock-wave-assistant
+2026-12-24T13:39:12.7278821Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-24T13:39:12.7315931Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-24T13:39:12.7618156Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-24T13:39:12.7648899Z http.https://github.com/.extraheader
+2026-12-24T13:39:12.7677425Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-24T13:39:12.7697382Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-24T13:39:12.7991581Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-24T13:39:12.8023344Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-24T13:39:12.8400700Z Cleaning up orphan processes
+2026-12-24T13:39:12.8629378Z Terminate orphan process: pid (2230) (python)
+2026-12-24T13:39:12.8683376Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+```
+
+The canonical `data/core-data-coverage-ledger.json` is present on PR #128's head, not on PR #161's tree; PR #161 is deliberately kept isolated and PR #128 was not modified. This S2 domain ledger record is maintained in this PR's collector documentation until the canonical ledger change can be made within its owning PR/authorized stack. No merge or deployment.
