@@ -7,11 +7,28 @@ import hashlib
 import ipaddress
 import json
 from pathlib import Path
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 from typing import Any
 
 GOOD_STATUSES = {"acquired", "completed"}
 PIT_FIELDS = ("report_period", "source_public_at", "known_at", "captured_at")
+TRUSTED_SOURCE_HOSTS = {"sse.com.cn", "szse.cn", "bse.cn", "cninfo.com.cn", "csrc.gov.cn", "pbc.gov.cn", "gov.cn"}
+
+def parse_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+def trusted_source_host(host: str) -> bool:
+    host = host.rstrip(".").lower()
+    return any(host == domain or host.endswith("." + domain) for domain in TRUSTED_SOURCE_HOSTS)
 
 
 def sha256(path: Path) -> str:
@@ -88,9 +105,8 @@ def validate_row_provenance(
             if (parsed.scheme != "https" or not host or parsed.username or parsed.password
                     or parsed.fragment or parsed.port not in (None, 443)):
                 errors.append(f"{label} source_url must be a canonical HTTPS URL without credentials, fragment, or nonstandard port")
-            elif host.lower().endswith((".example", ".example.com", ".example.net", ".example.org",
-                                        ".example.gov", ".invalid", ".test", ".localhost")):
-                errors.append(f"{label} source_url uses a reserved/example hostname, not a verifiable source")
+            elif not trusted_source_host(host):
+                errors.append(f"{label} source_url host is not in the validator trusted authority allowlist")
             else:
                 try:
                     address = ipaddress.ip_address(host)
