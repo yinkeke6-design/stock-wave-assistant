@@ -71,7 +71,7 @@ def test_official_publication_time_and_known_at_are_bound_without_substitution(t
     assert raw['source_public_at']=='2026-12-23T08:30:00+00:00'
     assert raw['source_public_at']==norm['source_public_at']
     assert raw['known_at']==norm['known_at'] and raw['known_at']
-    assert raw['captured_at'] and result['strict_pit_ready'] is True
+    assert raw['captured_at'] and result['strict_pit_ready'] is False  # timestamp alone has no provenance
 
 def test_missing_official_publication_time_stays_unknown(tmp_path):
     result=collect(['20261223'],tmp_path,providers={'limit_up':lambda date:[{'代码':'600000','涨跌幅':1.2}]})
@@ -109,3 +109,24 @@ def test_breadth_gate_requires_official_publication_time_not_retrieval_time():
     gate = assess_contract_gate({"source_public_at_verified": False})
     assert gate["C6"]["pass"] is False
     assert "known_at cannot substitute" in gate["C6"]["blocker"]
+
+def test_strict_pit_requires_hash_verified_official_publication_payload(tmp_path):
+    import hashlib
+    payload=b'{"publishTime":"2026-12-23T16:30:00+08:00","documentId":"sse-20261223"}'
+    (tmp_path/'official-payload.json').write_bytes(payload)
+    evidence={
+        'published_at':'2026-12-23T08:30:00+00:00',
+        'document_id':'sse-20261223',
+        'source_field':'publishTime',
+        'source_payload_path':'official-payload.json',
+        'source_payload_sha256':hashlib.sha256(payload).hexdigest(),
+        'publisher':'sse',
+        'url':'https://www.sse.com.cn/market/stockdata/overview/'
+    }
+    row={'代码':'600000','发布时间':'2026-12-23T16:30:00+08:00',
+         'source_public_at_verified':True,'source_publication_evidence':evidence}
+    result=collect(['20261223'],tmp_path,providers={'limit_up':lambda date:[row]})
+    raw=json.loads((tmp_path/'raw.jsonl').read_text().splitlines()[0])
+    assert raw['source_publication_evidence']==evidence
+    assert raw['source_public_at_verified'] is True
+    assert result['strict_pit_ready'] is True
