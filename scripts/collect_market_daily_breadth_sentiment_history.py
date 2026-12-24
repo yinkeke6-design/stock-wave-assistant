@@ -52,9 +52,9 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                 else:
                     captured=datetime.now(timezone.utc).isoformat()
                     for index,row in enumerate(result):
-                        record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'first_public_at':None,'known_at':None,'captured_at':captured,'source_record':row}
+                        record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'report_period':None,'first_public_at':None,'source_public_at':None,'known_at':None,'captured_at':captured,'source_record':row}
                         rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
-                        nout.write(json.dumps({'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'first_public_at':None,'known_at':None,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}},ensure_ascii=False,default=str)+'\n')
+                        nout.write(json.dumps({'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'report_period':None,'first_public_at':None,'source_public_at':None,'known_at':None,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}},ensure_ascii=False,default=str)+'\n')
                     rout.flush(); nout.flush()
                     task.update(status='candidate_rows_acquired',row_count=len(result)); counts['rows']+=len(result)
                     completed.add(key)
@@ -67,8 +67,50 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                     pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0'))
                     if pause>0: time.sleep(pause)
                 tasks.append(task)
-    manifest={'dataset_id':DATASET,'sources':['AkShare Eastmoney limit pools','SSE daily turnover'],'requested_dates':sorted(set(dates)),'tasks':tasks,'counts':counts,'coverage_complete':False,'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'files':{'raw':{'path':raw.name,'sha256':digest(raw),'rows':sum(1 for _ in raw.open(encoding='utf-8'))},'normalized':{'path':normalized.name,'sha256':digest(normalized),'rows':sum(1 for _ in normalized.open(encoding='utf-8'))},'checkpoint':checkpoint.name},'limitations':['Sentiment pools are not full-market advancing/declining breadth.','Eastmoney limit-pool feeds are recent-only.','SSE turnover is Shanghai-only, not total A-share turnover.','Complete breadth requires complete all-A daily bars and listing/suspension/limit-rule controls.','Empty responses remain empty_unverified and are retried on later runs.']}
-    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
+    captured_at=datetime.now(timezone.utc).isoformat()
+    run_id=os.environ.get('GITHUB_RUN_ID')
+    forced_kill=os.environ.get('COLLECTOR_FORCED_KILL_RESUME_CONFIRMED')=='1' and counts['resumed']>0
+    unit_tests=os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1'
+    manifest={
+        'dataset_id':DATASET,
+        'run_id':run_id or 'UNKNOWN',
+        'collector_entrypoint':'scripts/collect_market_daily_breadth_sentiment_history.py',
+        'created_at':captured_at,
+        'source':{'name':'AkShare Eastmoney limit pools + Shanghai Stock Exchange daily turnover','components':['Eastmoney limit-up/down/broken-board/previous-limit-up pools','SSE daily turnover']},
+        'sources':['AkShare Eastmoney limit pools','SSE daily turnover'],
+        'parameters':{'retries':retries,'requested_dates':sorted(set(dates))},
+        'time_window':{'start':min(dates),'end':max(dates)},
+        'requested_dates':sorted(set(dates)),
+        'tasks':tasks,
+        'counts':counts,
+        'coverage':{'complete':False,'universe':'five sentiment feeds; not all A-share securities','evidence':['one bounded trading-date smoke only','Eastmoney limit pools are recent-only','SSE turnover covers Shanghai only, not total A-share turnover']},
+        'coverage_complete':False,
+        'pagination':{'mode':'per-date-per-feed durable checkpoint','resumed':counts['resumed']>0,'resume_verified':forced_kill,'checkpoint':{'path':checkpoint.name,'sha256':digest(checkpoint)}},
+        'strict_pit_ready':False,
+        'first_public_at':None,
+        'known_at':None,
+        'captured_at':captured_at,
+        'files':{
+            'raw':{'path':raw.name,'sha256':digest(raw),'rows':sum(1 for _ in raw.open(encoding='utf-8'))},
+            'normalized':{'path':normalized.name,'sha256':digest(normalized),'rows':sum(1 for _ in normalized.open(encoding='utf-8'))},
+            'checkpoint':checkpoint.name
+        },
+        'tests':{
+            'unit_tests_passed':unit_tests,
+            'unit_test_run_id':run_id if unit_tests else None,
+            'live_api_passed':counts['rows']>0 and counts['failed']==0 and counts['empty_unverified']==0,
+            'live_run_id':run_id if counts['rows']>0 else None,
+            'forced_kill_resume_passed':forced_kill
+        },
+        'limitations':[
+            'Sentiment pools are not full-market advancing/declining breadth.',
+            'Eastmoney limit-pool feeds are recent-only.',
+            'SSE turnover is Shanghai-only, not total A-share turnover.',
+            'Complete breadth requires complete all-A daily bars and listing/suspension/limit-rule controls.',
+            'Empty responses remain empty_unverified and are retried on later runs.'
+        ]
+    }
+    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')return manifest
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--dates-file',required=True); p.add_argument('--output-dir',default='artifacts/market-breadth'); p.add_argument('--retries',type=int,default=3); a=p.parse_args()
     try: r=collect(read_dates(a.dates_file),a.output_dir,retries=a.retries)
