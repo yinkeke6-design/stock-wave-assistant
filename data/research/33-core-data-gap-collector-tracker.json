@@ -698,20 +698,20 @@
     {
       "dataset_id": "market_daily_breadth_turnover_sentiment_history",
       "collector_pr": "PR #161",
-      "status": "partial",
-      "limitation": "113条单日情绪代理记录；不等于全市场涨跌家数和总成交额历史。统一CONTRACT gate已执行并BLOCKED：缺coverage_complete，coverage_complete=false，strict_pit_ready=false。COLLECT=SKIPPED。",
+      "status": "partial — empty/failed checkpoint corruption fixed; six tests and live forced-kill/resume passed; still only bounded five-feed sentiment proxies",
+      "limitation": "Run 51568925523 on PR #161 head 6bcd1d79: 6 tests passed; live run 2026-12-23 yielded 81 rows, failed=0, empty_unverified=0; forced SIGKILL after durable checkpoint then resumed=1. Artifact 17761177364, ZIP SHA256 f45ea85bb8a987e51c29fc9556a5b195b660275d6657a6663e2ebc59b8ade901. This remains five sentiment proxy feeds, not full-market advancers/decliners or total-market turnover history; no row-level official publication-time PIT.",
       "contract": {
         "C1": true,
         "C2": false,
         "C3": true,
-        "C4": false,
+        "C4": true,
         "C5": true,
         "C6": false,
-        "C7": false,
+        "C7": true,
         "contract_status": "partial",
-        "last_run_id": "51340283163",
-        "artifact": "market-breadth-sentiment-sample / artifact 17665407327",
-        "blocker": "GATE_33=BLOCKED。真实artifact有113条单日候选情绪代理记录（涨停32、跌停24、炸板18、昨日涨停31、上交所成交概况8），0失败/0空；但仅2026-12-23单日，Eastmoney涨跌停池为近期数据，SSE只代表沪市且接口覆盖从2021-12-27起，不是全A股历史涨跌家数/总成交额。manifest缺coverage_complete且strict_pit_ready=false；raw单层JSONL，无normalized、跨run checkpoint/强杀恢复；first_public_at/known_at为空。统一validator输出BLOCKED，COLLECT=SKIPPED。"
+        "last_run_id": "51568925523",
+        "artifact": "market-breadth-contract-smoke / 17761177364 / sha256:f45ea85bb8a987e51c29fc9556a5b195b660275d6657a6663e2ebc59b8ade901",
+        "blocker": "C2 blocked: bounded single trading date and proxy feed coverage only; no all-A historical security universe/date reconciliation. C6 blocked: source_public_at/known_at remain unknown; captured_at is retrieval time only. C7 verified only for this bounded smoke via real SIGKILL and cross-process resume."
       }
     }
   ],
@@ -766,17 +766,28 @@
       "release_boundary": "This is a scope boundary to allow work on PR #161; it does not mark PR #175 merged, approved, or any domain C1-C7 PASS. PR #175 remains open and unmerged."
     },
     "phase": "phase_2_market_breadth_collector",
-    "active_task": "PR #161: fix empty/failed-task checkpoint JSON corruption; rerun tests and inspect live collector evidence",
+    "active_task": "PR #161: continue from successful checkpoint recovery; expand source/data coverage without representing five proxy feeds as full-market breadth; then enforce domain-level contract evidence",
     "latest_market_breadth_audit": {
       "pr": 161,
       "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-      "prior_head_sha": "270ee81d7fa9abf338ea81d25cf53c5e2f9b06ef",
-      "failing_run_id": 51560289621,
-      "failing_job_id": 159353554889,
-      "failure": "3 failed, 3 passed; checkpoint.json contained literal backslash-n (`{\\n  \"completed\": []\\n}\\\\n`), causing JSONDecodeError Extra data on retry after all-empty/failed run.",
+      "sha": "6bcd1d79e713d92550eceeee7f0dd6d13008af01",
+      "run_id": 51568925523,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51568925523",
+      "conclusion": "SUCCESS",
+      "tests": "6 passed in 0.12s",
+      "real_source_smoke": {
+        "forced_kill": true,
+        "resumed_tasks": 1,
+        "rows": 81,
+        "failed": 0,
+        "empty_unverified": 0,
+        "duplicate_primary_keys": "not separately reported in this run"
+      },
+      "artifact_id": 17761177364,
+      "artifact_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51568925523/artifacts/17761177364",
+      "artifact_zip_sha256": "f45ea85bb8a987e51c29fc9556a5b195b660275d6657a6663e2ebc59b8ade901",
       "fix_commit": "6bcd1d79e713d92550eceeee7f0dd6d13008af01",
-      "fix": "empty/failed-only checkpoint now writes a real newline, restoring valid JSON for subsequent resume attempts.",
-      "next_validation": "Rerun PR workflow, verify unit tests and live forced-kill/resume; do not claim full-market breadth or strict PIT from bounded five-feed smoke."
+      "limitation": "81 rows are bounded five-feed sentiment proxy records for one trading date; not full-market breadth, full-history coverage, or strict PIT."
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
