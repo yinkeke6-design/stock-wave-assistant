@@ -724,15 +724,25 @@
     "latest_validator_audit": {
       "pr": 175,
       "branch": "feat/33-collector-contract-gate-20261224",
-      "sha": "795476d5da03725ecefbfcf2853c51089767d801",
-      "run_id": 51565438636,
-      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51565438636",
+      "sha": "82fd35c2a08b2e5d7b635e7513a1aeb373616d89",
+      "run_id": 51573997073,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51573997073",
       "test_result": "SUCCESS",
+      "test_summary": "27 passed in 0.09s; SSE homepage HTTPS probe HTTP 200; 65,780 bytes; response SHA256 b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
+      "regression_red_run": {
+        "run_id": 51573287018,
+        "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51573287018",
+        "conclusion": "FAILURE",
+        "tests": "24 passed, 1 failed",
+        "failing_test": "test_coverage_claim_without_reconciliation_evidence_is_blocked",
+        "observed": "Validator returned PASS for a manifest with coverage.complete=true and only a generic hashed evidence file; expected BLOCKED."
+      },
       "evidence_changes": [
-        "Validator code now has a fixed authority host allowlist (SSE/SZSE/BSE/CNINFO/CSRC/PBOC/gov.cn); artifact manifests cannot add trusted hosts.",
-        "PIT timestamps are parsed as timezone-aware ISO-8601; known_at must not precede source_public_at and captured_at must not precede known_at.",
-        "PIT evidence JSON must repeat the normalized source_public_at/known_at timestamp; regression tests reject spoofed lookalike domains, inverted PIT chronology and mismatched evidence timestamps.",
-        "Final corrected Actions run 51565438636 completed SUCCESS: 24 regression tests passed; live HTTPS probe reached https://www.sse.com.cn/ with HTTP 200, sampled 65,780 bytes and SHA256 b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa."
+        "C2 no longer accepts coverage.complete=true plus any arbitrary hashed file. Requires longxing.coverage-reconciliation.v1 with manifest-matching requested range, hashed expected_units_file and observed_units_file, row-level unit_id/year/entity_id reconciliation, zero missing/unexpected/changed/duplicate units, at least two years and two entities.",
+        "Cursor coverage must prove at least two fetched pages and end_of_stream; full_dump must declare dump_complete; method must match pagination.mode.",
+        "C7 now requires a hashed longxing.forced-resume-evidence.v1 file, numeric unit/live/forced-resume Actions run IDs, forced_kill=true, resumed=true, valid pre/post checkpoint SHA-256 and integer zero duplicate primary keys.",
+        "Removed mutable validate_row_provenance.expected_timestamp function attribute; expected PIT timestamp is passed explicitly.",
+        "Regression coverage includes generic coverage evidence rejection, expected-versus-observed missing-unit rejection, missing forced-resume evidence, candidate-only/acquired-unverified rejection, hash/PIT failures and duplicate primary-key rejection."
       ],
       "live_source_probe": {
         "source_url": "https://www.sse.com.cn/",
@@ -740,14 +750,13 @@
         "http_status": 200,
         "response_bytes_sampled": 65780,
         "response_sample_sha256": "b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
-        "job_id": "159370777451",
-        "run_id": 51565438636
+        "job_id": "159399358615",
+        "run_id": 51573997073
       },
-      "limitation": "CI proves the SSE homepage is reachable and the sampled response bytes are hashable; it does not prove individual record URLs, record identity, official publication timestamps, historical completeness, or any dataset C1-C7 acceptance.",
-      "test_summary": "24 passed in 0.05s; live SSE homepage probe HTTP 200; sampled 65,780 bytes; response sample SHA256 b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa"
+      "limitation": "This proves the validator regression suite and SSE homepage reachability only. It does not independently fetch every record URL or authenticate record identity/publication-time semantics; domain-specific historical universe and source reconciliation remain collector-owned. No dataset C1-C7 PASS is implied."
     },
     "phase1_pr175_release_record": {
-      "status": "released_to_domain_collector_phase_with_explicit_residuals_not_a_data_pass",
+      "status": "hardening_followup_open_not_a_data_pass",
       "recorded_at": "2026-12-24",
       "rationale": "PR #175 is a read-only local-artifact validator. It cannot independently establish live reachability, official publication-time semantics, or full-history completeness without each domain collector's source-specific retrieval and reconciliation evidence. A single homepage probe is explicitly insufficient.",
       "required_before_any_domain_can_pass": [
@@ -758,12 +767,24 @@
         "Raw-to-normalized record identity and row hashes, duplicate primary keys, PIT chronology, and forced-kill resume must be verified by domain artifact tests."
       ],
       "pr175_residuals": [
-        "Current PR #175 URL checks are static syntax/host checks; no per-record network retrieval, redirect-hop/DNS rebinding validation, or record-content identity verification.",
-        "Current validator does not independently prove official publication-time semantics; it checks timestamps and evidence-file consistency only.",
-        "Current coverage evidence is artifact-file presence/hash plus declarative complete flag; domain-specific universe/date reconciliation remains collector-owned.",
-        "Current PR #175 code contains an unaddressed suspicious expected_timestamp function attribute pattern in validate_row_provenance; must be corrected and regression-tested before treating validator as stable."
+        "The validator statically checks HTTPS URL syntax and allowlisted authority hosts; it does not fetch each record URL or validate every redirect hop/DNS resolution.",
+        "The validator checks PIT timestamp consistency and hashed raw-record binding; official publication-time field semantics still require source-specific evidence and review.",
+        "C2 now requires hashed row-level expected/observed unit ledgers, requested-window equality, multi-year/multi-entity sampling, and pagination/full-dump completion evidence; authoritative expected-universe provenance remains domain-owned.",
+        "C7 now requires a structured forced-kill/resume evidence file, numeric Actions run IDs, checkpoint hashes and zero duplicate keys; the validator does not independently query GitHub to authenticate those run IDs."
       ],
-      "release_boundary": "This is a scope boundary to allow work on PR #161; it does not mark PR #175 merged, approved, or any domain C1-C7 PASS. PR #175 remains open and unmerged."
+      "release_boundary": "This is a scope boundary to allow work on PR #161; it does not mark PR #175 merged, approved, or any domain C1-C7 PASS. PR #175 remains open and unmerged.",
+      "hardening_followup": {
+        "recorded_at": "2026-12-24",
+        "red_run_id": 51573287018,
+        "green_run_id": 51573997073,
+        "branch": "feat/33-collector-contract-gate-20261224",
+        "head_sha": "82fd35c2a08b2e5d7b635e7513a1aeb373616d89",
+        "remaining_limits": [
+          "Validator still performs no per-record HTTP retrieval or redirect-hop/DNS-rebinding verification.",
+          "SSE homepage reachability does not establish per-record source reachability or official timestamp semantics.",
+          "Structured expected/observed ledgers are mechanically reconciled, but authoritative completeness of each domain's expected universe remains a domain-specific evidence obligation."
+        ]
+      }
     },
     "phase": "phase_2_market_breadth_collector",
     "active_task": "PR #161: C2 historical all-A/BSE/delisted universe reconciliation and C6 official publication-time source discovery; latest bounded live probe and checkpoint-resume evidence recorded.",
@@ -843,8 +864,8 @@
       "blocker": "仅BaoStock单文件日历快照；没有跨run checkpoint、失败/空/部分状态、raw+normalized双层、合同级manifest/PIT/杀进程恢复证据。"
     }
   },
-  "phase": "phase_2_market_breadth_collector",
-  "active_task": "PR #161: C2 historical all-A/BSE/delisted universe reconciliation and C6 official publication-time source discovery; latest bounded live probe verified, neither blocker resolved.",
+  "phase": "phase_1_contract_validator_hardening",
+  "active_task": "PR #175: close C2 declarative-coverage bypass and C7 boolean-only resume-evidence bypass; latest red-to-green regression evidence recorded. Keep #175 locked until remaining independent source/PIT evidence boundaries are explicit.",
   "latest_market_breadth_audit": {
     "pr": 161,
     "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
@@ -893,5 +914,39 @@
     "artifact_id": 17762670424,
     "artifact_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009/artifacts/17762670424",
     "artifact_sha256": "5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7"
+  },
+  "latest_audit": {
+    "pr": 175,
+    "branch": "feat/33-collector-contract-gate-20261224",
+    "sha": "82fd35c2a08b2e5d7b635e7513a1aeb373616d89",
+    "run_id": 51573997073,
+    "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51573997073",
+    "test_result": "SUCCESS",
+    "test_summary": "27 passed in 0.09s; SSE homepage HTTPS probe HTTP 200; 65,780 bytes; response SHA256 b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
+    "regression_red_run": {
+      "run_id": 51573287018,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51573287018",
+      "conclusion": "FAILURE",
+      "tests": "24 passed, 1 failed",
+      "failing_test": "test_coverage_claim_without_reconciliation_evidence_is_blocked",
+      "observed": "Validator returned PASS for a manifest with coverage.complete=true and only a generic hashed evidence file; expected BLOCKED."
+    },
+    "evidence_changes": [
+      "C2 no longer accepts coverage.complete=true plus any arbitrary hashed file. Requires longxing.coverage-reconciliation.v1 with manifest-matching requested range, hashed expected_units_file and observed_units_file, row-level unit_id/year/entity_id reconciliation, zero missing/unexpected/changed/duplicate units, at least two years and two entities.",
+      "Cursor coverage must prove at least two fetched pages and end_of_stream; full_dump must declare dump_complete; method must match pagination.mode.",
+      "C7 now requires a hashed longxing.forced-resume-evidence.v1 file, numeric unit/live/forced-resume Actions run IDs, forced_kill=true, resumed=true, valid pre/post checkpoint SHA-256 and integer zero duplicate primary keys.",
+      "Removed mutable validate_row_provenance.expected_timestamp function attribute; expected PIT timestamp is passed explicitly.",
+      "Regression coverage includes generic coverage evidence rejection, expected-versus-observed missing-unit rejection, missing forced-resume evidence, candidate-only/acquired-unverified rejection, hash/PIT failures and duplicate primary-key rejection."
+    ],
+    "live_source_probe": {
+      "source_url": "https://www.sse.com.cn/",
+      "final_url": "https://www.sse.com.cn/",
+      "http_status": 200,
+      "response_bytes_sampled": 65780,
+      "response_sample_sha256": "b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
+      "job_id": "159399358615",
+      "run_id": 51573997073
+    },
+    "limitation": "This proves the validator regression suite and SSE homepage reachability only. It does not independently fetch every record URL or authenticate record identity/publication-time semantics; domain-specific historical universe and source reconciliation remain collector-owned. No dataset C1-C7 PASS is implied."
   }
 }
