@@ -144,6 +144,87 @@ def validate_row_provenance(
         errors.append(f"{label} evidence is not cryptographically bound to a raw source record")
 
 
+
+def load_json_evidence(root: Path, reference: Any, label: str, errors: list[str]) -> dict[str, Any] | None:
+    path = contained_file(root, reference, label, errors)
+    if path is None:
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"{label} must be readable JSON evidence: {exc}")
+        return None
+    if not isinstance(payload, dict):
+        errors.append(f"{label} must contain a JSON object")
+        return None
+    return payload
+
+
+def validate_coverage_evidence(
+    root: Path, reference: Any, window: Any, pagination: Any,
+    label: str, errors: list[str],
+) -> None:
+    payload = load_json_evidence(root, reference, label, errors)
+    if payload is None:
+        return
+    required = (
+        "coverage_schema", "method", "requested_start", "requested_end",
+        "expected_units", "observed_units", "missing_units",
+        "sampled_years", "sampled_units", "source_url",
+    )
+    for field in required:
+        if field not in payload:
+            errors.append(f"{label} missing coverage reconciliation evidence field: {field}")
+    if payload.get("coverage_schema") != "longxing.coverage-reconciliation.v1":
+        errors.append(f"{label} unsupported coverage reconciliation evidence schema")
+    if not isinstance(window, dict) or (
+        payload.get("requested_start") != window.get("start")
+        or payload.get("requested_end") != window.get("end")
+    ):
+        errors.append(f"{label} requested range does not match manifest time_window")
+    method = payload.get("method")
+    if method not in {"cursor", "full_dump"}:
+        errors.append(f"{label} method must be cursor or full_dump")
+    expected = payload.get("expected_units")
+    observed = payload.get("observed_units")
+    missing = payload.get("missing_units")
+    for field, value in (("expected_units", expected), ("observed_units", observed), ("missing_units", missing)):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            errors.append(f"{label} {field} must be a non-negative integer")
+    if isinstance(expected, int) and isinstance(observed, int) and observed != expected:
+        errors.append(f"{label} observed_units does not reconcile to expected_units")
+    if missing != 0:
+        errors.append(f"{label} missing_units must be zero")
+    years = payload.get("sampled_years")
+    if not isinstance(years, list) or len({y for y in years if isinstance(y, int) and not isinstance(y, bool)}) < 2:
+        errors.append(f"{label} must contain multi-year coverage samples (at least two distinct years)")
+    units = payload.get("sampled_units")
+    if not isinstance(units, list) or len({u for u in units if isinstance(u, str) and u.strip()}) < 2:
+        errors.append(f"{label} must contain multi-unit coverage samples (at least two distinct units)")
+    source_url = payload.get("source_url")
+    try:
+        parsed = urlsplit(source_url) if isinstance(source_url, str) else None
+        if (parsed is None or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or parsed.fragment
+                or parsed.port not in (None, 443) or not trusted_source_host(parsed.hostname)):
+            errors.append(f"{label} source_url must identify an allowlisted official HTTPS host")
+    except ValueError:
+        errors.append(f"{label} source_url is malformed")
+    if isinstance(pagination, dict):
+        if method != pagination.get("mode"):
+            errors.append(f"{label} method does not match pagination.mode")
+        pages = pagination.get("pages_fetched")
+        if not isinstance(pages, int) or isinstance(pages, bool) or pages < 1:
+            errors.append(f"{label} pagination.pages_fetched must be a positive integer")
+        elif method == "cursor" and pages < 2:
+            errors.append(f"{label} cursor coverage requires at least two fetched pages")
+        if method == "cursor" and pagination.get("end_of_stream") is not True:
+            errors.append(f"{label} cursor coverage has no end-of-stream proof")
+        if method == "full_dump" and pagination.get("dump_complete") is not True:
+            errors.append(f"{label} full_dump has no completion proof")
+
+
+
 def validate(manifest_path: Path) -> dict[str, Any]:
     errors: list[str] = []
     manifest_path = manifest_path.resolve()
@@ -204,16 +285,19 @@ def validate(manifest_path: Path) -> dict[str, Any]:
     if not isinstance(coverage, dict) or not coverage.get("universe"):
         errors.append("coverage must identify the covered universe")
     elif not isinstance(coverage.get("evidence"), list) or not coverage["evidence"]:
-        errors.append("coverage.evidence must contain hashed evidence files")
+        errors.append("coverage.evidence must contain hashed reconciliation evidence files")
     else:
         for index, evidence in enumerate(coverage["evidence"]):
-            contained_file(root, evidence, f"coverage.evidence[{index}]", errors)
+            validate_coverage_evidence(
+                root, evidence, manifest.get("time_window"), manifest.get("pagination"),
+                f"coverage.evidence[{index}]", errors,
+            )
     pagination = manifest.get("pagination")
     if not isinstance(pagination, dict):
         errors.append("pagination must be an object")
     else:
-        if not pagination.get("mode"):
-            errors.append("pagination.mode is required")
+        if pagination.get("mode") not in {"cursor", "full_dump"}:
+            errors.append("pagination.mode must be cursor or full_dump")
         if pagination.get("resume_verified") is not True or pagination.get("resumed") is not True:
             errors.append("cross-run checkpoint resume has not been verified")
         contained_file(root, pagination.get("checkpoint"), "checkpoint", errors)
@@ -299,9 +383,24 @@ def validate(manifest_path: Path) -> dict[str, Any]:
         for key in ("unit_tests_passed", "live_api_passed", "forced_kill_resume_passed"):
             if tests.get(key) is not True:
                 errors.append(f"tests.{key} is not true")
-        for key in ("unit_test_run_id", "live_run_id"):
-            if not tests.get(key):
+        for key in ("unit_test_run_id", "live_run_id", "forced_kill_resume_run_id"):
+            if not isinstance(tests.get(key), str) or not tests.get(key).strip():
                 errors.append(f"tests.{key} is required")
+        resume_payload = load_json_evidence(
+            root, tests.get("forced_kill_resume_evidence"),
+            "tests.forced_kill_resume_evidence", errors,
+        )
+        if resume_payload is not None:
+            if resume_payload.get("resume_schema") != "longxing.forced-resume-evidence.v1":
+                errors.append("tests forced-resume evidence schema is invalid")
+            if resume_payload.get("forced_kill") is not True or resume_payload.get("resumed") is not True:
+                errors.append("tests forced-resume evidence must prove forced_kill and resumed")
+            if resume_payload.get("duplicate_primary_keys") != 0:
+                errors.append("tests forced-resume evidence must report zero duplicate primary keys")
+            if not resume_payload.get("pre_kill_checkpoint_sha256") or not resume_payload.get("post_resume_checkpoint_sha256"):
+                errors.append("tests forced-resume evidence must bind pre-kill and post-resume checkpoint hashes")
+            if resume_payload.get("run_id") != tests.get("forced_kill_resume_run_id"):
+                errors.append("tests forced-resume evidence run_id does not match manifest")
 
     return {
         "dataset_id": manifest.get("dataset_id"),
