@@ -698,8 +698,8 @@
     {
       "dataset_id": "market_daily_breadth_turnover_sentiment_history",
       "collector_pr": "PR #161",
-      "status": "partial — latest HEAD/run verified; C2/C6 BLOCKED",
-      "limitation": "Run 51571932009 on HEAD 78f55428c6341e523e80c09bd2f3ea35db99abb9: 9 tests passed; bounded live BaoStock checks confirmed two known delisted samples and one daily row, while prior full query returned 5,569 SH/SZ rows. This does not prove complete historical all-A/BSE/delisted universe or daily expected-vs-observed reconciliation. Daily fields have no official publication timestamp. Forced-kill/resume: 113 artifact rows, 81 newly added after resume, 0 failed, 0 empty_unverified, 0 duplicate keys, resumed=1. strict_pit_ready=false.",
+      "status": "partial — full BaoStock instrument/equity source audit and cross-year stock samples archived; C2/C6 remain blocked",
+      "limitation": "Run 51579864278 (tested SHA 5ec41baf2764bc2d272972b14476b643b935d31c): 10 tests passed; source-audit artifact 17766190639 contains 9,086 all-instrument rows and a type=1 equity-only universe of 5,569 unique codes (5,224 active + 345 delisted), zero duplicate equity codes; four SH/SZ identities sampled across 2010/2018/2024, 60 real daily rows. BaoStock-only snapshot excludes BSE; no per-session expected/observed/suspended/missing reconciliation. No official publication-time field; source_public_at=UNKNOWN and strict_pit_ready=false. Existing sentiment collector forced-kill resume remains 111 rows, resumed=1, 0 empty, 0 failed, 0 duplicate keys.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -709,9 +709,43 @@
         "C6": false,
         "C7": true,
         "contract_status": "partial",
-        "last_run_id": "51571932009",
-        "artifact": "17762670424 / sha256:5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7",
-        "blocker": "C2 BLOCKED: no authoritative historical SH/SZ/BSE security identity universe with listing/delisting intervals and per-session expected/observed/suspended/missing reconciliation; BaoStock 5,569 current/available master plus two delisted examples is insufficient. C6 BLOCKED: BaoStock daily endpoint has no official publication timestamp; known_at is retrieval/first-observed time and cannot substitute for source_public_at. Strict PIT remains false."
+        "last_run_id": "51579864278",
+        "artifact": "market-breadth-contract-smoke / artifact 17766190639 / zip sha256:0a7162c2fe968ee455e05e176c0024bcd1014410fbec2d105458e0002918eeb5",
+        "blocker": "C2 BLOCKED: BaoStock all-instrument snapshot yields 5,569 type=1 SH/SZ equity codes (5,224 active + 345 delisted), but no BSE universe or historical delisted-BSE coverage; no per-trading-session expected/observed/suspended/missing reconciliation against an authoritative SH/SZ/BSE identity master. C6 BLOCKED: daily endpoint exposes trade date only; official source_public_at is UNKNOWN, known_at is first-observed retrieval time, strict_pit_ready=false."
+      },
+      "latest_source_audit": {
+        "run_id": "51579864278",
+        "tested_sha": "5ec41baf2764bc2d272972b14476b643b935d31c",
+        "tests": "10 passed",
+        "artifact_id": "17766190639",
+        "artifact_zip_sha256": "0a7162c2fe968ee455e05e176c0024bcd1014410fbec2d105458e0002918eeb5",
+        "all_instrument_rows": 9086,
+        "all_instrument_sha256": "ce209d85fe2dff9806fe3694fa6537d8cc2e56573df8c2c8dd3f1aac4ab7d23e",
+        "equity_rows": 5569,
+        "equity_unique_codes": 5569,
+        "equity_duplicates": 0,
+        "equity_status_counts": {
+          "active": 5224,
+          "delisted": 345
+        },
+        "equity_sha256": "927f7961ec38a9117627ead0e6233e5b6d1e29d2d45a1f17531892eb96ba8147",
+        "historical_sample_codes": [
+          "sh.600000",
+          "sz.000001",
+          "sh.600193",
+          "sz.000016"
+        ],
+        "historical_sample_windows": [
+          "2010-01-04..2010-01-08",
+          "2018-01-02..2018-01-08",
+          "2024-01-02..2024-01-08"
+        ],
+        "historical_sample_rows": 60,
+        "historical_samples_sha256": "b5616380f78c6dcab06b2fdcc4b19f4fe6ff8967dab8526f79256415fb66cd58",
+        "bse_included": false,
+        "per_session_reconciliation": false,
+        "source_public_at": "UNKNOWN",
+        "strict_pit_ready": false
       }
     }
   ],
@@ -885,7 +919,7 @@
     }
   },
   "phase": "phase_2_market_breadth_collector",
-  "active_task": "PR #161: contract remediation next; C2 historical all-A/BSE/delisted universe reconciliation and C6 official publication-time source discovery remain unpassed.",
+  "active_task": "PR #161 / market_daily_breadth_turnover_sentiment_history: continue C2 with BSE + official historical issuer universe and per-session coverage reconciliation; C6 source_public_at remains UNKNOWN.",
   "latest_market_breadth_audit": {
     "pr": 161,
     "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
