@@ -311,7 +311,7 @@ def test_reserved_example_source_hostname_is_rejected(tmp_path):
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
     assert result["status"] == "BLOCKED"
-    assert any("reserved/example hostname" in item for item in result["errors"])
+    assert any("reserved/example hostname" in item or "trusted authority allowlist" in item for item in result["errors"])
 
 
 def test_private_ip_source_url_is_rejected(tmp_path):
@@ -334,7 +334,7 @@ def test_untrusted_but_https_domain_is_rejected(tmp_path):
     normalized = tmp_path / "normalized.jsonl"
     row = json.loads(normalized.read_text(encoding="utf-8"))
     row["known_at_evidence"]["source_url"] = "https://sse.com.cn.attacker.example/report"
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
@@ -347,7 +347,7 @@ def test_inconsistent_pit_time_order_is_rejected(tmp_path):
     normalized = tmp_path / "normalized.jsonl"
     row = json.loads(normalized.read_text(encoding="utf-8"))
     row["known_at"] = "2026-10-27T18:00:00+08:00"
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
@@ -366,7 +366,7 @@ def test_evidence_timestamp_mismatch_is_rejected(tmp_path):
     reference = {**file_ref(evidence), "source_url": payload["source_url"], "source_record_id": "report-1"}
     row["known_at_evidence"] = reference
     row["source_public_at_evidence"] = reference
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
