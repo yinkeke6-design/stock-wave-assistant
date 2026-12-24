@@ -105,8 +105,6 @@ def validate_row_provenance(
             if (parsed.scheme != "https" or not host or parsed.username or parsed.password
                     or parsed.fragment or parsed.port not in (None, 443)):
                 errors.append(f"{label} source_url must be a canonical HTTPS URL without credentials, fragment, or nonstandard port")
-            elif not trusted_source_host(host):
-                errors.append(f"{label} source_url host is not in the validator trusted authority allowlist")
             else:
                 try:
                     address = ipaddress.ip_address(host)
@@ -114,6 +112,10 @@ def validate_row_provenance(
                     address = None
                 if address is not None and (not address.is_global or address.is_multicast):
                     errors.append(f"{label} source_url must not target a private, loopback, link-local, or reserved IP")
+                elif host.lower().endswith((".example", ".invalid", ".test", ".localhost")):
+                    errors.append(f"{label} source_url uses a reserved/example hostname")
+                elif not trusted_source_host(host):
+                    errors.append(f"{label} source_url host is not in the validator trusted authority allowlist")
         except ValueError:
             errors.append(f"{label} source_url is malformed")
     if not isinstance(record_id, str) or not record_id.strip():
