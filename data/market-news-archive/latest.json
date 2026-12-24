@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-24T07-01Z",
-  "captured_at_utc": "2026-12-24T07:01:52.422846+00:00",
+  "snapshot_id": "2026-12-24T20-27Z",
+  "captured_at_utc": "2026-12-24T20:27:35.656380+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -47,13 +47,12 @@
       "error": "HTTP 502: {\"ok\":false,\"error\":\"获取机构调研排名失败：数据源未返回可识别的调研记录\"}"
     },
     "changes": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"盘中异动暂不可用：The operation was aborted due to timeout\"}"
+      "ok": true,
+      "count": 200
     },
     "themes": {
       "ok": true,
-      "count": 0,
+      "count": 4,
       "requested_codes": 39
     },
     "announcements": {
@@ -61,16 +60,17 @@
       "count": 30,
       "requested_codes": 39,
       "sentiment_counts": {
-        "positive": 0,
-        "negative": 17,
+        "positive": 2,
+        "negative": 18,
         "mixed": 0,
-        "unclear": 13
+        "unclear": 10
       },
       "event_category_counts": {
-        "并购股权": 10,
-        "其他待核实": 12,
-        "债务流动性": 6,
-        "监管诉讼": 2
+        "股东资本运作": 2,
+        "其他待核实": 13,
+        "监管诉讼": 2,
+        "并购股权": 7,
+        "债务流动性": 6
       }
     }
   }
