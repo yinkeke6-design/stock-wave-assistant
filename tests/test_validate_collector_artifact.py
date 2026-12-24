@@ -10,10 +10,10 @@ def file_ref(path):
 
 def write_artifact(root, manifest):
     collector = root / "collector.py"
-    collector.write_text("def main():\\n    return 0\\n", encoding="utf-8")
+    collector.write_text("def main():\n    return 0\n", encoding="utf-8")
     manifest["collector_entrypoint"] = file_ref(collector)
     raw = root / "raw.jsonl"
-    raw.write_text('{"source_record_id":"report-1"}\n', encoding="utf-8")
+    raw.write_text(json.dumps({"source_record_id": "report-1", "published_at": "2026-10-28T18:00:00+08:00"}) + "\n", encoding="utf-8")
     normalized = root / "normalized.jsonl"
     normalized.write_text(
         json.dumps({
@@ -474,7 +474,7 @@ def test_pit_publication_time_must_match_timestamp_in_raw_record(tmp_path):
     raw.write_text(json.dumps({
         "source_record_id": "report-1",
         "published_at": "2026-10-27T18:00:00+08:00",
-    }) + "\\n", encoding="utf-8")
+    }) + "\n", encoding="utf-8")
     manifest["files"]["raw"] = file_ref(raw)
     evidence = tmp_path / "evidence.json"
     payload = json.loads(evidence.read_text(encoding="utf-8"))
@@ -487,7 +487,7 @@ def test_pit_publication_time_must_match_timestamp_in_raw_record(tmp_path):
     row_ref = {**file_ref(evidence), "source_url": payload["source_url"], "source_record_id": "report-1"}
     row["source_public_at_evidence"] = row_ref
     row["known_at_evidence"] = row_ref
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
