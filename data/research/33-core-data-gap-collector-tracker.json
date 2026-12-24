@@ -725,15 +725,14 @@
       "pr": 175,
       "branch": "feat/33-collector-contract-gate-20261224",
       "sha": "795476d5da03725ecefbfcf2853c51089767d801",
-      "run_id": null,
-      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51564557151",
-      "test_result": "rerun_pending_after_assertion_fix",
+      "run_id": 51565438636,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51565438636",
+      "test_result": "SUCCESS",
       "evidence_changes": [
         "Validator code now has a fixed authority host allowlist (SSE/SZSE/BSE/CNINFO/CSRC/PBOC/gov.cn); artifact manifests cannot add trusted hosts.",
         "PIT timestamps are parsed as timezone-aware ISO-8601; known_at must not precede source_public_at and captured_at must not precede known_at.",
         "PIT evidence JSON must repeat the normalized source_public_at/known_at timestamp; regression tests reject spoofed lookalike domains, inverted PIT chronology and mismatched evidence timestamps.",
-        "First CI attempt exposed five fixture/assertion defects (5 failed, 19 passed); corrected IP-validation ordering and JSONL newline fixtures; rerun pending.",
-        "Second CI run: 23 passed, 1 failed; failure was assertion wording (reserved/example host rejected before generic allowlist message), not validator acceptance. Regression assertion corrected."
+        "Final corrected Actions run 51565438636 completed SUCCESS: 24 regression tests passed; live HTTPS probe reached https://www.sse.com.cn/ with HTTP 200, sampled 65,780 bytes and SHA256 b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa."
       ],
       "live_source_probe": {
         "source_url": "https://www.sse.com.cn/",
@@ -741,14 +740,15 @@
         "http_status": 200,
         "response_bytes_sampled": 65780,
         "response_sample_sha256": "b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
-        "job_id": "159367770936"
+        "job_id": "159370777451",
+        "run_id": 51565438636
       },
-      "limitation": "Corrected the remaining regression assertion; final CI rerun pending. No live per-record source verification and no domain C1-C7 acceptance.",
-      "test_summary": "21 passed in 0.07s; live SSE HTTP 200; job 159367770936"
+      "limitation": "CI proves the SSE homepage is reachable and the sampled response bytes are hashable; it does not prove individual record URLs, record identity, official publication timestamps, historical completeness, or any dataset C1-C7 acceptance.",
+      "test_summary": "24 passed in 0.05s; live SSE homepage probe HTTP 200; sampled 65,780 bytes; response sample SHA256 b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa"
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24T18:24:00+08:00",
+  "last_updated_at": "2026-12-24T19:00:00+08:00",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
