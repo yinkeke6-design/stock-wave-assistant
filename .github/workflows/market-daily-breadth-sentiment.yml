@@ -24,11 +24,52 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest akshare
       - run: python -m pytest -q tests/test_collect_market_daily_breadth_sentiment_history.py
-      - name: Bounded real-source smoke (one known trading date)
+      - name: Live-source forced-kill and checkpoint-resume smoke
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p artifacts/market-breadth
           echo '20261223' > artifacts/market-breadth/dates.txt
-          python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir artifacts/market-breadth/output --retries 3
+          output=artifacts/market-breadth/output
+          log=artifacts/market-breadth/first-attempt.log
+          COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS=30 python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir "$output" --retries 3 >"$log" 2>&1 &
+          collector_pid=$!
+          checkpoint="$output/checkpoint.json"
+          checkpointed=0
+          for _ in $(seq 1 120); do
+            if [ -f "$checkpoint" ] && python -c "import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if len(d.get('completed',[])) >= 1 else 1)" "$checkpoint"; then
+              checkpointed=1
+              break
+            fi
+            if ! kill -0 "$collector_pid" 2>/dev/null; then
+              cat "$log"
+              echo "collector exited before a durable checkpoint; forced-kill test cannot proceed"
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$checkpointed" -ne 1 ]; then
+            cat "$log"
+            kill -9 "$collector_pid" 2>/dev/null || true
+            wait "$collector_pid" 2>/dev/null || true
+            echo "timed out waiting for first durable checkpoint"
+            exit 1
+          fi
+          kill -9 "$collector_pid"
+          wait "$collector_pid" 2>/dev/null || true
+          echo "FORCED_KILL_CONFIRMED after durable checkpoint"
+          python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir "$output" --retries 3
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("artifacts/market-breadth/output")
+          manifest=json.loads((root/"manifest.json").read_text())
+          assert manifest["counts"]["resumed"] >= 1, manifest["counts"]
+          assert manifest["counts"]["failed"] == 0, manifest["counts"]
+          assert manifest["counts"]["empty_unverified"] == 0, manifest["counts"]
+          assert manifest["files"]["raw"]["rows"] == manifest["files"]["normalized"]["rows"]
+          print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"]},ensure_ascii=False))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
