@@ -1,5 +1,11 @@
-name: Market daily breadth sentiment collector tests
+name: Market daily breadth sentiment collector tests and bounded smoke
 on:
+  push:
+    branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
+    paths:
+      - 'scripts/collect_market_daily_breadth_sentiment_history.py'
+      - 'tests/test_collect_market_daily_breadth_sentiment_history.py'
+      - '.github/workflows/market-daily-breadth-sentiment.yml'
   pull_request:
     paths:
       - 'scripts/collect_market_daily_breadth_sentiment_history.py'
@@ -9,7 +15,7 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  test-and-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,3 +24,14 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest akshare
       - run: python -m pytest -q tests/test_collect_market_daily_breadth_sentiment_history.py
+      - name: Bounded real-source smoke (one known trading date)
+        run: |
+          mkdir -p artifacts/market-breadth
+          printf '%s\\n' '20261223' > artifacts/market-breadth/dates.txt
+          python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir artifacts/market-breadth/output --retries 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: market-breadth-contract-smoke
+          path: artifacts/market-breadth/
+          if-no-files-found: warn
