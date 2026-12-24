@@ -38,6 +38,10 @@ def audit(source_dir, bse_dir, market_dir):
     bao_bse_codes = {c for c in master_codes if c.lower().startswith(("bj.", "bj"))}
     normalized = load_jsonl(market_dir / "normalized.jsonl")
 
+    cninfo_candidates_path = bse_dir / "bse_delisted_candidates.jsonl"
+    cninfo_candidates = load_jsonl(cninfo_candidates_path) if cninfo_candidates_path.exists() else []
+    cninfo_manifest_path = bse_dir / "bse_delisted_candidates_manifest.json"
+    cninfo_manifest = json.loads(cninfo_manifest_path.read_text(encoding="utf-8")) if cninfo_manifest_path.exists() else {}
     historical_path = bse_dir / "bse_historical_identity.jsonl"
     historical_rows = load_jsonl(historical_path) if historical_path.exists() else []
     historical_manifest_path = bse_dir / "bse_historical_identity_manifest.json"
@@ -104,6 +108,12 @@ def audit(source_dir, bse_dir, market_dir):
         "baostock_equities": len(equity),
         "baostock_bse_codes": len(bao_bse_codes),
         "baostock_equity_codes": len(equity_codes),
+        "cninfo_delisted_candidate_rows": len(cninfo_candidates),
+        "cninfo_delisted_candidate_unique_codes": len({r.get("code") for r in cninfo_candidates if r.get("code")}),
+        "cninfo_candidates_with_official_publication_time": sum(bool(r.get("source_public_at_verified")) for r in cninfo_candidates),
+        "cninfo_candidate_pagination_complete": cninfo_manifest.get("pagination_complete") is True,
+        "cninfo_candidate_coverage_complete": cninfo_manifest.get("coverage_complete") is True,
+        "cninfo_candidate_manifest": cninfo_manifest,
         "historical_bse_roster_rows": len(historical_rows),
         "historical_bse_delisted_rows": len(delisted_rows),
         "historical_bse_roster_official_and_timestamped": historical_official,
