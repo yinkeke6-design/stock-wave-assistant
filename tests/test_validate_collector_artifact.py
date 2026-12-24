@@ -268,7 +268,7 @@ def test_duplicate_normalized_primary_key_blocks(tmp_path):
     first = json.loads(normalized.read_text(encoding="utf-8"))
     duplicate = dict(first)
     duplicate["source_record_id"] = "report-1"
-    normalized.write_text(json.dumps(first) + "\\n" + json.dumps(duplicate) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(first) + "\n" + json.dumps(duplicate) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
