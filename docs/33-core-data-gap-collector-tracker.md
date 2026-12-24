@@ -159,3 +159,12 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - **C2 remains false**: BaoStock snapshot does not include BSE; historical delisted-BSE coverage is unknown; no authoritative full SH/SZ/BSE historical issuer universe and no per-session expected/observed/suspended/missing reconciliation yet.
 - **C6 remains false**: daily source has trade date but no official publication timestamp. `source_public_at=UNKNOWN`; retrieval-time `known_at` is not a publication time. No strict PIT claim.
 - Current contract: C1/C3/C4/C5/C7 = true; C2/C6 = false; market breadth remains `partial`; global contract domains passed remains 0/33. Next lock stays PR #161; no main merge or deployment.
+
+### PR #161 — fail-closed C2/C6 gate regression (2026-12-24)
+
+- New PR branch head: `f37621421f1f89718bca5f01a6895357ce50bfe9`.
+- Added `assess_contract_gate()` to the BaoStock source audit. C2 requires both verified historical delisted-BSE coverage and complete per-session expected/observed/suspended/missing reconciliation; C6 requires verified official `source_public_at`. `known_at` is explicitly not accepted as a substitute.
+- Added two negative tests: current-only BSE plus missing session reconciliation remains C2 false; unknown official publication time remains C6 false.
+- Actions run [51581196246](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51581196246): focused test step SUCCESS, 12 tests passed, 0 failed. At this tracker update the live BaoStock probe step was still `in_progress`; no full workflow success or new artifact/hash is claimed.
+- The existing BSE probe (`scripts/probe_bse_eastmoney.py`) obtains only the current BSE list and daily bars beginning 2021-01-01; its manifest explicitly sets `historical_delisted_bse_coverage=false`. It cannot satisfy historical BSE universe coverage.
+- Domain status remains partial: C2=false, C6=false, contract_pass=false; global passed domains remains 0/33. No main merge, full-history batch collection, or deployment.
