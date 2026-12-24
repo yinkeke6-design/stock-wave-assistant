@@ -1,0 +1,53 @@
+name: Longxing 33-domain first acquisition batch
+
+on:
+  push:
+    branches:
+      - run/33-domain-collectors-first-batch-20261223
+
+permissions:
+  contents: read
+
+concurrency:
+  group: longxing-33-domain-first-batch
+  cancel-in-progress: false
+
+jobs:
+  cninfo-real-acquisition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependency
+        run: python -m pip install --upgrade pip pytest
+      - name: Compile collector and run tests
+        run: |
+          python -m py_compile scripts/collect_cninfo_announcements.py scripts/test_collect_cninfo_announcements.py
+          python -m pytest -q scripts/test_collect_cninfo_announcements.py
+      - name: Run real CNINFO acquisition for recent 7 days
+        id: collect
+        run: |
+          END_DATE="$(date -u +%F)"
+          START_DATE="$(date -u -d '7 days ago' +%F)"
+          echo "start_date=$START_DATE" >> "$GITHUB_OUTPUT"
+          echo "end_date=$END_DATE" >> "$GITHUB_OUTPUT"
+          python scripts/collect_cninfo_announcements.py \
+            --start-date "$START_DATE" \
+            --end-date "$END_DATE" \
+            --markets sz,sh,bj \
+            --page-size 30 \
+            --max-pages 2 \
+            --delay 0.5 \
+            --output cninfo-first-batch
+      - name: Preserve raw PDFs and acquisition manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cninfo-first-batch-${{ github.run_id }}
+          path: cninfo-first-batch/
+          if-no-files-found: warn
+          retention-days: 90
+          compression-level: 0
