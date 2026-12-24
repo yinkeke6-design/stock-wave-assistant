@@ -30,7 +30,7 @@ def test_c6_rejects_timestamp_without_official_provenance(tmp_path):
 def test_c6_accepts_only_explicit_official_document_evidence(tmp_path):
     timestamp="2026-12-23T16:00:00+08:00"
     row={"source_public_at":timestamp,"source_public_at_verified":True,
-         "source_publication_evidence":{"published_at":timestamp,"publisher":"SSE","document_id":"daily-20261223",
+         "source_publication_evidence":{"published_at":timestamp,"publisher":"SSE","document_id":"daily-20261223","source_field":"publishTime","source_payload_sha256":"a"*64,
                                         "url":"https://www.sse.com.cn/market/stockdata/overview/"}}
     src,bse,market=setup_inputs(tmp_path,[row])
     report=audit(src,bse,market)
@@ -40,8 +40,18 @@ def test_c6_accepts_only_explicit_official_document_evidence(tmp_path):
 def test_c6_rejects_non_official_host_even_with_verification_flag(tmp_path):
     timestamp="2026-12-23T16:00:00+08:00"
     row={"source_public_at":timestamp,"source_public_at_verified":True,
-         "source_publication_evidence":{"published_at":timestamp,"publisher":"SSE","document_id":"fake",
+         "source_publication_evidence":{"published_at":timestamp,"publisher":"SSE","document_id":"fake","source_field":"publishTime","source_payload_sha256":"b"*64,
                                         "url":"https://example.com/fake"}}
     src,bse,market=setup_inputs(tmp_path,[row])
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is False
+
+def test_c2_rejects_roster_without_complete_official_manifest(tmp_path):
+    src,bse,market=setup_inputs(tmp_path,[])
+    rows=[{"code":"bj.830001","ipoDate":"2020-01-01","outDate":"2024-01-01",
+           "source_url":"https://www.bse.cn/example","source_public_at":"2020-01-01T09:00:00+08:00"}]
+    (bse/"bse_historical_identity.jsonl").write_text("".join(json.dumps(r)+"\\n" for r in rows))
+    # Per-row official URLs and timestamps alone do not prove the roster is complete.
+    report=audit(src,bse,market)
+    assert report["historical_bse_roster_official_and_timestamped"] is False
+    assert report["C2"]["pass"] is False
