@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect daily market sentiment proxies with resumable raw/normalized outputs."""
 from __future__ import annotations
-import argparse, hashlib, importlib, json, sys, time
+import argparse, hashlib, importlib, json, os, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,7 +37,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
             for kind,fn in providers.items():
                 key=f'{date}:{kind}'
                 if key in completed:
-                    counts['resumed']+=1; tasks.append({'date':date,'feed':kind,'status':'resumed_from_checkpoint'}); continue
+                    counts['resumed']+=1; tasks.append({'date':date,'feed':kind,'status':'candidate_rows_acquired','resumed_from_checkpoint':True}); continue
                 result=None; error=None; attempts=0
                 for attempts in range(1,retries+1):
                     try: result=rows_of(fn(date)); break
@@ -58,7 +58,14 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                     rout.flush(); nout.flush()
                     task.update(status='candidate_rows_acquired',row_count=len(result)); counts['rows']+=len(result)
                     completed.add(key)
-                    checkpoint.write_text(json.dumps({'completed':sorted(completed)},indent=2)+'\n',encoding='utf-8')
+                    checkpoint_tmp=checkpoint.with_suffix('.json.tmp')
+                    with checkpoint_tmp.open('w',encoding='utf-8') as stream:
+                        stream.write(json.dumps({'completed':sorted(completed)},indent=2)+'\n')
+                        stream.flush(); os.fsync(stream.fileno())
+                    checkpoint_tmp.replace(checkpoint)
+                    # Test-only pause lets CI send SIGKILL after a durable live-source checkpoint.
+                    pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0'))
+                    if pause>0: time.sleep(pause)
                 tasks.append(task)
     manifest={'dataset_id':DATASET,'sources':['AkShare Eastmoney limit pools','SSE daily turnover'],'requested_dates':sorted(set(dates)),'tasks':tasks,'counts':counts,'coverage_complete':False,'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'files':{'raw':{'path':raw.name,'sha256':digest(raw),'rows':sum(1 for _ in raw.open(encoding='utf-8'))},'normalized':{'path':normalized.name,'sha256':digest(normalized),'rows':sum(1 for _ in normalized.open(encoding='utf-8'))},'checkpoint':checkpoint.name},'limitations':['Sentiment pools are not full-market advancing/declining breadth.','Eastmoney limit-pool feeds are recent-only.','SSE turnover is Shanghai-only, not total A-share turnover.','Complete breadth requires complete all-A daily bars and listing/suspension/limit-rule controls.','Empty responses remain empty_unverified and are retried on later runs.']}
     (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
