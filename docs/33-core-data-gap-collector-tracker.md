@@ -150,8 +150,8 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 
 ## PR #161 — market breadth source audit expansion (2026-12-24)
 
-- Tested branch `feat/market-daily-breadth-sentiment-collector-20261223`, tested SHA `5ec41baf2764bc2d272972b14476b643b935d31c`; Actions run [51579864278](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51579864278) SUCCESS, **10 tests passed**.
-- Artifact [17766190639](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51579864278/artifacts/17766190639), ZIP SHA-256 `0a7162c2fe968ee455e05e176c0024bcd1014410fbec2d105458e0002918eeb5`.
+- Tested branch `feat/market-daily-breadth-sentiment-collector-20261223`, tested SHA `4b54235d9eea4bfae6695e2c54b35bfdad345fbf`; Actions run [51579884315](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51579884315) SUCCESS, **10 tests passed**.
+- Artifact [17765108335](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51579884315/artifacts/17765108335), ZIP SHA-256 `60746f09c97f01b0c71ea444fca79d488d46dc9a3df5a8981be88c2df7e99ba1`.
 - Live BaoStock `query_stock_basic(code='', code_name='')` returned 9,086 total instruments; after filtering `type=1`, the stock-only universe is **5,569 unique SH/SZ codes**: 5,224 status=1 and 345 status=0, zero duplicate stock codes. The all-instrument and equity-only JSONL files have valid line delimiters and independently checked hashes.
 - Equity universe SHA-256: `927f7961ec38a9117627ead0e6233e5b6d1e29d2d45a1f17531892eb96ba8147`; all-instrument snapshot SHA-256: `ce209d85fe2dff9806fe3694fa6537d8cc2e56573df8c2c8dd3f1aac4ab7d23e`.
 - Four real SH/SZ identities were sampled across 2010, 2018 and 2024: active `sh.600000`, `sz.000001`; delisted `sh.600193`, `sz.000016`. 12 windows returned 60 daily rows; sample JSONL SHA-256 `b5616380f78c6dcab06b2fdcc4b19f4fe6ff8967dab8526f79256415fb66cd58`.
