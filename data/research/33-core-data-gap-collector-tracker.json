@@ -724,23 +724,23 @@
     "latest_validator_audit": {
       "pr": 175,
       "branch": "feat/33-collector-contract-gate-20261224",
-      "sha": "c2c541f80c2c68d825fc3f7316d62938b1c91bb7",
-      "run_id": "51562256696",
-      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51562256696",
+      "sha": "0c7e46d30a2f063073b90c1f0b29ec8c9e934ea0",
+      "run_id": "51563189384",
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51563189384",
       "test_result": "success",
       "evidence_changes": [
-        "PIT evidence file containment and SHA-256 verification",
-        "HTTPS source URL and payload/reference consistency",
-        "source_record_id linkage to normalized row and evidence payload",
-        "raw_record_sha256 linkage to exact raw JSONL line bytes",
-        "regressions: mismatched IDs, non-HTTPS URL, altered raw-record hash"
+        "PIT evidence file SHA-256, HTTPS URL/reference consistency, source_record_id linkage and raw-record byte-hash binding",
+        "CONTRACT-v1 now requires explicit primary_key_fields for the normalized dataset",
+        "normalized rows are checked for missing and duplicate natural primary keys",
+        "counts.duplicate_primary_keys must be a non-negative integer and exactly zero",
+        "negative regressions cover duplicate primary keys, missing primary-key declaration, nonzero duplicate count, and prior PIT provenance attacks"
       ],
-      "limitation": "Local integrity and row linkage are verified; URL reachability, source authority, and semantic truth of publication timestamps remain unverified. No domain C1-C7 acceptance is implied.",
-      "test_summary": "16 passed in 0.07s; job 159360105336"
+      "limitation": "This validator verifies local evidence integrity, row linkage, and normalized key uniqueness. It does not prove source URL reachability, source authority, timestamp semantics, or full-history coverage of any domain. No domain C1-C7 acceptance is implied.",
+      "test_summary": "19 passed in 0.06s; job 159363211622"
     }
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24T18:00:00+08:00",
+  "last_updated_at": "2026-12-24T18:30:00+08:00",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
