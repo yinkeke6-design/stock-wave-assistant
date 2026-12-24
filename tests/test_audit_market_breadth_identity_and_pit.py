@@ -50,7 +50,7 @@ def test_c2_rejects_roster_without_complete_official_manifest(tmp_path):
     src,bse,market=setup_inputs(tmp_path,[])
     rows=[{"code":"bj.830001","ipoDate":"2020-01-01","outDate":"2024-01-01",
            "source_url":"https://www.bse.cn/example","source_public_at":"2020-01-01T09:00:00+08:00"}]
-    (bse/"bse_historical_identity.jsonl").write_text("".join(json.dumps(r)+"\\n" for r in rows))
+    (bse/"bse_historical_identity.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows))
     # Per-row official URLs and timestamps alone do not prove the roster is complete.
     report=audit(src,bse,market)
     assert report["historical_bse_roster_official_and_timestamped"] is False
