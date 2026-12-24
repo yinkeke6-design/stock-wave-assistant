@@ -724,15 +724,16 @@
     "latest_validator_audit": {
       "pr": 175,
       "branch": "feat/33-collector-contract-gate-20261224",
-      "sha": "a4ac9e054047a98c5b75adaf3c2f10428b172ff6",
+      "sha": "795476d5da03725ecefbfcf2853c51089767d801",
       "run_id": null,
       "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51564557151",
-      "test_result": "rerun_pending_after_fix",
+      "test_result": "rerun_pending_after_assertion_fix",
       "evidence_changes": [
         "Validator code now has a fixed authority host allowlist (SSE/SZSE/BSE/CNINFO/CSRC/PBOC/gov.cn); artifact manifests cannot add trusted hosts.",
         "PIT timestamps are parsed as timezone-aware ISO-8601; known_at must not precede source_public_at and captured_at must not precede known_at.",
         "PIT evidence JSON must repeat the normalized source_public_at/known_at timestamp; regression tests reject spoofed lookalike domains, inverted PIT chronology and mismatched evidence timestamps.",
-        "First CI attempt exposed five fixture/assertion defects (5 failed, 19 passed); corrected IP-validation ordering and JSONL newline fixtures; rerun pending."
+        "First CI attempt exposed five fixture/assertion defects (5 failed, 19 passed); corrected IP-validation ordering and JSONL newline fixtures; rerun pending.",
+        "Second CI run: 23 passed, 1 failed; failure was assertion wording (reserved/example host rejected before generic allowlist message), not validator acceptance. Regression assertion corrected."
       ],
       "live_source_probe": {
         "source_url": "https://www.sse.com.cn/",
@@ -742,7 +743,7 @@
         "response_sample_sha256": "b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
         "job_id": "159367770936"
       },
-      "limitation": "Validator changes are committed, but the first CI run failed on regression-test fixtures/assertion expectations. Corrective commit is on PR branch; no passing rerun yet. No domain C1-C7 acceptance.",
+      "limitation": "Corrected the remaining regression assertion; final CI rerun pending. No live per-record source verification and no domain C1-C7 acceptance.",
       "test_summary": "21 passed in 0.07s; live SSE HTTP 200; job 159367770936"
     }
   },
