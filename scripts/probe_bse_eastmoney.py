@@ -53,9 +53,9 @@ def rows_from(payload):
     return data, rows
 
 
-def fetch_universe():
+def fetch_universe_page_size(page_size):
     params = {
-        "pn": "1", "pz": "100", "po": "1", "np": "1",
+        "pn": "1", "pz": str(page_size), "po": "1", "np": "1",
         "fltt": "2", "invt": "2", "fid": "f3",
         "fs": "m:0+t:81+s:2048", "fields": "f12,f14,f26",
         "ut": "7eea3edcaed734bea9cbfc24409ed989",
@@ -63,7 +63,6 @@ def fetch_universe():
     payload = get_json(BASE_FALLBACKS, params)
     data, first_page = rows_from(payload)
     total = int(data.get("total") or len(first_page))
-    page_size = 100
     pages = max(1, (total + page_size - 1) // page_size)
     all_rows = list(first_page)
     page_errors = []
@@ -71,20 +70,20 @@ def fetch_universe():
 
     for page in range(2, pages + 1):
         params["pn"] = str(page)
-        time.sleep(1.0)
+        # Slow down between pages and retry failed pages with a fresh
+        # connection/provider rotation; a failed page is never silently skipped.
+        time.sleep(2.0)
         try:
-            _, more = rows_from(get_json(BASE_FALLBACKS, params))
+            _, more = rows_from(get_json(BASE_FALLBACKS, params, attempts=10))
             all_rows.extend(more)
             pages_fetched += 1
             print(json.dumps({"list_page": page, "pages": pages,
-                              "rows_received": len(more)}), flush=True)
+                              "page_size": page_size, "rows_received": len(more)}), flush=True)
         except Exception as exc:
             page_errors.append({"page": page, "error": str(exc)})
-            print(f"[BSE LIST PAGE ERROR] page={page}: {exc}", flush=True)
-            # Continue to later pages; a failed page is retried on the next workflow attempt.
+            print(f"[BSE LIST PAGE ERROR] page={page} page_size={page_size}: {exc}", flush=True)
 
     raw_codes = {str(x.get("f12")): x for x in all_rows if x.get("f12")}
-    # Strictly retain exchange-coded BSE securities only.
     securities = {code: item for code, item in raw_codes.items()
                   if code.startswith(("4", "8", "9"))}
     report = {
@@ -95,13 +94,29 @@ def fetch_universe():
         "unique_rows": len(securities),
         "pages_expected": pages,
         "pages_fetched": pages_fetched,
+        "page_size": page_size,
         "page_errors": page_errors,
-        # The API total describes all rows returned by the filter, before
-        # the additional strict code-prefix check. Do not compare it to the
-        # smaller filtered BSE-only universe.
         "list_complete": (not page_errors and pages_fetched == pages
                          and len(all_rows) == total),
     }
+    return securities, report
+
+
+def fetch_universe():
+    # A smaller page size is a deliberate fallback for transient 502/connection
+    # failures on the final page of the 100-row listing endpoint.
+    attempts = []
+    for page_size in (100, 50):
+        securities, report = fetch_universe_page_size(page_size)
+        attempts.append({"page_size": page_size, "list_complete": report["list_complete"],
+                         "pages_fetched": report["pages_fetched"],
+                         "pages_expected": report["pages_expected"],
+                         "page_errors": report["page_errors"]})
+        if report["list_complete"]:
+            report["pagination_attempts"] = attempts
+            return securities, report
+    report["pagination_attempts"] = attempts
+    report["list_complete"] = False
     return securities, report
 
 
