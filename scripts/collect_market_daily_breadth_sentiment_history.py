@@ -20,6 +20,28 @@ def rows_of(x):
     if isinstance(x,list): return [dict(v) for v in x]
     raise TypeError('unsupported response: '+type(x).__name__)
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+def primary_key(record):
+    source=record.get('source_record') or record.get('fields') or {}
+    code=source.get('代码') or source.get('股票代码') or source.get('证券代码') or source.get('code')
+    if code not in (None,''):
+        kind,value='security',str(code).strip()
+    else:
+        metric=source.get('单日情况') or source.get('指标') or source.get('项目') or source.get('名称')
+        kind,value=('metric',str(metric).strip()) if metric not in (None,'') else ('row_hash',hashlib.sha256(json.dumps(source,sort_keys=True,ensure_ascii=False,default=str).encode()).hexdigest())
+    return '|'.join((str(record.get('dataset_id',DATASET)),str(record.get('trade_date','')),str(record.get('feed','')),kind,value))
+def official_publication_time(source):
+    # Only explicit timezone-aware source publication fields qualify; never infer
+    # publication time from the trade date or retrieval timestamp.
+    for name in ('官方发布时间','发布时间','公告时间','publish_time','publishDate','source_public_at','first_public_at'):
+        value=source.get(name)
+        if value in (None,''): continue
+        try:
+            parsed=datetime.fromisoformat(str(value).replace('Z','+00:00'))
+            if parsed.tzinfo is not None and parsed.utcoffset() is not None:
+                return parsed.astimezone(timezone.utc).isoformat()
+        except (TypeError,ValueError):
+            pass
+    return None
 def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     if not dates: raise ValueError('dates required')
     if retries<1: raise ValueError('retries must be >= 1')
@@ -30,7 +52,15 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True)
     raw=outdir/'raw.jsonl'; normalized=outdir/'normalized.jsonl'; checkpoint=outdir/'checkpoint.json'
     state=json.loads(checkpoint.read_text(encoding='utf-8')) if checkpoint.exists() else {'completed':[]}
-    completed=set(state.get('completed',[])); tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0,'resumed':0}
+    completed=set(state.get('completed',[])); tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0,'resumed':0,'duplicate_primary_keys':0}
+    seen_keys=set()
+    if raw.exists():
+        with raw.open(encoding='utf-8') as existing:
+            for line in existing:
+                if line.strip():
+                    prior=json.loads(line); pk=prior.get('primary_key') or primary_key(prior)
+                    if pk in seen_keys: counts['duplicate_primary_keys']+=1
+                    seen_keys.add(pk)
     mode='a' if raw.exists() else 'w'
     with raw.open(mode,encoding='utf-8') as rout, normalized.open(mode,encoding='utf-8') as nout:
         for date in sorted(set(dates)):
@@ -51,12 +81,23 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                     task.update(status='empty_unverified',row_count=0); counts['empty_unverified']+=1
                 else:
                     captured=datetime.now(timezone.utc).isoformat()
+                    written=0
                     for index,row in enumerate(result):
-                        record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'report_period':None,'first_public_at':None,'source_public_at':None,'known_at':None,'captured_at':captured,'source_record':row}
-                        rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
-                        nout.write(json.dumps({'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'report_period':None,'first_public_at':None,'source_public_at':None,'known_at':None,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}},ensure_ascii=False,default=str)+'\n')
+                        source_public_at=official_publication_time(row)
+                        key_record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_record':row}
+                        pk=primary_key(key_record)
+                        if pk in seen_keys:
+                            counts['duplicate_primary_keys']+=1
+                            continue
+                        seen_keys.add(pk)
+                        known_at=captured
+                        record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'known_at':known_at,'captured_at':captured,'source_record':row}
+                        normalized={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'known_at':known_at,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}}
+                        rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\\n')
+                        nout.write(json.dumps(normalized,ensure_ascii=False,default=str)+'\\n')
+                        written+=1
                     rout.flush(); nout.flush()
-                    task.update(status='candidate_rows_acquired',row_count=len(result)); counts['rows']+=len(result)
+                    task.update(status='candidate_rows_acquired',row_count=written,source_rows=len(result)); counts['rows']+=written
                     completed.add(key)
                     checkpoint_tmp=checkpoint.with_suffix('.json.tmp')
                     with checkpoint_tmp.open('w',encoding='utf-8') as stream:
@@ -93,7 +134,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         'coverage':{'complete':False,'universe':'five sentiment feeds; not all A-share securities','evidence':['one bounded trading-date smoke only','Eastmoney limit pools are recent-only','SSE turnover covers Shanghai only, not total A-share turnover']},
         'coverage_complete':False,
         'pagination':{'mode':'per-date-per-feed durable checkpoint','resumed':counts['resumed']>0,'resume_verified':forced_kill,'checkpoint':{'path':checkpoint.name,'sha256':digest(checkpoint)}},
-        'strict_pit_ready':False,
+        'strict_pit_ready':bool(seen_keys) and all(json.loads(line).get('source_public_at') and json.loads(line).get('known_at') for line in raw.open(encoding='utf-8')),
         'first_public_at':None,
         'known_at':None,
         'captured_at':captured_at,
