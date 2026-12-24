@@ -133,3 +133,16 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - C7 now requires structured `longxing.forced-resume-evidence.v1`, numeric Actions run IDs, forced-kill and resume flags, valid pre/post checkpoint SHA-256, and integer zero duplicate primary keys. PIT evidence timestamp is passed explicitly; mutable function-attribute state was removed.
 - Regression suite retains negative tests for missing hash, missing PIT, candidate-only/acquired-unverified tasks, path traversal, duplicate keys, and missing forced-resume evidence.
 - Evidence boundary: the green run proves validator tests and SSE homepage reachability only. It does not fetch every record URL or independently authenticate record identity/publication-time semantics. Each domain must still prove authoritative expected-universe completeness and source-specific PIT. No dataset C1–C7 PASS is implied; global accepted domains remains 0/33. No merge, full-history collection, or deployment.
+
+
+## PR #175 — S1 validator gate PASS (2026-12-24)
+
+- PR remains OPEN/DRAFT and unmerged. Branch `feat/33-collector-contract-gate-20261224`, latest verified head `73543851e11f12aef42d465428e533c9c2b4346b`.
+- Three independent negative tests were introduced and all failed against the vulnerable validator in run [51576904033](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51576904033): string-only collector entrypoint; PIT publication timestamp not tied to raw record field; coverage ledger without hashed universe snapshot.
+- Fixed C1 entrypoint file/hash/syntax validation; C2 hashed official-universe snapshot and exact unit ledger reconciliation; C6 source_public_at-to-raw timestamp binding.
+- C7 strict CLI now queries GitHub Actions API and checks run ID, repository, canonical URL, completed/success conclusion and head SHA. Missing `GITHUB_REPOSITORY` or `GITHUB_TOKEN` blocks strict validation.
+- Final regression run [51577706035](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51577706035): SUCCESS, 34 passed in 0.11s. A prior green run [51577262893](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51577262893) had 30 passed before the C7 API-attestation tests were added.
+- Run [51577601416](https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51577601416) had 34 tests pass but the optional SSE homepage probe returned HTTP 403; that unrelated external probe was removed from blocking CI. This does not indicate validator-test failure or source acquisition.
+- S1 `gate_status=PASS` means the shared validator's negative-test gate is closed. It does NOT mean any data domain passed CONTRACT-v1: `contract_v1_passed_domains=0`, `strict_pit_ready=false`, `full_history_verified=false`.
+- Residual boundaries: per-record source URLs/redirects are not fetched by the validator; universe snapshot authenticity and timestamp-field semantics remain domain-owned; API run attestation does not independently review every workflow step or acquisition artifact.
+- Next stage: S2 PR #161 market breadth. C2 historical all-A/BSE/delisted universe reconciliation and C6 official publication-time evidence remain unpassed. No merge to main, deployment or formal full-history collection.
