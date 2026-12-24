@@ -88,7 +88,7 @@ def load_raw_record_hashes(path: Path, errors: list[str]) -> dict[str, str]:
 
 def validate_row_provenance(
     root: Path, evidence: Any, label: str, source_record_id: Any,
-    raw_hashes: dict[str, str], errors: list[str],
+    expected_timestamp: Any, raw_hashes: dict[str, str], errors: list[str],
 ) -> None:
     if not isinstance(evidence, dict):
         errors.append(f"{label} must reference a hashed evidence file")
@@ -136,7 +136,7 @@ def validate_row_provenance(
         errors.append(f"{label} evidence payload does not match manifest reference")
     timestamp_field = "source_public_at" if "source_public_at" in label else "known_at"
     evidence_timestamp = parse_timestamp(payload.get(timestamp_field))
-    expected_timestamp = parse_timestamp(validate_row_provenance.expected_timestamp)
+    expected_timestamp = parse_timestamp(expected_timestamp)
     if evidence_timestamp is None or expected_timestamp is None or evidence_timestamp != expected_timestamp:
         errors.append(f"{label} {timestamp_field} evidence timestamp missing, invalid, or mismatched")
     expected_raw_hash = raw_hashes.get(record_id) if isinstance(record_id, str) else None
@@ -418,10 +418,10 @@ def validate(manifest_path: Path) -> dict[str, Any]:
                     if known_at and captured_at and captured_at < known_at:
                         errors.append(f"normalized row {line_no} captured_at precedes known_at")
                     for field in ("source_public_at_evidence", "known_at_evidence"):
-                        validate_row_provenance.expected_timestamp = row.get("source_public_at" if field == "source_public_at_evidence" else "known_at")
+                        expected_timestamp = row.get("source_public_at" if field == "source_public_at_evidence" else "known_at")
                         validate_row_provenance(
                             root, row.get(field), f"normalized row {line_no} {field}",
-                            source_record_id, raw_hashes, errors,
+                            source_record_id, expected_timestamp, raw_hashes, errors,
                         )
                 if row_count == 0:
                     errors.append("normalized data contains no rows")
