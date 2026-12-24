@@ -138,6 +138,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="bse-probe")
     parser.add_argument("--end-date", default="20261209")
+    parser.add_argument("--universe-only", action="store_true", help="fetch current BSE list only")
     args = parser.parse_args()
     socket.setdefaulttimeout(30)
     out = Path(args.output)
@@ -154,6 +155,22 @@ def main():
         writer.writerow(["code", "name", "list_date"])
         for code, item in sorted(securities.items()):
             writer.writerow([code, item.get("f14", ""), item.get("f26", "")])
+
+    if args.universe_only:
+        report = {
+            "source": "Eastmoney public quote API",
+            "universe_filter": list_report,
+            "bse_security_count": len(securities),
+            "current_universe_complete": list_report["list_complete"],
+            "coverage_complete": False,
+            "historical_daily_start_date": BSE_DAILY_HISTORY_START_DATE,
+            "historical_delisted_bse_coverage": False,
+            "warning": "Current BSE universe snapshot only; not a historical identity master and cannot prove delisted-BSE coverage."
+        }
+        (out / "bse_probe_manifest.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
+        return 0 if list_report["list_complete"] else 1
 
     errors = []
     for index, (code, item) in enumerate(sorted(securities.items()), start=1):
