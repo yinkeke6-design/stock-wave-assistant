@@ -121,6 +121,8 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     pit_source_public_count=sum(1 for row in raw_records if row.get('source_public_at'))
     pit_known_count=sum(1 for row in raw_records if row.get('known_at'))
     strict_pit_ready=bool(raw_records) and pit_source_public_count==len(raw_records) and pit_known_count==len(raw_records)
+    counts['rows_new_this_process']=counts['rows']
+    counts['rows']=len(raw_records)
     forced_kill=os.environ.get('COLLECTOR_FORCED_KILL_RESUME_CONFIRMED')=='1' and counts['resumed']>0
     unit_tests=os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1'
     manifest={
@@ -152,7 +154,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         'tests':{
             'unit_tests_passed':unit_tests,
             'unit_test_run_id':run_id if unit_tests else None,
-            'live_api_passed':counts['rows']>0 and counts['failed']==0 and counts['empty_unverified']==0,
+            'live_api_passed':counts['rows_new_this_process']>0 and counts['failed']==0 and counts['empty_unverified']==0,
             'live_run_id':run_id if counts['rows']>0 else None,
             'forced_kill_resume_passed':forced_kill
         },
