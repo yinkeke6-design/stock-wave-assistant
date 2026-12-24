@@ -42,3 +42,13 @@ def test_out_of_interval_bar_is_unexpected_and_duplicate_keys_fail_gate():
     assert report["daily"][0]["unexpected"] == 1
     assert report["duplicate_bar_keys"] == 1
     assert report["all_sessions_reconciled"] is False
+
+
+def test_bse_probe_exposes_current_history_boundary_and_never_claims_delisted_history():
+    from scripts.probe_bse_eastmoney import (
+        BSE_DAILY_HISTORY_START_DATE,
+        BSE_HISTORICAL_DELISTED_COVERAGE_VERIFIED,
+    )
+
+    assert BSE_DAILY_HISTORY_START_DATE == "20210101"
+    assert BSE_HISTORICAL_DELISTED_COVERAGE_VERIFIED is False
