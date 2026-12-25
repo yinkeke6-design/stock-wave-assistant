@@ -55,7 +55,7 @@ def read_pdf(raw:bytes)->str:
     reader=PdfReader(BytesIO(raw))
     return "\n".join(page.extract_text() or "" for page in reader.pages)
 
-def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:Path,workers:int=4,downloader=None)->dict:
+def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:Path,workers:int=4,downloader=None,pdf_reader=read_pdf)->dict:
     if workers<1 or workers>8:raise ValueError("workers must be between 1 and 8")
     output.mkdir(parents=True,exist_ok=True);pdf_dir=output/"raw-pdfs";pdf_dir.mkdir(parents=True,exist_ok=True)
     bars=[json.loads(x) for x in bars_jsonl.read_text(encoding="utf-8").splitlines() if x.strip()]
@@ -94,7 +94,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                                   timeout=30)
             response.raise_for_status();raw=response.content
         if not raw.startswith(b"%PDF"):raise ValueError("CNINFO document is not a PDF")
-        text=read_pdf(raw);digest=sha256(raw)
+        text=pdf_reader(raw);digest=sha256(raw)
         events=[]
         for event_type in item["event_types"]:
             parsed=extract_event_dates(text,event_type)
