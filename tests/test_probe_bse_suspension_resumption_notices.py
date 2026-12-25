@@ -52,7 +52,7 @@ def test_ambiguous_suspension_date_does_not_classify_zero_volume_rows(tmp_path):
     bars=root/"bars.jsonl"
     bars.write_text(json.dumps({"code":"920000","trade_date":"2021-11-15","turnover_cny":0,"volume_shares":0})+"\n")
     report=collect([pages],root,bars,root/"out",downloader=lambda _:b"%PDF",
-        pdf_reader=lambda _: "股票自2021年11月15日起停牌，2021年11月16日起恢复交易。")
+        pdf_reader=lambda _: "股票自2021年11月15日起停牌，另于2021年11月16日起暂停交易。")
     assert report["verified_event_rows"]==0
     assert report["zero_volume_rows_unclassified"]==1
     assert report["coverage_complete"] is False
