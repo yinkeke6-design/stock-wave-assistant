@@ -177,3 +177,15 @@ def test_cli_returns_blocked_exit_code_when_contract_is_partial(monkeypatch):
     )
     monkeypatch.setattr(module, "audit", lambda *args: {"contract_pass": False})
     assert module.main() == 2
+
+
+def test_c2_blocks_when_lifecycle_probe_status_records_failure(tmp_path):
+    src, bse, market = setup_inputs(tmp_path, [])
+    (bse.parent / "bse-probe-command-status.tsv").write_text(
+        "0\\tpython current roster probe\\n124\\tSUITE_DEADLINE_EXCEEDED historical K-line probe\\n",
+        encoding="utf-8",
+    )
+    report = audit(src, bse, market)
+    assert report["C2"]["pass"] is False
+    assert any("probe command(s) failed or were skipped" in item for item in report["C2"]["blockers"])
+    assert any("exit=124" in item for item in report["C2"]["blockers"])
