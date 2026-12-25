@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download CNINFO issuer delisting notices and extract explicit effective dates."""
+"""Download official CNINFO delisting/IPO notices and extract explicit effective dates."""
 from __future__ import annotations
 import argparse, hashlib, json, re
 from io import BytesIO
@@ -7,11 +7,15 @@ from pathlib import Path
 import requests
 from pypdf import PdfReader
 
-DATE = r"(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?"
-PATTERNS = (
-    re.compile(r"(?:终止上市日期|摘牌日期|终止上市日)\s*[：:为是]?\s*" + DATE),
-    re.compile(r"(?:自|从|将于)\s*" + DATE + r".{0,60}(?:终止上市|摘牌)"),
-    re.compile(r"(?:公司股票|本公司股票).{0,40}(?:终止上市|摘牌).{0,30}(?:日期|时间)\s*[：:为是]?\s*" + DATE),
+DATE = r"(20\\d{2})\\s*[年./-]\\s*(\\d{1,2})\\s*[月./-]\\s*(\\d{1,2})\\s*日?"
+OUT_PATTERNS = (
+    re.compile(r"(?:终止上市日期|摘牌日期|终止上市日)\\s*[：:为是]?\\s*" + DATE),
+    re.compile(r"(?:自|从|将于)\\s*" + DATE + r".{0,60}(?:终止上市|摘牌)"),
+    re.compile(r"(?:公司股票|本公司股票).{0,40}(?:终止上市|摘牌).{0,30}(?:日期|时间)\\s*[：:为是]?\\s*" + DATE),
+)
+IPO_PATTERNS = (
+    re.compile(r"(?:上市日期|上市交易日期|挂牌日期|开始交易日期)\\s*[：:为是]?\\s*" + DATE),
+    re.compile(r"(?:将于|自|从)\\s*" + DATE + r".{0,80}(?:在北京证券交易所上市|上市交易|挂牌上市)"),
 )
 
 def sha256(raw: bytes) -> str:
@@ -22,83 +26,107 @@ def date_text(match) -> str:
     from datetime import date
     return date(y, m, d).isoformat()
 
-def extract_out_date(text: str) -> dict:
-    matches = []
-    for pattern in PATTERNS:
+def _extract_dates(text: str, patterns: tuple[re.Pattern, ...], field: str, status: str) -> dict:
+    matches=[]
+    for pattern in patterns:
         for match in pattern.finditer(text):
-            try:
-                value = date_text(match)
-            except ValueError:
-                continue
-            start, end = max(0, match.start()-100), min(len(text), match.end()+100)
-            matches.append({"date": value, "evidence": text[start:end].replace("\n", " ")})
-    unique = sorted({m["date"] for m in matches})
-    if len(unique) == 1:
-        return {"outDate": unique[0], "outDate_verified": True, "outDate_evidence": [m for m in matches if m["date"] == unique[0]]}
-    return {
-        "outDate": None, "outDate_verified": False,
-        "outDate_evidence": matches,
-        "outDate_status": "conflicting_dates" if len(unique) > 1 else "no_explicit_effective_date",
-    }
+            try: value=date_text(match)
+            except ValueError: continue
+            start,end=max(0,match.start()-100),min(len(text),match.end()+100)
+            matches.append({"date":value,"evidence":text[start:end].replace("\\n"," ")})
+    unique=sorted({m["date"] for m in matches})
+    if len(unique)==1:
+        return {field:unique[0],field+"_verified":True,field+"_evidence":[m for m in matches if m["date"]==unique[0]]}
+    return {field:None,field+"_verified":False,field+"_evidence":matches,field+"_status":"conflicting_dates" if len(unique)>1 else status}
+
+def extract_out_date(text: str) -> dict:
+    return _extract_dates(text,OUT_PATTERNS,"outDate","no_explicit_effective_date")
+
+def extract_ipo_date(text: str) -> dict:
+    return _extract_dates(text,IPO_PATTERNS,"ipoDate","no_explicit_first_listing_date")
 
 def download_pdf(url: str, timeout: int = 30) -> bytes:
-    response = requests.get(url, headers={"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/"}, timeout=timeout)
+    response=requests.get(url,headers={"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/"},timeout=timeout)
     response.raise_for_status()
-    raw = response.content
+    raw=response.content
     if not raw.startswith(b"%PDF"):
         raise ValueError(f"CNINFO document is not a PDF: content_type={response.headers.get('Content-Type')!r}, bytes={len(raw)}")
     return raw
 
-def enrich(input_jsonl: Path, output: Path, downloader=download_pdf) -> dict:
-    output.mkdir(parents=True, exist_ok=True)
-    pdf_dir = output / "raw-pdfs"
-    pdf_dir.mkdir(parents=True, exist_ok=True)
-    enriched, errors = [], []
-    for line_no, line in enumerate(input_jsonl.read_text(encoding="utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        code = str(row.get("code") or "")
+def _read_pdf(raw: bytes) -> tuple[str,int]:
+    reader=PdfReader(BytesIO(raw))
+    return "\\n".join(page.extract_text() or "" for page in reader.pages),len(reader.pages)
+
+def enrich(input_jsonl: Path, output: Path, downloader=download_pdf, ipo_input_jsonl: Path | None=None) -> dict:
+    output.mkdir(parents=True,exist_ok=True)
+    pdf_dir=output/"raw-pdfs";pdf_dir.mkdir(parents=True,exist_ok=True)
+    errors=[];hashes=[];ipo_by_code={}
+    if ipo_input_jsonl and ipo_input_jsonl.exists():
+        for line_no,line in enumerate(ipo_input_jsonl.read_text(encoding="utf-8").splitlines(),1):
+            if not line.strip():continue
+            row=json.loads(line);code=str(row.get("code") or "")
+            try:
+                raw=downloader(str(row["document_url"]))
+                text,pages=_read_pdf(raw)
+                parsed=extract_ipo_date(text)
+                item={**parsed,"source_ipo_pdf_sha256":sha256(raw),"source_ipo_pdf_pages":pages,"source_ipo_document_url":row.get("document_url")}
+                ipo_by_code.setdefault(code,[]).append(item)
+                pdf_path=pdf_dir/f"{code}-{row.get('announcement_id','ipo')}-ipo.pdf"
+                pdf_path.write_bytes(raw)
+                hashes.append({"code":code,"kind":"ipo","sha256":sha256(raw),"path":str(pdf_path.relative_to(output))})
+            except Exception as exc:
+                errors.append({"kind":"ipo","line":line_no,"code":code,"error":f"{type(exc).__name__}: {exc}"})
+    enriched=[]
+    for line_no,line in enumerate(input_jsonl.read_text(encoding="utf-8").splitlines(),1):
+        if not line.strip():continue
+        row=json.loads(line);code=str(row.get("code") or "")
         try:
-            raw = downloader(str(row["document_url"]))
-            pdf_path = pdf_dir / f"{code}-{row.get('announcement_id','doc')}.pdf"
+            raw=downloader(str(row["document_url"]))
+            text,pages=_read_pdf(raw)
+            parsed=extract_out_date(text)
+            pdf_path=pdf_dir/f"{code}-{row.get('announcement_id','doc')}-delist.pdf"
             pdf_path.write_bytes(raw)
-            reader = PdfReader(BytesIO(raw))
-            text = "\n".join(page.extract_text() or "" for page in reader.pages)
-            dates = extract_out_date(text)
-            enriched_row = {
-                **row, **dates,
-                "source_pdf_sha256": sha256(raw),
-                "source_pdf_bytes": len(raw),
-                "source_pdf_pages": len(reader.pages),
-                "source_pdf_text_chars": len(text),
-                "source_pdf_path": str(pdf_path.relative_to(output)),
-                "source_pdf_extraction": "pypdf",
-            }
-            enriched.append(enriched_row)
+            matches=ipo_by_code.get(code,[])
+            ipo_dates=sorted({m["ipoDate"] for m in matches if m.get("ipoDate_verified")})
+            if len(ipo_dates)==1:
+                ipo_fields={"ipoDate":ipo_dates[0],"ipoDate_verified":True,"ipoDate_evidence":[m for m in matches if m.get("ipoDate")==ipo_dates[0]]}
+            else:
+                ipo_fields={"ipoDate":None,"ipoDate_verified":False,"ipoDate_evidence":matches,"ipoDate_status":"conflicting_dates" if len(ipo_dates)>1 else "no_explicit_first_listing_date"}
+            enriched.append({
+                **row,**parsed,**ipo_fields,
+                "source_pdf_sha256":sha256(raw),"source_pdf_bytes":len(raw),"source_pdf_pages":pages,
+                "source_pdf_text_chars":len(text),"source_pdf_path":str(pdf_path.relative_to(output)),
+                "source_pdf_extraction":"pypdf",
+            })
+            hashes.append({"code":code,"kind":"delisting","sha256":sha256(raw),"path":str(pdf_path.relative_to(output))})
         except Exception as exc:
-            errors.append({"line": line_no, "code": code, "error": f"{type(exc).__name__}: {exc}"})
-            enriched.append({**row, "outDate": None, "outDate_verified": False, "outDate_status": "pdf_fetch_or_extract_failed"})
-    jsonl = "".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in enriched).encode()
-    (output / "bse_delisted_candidates_enriched.jsonl").write_bytes(jsonl)
-    manifest = {
-        "schema": "longxing.bse-delisted-candidate-date-enrichment.v1",
-        "input_rows": len(enriched), "rows_with_verified_outDate": sum(r.get("outDate_verified") is True for r in enriched),
-        "rows_without_verified_outDate": sum(r.get("outDate_verified") is not True for r in enriched),
-        "errors": errors, "source_pdf_hashes": [{"code":r.get("code"),"sha256":r.get("source_pdf_sha256"),"path":r.get("source_pdf_path")} for r in enriched if r.get("source_pdf_sha256")],
-        "output_jsonl": {"path":"bse_delisted_candidates_enriched.jsonl","rows":len(enriched),"sha256":sha256(jsonl)},
-        "limitation": "Only explicit effective-date wording in official CNINFO PDF text is promoted to outDate; publication dates are never substituted.",
+            errors.append({"kind":"delisting","line":line_no,"code":code,"error":f"{type(exc).__name__}: {exc}"})
+            enriched.append({**row,"outDate":None,"outDate_verified":False,"outDate_status":"pdf_fetch_or_extract_failed","ipoDate":None,"ipoDate_verified":False})
+    jsonl="".join(json.dumps(r,ensure_ascii=False,sort_keys=True)+"\\n" for r in enriched).encode()
+    (output/"bse_delisted_candidates_enriched.jsonl").write_bytes(jsonl)
+    manifest={
+        "schema":"longxing.bse-delisted-candidate-date-enrichment.v2",
+        "input_rows":len(enriched),
+        "rows_with_verified_outDate":sum(r.get("outDate_verified") is True for r in enriched),
+        "rows_with_verified_ipoDate":sum(r.get("ipoDate_verified") is True for r in enriched),
+        "rows_without_verified_outDate":sum(r.get("outDate_verified") is not True for r in enriched),
+        "rows_without_verified_ipoDate":sum(r.get("ipoDate_verified") is not True for r in enriched),
+        "ipo_anchor_input":str(ipo_input_jsonl) if ipo_input_jsonl else None,
+        "errors":errors,"source_pdf_hashes":hashes,
+        "output_jsonl":{"path":"bse_delisted_candidates_enriched.jsonl","rows":len(enriched),"sha256":sha256(jsonl)},
+        "limitation":"Only explicit effective/first-listing date wording in official CNINFO PDF text is promoted; announcement publication dates are never substituted.",
     }
-    (output / "bse_delisted_candidate_date_enrichment_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    (output/"bse_delisted_candidate_date_enrichment_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
     print(json.dumps(manifest,ensure_ascii=False,indent=2))
     return manifest
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--input",required=True)
+    parser.add_argument("--ipo-input")
     parser.add_argument("--output",required=True)
     args=parser.parse_args()
-    report=enrich(Path(args.input),Path(args.output))
+    report=enrich(Path(args.input),Path(args.output),ipo_input_jsonl=Path(args.ipo_input) if args.ipo_input else None)
     return 0 if not report["errors"] else 1
 
 if __name__=="__main__":
