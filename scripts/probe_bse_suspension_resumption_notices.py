@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Extract PIT-stamped suspension/resumption events from archived CNINFO issuer pages."""
 from __future__ import annotations
-import argparse,hashlib,json,re
+import argparse,hashlib,json,re,time
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from datetime import datetime,timezone
 from io import BytesIO
 from pathlib import Path
 import requests
 from pypdf import PdfReader
+try:
+    from .probe_cninfo_bse_ipo_anchors import resolve_org_id,fetch_page
+except ImportError:
+    from probe_cninfo_bse_ipo_anchors import resolve_org_id,fetch_page
 
 DATE=r"(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?"
 SUSPENSION_PATTERNS=(
@@ -56,7 +60,7 @@ def read_pdf(raw:bytes)->tuple[str,int]:
     reader=PdfReader(BytesIO(raw))
     return "\n".join(page.extract_text() or "" for page in reader.pages),len(reader.pages)
 
-def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:Path,workers:int=4,downloader=None,pdf_reader=read_pdf)->dict:
+def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:Path,workers:int=4,downloader=None,pdf_reader=read_pdf,live_search:bool=False)->dict:
     if workers<1 or workers>8:raise ValueError("workers must be between 1 and 8")
     output.mkdir(parents=True,exist_ok=True);pdf_dir=output/"raw-pdfs";pdf_dir.mkdir(parents=True,exist_ok=True)
     bars=[json.loads(x) for x in bars_jsonl.read_text(encoding="utf-8").splitlines() if x.strip()]
@@ -88,6 +92,51 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                     "source_payload_path":str(path.relative_to(artifact_root)),
                     "source_payload_sha256":sha256(raw),"event_types":
                         (["suspension"] if has_susp else [])+(["resumption"] if has_resume else [])}
+    live_search_errors=[];live_page_hashes=[]
+    if live_search:
+        live_dir=output/"raw-cninfo-pages";live_dir.mkdir(parents=True,exist_ok=True)
+        session=requests.Session()
+        session.headers.update({"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/new/disclosure/stock",
+                                "X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"})
+        for code in sorted(bar_codes):
+            try:
+                org_id=resolve_org_id(session,code)
+                for keyword in ("停牌","复牌"):
+                    fetched=0;expected=None
+                    for page in range(1,41):
+                        payload=fetch_page(session,code,org_id,page,keyword)
+                        rows=payload.get("announcements") or []
+                        if expected is None:
+                            try:expected=int(payload.get("totalRecord")) if payload.get("totalRecord") is not None else None
+                            except (TypeError,ValueError):expected=None
+                        raw=json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()
+                        raw_path=live_dir/f"{code}-{keyword}-{page:03d}.json"
+                        raw_path.parent.mkdir(parents=True,exist_ok=True);raw_path.write_bytes(raw)
+                        relative=str(raw_path.relative_to(artifact_root))
+                        live_page_hashes.append({"code":code,"searchkey":keyword,"page":page,"rows":len(rows),
+                                                 "sha256":sha256(raw),"path":relative})
+                        fetched+=len(rows)
+                        for item in rows:
+                            if not isinstance(item,dict):continue
+                            title=str(item.get("announcementTitle") or "")
+                            has_susp=any(x in title for x in SUSPENSION_TERMS)
+                            has_resume=any(x in title for x in RESUMPTION_TERMS)
+                            if (not has_susp and not has_resume) or any(term in title for term in EXCLUDE_TITLE_TERMS):continue
+                            aid=str(item.get("announcementId") or "");adjunct=str(item.get("adjunctUrl") or "")
+                            if not aid or not adjunct:continue
+                            candidates.setdefault((code,aid),{"code":code,"name":str(item.get("secName") or ""),
+                                "announcement_id":aid,"announcement_title":title,"announcement_time_raw":item.get("announcementTime"),
+                                "source_public_at":publication_time(item.get("announcementTime")),
+                                "source_public_at_verified":bool(publication_time(item.get("announcementTime"))),
+                                "document_url":"https://static.cninfo.com.cn/"+adjunct.lstrip("/"),
+                                "source_payload_path":relative,"source_payload_sha256":sha256(raw),
+                                "event_types":(["suspension"] if has_susp else [])+(["resumption"] if has_resume else [])})
+                        if expected is not None and fetched>=expected:break
+                        if not rows or len(rows)<30:break
+                        time.sleep(0.12)
+            except Exception as exc:
+                live_search_errors.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
+        session.close()
     def fetch_one(item):
         if downloader:
             raw=downloader(item["document_url"])
@@ -156,7 +205,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
     manifest={"schema":"longxing.bse-suspension-resumption-events.v1",
         "source":"CNINFO official issuer announcement pages and official PDFs",
         "raw_page_directories":[str(x) for x in raw_pages_dirs],
-        "candidate_notice_documents":len(candidates),"event_rows":len(events),
+        "candidate_notice_documents":len(candidates),"live_search_enabled":live_search,\n        "live_search_page_count":len(live_page_hashes),"live_search_page_hashes":live_page_hashes,\n        "live_search_errors":live_search_errors,"event_rows":len(events),
         "verified_event_rows":len(verified),"verified_suspension_events":sum(x["event_type"]=="suspension" for x in verified),
         "verified_resumption_events":sum(x["event_type"]=="resumption" for x in verified),
         "unverified_event_rows":len(events)-len(verified),"pdf_errors":errors,
@@ -173,7 +222,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--raw-pages-dir",action="append",default=[]);p.add_argument("--artifact-root",required=True)
-    p.add_argument("--bars-jsonl",required=True);p.add_argument("--output",required=True);p.add_argument("--workers",type=int,default=4);a=p.parse_args()
-    report=collect([Path(x) for x in a.raw_pages_dir],Path(a.artifact_root),Path(a.bars_jsonl),Path(a.output),a.workers)
+    p.add_argument("--bars-jsonl",required=True);p.add_argument("--output",required=True);p.add_argument("--workers",type=int,default=4);p.add_argument("--live-search",action="store_true");a=p.parse_args()
+    report=collect([Path(x) for x in a.raw_pages_dir],Path(a.artifact_root),Path(a.bars_jsonl),Path(a.output),a.workers,live_search=a.live_search)
     return 0 if report["coverage_complete"] else 1
 if __name__=="__main__":raise SystemExit(main())
