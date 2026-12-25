@@ -104,7 +104,7 @@ jobs:
               records=[_json.loads(line) for line in (root/manifest["files"][layer]["path"]).read_text().splitlines()]
               keys=[row["primary_key"] for row in records]
               assert len(keys)==len(set(keys)), f"{layer} duplicate primary keys"
-          print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],,"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
+          print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
           PY
       - name: Run official BSE roster probe and fail-closed C2/C6 audit
         timeout-minutes: 5
