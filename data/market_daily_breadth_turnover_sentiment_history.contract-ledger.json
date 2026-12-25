@@ -392,8 +392,8 @@
     }
   ],
   "latest_validation": {
-    "updated_at": "2026-12-25T02:52:31Z",
-    "status": "CI_GREEN_OFFICIAL_CURRENT_BSE_ROSTER_VERIFIED_CONTRACT_BLOCKED",
+    "updated_at": "2026-12-25T05:51:26Z",
+    "status": "CI_GREEN_C2_C6_STILL_BLOCKED_WITH_VERIFIED_BSE_DELISTED_CANDIDATE_EVIDENCE",
     "runs": [
       {
         "run_id": "51617204900",
@@ -490,6 +490,54 @@
         ],
         "cninfo_delisting_candidates": 2,
         "cninfo_pagination_complete": false
+      },
+      {
+        "run_id": "51732015529",
+        "head_sha": "8501db55f36f55048a661b44f516797d5f3412c2",
+        "conclusion": "success",
+        "job_id": "159923024794",
+        "artifact_id": "17828975794",
+        "artifact_size_bytes": 27490457,
+        "artifact_zip_sha256": "0bbd3e2367c725a58f0e9cac94c69dccaca908640cfdfae421adb96d4092a797",
+        "local_download_sha256_verified": true,
+        "bse_official_issuer_notice_rows": 0,
+        "cninfo_delisted_candidates": 2,
+        "verified_ipo_out_date_rows": 2,
+        "verified_official_publication_timestamps_on_delist_notices": 2,
+        "per_session_reconciliation_sessions": 1242,
+        "official_report_sessions": 1241,
+        "turnover_exact_match_sessions": 1241,
+        "unexplained_missing_rows": 0,
+        "suspension_classification": "UNKNOWN",
+        "c2_pass": false,
+        "c6_pass": false
+      },
+      {
+        "run_id": "51733731704",
+        "head_sha": "6b03f79c799c8760bb1f4004d58c73a1098b9171",
+        "conclusion": "success",
+        "job_id": "159928461633",
+        "artifact_id": "17827967962",
+        "artifact_size_bytes": 3045275,
+        "artifact_zip_sha256": "c58c54fcd2430f27bb700a293ff6362a5d9686372a8fa5d6d57f1a7fd4180e30",
+        "local_download_sha256_verified": true,
+        "pytest": "selected suite passed",
+        "bao_stock_universe_probe": "success",
+        "forced_kill_checkpoint_resume": "success",
+        "cninfo_candidate_rows": 2,
+        "cninfo_candidate_pagination_complete_for_queried_phrases": true,
+        "cninfo_candidate_coverage_complete": false,
+        "verified_ipo_out_date_rows": 2,
+        "verified_official_publication_timestamps_on_delist_notices": 2,
+        "historical_bse_candidate_rows": 362,
+        "current_bse_rows": 360,
+        "current_bse_rows_missing_verified_ipoDate": 360,
+        "per_session_reconciliation_present_in_this_run": false,
+        "normalized_live_records": 113,
+        "live_records_with_verified_source_public_at": 0,
+        "c2_pass": false,
+        "c6_pass": false,
+        "contract_pass": false
       }
     ],
     "verified_artifact_findings": {
@@ -520,35 +568,89 @@
       "C2": false,
       "C6": false,
       "contract_pass": false,
-      "current_bse_pages": 18
+      "current_bse_pages": 18,
+      "latest_probe_run": "51732015529",
+      "latest_smoke_run": "51733731704",
+      "bse_official_issuer_notice_rows": 0,
+      "cninfo_delisted_candidate_rows": 2,
+      "cninfo_candidate_search_pagination_complete_for_queried_phrases": true,
+      "cninfo_candidate_coverage_complete": false,
+      "bse_delisted_rows_with_verified_ipo_and_out_dates": 2,
+      "bse_delisted_notices_with_verified_source_public_at": 2,
+      "historical_bse_candidate_rows": 362,
+      "current_bse_rows_missing_verified_ipoDate": 360,
+      "bse_reconciliation_sessions": 1242,
+      "bse_reconciliation_official_report_sessions": 1241,
+      "bse_reconciliation_turnover_exact_match_sessions": 1241,
+      "bse_reconciliation_unexplained_missing_rows": 0,
+      "bse_reconciliation_suspension_classification": "UNKNOWN",
+      "live_records": 113,
+      "live_records_with_verified_official_source_public_at": 0
     },
     "remaining_blockers": [
-      "C2: current BSE roster is verified complete (18/18 pages, 360/360 unique), but no official timestamped historical BSE issuer roster including delisted issuers or hash-backed per-session expected/observed/suspended/missing reconciliation exists. CNINFO has 2 candidates, incomplete pagination, and unverified IPO/out dates.",
-      "C6: all 113 market observations lack verified official source_public_at with matching publisher URL, document ID and payload provenance; retrieval known_at cannot substitute."
+      "C2: official BSE current roster is complete at 360/360; two CNINFO delisted candidates (920305/云创退 and 920680/广道退) now have official-PDF-verified BSE listing and effective delisting dates, with PDF SHA-256. This is not an exhaustive historical issuer master: all 360 current issuers still lack verified BSE admission/IPO dates. A 1,242-session K-line/official-daily-report reconciliation matched turnover on 1,241 sessions with zero unexplained missing rows, but expected membership is derived from observed K-line lifecycle intervals and zero-volume rows are not verified suspensions; therefore C2 remains false.",
+      "C6: the two CNINFO delisting notices have verified official source_public_at timestamps and document IDs, but these are not the 113 normalized market-breadth observations. All 113 normalized rows still lack row-matched official source_public_at, publisher URL, document ID and payload-hash provenance; retrieval known_at cannot substitute."
     ],
     "decision": "PARTIAL_NOT_ACCEPTED",
     "latest_run": {
-      "run_id": "51712234214",
-      "head_sha": "c994b85ee653ace728137e945bb22c053052ea1d",
+      "run_id": "51733731704",
+      "head_sha": "6b03f79c799c8760bb1f4004d58c73a1098b9171",
       "conclusion": "success",
-      "job_id": "159858874865",
-      "pytest": "29 passed",
-      "official_bse_roster_probe": "success",
-      "current_bse_pages": 18,
-      "current_bse_rows": 360,
-      "current_bse_unique": 360,
-      "forced_kill_resume": true,
-      "artifact_id": "17819881089",
-      "artifact_size_bytes": 327370,
-      "artifact_zip_sha256": "cfab8436c3ced7e30fe2262aeff2dd54cae91479f4715299205c8fbfd99235c0",
+      "job_id": "159928461633",
+      "artifact_id": "17827967962",
+      "artifact_size_bytes": 3045275,
+      "artifact_zip_sha256": "c58c54fcd2430f27bb700a293ff6362a5d9686372a8fa5d6d57f1a7fd4180e30",
       "local_download_sha256_verified": true,
       "contract_pass": false,
       "C2": false,
       "C6": false
+    },
+    "new_evidence_2026_12_25": {
+      "bse_official_delisting_notice_probe": {
+        "run_id": "51732015529",
+        "candidate_codes": [
+          "920305",
+          "920680"
+        ],
+        "official_bse_company_notice_rows": 0,
+        "interpretation": "BSE issuer-specific notice endpoint returned zero rows for both candidates; not evidence that no delistings exist."
+      },
+      "cninfo_pdf_enrichment": {
+        "artifact_id": "17827967962",
+        "rows": 2,
+        "verified_codes": [
+          "920305",
+          "920680"
+        ],
+        "verified_ipoDate_rows": 2,
+        "verified_outDate_rows": 2,
+        "verified_source_public_at_rows": 2,
+        "output_jsonl_sha256": "4449c1af76016c16f63235ffe22a9c6f61cb63526d72ec16a368f95af9739661"
+      },
+      "reconciliation": {
+        "artifact_id": "17828975794",
+        "sessions_expected": 1242,
+        "official_report_sessions": 1241,
+        "turnover_exact_match_sessions": 1241,
+        "turnover_mismatch_sessions": 0,
+        "unexplained_missing_rows": 0,
+        "zero_volume_rows": 293,
+        "suspension_classification": "UNKNOWN",
+        "c2_eligible": false
+      },
+      "smoke_cross_audit": {
+        "artifact_id": "17827967962",
+        "historical_bse_candidate_rows": 362,
+        "current_rows_missing_verified_ipoDate": 360,
+        "live_records": 113,
+        "live_records_with_verified_source_public_at": 0,
+        "C2": false,
+        "C6": false
+      }
     }
   },
   "official_bse_source_replacement": {
-    "status": "LIVE_VERIFIED_CURRENT_ROSTER_COMPLETE_HISTORICAL_COVERAGE_INCOMPLETE",
+    "status": "LIVE_VERIFIED_CURRENT_ROSTER_COMPLETE_PLUS_TWO_DELISTED_LIFECYCLE_ROWS_HISTORICAL_COVERAGE_INCOMPLETE",
     "endpoint": "https://www.bse.cn/nqxxController/nqxxCnzq.do",
     "referer": "https://www.bse.cn/nq/listedcompany.html",
     "run_id": "51710257451",
@@ -573,7 +675,15 @@
       "4e61d23a543fa3f28135e5541a0bb658aa0e71ad"
     ],
     "tests": "29 passed",
-    "important_limitation": "This official endpoint returns the current listed-company roster only. It does not prove historical/delisted coverage or per-session reconciliation. C2 remains false."
+    "important_limitation": "Two delisted candidates have PDF-verified IPO/out dates, but historical coverage is not exhaustive and all 360 current rows lack verified BSE admission dates; per-session reconciliation is not independently membership-complete. C2 remains false.",
+    "latest_run_id": "51733731704",
+    "latest_artifact_id": "17827967962",
+    "latest_artifact_zip_sha256": "c58c54fcd2430f27bb700a293ff6362a5d9686372a8fa5d6d57f1a7fd4180e30",
+    "verified_delisted_candidate_rows": 2,
+    "verified_delisted_codes": [
+      "920305",
+      "920680"
+    ]
   },
   "official_bse_delisting_disclosure_probe": {
     "status": "LIVE_PROBE_ZERO_CANDIDATES_FILTER_UNVERIFIED",
@@ -599,6 +709,18 @@
     "artifact_id": "17818514962",
     "artifact_zip_sha256": "e5f8e1fed08137e19939e6cba6b61a14f5022892cbb4e32bf88ee7815476e23f",
     "local_sha256_verified": true,
-    "interpretation": "Zero results from this endpoint/query combination is not proof that no historical delistings exist; the query/filter semantics may not cover the exchange's historical issuer disclosures. Do not use it to pass C2."
+    "interpretation": "Zero results from this endpoint/query combination is not proof that no historical delistings exist; the query/filter semantics may not cover the exchange's historical issuer disclosures. Do not use it to pass C2.",
+    "latest_per_issuer_run": {
+      "run_id": "51732015529",
+      "head_sha": "8501db55f36f55048a661b44f516797d5f3412c2",
+      "artifact_id": "17828975794",
+      "artifact_zip_sha256": "0bbd3e2367c725a58f0e9cac94c69dccaca908640cfdfae421adb96d4092a797",
+      "candidate_codes": [
+        "920305",
+        "920680"
+      ],
+      "official_notice_rows": 0,
+      "interpretation": "Per-issuer BSE notice endpoint returned no rows for the candidates; CNINFO official PDFs supplied the verified lifecycle evidence instead."
+    }
   }
 }
