@@ -47,3 +47,13 @@ def test_bse_kline_probe_refuses_changed_code_universe_with_old_checkpoint(tmp_p
         assert "universe changed" in str(exc)
     else:
         raise AssertionError("stale checkpoint must not be reused")
+
+
+def test_bse_kline_resume_retries_if_raw_payload_hash_changes(tmp_path):
+    calls=[]
+    probe.collect(["920680"],tmp_path,fetcher=lambda code,url:(calls.append(code) or fixture()))
+    raw=tmp_path/"raw"/"920680.json"
+    raw.write_bytes(b'{"status":0,"data":[]}')
+    report=probe.collect(["920680"],tmp_path,fetcher=lambda code,url:(calls.append(code) or fixture()))
+    assert calls==["920680","920680"]
+    assert report["coverage_complete"] is True
