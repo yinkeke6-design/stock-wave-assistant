@@ -74,7 +74,8 @@ def verified_suspension_events(events_jsonl:Path|None,artifact_root:Path|None)->
         except OSError:
             payload_ok=pdf_ok=False
         valid=(
-            row.get("event_date_verified") is True and bool(row.get("event_date"))
+            row.get("event_date_verified") is True and bool(row.get("event_date")) and bool(row.get("event_date_evidence"))
+            and int(row.get("source_pdf_pages") or 0)>0 and int(row.get("source_pdf_bytes") or 0)>0
             and row.get("event_type") in ("suspension","resumption")
             and row.get("source_public_at_verified") is True and timezone_aware
             and evidence.get("published_at")==row.get("source_public_at")
