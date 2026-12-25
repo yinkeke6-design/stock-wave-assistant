@@ -164,3 +164,16 @@ def test_c2_rejects_reconciliation_without_independent_roster_and_suspension_cla
     assert report["per_session_reconciliation_present"] is False
     assert any("independent complete historical BSE roster" in x for x in report["C2"]["blockers"])
     assert any("293 zero-volume" in x for x in report["C2"]["blockers"])
+
+
+def test_cli_returns_blocked_exit_code_when_contract_is_partial(monkeypatch):
+    import sys
+    from scripts import audit_market_breadth_identity_and_pit as module
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["audit", "--source-audit", "source", "--bse-dir", "bse", "--market-dir", "market"],
+    )
+    monkeypatch.setattr(module, "audit", lambda *args: {"contract_pass": False})
+    assert module.main() == 2
