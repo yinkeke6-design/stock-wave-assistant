@@ -99,7 +99,7 @@ def collect(output:Path,candidate_codes:list[str],org_resolver=resolve_org_id,pa
             errors.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
             results.append({"code":code,"pagination_complete":False,"error":str(exc)})
     rows=sorted(anchors.values(),key=lambda x:(x["code"],x.get("source_public_at") or "",x["announcement_id"]))
-    jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\\n" for x in rows).encode()
+    jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in rows).encode()
     (output/"bse_ipo_anchors.jsonl").write_bytes(jsonl)
     manifest={
         "schema":"longxing.cninfo-bse-ipo-anchors.v1","source":"CNINFO official issuer disclosure search",
@@ -111,7 +111,7 @@ def collect(output:Path,candidate_codes:list[str],org_resolver=resolve_org_id,pa
         "output_jsonl":{"path":"bse_ipo_anchors.jsonl","rows":len(rows),"sha256":sha256(jsonl)},
         "limitation":"CNINFO listing-announcement anchors only; announcement publication date is not the effective first trading/listing date. IPO date remains UNKNOWN until explicitly extracted from the official PDF.",
     }
-    (output/"bse_ipo_anchors_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    (output/"bse_ipo_anchors_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(manifest,ensure_ascii=False,indent=2))
     return manifest
 
