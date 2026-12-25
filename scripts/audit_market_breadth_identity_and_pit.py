@@ -99,15 +99,35 @@ def audit(source_dir, bse_dir, market_dir):
         and historical_rows_have_provenance
         and len(lifecycle_verified_rows) == len(historical_rows)
     )
-    reconciliation_path = bse_dir / "session_reconciliation.json"
-    reconciliation = json.loads(reconciliation_path.read_text(encoding="utf-8")) if reconciliation_path.exists() else {}
-    reconciliation_ok = (
-        reconciliation.get("all_sessions_reconciled") is True
-        and reconciliation.get("missing_unexplained") == 0
-        and reconciliation.get("unexpected_total") == 0
-        and reconciliation.get("source_authenticity_verified") is True
-        and all((v.get("sha256") and len(v["sha256"]) == 64) for v in reconciliation.get("inputs", {}).values())
-    )
+    reconciliation_path = bse_dir / "daily-reconciliation" / "bse_session_reconciliation_manifest.json"
+    if reconciliation_path.exists():
+        reconciliation = json.loads(reconciliation_path.read_text(encoding="utf-8"))
+        raw_hashes = reconciliation.get("raw_report_hashes") or []
+        inputs = reconciliation.get("inputs") or {}
+        reconciliation_ok = (
+            reconciliation.get("source_authenticity_verified") is True
+            and reconciliation.get("all_sessions_turnover_reconciled") is True
+            and reconciliation.get("all_observed_lifecycle_intervals_gap_free") is True
+            and reconciliation.get("unexplained_missing_rows") == 0
+            and reconciliation.get("turnover_mismatch_sessions") == 0
+            and reconciliation.get("sessions_with_official_report") == reconciliation.get("sessions_expected")
+            and len(raw_hashes) == reconciliation.get("sessions_expected")
+            and all(x.get("sha256") and len(x["sha256"]) == 64 for x in raw_hashes)
+            and inputs.get("bse_official_daily_bars", {}).get("sha256")
+            and len(inputs["bse_official_daily_bars"]["sha256"]) == 64
+            and reconciliation.get("output_jsonl", {}).get("sha256")
+            and len(reconciliation["output_jsonl"]["sha256"]) == 64
+        )
+    else:
+        legacy_path = bse_dir / "session_reconciliation.json"
+        reconciliation = json.loads(legacy_path.read_text(encoding="utf-8")) if legacy_path.exists() else {}
+        reconciliation_ok = (
+            reconciliation.get("all_sessions_reconciled") is True
+            and reconciliation.get("missing_unexplained") == 0
+            and reconciliation.get("unexpected_total") == 0
+            and reconciliation.get("source_authenticity_verified") is True
+            and all((v.get("sha256") and len(v["sha256"]) == 64) for v in reconciliation.get("inputs", {}).values())
+        )
     c2_blockers = []
     if not historical_official or not delisted_rows:
         c2_blockers.append(
@@ -178,6 +198,7 @@ def audit(source_dir, bse_dir, market_dir):
         "historical_bse_roster_official_and_timestamped": historical_official,
         "historical_bse_manifest": historical_manifest,
         "per_session_reconciliation_present": reconciliation_ok,
+        "bse_daily_reconciliation_manifest": reconciliation,
         "C2": {"pass": c2_pass, "blockers": c2_blockers},
         "live_records": len(normalized),
         "records_with_verified_official_source_public_at": verified_publications,
