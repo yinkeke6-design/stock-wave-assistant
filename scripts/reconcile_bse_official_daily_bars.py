@@ -108,7 +108,7 @@ def suspension_coverage(zero_rows:list[dict],events:list[dict])->tuple[list[dict
                 if active_start is None:active_start=event["event_date"]
             elif active_start is not None:
                 intervals.setdefault(code,[]).append([active_start,event["event_date"]]);active_start=None
-        if active_start is not None:intervals.setdefault(code,[]).append([active_start,None])
+        # Open-ended suspensions are not used to classify historical no-trade rows without a verified resumption anchor.
     covered=[];unclassified=[]
     for row in zero_rows:
         code=str(row.get("code") or "");day=str(row.get("trade_date") or "")
