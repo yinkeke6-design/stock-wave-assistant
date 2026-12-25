@@ -1,0 +1,58 @@
+import json
+from pathlib import Path
+from scripts.probe_bse_suspension_resumption_notices import collect,extract_event_dates
+
+def test_extract_explicit_suspension_and_resumption_dates():
+    suspension=extract_event_dates("本公司股票自2021年11月15日起停牌。","suspension")
+    resumption=extract_event_dates("本公司股票自2021年11月17日起复牌交易。","resumption")
+    assert suspension["event_date"]=="2021-11-15"
+    assert suspension["event_date_verified"] is True
+    assert resumption["event_date"]=="2021-11-17"
+    assert resumption["event_date_verified"] is True
+
+def test_suspension_notice_intervals_classify_zero_volume_bars_with_pit_evidence(tmp_path):
+    root=tmp_path/"artifacts";pages=root/"cninfo"/"raw-pages";pages.mkdir(parents=True)
+    page={
+        "announcements":[
+            {"secCode":"920000","secName":"测试股份","announcementId":"S1",
+             "announcementTitle":"关于公司股票停牌的公告","announcementTime":1636934400000,
+             "adjunctUrl":"2021/S1.pdf"},
+            {"secCode":"920000","secName":"测试股份","announcementId":"R1",
+             "announcementTitle":"关于公司股票复牌的公告","announcementTime":1637107200000,
+             "adjunctUrl":"2021/R1.pdf"}
+        ]
+    }
+    raw_page=pages/"920000-page-001.json"
+    raw_page.write_text(json.dumps(page,ensure_ascii=False),encoding="utf-8")
+    bars=root/"bars.jsonl"
+    bars.write_text("".join(json.dumps(x)+"\n" for x in [
+        {"code":"920000","trade_date":"2021-11-15","turnover_cny":0,"volume_shares":0},
+        {"code":"920000","trade_date":"2021-11-16","turnover_cny":0,"volume_shares":0},
+        {"code":"920000","trade_date":"2021-11-17","turnover_cny":100,"volume_shares":10}
+    ]),encoding="utf-8")
+    def downloader(url):
+        return b"%PDF-S1" if url.endswith("S1.pdf") else b"%PDF-R1"
+    def pdf_reader(raw):
+        return ("本公司股票自2021年11月15日起停牌。" if b"S1" in raw
+                else "本公司股票自2021年11月17日起复牌交易。")
+    report=collect([pages],root,bars,root/"out",workers=2,downloader=downloader,pdf_reader=pdf_reader)
+    events=[json.loads(x) for x in (root/"out/bse_suspension_resumption_events.jsonl").read_text().splitlines()]
+    assert report["verified_event_rows"]==2
+    assert report["zero_volume_kline_rows"]==2
+    assert report["zero_volume_rows_covered_by_verified_suspension"]==2
+    assert report["coverage_complete"] is True
+    assert all(x["source_public_at_verified"] for x in events)
+    assert all(len(x["source_payload_sha256"])==64 for x in events)
+
+def test_ambiguous_suspension_date_does_not_classify_zero_volume_rows(tmp_path):
+    root=tmp_path/"artifacts";pages=root/"cninfo";pages.mkdir(parents=True)
+    (pages/"920000-page-001.json").write_text(json.dumps({"announcements":[{
+        "secCode":"920000","announcementId":"S1","announcementTitle":"股票停牌公告",
+        "announcementTime":1636934400000,"adjunctUrl":"2021/S1.pdf"}]}),encoding="utf-8")
+    bars=root/"bars.jsonl"
+    bars.write_text(json.dumps({"code":"920000","trade_date":"2021-11-15","turnover_cny":0,"volume_shares":0})+"\n")
+    report=collect([pages],root,bars,root/"out",downloader=lambda _:b"%PDF",
+        pdf_reader=lambda _: "股票自2021年11月15日起停牌，2021年11月16日起恢复交易。")
+    assert report["verified_event_rows"]==0
+    assert report["zero_volume_rows_unclassified"]==1
+    assert report["coverage_complete"] is False
