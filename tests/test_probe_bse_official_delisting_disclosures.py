@@ -2,7 +2,7 @@ import json
 from scripts import probe_bse_official_delisting_disclosures as probe
 
 def payload(total, rows):
- return ("callback("+json.dumps([{"listInfo":{"totalElements":total,"content":rows}}])+")").encode()
+ return ("callback("+json.dumps([{"pageList":{"totalElements":total,"content":rows}}])+")").encode()
 
 def row(code,title,pub,path):
  return {"companyCd":code,"companyName":"测试公司","announcementTitle":title,"publishDate":pub,"destFilePath":path}
