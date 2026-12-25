@@ -31,5 +31,5 @@ def test_official_bse_disclosure_total_drift_fails_closed(tmp_path):
   ("摘牌",0):payload(0,[],1),
  }
  try:probe.collect(tmp_path,page_fetcher=lambda kw,p:pages[(kw,p)])
- except RuntimeError as exc:assert "totalElements changed" in str(exc)
+ except RuntimeError as exc:assert "pagination changed" in str(exc)
  else:raise AssertionError("total drift must fail closed")
