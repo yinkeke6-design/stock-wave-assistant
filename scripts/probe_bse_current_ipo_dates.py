@@ -15,7 +15,7 @@ except ImportError:
 
 SEARCH_KEY = "上市公告书"
 ANCHOR_TERMS = ("上市公告书", "上市公告", "首次公开发行", "公开发行股票并在北京证券交易所上市")
-MAX_PAGES_PER_ISSUER = 80
+MAX_PAGES_PER_ISSUER = 5
 
 def sha256(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
@@ -153,7 +153,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
         "results":len(results),"completed_codes":len(completed),"rows_with_verified_ipoDate_and_publication":verified,
         "rows_missing_verified_ipoDate":len(issuers)-sum(x.get("ipoDate_verified") is True for x in results.values()),
         "rows_missing_publication_timestamp":len(issuers)-sum(x.get("source_public_at_verified") is True for x in results.values()),
-        "search_key":SEARCH_KEY,"errors":list(errors.values()),"page_payloads":page_hashes,
+        "search_key":SEARCH_KEY,"max_pages_per_issuer":MAX_PAGES_PER_ISSUER,"errors":list(errors.values()),"page_payloads":page_hashes,
         "checkpoint":{"path":"checkpoint.json","completed_codes":len(completed),"sha256":sha256(checkpoint_path.read_bytes()) if checkpoint_path.exists() else None},
         "coverage_complete":len(results)==len(issuers) and len(completed)==len(issuers) and verified==len(issuers) and not errors,
         "output_jsonl":{"path":"bse_current_ipo_dates.jsonl","rows":len(results),"sha256":sha256(body)},
