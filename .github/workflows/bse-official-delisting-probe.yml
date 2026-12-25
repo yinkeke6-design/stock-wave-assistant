@@ -23,6 +23,8 @@ on:
       - 'tests/test_probe_bse_universe_status_variants.py'
       - 'scripts/probe_bse_official_kline.py'
       - 'tests/test_probe_bse_official_kline.py'
+      - 'scripts/probe_bse_920_code_range.py'
+      - 'tests/test_probe_bse_920_code_range.py'
       - '.github/workflows/bse-official-delisting-probe.yml'
   workflow_dispatch:
 permissions:
@@ -30,14 +32,14 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest requests pypdf
-      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py tests/test_probe_bse_official_kline.py tests/test_reconcile_bse_official_daily_bars.py
+      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py tests/test_probe_bse_official_kline.py tests/test_probe_bse_920_code_range.py tests/test_reconcile_bse_official_daily_bars.py
       - name: Query CNINFO delisting candidate archive
         timeout-minutes: 3
         run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
@@ -68,6 +70,14 @@ jobs:
             --bars-jsonl artifacts/bse-official-kline-history/bse_official_daily_bars.jsonl \
             --output artifacts/bse-daily-reconciliation \
             --start-date 2021-11-15
+
+      - name: Enumerate official BSE 920xxx code range outside current roster
+        timeout-minutes: 18
+        continue-on-error: true
+        run: |
+          python scripts/probe_bse_920_code_range.py \
+            --current-csv artifacts/bse-current/bse_securities.csv \
+            --output artifacts/bse-920-code-range || echo '920xxx namespace scan incomplete; historical C2 remains fail-closed'
       - name: Probe BSE official roster status variants for delisted codes
         timeout-minutes: 3
         run: python scripts/probe_bse_issuer_code_variants.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-issuer-code-variants
