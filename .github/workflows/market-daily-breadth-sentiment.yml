@@ -30,6 +30,7 @@ jobs:
             artifacts/market-breadth/bse-current/daily-reconciliation
             artifacts/market-breadth/bse-current/suspension-resumption
             artifacts/market-breadth/bse-current-ipo-dates
+            artifacts/market-breadth/bse-candidate-issuer-history
             artifacts/market-breadth/bse-ipo-anchors
             artifacts/market-breadth/bse-delisted-date-enrichment
           key: bse-historical-probes-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
@@ -145,6 +146,7 @@ jobs:
             artifacts/market-breadth/bse-current/daily-reconciliation
             artifacts/market-breadth/bse-current/suspension-resumption
             artifacts/market-breadth/bse-current-ipo-dates
+            artifacts/market-breadth/bse-candidate-issuer-history
             artifacts/market-breadth/bse-ipo-anchors
             artifacts/market-breadth/bse-delisted-date-enrichment
           key: bse-historical-probes-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
