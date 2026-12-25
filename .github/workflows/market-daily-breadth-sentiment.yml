@@ -10,7 +10,7 @@ on:
       - 'scripts/probe_bse_official_universe.py'
       - 'scripts/probe_bse_official_delisting_disclosures.py'
       - 'tests/test_probe_bse_official_delisting_disclosures.py'
-      - 'tests/test_probe_bse_official_universe.py tests/test_probe_bse_official_delisting_disclosures.py'
+      - 'tests/test_probe_bse_official_universe.py tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_official_delisting_disclosures.py'
       - 'tests/test_probe_bse_delisted_cninfo.py'
       - 'scripts/probe_bse_delisted_cninfo.py'
       - 'scripts/audit_market_breadth_identity_and_pit.py'
