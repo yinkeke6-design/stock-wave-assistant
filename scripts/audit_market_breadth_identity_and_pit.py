@@ -131,6 +131,26 @@ def audit(source_dir, bse_dir, market_dir):
             and all((v.get("sha256") and len(v["sha256"]) == 64) for v in reconciliation.get("inputs", {}).values())
         )
     c2_blockers = []
+    probe_status_path = bse_dir.parent / "bse-probe-command-status.tsv"
+    failed_probe_commands = []
+    if probe_status_path.is_file():
+        for line_no, line in enumerate(probe_status_path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            parts = line.split("\t", 1)
+            try:
+                exit_code = int(parts[0])
+            except (ValueError, IndexError):
+                failed_probe_commands.append(f"line {line_no}: malformed status record")
+                continue
+            if exit_code != 0:
+                command = parts[1] if len(parts) > 1 else "unknown command"
+                failed_probe_commands.append(f"exit={exit_code} {command}")
+    if failed_probe_commands:
+        c2_blockers.append(
+            f"{len(failed_probe_commands)} lifecycle probe command(s) failed or were skipped; "
+            f"first failure: {failed_probe_commands[0]}"
+        )
     if not historical_official or not delisted_rows:
         c2_blockers.append(
             f"Historical BSE candidate master has {len(historical_rows)} rows "
