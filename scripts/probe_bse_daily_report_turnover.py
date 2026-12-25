@@ -30,7 +30,7 @@ def parse_report(raw:bytes,trade_date:str)->dict:
     try:amount=float(row.get("hqcjje"))
     except (TypeError,ValueError):raise ValueError("BSE daily turnover hqcjje is not numeric")
     if amount<=0:raise ValueError("BSE daily turnover must be positive")
-    return {"trade_date":trade_date,"market":"BJ","turnover_amount":amount,"turnover_unit":"CNY","source_field":"hqcjje","source_report_date":str(row["rq"]),"source_public_at":None,"source_public_at_verified":False}
+    return {"trade_date":trade_date,"market":"BJ","turnover_amount":amount,"turnover_unit":"CNY","source_field":"hqcjje","source_report_date":str(row["rq"]),"source_public_at":None,"source_public_at_verified":False,"source_row":row}
 
 def fetch(session:requests.Session,trade_date:str)->bytes:
     response=session.get(ENDPOINT,params={"HQJSRQ":trade_date.replace("-","")},headers=HEADERS,timeout=25)
