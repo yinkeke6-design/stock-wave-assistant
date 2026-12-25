@@ -7,7 +7,7 @@ import requests
 
 URL="https://www.bse.cn/nqxxController/nqxxCnzq.do"
 LANDING="https://www.bse.cn/nq/listedcompany.html"
-VARIANTS=("0","1","2","3","4","5")
+VARIANTS=("0","1","2")\nUNSUPPORTED_VARIANTS=("3","4","5")
 HEADERS={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":LANDING,"Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"}
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
@@ -64,7 +64,7 @@ def collect(output:Path,candidate_codes:list[str],page_fetcher=None)->dict:
     (output/"bse_issuer_code_variant_matches.jsonl").write_bytes(jsonl)
     report={
         "schema":"longxing.bse-issuer-code-variant-probe.v1","source":"BSE official current issuer roster endpoint",
-        "source_url":URL,"candidate_codes":codes,"variants_tested":list(VARIANTS),
+        "source_url":URL,"candidate_codes":codes,"variants_tested":list(VARIANTS),"unsupported_variants":list(UNSUPPORTED_VARIANTS),"unsupported_variant_note":"Values 3-5 returned invalid/non-page responses in the prior live probe and are excluded from pagination completeness checks.",
         "attempts":attempts,"matches":matches,"errors":errors,
         "candidate_codes_with_roster_row":sorted({x["candidate_code"] for x in matches}),
         "candidate_codes_without_roster_row":sorted(set(codes)-{x["candidate_code"] for x in matches}),
