@@ -66,6 +66,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
     bars=[json.loads(x) for x in bars_jsonl.read_text(encoding="utf-8").splitlines() if x.strip()]
     zero_rows=[x for x in bars if float(x.get("turnover_cny") or 0)==0 and float(x.get("volume_shares") or 0)==0]
     bar_codes={str(x.get("code") or "") for x in bars}
+    zero_codes={str(x.get("code") or "") for x in zero_rows}
     candidates={}
     for directory in raw_pages_dirs:
         if not directory.exists():continue
@@ -98,7 +99,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
         session=requests.Session()
         session.headers.update({"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/new/disclosure/stock",
                                 "X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"})
-        for code in sorted(bar_codes):
+        for code in sorted(zero_codes):
             try:
                 org_id=resolve_org_id(session,code)
                 for keyword in ("停牌","复牌"):
@@ -205,7 +206,9 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
     manifest={"schema":"longxing.bse-suspension-resumption-events.v1",
         "source":"CNINFO official issuer announcement pages and official PDFs",
         "raw_page_directories":[str(x) for x in raw_pages_dirs],
-        "candidate_notice_documents":len(candidates),"live_search_enabled":live_search,\n        "live_search_page_count":len(live_page_hashes),"live_search_page_hashes":live_page_hashes,\n        "live_search_errors":live_search_errors,"event_rows":len(events),
+        "candidate_notice_documents":len(candidates),"live_search_enabled":live_search,
+        "live_search_page_count":len(live_page_hashes),"live_search_page_hashes":live_page_hashes,
+        "live_search_errors":live_search_errors,"event_rows":len(events),
         "verified_event_rows":len(verified),"verified_suspension_events":sum(x["event_type"]=="suspension" for x in verified),
         "verified_resumption_events":sum(x["event_type"]=="resumption" for x in verified),
         "unverified_event_rows":len(events)-len(verified),"pdf_errors":errors,
