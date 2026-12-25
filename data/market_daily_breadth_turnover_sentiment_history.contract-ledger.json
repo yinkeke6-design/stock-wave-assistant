@@ -922,29 +922,41 @@
     "C6: all 105 normalized observations lack verified official source_public_at; BaoStock daily endpoint exposes trade date only, and retrieval known_at cannot substitute."
   ],
   "evidence_paths": {
-    "C2.universe_source": "artifacts/c2-c6-evidence/universe_source.json",
-    "C2.mismatch_1019_csv": "artifacts/c2-c6-evidence/mismatch_1019_sample50.csv",
-    "C2.mismatch_1019_jsonl": "artifacts/c2-c6-evidence/mismatch_1019_sample50.jsonl",
-    "C2.suspension_link": "artifacts/c2-c6-evidence/suspension_link_sample50.jsonl",
-    "C6.source_pit_note": "artifacts/c2-c6-evidence/source_pit_note.json",
-    "C6.record_pit_status": "artifacts/c2-c6-evidence/c6_record_pit_status.jsonl",
-    "C6.strict_pit_eligible": "artifacts/c2-c6-evidence/strict_pit_eligible.jsonl",
-    "evidence.manifest": "artifacts/c2-c6-evidence/manifest.json",
-    "C6.strict_filter_code": "scripts/strict_pit_filter.py",
-    "C6.strict_filter_tests": "tests/test_strict_pit_filter.py"
+    "C2.universe_source": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808576408/artifacts/17857682075#universe_source.json",
+    "C2.mismatch_1019_csv": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808576408/artifacts/17857682075#mismatch_1019_sample50.csv",
+    "C2.mismatch_1019_jsonl": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808576408/artifacts/17857682075#mismatch_1019_sample50.jsonl",
+    "C2.suspension_link": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808576408/artifacts/17857682075#suspension_link_sample50.jsonl",
+    "C6.source_pit_note": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808576408/artifacts/17857682075#source_pit_note.json",
+    "C6.record_pit_status": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808576408/artifacts/17857682075#c6_record_pit_status.jsonl",
+    "C6.strict_pit_eligible": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808576408/artifacts/17857682075#strict_pit_eligible.jsonl",
+    "evidence.manifest": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808576408/artifacts/17857682075#manifest.json"
   },
   "evidence_export": {
     "source_run_id": "51800414912",
     "source_artifact_id": "17853639500",
     "source_artifact_zip_sha256": "b1db21bbdab989aa77561e39f1ba27fac9c35599df021164e65d83fb8d8c19fe",
+    "export_run_id": "51808576408",
+    "export_run_conclusion": "success",
+    "export_head_sha": "88290bb612374c7ca36e9da6557f7d82be2a3d59",
+    "export_artifact_id": "17857682075",
+    "export_artifact_zip_sha256": "9d3c84523866e48b20144ef05e5ee7cf0abebbdbe4a0815461448a72420e8bd0",
+    "strict_pit_tests": "5 passed",
     "total_mismatch_days": 1019,
     "sampled": 50,
     "sample_rule": "earliest 50 mismatch trade dates, ascending",
     "strict_pit_eligible_records": 0,
     "unknown_records_excluded": 105,
+    "suspension_link_rows": 250,
     "C2": "NO",
     "C6": "NO",
-    "note": "Frozen historical evidence snapshot. A later run 51805068110 reports 1242/1242 turnover matches (0 mismatches); the 1019-day sample is explicitly tied to source run 51800414912 and is not the latest mismatch count.",
-    "evidence_artifact_workflow": ".github/workflows/c2-c6-evidence-export.yml"
+    "later_run_comparison": {
+      "run_id": "51805068110",
+      "conclusion": "failure",
+      "sessions_expected": 1242,
+      "official_report_sessions": 1242,
+      "turnover_exact_match_sessions": 1242,
+      "turnover_mismatch_sessions": 0,
+      "note": "A later run reports zero turnover mismatches; the 1019 mismatch sample is frozen from run 51800414912 and is not the latest mismatch count."
+    }
   }
-}\n
+}
