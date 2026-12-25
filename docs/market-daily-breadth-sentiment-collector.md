@@ -178,7 +178,7 @@ Latest evidence:
 
 ### Current BSE issuer lifecycle audit and full-history IPO probe (2026-12-25)
 
-Run `51770227996` completed successfully at workflow level. Artifact `17843680502` (52,? MB) was downloaded and SHA-256 verified:
+Run `51770227996` completed successfully at workflow level. Artifact `17843680502` (53,228,802 bytes) was downloaded and SHA-256 verified:
 `25d219c4286c73b073e60cdc7507a2f903d11e8be0fca1a3af63a560dea564df`.
 
 The official current BSE roster is complete at 360/360 (18/18 pages). The full-history CNINFO issuer collector attempted 360 current issuers, persisted 3,609 page payloads and a per-issuer checkpoint; 319 issuers completed. Only 55 issuers have both an explicit IPO/admission date extracted from an official PDF and a matching CNINFO announcement publication timestamp. 305 current issuers remain without verified admission dates; 41 issuer queries ended in CNINFO 502/504/read-timeout errors. The JSONL SHA-256 is `4bb767e8c3dc42f5e506efc54a6f5a735ed96684e48771aeb2a12d7659f9d9b2`; checkpoint SHA-256 is `9b18f2c847175a1540346beb8ab8ee2e7a4d339a588799e093f8ab8ddd9213a4`.
