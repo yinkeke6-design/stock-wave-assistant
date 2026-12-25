@@ -1,3 +1,4 @@
+import requests
 import json
 from scripts import probe_cninfo_bse_ipo_anchors as probe
 
@@ -23,3 +24,29 @@ def test_follow_on_offering_is_not_mistaken_for_ipo_anchor(tmp_path):
     report=probe.collect(tmp_path,["920680"],org_resolver=lambda session,code:"org-2",page_fetcher=lambda session,code,org,page:payload)
     assert report["anchor_rows"] == 0
     assert report["codes_without_ipo_anchor"] == ["920680"]
+
+
+def test_fetch_page_retries_504_and_normalizes_total_pages(monkeypatch):
+    class FakeResponse:
+        def __init__(self,status,payload=None):
+            self.status_code=status
+            self._payload=payload or {}
+        def raise_for_status(self):
+            if self.status_code>=400:
+                raise requests.HTTPError(f"HTTP {self.status_code}",response=self)
+        def json(self):
+            return self._payload
+    class FakeSession:
+        def __init__(self):
+            self.calls=0
+        def post(self,*args,**kwargs):
+            self.calls+=1
+            if self.calls==1:
+                return FakeResponse(504)
+            return FakeResponse(200,{"announcements":[],"totalRecordNum":"60","totalpages":"2"})
+    session=FakeSession()
+    monkeypatch.setattr(probe.time,"sleep",lambda _:None)
+    result=probe.fetch_page(session,"920305","org-1",1)
+    assert session.calls==2
+    assert result["totalRecord"]=="60"
+    assert result["totalPages"]=="2"
