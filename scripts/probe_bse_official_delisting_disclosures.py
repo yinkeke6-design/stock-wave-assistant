@@ -105,7 +105,7 @@ def collect(output:Path,page_fetcher=None):
       "title":title,"publish_date":published,
       "source_url":BASE+"/"+path.lstrip("/") if path else LANDING,
       "source_field":"publishDate","source_payload_sha256":sha256(raw),
-      "source_public_at_verified":bool(published and path),
+      "publication_date_observed":bool(published),"source_public_at_verified":False,
       "ipoDate":None,"outDate":None,
      }
     if page+1<pages:time.sleep(0.15)
