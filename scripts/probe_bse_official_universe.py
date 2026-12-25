@@ -143,7 +143,7 @@ def collect(output: Path, page_fetcher=None) -> dict:
     old_total = checkpoint.get("total_pages")
     snapshot_changed = (
         (old_total is not None and int(old_total) != total_pages)
-        or (old_snapshot is not None and current_snapshot is not None and old_snapshot != current_snapshot)
+        or ((old_snapshot is not None or current_snapshot is not None) and old_snapshot != current_snapshot)
     )
     if snapshot_changed:
         cached_pages = {}
