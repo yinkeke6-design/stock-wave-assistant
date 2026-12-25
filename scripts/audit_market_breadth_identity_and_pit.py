@@ -71,6 +71,8 @@ def audit(source_dir, bse_dir, market_dir):
     historical_rows = load_jsonl(historical_path) if historical_path.exists() else []
     historical_manifest_path = bse_dir / "bse_historical_identity_manifest.json"
     historical_manifest = json.loads(historical_manifest_path.read_text(encoding="utf-8")) if historical_manifest_path.exists() else {}
+    bse_daily_manifest_path = bse_dir / "daily-turnover" / "bse_daily_turnover_manifest.json"
+    bse_daily_manifest = json.loads(bse_daily_manifest_path.read_text(encoding="utf-8")) if bse_daily_manifest_path.exists() else {}
     delisted_rows = [r for r in historical_rows if r.get("outDate") and r.get("outDate_verified") is True]
     current_rows = [r for r in historical_rows if r.get("row_status") == "current"]
     lifecycle_verified_rows = [
@@ -154,6 +156,9 @@ def audit(source_dir, bse_dir, market_dir):
         "bse_source": bse_manifest.get("source"),
         "bse_current_rows": len(bse_rows),
         "bse_current_unique_codes": len(bse_codes),
+        "bse_daily_turnover_rows": bse_daily_manifest.get("success_rows", 0),
+        "bse_daily_turnover_coverage_complete": bse_daily_manifest.get("coverage_complete") is True,
+        "bse_daily_turnover_source_public_at_verified_rows": bse_daily_manifest.get("source_public_at_verified_rows", 0),
         "bse_current_list_complete": bse_manifest.get("current_universe_complete") is True,
         "baostock_all_instruments": len(master),
         "baostock_equities": len(equity),
