@@ -12,7 +12,7 @@ import requests
 
 BASE="https://www.bse.cn"
 LANDING=BASE+"/disclosure/announcement.html"
-ENDPOINT=BASE+"/disclosureInfoController/stockInfoResult.do"
+ENDPOINT=BASE+"/disclosureInfoController/companyAnnouncement.do"
 KEYWORDS=("终止上市","摘牌")
 PAGE_SIZE=50
 MAX_PAGES=200
@@ -33,9 +33,9 @@ def parse_jsonp(raw:str):
  except json.JSONDecodeError as exc:raise ValueError(f"invalid BSE disclosure JSONP: {raw[:160]!r}") from exc
  if not isinstance(payload,list) or not payload or not isinstance(payload[0],dict):
   raise ValueError("BSE disclosure response has no result object")
- info=payload[0].get("listInfo")
+ info=payload[0].get("pageList") or payload[0].get("listInfo")
  if not isinstance(info,dict) or not isinstance(info.get("content"),list) or "totalElements" not in info:
-  raise ValueError("BSE disclosure response lacks listInfo/content/totalElements")
+  raise ValueError("BSE disclosure response lacks pageList/content/totalElements")
  total=int(info["totalElements"])
  if total<0:raise ValueError("negative BSE disclosure totalElements")
  if not all(isinstance(x,dict) for x in info["content"]):raise ValueError("invalid disclosure row")
@@ -49,14 +49,14 @@ def _new_session():
 
 def fetch_page(session,keyword,page):
  form=[
-  ("page",str(page)),("pageSize",str(PAGE_SIZE)),("xxzqdm",""),
-  ("xxzrlx","3"),("xxggfl",""),("sortfield","xxssdq"),("sorttype","desc"),
-  ("companyCd",""),("isNewThree",""),("startTime",""),("endTime",""),
-  ("keyword",keyword),("xxfcbj[]","3"),("flag","0"),
+  ("startTime",""),("endTime",""),("isNewThree","1"),("page",str(page)),
+  ("companyCd",""),("keyword",keyword),("sortfield","xxssdq"),("sorttype","asc"),
+  ("xxfcbj[]","3"),
  ]
- for field in ("announcementTitle","destFilePath","publishDate","fileExt","disclosureSubType","companyName","companyCd","disclosureTitle"):
+ for field in ("companyCd","companyName","disclosureTitle","disclosurePostTitle","destFilePath","publishDate","xxfcbj","fileExt","xxzrlx"):
   form.append(("needFields[]",field))
- r=session.post(ENDPOINT,data=form,timeout=25,allow_redirects=False)
+ callback=f"jQueryLongxing{int(time.time()*1000)}{page}"
+ r=session.post(ENDPOINT,params={"callback":callback},data=form,timeout=25,allow_redirects=False)
  if r.status_code in (301,302,307,308):
   raise RuntimeError(f"BSE disclosure endpoint redirect HTTP {r.status_code}; refusing arbitrary redirect")
  r.raise_for_status()
@@ -84,7 +84,7 @@ def collect(output:Path,page_fetcher=None):
     tmp=rawpath.with_suffix(".json.tmp");tmp.write_bytes(raw);tmp.replace(rawpath)
     page_hashes.append({"page":page,"rows":len(content),"sha256":sha256(raw),"path":str(rawpath.relative_to(output))})
     for row in content:
-     title=str(row.get("announcementTitle") or row.get("disclosureTitle") or "").strip()
+     title=str(row.get("disclosureTitle") or row.get("announcementTitle") or "").strip()
      path=str(row.get("destFilePath") or "").strip()
      published=str(row.get("publishDate") or "").strip()
      code=str(row.get("companyCd") or "").strip()
