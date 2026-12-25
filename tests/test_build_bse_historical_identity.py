@@ -123,7 +123,7 @@ def test_repeated_unverified_ipo_notices_for_same_issuer_are_aggregated(tmp_path
     delisted, delisted_manifest = write_delisted(tmp_path)
     candidates = tmp_path / "candidates.jsonl"
     candidates.write_text(json.dumps({"code": "920316", "first_bar_date": "2026-12-25",
-                                      "last_bar_date": "2026-12-25", "source_payload_sha256": "a" * 64}) + "\\n",
+                                      "last_bar_date": "2026-12-25", "source_payload_sha256": "a" * 64}) + "\n",
                          encoding="utf-8")
     range_manifest = tmp_path / "range-manifest.json"
     range_manifest.write_text(json.dumps({"range_scan_complete": True}), encoding="utf-8")
@@ -132,13 +132,13 @@ def test_repeated_unverified_ipo_notices_for_same_issuer_are_aggregated(tmp_path
         {"code": "920316", "announcement_id": "doc-1", "name": "鑫巨宏", "ipoDate": None,
          "ipoDate_verified": False, "source_public_at": "2026-12-13T16:00:00+00:00",
          "source_public_at_verified": True, "document_url": "https://static.cninfo.com.cn/doc-1.pdf",
-         "source_pdf_sha256": "b" * 64, "source_publication_evidence": {"document_id": "doc-1"}},
+         "source_pdf_sha256": "b" * 64, "source_publication_evidence": {"document_id": "doc-1", "published_at": "2026-12-13T16:00:00+00:00", "publisher": "cninfo", "url": "https://static.cninfo.com.cn/doc-1.pdf", "source_payload_sha256": "d" * 64}},
         {"code": "920316", "announcement_id": "doc-2", "name": "鑫巨宏", "ipoDate": None,
          "ipoDate_verified": False, "source_public_at": "2026-12-24T16:00:00+00:00",
          "source_public_at_verified": True, "document_url": "https://static.cninfo.com.cn/doc-2.pdf",
-         "source_pdf_sha256": "c" * 64, "source_publication_evidence": {"document_id": "doc-2"}},
+         "source_pdf_sha256": "c" * 64, "source_publication_evidence": {"document_id": "doc-2", "published_at": "2026-12-24T16:00:00+00:00", "publisher": "cninfo", "url": "https://static.cninfo.com.cn/doc-2.pdf", "source_payload_sha256": "e" * 64}},
     ]
-    ipo.write_text("".join(json.dumps(x) + "\\n" for x in notices), encoding="utf-8")
+    ipo.write_text("".join(json.dumps(x) + "\n" for x in notices), encoding="utf-8")
     out = tmp_path / "out"
     report = build(current, current_manifest, delisted, delisted_manifest, out,
                    range_candidates_jsonl=candidates, range_manifest_path=range_manifest,
@@ -159,7 +159,7 @@ def test_conflicting_verified_ipo_dates_are_not_promoted(tmp_path):
     delisted, delisted_manifest = write_delisted(tmp_path)
     candidates = tmp_path / "candidates.jsonl"
     candidates.write_text(json.dumps({"code": "920316", "first_bar_date": "2026-12-25",
-                                      "last_bar_date": "2026-12-25", "source_payload_sha256": "a" * 64}) + "\\n",
+                                      "last_bar_date": "2026-12-25", "source_payload_sha256": "a" * 64}) + "\n",
                          encoding="utf-8")
     range_manifest = tmp_path / "range-manifest.json"
     range_manifest.write_text(json.dumps({"range_scan_complete": True}), encoding="utf-8")
@@ -172,7 +172,7 @@ def test_conflicting_verified_ipo_dates_are_not_promoted(tmp_path):
          "ipoDate_verified": True, "source_public_at": "2026-12-24T16:00:00+00:00",
          "source_pdf_sha256": "c" * 64, "document_url": "https://static.cninfo.com.cn/doc-2.pdf"},
     ]
-    ipo.write_text("".join(json.dumps(x) + "\\n" for x in notices), encoding="utf-8")
+    ipo.write_text("".join(json.dumps(x) + "\n" for x in notices), encoding="utf-8")
     out = tmp_path / "out"
     report = build(current, current_manifest, delisted, delisted_manifest, out,
                    range_candidates_jsonl=candidates, range_manifest_path=range_manifest,
