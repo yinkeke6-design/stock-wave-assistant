@@ -1,7 +1,7 @@
 from scripts.enrich_bse_delisted_candidate_dates import extract_out_date
 
 def test_extracts_explicit_effective_delisting_date():
-    result=extract_out_date("公司股票将于2026年7月29日起终止上市并摘牌。")
+    result=extract_out_date("公司股票将于2026年7月29日被北京证券交易所终止上市并摘牌。")
     assert result["outDate"] == "2026-07-29"
     assert result["outDate_verified"] is True
     assert "2026年7月29日" in result["outDate_evidence"][0]["evidence"]
