@@ -4,7 +4,7 @@ from scripts import probe_cninfo_bse_ipo_anchors as probe
 def test_cninfo_ipo_anchor_retains_verified_publication_timestamp(tmp_path):
     stamp=1636963200000
     payload={"totalRecord":1,"announcements":[{
-        "announcementId":"ipo-1","announcementTitle":"公司首次公开发行股票并在北京证券交易所上市公告书",
+        "secCode":"920305","announcementId":"ipo-1","announcementTitle":"公司首次公开发行股票并在北京证券交易所上市公告书",
         "announcementTime":stamp,"adjunctUrl":"2021/11/15/ipo.pdf","secName":"样本公司"
     }]}
     report=probe.collect(tmp_path,["920305"],page_fetcher=lambda page:payload)
@@ -17,7 +17,7 @@ def test_cninfo_ipo_anchor_retains_verified_publication_timestamp(tmp_path):
 
 def test_follow_on_offering_is_not_mistaken_for_ipo_anchor(tmp_path):
     payload={"totalRecord":1,"announcements":[{
-        "announcementId":"follow-1","announcementTitle":"向特定对象发行股票上市公告书",
+        "secCode":"920680","announcementId":"follow-1","announcementTitle":"向特定对象发行股票上市公告书",
         "announcementTime":1636963200000,"adjunctUrl":"follow.pdf"
     }]}
     report=probe.collect(tmp_path,["920680"],page_fetcher=lambda page:payload)
