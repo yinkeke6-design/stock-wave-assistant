@@ -4,7 +4,7 @@
   "stage": "S2",
   "pr": 161,
   "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-  "head_sha_before_this_ledger_commit": "74a7ae6af8c3c2b757a67d343b55e5885e02a1eb",
+  "head_sha_before_this_ledger_commit": "bbbc66e188468a90f9f4c028b085e3ecd50a8c2c",
   "status": "partial",
   "gate_status": "BLOCKED",
   "contract_pass": false,
@@ -49,12 +49,12 @@
   },
   "counts": {
     "daily_sentiment_artifact": {
-      "rows_success": 113,
+      "rows_success": 105,
       "empty_unverified": 0,
       "failed": 0,
       "duplicate_primary_keys": 0,
-      "raw_rows": 113,
-      "normalized_rows": 113,
+      "raw_rows": 105,
+      "normalized_rows": 105,
       "rows_new_this_process": 81,
       "latest_repeated_runs": [
         {
@@ -89,7 +89,18 @@
         "rows_new_this_process": 81,
         "resumed_tasks": 1,
         "strict_pit_ready": false
-      }
+      },
+      "latest_run_id": "51800414912",
+      "resumed_tasks": 1,
+      "strict_pit_ready": false,
+      "audit": {
+        "C2": false,
+        "C6": false,
+        "contract_pass": false
+      },
+      "artifact_id": "17853639500",
+      "artifact_size_bytes": 150928373,
+      "artifact_zip_sha256": "b1db21bbdab989aa77561e39f1ba27fac9c35599df021164e65d83fb8d8c19fe"
     },
     "cninfo_delisting_candidates": {
       "candidate_rows": 2,
@@ -126,6 +137,31 @@
         "51598461244",
         "51599039195"
       ]
+    },
+    "bse_lifecycle_latest": {
+      "run_id": "51800414912",
+      "historical_bse_roster_rows": 363,
+      "current_rows": 360,
+      "delisted_rows": 2,
+      "lifecycle_rows_with_verified_ipo_out_dates": 362,
+      "current_rows_missing_verified_ipoDate": 0,
+      "per_session": {
+        "sessions_expected": 1242,
+        "sessions_with_official_report": 1242,
+        "turnover_exact_match_sessions": 223,
+        "turnover_mismatch_sessions": 1019,
+        "unexplained_missing_rows": 0,
+        "zero_volume_rows": 294,
+        "zero_volume_rows_covered_by_verified_suspension": 0,
+        "zero_volume_rows_unclassified": 294
+      },
+      "suspension_probe": {
+        "event_rows": 133,
+        "verified_suspension_notice_rows": 0,
+        "pdf_errors": 0
+      },
+      "c2": false,
+      "c6": false
     }
   },
   "c1_c7": {
@@ -139,8 +175,8 @@
   },
   "pit": {
     "source_public_at_present": 0,
-    "source_public_at_missing": 113,
-    "known_at_present": 113,
+    "source_public_at_missing": 105,
+    "known_at_present": 105,
     "strict_pit_ready": false,
     "latest_repeated_runs": {
       "records": 113,
@@ -148,7 +184,8 @@
       "source_public_at_missing": 113,
       "known_at_present": 113,
       "strict_pit_ready": false
-    }
+    },
+    "latest_run_id": "51800414912"
   },
   "artifacts": [
     {
@@ -219,6 +256,14 @@
       "artifact_id": "17854171904",
       "size_bytes": 162165604,
       "sha256": "00232812332056b19459a7024a736323db0622b74317612197c8fcb9eeff56d8",
+      "local_sha256_verified": false,
+      "conclusion": "failure"
+    },
+    {
+      "run_id": "51800414912",
+      "artifact_id": "17853639500",
+      "size_bytes": 150928373,
+      "sha256": "b1db21bbdab989aa77561e39f1ba27fac9c35599df021164e65d83fb8d8c19fe",
       "local_sha256_verified": false,
       "conclusion": "failure"
     }
@@ -833,5 +878,47 @@
       "official_notice_rows": 0,
       "interpretation": "Per-issuer BSE notice endpoint returned no rows for the candidates; CNINFO official PDFs supplied the verified lifecycle evidence instead."
     }
-  }
+  },
+  "latest_run": {
+    "run_id": "51800414912",
+    "head_sha": "bbbc66e188468a90f9f4c028b085e3ecd50a8c2c",
+    "conclusion": "failure",
+    "job_id": "160142137171",
+    "pytest": "94 passed",
+    "artifact_id": "17853639500",
+    "artifact_size_bytes": 150928373,
+    "artifact_zip_sha256": "b1db21bbdab989aa77561e39f1ba27fac9c35599df021164e65d83fb8d8c19fe",
+    "market_rows": 105,
+    "empty_unverified": 0,
+    "failed": 0,
+    "duplicate_primary_keys": 0,
+    "resumed_tasks": 1,
+    "current_bse_rows": 360,
+    "historical_bse_candidate_rows": 363,
+    "verified_lifecycle_rows": 362,
+    "current_ipo_dates_missing": 0,
+    "per_session_expected": 1242,
+    "official_report_sessions": 1242,
+    "turnover_exact_match_sessions": 223,
+    "turnover_mismatch_sessions": 1019,
+    "zero_volume_rows": 294,
+    "zero_volume_rows_classified_by_verified_suspension": 0,
+    "live_records_with_verified_official_source_public_at": 0,
+    "live_records_missing_verified_official_source_public_at": 105,
+    "C2": false,
+    "C6": false,
+    "contract_pass": false,
+    "blockers": [
+      "C2: 5 lifecycle probe commands failed or were skipped; first is probe_bse_official_delisting_disclosures.py exit 1.",
+      "C2: current BSE roster has 360/360 verified IPO dates, but historical issuer master is only 363 rows including 2 delisted; exhaustive historical issuer coverage is not proven.",
+      "C2: 1,242/1,242 official daily reports fetched, but K-line turnover exactly matches only 223 sessions and mismatches 1,019; 294 zero-volume rows remain unclassified because no verified suspension intervals were found.",
+      "C6: all 105 normalized observations lack verified official source_public_at; BaoStock daily endpoint exposes trade date only, and retrieval known_at cannot substitute."
+    ]
+  },
+  "remaining_blockers": [
+    "C2: 5 lifecycle probe commands failed or were skipped; first is probe_bse_official_delisting_disclosures.py exit 1.",
+    "C2: current BSE roster has 360/360 verified IPO dates, but historical issuer master is only 363 rows including 2 delisted; exhaustive historical issuer coverage is not proven.",
+    "C2: 1,242/1,242 official daily reports fetched, but K-line turnover exactly matches only 223 sessions and mismatches 1,019; 294 zero-volume rows remain unclassified because no verified suspension intervals were found.",
+    "C6: all 105 normalized observations lack verified official source_public_at; BaoStock daily endpoint exposes trade date only, and retrieval known_at cannot substitute."
+  ]
 }
