@@ -214,3 +214,46 @@ jobs:
           name: market-breadth-contract-smoke
           path: artifacts/market-breadth/
           if-no-files-found: warn
+
+
+  c2-c6-evidence-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest
+      - name: Verify strict PIT fail-closed tests
+        run: python -m pytest -q tests/test_strict_pit_filter.py
+      - name: Download frozen source run 51800414912
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p artifacts/c2-c6-source artifacts/c2-c6-evidence
+          gh run download 51800414912 --repo yinkeke6-design/stock-wave-assistant --name market-breadth-contract-smoke --dir artifacts/c2-c6-source
+      - name: Build and verify C2/C6 evidence package
+        run: |
+          python scripts/build_c2_c6_evidence_pack.py --source-root artifacts/c2-c6-source --output-dir artifacts/c2-c6-evidence
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root=Path("artifacts/c2-c6-evidence")
+          m=json.loads((root/"manifest.json").read_text())
+          assert m["total_mismatch_days"] == 1019, m
+          assert m["sampled"] == 50, m
+          assert m["strict_pit_eligible_records"] == 0, m
+          assert m["unknown_records_excluded"] == 105, m
+          assert m["C2"] == "NO" and m["C6"] == "NO", m
+          for name, meta in m["files"].items():
+              p=root/name
+              assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == meta["sha256"], name
+          print(json.dumps({"total_mismatch_days":m["total_mismatch_days"],"sampled":m["sampled"],"strict_pit_eligible_records":m["strict_pit_eligible_records"],"unknown_records_excluded":m["unknown_records_excluded"],"C2":m["C2"],"C6":m["C6"]},ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c2-c6-evidence-snapshot-51800414912
+          path: artifacts/c2-c6-evidence/
+          if-no-files-found: error
