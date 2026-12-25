@@ -123,9 +123,10 @@ def collect(output: Path, page_fetcher=None) -> dict:
     csv_path = output / "bse_securities.csv"
     with csv_path.open("w", newline="", encoding="utf-8-sig") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["code", "name", "list_date"])
+        writer.writerow(["code", "name", "list_date", "list_date_source_field"])
         for code, row in sorted(normalized.items()):
-            writer.writerow([code, row.get("xxzqjc", ""), row.get("xxgprq") or row.get("fxssrq") or ""])
+            date_field = "xxgprq" if row.get("xxgprq") else ("fxssrq" if row.get("fxssrq") else "")
+            writer.writerow([code, row.get("xxzqjc", ""), row.get(date_field) if date_field else "", date_field])
     manifest = {
         "schema": "longxing.bse-official-current-universe.v1",
         "source": "Beijing Stock Exchange official listed-company endpoint",
@@ -135,6 +136,7 @@ def collect(output: Path, page_fetcher=None) -> dict:
         "current_universe_complete": len(page_hashes) == total_pages and len(all_rows) == len(normalized),
         "coverage_complete": False, "historical_identity_complete": False,
         "historical_delisted_bse_coverage": False, "page_payloads": page_hashes,
+        "listing_date_field_mapping": {"xxgprq": "挂牌日期", "fxssrq": "发行上市日期", "preferred": "xxgprq", "fallback": "fxssrq"},
         "csv": {"path": csv_path.name, "sha256": sha256(csv_path.read_bytes()), "rows": len(normalized)},
         "limitation": "Official current listed-company roster only; no historical BSE issuer master, delisted issuers, verified IPO/out dates, or per-session expected/observed/suspended reconciliation."
     }
