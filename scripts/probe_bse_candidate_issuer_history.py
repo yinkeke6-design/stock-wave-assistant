@@ -5,7 +5,7 @@ The endpoint is queried per issuer code. A result is evidence for that issuer,
 not proof that the BSE historical issuer universe is complete.
 """
 from __future__ import annotations
-import argparse, hashlib, json, time
+import argparse, hashlib, json, os, time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -109,9 +109,54 @@ def collect(output: Path, candidate_codes: list, page_fetcher=None) -> dict:
             seen_codes.add(code)
             candidate_rows.append({"code": code, "source_public_at": row.get("source_public_at")})
     codes = [row["code"] for row in candidate_rows]
-    results, evidence_rows, errors = [], [], []
+    candidate_set_sha256 = sha256(json.dumps(candidate_rows, ensure_ascii=False, sort_keys=True).encode())
+    checkpoint_path = output / "checkpoint.json"
+    checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    if checkpoint.get("candidate_set_sha256") and checkpoint["candidate_set_sha256"] != candidate_set_sha256:
+        raise ValueError("candidate issuer set changed; refusing stale checkpoint")
+    completed_codes = set(checkpoint.get("completed_codes", []))
+    results = list(checkpoint.get("candidate_results", []))
+    evidence_rows = list(checkpoint.get("evidence_rows", []))
+    errors = list(checkpoint.get("errors", []))
+    all_code_pages = list(checkpoint.get("page_payloads", []))
+    for code in list(completed_codes):
+        pages = [x for x in all_code_pages if x.get("code") == code]
+        integrity_ok = bool(pages) and all(
+            (output / str(x.get("path") or "__missing__")).is_file()
+            and sha256((output / str(x.get("path") or "__missing__")).read_bytes()) == x.get("sha256")
+            for x in pages
+        )
+        if not integrity_ok:
+            completed_codes.discard(code)
+    for code in codes:
+        if code not in completed_codes:
+            results = [x for x in results if x.get("code") != code]
+            evidence_rows = [x for x in evidence_rows if x.get("code") != code]
+            errors = [x for x in errors if x.get("code") != code]
+            all_code_pages = [x for x in all_code_pages if x.get("code") != code]
+
+    def persist_checkpoint():
+        state = {
+            "schema": "longxing.bse-candidate-issuer-history-checkpoint.v1",
+            "candidate_set_sha256": candidate_set_sha256,
+            "expected_codes": codes,
+            "completed_codes": sorted(completed_codes),
+            "candidate_results": results,
+            "evidence_rows": evidence_rows,
+            "errors": errors,
+            "page_payloads": all_code_pages,
+        }
+        raw = (json.dumps(state, ensure_ascii=False, sort_keys=True, indent=2) + "\\n").encode()
+        tmp = checkpoint_path.with_suffix(".json.tmp")
+        tmp.write_bytes(raw)
+        with tmp.open("rb") as stream:
+            os.fsync(stream.fileno())
+        tmp.replace(checkpoint_path)
+
     for candidate in candidate_rows:
         code = candidate["code"]
+        if code in completed_codes:
+            continue
         publication = candidate.get("source_public_at")
         try:
             local_day = datetime.fromisoformat(str(publication).replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Shanghai")).date() if publication else None
@@ -122,6 +167,7 @@ def collect(output: Path, candidate_codes: list, page_fetcher=None) -> dict:
         found = False
         selected_layer = None
         code_pages = []
+        error_count_before = len(errors)
         for layer in LAYERS:
             try:
                 session = _session() if page_fetcher is None else None
@@ -201,6 +247,10 @@ def collect(output: Path, candidate_codes: list, page_fetcher=None) -> dict:
         else:
             results[-1]["status"] = "records_found"
             results[-1]["selected_layer"] = selected_layer
+        all_code_pages.extend(code_pages)
+        if not any(x.get("code") == code for x in errors[error_count_before:]):
+            completed_codes.add(code)
+        persist_checkpoint()
     jsonl = "".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in evidence_rows).encode()
     (output / "bse_candidate_issuer_notices.jsonl").write_bytes(jsonl)
     manifest = {
@@ -214,7 +264,13 @@ def collect(output: Path, candidate_codes: list, page_fetcher=None) -> dict:
         "pagination_complete": bool(results) and all(r.get("pagination_complete", r.get("status") == "not_found_or_source_filter_unmatched") for r in results if "code" in r) and not errors,
         "historical_identity_complete": False,
         "ipo_out_dates_verified": False,
-        "page_payloads": code_pages,
+        "page_payloads": all_code_pages,
+        "checkpoint": {
+            "path": "checkpoint.json",
+            "completed_codes": len(completed_codes),
+            "expected_codes": len(codes),
+            "sha256": sha256(checkpoint_path.read_bytes()) if checkpoint_path.exists() else None,
+        },
         "evidence_jsonl": {"path": "bse_candidate_issuer_notices.jsonl", "rows": len(evidence_rows), "sha256": sha256(jsonl)},
         "limitation": "Per-candidate official issuer notice search only. An empty result does not prove no delisting; publication date is not the effective delisting date; historical BSE issuer universe and per-session reconciliation remain unproven.",
     }
