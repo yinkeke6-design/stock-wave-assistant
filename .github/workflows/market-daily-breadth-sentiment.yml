@@ -7,6 +7,8 @@ on:
       - 'scripts/collect_market_daily_breadth_sentiment_history.py'
       - 'scripts/probe_baostock_market_breadth_source.py'
       - 'scripts/probe_bse_eastmoney.py'
+      - 'scripts/probe_bse_official_universe.py'
+      - 'tests/test_probe_bse_official_universe.py'
       - 'tests/test_probe_bse_delisted_cninfo.py'
       - 'scripts/probe_bse_delisted_cninfo.py'
       - 'scripts/audit_market_breadth_identity_and_pit.py'
@@ -36,7 +38,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest akshare baostock
-      - run: python -m pytest -q tests/test_collect_market_daily_breadth_sentiment_history.py tests/test_reconcile_market_breadth_sessions.py tests/test_audit_market_breadth_identity_and_pit.py tests/test_probe_bse_eastmoney.py tests/test_probe_bse_delisted_cninfo.py
+      - run: python -m pytest -q tests/test_collect_market_daily_breadth_sentiment_history.py tests/test_reconcile_market_breadth_sessions.py tests/test_audit_market_breadth_identity_and_pit.py tests/test_probe_bse_eastmoney.py tests/test_probe_bse_delisted_cninfo.py tests/test_probe_bse_official_universe.py
       - name: Compile and probe full BaoStock universe plus cross-year samples
         timeout-minutes: 10
         run: |
@@ -94,12 +96,13 @@ jobs:
               assert len(keys)==len(set(keys)), f"{layer} duplicate primary keys"
           print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
           PY
-      - name: Run fail-closed C2/C6 audit without blocked Eastmoney retry
+      - name: Run official BSE roster probe and fail-closed C2/C6 audit
         timeout-minutes: 5
         run: |
-          python -m py_compile scripts/probe_bse_eastmoney.py scripts/probe_bse_delisted_cninfo.py scripts/audit_market_breadth_identity_and_pit.py
-          python scripts/probe_bse_delisted_cninfo.py --output artifacts/market-breadth/bse-current || echo 'CNINFO candidate probe incomplete; manifest retained and C2 remains fail-closed'
-          echo 'Eastmoney BSE universe probe intentionally skipped: five same-source HTTP 502 failures are recorded in the domain ledger; do not retry without an independent official source.'
+          python -m py_compile scripts/probe_bse_official_universe.py scripts/probe_bse_delisted_cninfo.py scripts/audit_market_breadth_identity_and_pit.py
+          python scripts/probe_bse_official_universe.py --output artifacts/market-breadth/bse-current || echo 'Official BSE current roster unavailable/incomplete; C2 remains fail-closed'
+          python scripts/probe_bse_delisted_cninfo.py --output artifacts/market-breadth/bse-current || echo 'CNINFO candidate probe incomplete; historical C2 remains fail-closed'
+          echo 'Eastmoney BSE endpoint remains prohibited after five HTTP 502 failures; official BSE exchange endpoint is used instead.'
           python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir artifacts/market-breadth/bse-current --market-dir artifacts/market-breadth/output
       - uses: actions/upload-artifact@v4
         if: always()
