@@ -4,7 +4,7 @@ on:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
     paths:
       - 'scripts/probe_bse_official_delisting_disclosures.py'
-      - 'tests/test_probe_bse_official_delisting_disclosures.py'
+      - 'tests/test_probe_bse_official_delisting_disclosures.py'\n      - 'scripts/probe_bse_candidate_issuer_history.py'\n      - 'tests/test_probe_bse_candidate_issuer_history.py'\n      - 'scripts/probe_bse_delisted_cninfo.py'
       - '.github/workflows/bse-official-delisting-probe.yml'
   workflow_dispatch:
 permissions:
@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest requests
-      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py
+      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py
       - name: Query BSE official disclosure archive
         timeout-minutes: 8
         run: python scripts/probe_bse_official_delisting_disclosures.py --output artifacts/bse-official-disclosures
@@ -27,5 +27,5 @@ jobs:
         if: always()
         with:
           name: bse-official-delisting-disclosures
-          path: artifacts/bse-official-disclosures/
+          path: artifacts/
           if-no-files-found: warn
