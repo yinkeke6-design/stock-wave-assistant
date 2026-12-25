@@ -15,7 +15,7 @@ except ImportError:
 
 SEARCH_KEY = "上市公告书"
 ANCHOR_TERMS = ("上市公告书", "上市公告", "首次公开发行", "公开发行股票并在北京证券交易所上市")
-MAX_PAGES_PER_ISSUER = 5
+MAX_PAGES_PER_ISSUER = 3
 
 def sha256(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
