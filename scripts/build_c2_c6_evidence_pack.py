@@ -218,7 +218,8 @@ def build(source_root, output_dir):
         "universe_basis": "363-row provisional historical candidate identity; current official roster 360 current issuers; not a complete historical universe",
         "suspension_link_rows": len(suspension_rows),
         "suspension_labels": dict(Counter(r["explanation_label"] for r in suspension_rows)),
-        "normalized_records": len(normalized), "strict_pit_mode": True,\n        "strict_pit_eligible_records": len(strict),
+        "normalized_records": len(normalized), "strict_pit_mode": True,
+        "strict_pit_eligible_records": len(strict),
         "unknown_records_excluded": len(unknown), "C2": "NO", "C6": "NO", "files": files
     }
     write_json(out / "manifest.json", manifest)

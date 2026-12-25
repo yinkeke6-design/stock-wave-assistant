@@ -2,7 +2,8 @@
 from datetime import datetime
 from urllib.parse import urlparse
 
-OFFICIAL_SUFFIXES = (".bse.cn", ".sse.com.cn", ".szse.cn", ".cninfo.com.cn", ".csrc.gov.cn")\nSTRICT_PIT_MODE = True
+OFFICIAL_SUFFIXES = (".bse.cn", ".sse.com.cn", ".szse.cn", ".cninfo.com.cn", ".csrc.gov.cn")
+STRICT_PIT_MODE = True
 
 def _aware(value):
     try:
