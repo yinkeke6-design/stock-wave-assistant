@@ -117,7 +117,7 @@ def audit(source_dir, bse_dir, market_dir):
     if not reconciliation_ok:
         c2_blockers.append(
             f"Missing hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation; "
-            f"BaoStock BSE instrument count={baostock_bse_codes}."
+            f"BaoStock BSE instrument count={len(bao_bse_codes)}."
         )
     c2_pass = not c2_blockers
 
