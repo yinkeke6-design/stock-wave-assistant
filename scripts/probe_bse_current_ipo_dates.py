@@ -128,12 +128,11 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                 # CNINFO totalPages can under-report: e.g. totalRecord=537 but totalPages=17
                 # while 18 pages of 30 are required. Trust the record count when available.
                 if expected_records is not None:
-                    if fetched>=expected_records:
-                        search_complete=True;break
                     if not rows or len(rows)<30:
-                        search_complete=False;break
+                        search_complete=fetched>=expected_records
+                        break
                 else:
-                    if total_pages is not None and page>=total_pages:
+                    if total_pages is not None and page>=total_pages and (not rows or len(rows)<30):
                         search_complete=True;break
                     if not rows or len(rows)<30:
                         search_complete=True;break
