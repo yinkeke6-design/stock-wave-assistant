@@ -155,6 +155,11 @@ jobs:
           run_probe python scripts/probe_bse_daily_report_turnover.py --market-jsonl artifacts/market-breadth/output/normalized.jsonl --output "$bse_dir/daily-turnover" || echo 'BSE daily turnover history incomplete; missing sessions remain UNKNOWN'
           echo 'Eastmoney BSE endpoint remains prohibited after five HTTP 502 failures; official BSE and CNINFO sources are used instead.'
           run_probe python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir "$bse_dir" --market-dir artifacts/market-breadth/output
+          audit_rc=$(tail -n 1 "$probe_status" | cut -f 1)
+          if [ "$audit_rc" -ne 0 ]; then
+            echo "FAIL_CLOSED_AUDIT_FAILED exit=$audit_rc"
+            exit "$audit_rc"
+          fi
       - name: Save BSE historical collector checkpoints
         if: always()
         uses: actions/cache/save@v4
