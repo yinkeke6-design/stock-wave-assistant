@@ -55,9 +55,9 @@ def normalize_bars(code:str,rows:list[dict])->list[dict]:
 
 def fetch_code(session:requests.Session,code:str,fetcher=None)->bytes:
     detail=DETAIL.format(code=code)
-    session.get(detail,headers={**HEADERS,"Referer":BASE+"/nq/quotation.html"},timeout=25,allow_redirects=True).raise_for_status()
     url=KLINE.format(code=code)
     if fetcher:return fetcher(code,url)
+    session.get(detail,headers={**HEADERS,"Referer":BASE+"/nq/quotation.html"},timeout=25,allow_redirects=True).raise_for_status()
     response=session.get(url,params={"begin":"0","end":"-1","type":"dayKline","xxfcbj":"2"},
                          headers={**HEADERS,"Referer":detail},timeout=40,allow_redirects=True)
     response.raise_for_status()
