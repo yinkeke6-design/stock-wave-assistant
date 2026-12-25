@@ -10,7 +10,7 @@ CNINFO_SOURCE="https://www.cninfo.com.cn/new/hisAnnouncement/query"
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
 
-def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path,current_ipo_jsonl:Path|None=None)->dict:
+def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path,current_ipo_jsonl:Path|None=None,range_candidates_jsonl:Path|None=None,range_manifest_path:Path|None=None)->dict:
     output.mkdir(parents=True,exist_ok=True)
     current_raw=current_csv.read_bytes();current_sha=sha256(current_raw)
     current_manifest=json.loads(current_manifest_path.read_text(encoding="utf-8"))
@@ -65,6 +65,26 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             "source_ipo_pdf_hashes":[x.get("source_ipo_pdf_sha256") for x in item.get("ipoDate_evidence",[]) if x.get("source_ipo_pdf_sha256")],
         }
         rows[code]=row;delisted_rows.append(row)
+    range_candidates=[]
+    if range_candidates_jsonl and range_candidates_jsonl.exists():
+        for line in range_candidates_jsonl.read_text(encoding="utf-8").splitlines():
+            if not line.strip():continue
+            item=json.loads(line);code=str(item.get("code") or "")
+            if len(code)!=6 or not code.isdigit():continue
+            if code in rows:continue
+            row={
+                "code":code,"name":str(item.get("name") or ""),
+                "ipoDate":None,"ipoDate_verified":False,"outDate":None,"outDate_verified":False,
+                "original_listing_date":None,"first_observed_bar_date":item.get("first_bar_date"),
+                "last_observed_bar_date":item.get("last_bar_date"),
+                "source_public_at":None,"source_public_at_verified":False,
+                "known_at":known_at,"source_url":"https://www.bse.cn/companyEchartsController/getKLine/list/"+code+".do",
+                "source_payload_sha256":item.get("source_payload_sha256"),
+                "source_type":"BSE official K-line historical code candidate; issuer lifecycle unverified",
+                "row_status":"historical_kline_candidate",
+            }
+            rows[code]=row;range_candidates.append(row)
+    range_manifest=json.loads(range_manifest_path.read_text(encoding="utf-8")) if range_manifest_path and range_manifest_path.exists() else {}
     normalized=sorted(rows.values(),key=lambda x:x["code"])
     jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in normalized).encode()
     (output/"bse_historical_identity.jsonl").write_bytes(jsonl)
@@ -82,7 +102,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "current_roster_unique_codes":len([x for x in normalized if x["row_status"]=="current"]),
         "current_roster_pages_fetched":pages_fetched,
         "current_roster_pages_expected":current_manifest.get("pages_expected") or current_manifest.get("total_pages") or pages_fetched,
-        "delisted_candidate_rows":len(delisted_rows),
+        "delisted_candidate_rows":len(delisted_rows),\n        "historical_kline_candidate_rows":len(range_candidates),\n        "historical_kline_range_scan_complete":range_manifest.get("range_scan_complete") is True,\n        "historical_kline_range_manifest_sha256":sha256(range_manifest_path.read_bytes()) if range_manifest_path and range_manifest_path.exists() else None,
         "delisted_lifecycle_rows_with_verified_ipo_and_out_dates":len(verified_lifecycle),
         "combined_candidate_rows":len(normalized),
         "combined_unique_codes":len({x["code"] for x in normalized}),
@@ -97,7 +117,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "known_at":known_at,
         "limitations":[
             "The BSE current roster's list_date is retained as original_listing_date; it is not promoted to BSE admission/IPO date.",
-            "Two CNINFO delisted candidates have verified BSE listing and effective delisting dates from official PDFs.",
+            "Two CNINFO delisted candidates have verified BSE listing and effective delisting dates from official PDFs.",\n            "Historical K-line-only codes are retained as candidates; first bar dates are not promoted to IPO dates and lifecycle remains unverified.",
             "The delisted search is complete for its queried title phrases but does not prove exhaustive historical BSE issuer coverage.",
             "No hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation is attached.",
         ],
@@ -111,8 +131,8 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--current-csv",required=True);p.add_argument("--current-manifest",required=True)
     p.add_argument("--delisted-jsonl",required=True);p.add_argument("--delisted-manifest",required=True)
-    p.add_argument("--output",required=True);p.add_argument("--current-ipo-jsonl");a=p.parse_args()
-    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output),Path(a.current_ipo_jsonl) if a.current_ipo_jsonl else None)
+    p.add_argument("--output",required=True);p.add_argument("--current-ipo-jsonl");p.add_argument("--range-candidates-jsonl");p.add_argument("--range-manifest");a=p.parse_args()
+    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output),Path(a.current_ipo_jsonl) if a.current_ipo_jsonl else None,Path(a.range_candidates_jsonl) if a.range_candidates_jsonl else None,Path(a.range_manifest) if a.range_manifest else None)
     return 0 if r["combined_unique_codes"]>=r["current_roster_unique_codes"] else 1
 
 if __name__=="__main__":raise SystemExit(main())
