@@ -51,7 +51,7 @@ def fetch_page(session,keyword,page):
  form=[
   ("startTime",""),("endTime",""),("isNewThree","1"),("page",str(page)),
   ("companyCd",""),("keyword",keyword),("sortfield","xxssdq"),("sorttype","asc"),
-  ("xxfcbj[]","3"),
+  ("xxfcbj[]","2"),
  ]
  for field in ("companyCd","companyName","disclosureTitle","disclosurePostTitle","destFilePath","publishDate","xxfcbj","fileExt","xxzrlx"):
   form.append(("needFields[]",field))
