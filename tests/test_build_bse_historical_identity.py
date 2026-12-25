@@ -102,7 +102,9 @@ def test_bse_identity_master_attaches_verified_cninfo_ipo_pdf_to_range_candidate
     ipo=tmp_path/"ipo.jsonl"
     ipo.write_text(json.dumps({"code":"920305","name":"历史候选","ipoDate":"2021-08-26",
         "ipoDate_verified":True,"source_public_at":"2021-08-20T02:00:00+00:00",
-        "source_public_at_verified":True,"source_publication_evidence":{"document_id":"IPO305"},
+        "source_public_at_verified":True,"source_publication_evidence":{"published_at":"2021-08-20T02:00:00+00:00",
+            "document_id":"IPO305","publisher":"cninfo","source_field":"announcementTime",
+            "url":"https://static.cninfo.com.cn/IPO305.pdf","source_payload_sha256":"d"*64},
         "source_pdf_sha256":"c"*64,"document_url":"https://static.cninfo.com.cn/IPO305.pdf"})+"\n",
         encoding="utf-8")
     out=tmp_path/"out"
