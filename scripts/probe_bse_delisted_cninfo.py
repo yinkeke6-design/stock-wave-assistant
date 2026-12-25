@@ -70,6 +70,7 @@ def collect(output: Path) -> dict:
         page = 1
         expected_total = None
         fetched = 0
+        terminated_by_short_page = False
         while page <= 1000:
             try:
                 payload = request_page(keyword, page)
@@ -117,12 +118,15 @@ def collect(output: Path) -> dict:
                     "source_public_at_verified": bool(publication_time(row)),
                 }
             if not rows or len(rows) < PAGE_SIZE:
+                terminated_by_short_page = True
                 break
             page += 1
         query_reports.append({
             "keyword": keyword, "reported_total": expected_total,
             "rows_fetched": fetched, "pages_fetched": page if fetched else 0,
-            "pagination_complete": expected_total is not None and fetched == expected_total and not any(
+            "reported_total_match": expected_total is not None and fetched == expected_total,
+            "terminated_by_short_page": terminated_by_short_page,
+            "pagination_complete": (expected_total is not None and fetched == expected_total or terminated_by_short_page) and not any(
                 e["keyword"] == keyword for e in errors
             ),
         })
