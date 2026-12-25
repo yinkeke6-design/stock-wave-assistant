@@ -27,3 +27,32 @@ def test_bse_identity_master_keeps_current_and_verified_delisted_rows_separate(t
     assert report["current_rows_missing_verified_bse_ipoDate"]==2
     assert report["coverage_complete"] is False
     assert next(x for x in rows if x["code"]=="920000")["ipoDate"] is None
+
+
+def test_bse_identity_master_retains_920xxx_kline_only_candidates_without_promoting_first_bar_to_ipo(tmp_path):
+    current=tmp_path/"current.csv"
+    current.write_text("code,name,list_date\n920000,安徽凤凰,20201223\n",encoding="utf-8")
+    current_manifest=tmp_path/"current-manifest.json"
+    current_manifest.write_text(json.dumps({"pages_fetched":18,"pages_expected":18}),encoding="utf-8")
+    delisted=tmp_path/"delisted.jsonl"
+    delisted.write_text("",encoding="utf-8")
+    delisted_manifest=tmp_path/"delisted-manifest.json"
+    delisted_manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
+    candidates=tmp_path/"candidates.jsonl"
+    candidates.write_text(json.dumps({"code":"920305","first_bar_date":"2021-08-26",
+                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\\n",
+                         encoding="utf-8")
+    range_manifest=tmp_path/"range-manifest.json"
+    range_manifest.write_text(json.dumps({"range_scan_complete":False}),encoding="utf-8")
+    out=tmp_path/"out"
+    report=build(current,current_manifest,delisted,delisted_manifest,out,
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+    rows=[json.loads(x) for x in (out/"bse_historical_identity.jsonl").read_text().splitlines()]
+    candidate=next(x for x in rows if x["code"]=="920305")
+    assert report["historical_kline_candidate_rows"]==1
+    assert report["historical_kline_range_scan_complete"] is False
+    assert candidate["row_status"]=="historical_kline_candidate"
+    assert candidate["first_observed_bar_date"]=="2021-08-26"
+    assert candidate["ipoDate"] is None
+    assert candidate["ipoDate_verified"] is False
+    assert candidate["source_public_at"] is None
