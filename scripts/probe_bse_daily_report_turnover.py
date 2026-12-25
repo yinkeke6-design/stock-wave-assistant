@@ -52,7 +52,8 @@ def collect(market_jsonl:Path|None,dates:list[str],output:Path,fetcher=None)->di
             if not line.strip():continue
             row=json.loads(line)
             value=row.get("trade_date") or row.get("date") or (row.get("source_record") or {}).get("trade_date")
-            normalized=normalize_date(value)\n            if normalized:expected.add(normalized)
+            normalized=normalize_date(value)
+            if normalized:expected.add(normalized)
     sessions=sorted(expected)
     session=requests.Session();session.headers.update(HEADERS)
     successes=[];empty=[];failures=[];hashes=[]
