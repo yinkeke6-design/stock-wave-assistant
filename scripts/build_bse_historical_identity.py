@@ -52,8 +52,8 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in normalized).encode()
     (output/"bse_historical_identity.jsonl").write_bytes(jsonl)
     current_rows=len(current_manifest.get("rows",[])) if isinstance(current_manifest.get("rows"),list) else int(current_manifest.get("row_count") or 0)
-    page_hashes=current_manifest.get("page_hashes") or current_manifest.get("pages") or []
-    pages_fetched=len(page_hashes) if isinstance(page_hashes,list) else int(current_manifest.get("pages_fetched") or 0)
+    page_hashes=current_manifest.get("page_payloads") or current_manifest.get("page_hashes") or current_manifest.get("pages") or []
+    pages_fetched=int(current_manifest.get("pages_fetched") or (len(page_hashes) if isinstance(page_hashes,list) else 0))
     verified_lifecycle=[x for x in delisted_rows if x["ipoDate_verified"] and x["outDate_verified"]]
     manifest={
         "schema":"longxing.bse-historical-identity-candidate.v1",
@@ -64,7 +64,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "current_roster_rows":current_rows if current_rows else len([x for x in normalized if x["row_status"]=="current"]),
         "current_roster_unique_codes":len([x for x in normalized if x["row_status"]=="current"]),
         "current_roster_pages_fetched":pages_fetched,
-        "current_roster_pages_expected":current_manifest.get("total_pages") or current_manifest.get("pages_expected") or pages_fetched,
+        "current_roster_pages_expected":current_manifest.get("pages_expected") or current_manifest.get("total_pages") or pages_fetched,
         "delisted_candidate_rows":len(delisted_rows),
         "delisted_lifecycle_rows_with_verified_ipo_and_out_dates":len(verified_lifecycle),
         "combined_candidate_rows":len(normalized),
