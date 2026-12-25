@@ -175,3 +175,21 @@ Latest evidence:
 - Machine-readable detail is recorded in `data/market_daily_breadth_turnover_sentiment_history.contract-ledger.json`.
 
 **Decision remains PARTIAL_NOT_ACCEPTED. C2=false, C6=false, contract_pass=false.** No merge or deployment.
+
+### Current BSE issuer lifecycle audit and full-history IPO probe (2026-12-25)
+
+Run `51770227996` completed successfully at workflow level. Artifact `17843680502` (52,? MB) was downloaded and SHA-256 verified:
+`25d219c4286c73b073e60cdc7507a2f903d11e8be0fca1a3af63a560dea564df`.
+
+The official current BSE roster is complete at 360/360 (18/18 pages). The full-history CNINFO issuer collector attempted 360 current issuers, persisted 3,609 page payloads and a per-issuer checkpoint; 319 issuers completed. Only 55 issuers have both an explicit IPO/admission date extracted from an official PDF and a matching CNINFO announcement publication timestamp. 305 current issuers remain without verified admission dates; 41 issuer queries ended in CNINFO 502/504/read-timeout errors. The JSONL SHA-256 is `4bb767e8c3dc42f5e506efc54a6f5a735ed96684e48771aeb2a12d7659f9d9b2`; checkpoint SHA-256 is `9b18f2c847175a1540346beb8ab8ee2e7a4d339a588799e093f8ab8ddd9213a4`.
+
+The 55 verified current IPO dates were cross-checked against the official BSE K-line history: 50/55 first-bar dates match the PDF-verified BSE admission date, while 5/55 have earlier K-line history. This proves that first-bar date cannot be promoted universally to BSE admission date; the five mismatches include prior NEEQ trading history. Unknown rows remain UNKNOWN.
+
+The prior complete pagination of BSE status variants `xxfcbj=0/1` yielded 5,665 unique legacy NEEQ codes (83/87/43 prefixes), not the 92xxx BSE issuer namespace. Those variants are excluded from the BSE historical roster.
+
+A new official BSE `920000–920999` K-line namespace enumeration with per-code checkpointing and candidate issuer-notice verification has been added to the BSE probe workflow. It is still pending live artifact evidence; its output must be treated as candidates, not automatic delistings.
+
+Latest cross-audit remains fail-closed:
+- C2=false: 362 candidate identities (360 current + 2 delisted), only 57 rows with verified lifecycle dates, 305 current issuer admission dates missing, no complete historical master, and no hash-backed per-session expected/observed/suspended/missing reconciliation.
+- C6=false: 113/113 normalized market observations still lack row-matched official `source_public_at`, publisher URL, document ID and payload-hash provenance.
+- Contract decision: `PARTIAL_NOT_ACCEPTED`; no merge or deployment.
