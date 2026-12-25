@@ -21,7 +21,7 @@ def write_current(tmp_path, rows, complete=True):
 
 def write_delisted(tmp_path, item=None):
     delisted=tmp_path/"delisted.jsonl"
-    delisted.write_text((json.dumps(item,ensure_ascii=False)+"\\n") if item else "",encoding="utf-8")
+    delisted.write_text((json.dumps(item,ensure_ascii=False)+"\n") if item else "",encoding="utf-8")
     manifest=tmp_path/"delisted-manifest.json"
     manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
     return delisted,manifest
@@ -73,7 +73,7 @@ def test_bse_identity_master_retains_920xxx_kline_only_candidates_without_promot
     delisted,delisted_manifest=write_delisted(tmp_path)
     candidates=tmp_path/"candidates.jsonl"
     candidates.write_text(json.dumps({"code":"920305","first_bar_date":"2021-08-26",
-                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\\n",
+                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\n",
                          encoding="utf-8")
     range_manifest=tmp_path/"range-manifest.json"
     range_manifest.write_text(json.dumps({"range_scan_complete":False}),encoding="utf-8")
@@ -95,7 +95,7 @@ def test_bse_identity_master_attaches_verified_cninfo_ipo_pdf_to_range_candidate
     delisted,delisted_manifest=write_delisted(tmp_path)
     candidates=tmp_path/"candidates.jsonl"
     candidates.write_text(json.dumps({"code":"920305","first_bar_date":"2021-08-26",
-                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\\n",
+                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\n",
                          encoding="utf-8")
     range_manifest=tmp_path/"range-manifest.json"
     range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
@@ -103,7 +103,7 @@ def test_bse_identity_master_attaches_verified_cninfo_ipo_pdf_to_range_candidate
     ipo.write_text(json.dumps({"code":"920305","name":"历史候选","ipoDate":"2021-08-26",
         "ipoDate_verified":True,"source_public_at":"2021-08-20T02:00:00+00:00",
         "source_public_at_verified":True,"source_publication_evidence":{"document_id":"IPO305"},
-        "source_pdf_sha256":"c"*64,"document_url":"https://static.cninfo.com.cn/IPO305.pdf"})+"\\n",
+        "source_pdf_sha256":"c"*64,"document_url":"https://static.cninfo.com.cn/IPO305.pdf"})+"\n",
         encoding="utf-8")
     out=tmp_path/"out"
     report=build(current,current_manifest,delisted,delisted_manifest,out,
