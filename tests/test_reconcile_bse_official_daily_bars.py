@@ -1,5 +1,5 @@
 import json
-from scripts.reconcile_bse_official_daily_bars import reconcile
+from scripts.reconcile_bse_official_daily_bars import reconcile,suspension_coverage
 
 def write_bars(path,rows):
     path.write_text("".join(json.dumps(x)+"\n" for x in rows),encoding="utf-8")
@@ -109,3 +109,11 @@ def test_bse_reconciliation_classifies_zero_volume_only_with_hash_verified_cninf
     assert result["zero_volume_rows_covered_by_verified_suspension"]==2
     assert result["zero_volume_rows_unclassified"]==0
     assert result["independent_historical_roster_verified"] is False
+
+
+def test_open_ended_suspension_without_resumption_does_not_classify_zero_volume_rows():
+    zero=[{"code":"920000","trade_date":"2021-11-15"}]
+    events=[{"code":"920000","event_type":"suspension","event_date":"2021-11-15"}]
+    covered,unclassified=suspension_coverage(zero,events)
+    assert covered==[]
+    assert unclassified==zero
