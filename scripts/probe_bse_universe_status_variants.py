@@ -85,7 +85,7 @@ def collect(output:Path,page_fetcher=None)->dict:
         "rows_total":len(unique),"unique_security_codes":len({r["code"] for r in unique.values()}),
         "pagination_complete":bool(reports) and all(x["pagination_complete"] for x in reports) and not errors,
         "historical_delisted_coverage_verified":False,
-        "limitation":"Status variants 0 and 1 are fully paginated; variant 2 is covered by the separate official current roster probe. A returned list is not assumed to mean delisted without official field semantics, and row lifecycle fields still require independent verification from issuer documents."
+        "limitation":"Status variants 0 and 1 are fully paginated; variant 2 is covered by the separate official current roster probe. A returned list is not assumed to mean delisted without official field semantics, and row lifecycle fields still require independent verification from issuer documents.",
         "output_jsonl":{"path":"bse_status_variant_universe.jsonl","rows":len(unique),"sha256":sha256(jsonl)},
     }
     (output/"bse_universe_status_variants_manifest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
