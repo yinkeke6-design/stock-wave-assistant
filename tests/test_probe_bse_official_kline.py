@@ -57,3 +57,30 @@ def test_bse_kline_resume_retries_if_raw_payload_hash_changes(tmp_path):
     report=probe.collect(["920680"],tmp_path,fetcher=lambda code,url:(calls.append(code) or fixture()))
     assert calls==["920680","920680"]
     assert report["coverage_complete"] is True
+
+
+def test_bse_official_kline_retries_transient_403(monkeypatch):
+    class Response:
+        def __init__(self,status,content=b"ok"):
+            self.status_code=status
+            self.content=content
+        def raise_for_status(self):
+            if self.status_code>=400:
+                import requests
+                raise requests.HTTPError(f"HTTP {self.status_code}",response=self)
+    class Session:
+        def __init__(self):
+            self.calls=[]
+            self.headers={}
+        def get(self,url,**kwargs):
+            self.calls.append(url)
+            if len(self.calls)==1:
+                return Response(403)
+            if len(self.calls)==2:
+                return Response(200)
+            return Response(200,fixture())
+    session=Session()
+    monkeypatch.setattr(probe.time,"sleep",lambda *_:None)
+    raw=probe.fetch_code(session,"920680",attempts=3)
+    assert raw==fixture()
+    assert len(session.calls)==3
