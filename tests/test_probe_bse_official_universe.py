@@ -21,6 +21,12 @@ def test_official_bse_pagination_writes_raw_pages_checkpoint_and_hashes(tmp_path
     assert (tmp_path / "official-bse-pages/page-0000.json").is_file()
     assert report["historical_identity_complete"] is False
     assert report["historical_delisted_bse_coverage"] is False
+    assert report["listing_date_field_mapping"]["xxgprq"] == "挂牌日期"
+    with (tmp_path / "bse_securities.csv").open(encoding="utf-8-sig") as handle:
+        import csv
+        records = list(csv.DictReader(handle))
+    assert records[0]["list_date"] == "2020-01-01"
+    assert records[0]["list_date_source_field"] == "xxgprq"
 
 def test_official_bse_duplicate_across_pages_fails_closed(tmp_path):
     pages = {
