@@ -106,15 +106,21 @@ jobs:
               assert len(keys)==len(set(keys)), f"{layer} duplicate primary keys"
           print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
           PY
-      - name: Run official BSE roster probe and fail-closed C2/C6 audit
-        timeout-minutes: 5
+      - name: Run official BSE lifecycle probes and fail-closed C2/C6 audit
+        timeout-minutes: 10
         run: |
-          python -m py_compile scripts/probe_bse_official_universe.py scripts/probe_bse_official_delisting_disclosures.py scripts/probe_bse_delisted_cninfo.py scripts/audit_market_breadth_identity_and_pit.py
-          python scripts/probe_bse_official_universe.py --output artifacts/market-breadth/bse-current || echo 'Official BSE current roster unavailable/incomplete; C2 remains fail-closed'
-          python scripts/probe_bse_official_delisting_disclosures.py --output artifacts/market-breadth/bse-current || echo 'Official BSE delisting disclosure query incomplete; C2 remains fail-closed'
-          python scripts/probe_bse_delisted_cninfo.py --output artifacts/market-breadth/bse-current || echo 'CNINFO candidate probe incomplete; historical C2 remains fail-closed'
-          echo 'Eastmoney BSE endpoint remains prohibited after five HTTP 502 failures; official BSE exchange endpoint is used instead.'
-          python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir artifacts/market-breadth/bse-current --market-dir artifacts/market-breadth/output
+          python -m py_compile scripts/probe_bse_official_universe.py scripts/probe_bse_delisted_cninfo.py scripts/probe_cninfo_bse_ipo_anchors.py scripts/enrich_bse_delisted_candidate_dates.py scripts/probe_bse_universe_status_variants.py scripts/probe_bse_issuer_code_variants.py scripts/probe_bse_candidate_issuer_history.py scripts/build_bse_historical_identity.py scripts/audit_market_breadth_identity_and_pit.py
+          bse_dir=artifacts/market-breadth/bse-current
+          python scripts/probe_bse_official_universe.py --output "$bse_dir" || echo 'Official BSE current roster unavailable/incomplete; C2 remains fail-closed'
+          python scripts/probe_bse_delisted_cninfo.py --output "$bse_dir" || echo 'CNINFO candidate probe incomplete; historical C2 remains fail-closed'
+          python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file "$bse_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-ipo-anchors || echo 'CNINFO IPO anchor search incomplete; missing dates remain UNKNOWN'
+          python scripts/enrich_bse_delisted_candidate_dates.py --input "$bse_dir/bse_delisted_candidates.jsonl" --ipo-input artifacts/market-breadth/bse-ipo-anchors/bse_ipo_anchors.jsonl --output artifacts/market-breadth/bse-delisted-date-enrichment || echo 'Official PDF lifecycle date extraction incomplete; unknown dates remain UNKNOWN'
+          python scripts/probe_bse_universe_status_variants.py --output artifacts/market-breadth/bse-global-status-variants || echo 'BSE global status variants incomplete; historical coverage remains UNKNOWN'
+          python scripts/probe_bse_issuer_code_variants.py --candidate-file "$bse_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-code-status-variants || echo 'BSE code status variants incomplete; historical coverage remains UNKNOWN'
+          python scripts/probe_bse_candidate_issuer_history.py --candidate-file "$bse_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-candidate-issuer-history || echo 'BSE per-issuer notice search incomplete; CNINFO official PDF evidence retained'
+          python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidate_date_enrichment_manifest.json --output "$bse_dir" || echo 'Historical BSE candidate master incomplete; C2 remains fail-closed'
+          echo 'Eastmoney BSE endpoint remains prohibited after five HTTP 502 failures; official BSE and CNINFO sources are used instead.'
+          python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir "$bse_dir" --market-dir artifacts/market-breadth/output
       - uses: actions/upload-artifact@v4
         if: always()
         with:
