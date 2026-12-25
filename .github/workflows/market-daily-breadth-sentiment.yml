@@ -114,12 +114,25 @@ jobs:
           mkdir -p artifacts/market-breadth
           probe_status=artifacts/market-breadth/bse-probe-command-status.tsv
           : > "$probe_status"
+          # Bound the entire serial probe suite, not only each individual request.
+          # Keep time for the final fail-closed audit and always-run checkpoint/artifact steps.
+          probe_deadline=$((SECONDS + 1200))
           run_probe() {
-            timeout 120s "$@"
+            local remaining rc
+            remaining=$((probe_deadline - SECONDS))
+            if [ "$remaining" -le 0 ]; then
+              rc=124
+              printf '%s\t%s\n' "$rc" "SUITE_DEADLINE_EXCEEDED $*" >> "$probe_status"
+              echo "PROBE_SKIPPED (suite deadline 1200s reached): $*; audit remains fail-closed"
+              return 0
+            fi
+            local budget=120
+            if [ "$remaining" -lt "$budget" ]; then budget="$remaining"; fi
+            timeout "${budget}s" "$@"
             rc=$?
             printf '%s\t%s\n' "$rc" "$*" >> "$probe_status"
             if [ "$rc" -eq 124 ]; then
-              echo "PROBE_TIMEOUT (120s): $*; checkpoint artifacts retained; audit remains fail-closed"
+              echo "PROBE_TIMEOUT (${budget}s): $*; checkpoint artifacts retained; audit remains fail-closed"
             elif [ "$rc" -ne 0 ]; then
               echo "PROBE_FAILED (exit=$rc): $*; audit remains fail-closed"
             fi
