@@ -124,7 +124,7 @@ jobs:
               rc=124
               printf '%s\t%s\n' "$rc" "SUITE_DEADLINE_EXCEEDED $*" >> "$probe_status"
               echo "PROBE_SKIPPED (suite deadline 1200s reached): $*; audit remains fail-closed"
-              return 0
+              return "$rc"
             fi
             local budget=120
             if [ "$remaining" -lt "$budget" ]; then budget="$remaining"; fi
@@ -136,7 +136,7 @@ jobs:
             elif [ "$rc" -ne 0 ]; then
               echo "PROBE_FAILED (exit=$rc): $*; audit remains fail-closed"
             fi
-            return 0
+            return "$rc"
           }
           python -m py_compile scripts/probe_bse_official_universe.py scripts/probe_bse_official_kline.py scripts/probe_bse_920_code_range.py scripts/enrich_bse_ipo_anchor_dates.py scripts/probe_bse_suspension_resumption_notices.py scripts/reconcile_bse_official_daily_bars.py scripts/probe_bse_delisted_cninfo.py scripts/probe_cninfo_bse_ipo_anchors.py scripts/enrich_bse_delisted_candidate_dates.py scripts/probe_bse_universe_status_variants.py scripts/probe_bse_issuer_code_variants.py scripts/probe_bse_candidate_issuer_history.py scripts/build_bse_historical_identity.py scripts/probe_bse_daily_report_turnover.py scripts/probe_bse_official_delisting_disclosures.py scripts/probe_bse_current_ipo_dates.py scripts/probe_bse_official_kline.py scripts/reconcile_bse_official_daily_bars.py scripts/audit_market_breadth_identity_and_pit.py
           bse_dir=artifacts/market-breadth/bse-current
@@ -167,8 +167,9 @@ jobs:
           fi
           run_probe python scripts/probe_bse_daily_report_turnover.py --market-jsonl artifacts/market-breadth/output/normalized.jsonl --output "$bse_dir/daily-turnover" || echo 'BSE daily turnover history incomplete; missing sessions remain UNKNOWN'
           echo 'Eastmoney BSE endpoint remains prohibited after five HTTP 502 failures; official BSE and CNINFO sources are used instead.'
-          run_probe python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir "$bse_dir" --market-dir artifacts/market-breadth/output
-          audit_rc=$(tail -n 1 "$probe_status" | cut -f 1)
+          python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir "$bse_dir" --market-dir artifacts/market-breadth/output
+          audit_rc=$?
+          printf '%s\t%s\n' "$audit_rc" "C2_C6_AUDIT" >> "$probe_status"
           if [ "$audit_rc" -ne 0 ]; then
             echo "FAIL_CLOSED_AUDIT_FAILED exit=$audit_rc"
             exit "$audit_rc"
