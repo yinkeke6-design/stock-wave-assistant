@@ -4,7 +4,10 @@ on:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
     paths:
       - 'scripts/probe_bse_official_delisting_disclosures.py'
-      - 'tests/test_probe_bse_official_delisting_disclosures.py'\n      - 'scripts/probe_bse_candidate_issuer_history.py'\n      - 'tests/test_probe_bse_candidate_issuer_history.py'\n      - 'scripts/probe_bse_delisted_cninfo.py'
+      - 'tests/test_probe_bse_official_delisting_disclosures.py'
+      - 'scripts/probe_bse_candidate_issuer_history.py'
+      - 'tests/test_probe_bse_candidate_issuer_history.py'
+      - 'scripts/probe_bse_delisted_cninfo.py'
       - '.github/workflows/bse-official-delisting-probe.yml'
   workflow_dispatch:
 permissions:
@@ -20,7 +23,13 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest requests
       - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py
-      - name: Query BSE official disclosure archive
+      - name: Query CNINFO delisting candidate archive
+        timeout-minutes: 3
+        run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
+      - name: Verify CNINFO candidates against BSE issuer-specific notices
+        timeout-minutes: 5
+        run: python scripts/probe_bse_candidate_issuer_history.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-candidate-issuer-history
+      - name: Query BSE recent official disclosure archive
         timeout-minutes: 8
         run: python scripts/probe_bse_official_delisting_disclosures.py --output artifacts/bse-official-disclosures
       - uses: actions/upload-artifact@v4
