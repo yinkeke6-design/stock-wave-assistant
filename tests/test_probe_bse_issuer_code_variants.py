@@ -16,3 +16,8 @@ def test_bse_variant_probe_records_candidate_listing_date_and_raw_hash(tmp_path)
     rows=[json.loads(x) for x in (tmp_path/"bse_issuer_code_variant_matches.jsonl").read_text().splitlines()]
     assert rows[0]["ipoDate"]=="2022-12-12"
     assert len(rows[0]["source_payload_sha256"])==64
+
+def test_invalid_status_variant_does_not_claim_complete_pagination(tmp_path):
+    raw=json.dumps([{"content":[]}]).encode()
+    report=probe.collect(tmp_path,["920305"],page_fetcher=lambda code,variant:raw)
+    assert report["pagination_complete"] is False
