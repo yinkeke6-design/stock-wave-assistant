@@ -5,7 +5,10 @@ import argparse, csv, hashlib, json
 from collections import defaultdict, Counter
 from datetime import datetime
 from pathlib import Path
-from scripts.strict_pit_filter import strict_pit_filter
+try:
+    from scripts.strict_pit_filter import strict_pit_filter
+except ModuleNotFoundError:
+    from strict_pit_filter import strict_pit_filter
 
 SOURCE_RUN_ID = "51800414912"
 SOURCE_ARTIFACT_ID = "17853639500"
