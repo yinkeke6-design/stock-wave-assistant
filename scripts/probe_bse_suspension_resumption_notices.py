@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Extract PIT-stamped suspension/resumption events from archived CNINFO issuer pages."""
+from __future__ import annotations
+import argparse,hashlib,json,re
+from concurrent.futures import ThreadPoolExecutor,as_completed
+from datetime import datetime,timezone
+from io import BytesIO
+from pathlib import Path
+import requests
+from pypdf import PdfReader
+
+DATE=r"(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?"
+SUSPENSION_PATTERNS=(
+    re.compile(r"(?:自|从|将于|于)?\s*"+DATE+r".{0,100}(?:停牌|暂停交易)"),
+    re.compile(r"(?:停牌|暂停交易).{0,100}(?:自|从|将于|于)?\s*"+DATE),
+)
+RESUMPTION_PATTERNS=(
+    re.compile(r"(?:自|从|将于|于)?\s*"+DATE+r".{0,100}(?:复牌|恢复交易)"),
+    re.compile(r"(?:复牌|恢复交易).{0,100}(?:自|从|将于|于)?\s*"+DATE),
+)
+SUSPENSION_TERMS=("停牌","暂停交易")
+RESUMPTION_TERMS=("复牌","恢复交易")
+
+def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
+
+def publication_time(value)->str|None:
+    try:
+        stamp=int(value)
+        if stamp<=0:return None
+        return datetime.fromtimestamp(stamp/1000,tz=timezone.utc).isoformat()
+    except (TypeError,ValueError,OSError):return None
+
+def date_value(match)->str:
+    y,m,d=map(int,match.groups())
+    from datetime import date
+    return date(y,m,d).isoformat()
+
+def extract_event_dates(text:str,event_type:str)->dict:
+    normalized=re.sub(r"\s+"," ",text or "")
+    patterns=SUSPENSION_PATTERNS if event_type=="suspension" else RESUMPTION_PATTERNS
+    matches=[]
+    for pattern in patterns:
+        for match in pattern.finditer(normalized):
+            try:day=date_value(match)
+            except ValueError:continue
+            matches.append({"date":day,"evidence":normalized[max(0,match.start()-100):min(len(normalized),match.end()+100)]})
+    unique=sorted({x["date"] for x in matches})
+    if len(unique)==1:
+        day=unique[0]
+        return {"event_date":day,"event_date_verified":True,"event_date_evidence":[x for x in matches if x["date"]==day]}
+    return {"event_date":None,"event_date_verified":False,"event_date_evidence":matches,
+            "event_date_status":"conflicting_dates" if len(unique)>1 else "no_explicit_effective_date"}
+
+def read_pdf(raw:bytes)->str:
+    reader=PdfReader(BytesIO(raw))
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
+
+def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:Path,workers:int=4,downloader=None)->dict:
+    if workers<1 or workers>8:raise ValueError("workers must be between 1 and 8")
+    output.mkdir(parents=True,exist_ok=True);pdf_dir=output/"raw-pdfs";pdf_dir.mkdir(parents=True,exist_ok=True)
+    bars=[json.loads(x) for x in bars_jsonl.read_text(encoding="utf-8").splitlines() if x.strip()]
+    zero_rows=[x for x in bars if float(x.get("turnover_cny") or 0)==0 and float(x.get("volume_shares") or 0)==0]
+    candidates={}
+    for directory in raw_pages_dirs:
+        if not directory.exists():continue
+        for path in sorted(directory.glob("*-page-*.json")):
+            raw=path.read_bytes()
+            try:payload=json.loads(raw)
+            except Exception:continue
+            for item in payload.get("announcements") or []:
+                if not isinstance(item,dict):continue
+                title=str(item.get("announcementTitle") or "")
+                has_susp=any(x in title for x in SUSPENSION_TERMS)
+                has_resume=any(x in title for x in RESUMPTION_TERMS)
+                if not has_susp and not has_resume:continue
+                code=str(item.get("secCode") or path.name.split("-page-")[0]).zfill(6)
+                aid=str(item.get("announcementId") or "")
+                adjunct=str(item.get("adjunctUrl") or "")
+                if not (len(code)==6 and code.isdigit() and aid and adjunct):continue
+                key=(code,aid)
+                candidates[key]={"code":code,"name":str(item.get("secName") or ""),
+                    "announcement_id":aid,"announcement_title":title,"announcement_time_raw":item.get("announcementTime"),
+                    "source_public_at":publication_time(item.get("announcementTime")),
+                    "source_public_at_verified":bool(publication_time(item.get("announcementTime"))),
+                    "document_url":"https://static.cninfo.com.cn/"+adjunct.lstrip("/"),
+                    "source_payload_path":str(path.relative_to(artifact_root)),
+                    "source_payload_sha256":sha256(raw),"event_types":
+                        (["suspension"] if has_susp else [])+(["resumption"] if has_resume else [])}
+    def fetch_one(item):
+        if downloader:
+            raw=downloader(item["document_url"])
+        else:
+            response=requests.get(item["document_url"],headers={"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/"},
+                                  timeout=30)
+            response.raise_for_status();raw=response.content
+        if not raw.startswith(b"%PDF"):raise ValueError("CNINFO document is not a PDF")
+        text=read_pdf(raw);digest=sha256(raw)
+        events=[]
+        for event_type in item["event_types"]:
+            parsed=extract_event_dates(text,event_type)
+            events.append({**item,**parsed,"event_type":event_type,
+                "source_pdf_sha256":digest,"source_pdf_bytes":len(raw),
+                "source_pdf_pages":len(PdfReader(BytesIO(raw)).pages)})
+        return item,raw,digest,events,None
+    events=[];hashes=[];errors=[]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures={pool.submit(fetch_one,item):key for key,item in candidates.items()}
+        for future in as_completed(futures):
+            key=futures[future]
+            try:
+                item,raw,digest,found,error=future.result()
+                pdf_path=pdf_dir/f"{item['code']}-{item['announcement_id']}.pdf"
+                pdf_path.write_bytes(raw)
+                for event in found:
+                    event["source_pdf_path"]=str(pdf_path.relative_to(output))
+                    event["source_publication_evidence"]={
+                        "published_at":event["source_public_at"],"document_id":event["announcement_id"],
+                        "document_title":event["announcement_title"],"source_field":"announcementTime",
+                        "publisher":"cninfo","url":event["document_url"],
+                        "source_payload_path":event["source_payload_path"],
+                        "source_payload_sha256":event["source_payload_sha256"]}
+                    event["source_public_at_verified"]=bool(event["source_public_at"] and len(event["source_payload_sha256"])==64)
+                    events.append(event)
+                hashes.append({"code":item["code"],"announcement_id":item["announcement_id"],"sha256":digest,
+                               "path":str(pdf_path.relative_to(output))})
+            except Exception as exc:
+                errors.append({"code":key[0],"announcement_id":key[1],"error":f"{type(exc).__name__}: {exc}"})
+    events.sort(key=lambda x:(x["code"],x.get("event_date") or "9999-99-99",x["event_type"],x["announcement_id"]))
+    body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in events).encode()
+    (output/"bse_suspension_resumption_events.jsonl").write_bytes(body)
+    verified=[x for x in events if x.get("event_date_verified") is True and x.get("source_public_at_verified") is True]
+    intervals={}
+    by_code={}
+    for event in verified:by_code.setdefault(event["code"],[]).append(event)
+    for code,items in by_code.items():
+        active_start=None
+        for event in sorted(items,key=lambda x:(x["event_date"],0 if x["event_type"]=="suspension" else 1)):
+            if event["event_type"]=="suspension":
+                if active_start is None:active_start=event["event_date"]
+            elif active_start is not None:
+                intervals.setdefault(code,[]).append([active_start,event["event_date"]]);active_start=None
+        if active_start is not None:intervals.setdefault(code,[]).append([active_start,None])
+    covered=[]
+    for row in zero_rows:
+        code=str(row.get("code") or "");day=str(row.get("trade_date") or "")
+        if any(start<=day and (end is None or day<end) for start,end in intervals.get(code,[])):
+            covered.append({"code":code,"trade_date":day})
+    manifest={"schema":"longxing.bse-suspension-resumption-events.v1",
+        "source":"CNINFO official issuer announcement pages and official PDFs",
+        "raw_page_directories":[str(x) for x in raw_pages_dirs],
+        "candidate_notice_documents":len(candidates),"event_rows":len(events),
+        "verified_event_rows":len(verified),"verified_suspension_events":sum(x["event_type"]=="suspension" for x in verified),
+        "verified_resumption_events":sum(x["event_type"]=="resumption" for x in verified),
+        "unverified_event_rows":len(events)-len(verified),"pdf_errors":errors,
+        "zero_volume_kline_rows":len(zero_rows),"zero_volume_rows_covered_by_verified_suspension":len(covered),
+        "zero_volume_rows_unclassified":len(zero_rows)-len(covered),
+        "suspension_intervals_by_code":{k:v for k,v in sorted(intervals.items())},
+        "source_payload_integrity":all(len(x["source_payload_sha256"])==64 for x in events),
+        "output_jsonl":{"path":"bse_suspension_resumption_events.jsonl","rows":len(events),"sha256":sha256(body)},
+        "pdf_hashes":hashes,
+        "coverage_complete":bool(zero_rows) and len(covered)==len(zero_rows) and not errors and all(x.get("event_date_verified") for x in events),
+        "limitation":"Only notices present in the supplied CNINFO raw-page archives are examined. A zero-volume K-line row is classified as suspension only when an explicit, PDF-verified suspension/resumption interval covers that code/date; no-trade is never inferred as suspension."}
+    (output/"bse_suspension_resumption_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps(manifest,ensure_ascii=False,indent=2));return manifest
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument("--raw-pages-dir",action="append",default=[]);p.add_argument("--artifact-root",required=True)
+    p.add_argument("--bars-jsonl",required=True);p.add_argument("--output",required=True);p.add_argument("--workers",type=int,default=4);a=p.parse_args()
+    report=collect([Path(x) for x in a.raw_pages_dir],Path(a.artifact_root),Path(a.bars_jsonl),Path(a.output),a.workers)
+    return 0 if report["coverage_complete"] else 1
+if __name__=="__main__":raise SystemExit(main())
