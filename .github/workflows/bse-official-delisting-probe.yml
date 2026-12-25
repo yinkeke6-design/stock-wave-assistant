@@ -15,6 +15,8 @@ on:
       - 'tests/test_probe_cninfo_bse_ipo_anchors.py'
       - 'scripts/probe_bse_issuer_code_variants.py'
       - 'tests/test_probe_bse_issuer_code_variants.py'
+      - 'scripts/probe_bse_universe_status_variants.py'
+      - 'tests/test_probe_bse_universe_status_variants.py'
       - '.github/workflows/bse-official-delisting-probe.yml'
   workflow_dispatch:
 permissions:
@@ -29,7 +31,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest requests pypdf
-      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py
+      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py
       - name: Query CNINFO delisting candidate archive
         timeout-minutes: 3
         run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
@@ -39,6 +41,9 @@ jobs:
       - name: Extract effective dates from official CNINFO PDFs
         timeout-minutes: 4
         run: python scripts/enrich_bse_delisted_candidate_dates.py --input artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --ipo-input artifacts/bse-ipo-anchors/bse_ipo_anchors.jsonl --output artifacts/bse-delisted-date-enrichment
+      - name: Probe BSE global official universe status variants
+        timeout-minutes: 4
+        run: python scripts/probe_bse_universe_status_variants.py --output artifacts/bse-global-status-variants
       - name: Probe BSE official roster status variants for delisted codes
         timeout-minutes: 3
         run: python scripts/probe_bse_issuer_code_variants.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-issuer-code-variants
