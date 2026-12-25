@@ -56,3 +56,34 @@ def test_bse_identity_master_retains_920xxx_kline_only_candidates_without_promot
     assert candidate["ipoDate"] is None
     assert candidate["ipoDate_verified"] is False
     assert candidate["source_public_at"] is None
+
+
+def test_bse_identity_master_attaches_verified_cninfo_ipo_pdf_to_range_candidate(tmp_path):
+    current=tmp_path/"current.csv"
+    current.write_text("code,name,list_date\n920000,安徽凤凰,20201223\n",encoding="utf-8")
+    current_manifest=tmp_path/"current-manifest.json"
+    current_manifest.write_text(json.dumps({"pages_fetched":18,"pages_expected":18}),encoding="utf-8")
+    delisted=tmp_path/"delisted.jsonl";delisted.write_text("",encoding="utf-8")
+    delisted_manifest=tmp_path/"delisted-manifest.json"
+    delisted_manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
+    candidates=tmp_path/"candidates.jsonl"
+    candidates.write_text(json.dumps({"code":"920305","first_bar_date":"2021-08-26",
+                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\n",
+                         encoding="utf-8")
+    range_manifest=tmp_path/"range-manifest.json"
+    range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
+    ipo=tmp_path/"ipo.jsonl"
+    ipo.write_text(json.dumps({"code":"920305","name":"历史候选","ipoDate":"2021-08-26",
+        "ipoDate_verified":True,"source_public_at":"2021-08-20T02:00:00+00:00",
+        "source_public_at_verified":True,"source_publication_evidence":{"document_id":"IPO305"},
+        "source_pdf_sha256":"c"*64,"document_url":"https://static.cninfo.com.cn/IPO305.pdf"})+"\n",
+        encoding="utf-8")
+    out=tmp_path/"out"
+    report=build(current,current_manifest,delisted,delisted_manifest,out,
+        range_candidates_jsonl=candidates,range_manifest_path=range_manifest,range_ipo_jsonl=ipo)
+    row=next(json.loads(x) for x in (out/"bse_historical_identity.jsonl").read_text().splitlines()
+             if json.loads(x)["code"]=="920305")
+    assert report["historical_kline_candidates_with_verified_ipoDate"]==1
+    assert row["ipoDate"]=="2021-08-26"
+    assert row["first_observed_bar_date"]=="2021-08-26"
+    assert row["source_public_at_verified"] is True
