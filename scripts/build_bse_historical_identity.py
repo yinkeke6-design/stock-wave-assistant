@@ -84,13 +84,47 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             "source_ipo_pdf_hashes":[x.get("source_ipo_pdf_sha256") for x in item.get("ipoDate_evidence",[]) if x.get("source_ipo_pdf_sha256")],
         }
         rows[code]=row;delisted_rows.append(row)
-    range_ipo={}
+    range_ipo_groups={}
     if range_ipo_jsonl and range_ipo_jsonl.exists():
         for line in range_ipo_jsonl.read_text(encoding="utf-8").splitlines():
             if not line.strip():continue
             item=json.loads(line);code=str(item.get("code") or "")
-            if code in range_ipo:raise ValueError(f"duplicate range IPO evidence code: {code}")
-            range_ipo[code]=item
+            if len(code)!=6 or not code.isdigit():continue
+            range_ipo_groups.setdefault(code,[]).append(item)
+    range_ipo={}
+    range_ipo_conflict_codes=[]
+    range_ipo_duplicate_codes=[]
+    for code, evidence_items in range_ipo_groups.items():
+        if len(evidence_items)>1:
+            range_ipo_duplicate_codes.append(code)
+        verified_items=[
+            x for x in evidence_items
+            if x.get("ipoDate_verified") is True and x.get("ipoDate") and x.get("source_pdf_sha256")
+        ]
+        verified_dates={str(x.get("ipoDate")) for x in verified_items}
+        chosen=max(verified_items or evidence_items,key=lambda x:str(x.get("source_public_at") or ""))
+        chosen=dict(chosen)
+        chosen["range_ipo_evidence_documents"]=[
+            {
+                "document_id":str(x.get("announcement_id") or (x.get("source_publication_evidence") or {}).get("document_id") or ""),
+                "document_url":x.get("document_url"),
+                "source_pdf_sha256":x.get("source_pdf_sha256"),
+                "source_public_at":x.get("source_public_at"),
+                "ipoDate":x.get("ipoDate"),
+                "ipoDate_verified":x.get("ipoDate_verified") is True,
+            }
+            for x in evidence_items
+        ]
+        if len(verified_dates)>1:
+            range_ipo_conflict_codes.append(code)
+            chosen["ipoDate"]=None
+            chosen["ipoDate_verified"]=False
+            chosen["range_ipo_date_conflict"]=True
+            chosen["range_ipo_conflicting_dates"]=sorted(verified_dates)
+        else:
+            chosen["range_ipo_date_conflict"]=False
+            chosen["range_ipo_conflicting_dates"]=[]
+        range_ipo[code]=chosen
     range_candidates=[]
     if range_candidates_jsonl and range_candidates_jsonl.exists():
         for line in range_candidates_jsonl.read_text(encoding="utf-8").splitlines():
@@ -127,6 +161,9 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
                 "source_payload_sha256":ipo.get("source_pdf_sha256") if ipo_verified else item.get("source_payload_sha256"),
                 "source_type":"CNINFO official IPO PDF + BSE K-line candidate" if ipo_verified else "BSE official K-line historical code candidate; issuer lifecycle unverified",
                 "row_status":"historical_kline_candidate",
+                "range_ipo_date_conflict":ipo.get("range_ipo_date_conflict") is True,
+                "range_ipo_conflicting_dates":ipo.get("range_ipo_conflicting_dates") or [],
+                "range_ipo_evidence_documents":ipo.get("range_ipo_evidence_documents") or [],
             }
             rows[code]=row;range_candidates.append(row)
     range_manifest=json.loads(range_manifest_path.read_text(encoding="utf-8")) if range_manifest_path and range_manifest_path.exists() else {}
@@ -152,6 +189,8 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "historical_kline_candidates_with_verified_ipoDate":sum(x["ipoDate_verified"] for x in range_candidates),
         "historical_kline_candidates_with_verified_publication":sum(x["source_public_at_verified"] for x in range_candidates),
         "range_ipo_evidence_input_sha256":sha256(range_ipo_jsonl.read_bytes()) if range_ipo_jsonl and range_ipo_jsonl.exists() else None,
+        "range_ipo_duplicate_evidence_codes":sorted(range_ipo_duplicate_codes),
+        "range_ipo_conflicting_verified_date_codes":sorted(range_ipo_conflict_codes),
         "historical_kline_range_scan_complete":range_manifest.get("range_scan_complete") is True,
         "historical_kline_range_manifest_sha256":sha256(range_manifest_path.read_bytes()) if range_manifest_path and range_manifest_path.exists() else None,
         "delisted_lifecycle_rows_with_verified_ipo_and_out_dates":len(verified_lifecycle),
