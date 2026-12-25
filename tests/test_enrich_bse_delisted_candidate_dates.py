@@ -26,3 +26,8 @@ def test_does_not_treat_ipo_announcement_date_as_first_listing_date():
     result=extract_ipo_date("本公告于2021年11月15日发布，敬请关注。")
     assert result["ipoDate"] is None
     assert result["ipoDate_verified"] is False
+
+def test_extracts_ipo_date_from_sponsor_summary_wording():
+    result=extract_ipo_date("发行人于2021年11月15日在北京证券交易所上市。")
+    assert result["ipoDate"] == "2021-11-15"
+    assert result["ipoDate_verified"] is True
