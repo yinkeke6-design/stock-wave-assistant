@@ -3,7 +3,10 @@
 from __future__ import annotations
 import argparse,hashlib,json
 from pathlib import Path
-try:\n    from .enrich_bse_delisted_candidate_dates import download_pdf,_read_pdf,extract_ipo_date\nexcept ImportError:\n    from enrich_bse_delisted_candidate_dates import download_pdf,_read_pdf,extract_ipo_date
+try:
+    from .enrich_bse_delisted_candidate_dates import download_pdf,_read_pdf,extract_ipo_date
+except ImportError:
+    from enrich_bse_delisted_candidate_dates import download_pdf,_read_pdf,extract_ipo_date
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
 
