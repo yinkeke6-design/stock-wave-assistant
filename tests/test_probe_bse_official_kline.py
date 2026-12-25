@@ -25,3 +25,25 @@ def test_bse_official_kline_rejects_duplicate_trade_dates():
         assert "duplicate" in str(exc)
     else:
         raise AssertionError("duplicate BSE K-line dates must fail closed")
+
+
+def test_bse_kline_probe_resumes_completed_raw_payload_without_refetch(tmp_path):
+    calls=[]
+    report=probe.collect(["920680","920681"],tmp_path,
+                         fetcher=lambda code,url:(calls.append(code) or fixture()),workers=2)
+    assert report["coverage_complete"] is True
+    assert set(calls)=={"920680","920681"}
+    resumed=probe.collect(["920680","920681"],tmp_path,
+                          fetcher=lambda code,url:(_ for _ in ()).throw(AssertionError("must resume")),workers=2)
+    assert resumed["coverage_complete"] is True
+    assert resumed["checkpoint"]["completed_codes"]==2
+
+
+def test_bse_kline_probe_refuses_changed_code_universe_with_old_checkpoint(tmp_path):
+    probe.collect(["920680"],tmp_path,fetcher=lambda code,url:fixture())
+    try:
+        probe.collect(["920680","920681"],tmp_path,fetcher=lambda code,url:fixture())
+    except ValueError as exc:
+        assert "universe changed" in str(exc)
+    else:
+        raise AssertionError("stale checkpoint must not be reused")
