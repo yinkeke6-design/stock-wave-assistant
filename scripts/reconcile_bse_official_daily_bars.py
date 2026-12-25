@@ -200,7 +200,7 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
             if difference!=0:turnover_mismatches.append({"trade_date":day,"kline_turnover_cny":str(observed_turnover),"official_turnover_cny":str(official_turnover),"difference_cny":str(difference)})
         per_session.append({"trade_date":day,"expected_codes_by_observed_lifecycle_interval":len(expected_codes),
             "observed_codes":len(observed),"zero_trade_no_volume_codes":len(zero_trade),"positive_turnover_codes":len(positive),
-            "unexplained_missing_codes":len(missing),"missing_code_sample":missing[:20],"kline_turnover_cny":str(observed_turnover),
+            "unexplained_missing_codes":len(missing),"missing_code_sample":missing[:20],"missing_codes":missing,"zero_trade_codes":zero_trade,"positive_turnover_codes_list":positive,"kline_turnover_cny":str(observed_turnover),
             "official_turnover_cny":str(official_turnover) if official_turnover is not None else None,
             "turnover_difference_cny":str(difference) if difference is not None else None,"turnover_match":difference==0 if difference is not None else False,
             "official_report_count_fields":{k:report_row.get(k) for k in ("gpgsjs","hqcjzs","hqcjbs","drxzjs")},
