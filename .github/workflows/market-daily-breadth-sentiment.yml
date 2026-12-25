@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install --upgrade pip pytest akshare baostock
+      - run: python -m pip install --upgrade pip pytest akshare baostock pypdf
       - run: python -m pytest -q tests/test_collect_market_daily_breadth_sentiment_history.py tests/test_reconcile_market_breadth_sessions.py tests/test_audit_market_breadth_identity_and_pit.py tests/test_probe_bse_eastmoney.py tests/test_probe_bse_delisted_cninfo.py tests/test_probe_bse_official_universe.py tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py
       - name: Compile and probe full BaoStock universe plus cross-year samples
         timeout-minutes: 10
