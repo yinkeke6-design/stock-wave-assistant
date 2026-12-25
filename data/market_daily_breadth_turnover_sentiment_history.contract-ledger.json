@@ -392,8 +392,8 @@
     }
   ],
   "latest_validation": {
-    "updated_at": "2026-12-25T05:51:26Z",
-    "status": "CI_GREEN_C2_C6_STILL_BLOCKED_WITH_VERIFIED_BSE_DELISTED_CANDIDATE_EVIDENCE",
+    "updated_at": "2026-12-25T10:42:49Z",
+    "status": "CI_GREEN_CURRENT_IPO_FULL_HISTORY_PROBE_PARTIAL_C2_C6_BLOCKED",
     "runs": [
       {
         "run_id": "51617204900",
@@ -538,6 +538,27 @@
         "c2_pass": false,
         "c6_pass": false,
         "contract_pass": false
+      },
+      {
+        "run_id": "51770227996",
+        "head_sha": "212608ce14ac4e1f9675958534bd08dba5e289b3",
+        "conclusion": "success",
+        "artifact_id": "17843680502",
+        "artifact_size_bytes": 53228802,
+        "artifact_zip_sha256": "25d219c4286c73b073e60cdc7507a2f903d11e8be0fca1a3af63a560dea564df",
+        "local_download_sha256_verified": true,
+        "current_bse_rows": 360,
+        "current_ipo_rows": 360,
+        "current_ipo_completed_codes": 319,
+        "current_ipo_verified_dates_and_publication": 55,
+        "current_ipo_missing_dates": 305,
+        "current_ipo_errors": 41,
+        "current_ipo_page_payloads": 3609,
+        "current_ipo_checkpoint_sha256": "9b18f2c847175a1540346beb8ab8ee2e7a4d339a588799e093f8ab8ddd9213a4",
+        "current_ipo_jsonl_sha256": "4bb767e8c3dc42f5e506efc54a6f5a735ed96684e48771aeb2a12d7659f9d9b2",
+        "c2": false,
+        "c6": false,
+        "contract_pass": false
       }
     ],
     "verified_artifact_findings": {
@@ -585,25 +606,43 @@
       "bse_reconciliation_unexplained_missing_rows": 0,
       "bse_reconciliation_suspension_classification": "UNKNOWN",
       "live_records": 113,
-      "live_records_with_verified_official_source_public_at": 0
+      "live_records_with_verified_official_source_public_at": 0,
+      "current_bse_roster_rows": 360,
+      "current_ipo_rows": 360,
+      "current_ipo_completed_codes": 319,
+      "current_ipo_verified_ipo_dates_with_cninfo_publication_time": 55,
+      "current_ipo_missing_verified_ipo_dates": 305,
+      "current_ipo_retryable_or_terminal_errors": 41,
+      "current_ipo_page_payloads": 3609,
+      "current_ipo_full_history_pagination": true,
+      "current_ipo_checkpoint_resume": true,
+      "historical_bse_lifecycle_rows_with_verified_ipo_out_dates": 57,
+      "historical_bse_current_rows_missing_verified_ipoDate": 305,
+      "per_session_reconciliation_present": false,
+      "live_records_missing_verified_official_source_public_at": 113
     },
     "remaining_blockers": [
-      "C2: official BSE current roster is complete at 360/360; two CNINFO delisted candidates (920305/云创退 and 920680/广道退) now have official-PDF-verified BSE listing and effective delisting dates, with PDF SHA-256. This is not an exhaustive historical issuer master: all 360 current issuers still lack verified BSE admission/IPO dates. A 1,242-session K-line/official-daily-report reconciliation matched turnover on 1,241 sessions with zero unexplained missing rows, but expected membership is derived from observed K-line lifecycle intervals and zero-volume rows are not verified suspensions; therefore C2 remains false.",
-      "C6: the two CNINFO delisting notices have verified official source_public_at timestamps and document IDs, but these are not the 113 normalized market-breadth observations. All 113 normalized rows still lack row-matched official source_public_at, publisher URL, document ID and payload-hash provenance; retrieval known_at cannot substitute."
+      "C2: current BSE roster is complete at 360/360, but only 55 current issuers have official-PDF-verified BSE admission dates with matching CNINFO announcement publication timestamps; 305 current issuers remain without verified BSE IPO/admission dates. The current IPO collector completed 319/360 issuer histories; 41 issuer queries failed with CNINFO 502/504/read-timeout errors. Full-history pagination and checkpoint evidence are retained; this is not complete coverage.",
+      "C2: historical BSE candidate master remains 362 rows (360 current + 2 delisted with official-PDF-verified IPO/out dates). CNINFO delisting query pagination is complete for its two phrases but does not prove exhaustive historical BSE issuer coverage. No hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation is attached; BaoStock BSE instrument count remains 0.",
+      "C6: all 113 normalized market observations still lack row-matched timezone-aware official source_public_at plus official publisher URL, document ID and payload-hash provenance. The two CNINFO delisting timestamps and 55 current issuer announcement timestamps are not publication evidence for these 113 market observations."
     ],
     "decision": "PARTIAL_NOT_ACCEPTED",
     "latest_run": {
-      "run_id": "51733731704",
-      "head_sha": "6b03f79c799c8760bb1f4004d58c73a1098b9171",
+      "run_id": "51770227996",
+      "head_sha": "212608ce14ac4e1f9675958534bd08dba5e289b3",
       "conclusion": "success",
-      "job_id": "159928461633",
-      "artifact_id": "17827967962",
-      "artifact_size_bytes": 3045275,
-      "artifact_zip_sha256": "c58c54fcd2430f27bb700a293ff6362a5d9686372a8fa5d6d57f1a7fd4180e30",
+      "artifact_id": "17843680502",
+      "artifact_zip_sha256": "25d219c4286c73b073e60cdc7507a2f903d11e8be0fca1a3af63a560dea564df",
       "local_download_sha256_verified": true,
-      "contract_pass": false,
+      "current_bse_rows": 360,
+      "current_ipo_rows": 360,
+      "current_ipo_completed_codes": 319,
+      "current_ipo_verified_dates": 55,
+      "current_ipo_missing_dates": 305,
+      "current_ipo_errors": 41,
       "C2": false,
-      "C6": false
+      "C6": false,
+      "contract_pass": false
     },
     "new_evidence_2026_12_25": {
       "bse_official_delisting_notice_probe": {
@@ -647,6 +686,23 @@
         "C2": false,
         "C6": false
       }
+    },
+    "current_ipo_full_history_probe": {
+      "run_id": "51770227996",
+      "artifact_id": "17843680502",
+      "artifact_zip_sha256": "25d219c4286c73b073e60cdc7507a2f903d11e8be0fca1a3af63a560dea564df",
+      "current_roster_rows": 360,
+      "results": 360,
+      "completed_codes": 319,
+      "verified_ipo_dates_and_publication": 55,
+      "missing_verified_ipo_dates": 305,
+      "errors": 41,
+      "page_payloads": 3609,
+      "max_pages_per_issuer": 40,
+      "workers": 6,
+      "checkpoint_sha256": "9b18f2c847175a1540346beb8ab8ee2e7a4d339a588799e093f8ab8ddd9213a4",
+      "output_jsonl_sha256": "4bb767e8c3dc42f5e506efc54a6f5a735ed96684e48771aeb2a12d7659f9d9b2",
+      "coverage_complete": false
     }
   },
   "official_bse_source_replacement": {
