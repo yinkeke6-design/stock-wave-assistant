@@ -32,7 +32,7 @@ def resolve_org_id(session:requests.Session,code:str)->str:
 
 def fetch_page(session:requests.Session,code:str,org_id:str,page:int)->dict:
     data={
-        "stock":f"{code},{org_id}","searchkey":"上市公告书","plate":"",
+        "stock":f"{code},{org_id}","searchkey":"","plate":"",
         "category":"","trade":"","column":"szse","pageNum":str(page),
         "pageSize":str(PAGE_SIZE),"tabName":"fulltext","sortName":"",
         "sortType":"","limit":"","showTitle":"",
@@ -76,7 +76,7 @@ def collect(output:Path,candidate_codes:list[str],org_resolver=resolve_org_id,pa
                 fetched+=len(rows)
                 for row in rows:
                     title=str(row.get("announcementTitle") or "")
-                    if "上市公告书" not in title:continue
+                    if not any(term in title for term in ("上市公告书","上市公告","挂牌公告","首次公开发行","公开发行股票并在北京证券交易所上市")):continue
                     if any(term in title for term in ("向特定对象","定向发行","增发","新增股份","再融资")):continue
                     aid=str(row.get("announcementId") or "")
                     if not aid:continue
