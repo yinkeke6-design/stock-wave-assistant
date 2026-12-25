@@ -31,3 +31,8 @@ def test_extracts_ipo_date_from_sponsor_summary_wording():
     result=extract_ipo_date("发行人于2021年11月15日在北京证券交易所上市。")
     assert result["ipoDate"] == "2021-11-15"
     assert result["ipoDate_verified"] is True
+
+def test_extracts_bse_listing_time_from_sponsor_work_summary():
+    result=extract_ipo_date("本次证券上市时间 2021 年 11 月 15 日平移至北京证券交易所上市。")
+    assert result["ipoDate"] == "2021-11-15"
+    assert result["ipoDate_verified"] is True
