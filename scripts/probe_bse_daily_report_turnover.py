@@ -37,15 +37,22 @@ def fetch(session:requests.Session,trade_date:str)->bytes:
     response.raise_for_status()
     return response.content
 
+def normalize_date(value)->str|None:
+    if value is None:return None
+    text=str(value).strip().replace("/","-")
+    if len(text)==8 and text.isdigit():return f"{text[:4]}-{text[4:6]}-{text[6:8]}"
+    if len(text)>=10:return text[:10]
+    return None
+
 def collect(market_jsonl:Path|None,dates:list[str],output:Path,fetcher=None)->dict:
     output.mkdir(parents=True,exist_ok=True);raw_dir=output/"raw";raw_dir.mkdir(parents=True,exist_ok=True)
-    expected=set(dates)
+    expected={normalize_date(x) for x in dates if normalize_date(x)}
     if market_jsonl:
         for line in market_jsonl.read_text(encoding="utf-8").splitlines():
             if not line.strip():continue
             row=json.loads(line)
             value=row.get("trade_date") or row.get("date") or (row.get("source_record") or {}).get("trade_date")
-            if value:expected.add(str(value).replace("/","-")[:10])
+            normalized=normalize_date(value)\n            if normalized:expected.add(normalized)
     sessions=sorted(expected)
     session=requests.Session();session.headers.update(HEADERS)
     successes=[];empty=[];failures=[];hashes=[]
