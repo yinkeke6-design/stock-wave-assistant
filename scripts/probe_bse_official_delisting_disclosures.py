@@ -33,7 +33,7 @@ def parse_jsonp(raw:str):
  try: payload=json.loads(text)
  except json.JSONDecodeError as exc:raise ValueError(f"invalid BSE disclosure JSONP: {raw[:160]!r}") from exc
  if not isinstance(payload,list) or not payload or not isinstance(payload[0],dict):
-  raise ValueError("BSE disclosure response has no result object")
+  raise ValueError(f"BSE disclosure response has no result object: {raw[:500]!r}")
  data=payload[0].get("data")
  if not isinstance(data,dict) or not isinstance(data.get("content"),list) or "totalElements" not in data:
   raise ValueError("BSE disclosure response lacks data/content/totalElements")
@@ -81,7 +81,9 @@ def collect(output:Path,page_fetcher=None):
  all_docs={};reports=[];errors=[]
  try:
   for keyword in KEYWORDS:
-   first=fetch(keyword,0);total,rows,pages=parse_jsonp(first.decode("utf-8","replace"))
+   first=fetch(keyword,0)
+   (output/"first-response-"+str(KEYWORDS.index(keyword))+".txt").write_text(first.decode("utf-8","replace"),encoding="utf-8")
+   total,rows,pages=parse_jsonp(first.decode("utf-8","replace"))
    if pages>MAX_PAGES:raise RuntimeError(f"unsafe BSE disclosure pages={pages}")
    page_hashes=[]
    for page in range(pages):
