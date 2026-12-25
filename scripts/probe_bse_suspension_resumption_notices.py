@@ -20,6 +20,7 @@ RESUMPTION_PATTERNS=(
 )
 SUSPENSION_TERMS=("停牌","暂停交易")
 RESUMPTION_TERMS=("复牌","恢复交易")
+EXCLUDE_TITLE_TERMS=("停牌前一个交易日","停牌前十大股东","停牌前十名股东")
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
 
@@ -72,11 +73,11 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                 title=str(item.get("announcementTitle") or "")
                 has_susp=any(x in title for x in SUSPENSION_TERMS)
                 has_resume=any(x in title for x in RESUMPTION_TERMS)
-                if not has_susp and not has_resume:continue
+                if (not has_susp and not has_resume) or any(term in title for term in EXCLUDE_TITLE_TERMS):continue
                 code=str(item.get("secCode") or path.name.split("-page-")[0]).zfill(6)
                 aid=str(item.get("announcementId") or "")
                 adjunct=str(item.get("adjunctUrl") or "")
-                if not (len(code)==6 and code.isdigit() and aid and adjunct):continue
+                if not (len(code)==6 and code.isdigit() and code in {str(x.get("code") or "") for x in bars} and aid and adjunct):continue
                 key=(code,aid)
                 candidates[key]={"code":code,"name":str(item.get("secName") or ""),
                     "announcement_id":aid,"announcement_title":title,"announcement_time_raw":item.get("announcementTime"),
