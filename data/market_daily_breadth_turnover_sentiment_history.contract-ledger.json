@@ -4,7 +4,7 @@
   "stage": "S2",
   "pr": 161,
   "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-  "head_sha_before_this_ledger_commit": "9b0633d347b80f5423c31d3c7f27657471d9b3f6",
+  "head_sha_before_this_ledger_commit": "b9c2624f0361b5a38a91b5da28babb38164e1ec0",
   "status": "partial",
   "gate_status": "BLOCKED",
   "contract_pass": false,
@@ -77,7 +77,19 @@
           "normalized_rows": 113,
           "rows_new_this_process": 81
         }
-      ]
+      ],
+      "latest_verified_run": {
+        "run_id": "51707537369",
+        "rows_success": 113,
+        "empty_unverified": 0,
+        "failed": 0,
+        "duplicate_primary_keys": 0,
+        "raw_rows": 113,
+        "normalized_rows": 113,
+        "rows_new_this_process": 81,
+        "resumed_tasks": 1,
+        "strict_pit_ready": false
+      }
     },
     "cninfo_delisting_candidates": {
       "candidate_rows": 2,
@@ -172,6 +184,13 @@
       "artifact_id": "17772819230",
       "size_bytes": 269882,
       "sha256": "ef53b37411766430888dea16c4eb29187aa2fb219ec779cc3045d9a99d3f7735",
+      "local_sha256_verified": true
+    },
+    {
+      "run_id": "51707537369",
+      "artifact_id": "17817218428",
+      "size_bytes": 272155,
+      "sha256": "c3ccd0b4f5ca80aba69091312fce8d417ac92e10b326d3de7d52ad57ce3adf05",
       "local_sha256_verified": true
     }
   ],
@@ -352,7 +371,7 @@
     }
   ],
   "latest_validation": {
-    "updated_at": "2026-12-24T15:45:13Z",
+    "updated_at": "2026-12-25T02:15:04Z",
     "status": "CI_GREEN_CONTRACT_BLOCKED",
     "runs": [
       {
@@ -372,6 +391,17 @@
         "artifact_id": "17780711993",
         "artifact_zip_sha256": "91d40112417bb79e9652ca931ad3b91070f2566429dcfb2809805472b7d60a84",
         "local_download_sha256_verified": true
+      },
+      {
+        "run_id": "51707537369",
+        "head_sha": "b9c2624f0361b5a38a91b5da28babb38164e1ec0",
+        "conclusion": "success",
+        "job_id": "159843526508",
+        "artifact_id": "17817218428",
+        "artifact_zip_sha256": "c3ccd0b4f5ca80aba69091312fce8d417ac92e10b326d3de7d52ad57ce3adf05",
+        "local_download_sha256_verified": true,
+        "pytest": "selected suite passed (26 tests from prior same-suite run; latest job step success)",
+        "forced_kill_resume": true
       }
     ],
     "verified_artifact_findings": {
@@ -393,6 +423,8 @@
       "cninfo_unique_codes": 2,
       "cninfo_query_reported_total": null,
       "cninfo_pagination_complete": false,
+      "cninfo_query_pages": 9,
+      "cninfo_query_rows": 231,
       "official_historical_bse_roster_rows": 0,
       "official_historical_bse_delisted_rows": 0,
       "per_session_reconciliation": false,
@@ -401,8 +433,8 @@
       "contract_pass": false
     },
     "remaining_blockers": [
-      "C2: BaoStock snapshot excludes BSE; CNINFO search returned only two delisting candidates and no reported_total, so pagination and historical identity coverage cannot be proven; no per-session reconciliation artifact exists.",
-      "C6: all 113 market-proxy observations lack verified official publication timestamps and source-document payload provenance; known_at is retrieval time only."
+      "C2: BaoStock universe excludes BSE; CNINFO returned 231 announcement search rows across 9 pages but no reported_total, with pagination_complete=false and only 2 deduplicated candidate codes; no authenticated complete historical BSE roster or per-session expected/observed/suspended/missing reconciliation.",
+      "C6: all 113 market proxy observations lack verified official source_public_at and matching official source-document provenance; known_at is retrieval/persistence time only."
     ],
     "decision": "PARTIAL_NOT_ACCEPTED"
   }
