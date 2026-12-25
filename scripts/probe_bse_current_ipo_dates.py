@@ -45,6 +45,10 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
     checkpoint_path=output/"checkpoint.json"
     results_path=output/"bse_current_ipo_dates.jsonl"
     checkpoint=json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    current_roster_hash=sha256(current_csv.read_bytes())
+    prior_roster_hash=checkpoint.get("current_roster_input_sha256")
+    if prior_roster_hash and prior_roster_hash!=current_roster_hash:
+        raise ValueError("current BSE roster input changed; refusing to reuse stale IPO checkpoint")
     completed=set(checkpoint.get("completed_codes",[]))
     page_hashes=list(checkpoint.get("page_payloads",[]))
     results={}
@@ -61,7 +65,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
         atomic_write(results_path,body)
         state={"schema":"longxing.bse-current-ipo-checkpoint.v1","completed_codes":sorted(completed),
                "page_payloads":page_hashes,"errors":list(errors.values()),
-               "current_roster_input_sha256":sha256(current_csv.read_bytes())}
+               "current_roster_input_sha256":current_roster_hash}
         atomic_write(checkpoint_path,(json.dumps(state,ensure_ascii=False,indent=2)+"\n").encode())
 
     try:
@@ -145,7 +149,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
     verified=sum(bool(x.get("ipoDate_verified") is True and x.get("source_public_at_verified") is True and x.get("source_pdf_sha256")) for x in results.values())
     manifest={
         "schema":"longxing.bse-current-ipo-dates.v1","source":"CNINFO official issuer announcement search and official PDF",
-        "current_roster_input_sha256":sha256(current_csv.read_bytes()),"current_roster_rows":len(issuers),
+        "current_roster_input_sha256":current_roster_hash,"current_roster_rows":len(issuers),
         "results":len(results),"completed_codes":len(completed),"rows_with_verified_ipoDate_and_publication":verified,
         "rows_missing_verified_ipoDate":len(issuers)-sum(x.get("ipoDate_verified") is True for x in results.values()),
         "rows_missing_publication_timestamp":len(issuers)-sum(x.get("source_public_at_verified") is True for x in results.values()),
