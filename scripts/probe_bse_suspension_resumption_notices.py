@@ -132,8 +132,10 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                                 "document_url":"https://static.cninfo.com.cn/"+adjunct.lstrip("/"),
                                 "source_payload_path":relative,"source_payload_sha256":sha256(raw),
                                 "event_types":(["suspension"] if has_susp else [])+(["resumption"] if has_resume else [])})
-                        if expected is not None and fetched>=expected:break
-                        if not rows or len(rows)<30:break
+                        if not rows or len(rows)<30:
+                            if expected is not None and fetched<expected:
+                                live_search_errors.append({"code":code,"searchkey":keyword,"error":"short page before reported totalRecord"})
+                            break
                         time.sleep(0.12)
             except Exception as exc:
                 live_search_errors.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
