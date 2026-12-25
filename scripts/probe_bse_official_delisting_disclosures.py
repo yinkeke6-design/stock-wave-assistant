@@ -7,6 +7,7 @@ master. IPO/out dates remain UNKNOWN unless the official row supplies them.
 from __future__ import annotations
 import argparse, hashlib, json, math, re, time
 from pathlib import Path
+from datetime import datetime
 from urllib.parse import urlencode
 import requests
 
@@ -49,11 +50,11 @@ def _new_session():
 
 def fetch_page(session,keyword,page):
  form=[
-  ("startTime",""),("endTime",""),("isNewThree","1"),("page",str(page)),
+  ("startTime","2000-01-01"),("endTime",datetime.now().date().isoformat()),("isNewThree","1"),("siteId","1"),("page",str(page)),
   ("companyCd",""),("keyword",keyword),("sortfield","xxssdq"),("sorttype","asc"),
   ("xxfcbj[]","2"),
  ]
- for field in ("companyCd","companyName","disclosureTitle","disclosurePostTitle","destFilePath","publishDate","xxfcbj","fileExt","xxzrlx"):
+ for field in ("companyCd","companyName","disclosureTitle","announcementTitle","disclosurePostTitle","destFilePath","publishDate","disclosureCode","xxfcbj","fileExt","xxzrlx"):
   form.append(("needFields[]",field))
  callback=f"jQueryLongxing{int(time.time()*1000)}{page}"
  r=session.post(ENDPOINT,params={"callback":callback},data=form,timeout=25,allow_redirects=False)
