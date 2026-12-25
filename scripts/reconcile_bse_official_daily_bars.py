@@ -5,6 +5,7 @@ import argparse,hashlib,json,time,os
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from collections import defaultdict
 from decimal import Decimal,InvalidOperation
+from datetime import datetime
 from pathlib import Path
 import requests
 
@@ -220,7 +221,7 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
         "zero_volume_rows_unclassified":len(unclassified_zero_rows),
         "suspension_event_audit":event_audit,
         "suspension_classification":("VERIFIED: every zero-volume K-line row is covered by a PDF-verified CNINFO suspension/resumption interval" if suspension_verified else f"UNKNOWN: {len(unclassified_zero_rows)}/{len(zero_volume_rows)} zero-volume rows lack a verified issuer-specific suspension interval"),
-        "source_public_at_verified_rows":0,"c2_eligible":all_turnover_match and no_unexplained_missing and suspension_verified and False,
+        "source_public_at_verified_rows":0,"c2_eligible":False,
         "checkpoint":{"path":"checkpoint.json","completed_reports":len(completed),"expected_reports":len(sessions),
                       "sha256":sha256(checkpoint_path.read_bytes())},
         "raw_report_hashes":sorted(hashes,key=lambda x:x["trade_date"]),
