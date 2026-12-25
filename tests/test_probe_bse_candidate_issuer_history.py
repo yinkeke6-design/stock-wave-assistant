@@ -46,7 +46,7 @@ def test_candidate_history_checkpoint_resumes_and_revalidates_raw_pages(tmp_path
     raw_page=next((out/"bse-company-notice-pages").glob("920681-layer-*-page-0000.json"))
     raw_page.write_bytes(b"tampered")
     refetched=probe.collect(out,["920681"],page_fetcher=fetch)
-    assert len(calls)==0
+    assert len(calls)==len(probe.LAYERS)
     assert refetched["pagination_complete"] is True
     refreshed=json.loads((out/"checkpoint.json").read_text())
     assert refreshed["completed_codes"]==["920681"]
