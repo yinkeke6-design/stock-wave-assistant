@@ -49,7 +49,7 @@ def collect(output:Path,page_fetcher=None)->dict:
                 raw_path=raw_dir/f"xxfcbj-{variant}-empty-probe.json"
                 raw_path.write_bytes(first)
                 hashes.append({"page":0,"rows":len(rows),"sha256":sha256(first),"path":str(raw_path.relative_to(output)),"empty_probe":True})
-            for page in range(min(total_pages, 5)):
+            for page in range(total_pages):
                 raw=first if page==0 else (page_fetcher(variant,page) if page_fetcher else fetch(session,variant,page))
                 page_obj,rows=parse_page(raw)
                 raw_path=raw_dir/f"xxfcbj-{variant}-page-{page:04d}.json";raw_path.write_bytes(raw)
@@ -85,7 +85,7 @@ def collect(output:Path,page_fetcher=None)->dict:
         "rows_total":len(unique),"unique_security_codes":len({r["code"] for r in unique.values()}),
         "pagination_complete":bool(reports) and all(x["pagination_complete"] for x in reports) and not errors,
         "historical_delisted_coverage_verified":False,
-        "limitation":"Only status variants 0 and 1 are probed here; variant 2 is covered by the separate 18-page official current roster probe. Variants with more than five pages are intentionally marked incomplete for follow-up. A returned list is not assumed to mean delisted without official field semantics.",
+        "limitation":"Status variants 0 and 1 are fully paginated; variant 2 is covered by the separate official current roster probe. A returned list is not assumed to mean delisted without official field semantics, and row lifecycle fields still require independent verification from issuer documents."
         "output_jsonl":{"path":"bse_status_variant_universe.jsonl","rows":len(unique),"sha256":sha256(jsonl)},
     }
     (output/"bse_universe_status_variants_manifest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
