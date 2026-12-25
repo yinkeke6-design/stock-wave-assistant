@@ -109,10 +109,9 @@ def collect(output:Path,candidate_codes:list[str],org_resolver=resolve_org_id,pa
                         "document_url":"https://static.cninfo.com.cn/"+str(row.get("adjunctUrl") or "").lstrip("/"),
                         "source_payload_sha256":sha256(raw),"source_url":ANNOUNCEMENT,
                     }
-                if expected_total is not None and fetched>=expected_total:
-                    short_page=True;break
                 if not rows or len(rows)<PAGE_SIZE:
-                    short_page=True;break
+                    short_page=expected_total is None or fetched>=expected_total
+                    break
                 time.sleep(0.2)
             complete=short_page or (expected_total is not None and fetched==expected_total)
             results.append({"code":code,"org_id":org_id,"reported_total":expected_total,"rows_fetched":fetched,"pages_fetched":len([x for x in page_hashes if x["code"]==code]),"pagination_complete":complete,"anchor_rows":sum(a["code"]==code for a in anchors.values())})
