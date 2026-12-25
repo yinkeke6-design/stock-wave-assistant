@@ -38,3 +38,30 @@ def test_bse_kline_reconciliation_fails_on_unexplained_gap(tmp_path):
     assert result["all_sessions_turnover_reconciled"] is True
     assert result["all_observed_lifecycle_intervals_gap_free"] is False
     assert result["unexplained_missing_rows"]==1
+
+
+def test_bse_daily_report_reconciliation_resumes_from_hash_verified_raw_pages(tmp_path):
+    bars=tmp_path/"bars.jsonl"
+    write_bars(bars,[{"code":"920000","trade_date":"2021-11-15","turnover_cny":100,"volume_shares":10}])
+    out=tmp_path/"out"
+    calls=[]
+    first=reconcile(bars,out,fetcher=lambda day:(calls.append(day) or report(day,100)),sleep_seconds=0,workers=2)
+    assert first["checkpoint"]["completed_reports"]==1
+    second=reconcile(bars,out,fetcher=lambda day:(_ for _ in ()).throw(AssertionError("must resume")),
+                     sleep_seconds=0,workers=2)
+    assert second["all_sessions_turnover_reconciled"] is True
+    assert calls==["2021-11-15"]
+
+
+def test_bse_daily_report_reconciliation_rejects_stale_checkpoint_input(tmp_path):
+    bars=tmp_path/"bars.jsonl"
+    write_bars(bars,[{"code":"920000","trade_date":"2021-11-15","turnover_cny":100,"volume_shares":10}])
+    out=tmp_path/"out"
+    reconcile(bars,out,fetcher=lambda day:report(day,100),sleep_seconds=0)
+    write_bars(bars,[{"code":"920000","trade_date":"2021-11-15","turnover_cny":101,"volume_shares":10}])
+    try:
+        reconcile(bars,out,fetcher=lambda day:report(day,101),sleep_seconds=0)
+    except ValueError as exc:
+        assert "input changed" in str(exc)
+    else:
+        raise AssertionError("stale report checkpoint must be rejected")
