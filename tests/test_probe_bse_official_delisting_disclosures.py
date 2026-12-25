@@ -8,12 +8,14 @@ def payload(total, rows, pages=None):
 def row(code,title,pub,path):
  return {"companyCd":code,"companyName":"测试公司","announcementTitle":title,"publishDate":pub,"destFilePath":path}
 
-def test_official_bse_delisting_disclosures_are_paginated_and_hashed(tmp_path):
- pages={
-  ("终止上市",0):payload(2,[row("920305","终止上市暨摘牌公告","2026-07-28","/files/a.pdf")],2),
-  ("终止上市",1):payload(2,[row("920680","终止上市并摘牌公告","2025-12-30","/files/b.pdf")],2),
-  ("摘牌",0):payload(0,[],1),
- }
+def empty_queries():
+ return {(keyword,0):payload(0,[],1) for keyword in probe.KEYWORDS}
+
+def test_official_bse_delisting_disclosures_searches_broader_terms_and_hashes(tmp_path):
+ pages=empty_queries()
+ pages[("终止上市",0)]=payload(2,[row("920305","终止上市暨摘牌公告","2026-07-28","/files/a.pdf")],2)
+ pages[("终止上市",1)]=payload(2,[row("920680","终止上市并摘牌公告","2025-12-30","/files/b.pdf")],2)
+ pages[("退市",0)]=payload(1,[row("920305","关于公司股票退市的公告","2026-07-29","/files/c.pdf")],1)
  report=probe.collect(tmp_path,page_fetcher=lambda kw,p:pages[(kw,p)])
  assert report["pagination_complete"] is True
  assert report["candidate_rows"]==2
@@ -23,13 +25,12 @@ def test_official_bse_delisting_disclosures_are_paginated_and_hashed(tmp_path):
  assert all(x["source_public_at_verified"] is False and x["publication_date_observed"] for x in rows)
  assert all(x["ipoDate"] is None and x["outDate"] is None for x in rows)
  assert len(report["candidate_jsonl"]["sha256"])==64
+ assert set(probe.KEYWORDS)=={"终止上市","摘牌","退市","终止挂牌","退市整理"}
 
 def test_official_bse_disclosure_total_drift_fails_closed(tmp_path):
- pages={
-  ("终止上市",0):payload(2,[row("920305","终止上市公告","2026-07-28","/files/a.pdf")],2),
-  ("终止上市",1):payload(3,[row("920680","摘牌公告","2025-12-30","/files/b.pdf")],3),
-  ("摘牌",0):payload(0,[],1),
- }
+ pages=empty_queries()
+ pages[("终止上市",0)]=payload(2,[row("920305","终止上市公告","2026-07-28","/files/a.pdf")],2)
+ pages[("终止上市",1)]=payload(3,[row("920680","摘牌公告","2025-12-30","/files/b.pdf")],3)
  try:probe.collect(tmp_path,page_fetcher=lambda kw,p:pages[(kw,p)])
  except RuntimeError as exc:assert "pagination changed" in str(exc)
  else:raise AssertionError("total drift must fail closed")
