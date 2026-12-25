@@ -46,9 +46,13 @@ jobs:
       - name: Probe BSE global official universe status variants
         timeout-minutes: 3
         run: python scripts/probe_bse_universe_status_variants.py --output artifacts/bse-global-status-variants
-      - name: Smoke test BSE official full-history K-line for active and delisted issuers
-        timeout-minutes: 4
-        run: python scripts/probe_bse_official_kline.py --code 920000 --code 920305 --code 920680 --output artifacts/bse-official-kline-smoke
+      - name: Collect official BSE daily bars for current and delisted issuer candidates
+        timeout-minutes: 10
+        run: |
+          python scripts/probe_bse_official_kline.py \
+            --current-csv artifacts/cninfo-bse-delisted-candidates/bse_securities.csv \
+            --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl \
+            --output artifacts/bse-official-kline-history
       - name: Probe BSE official roster status variants for delisted codes
         timeout-minutes: 3
         run: python scripts/probe_bse_issuer_code_variants.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-issuer-code-variants
