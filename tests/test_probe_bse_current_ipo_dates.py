@@ -53,3 +53,22 @@ def test_missing_ipo_anchor_fails_closed(tmp_path):
                    page_fetcher=lambda *_:{"totalRecord":0,"announcements":[]})
     assert report["coverage_complete"] is False
     assert report["rows_missing_verified_ipoDate"]==1
+
+
+def test_completed_issuer_checkpoint_is_resumed_without_refetch(tmp_path):
+    current=tmp_path/"current.csv"
+    current.write_text("code,name,list_date\n920003,续跑股份,2021-11-15\n",encoding="utf-8")
+    out=tmp_path/"out"
+    calls={"resolve":0}
+    def resolve(*_):
+        calls["resolve"]+=1
+        return "ORG"
+    def fetch(*_):
+        return {"totalRecord":0,"announcements":[]}
+    first=collect(current,out,org_resolver=resolve,page_fetcher=fetch)
+    assert first["completed_codes"]==1
+    assert calls["resolve"]==1
+    second=collect(current,out,org_resolver=lambda *_: (_ for _ in ()).throw(AssertionError("must resume")),
+                   page_fetcher=lambda *_: (_ for _ in ()).throw(AssertionError("must resume")))
+    assert second["completed_codes"]==1
+    assert second["results"]==1
