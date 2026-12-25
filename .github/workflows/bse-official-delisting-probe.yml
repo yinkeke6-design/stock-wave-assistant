@@ -29,6 +29,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: bse-delisting-probe-${{ github.ref_name }}
+  cancel-in-progress: true
 jobs:
   probe:
     runs-on: ubuntu-latest
