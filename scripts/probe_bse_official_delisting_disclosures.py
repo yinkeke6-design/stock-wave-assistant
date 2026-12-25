@@ -14,7 +14,7 @@ import requests
 BASE="https://www.bse.cn"
 LANDING=BASE+"/disclosure/announcement.html"
 ENDPOINT=BASE+"/disclosureInfoController/initDisclosureList.do"
-KEYWORDS=("终止上市","摘牌")
+KEYWORDS=("终止上市","摘牌","退市","终止挂牌","退市整理")
 PAGE_SIZE=20
 MAX_PAGES=1000
 HEADERS={
@@ -101,7 +101,7 @@ def collect(output:Path,page_fetcher=None):
      path=str(row.get("destFilePath") or "").strip()
      published=str(row.get("publishDate") or "").strip()
      code=str(row.get("companyCd") or "").strip()
-     if not any(term in title for term in ("终止上市","摘牌")):continue
+     if not any(term in title for term in ("终止上市","摘牌","退市","终止挂牌")):continue
      key=path or hashlib.sha256(json.dumps(row,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
      all_docs[key]={
       "code":code if code.isdigit() and len(code)==6 else None,
