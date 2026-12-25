@@ -6,7 +6,8 @@ not proof that the BSE historical issuer universe is complete.
 """
 from __future__ import annotations
 import argparse, hashlib, json, time
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.parse import urlencode
 import requests
@@ -74,12 +75,12 @@ def _session() -> requests.Session:
     landing.raise_for_status()
     return session
 
-def fetch_page(session: requests.Session, code: str, page: int, layer: tuple[str, ...]) -> bytes:
+def fetch_page(session: requests.Session, code: str, page: int, layer: tuple[str, ...], start_date: str, end_date: str) -> bytes:
     form = [
         ("page", str(page)), ("pageNum", str(page)), ("pageSize", str(PAGE_SIZE)),
         ("companyCd", code), ("isNewThree", "1"),
-        ("startTime", "2000-01-01"), ("endTime", datetime.now().date().isoformat()),
-        ("keyword", ""), ("sortfield", "xxssdq"), ("sorttype", "asc"), ("siteId", "6"),
+        ("startTime", start_date), ("endTime", end_date),
+        ("keyword", ""), ("sortfield", "xxssdq"), ("sorttype", "asc"),
     ]
     for value in layer:
         form.append(("xxfcbj[]", value))
@@ -95,13 +96,29 @@ def fetch_page(session: requests.Session, code: str, page: int, layer: tuple[str
     response.raise_for_status()
     return response.content
 
-def collect(output: Path, candidate_codes: list[str], page_fetcher=None) -> dict:
+def collect(output: Path, candidate_codes: list, page_fetcher=None) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     raw_dir = output / "bse-company-notice-pages"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    codes = list(dict.fromkeys(c for c in candidate_codes if c.isdigit() and len(c) == 6))
+    candidate_rows = []
+    seen_codes = set()
+    for item in candidate_codes:
+        row = item if isinstance(item, dict) else {"code": str(item)}
+        code = str(row.get("code") or "")
+        if code.isdigit() and len(code) == 6 and code not in seen_codes:
+            seen_codes.add(code)
+            candidate_rows.append({"code": code, "source_public_at": row.get("source_public_at")})
+    codes = [row["code"] for row in candidate_rows]
     results, evidence_rows, errors = [], [], []
-    for code in codes:
+    for candidate in candidate_rows:
+        code = candidate["code"]
+        publication = candidate.get("source_public_at")
+        try:
+            local_day = datetime.fromisoformat(str(publication).replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Shanghai")).date() if publication else None
+        except ValueError:
+            local_day = None
+        start_date = (local_day - timedelta(days=7)).isoformat() if local_day else "2000-01-01"
+        end_date = (local_day + timedelta(days=7)).isoformat() if local_day else datetime.now().date().isoformat()
         found = False
         selected_layer = None
         code_pages = []
@@ -114,7 +131,7 @@ def collect(output: Path, candidate_codes: list[str], page_fetcher=None) -> dict
                 short_page = False
                 seen = set()
                 while page < MAX_PAGES:
-                    raw = page_fetcher(code, page, layer) if page_fetcher else fetch_page(session, code, page, layer)
+                    raw = page_fetcher(code, page, layer) if page_fetcher else fetch_page(session, code, page, layer, start_date, end_date)
                     payload = parse_jsonp(raw.decode("utf-8", "replace"))
                     rows, total = extract_rows(payload)
                     if expected_total is None:
@@ -132,7 +149,7 @@ def collect(output: Path, candidate_codes: list[str], page_fetcher=None) -> dict
                     if signature:
                         seen.add(signature)
                     code_pages.append({
-                        "code": code, "layer": list(layer), "page": page,
+                        "code": code, "start_date": start_date, "end_date": end_date, "layer": list(layer), "page": page,
                         "rows": len(rows), "sha256": sha256(raw),
                         "path": str(raw_path.relative_to(output)),
                     })
@@ -166,7 +183,7 @@ def collect(output: Path, candidate_codes: list[str], page_fetcher=None) -> dict
                     raise RuntimeError(f"{code} exceeded MAX_PAGES={MAX_PAGES}")
                 complete = short_page or (expected_total is not None and fetched >= expected_total)
                 results.append({
-                    "code": code, "layer": list(layer), "reported_total": expected_total,
+                    "code": code, "start_date": start_date, "end_date": end_date, "layer": list(layer), "reported_total": expected_total,
                     "rows_fetched": fetched, "pages_fetched": page + 1,
                     "pagination_complete": complete,
                 })
@@ -211,12 +228,11 @@ def main():
     parser.add_argument("--candidate-code", action="append", default=[])
     parser.add_argument("--candidate-file")
     args = parser.parse_args()
-    codes = list(args.candidate_code)
+    codes = [{"code": code} for code in args.candidate_code]
     if args.candidate_file:
         for line in Path(args.candidate_file).read_text(encoding="utf-8").splitlines():
             if line.strip():
-                row = json.loads(line)
-                codes.append(str(row.get("code") or ""))
+                codes.append(json.loads(line))
     report = collect(Path(args.output), codes)
     return 0 if not report["errors"] and report["pagination_complete"] else 1
 
