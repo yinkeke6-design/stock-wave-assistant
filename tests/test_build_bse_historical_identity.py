@@ -1,21 +1,44 @@
-import csv,json
+import csv,hashlib,json
 from scripts.build_bse_historical_identity import build
 
-def test_bse_identity_master_keeps_current_and_verified_delisted_rows_separate(tmp_path):
+def write_current(tmp_path, rows, complete=True):
     current=tmp_path/"current.csv"
-    current.write_text("code,name,list_date\n920000,安徽凤凰,20201223\n920001,纬达光电,20221227\n",encoding="utf-8")
-    current_manifest=tmp_path/"current-manifest.json"
-    current_manifest.write_text(json.dumps({"pages_fetched":18,"pages_expected":18,"page_payloads":[{"page":i} for i in range(18)]}),encoding="utf-8")
+    with current.open("w",newline="",encoding="utf-8") as handle:
+        writer=csv.writer(handle)
+        writer.writerow(["code","name","list_date","list_date_source_field"])
+        writer.writerows(rows)
+    digest=hashlib.sha256(current.read_bytes()).hexdigest()
+    manifest=tmp_path/"current-manifest.json"
+    manifest.write_text(json.dumps({
+        "source_authenticity_verified":True,
+        "current_universe_complete":complete,
+        "pages_fetched":18 if complete else 17,
+        "pages_expected":18,
+        "page_payloads":[{"page":i,"sha256":f"{i:064x}"} for i in range(18 if complete else 17)],
+        "csv":{"sha256":digest,"rows":len(rows)},
+    }),encoding="utf-8")
+    return current,manifest
+
+def write_delisted(tmp_path, item=None):
     delisted=tmp_path/"delisted.jsonl"
-    delisted.write_text(json.dumps({
+    delisted.write_text((json.dumps(item,ensure_ascii=False)+"\\n") if item else "",encoding="utf-8")
+    manifest=tmp_path/"delisted-manifest.json"
+    manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
+    return delisted,manifest
+
+def test_bse_identity_master_verifies_current_dates_from_complete_official_roster_and_keeps_delisted_separate(tmp_path):
+    current,current_manifest=write_current(tmp_path,[
+        ["920000","安徽凤凰","20201223","xxgprq"],
+        ["920001","纬达光电","20221227","fxssrq"],
+    ])
+    delisted_item={
         "code":"920680","name":"广道退","ipoDate":"2021-11-15","ipoDate_verified":True,
         "outDate":"2026-01-05","outDate_verified":True,
         "source_public_at":"2025-12-30T16:00:00+00:00","source_public_at_verified":True,
         "document_url":"https://static.cninfo.com.cn/finalpage/delist.pdf",
         "source_pdf_sha256":"a"*64,"source_pdf_pages":3,"ipoDate_evidence":[{"source_ipo_pdf_sha256":"b"*64}]
-    },ensure_ascii=False)+"\n",encoding="utf-8")
-    delisted_manifest=tmp_path/"delisted-manifest.json"
-    delisted_manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
+    }
+    delisted,delisted_manifest=write_delisted(tmp_path,delisted_item)
     out=tmp_path/"out"
     report=build(current,current_manifest,delisted,delisted_manifest,out)
     rows=[json.loads(x) for x in (out/"bse_historical_identity.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -24,23 +47,33 @@ def test_bse_identity_master_keeps_current_and_verified_delisted_rows_separate(t
     assert report["current_roster_pages_fetched"]==18
     assert report["current_roster_pages_expected"]==18
     assert report["delisted_search_pagination_complete"] is True
-    assert report["current_rows_missing_verified_bse_ipoDate"]==2
+    assert report["current_rows_with_verified_bse_ipoDate"]==2
+    assert report["current_rows_missing_verified_bse_ipoDate"]==0
     assert report["coverage_complete"] is False
-    assert next(x for x in rows if x["code"]=="920000")["ipoDate"] is None
+    first=next(x for x in rows if x["code"]=="920000")
+    assert first["ipoDate"]=="20201223"
+    assert first["ipoDate_verified"] is True
+    assert first["ipo_date_source_field"]=="xxgprq"
+    assert first["source_url"]=="https://www.bse.cn/nqxxController/nqxxCnzq.do"
+    assert first["source_payload_sha256"]==hashlib.sha256(current.read_bytes()).hexdigest()
+    assert first["source_public_at_verified"] is False
 
+def test_incomplete_or_unhashed_current_roster_does_not_verify_listing_dates(tmp_path):
+    current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]],complete=False)
+    delisted,delisted_manifest=write_delisted(tmp_path)
+    out=tmp_path/"out"
+    report=build(current,current_manifest,delisted,delisted_manifest,out)
+    row=json.loads((out/"bse_historical_identity.jsonl").read_text().splitlines()[0])
+    assert report["current_rows_missing_verified_bse_ipoDate"]==1
+    assert row["ipoDate"] is None
+    assert row["ipoDate_verified"] is False
 
 def test_bse_identity_master_retains_920xxx_kline_only_candidates_without_promoting_first_bar_to_ipo(tmp_path):
-    current=tmp_path/"current.csv"
-    current.write_text("code,name,list_date\n920000,安徽凤凰,20201223\n",encoding="utf-8")
-    current_manifest=tmp_path/"current-manifest.json"
-    current_manifest.write_text(json.dumps({"pages_fetched":18,"pages_expected":18}),encoding="utf-8")
-    delisted=tmp_path/"delisted.jsonl"
-    delisted.write_text("",encoding="utf-8")
-    delisted_manifest=tmp_path/"delisted-manifest.json"
-    delisted_manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
+    current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]],complete=False)
+    delisted,delisted_manifest=write_delisted(tmp_path)
     candidates=tmp_path/"candidates.jsonl"
     candidates.write_text(json.dumps({"code":"920305","first_bar_date":"2021-08-26",
-                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\n",
+                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\\n",
                          encoding="utf-8")
     range_manifest=tmp_path/"range-manifest.json"
     range_manifest.write_text(json.dumps({"range_scan_complete":False}),encoding="utf-8")
@@ -57,18 +90,12 @@ def test_bse_identity_master_retains_920xxx_kline_only_candidates_without_promot
     assert candidate["ipoDate_verified"] is False
     assert candidate["source_public_at"] is None
 
-
 def test_bse_identity_master_attaches_verified_cninfo_ipo_pdf_to_range_candidate(tmp_path):
-    current=tmp_path/"current.csv"
-    current.write_text("code,name,list_date\n920000,安徽凤凰,20201223\n",encoding="utf-8")
-    current_manifest=tmp_path/"current-manifest.json"
-    current_manifest.write_text(json.dumps({"pages_fetched":18,"pages_expected":18}),encoding="utf-8")
-    delisted=tmp_path/"delisted.jsonl";delisted.write_text("",encoding="utf-8")
-    delisted_manifest=tmp_path/"delisted-manifest.json"
-    delisted_manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
+    current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]],complete=False)
+    delisted,delisted_manifest=write_delisted(tmp_path)
     candidates=tmp_path/"candidates.jsonl"
     candidates.write_text(json.dumps({"code":"920305","first_bar_date":"2021-08-26",
-                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\n",
+                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\\n",
                          encoding="utf-8")
     range_manifest=tmp_path/"range-manifest.json"
     range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
@@ -76,7 +103,7 @@ def test_bse_identity_master_attaches_verified_cninfo_ipo_pdf_to_range_candidate
     ipo.write_text(json.dumps({"code":"920305","name":"历史候选","ipoDate":"2021-08-26",
         "ipoDate_verified":True,"source_public_at":"2021-08-20T02:00:00+00:00",
         "source_public_at_verified":True,"source_publication_evidence":{"document_id":"IPO305"},
-        "source_pdf_sha256":"c"*64,"document_url":"https://static.cninfo.com.cn/IPO305.pdf"})+"\n",
+        "source_pdf_sha256":"c"*64,"document_url":"https://static.cninfo.com.cn/IPO305.pdf"})+"\\n",
         encoding="utf-8")
     out=tmp_path/"out"
     report=build(current,current_manifest,delisted,delisted_manifest,out,
