@@ -76,7 +76,7 @@ def collect(output:Path,candidate_codes:list[str],org_resolver=resolve_org_id,pa
                 fetched+=len(rows)
                 for row in rows:
                     title=str(row.get("announcementTitle") or "")
-                    if not any(term in title for term in ("上市公告书","上市公告","挂牌公告","首次公开发行","公开发行股票并在北京证券交易所上市")):continue
+                    if not any(term in title for term in ("上市公告书","上市公告","挂牌公告","首次公开发行","公开发行股票并在北京证券交易所上市","保荐工作总结报告书","上市保荐书","上市申请文件")):continue
                     if any(term in title for term in ("向特定对象","定向发行","增发","新增股份","再融资")):continue
                     aid=str(row.get("announcementId") or "")
                     if not aid:continue
