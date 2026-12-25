@@ -1,0 +1,56 @@
+name: Pledge, reduction and unlock history collector tests
+on:
+  push:
+    branches:
+      - 'fix/pledge-unlock-timeout-and-partial-artifact-20261223'
+    paths:
+      - 'scripts/collect_pledge_reduction_unlocks_history.py'
+      - 'tests/test_collect_pledge_reduction_unlocks_history.py'
+      - '.github/workflows/pledge-reduction-unlocks-history.yml'
+  pull_request:
+    paths:
+      - 'scripts/collect_pledge_reduction_unlocks_history.py'
+      - 'tests/test_collect_pledge_reduction_unlocks_history.py'
+      - '.github/workflows/pledge-reduction-unlocks-history.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest akshare
+      - run: python -m pytest -q tests/test_collect_pledge_reduction_unlocks_history.py
+
+  bounded-source-smoke:
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip akshare
+      - name: Run bounded real-source smoke (one page per paged feed)
+        run: >-
+          python scripts/collect_pledge_reduction_unlocks_history.py
+          --start-date 20261201
+          --end-date 20261223
+          --retries 1
+          --timeout-seconds 60
+          --max-pages-per-feed 1
+          --output-dir artifacts/reduction-unlocks-smoke
+      - name: Upload bounded smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reduction-unlocks-bounded-smoke-${{ github.run_id }}
+          path: artifacts/reduction-unlocks-smoke/
+          if-no-files-found: warn
+          retention-days: 14
