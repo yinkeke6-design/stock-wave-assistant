@@ -42,13 +42,23 @@ def collect(current_csv:Path,output:Path,start:int=DEFAULT_START,end:int=DEFAULT
         for line in results_path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 row=json.loads(line);results[row["code"]]=row
+    # Completed HTTP payloads are trusted only while their archived bytes still match.
+    for code,row in list(results.items()):
+        if row.get("status") in ("official_kline_found","official_kline_empty","official_endpoint_404"):
+            raw_path=output/str(row.get("raw_path") or "")
+            try:
+                raw=raw_path.read_bytes()
+                if not row.get("sha256") or sha256(raw)!=row["sha256"]:
+                    raise ValueError("raw payload hash mismatch")
+            except Exception:
+                results.pop(code,None);completed.discard(code)
     errors={x["code"]:x for x in checkpoint.get("errors",[]) if x.get("code")}
 
     def persist():
         body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(results.values(),key=lambda x:x["code"])).encode()
         atomic_write(results_path,body)
         state={"schema":"longxing.bse-920-code-range-checkpoint.v1","current_roster_sha256":current_hash,
-               "completed_codes":sorted(completed),"errors":list(errors.values())}
+               "completed_codes":sorted(completed),"completed_payload_sha256":{k:results[k]["sha256"] for k in sorted(completed) if results.get(k,{}).get("sha256")},"errors":list(errors.values())}
         atomic_write(checkpoint_path,(json.dumps(state,ensure_ascii=False,indent=2)+"\n").encode())
 
     def probe(code:str):
@@ -71,7 +81,10 @@ def collect(current_csv:Path,output:Path,start:int=DEFAULT_START,end:int=DEFAULT
         except requests.HTTPError as exc:
             status=getattr(getattr(exc,"response",None),"status_code",None)
             if status==404:
-                return code,{"code":code,"status":"official_endpoint_404","bar_rows":0},None
+                raw=getattr(exc.response,"content",b"") or b""
+                raw_path=raw_dir/f"{code}.http-404.bin";atomic_write(raw_path,raw)
+                return code,{"code":code,"status":"official_endpoint_404","bar_rows":0,
+                             "sha256":sha256(raw),"raw_path":str(raw_path.relative_to(output))},None
             return code,{"code":code,"status":"error","error":f"{type(exc).__name__}: {exc}"},{"code":code,"error":f"{type(exc).__name__}: {exc}"}
         except Exception as exc:
             return code,{"code":code,"status":"error","error":f"{type(exc).__name__}: {exc}"},{"code":code,"error":f"{type(exc).__name__}: {exc}"}
