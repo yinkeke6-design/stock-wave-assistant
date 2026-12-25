@@ -18,7 +18,7 @@ def test_official_bse_delisting_disclosures_searches_broader_terms_and_hashes(tm
  pages[("退市",0)]=payload(1,[row("920305","关于公司股票退市的公告","2026-07-29","/files/c.pdf")],1)
  report=probe.collect(tmp_path,page_fetcher=lambda kw,p:pages[(kw,p)])
  assert report["pagination_complete"] is True
- assert report["candidate_rows"]==2
+ assert report["candidate_rows"]==3
  assert report["candidate_unique_codes"]==2
  rows=[json.loads(x) for x in (tmp_path/"bse_official_delisting_disclosures.jsonl").read_text().splitlines()]
  assert {x["code"] for x in rows}=={"920305","920680"}
