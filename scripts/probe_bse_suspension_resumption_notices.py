@@ -61,6 +61,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
     output.mkdir(parents=True,exist_ok=True);pdf_dir=output/"raw-pdfs";pdf_dir.mkdir(parents=True,exist_ok=True)
     bars=[json.loads(x) for x in bars_jsonl.read_text(encoding="utf-8").splitlines() if x.strip()]
     zero_rows=[x for x in bars if float(x.get("turnover_cny") or 0)==0 and float(x.get("volume_shares") or 0)==0]
+    bar_codes={str(x.get("code") or "") for x in bars}
     candidates={}
     for directory in raw_pages_dirs:
         if not directory.exists():continue
@@ -77,7 +78,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                 code=str(item.get("secCode") or path.name.split("-page-")[0]).zfill(6)
                 aid=str(item.get("announcementId") or "")
                 adjunct=str(item.get("adjunctUrl") or "")
-                if not (len(code)==6 and code.isdigit() and code in {str(x.get("code") or "") for x in bars} and aid and adjunct):continue
+                if not (len(code)==6 and code.isdigit() and code in bar_codes and aid and adjunct):continue
                 key=(code,aid)
                 candidates[key]={"code":code,"name":str(item.get("secName") or ""),
                     "announcement_id":aid,"announcement_title":title,"announcement_time_raw":item.get("announcementTime"),
