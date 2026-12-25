@@ -17,7 +17,7 @@ def test_collect_verifies_current_issuer_ipo_dates_and_preserves_source_evidence
         return "ORG001"
 
     def fetch(_session,code,org,page,searchkey):
-        assert (code,org,page,searchkey)==("920001","ORG001",1,"上市公告书")
+        assert (code,org,page,searchkey)==("920001","ORG001",1,"")
         return {"totalRecord":1,"announcements":[{
             "announcementId":"ANN001","announcementTitle":"北京证券交易所上市公告书",
             "announcementTime":1760000000000,"adjunctUrl":"2026/10/01/ANN001.pdf"
