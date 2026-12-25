@@ -40,7 +40,7 @@ def test_bse_identity_master_retains_920xxx_kline_only_candidates_without_promot
     delisted_manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
     candidates=tmp_path/"candidates.jsonl"
     candidates.write_text(json.dumps({"code":"920305","first_bar_date":"2021-08-26",
-                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\\n",
+                                      "last_bar_date":"2026-07-29","source_payload_sha256":"a"*64})+"\n",
                          encoding="utf-8")
     range_manifest=tmp_path/"range-manifest.json"
     range_manifest.write_text(json.dumps({"range_scan_complete":False}),encoding="utf-8")
