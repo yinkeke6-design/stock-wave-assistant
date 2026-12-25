@@ -73,9 +73,18 @@ def verified_suspension_events(events_jsonl:Path|None,artifact_root:Path|None)->
             pdf_ok=pdf_path.is_file() and sha256(pdf_path.read_bytes())==row.get("source_pdf_sha256")
         except OSError:
             payload_ok=pdf_ok=False
+        try:
+            datetime.strptime(str(row.get("event_date") or ""),"%Y-%m-%d")
+            event_date_valid=True
+        except ValueError:
+            event_date_valid=False
+        try:
+            pdf_metadata_valid=int(row.get("source_pdf_pages") or 0)>0 and int(row.get("source_pdf_bytes") or 0)>0
+        except (TypeError,ValueError):
+            pdf_metadata_valid=False
         valid=(
-            row.get("event_date_verified") is True and bool(row.get("event_date")) and bool(row.get("event_date_evidence"))
-            and int(row.get("source_pdf_pages") or 0)>0 and int(row.get("source_pdf_bytes") or 0)>0
+            row.get("event_date_verified") is True and event_date_valid and bool(row.get("event_date_evidence"))
+            and pdf_metadata_valid
             and row.get("event_type") in ("suspension","resumption")
             and row.get("source_public_at_verified") is True and timezone_aware
             and evidence.get("published_at")==row.get("source_public_at")
