@@ -17,7 +17,7 @@ def sha256(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
-            page_fetcher=fetch_page, downloader=download_pdf, extractor=extract_ipo_date) -> dict:
+            page_fetcher=fetch_page, downloader=download_pdf, extractor=extract_ipo_date, pdf_reader=_read_pdf) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     raw_dir=output/"raw-pages"; raw_dir.mkdir(parents=True, exist_ok=True)
     pdf_dir=output/"raw-pdfs"; pdf_dir.mkdir(parents=True, exist_ok=True)
@@ -66,7 +66,8 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                 aid=str(selected["announcementId"])
                 url="https://static.cninfo.com.cn/"+str(selected["adjunctUrl"]).lstrip("/")
                 pdf=downloader(url)
-                parsed=extractor(_read_pdf(pdf)[0])
+                pdf_text,pdf_pages=pdf_reader(pdf)
+                parsed=extractor(pdf_text)
                 pub=publication_time(selected)
                 row={
                     "code":code,"name":name,"announcement_id":aid,
@@ -80,7 +81,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                         "source_payload_sha256":page_hashes[-1]["sha256"]
                     },
                     "source_url":url,"source_pdf_sha256":sha256(pdf),"source_pdf_bytes":len(pdf),
-                    "source_pdf_pages":_read_pdf(pdf)[1],"source_pdf_path":f"raw-pdfs/{code}-{aid}.pdf",
+                    "source_pdf_pages":pdf_pages,"source_pdf_path":f"raw-pdfs/{code}-{aid}.pdf",
                     "search_key":SEARCH_KEY,"search_pages_fetched":pages_seen
                 }
                 (output/row["source_pdf_path"]).write_bytes(pdf)
