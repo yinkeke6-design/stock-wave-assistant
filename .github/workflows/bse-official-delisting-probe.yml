@@ -3,6 +3,8 @@ on:
   push:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
     paths:
+      - 'scripts/reconcile_bse_official_daily_bars.py'
+      - 'tests/test_reconcile_bse_official_daily_bars.py'
       - 'scripts/probe_bse_official_universe.py'
       - 'tests/test_probe_bse_official_universe.py'
       - 'scripts/probe_bse_official_delisting_disclosures.py'
@@ -35,7 +37,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest requests pypdf
-      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py tests/test_probe_bse_official_kline.py
+      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py tests/test_probe_bse_official_kline.py tests/test_reconcile_bse_official_daily_bars.py
       - name: Query CNINFO delisting candidate archive
         timeout-minutes: 3
         run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
@@ -57,7 +59,14 @@ jobs:
           python scripts/probe_bse_official_kline.py \
             --current-csv artifacts/bse-current/bse_securities.csv \
             --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl \
-            --output artifacts/bse-official-kline-history
+            --output artifacts/bse-official-kline-history\n      - name: Reconcile BSE K-lines against every official daily market report
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          python scripts/reconcile_bse_official_daily_bars.py \
+            --bars-jsonl artifacts/bse-official-kline-history/bse_official_daily_bars.jsonl \
+            --output artifacts/bse-daily-reconciliation \
+            --start-date 2021-11-15
       - name: Probe BSE official roster status variants for delisted codes
         timeout-minutes: 3
         run: python scripts/probe_bse_issuer_code_variants.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-issuer-code-variants
