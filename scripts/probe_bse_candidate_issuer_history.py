@@ -146,7 +146,7 @@ def collect(output: Path, candidate_codes: list, page_fetcher=None) -> dict:
             "errors": errors,
             "page_payloads": all_code_pages,
         }
-        raw = (json.dumps(state, ensure_ascii=False, sort_keys=True, indent=2) + "\\n").encode()
+        raw = (json.dumps(state, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
         tmp = checkpoint_path.with_suffix(".json.tmp")
         tmp.write_bytes(raw)
         with tmp.open("rb") as stream:
