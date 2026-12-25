@@ -922,14 +922,14 @@
     "C6: all 105 normalized observations lack verified official source_public_at; BaoStock daily endpoint exposes trade date only, and retrieval known_at cannot substitute."
   ],
   "evidence_paths": {
-    "C2.universe_source": "data/c2-c6-evidence/universe_source.json",
-    "C2.mismatch_1019_csv": "data/c2-c6-evidence/mismatch_1019_sample50.csv",
-    "C2.mismatch_1019_jsonl": "data/c2-c6-evidence/mismatch_1019_sample50.jsonl",
-    "C2.suspension_link": "data/c2-c6-evidence/suspension_link_sample50.jsonl",
-    "C6.source_pit_note": "data/c2-c6-evidence/source_pit_note.json",
-    "C6.record_pit_status": "data/c2-c6-evidence/c6_record_pit_status.jsonl",
-    "C6.strict_pit_eligible": "data/c2-c6-evidence/strict_pit_eligible.jsonl",
-    "evidence.manifest": "data/c2-c6-evidence/manifest.json",
+    "C2.universe_source": "artifacts/c2-c6-evidence/universe_source.json",
+    "C2.mismatch_1019_csv": "artifacts/c2-c6-evidence/mismatch_1019_sample50.csv",
+    "C2.mismatch_1019_jsonl": "artifacts/c2-c6-evidence/mismatch_1019_sample50.jsonl",
+    "C2.suspension_link": "artifacts/c2-c6-evidence/suspension_link_sample50.jsonl",
+    "C6.source_pit_note": "artifacts/c2-c6-evidence/source_pit_note.json",
+    "C6.record_pit_status": "artifacts/c2-c6-evidence/c6_record_pit_status.jsonl",
+    "C6.strict_pit_eligible": "artifacts/c2-c6-evidence/strict_pit_eligible.jsonl",
+    "evidence.manifest": "artifacts/c2-c6-evidence/manifest.json",
     "C6.strict_filter_code": "scripts/strict_pit_filter.py",
     "C6.strict_filter_tests": "tests/test_strict_pit_filter.py"
   },
@@ -944,6 +944,7 @@
     "unknown_records_excluded": 105,
     "C2": "NO",
     "C6": "NO",
-    "note": "Frozen historical evidence snapshot. A later run 51805068110 reports 1242/1242 turnover matches (0 mismatches); the 1019-day sample is explicitly tied to source run 51800414912 and is not the latest mismatch count."
+    "note": "Frozen historical evidence snapshot. A later run 51805068110 reports 1242/1242 turnover matches (0 mismatches); the 1019-day sample is explicitly tied to source run 51800414912 and is not the latest mismatch count.",
+    "evidence_artifact_workflow": ".github/workflows/c2-c6-evidence-export.yml"
   }
-}
+}\n
