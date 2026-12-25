@@ -98,8 +98,11 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
         if isinstance(parsed_pdf,tuple):text,pages=parsed_pdf
         else:text,pages=parsed_pdf,None
         digest=sha256(raw)
+        event_types=set(item["event_types"])
+        if any(term in text for term in SUSPENSION_TERMS):event_types.add("suspension")
+        if any(term in text for term in RESUMPTION_TERMS):event_types.add("resumption")
         events=[]
-        for event_type in item["event_types"]:
+        for event_type in sorted(event_types):
             parsed=extract_event_dates(text,event_type)
             events.append({**item,**parsed,"event_type":event_type,
                 "source_pdf_sha256":digest,"source_pdf_bytes":len(raw),
