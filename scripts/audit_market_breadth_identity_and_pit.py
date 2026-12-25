@@ -138,8 +138,16 @@ def audit(source_dir, bse_dir, market_dir):
         )
     if not reconciliation_ok:
         c2_blockers.append(
-            f"Missing hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation; "
+            f"Missing or incomplete hash-backed per-session official-report reconciliation; "
             f"BaoStock BSE instrument count={len(bao_bse_codes)}."
+        )
+    if reconciliation and reconciliation.get("independent_historical_roster_verified") is not True:
+        c2_blockers.append(
+            "Per-session expected membership is derived from observed K-line first/last intervals, not an independent complete historical BSE roster."
+        )
+    if reconciliation and reconciliation.get("suspension_classification_verified") is not True:
+        c2_blockers.append(
+            f"{reconciliation.get('zero_volume_rows', 0)} zero-volume K-line rows remain unclassified; no official per-issuer suspension/resumption notice mapping has been verified."
         )
     c2_pass = not c2_blockers
 
@@ -197,7 +205,7 @@ def audit(source_dir, bse_dir, market_dir):
         "historical_bse_current_rows_missing_verified_ipoDate": sum(not r.get("ipoDate_verified") for r in current_rows),
         "historical_bse_roster_official_and_timestamped": historical_official,
         "historical_bse_manifest": historical_manifest,
-        "per_session_reconciliation_present": reconciliation_ok,
+        "per_session_reconciliation_present": reconciliation_ok,\n        "bse_daily_reconciliation_summary": {k:reconciliation.get(k) for k in ("sessions_expected","sessions_with_official_report","turnover_exact_match_sessions","turnover_mismatch_sessions","zero_volume_rows","unexplained_missing_rows","independent_historical_roster_verified","suspension_classification_verified","verified_suspension_notice_rows")},
         "bse_daily_reconciliation_manifest": reconciliation,
         "C2": {"pass": c2_pass, "blockers": c2_blockers},
         "live_records": len(normalized),
