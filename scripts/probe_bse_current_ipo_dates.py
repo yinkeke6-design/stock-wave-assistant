@@ -79,6 +79,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
             selected=None
             selected_parsed=None
             selected_pdf=None
+            selected_pdf_pages=None
             selected_page_path=None
             pages_seen=0
             total_pages=None
@@ -111,7 +112,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                                          "ipoDate_verified":parsed.get("ipoDate_verified") is True,
                                          "pdf_sha256":sha256(pdf),"pages":pdf_pages})
                         if parsed.get("ipoDate_verified") is True and parsed.get("ipoDate"):
-                            selected=item;selected_parsed=parsed;selected_pdf=pdf
+                            selected=item;selected_parsed=parsed;selected_pdf=pdf;selected_pdf_pages=pdf_pages
                             selected_page_path=str(raw_path.relative_to(output))
                             break
                     except Exception as exc:
@@ -144,7 +145,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                     "source_payload_sha256":next(x["sha256"] for x in local_hashes if x["path"]==selected_page_path)
                 },
                 "source_url":url,"source_pdf_sha256":sha256(selected_pdf),"source_pdf_bytes":len(selected_pdf),
-                "source_pdf_pages":len(selected_parsed.get("ipoDate_evidence") or []),
+                "source_pdf_pages":selected_pdf_pages,
                 "source_pdf_path":f"raw-pdfs/{code}-{aid}.pdf",
                 "search_pages_fetched":pages_seen,"reported_total_pages":total_pages
             }
