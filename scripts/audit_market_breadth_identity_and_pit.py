@@ -108,6 +108,8 @@ def audit(source_dir, bse_dir, market_dir):
             reconciliation.get("source_authenticity_verified") is True
             and reconciliation.get("all_sessions_turnover_reconciled") is True
             and reconciliation.get("all_observed_lifecycle_intervals_gap_free") is True
+            and reconciliation.get("independent_historical_roster_verified") is True
+            and reconciliation.get("suspension_classification_verified") is True
             and reconciliation.get("unexplained_missing_rows") == 0
             and reconciliation.get("turnover_mismatch_sessions") == 0
             and reconciliation.get("sessions_with_official_report") == reconciliation.get("sessions_expected")
