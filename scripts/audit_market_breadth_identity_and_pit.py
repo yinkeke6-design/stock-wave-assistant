@@ -71,20 +71,32 @@ def audit(source_dir, bse_dir, market_dir):
     historical_rows = load_jsonl(historical_path) if historical_path.exists() else []
     historical_manifest_path = bse_dir / "bse_historical_identity_manifest.json"
     historical_manifest = json.loads(historical_manifest_path.read_text(encoding="utf-8")) if historical_manifest_path.exists() else {}
+    delisted_rows = [r for r in historical_rows if r.get("outDate") and r.get("outDate_verified") is True]
+    current_rows = [r for r in historical_rows if r.get("row_status") == "current"]
+    lifecycle_verified_rows = [
+        r for r in historical_rows
+        if r.get("ipoDate_verified") is True
+        and r.get("ipoDate")
+        and (not r.get("outDate") or r.get("outDate_verified") is True)
+    ]
+    historical_rows_have_provenance = all(
+        r.get("code")
+        and r.get("source_payload_sha256")
+        and len(str(r.get("source_payload_sha256"))) == 64
+        and r.get("known_at") and aware_timestamp(r.get("known_at"))
+        and r.get("source_url") and official_url(r.get("source_url"))
+        and (not r.get("source_public_at_verified") or aware_timestamp(r.get("source_public_at")))
+        for r in historical_rows
+    )
     historical_official = (
         bool(historical_rows)
         and historical_manifest.get("source_authenticity_verified") is True
         and historical_manifest.get("coverage_complete") is True
-        and historical_manifest.get("reported_total") == len(historical_rows)
-        and historical_manifest.get("pages_fetched") == historical_manifest.get("pages_expected")
-        and historical_manifest.get("source_url") and official_url(historical_manifest.get("source_url"))
-        and all(
-            r.get("code") and r.get("ipoDate") and r.get("outDate")
-            and official_url(r.get("source_url")) and aware_timestamp(r.get("source_public_at"))
-            for r in historical_rows
-        )
+        and historical_manifest.get("combined_unique_codes") == len(historical_rows)
+        and historical_manifest.get("current_roster_pages_fetched") == historical_manifest.get("current_roster_pages_expected")
+        and historical_rows_have_provenance
+        and len(lifecycle_verified_rows) == len(historical_rows)
     )
-    delisted_rows = [r for r in historical_rows if str(r.get("outDate", "")).strip()]
     reconciliation_path = bse_dir / "session_reconciliation.json"
     reconciliation = json.loads(reconciliation_path.read_text(encoding="utf-8")) if reconciliation_path.exists() else {}
     reconciliation_ok = (
@@ -96,9 +108,17 @@ def audit(source_dir, bse_dir, market_dir):
     )
     c2_blockers = []
     if not historical_official or not delisted_rows:
-        c2_blockers.append("Missing official, timestamped historical BSE issuer roster containing delisted securities.")
+        c2_blockers.append(
+            f"Historical BSE candidate master has {len(historical_rows)} rows "
+            f"({len(current_rows)} current, {len(delisted_rows)} delisted with verified outDate); "
+            f"{len(lifecycle_verified_rows)} rows have verified BSE IPO/out dates. "
+            "Coverage completeness and verified BSE admission dates for every active issuer are still missing."
+        )
     if not reconciliation_ok:
-        c2_blockers.append("Missing hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation with authenticated source inputs.")
+        c2_blockers.append(
+            f"Missing hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation; "
+            f"BaoStock BSE instrument count={baostock_bse_codes}."
+        )
     c2_pass = not c2_blockers
 
     verified_publications = 0
@@ -146,7 +166,10 @@ def audit(source_dir, bse_dir, market_dir):
         "cninfo_candidate_coverage_complete": cninfo_manifest.get("coverage_complete") is True,
         "cninfo_candidate_manifest": cninfo_manifest,
         "historical_bse_roster_rows": len(historical_rows),
+        "historical_bse_current_rows": len(current_rows),
         "historical_bse_delisted_rows": len(delisted_rows),
+        "historical_bse_lifecycle_rows_with_verified_ipo_out_dates": len(lifecycle_verified_rows),
+        "historical_bse_current_rows_missing_verified_ipoDate": sum(not r.get("ipoDate_verified") for r in current_rows),
         "historical_bse_roster_official_and_timestamped": historical_official,
         "historical_bse_manifest": historical_manifest,
         "per_session_reconciliation_present": reconciliation_ok,
