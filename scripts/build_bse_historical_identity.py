@@ -10,7 +10,7 @@ CNINFO_SOURCE="https://www.cninfo.com.cn/new/hisAnnouncement/query"
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
 
-def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path,current_ipo_jsonl:Path|None=None,range_candidates_jsonl:Path|None=None,range_manifest_path:Path|None=None)->dict:
+def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path,current_ipo_jsonl:Path|None=None,range_candidates_jsonl:Path|None=None,range_manifest_path:Path|None=None,range_ipo_jsonl:Path|None=None)->dict:
     output.mkdir(parents=True,exist_ok=True)
     current_raw=current_csv.read_bytes();current_sha=sha256(current_raw)
     current_manifest=json.loads(current_manifest_path.read_text(encoding="utf-8"))
@@ -65,6 +65,13 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             "source_ipo_pdf_hashes":[x.get("source_ipo_pdf_sha256") for x in item.get("ipoDate_evidence",[]) if x.get("source_ipo_pdf_sha256")],
         }
         rows[code]=row;delisted_rows.append(row)
+    range_ipo={}
+    if range_ipo_jsonl and range_ipo_jsonl.exists():
+        for line in range_ipo_jsonl.read_text(encoding="utf-8").splitlines():
+            if not line.strip():continue
+            item=json.loads(line);code=str(item.get("code") or "")
+            if code in range_ipo:raise ValueError(f"duplicate range IPO evidence code: {code}")
+            range_ipo[code]=item
     range_candidates=[]
     if range_candidates_jsonl and range_candidates_jsonl.exists():
         for line in range_candidates_jsonl.read_text(encoding="utf-8").splitlines():
@@ -72,15 +79,21 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             item=json.loads(line);code=str(item.get("code") or "")
             if len(code)!=6 or not code.isdigit():continue
             if code in rows:continue
+            ipo=range_ipo.get(code,{})
+            ipo_verified=ipo.get("ipoDate_verified") is True and bool(ipo.get("ipoDate")) and bool(ipo.get("source_pdf_sha256"))
+            publication_verified=ipo.get("source_public_at_verified") is True and bool(ipo.get("source_public_at")) and bool(ipo.get("source_publication_evidence",{}).get("document_id"))
             row={
-                "code":code,"name":str(item.get("name") or ""),
-                "ipoDate":None,"ipoDate_verified":False,"outDate":None,"outDate_verified":False,
+                "code":code,"name":str(ipo.get("name") or item.get("name") or ""),
+                "ipoDate":ipo.get("ipoDate") if ipo_verified else None,"ipoDate_verified":ipo_verified,
+                "outDate":None,"outDate_verified":False,
                 "original_listing_date":None,"first_observed_bar_date":item.get("first_bar_date"),
                 "last_observed_bar_date":item.get("last_bar_date"),
-                "source_public_at":None,"source_public_at_verified":False,
-                "known_at":known_at,"source_url":"https://www.bse.cn/companyEchartsController/getKLine/list/"+code+".do",
-                "source_payload_sha256":item.get("source_payload_sha256"),
-                "source_type":"BSE official K-line historical code candidate; issuer lifecycle unverified",
+                "source_public_at":ipo.get("source_public_at") if publication_verified else None,
+                "source_public_at_verified":publication_verified,
+                "source_publication_evidence":ipo.get("source_publication_evidence") or {},
+                "known_at":known_at,"source_url":ipo.get("document_url") if ipo_verified else "https://www.bse.cn/companyEchartsController/getKLine/list/"+code+".do",
+                "source_payload_sha256":ipo.get("source_pdf_sha256") if ipo_verified else item.get("source_payload_sha256"),
+                "source_type":"CNINFO official IPO PDF + BSE K-line candidate" if ipo_verified else "BSE official K-line historical code candidate; issuer lifecycle unverified",
                 "row_status":"historical_kline_candidate",
             }
             rows[code]=row;range_candidates.append(row)
@@ -104,6 +117,9 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "current_roster_pages_expected":current_manifest.get("pages_expected") or current_manifest.get("total_pages") or pages_fetched,
         "delisted_candidate_rows":len(delisted_rows),
         "historical_kline_candidate_rows":len(range_candidates),
+        "historical_kline_candidates_with_verified_ipoDate":sum(x["ipoDate_verified"] for x in range_candidates),
+        "historical_kline_candidates_with_verified_publication":sum(x["source_public_at_verified"] for x in range_candidates),
+        "range_ipo_evidence_input_sha256":sha256(range_ipo_jsonl.read_bytes()) if range_ipo_jsonl and range_ipo_jsonl.exists() else None,
         "historical_kline_range_scan_complete":range_manifest.get("range_scan_complete") is True,
         "historical_kline_range_manifest_sha256":sha256(range_manifest_path.read_bytes()) if range_manifest_path and range_manifest_path.exists() else None,
         "delisted_lifecycle_rows_with_verified_ipo_and_out_dates":len(verified_lifecycle),
@@ -135,8 +151,8 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--current-csv",required=True);p.add_argument("--current-manifest",required=True)
     p.add_argument("--delisted-jsonl",required=True);p.add_argument("--delisted-manifest",required=True)
-    p.add_argument("--output",required=True);p.add_argument("--current-ipo-jsonl");p.add_argument("--range-candidates-jsonl");p.add_argument("--range-manifest");a=p.parse_args()
-    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output),Path(a.current_ipo_jsonl) if a.current_ipo_jsonl else None,Path(a.range_candidates_jsonl) if a.range_candidates_jsonl else None,Path(a.range_manifest) if a.range_manifest else None)
+    p.add_argument("--output",required=True);p.add_argument("--current-ipo-jsonl");p.add_argument("--range-candidates-jsonl");p.add_argument("--range-manifest");p.add_argument("--range-ipo-jsonl");a=p.parse_args()
+    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output),Path(a.current_ipo_jsonl) if a.current_ipo_jsonl else None,Path(a.range_candidates_jsonl) if a.range_candidates_jsonl else None,Path(a.range_manifest) if a.range_manifest else None,Path(a.range_ipo_jsonl) if a.range_ipo_jsonl else None)
     return 0 if r["combined_unique_codes"]>=r["current_roster_unique_codes"] else 1
 
 if __name__=="__main__":raise SystemExit(main())
