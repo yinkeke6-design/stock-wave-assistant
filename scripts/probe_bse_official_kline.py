@@ -103,7 +103,7 @@ def collect(codes:list[str],output:Path,fetcher=None,workers:int=6)->dict:
                                "sha256":digest,"bytes":len(raw)}
             except Exception:
                 completed.discard(code)
-    errors={x["code"]:x for x in checkpoint.get("errors",[]) if x.get("code")}
+    errors={x["code"]:x for x in checkpoint.get("errors",[]) if x.get("code") in current_codes}
     def persist():
         all_bars=[bar for code in unique for bar in results.get(code,{}).get("bars",[])]
         jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(all_bars,key=lambda x:(x["code"],x["trade_date"]))).encode()
