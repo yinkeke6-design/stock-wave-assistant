@@ -50,7 +50,7 @@ def resolve_org_id(session:requests.Session,code:str)->str:
 
 def fetch_page(session:requests.Session,code:str,org_id:str,page:int,searchkey:str="")->dict:
     data={
-        "stock":f"{code},{org_id}","searchkey":"","plate":"",
+        "stock":f"{code},{org_id}","searchkey":str(searchkey or ""),"plate":"",
         "category":"","trade":"","column":"szse","pageNum":str(page),
         "pageSize":str(PAGE_SIZE),"tabName":"fulltext","sortName":"",
         "sortType":"","limit":"","showTitle":"",
