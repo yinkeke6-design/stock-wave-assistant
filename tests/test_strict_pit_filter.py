@@ -28,7 +28,8 @@ def test_verified_flag_without_hash_verification_is_rejected():
              "publisher": "sse", "url": "https://www.sse.com.cn/data"}}
     assert strict_pit_eligible(row) is False
 
-\ndef test_known_at_timestamp_cannot_be_promoted_to_source_public_at():
+
+def test_known_at_timestamp_cannot_be_promoted_to_source_public_at():
     ts = "2026-12-25T10:00:00+00:00"
     row = {"source_public_at": ts, "source_public_at_verified": True,
            "known_at": ts, "captured_at": ts, "trade_date": "20261225",
