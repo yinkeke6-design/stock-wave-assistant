@@ -82,12 +82,14 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
             selected_pdf_pages=None
             selected_page_path=None
             pages_seen=0
+            fetched=0
             total_pages=None
             expected_records=None
             search_complete=False
             for page in range(1,MAX_PAGES_PER_ISSUER+1):
                 payload=page_fetcher(session,code,org_id,page,SEARCH_KEY)
                 rows=payload.get("announcements") or []
+                fetched+=len(rows)
                 raw=json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()
                 raw_path=raw_dir/f"{code}-page-{page:03d}.json"
                 atomic_write(raw_path,raw)
