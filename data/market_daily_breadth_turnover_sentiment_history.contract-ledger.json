@@ -79,13 +79,13 @@
         }
       ],
       "latest_verified_run": {
-        "run_id": "51710257451",
-        "rows_success": 105,
+        "run_id": "51710708752",
+        "rows_success": 113,
         "empty_unverified": 0,
         "failed": 0,
         "duplicate_primary_keys": 0,
-        "raw_rows": 105,
-        "normalized_rows": 105,
+        "raw_rows": 113,
+        "normalized_rows": 113,
         "rows_new_this_process": 81,
         "resumed_tasks": 1,
         "strict_pit_ready": false
@@ -198,6 +198,13 @@
       "artifact_id": "17818612425",
       "size_bytes": 323882,
       "sha256": "35cbcbeffd44522966374dcfe94363d298d6953c48fbabd38b2e3452246eb369",
+      "local_sha256_verified": true
+    },
+    {
+      "run_id": "51710708752",
+      "artifact_id": "17819635550",
+      "size_bytes": 325494,
+      "sha256": "f0a8477eb85bb445fec0394fa281ab8746df5e4c74e1c5355509c0e48e8a2101",
       "local_sha256_verified": true
     }
   ],
@@ -378,7 +385,7 @@
     }
   ],
   "latest_validation": {
-    "updated_at": "2026-12-25T02:37:00Z",
+    "updated_at": "2026-12-25T02:42:00Z",
     "status": "CI_GREEN_OFFICIAL_CURRENT_BSE_ROSTER_VERIFIED_CONTRACT_BLOCKED",
     "runs": [
       {
@@ -429,17 +436,37 @@
         "bse_current_rows": 360,
         "bse_current_unique": 360,
         "bse_current_universe_complete": true
+      },
+      {
+        "run_id": "51710708752",
+        "head_sha": "7da4811584b1c78bbf29ee6037b2fecd522a6503",
+        "conclusion": "success",
+        "job_id": "159853947981",
+        "pytest": "29 passed",
+        "artifact_id": "17819635550",
+        "artifact_zip_sha256": "f0a8477eb85bb445fec0394fa281ab8746df5e4c74e1c5355509c0e48e8a2101",
+        "local_download_sha256_verified": true,
+        "market_rows": 113,
+        "empty_unverified": 0,
+        "failed": 0,
+        "duplicate_primary_keys": 0,
+        "resumed_tasks": 1,
+        "strict_pit_ready": false,
+        "bse_current_pages": 18,
+        "bse_current_rows": 360,
+        "bse_current_unique": 360,
+        "bse_current_universe_complete": true
       }
     ],
     "verified_artifact_findings": {
-      "market_rows": 105,
+      "market_rows": 113,
       "empty_unverified": 0,
       "failed": 0,
       "duplicate_primary_keys": 0,
       "resumed_tasks": 1,
       "forced_kill_resume": true,
       "source_public_at_verified": 0,
-      "source_public_at_missing": 105,
+      "source_public_at_missing": 113,
       "strict_pit_ready": false,
       "official_bse_current_pages": 18,
       "official_bse_current_rows": 360,
@@ -456,8 +483,8 @@
       "contract_pass": false
     },
     "remaining_blockers": [
-      "C2: official BSE current roster is now live-verified and complete (18/18 pages, 360/360 unique current securities), but no authenticated complete historical BSE roster with verified IPO/out dates and delisted issuers exists; CNINFO yields only 2 candidates with pagination_complete=false; per-session expected/observed/suspended/unexplained-missing reconciliation is absent.",
-      "C6: latest run produced 105 market records and all 105 lack verified official source_public_at plus source-document provenance. The official SSE turnover endpoint and Eastmoney limit-pool API expose trade/session date, not a per-record official publication timestamp; known_at is retrieval time only. Do not synthesize or substitute."
+      "C2: official BSE current roster live-verified complete at 18/18 pages and 360/360 unique securities. Still missing a complete official historical roster with delisted issuers and verified IPO/out dates, plus hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation. CNINFO has only 2 deduplicated candidates and no reported_total; candidate search is not a complete historical roster.",
+      "C6: latest PR run contains 113 market observations; all 113 lack verified official source_public_at and matching official document provenance. The SSE daily turnover and Eastmoney limit-pool responses expose trade/session dates, not official publication timestamps. Retrieval known_at is not a substitute. Historical timestamps cannot be reconstructed from current payloads."
     ],
     "decision": "PARTIAL_NOT_ACCEPTED"
   },
