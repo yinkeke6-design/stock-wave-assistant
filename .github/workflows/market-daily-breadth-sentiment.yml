@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: market-breadth-contract-${{ github.workflow }}-${{ github.ref }}
+  group: market-breadth-contract-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   test-and-smoke:
