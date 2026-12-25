@@ -83,6 +83,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
             selected_page_path=None
             pages_seen=0
             total_pages=None
+            expected_records=None
             search_complete=False
             for page in range(1,MAX_PAGES_PER_ISSUER+1):
                 payload=page_fetcher(session,code,org_id,page,SEARCH_KEY)
@@ -96,6 +97,10 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                     value=payload.get("totalPages")
                     if value is not None: total_pages=int(value)
                 except (TypeError,ValueError): total_pages=None
+                try:
+                    value=payload.get("totalRecord")
+                    if value is not None: expected_records=int(value)
+                except (TypeError,ValueError): expected_records=None
                 for item in rows:
                     title=str(item.get("announcementTitle") or "").strip()
                     if not any(term in title for term in ANCHOR_TERMS) or any(term in title for term in EXCLUDE_TERMS):
@@ -118,15 +123,24 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                     except Exception as exc:
                         attempts.append({"announcement_id":aid,"title":title,"error":f"{type(exc).__name__}: {exc}"})
                 if selected: break
-                if total_pages is not None and page>=total_pages:
-                    search_complete=True;break
-                if not rows or len(rows)<30:
-                    search_complete=True;break
+                # CNINFO totalPages can under-report: e.g. totalRecord=537 but totalPages=17
+                # while 18 pages of 30 are required. Trust the record count when available.
+                if expected_records is not None:
+                    if fetched>=expected_records:
+                        search_complete=True;break
+                    if not rows or len(rows)<30:
+                        search_complete=False;break
+                else:
+                    if total_pages is not None and page>=total_pages:
+                        search_complete=True;break
+                    if not rows or len(rows)<30:
+                        search_complete=True;break
                 time.sleep(0.08)
             if not selected:
                 status="ipo_anchor_not_found" if search_complete else "search_cap_reached"
                 row={"code":code,"name":name,"status":status,"pages_fetched":pages_seen,
-                     "reported_total_pages":total_pages,"candidate_attempts":attempts,
+                     "reported_total_pages":total_pages,"reported_total_records":expected_records,
+                     "pagination_complete":search_complete,"rows_fetched":fetched,"candidate_attempts":attempts,
                      "ipoDate":None,"ipoDate_verified":False,"source_public_at":None,"source_public_at_verified":False}
                 return code,row,local_hashes,None,search_complete
             aid=str(selected["announcementId"])
@@ -147,7 +161,8 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                 "source_url":url,"source_pdf_sha256":sha256(selected_pdf),"source_pdf_bytes":len(selected_pdf),
                 "source_pdf_pages":selected_pdf_pages,
                 "source_pdf_path":f"raw-pdfs/{code}-{aid}.pdf",
-                "search_pages_fetched":pages_seen,"reported_total_pages":total_pages
+                "search_pages_fetched":pages_seen,"reported_total_pages":total_pages,"reported_total_records":expected_records,
+                "pagination_complete":True
             }
             atomic_write(output/row["source_pdf_path"],selected_pdf)
             return code,row,local_hashes,None,True
@@ -184,6 +199,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
         "current_roster_input_sha256":current_roster_hash,"current_roster_rows":len(issuers),
         "results":len(results),"completed_codes":len(completed),"rows_with_verified_ipoDate_and_publication":verified,
         "rows_missing_verified_ipoDate":len(issuers)-sum(x.get("ipoDate_verified") is True for x in results.values()),
+        "rows_with_complete_pagination":sum(x.get("pagination_complete") is True for x in results.values()),
         "rows_missing_publication_timestamp":len(issuers)-sum(x.get("source_public_at_verified") is True for x in results.values()),
         "search_key":SEARCH_KEY,"max_pages_per_issuer":MAX_PAGES_PER_ISSUER,"workers":max_workers,
         "errors":list(errors.values()),"page_payloads":sorted(page_hashes,key=lambda x:(x["code"],x["page"])),
