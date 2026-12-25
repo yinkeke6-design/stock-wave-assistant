@@ -10,24 +10,41 @@ CNINFO_SOURCE="https://www.cninfo.com.cn/new/hisAnnouncement/query"
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
 
-def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path)->dict:
+def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path,current_ipo_jsonl:Path|None=None)->dict:
     output.mkdir(parents=True,exist_ok=True)
     current_raw=current_csv.read_bytes();current_sha=sha256(current_raw)
     current_manifest=json.loads(current_manifest_path.read_text(encoding="utf-8"))
     delisted_manifest=json.loads(delisted_manifest_path.read_text(encoding="utf-8"))
     known_at=datetime.now(timezone.utc).isoformat()
+    current_ipo={}
+    if current_ipo_jsonl and current_ipo_jsonl.exists():
+        for line in current_ipo_jsonl.read_text(encoding="utf-8").splitlines():
+            if not line.strip():continue
+            item=json.loads(line);code=str(item.get("code") or "")
+            if code in current_ipo:raise ValueError(f"duplicate current IPO evidence code: {code}")
+            current_ipo[code]=item
     rows={}
     with current_csv.open("r",encoding="utf-8-sig",newline="") as handle:
         for item in csv.DictReader(handle):
             code=str(item.get("code") or "").zfill(6)
             if not code.isdigit() or len(code)!=6:continue
+            ipo=current_ipo.get(code,{})
+            verified=ipo.get("ipoDate_verified") is True and bool(ipo.get("ipoDate")) and bool(ipo.get("source_pdf_sha256"))
             rows[code]={
                 "code":code,"name":str(item.get("name") or ""),
-                "ipoDate":None,"ipoDate_verified":False,"outDate":None,"outDate_verified":False,
+                "ipoDate":ipo.get("ipoDate") if verified else None,"ipoDate_verified":verified,
+                "outDate":None,"outDate_verified":False,
                 "original_listing_date":str(item.get("list_date") or "") or None,
-                "source_public_at":None,"source_public_at_verified":False,"known_at":known_at,
-                "source_url":BSE_SOURCE,"source_payload_sha256":current_sha,
-                "source_type":"BSE official current roster","row_status":"current",
+                "source_public_at":ipo.get("source_public_at") if verified else None,
+                "source_public_at_verified":verified and ipo.get("source_public_at_verified") is True,
+                "source_publication_evidence":ipo.get("source_publication_evidence") or {},
+                "known_at":known_at,
+                "source_url":ipo.get("source_url") if verified else BSE_SOURCE,
+                "source_payload_sha256":ipo.get("source_pdf_sha256") if verified else current_sha,
+                "bse_roster_source_url":BSE_SOURCE,"bse_roster_payload_sha256":current_sha,
+                "source_ipo_pdf_sha256":ipo.get("source_pdf_sha256") if verified else None,
+                "source_type":"BSE current roster + CNINFO official IPO PDF" if verified else "BSE official current roster",
+                "row_status":"current",
             }
     delisted_rows=[]
     for line in delisted_jsonl.read_text(encoding="utf-8").splitlines():
@@ -72,6 +89,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "rows_with_verified_ipoDate":sum(x["ipoDate_verified"] for x in normalized),
         "rows_with_verified_outDate":sum(x["outDate_verified"] for x in normalized),
         "current_rows_missing_verified_bse_ipoDate":sum(x["row_status"]=="current" and not x["ipoDate_verified"] for x in normalized),
+        "current_ipo_evidence_input_sha256":sha256(current_ipo_jsonl.read_bytes()) if current_ipo_jsonl and current_ipo_jsonl.exists() else None,
         "delisted_search_pagination_complete":delisted_manifest.get("pagination_complete") is True,
         "coverage_complete":False,
         "historical_identity_complete":False,
@@ -93,8 +111,8 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--current-csv",required=True);p.add_argument("--current-manifest",required=True)
     p.add_argument("--delisted-jsonl",required=True);p.add_argument("--delisted-manifest",required=True)
-    p.add_argument("--output",required=True);a=p.parse_args()
-    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output))
+    p.add_argument("--output",required=True);p.add_argument("--current-ipo-jsonl");a=p.parse_args()
+    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output),Path(a.current_ipo_jsonl) if a.current_ipo_jsonl else None)
     return 0 if r["combined_unique_codes"]>=r["current_roster_unique_codes"] else 1
 
 if __name__=="__main__":raise SystemExit(main())
