@@ -15,7 +15,7 @@ OUT_PATTERNS = (
 )
 IPO_PATTERNS = (
     re.compile(r"(?:上市日期|上市交易日期|挂牌日期|开始交易日期)\s*[：:为是]?\s*" + DATE),
-    re.compile(r"(?:将于|自|从)\s*" + DATE + r".{0,80}(?:在北京证券交易所上市|上市交易|挂牌上市)"),
+    re.compile(r"(?:将于|自|从|于)\s*" + DATE + r".{0,80}(?:在北京证券交易所上市|上市交易|挂牌上市)"),
 )
 
 def sha256(raw: bytes) -> str:
