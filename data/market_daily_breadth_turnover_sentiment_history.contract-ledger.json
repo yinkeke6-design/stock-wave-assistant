@@ -392,7 +392,7 @@
     }
   ],
   "latest_validation": {
-    "updated_at": "2026-12-25T02:55:00Z",
+    "updated_at": "2026-12-25T02:52:31Z",
     "status": "CI_GREEN_OFFICIAL_CURRENT_BSE_ROSTER_VERIFIED_CONTRACT_BLOCKED",
     "runs": [
       {
@@ -519,13 +519,33 @@
       "per_session_reconciliation": false,
       "C2": false,
       "C6": false,
-      "contract_pass": false
+      "contract_pass": false,
+      "current_bse_pages": 18
     },
     "remaining_blockers": [
-      "C2: official BSE current roster is live-verified complete (18/18 pages, 360/360 unique). Historical BSE issuer master with delisted issuers and verified IPO/out dates remains absent; CNINFO returned 2 candidates but no reported_total; the attempted BSE company-disclosure keyword endpoint returned zero for both search terms and cannot be interpreted as proof of no delistings; no per-session expected/observed/suspended/missing reconciliation exists.",
-      "C6: all 113 market proxy rows lack verified official source_public_at plus document payload provenance. Existing SSE daily turnover and Eastmoney limit-pool feeds expose trade date/session date only. Retrieval known_at cannot substitute; historical publication timestamps cannot be reconstructed."
+      "C2: current BSE roster is verified complete (18/18 pages, 360/360 unique), but no official timestamped historical BSE issuer roster including delisted issuers or hash-backed per-session expected/observed/suspended/missing reconciliation exists. CNINFO has 2 candidates, incomplete pagination, and unverified IPO/out dates.",
+      "C6: all 113 market observations lack verified official source_public_at with matching publisher URL, document ID and payload provenance; retrieval known_at cannot substitute."
     ],
-    "decision": "PARTIAL_NOT_ACCEPTED"
+    "decision": "PARTIAL_NOT_ACCEPTED",
+    "latest_run": {
+      "run_id": "51712234214",
+      "head_sha": "c994b85ee653ace728137e945bb22c053052ea1d",
+      "conclusion": "success",
+      "job_id": "159858874865",
+      "pytest": "29 passed",
+      "official_bse_roster_probe": "success",
+      "current_bse_pages": 18,
+      "current_bse_rows": 360,
+      "current_bse_unique": 360,
+      "forced_kill_resume": true,
+      "artifact_id": "17819881089",
+      "artifact_size_bytes": 327370,
+      "artifact_zip_sha256": "cfab8436c3ced7e30fe2262aeff2dd54cae91479f4715299205c8fbfd99235c0",
+      "local_download_sha256_verified": true,
+      "contract_pass": false,
+      "C2": false,
+      "C6": false
+    }
   },
   "official_bse_source_replacement": {
     "status": "LIVE_VERIFIED_CURRENT_ROSTER_COMPLETE_HISTORICAL_COVERAGE_INCOMPLETE",
