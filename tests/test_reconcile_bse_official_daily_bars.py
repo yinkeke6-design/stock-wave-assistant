@@ -24,6 +24,9 @@ def test_bse_kline_turnover_matches_official_daily_report_and_counts_zero_trade(
     assert rows[1]["expected_codes_by_observed_lifecycle_interval"]==2
     assert rows[1]["zero_trade_no_volume_codes"]==1
     assert rows[1]["unexplained_missing_codes"]==0
+    assert rows[1]["zero_trade_codes"]==["920001"]
+    assert rows[1]["missing_codes"]==[]
+    assert rows[1]["positive_turnover_codes_list"]==["920000"]
     assert result["c2_eligible"] is False
 
 def test_bse_kline_reconciliation_fails_on_unexplained_gap(tmp_path):
