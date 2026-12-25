@@ -94,7 +94,10 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                                   timeout=30)
             response.raise_for_status();raw=response.content
         if not raw.startswith(b"%PDF"):raise ValueError("CNINFO document is not a PDF")
-        parsed_pdf=pdf_reader(raw)\n        if isinstance(parsed_pdf,tuple):text,pages=parsed_pdf\n        else:text,pages=parsed_pdf,None\n        digest=sha256(raw)
+        parsed_pdf=pdf_reader(raw)
+        if isinstance(parsed_pdf,tuple):text,pages=parsed_pdf
+        else:text,pages=parsed_pdf,None
+        digest=sha256(raw)
         events=[]
         for event_type in item["event_types"]:
             parsed=extract_event_dates(text,event_type)
