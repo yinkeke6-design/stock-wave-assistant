@@ -39,9 +39,16 @@ def collect(output:Path,page_fetcher=None)->dict:
         try:
             first=page_fetcher(variant,0) if page_fetcher else fetch(session,variant,0)
             page_obj,rows=parse_page(first)
-            total_pages=int(page_obj.get("totalPages") or 0)
+            raw_total_pages=page_obj.get("totalPages")
+            if raw_total_pages is None:
+                raise ValueError(f"missing totalPages for xxfcbj={variant}")
+            total_pages=int(raw_total_pages)
             total_records=page_obj.get("totalRecords") or page_obj.get("total") or None
             hashes=[];variant_rows=[];expected_pages=total_pages
+            if total_pages == 0:
+                raw_path=raw_dir/f"xxfcbj-{variant}-empty-probe.json"
+                raw_path.write_bytes(first)
+                hashes.append({"page":0,"rows":len(rows),"sha256":sha256(first),"path":str(raw_path.relative_to(output)),"empty_probe":True})
             for page in range(total_pages):
                 raw=first if page==0 else (page_fetcher(variant,page) if page_fetcher else fetch(session,variant,page))
                 page_obj,rows=parse_page(raw)
@@ -63,7 +70,7 @@ def collect(output:Path,page_fetcher=None)->dict:
             reports.append({
                 "xxfcbj":variant,"reported_total_pages":total_pages,"pages_fetched":len(hashes),
                 "rows":len(variant_rows),"unique_codes":len(set(codes)),
-                "pagination_complete":len(hashes)==expected_pages,
+                "pagination_complete":(total_pages==0 and len(rows)==0) or len(hashes)==expected_pages,
                 "page_hashes":hashes,"sample_codes":codes[:20],
             })
             (output/f"bse-status-{variant}.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in variant_rows),encoding="utf-8")
