@@ -140,10 +140,11 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
     suspension_verified=bool(zero_volume_rows) and len(covered_zero_rows)==len(zero_volume_rows) and bool(verified_events)
     checkpoint_path=output/"checkpoint.json"
     checkpoint=json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
-    if checkpoint.get("bars_input_sha256") and checkpoint["bars_input_sha256"]!=bars_input_sha:
-        raise ValueError("BSE K-line input changed; refusing stale daily-report checkpoint")
+    checkpoint_bars_input_changed=bool(checkpoint.get("bars_input_sha256") and checkpoint["bars_input_sha256"]!=bars_input_sha)
     if checkpoint.get("start_date") and checkpoint["start_date"]!=start_date:
         raise ValueError("start_date changed; refusing stale daily-report checkpoint")
+    # Official daily reports are independent of the K-line issuer universe. Reuse their
+    # hash-verified raw payloads when new candidate issuers add bars or dates.
     completed=dict(checkpoint.get("completed_reports",{}));errors={x["trade_date"]:x for x in checkpoint.get("errors",[]) if x.get("trade_date")}
     reports={};hashes=[]
     for day,digest in list(completed.items()):
@@ -232,7 +233,7 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
         "suspension_event_audit":event_audit,
         "suspension_classification":("VERIFIED: every zero-volume K-line row is covered by a PDF-verified CNINFO suspension/resumption interval" if suspension_verified else f"UNKNOWN: {len(unclassified_zero_rows)}/{len(zero_volume_rows)} zero-volume rows lack a verified issuer-specific suspension interval"),
         "source_public_at_verified_rows":0,"c2_eligible":False,
-        "checkpoint":{"path":"checkpoint.json","completed_reports":len(completed),"expected_reports":len(sessions),
+        "checkpoint":{"path":"checkpoint.json","completed_reports":len(completed),"expected_reports":len(sessions),"bars_input_changed":checkpoint_bars_input_changed,
                       "sha256":sha256(checkpoint_path.read_bytes())},
         "raw_report_hashes":sorted(hashes,key=lambda x:x["trade_date"]),
         "output_jsonl":{"path":"bse_session_reconciliation.jsonl","rows":len(per_session),"sha256":sha256(jsonl)},
