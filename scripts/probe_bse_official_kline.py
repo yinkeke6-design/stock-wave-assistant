@@ -84,9 +84,12 @@ def collect(codes:list[str],output:Path,fetcher=None,workers:int=6)->dict:
     code_hash=hashlib.sha256("\n".join(unique).encode()).hexdigest()
     checkpoint_path=output/"checkpoint.json"
     checkpoint=json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    previous_codes=set(str(x) for x in checkpoint.get("codes",[]))
+    current_codes=set(unique)
     if checkpoint.get("codes_sha256") and checkpoint["codes_sha256"]!=code_hash:
-        raise ValueError("code universe changed; refusing stale BSE K-line checkpoint")
-    completed=set(checkpoint.get("completed_codes",[]))
+        if not previous_codes or not previous_codes.issubset(current_codes):
+            raise ValueError("code universe removed or legacy checkpoint lacks code list; refusing stale BSE K-line checkpoint")
+    completed=set(checkpoint.get("completed_codes",[])) & current_codes
     completed_hashes=checkpoint.get("completed_payload_sha256",{})
     results={}
     for code in unique:
@@ -105,7 +108,7 @@ def collect(codes:list[str],output:Path,fetcher=None,workers:int=6)->dict:
         all_bars=[bar for code in unique for bar in results.get(code,{}).get("bars",[])]
         jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(all_bars,key=lambda x:(x["code"],x["trade_date"]))).encode()
         atomic_write(output/"bse_official_daily_bars.jsonl",jsonl)
-        state={"schema":"longxing.bse-official-kline-checkpoint.v2","codes_sha256":code_hash,
+        state={"schema":"longxing.bse-official-kline-checkpoint.v2","codes_sha256":code_hash,"codes":unique,
                "completed_codes":sorted(completed),"completed_payload_sha256":{k:results[k]["sha256"] for k in sorted(completed) if k in results},
                "errors":list(errors.values()),"completed_count":len(completed),"expected_count":len(unique)}
         atomic_write(checkpoint_path,(json.dumps(state,ensure_ascii=False,indent=2)+"\n").encode())
