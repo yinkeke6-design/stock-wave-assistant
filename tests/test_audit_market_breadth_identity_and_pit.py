@@ -182,7 +182,7 @@ def test_cli_returns_blocked_exit_code_when_contract_is_partial(monkeypatch):
 def test_c2_blocks_when_lifecycle_probe_status_records_failure(tmp_path):
     src, bse, market = setup_inputs(tmp_path, [])
     (bse.parent / "bse-probe-command-status.tsv").write_text(
-        "0\\tpython current roster probe\\n124\\tSUITE_DEADLINE_EXCEEDED historical K-line probe\\n",
+        "0\tpython current roster probe\n124\tSUITE_DEADLINE_EXCEEDED historical K-line probe\n",
         encoding="utf-8",
     )
     report = audit(src, bse, market)
