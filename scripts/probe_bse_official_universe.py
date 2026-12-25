@@ -34,7 +34,7 @@ def atomic_write(path: Path, raw: bytes) -> None:
 
 def parse_payload(raw: str) -> dict:
     text = raw.strip().removesuffix(";")
-    match = re.fullmatch(r"[A-Za-z_$][\\w$]*\\((.*)\\)", text, re.S)
+    match = re.fullmatch(r"[A-Za-z_$][\w$]*\((.*)\)", text, re.S)
     if match:
         text = match.group(1)
     try:
@@ -191,7 +191,7 @@ def collect(output: Path, page_fetcher=None) -> dict:
             "completed_pages": [x["page"] for x in page_hashes],
             "page_payloads": page_hashes,
         }
-        atomic_write(checkpoint_path, (json.dumps(state, ensure_ascii=False, indent=2) + "\\n").encode())
+        atomic_write(checkpoint_path, (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode())
 
     if len(page_hashes) != total_pages:
         raise RuntimeError("official BSE pagination incomplete")
@@ -229,7 +229,7 @@ def collect(output: Path, page_fetcher=None) -> dict:
                        "completed_pages": len(page_hashes), "expected_pages": total_pages},
         "limitation": "Official current listed-company roster only; no historical BSE issuer master, delisted issuers, or per-session expected/observed/suspended reconciliation."
     }
-    atomic_write(output / "bse_probe_manifest.json", (json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n").encode())
+    atomic_write(output / "bse_probe_manifest.json", (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode())
     return manifest
 
 
