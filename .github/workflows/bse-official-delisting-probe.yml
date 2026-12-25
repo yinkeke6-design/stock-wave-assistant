@@ -29,9 +29,6 @@ jobs:
       - name: Verify CNINFO candidates against BSE issuer-specific notices
         timeout-minutes: 5
         run: python scripts/probe_bse_candidate_issuer_history.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-candidate-issuer-history
-      - name: Query BSE recent official disclosure archive
-        timeout-minutes: 8
-        run: python scripts/probe_bse_official_delisting_disclosures.py --output artifacts/bse-official-disclosures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
