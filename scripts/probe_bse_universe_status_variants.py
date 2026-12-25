@@ -94,6 +94,6 @@ def collect(output:Path,page_fetcher=None)->dict:
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",required=True);a=p.parse_args()
-    r=collect(Path(a.output));return 0 if r["pagination_complete"] else 1
+    r=collect(Path(a.output));return 0 if not r["errors"] else 1
 
 if __name__=="__main__":raise SystemExit(main())
