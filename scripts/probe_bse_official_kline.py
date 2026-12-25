@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Probe BSE official per-issuer full daily K-line endpoint."""
+"""Probe BSE official per-issuer full daily K-line endpoint with durable resume."""
 from __future__ import annotations
-import argparse,hashlib,json,re,time
-from datetime import datetime,timezone
+import argparse,csv,hashlib,json,re,time
+from concurrent.futures import ThreadPoolExecutor,as_completed
 from pathlib import Path
+from datetime import datetime,timezone
 import requests
 
 BASE="https://www.bse.cn"
@@ -12,6 +13,14 @@ KLINE=BASE+"/companyEchartsController/getKLine/list/{code}.do"
 HEADERS={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Accept":"*/*","X-Requested-With":"XMLHttpRequest"}
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
+
+def atomic_write(path:Path,raw:bytes)->None:
+    path.parent.mkdir(parents=True,exist_ok=True)
+    tmp=path.with_suffix(path.suffix+".tmp");tmp.write_bytes(raw)
+    with tmp.open("rb") as f:
+        import os
+        os.fsync(f.fileno())
+    tmp.replace(path)
 
 def parse_jsonp(raw:bytes)->dict:
     text=raw.decode("utf-8","replace").strip()
@@ -38,13 +47,10 @@ def normalize_bars(code:str,rows:list[dict])->list[dict]:
                     try:return float(value)
                     except (TypeError,ValueError):raise ValueError(f"{code} invalid numeric field {key}={value!r}")
             return None
-        out.append({
-            "code":code,"trade_date":day,
-            "open":num("jrkp"),"high":num("drzd"),"low":num("drzx"),"close":num("jrsp"),
-            "previous_close":num("zrsp"),"volume_shares":num("cjl"),"turnover_cny":num("cjje"),
-            "source_url":KLINE.format(code=code),"source_public_at":None,
-            "source_public_at_verified":False,"source_row":row,
-        })
+        out.append({"code":code,"trade_date":day,"open":num("jrkp"),"high":num("drzd"),"low":num("drzx"),
+                    "close":num("jrsp"),"previous_close":num("zrsp"),"volume_shares":num("cjl"),
+                    "turnover_cny":num("cjje"),"source_url":KLINE.format(code=code),
+                    "source_public_at":None,"source_public_at_verified":False,"source_row":row})
     return sorted(out,key=lambda x:x["trade_date"])
 
 def fetch_code(session:requests.Session,code:str,fetcher=None)->bytes:
@@ -57,49 +63,88 @@ def fetch_code(session:requests.Session,code:str,fetcher=None)->bytes:
     response.raise_for_status()
     return response.content
 
-def collect(codes:list[str],output:Path,fetcher=None)->dict:
+def collect(codes:list[str],output:Path,fetcher=None,workers:int=6)->dict:
+    if workers<1 or workers>12:raise ValueError("workers must be between 1 and 12")
+    unique=list(dict.fromkeys(str(c).zfill(6) for c in codes))
     output.mkdir(parents=True,exist_ok=True);raw_dir=output/"raw";raw_dir.mkdir(parents=True,exist_ok=True)
-    session=requests.Session();session.headers.update(HEADERS)
-    success=[];empty=[];failed=[];all_bars=[];hashes=[]
-    for index,code in enumerate(dict.fromkeys(str(c).zfill(6) for c in codes)):
-        if len(code)!=6 or not code.isdigit():failed.append({"code":code,"error":"invalid_code"});continue
+    code_hash=hashlib.sha256("\n".join(unique).encode()).hexdigest()
+    checkpoint_path=output/"checkpoint.json"
+    checkpoint=json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    if checkpoint.get("codes_sha256") and checkpoint["codes_sha256"]!=code_hash:
+        raise ValueError("code universe changed; refusing stale BSE K-line checkpoint")
+    completed=set(checkpoint.get("completed_codes",[]))
+    results={}
+    for code in unique:
+        raw_path=raw_dir/f"{code}.json"
+        if code in completed and raw_path.is_file():
+            try:
+                raw=raw_path.read_bytes();bars=normalize_bars(code,parse_jsonp(raw)["rows"])
+                results[code]={"status":"success" if bars else "empty","bars":bars,
+                               "sha256":sha256(raw),"bytes":len(raw)}
+            except Exception:
+                completed.discard(code)
+    errors={x["code"]:x for x in checkpoint.get("errors",[]) if x.get("code")}
+    def persist():
+        all_bars=[bar for code in unique for bar in results.get(code,{}).get("bars",[])]
+        jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(all_bars,key=lambda x:(x["code"],x["trade_date"]))).encode()
+        atomic_write(output/"bse_official_daily_bars.jsonl",jsonl)
+        state={"schema":"longxing.bse-official-kline-checkpoint.v2","codes_sha256":code_hash,
+               "completed_codes":sorted(completed),"errors":list(errors.values()),
+               "completed_count":len(completed),"expected_count":len(unique)}
+        atomic_write(checkpoint_path,(json.dumps(state,ensure_ascii=False,indent=2)+"\n").encode())
+    def probe(code):
+        session=requests.Session();session.headers.update(HEADERS)
         try:
             raw=fetch_code(session,code,fetcher)
-            raw_path=raw_dir/f"{code}.json";raw_path.write_bytes(raw)
-            digest=sha256(raw);hashes.append({"code":code,"sha256":digest,"bytes":len(raw),"path":str(raw_path.relative_to(output))})
             parsed=parse_jsonp(raw);bars=normalize_bars(code,parsed["rows"])
-            if not bars:
-                empty.append({"code":code,"status":"empty_official_history","sha256":digest})
-            else:
-                all_bars.extend(bars)
-                success.append({"code":code,"rows":len(bars),"first_bar_date":bars[0]["trade_date"],"last_bar_date":bars[-1]["trade_date"],"sha256":digest})
+            atomic_write(raw_dir/f"{code}.json",raw)
+            return code,{"status":"success" if bars else "empty","bars":bars,"sha256":sha256(raw),"bytes":len(raw)},None
         except Exception as exc:
-            failed.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
-        if index+1<len(codes):time.sleep(0.2)
+            return code,None,{"code":code,"error":f"{type(exc).__name__}: {exc}"}
+        finally:session.close()
+    pending=[c for c in unique if c not in completed]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures={pool.submit(probe,c):c for c in pending}
+        for future in as_completed(futures):
+            code,result,error=future.result()
+            if error:
+                errors[code]=error
+            else:
+                results[code]=result;completed.add(code);errors.pop(code,None)
+            persist()
+    success=[];empty=[];failed=[]
+    for code in unique:
+        if code in errors:failed.append(errors[code]);continue
+        item=results.get(code)
+        if not item:
+            failed.append({"code":code,"error":"not_completed"});continue
+        if item["bars"]:
+            bars=item["bars"];success.append({"code":code,"rows":len(bars),"first_bar_date":bars[0]["trade_date"],
+                "last_bar_date":bars[-1]["trade_date"],"sha256":item["sha256"]})
+        else:empty.append({"code":code,"status":"empty_official_history","sha256":item["sha256"]})
+    all_bars=[bar for code in unique for bar in results.get(code,{}).get("bars",[])]
     jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(all_bars,key=lambda x:(x["code"],x["trade_date"]))).encode()
-    (output/"bse_official_daily_bars.jsonl").write_bytes(jsonl)
-    manifest={
-        "schema":"longxing.bse-official-kline-probe.v1","source":"BSE official companyEchartsController/getKLine",
-        "source_url":KLINE,"expected_codes":len(list(dict.fromkeys(str(c).zfill(6) for c in codes))),
-        "success_codes":len(success),"empty_codes":len(empty),"failed_codes":len(failed),
-        "bar_rows":len(all_bars),"success":success,"empty":empty,"failed":failed,"raw_hashes":hashes,
-        "source_public_at_verified_rows":0,"coverage_complete":not failed and len(success)+len(empty)==len(list(dict.fromkeys(str(c).zfill(6) for c in codes))),
-        "limitation":"BSE official K-line provides daily bars but no verified official publication timestamp; trade_date is not source_public_at.",
+    atomic_write(output/"bse_official_daily_bars.jsonl",jsonl)
+    hashes=[{"code":c,"sha256":results[c]["sha256"],"bytes":results[c]["bytes"],"path":f"raw/{c}.json"} for c in unique if c in results]
+    manifest={"schema":"longxing.bse-official-kline-probe.v2","source":"BSE official companyEchartsController/getKLine",
+        "source_url":KLINE,"expected_codes":len(unique),"success_codes":len(success),"empty_codes":len(empty),
+        "failed_codes":len(failed),"bar_rows":len(all_bars),"success":success,"empty":empty,"failed":failed,
+        "raw_hashes":hashes,"source_public_at_verified_rows":0,
+        "coverage_complete":not failed and len(success)+len(empty)==len(unique),
+        "checkpoint":{"path":"checkpoint.json","sha256":sha256(checkpoint_path.read_bytes()),"completed_codes":len(completed)},
         "output_jsonl":{"path":"bse_official_daily_bars.jsonl","rows":len(all_bars),"sha256":sha256(jsonl)},
-    }
-    (output/"bse_official_kline_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        "limitation":"BSE official K-line provides daily bars but no verified official publication timestamp; trade_date is not source_public_at."}
+    atomic_write(output/"bse_official_kline_manifest.json",(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n").encode())
     print(json.dumps(manifest,ensure_ascii=False,indent=2))
     return manifest
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--code",action="append",default=[]);p.add_argument("--candidate-file");p.add_argument("--current-csv");p.add_argument("--output",required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--code",action="append",default=[]);p.add_argument("--candidate-file");p.add_argument("--current-csv");p.add_argument("--output",required=True);p.add_argument("--workers",type=int,default=6);a=p.parse_args()
     codes=list(a.code)
-    if a.candidate_file:
-        codes.extend(str(json.loads(line).get("code") or "") for line in Path(a.candidate_file).read_text(encoding="utf-8").splitlines() if line.strip())
+    if a.candidate_file:codes.extend(str(json.loads(line).get("code") or "") for line in Path(a.candidate_file).read_text(encoding="utf-8").splitlines() if line.strip())
     if a.current_csv:
-        import csv
         with Path(a.current_csv).open(encoding="utf-8-sig",newline="") as f:codes.extend(str(r.get("code") or "") for r in csv.DictReader(f))
-    report=collect(codes,Path(a.output))
+    report=collect(codes,Path(a.output),workers=a.workers)
     return 0 if report["coverage_complete"] else 1
 
 if __name__=="__main__":raise SystemExit(main())
