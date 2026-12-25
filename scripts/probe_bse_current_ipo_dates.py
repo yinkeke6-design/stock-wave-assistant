@@ -14,8 +14,8 @@ except ImportError:
     from enrich_bse_delisted_candidate_dates import download_pdf, _read_pdf, extract_ipo_date
 
 SEARCH_KEY = ""
-ANCHOR_TERMS = ("上市公告书", "挂牌公告书", "上市公告", "挂牌公告")
-EXCLUDE_TERMS = ("超额配售", "实施情况", "提示性公告", "发行结果公告", "法律意见", "核查意见", "保荐", "上市申请")
+ANCHOR_TERMS = ("上市公告书", "挂牌公告书", "上市公告", "挂牌公告", "首次公开发行", "公开发行股票并在北京证券交易所上市", "上市保荐书", "上市申请文件")
+EXCLUDE_TERMS = ("超额配售", "实施情况", "提示性公告", "发行结果公告", "法律意见", "核查意见")
 MAX_PAGES_PER_ISSUER = 40
 DEFAULT_WORKERS = 6
 
