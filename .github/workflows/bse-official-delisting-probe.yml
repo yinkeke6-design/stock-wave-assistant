@@ -3,6 +3,8 @@ on:
   push:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
     paths:
+      - 'scripts/probe_bse_official_universe.py'
+      - 'tests/test_probe_bse_official_universe.py'
       - 'scripts/probe_bse_official_delisting_disclosures.py'
       - 'tests/test_probe_bse_official_delisting_disclosures.py'
       - 'scripts/probe_bse_candidate_issuer_history.py'
@@ -46,11 +48,14 @@ jobs:
       - name: Probe BSE global official universe status variants
         timeout-minutes: 3
         run: python scripts/probe_bse_universe_status_variants.py --output artifacts/bse-global-status-variants
+      - name: Acquire official current BSE roster
+        timeout-minutes: 3
+        run: python scripts/probe_bse_official_universe.py --output artifacts/bse-current
       - name: Collect official BSE daily bars for current and delisted issuer candidates
         timeout-minutes: 10
         run: |
           python scripts/probe_bse_official_kline.py \
-            --current-csv artifacts/cninfo-bse-delisted-candidates/bse_securities.csv \
+            --current-csv artifacts/bse-current/bse_securities.csv \
             --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl \
             --output artifacts/bse-official-kline-history
       - name: Probe BSE official roster status variants for delisted codes
