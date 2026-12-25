@@ -84,7 +84,7 @@ jobs:
           COLLECTOR_FORCED_KILL_RESUME_CONFIRMED=1 COLLECTOR_UNIT_TESTS_PASSED=1 python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir "$output" --retries 6
           collector_status=$?
           set -e
-          if [ "$collector_status" -gt 1 ]; then
+          echo "collector_exit_status=$collector_status"\n          if [ "$collector_status" -gt 1 ]; then
             echo "collector returned unexpected status=$collector_status"
             exit "$collector_status"
           fi
@@ -103,7 +103,7 @@ jobs:
               records=[_json.loads(line) for line in (root/manifest["files"][layer]["path"]).read_text().splitlines()]
               keys=[row["primary_key"] for row in records]
               assert len(keys)==len(set(keys)), f"{layer} duplicate primary keys"
-          print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],"collector_exit_status":int(__import__("os").environ.get("COLLECTOR_EXIT_STATUS","-1")),"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
+          print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],,"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
           PY
       - name: Run official BSE roster probe and fail-closed C2/C6 audit
         timeout-minutes: 5
