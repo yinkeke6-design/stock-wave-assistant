@@ -20,7 +20,7 @@ def test_official_bse_delisting_disclosures_are_paginated_and_hashed(tmp_path):
  assert report["candidate_unique_codes"]==2
  rows=[json.loads(x) for x in (tmp_path/"bse_official_delisting_disclosures.jsonl").read_text().splitlines()]
  assert {x["code"] for x in rows}=={"920305","920680"}
- assert all(x["source_public_at_verified"] for x in rows)
+ assert all(x["source_public_at_verified"] is False and x["publication_date_observed"] for x in rows)
  assert all(x["ipoDate"] is None and x["outDate"] is None for x in rows)
  assert len(report["candidate_jsonl"]["sha256"])==64
 
