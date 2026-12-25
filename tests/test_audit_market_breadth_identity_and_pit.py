@@ -92,3 +92,45 @@ def test_c2_reports_partial_bse_lifecycle_master_without_claiming_coverage(tmp_p
     assert report["historical_bse_delisted_rows"]==1
     assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"]==1
     assert report["C2"]["pass"] is False
+
+
+def test_c2_consumes_hash_verified_bse_daily_reconciliation_manifest(tmp_path):
+    src,bse,market=setup_inputs(tmp_path,[])
+    rec=bse/"daily-reconciliation"
+    rec.mkdir()
+    (rec/"bse_session_reconciliation_manifest.json").write_text(json.dumps({
+        "source_authenticity_verified":True,
+        "all_sessions_turnover_reconciled":True,
+        "all_observed_lifecycle_intervals_gap_free":True,
+        "unexplained_missing_rows":0,
+        "turnover_mismatch_sessions":0,
+        "sessions_with_official_report":1,
+        "sessions_expected":1,
+        "raw_report_hashes":[{"trade_date":"2021-11-15","sha256":"a"*64}],
+        "inputs":{"bse_official_daily_bars":{"sha256":"b"*64}},
+        "output_jsonl":{"sha256":"c"*64}
+    }))
+    report=audit(src,bse,market)
+    assert report["per_session_reconciliation_present"] is True
+    # The independent historical-master completeness gate still prevents a false C2 pass.
+    assert report["C2"]["pass"] is False
+
+
+def test_c2_rejects_daily_reconciliation_without_raw_report_hashes(tmp_path):
+    src,bse,market=setup_inputs(tmp_path,[])
+    rec=bse/"daily-reconciliation"
+    rec.mkdir()
+    (rec/"bse_session_reconciliation_manifest.json").write_text(json.dumps({
+        "source_authenticity_verified":True,
+        "all_sessions_turnover_reconciled":True,
+        "all_observed_lifecycle_intervals_gap_free":True,
+        "unexplained_missing_rows":0,
+        "turnover_mismatch_sessions":0,
+        "sessions_with_official_report":1,
+        "sessions_expected":1,
+        "raw_report_hashes":[],
+        "inputs":{"bse_official_daily_bars":{"sha256":"b"*64}},
+        "output_jsonl":{"sha256":"c"*64}
+    }))
+    report=audit(src,bse,market)
+    assert report["per_session_reconciliation_present"] is False
