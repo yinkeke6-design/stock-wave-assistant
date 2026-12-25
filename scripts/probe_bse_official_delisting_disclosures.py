@@ -32,9 +32,11 @@ def parse_jsonp(raw:str):
   text=text[text.find("(")+1:-1]
  try: payload=json.loads(text)
  except json.JSONDecodeError as exc:raise ValueError(f"invalid BSE disclosure JSONP: {raw[:160]!r}") from exc
- if not isinstance(payload,list) or not payload or not isinstance(payload[0],dict):
+ if isinstance(payload,list) and payload and isinstance(payload[0],dict):
+  payload=payload[0]
+ if not isinstance(payload,dict):
   raise ValueError(f"BSE disclosure response has no result object: {raw[:500]!r}")
- data=payload[0].get("data")
+ data=payload.get("data")
  if not isinstance(data,dict) or not isinstance(data.get("content"),list) or "totalElements" not in data:
   raise ValueError("BSE disclosure response lacks data/content/totalElements")
  total=int(data["totalElements"])
