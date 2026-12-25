@@ -6,8 +6,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 import requests
 
-from probe_cninfo_bse_ipo_anchors import resolve_org_id, fetch_page, publication_time
-from enrich_bse_delisted_candidate_dates import download_pdf, _read_pdf, extract_ipo_date
+try:
+    from .probe_cninfo_bse_ipo_anchors import resolve_org_id, fetch_page, publication_time
+    from .enrich_bse_delisted_candidate_dates import download_pdf, _read_pdf, extract_ipo_date
+except ImportError:
+    from probe_cninfo_bse_ipo_anchors import resolve_org_id, fetch_page, publication_time
+    from enrich_bse_delisted_candidate_dates import download_pdf, _read_pdf, extract_ipo_date
 
 SEARCH_KEY = "上市公告书"
 ANCHOR_TERMS = ("上市公告书", "上市公告", "首次公开发行", "公开发行股票并在北京证券交易所上市")
