@@ -1,0 +1,1181 @@
+{
+  "generated_at": "2026-12-24",
+  "ledger_not_implemented_count": 33,
+  "items": [
+    {
+      "dataset_id": "shareholders_institutions_funds",
+      "collector_pr": "PR #156; PR #158",
+      "status": "collector + sample",
+      "limitation": "机构持仓季度接口及单证券前十大股东样本；未全市场回补",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "company_products_technology_patents",
+      "collector_pr": "PR #162",
+      "status": "partial candidate acquisition + resumable collector verified",
+      "limitation": "PR #162真实采集173条候选/171 PDF；45任务中23项有候选、22项empty_unverified；文本172 extracted、1 no_text；PIT与事实核验未完成",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "customers_suppliers_orders_capacity_yield",
+      "collector_pr": "PR #162",
+      "status": "partial candidate acquisition + resumable collector verified",
+      "limitation": "PR #162真实采集173条候选/171 PDF；23/45任务有候选、22项empty_unverified；需逐条结构化核验",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "industry_supply_demand_profit_chain",
+      "collector_pr": "PR #165",
+      "status": "partial real data",
+      "limitation": "624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "historical_suspension_resumption",
+      "collector_pr": "PR #152",
+      "status": "partial — C7 verified with live forced-kill resume; C2 source capability limitation",
+      "limitation": "AkShare stock_tfp_em(date)无page/cursor。真实run 51393465005抽样2018/2020/2023/2026四日期、2,792只证券，raw/normalized各6,086行；0 empty、0 failed、重复主键0。跨run强杀恢复resumed=true、skipped_completed_count=1。抽样不证明连续全历史覆盖。",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": true,
+        "C5": true,
+        "C6": false,
+        "C7": true,
+        "contract_status": "partial",
+        "last_run_id": "51393465005",
+        "artifact": "suspension-resumption-contract-smoke-51393465005 / artifact 17689055365 / zip sha256:b76bbe55af4d2199ec72602401abebf1c0a318a76a3288e062fe29c7534d1e05",
+        "coverage_model": "full_dump_per_symbol_or_window",
+        "blocker": "C2 blocked: source_capability / continuous_full_history_coverage_missing。AkShare stock_tfp_em(date)无page/cursor；真实抽样仅2018/2020/2023/2026四日期、2,792只证券，不证明1990年至今连续覆盖。C6不通过：source_public_at/known_at仍UNKNOWN，strict_pit_ready=false。C7通过：真实源run 51393465005，4个日期任务成功，raw/normalized各6,086行，0 empty、0 failed，raw/normalized主键重复均0；强制SIGKILL后跨进程--resume，resumed=true、skipped_completed_count=1。"
+      }
+    },
+    {
+      "dataset_id": "historical_price_limit_rules",
+      "collector_pr": "PR #167; PR #170",
+      "status": "partial bounded BaoStock source pass; Tushare limit feed blocked",
+      "limitation": "BaoStock sample: 17 trade dates x 3 securities, 51 ST status rows, 0 price-limit rows; 17 price-limit tasks blocked by missing TUSHARE_TOKEN. End-date available universe only; no delisted coverage.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51401870028",
+        "artifact": "17692117553",
+        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51401870028",
+        "trade_dates": 17,
+        "securities": 3,
+        "price_limit_rows": 0,
+        "st_status_rows": 51,
+        "empty_unverified": 0,
+        "failed": 0,
+        "blocked_credentials": 17,
+        "artifact": "17692117553",
+        "zip_sha256": "0d15021720513f17a20bb93f555e86d92cf19fa39eb5d7ec72442791c44614bd"
+      }
+    },
+    {
+      "dataset_id": "historical_st_board_rules",
+      "collector_pr": "PR #167; PR #170",
+      "status": "partial bounded BaoStock ST source pass",
+      "limitation": "51 daily ST status sample rows; not official rulebook/effective interval history, no full universe or PIT.",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51401870028",
+        "artifact": "17692117553",
+        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51401870028",
+        "trade_dates": 17,
+        "securities": 3,
+        "st_status_rows": 51,
+        "artifact": "17692117553"
+      }
+    },
+    {
+      "dataset_id": "announcement_fulltext_pdf_archive",
+      "collector_pr": "PR #147; PR #142",
+      "status": "partial bounded real acquisition completed",
+      "limitation": "2026-12-16~2026-12-23，沪深北三市场各2页，合计180条公告记录；每市场窗口coverage_complete=false，manifest errors=3。PDF/raw归档artifact已上传；不能视为完整公告历史。",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51401501289",
+        "artifact": "17691259773",
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51401501289",
+        "records": 180,
+        "windows": 3,
+        "errors": 3,
+        "coverage_complete": false,
+        "artifact": "17691259773",
+        "artifact_bytes": 327563253,
+        "zip_sha256": "64d33822bf5808965dff9feced45dc82e56511cccbe115c0d31d179bc891ecd5"
+      }
+    },
+    {
+      "dataset_id": "announcement_correction_version_history",
+      "collector_pr": "PR #163",
+      "status": "partial candidate acquisition + resumable collector verified",
+      "limitation": "PR #163真实采集209条候选/207 PDF；24任务中16项有候选、8项empty_unverified；原公告版本链未关联",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "shareholder_top10_and_control_changes",
+      "collector_pr": "PR #158; PR #166",
+      "status": "partial candidate",
+      "limitation": "单证券单季度前十大股东样本；控制权变更候选公告",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "institutional_fund_holdings",
+      "collector_pr": "PR #156",
+      "status": "collector + tests",
+      "limitation": "季度机构持仓接口；全市场季度历史真实采集待核验",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "research_visits_history",
+      "collector_pr": "PR #157",
+      "status": "partial bounded real acquisition completed",
+      "limitation": "单日2026-12-23真实接口返回19条候选；AkShare测试及采集成功。仍非全历史覆盖，first_public_at/known_at未确认，PIT未通过。",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51402018678",
+        "artifact": "17692027628",
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51402018678",
+        "status": "candidate_rows_acquired",
+        "rows": 19,
+        "artifact": "17692027628",
+        "zip_sha256": "2d7f1a19c652404b3d3c4eaa653f282d1df972209ea8b5f9fe595549a5213e2d"
+      }
+    },
+    {
+      "dataset_id": "pledge_reduction_unlocks_history",
+      "collector_pr": "PR #159; PR #171",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "Run 51398401163 pytest passed and bounded real-source smoke collected 2,108 rows (2026-12-01 to 2026-12-23; max 1 page/feed), empty_unverified=0, failed=0, partial_pages_pending=2. Artifact 17691210588, 513,103 bytes, ZIP SHA256 d20a6a3bb6d6e947968b257bff1af8af8edfc99f4c76185efab68d5f3d859424. Two paged feeds remain incomplete; no full history, normalized contract layer, strict PIT or forced-kill recovery proof.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51398401163",
+        "artifact": "reduction-unlocks-bounded-smoke-51398401163 / 17691210588",
+        "blocker": "C2 blocked: bounded smoke only one page/feed, two feeds report partial_pages_pending=2. C4 normalized layer absent. C5 contract-complete manifest/field coverage not verified. C6 first-public/known-at unknown. C7 actual forced-kill cross-run recovery not demonstrated. Earlier run 51382066389 failed with KeyError partial_pages_pending; current branch fixes and bounded smoke passes."
+      }
+    },
+    {
+      "dataset_id": "lhb_institutional_trading_history",
+      "collector_pr": "PR #151",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "One-day source smoke 2026-12-23 returned 75 rows; one-day connectivity only. Full history/pagination, seat identity reconciliation, normalized layer, PIT and forced-kill resume missing.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51400415198",
+        "artifact": "17689259771",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51400415198",
+        "rows": 75,
+        "artifact": "17689259771",
+        "sha": "abd34792dda9395a958c8158ca1785d3be57588014270abad71154d5c8622dee"
+      }
+    },
+    {
+      "dataset_id": "company_product_patent_certification_history",
+      "collector_pr": "PR #162",
+      "status": "partial candidate acquisition + resumable collector verified",
+      "limitation": "PR #162采集50条公告候选；172条PDF文本成功提取（全域），不等于专利登记/量产事实",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "company_customer_supplier_order_history",
+      "collector_pr": "PR #162",
+      "status": "partial candidate acquisition + resumable collector verified",
+      "limitation": "PR #162采集92条公告候选；需全文结构化核验，不等于完整订单台账",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "production_capacity_mass_production_yield_history",
+      "collector_pr": "PR #162",
+      "status": "partial candidate acquisition + resumable collector verified",
+      "limitation": "PR #162采集31条公告候选；需结构化产能、量产、良率数据",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "industry_price_inventory_capacity_history",
+      "collector_pr": "PR #165",
+      "status": "partial real data",
+      "limitation": "现货价格/基差/上期所仓单；产能利用率与行业全覆盖缺失",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "industry_supply_demand_profit_pool_history",
+      "collector_pr": "PR #165",
+      "status": "partial real data",
+      "limitation": "部分价格和仓单样本；供需平衡与利润池尚未建立",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "policy_news_original_source_archive",
+      "collector_pr": "PR #154",
+      "status": "collector + tests",
+      "limitation": "官方RSS/Atom来源归档；全政策来源覆盖未验收",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "financial_statement_restatement_versions",
+      "collector_pr": "PR #163",
+      "status": "partial candidate acquisition + resumable collector verified",
+      "limitation": "PR #163采集15条重述候选；原报告、报告期、重述数值和首次披露时点未关联",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "corporate_action_event_history",
+      "collector_pr": "PR #145",
+      "status": "small sample",
+      "limitation": "3证券/2024–2026样本；不是全市场全历史",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "not_started",
+        "last_run_id": null,
+        "artifact": null,
+        "blocker": "本轮未审计"
+      }
+    },
+    {
+      "dataset_id": "issuer_legal_entity_control_asset_history",
+      "collector_pr": "PR #166",
+      "status": "partial bounded historical candidate acquisition",
+      "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51382200143",
+        "artifact": "security-lifecycle-control-candidates / 17684638470",
+        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
+      }
+    },
+    {
+      "dataset_id": "security_listing_delisting_name_change_history",
+      "collector_pr": "PR #166",
+      "status": "partial bounded historical candidate acquisition",
+      "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51382200143",
+        "artifact": "security-lifecycle-control-candidates / 17684638470",
+        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
+      }
+    },
+    {
+      "dataset_id": "security_identifier_crosswalk_history",
+      "collector_pr": "PR #166",
+      "status": "partial bounded historical candidate acquisition",
+      "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51382200143",
+        "artifact": "security-lifecycle-control-candidates / 17684638470",
+        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
+      }
+    },
+    {
+      "dataset_id": "security_board_st_risk_status_history",
+      "collector_pr": "PR #166; PR #167",
+      "status": "partial bounded historical candidate acquisition",
+      "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": true,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51382200143",
+        "artifact": "security-lifecycle-control-candidates / 17684638470",
+        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
+      }
+    },
+    {
+      "dataset_id": "macro_industry_market_time_series",
+      "collector_pr": "PR #164; PR #165",
+      "status": "partial bounded live-source pass",
+      "limitation": "Four macro feeds yielded 788 rows; national macro only, not full industry/market series; no revision history or PIT.",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51402263712",
+        "artifact": "17691793535",
+        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51402263712",
+        "rows": 788,
+        "empty_unverified": 0,
+        "failed": 0,
+        "artifact": "17691793535",
+        "zip_sha256": "95ba6636bcb9f0d6fb3e84674d59ecfd83457f24cdfe3e236a02ec0378c6f864"
+      },
+      "next_run": "51402263712"
+    },
+    {
+      "dataset_id": "historical_index_constituents_weights",
+      "collector_pr": "PR #160",
+      "status": "bounded source retry queued after input formatting failure",
+      "limitation": "First attempt passed unit tests but input file encoded index codes as one line due shell escape bug; two provider calls failed. Fixed newline delimiter and pushed real-source retry.",
+      "contract": {
+        "C1": false,
+        "C2": false,
+        "C3": false,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51402149717",
+        "artifact": "17692585877",
+        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
+      },
+      "latest_bounded_source_run": {
+        "run": "51402149717",
+        "status": "failed",
+        "rows": 0,
+        "failed": 2,
+        "artifact": "17692585877"
+      },
+      "next_run": "51402523560"
+    },
+    {
+      "dataset_id": "margin_financing_short_selling_history",
+      "collector_pr": "PR #149",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "Run 51399641239: four recent trading dates across SSE/SZSE acquired 12,354 rows; 2 tasks remain empty_unverified; 0 failed. Artifact 17691061375, 497,763 bytes, ZIP SHA256 67062397118963c5d8d737d9a2305244210b20784039f1275bffc518fe8cbfc7. Bounded connectivity only; all-history coverage, securities-lending completeness, normalized layer, strict PIT and forced-kill resume remain missing.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51399641239",
+        "artifact": "17691061375",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51399641239",
+        "rows": 12354,
+        "empty": 2,
+        "artifact": "17691061375",
+        "sha": "67062397118963c5d8d737d9a2305244210b20784039f1275bffc518fe8cbfc7"
+      }
+    },
+    {
+      "dataset_id": "block_trade_history",
+      "collector_pr": "PR #150",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "AkShare stock_dzjy_mrmx adapter corrected to documented symbol/start_date/end_date parameters. Run 51399166756: 2026-12-23 returned 70 rows, empty_unverified=0, failed=0; artifact 17691300997, 5,314 bytes, ZIP SHA256 da316a59ff1562004e6592e2cfd7541b238f98c45551a334aa9aa069cdb246bb. One-day smoke only; full history, normalized layer, PIT and forced-kill resume missing.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51400701393",
+        "artifact": "17692035421",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51400701393",
+        "rows": 70,
+        "artifact": "17692035421",
+        "sha": "f625926f5339573df63ae5d4cdc7016d5ac1a77b95555186ef1b69ba0e54b905"
+      }
+    },
+    {
+      "dataset_id": "share_capital_free_float_history",
+      "collector_pr": "PR #153",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "Three-security smoke returned 16 rows for 2026-01-01 to 2026-12-23. Full universe/history, field semantics/corporate-action reconciliation, normalized layer, PIT and forced-kill resume missing.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51400710110",
+        "artifact": "17691423015",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51400710110",
+        "rows": 16,
+        "artifact": "17691423015",
+        "sha": "4a570dd988f4093c85243193604e562424130ab9a8c78880df83bd6e2e33d34c"
+      }
+    },
+    {
+      "dataset_id": "insider_management_share_trade_history",
+      "collector_pr": "PR #155",
+      "status": "partial bounded live-source smoke passed",
+      "limitation": "Three-security smoke returned 270 candidate rows across management and shareholder feeds. Full code/date coverage, original announcement linkage, normalized layer, PIT and forced-kill resume missing.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": false,
+        "C5": false,
+        "C6": false,
+        "C7": false,
+        "contract_status": "partial",
+        "last_run_id": "51400770871",
+        "artifact": "17690508642",
+        "blocker": "Bounded live-source sample only. Full historical coverage/pagination, normalized raw+normalized layers, complete manifest/PIT fields and forced-kill cross-run recovery are not all proven; do not label complete."
+      },
+      "latest_bounded_source_run": {
+        "run": "51400770871",
+        "rows": 270,
+        "artifact": "17690508642",
+        "sha": "63a6b11f551b65166bdf387cd01af3d3e8e92b573b203c6e97edd6e522f1d6a0"
+      }
+    },
+    {
+      "dataset_id": "market_daily_breadth_turnover_sentiment_history",
+      "collector_pr": "PR #161",
+      "status": "partial — current BSE universe fetched; historical delisted-BSE reconciliation and official publication-time source still blocked",
+      "limitation": "Run 51588266406 SUCCESS; one-day 2026-12-23 sentiment feeds 113 rows only; Eastmoney current BSE list 369/369 across 4 pages, not historical/delisted BSE. BaoStock master 9,086 instruments / 5,569 equities but 0 BSE; 60 historical sample rows (4 SH/SZ securities x 3 short windows). Per-session expected/observed/suspended/missing reconciliation absent; official source_public_at absent.",
+      "contract": {
+        "C1": true,
+        "C2": false,
+        "C3": true,
+        "C4": true,
+        "C5": true,
+        "C6": false,
+        "C7": true,
+        "contract_status": "partial",
+        "last_run_id": "51588266406",
+        "artifact": "market-breadth-contract-smoke / 17769311182 / 255114 bytes / zip sha256:49825cd6665e31fbd65e89a0a549ba37fef40174a6e9509f8312de527c0d1a4b",
+        "blocker": "C2 remains false: 369 current BSE codes fetched completely (4/4 pages), but no authoritative historical/delisted-BSE master and no per-session expected/observed/explicit-suspended/unexplained-missing reconciliation; BaoStock source snapshot has 0 BSE codes. C6 remains false: 0/113 live records contain official source_public_at; known_at/captured_at are not substitutes. C7 verified by forced-kill/resume; one-day sample is not historical coverage."
+      },
+      "latest_source_audit": {
+        "run_id": "51579884315",
+        "tested_sha": "4b54235d9eea4bfae6695e2c54b35bfdad345fbf",
+        "tests": "10 passed",
+        "artifact_id": "17765108335",
+        "artifact_zip_sha256": "60746f09c97f01b0c71ea444fca79d488d46dc9a3df5a8981be88c2df7e99ba1",
+        "all_instrument_rows": 9086,
+        "all_instrument_sha256": "ce209d85fe2dff9806fe3694fa6537d8cc2e56573df8c2c8dd3f1aac4ab7d23e",
+        "equity_rows": 5569,
+        "equity_unique_codes": 5569,
+        "equity_duplicates": 0,
+        "equity_status_counts": {
+          "active": 5224,
+          "delisted": 345
+        },
+        "equity_sha256": "927f7961ec38a9117627ead0e6233e5b6d1e29d2d45a1f17531892eb96ba8147",
+        "historical_sample_codes": [
+          "sh.600000",
+          "sz.000001",
+          "sh.600193",
+          "sz.000016"
+        ],
+        "historical_sample_windows": [
+          "2010-01-04..2010-01-08",
+          "2018-01-02..2018-01-08",
+          "2024-01-02..2024-01-08"
+        ],
+        "historical_sample_rows": 60,
+        "historical_samples_sha256": "b5616380f78c6dcab06b2fdcc4b19f4fe6ff8967dab8526f79256415fb66cd58",
+        "bse_included": false,
+        "per_session_reconciliation": false,
+        "source_public_at": "UNKNOWN",
+        "strict_pit_ready": false
+      },
+      "latest_contract_gate_test": {
+        "run_id": "51581196246",
+        "attempt": 2,
+        "job_id": "159428399681",
+        "tested_sha": "f37621421f1f89718bca5f01a6895357ce50bfe9",
+        "focused_test_result": "SUCCESS",
+        "tests_passed": 12,
+        "tests_failed": 0,
+        "workflow_status": "completed_success",
+        "workflow_conclusion": "success",
+        "artifact_id": "17767191622",
+        "artifact_zip_sha256": "9d74c76116169cf8268d73a3a7caea7aba02f729cff04b15b553607a34ddb6d5",
+        "counts": {
+          "raw_rows": 113,
+          "normalized_rows": 113,
+          "failed": 0,
+          "empty_unverified": 0,
+          "resumed": 1,
+          "duplicate_primary_keys": 0,
+          "rows_new_this_process": 81
+        },
+        "feeds": {
+          "limit_up": "candidate_rows_acquired",
+          "limit_down": "candidate_rows_acquired",
+          "broken_board": "candidate_rows_acquired",
+          "previous_limit_up": "candidate_rows_acquired",
+          "sse_turnover": "candidate_rows_acquired"
+        },
+        "coverage_complete": false,
+        "source_public_at_present": 0,
+        "source_public_at_missing": 113,
+        "strict_pit_ready": false,
+        "raw_sha256": "cb85b4c35fb735e283491f8679fce857cd24f0e845ec24087c3130d9fb819511",
+        "normalized_sha256": "b674d40b57f5e076caa82f839a7be2281bbbac3dad6e67636fd47e58bbf06c85",
+        "checkpoint_sha256": "7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798",
+        "domain_contract_pass": false
+      },
+      "feed_blockers": {
+        "sse_turnover": {
+          "status": "BLOCKED",
+          "source": "AkShare stock_deal_daily_sse / stock_sse_deal_daily (SSE daily turnover)",
+          "run_id": "51581196246",
+          "retries": 3,
+          "failure": "ConnectionError: [Errno 101] Network is unreachable",
+          "reproduction": "python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir artifacts/market-breadth --retries 3",
+          "observed": "SSE turnover task failed after all 3 attempts; counts.failed=1; not an empty response and not zero turnover.",
+          "log_excerpt": "GitHub job 159423393399, failed smoke step; run output: {\"rows\":105,\"empty_unverified\":0,\"failed\":1,\"resumed\":1,\"duplicate_primary_keys\":0,\"rows_new_this_process\":73}; subsequent assertion `assert manifest[\"counts\"][\"failed\"] == 0` failed and process exited 1. The workflow job log did not print the provider exception line; the downloaded artifact manifest records the exact ConnectionError.",
+          "log_tail_file": "docs/evidence/market-breadth-sse-blocker-51581196246.log",
+          "resolution": "No verified fallback endpoint yet; keep task BLOCKED and preserve failure state; retry only after transport/source change."
+        }
+      },
+      "latest_bounded_source_run": {
+        "run": "51588266406",
+        "conclusion": "SUCCESS",
+        "tests": "17 passed in 0.36s",
+        "requested_dates": [
+          "20261223"
+        ],
+        "raw_rows": 113,
+        "normalized_rows": 113,
+        "failed": 0,
+        "empty_unverified": 0,
+        "resumed": 1,
+        "duplicate_primary_keys": 0,
+        "rows_new_after_resume": 81,
+        "bse_current_universe": {
+          "rows": 369,
+          "unique_codes": 369,
+          "pages_expected": 4,
+          "pages_fetched": 4,
+          "list_complete": true,
+          "historical_delisted_bse_coverage": false
+        },
+        "baostock_source_audit": {
+          "all_instrument_rows": 9086,
+          "equity_rows": 5569,
+          "unique_equity_codes": 5569,
+          "active": 5224,
+          "delisted": 345,
+          "bse_codes": 0,
+          "historical_sample_rows": 60
+        },
+        "c2": false,
+        "c6": false,
+        "coverage_complete": false,
+        "strict_pit_ready": false,
+        "artifact_id": "17769311182",
+        "artifact_bytes": 255114,
+        "artifact_zip_sha256": "49825cd6665e31fbd65e89a0a549ba37fef40174a6e9509f8312de527c0d1a4b",
+        "raw_sha256": "87ebf5d41db0a44a6373a2b304440db703761d1b6865e45401964e7504393865",
+        "normalized_sha256": "adf987a5c00f4e2c13bb2b41e8c696a1b5a82d624082f281bdf2b8f05f93ce6c",
+        "checkpoint_sha256": "7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798",
+        "source_audit_manifest_sha256": "c18c49ed8852fd33249d973751ce764aae0e51970666071c3e8e85e2766677e0"
+      },
+      "latest_reconciliation_ci": {
+        "run_id": 51584302355,
+        "tested_sha": "56c231219982af55a66e9ed91d9f6173a927c838",
+        "job_id": 159433763865,
+        "workflow_conclusion": "success",
+        "focused_pytest": "15 passed in 0.35s",
+        "source_audit": {
+          "all_instrument_rows": 9086,
+          "all_instrument_unique_codes": 9086,
+          "all_instrument_duplicates": 0,
+          "all_instrument_sha256": "ce209d85fe2dff9806fe3694fa6537d8cc2e56573df8c2c8dd3f1aac4ab7d23e",
+          "equity_rows": 5569,
+          "equity_unique_codes": 5569,
+          "equity_duplicates": 0,
+          "active": 5224,
+          "delisted": 345,
+          "equity_sha256": "927f7961ec38a9117627ead0e6233e5b6d1e29d2d45a1f17531892eb96ba8147",
+          "historical_sample_rows": 60,
+          "historical_sample_windows": [
+            "2010-01-04..2010-01-08",
+            "2018-01-02..2018-01-08",
+            "2024-01-02..2024-01-08"
+          ],
+          "historical_samples_sha256": "b5616380f78c6dcab06b2fdcc4b19f4fe6ff8967dab8526f79256415fb66cd58",
+          "bse_included": false,
+          "historical_delisted_bse_coverage": "UNKNOWN",
+          "official_publication_time_field_present": false,
+          "source_public_at": "UNKNOWN",
+          "coverage_complete": false
+        },
+        "live_smoke": {
+          "requested_dates": [
+            "20261223"
+          ],
+          "raw_rows": 112,
+          "normalized_rows": 112,
+          "failed": 0,
+          "empty_unverified": 0,
+          "resumed": 1,
+          "duplicate_primary_keys": 0,
+          "rows_new_after_resume": 81,
+          "forced_kill": true,
+          "strict_pit_ready": false,
+          "coverage_complete": false,
+          "raw_sha256": "29574add2a2eee324040215876ecc2eb7a045aaf922e40132fdad65a12c182ab",
+          "normalized_sha256": "89cfc3114b133fef74e952dedec640fd477ab29a26f287f83725764252423ec7",
+          "checkpoint_sha256": "7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798"
+        },
+        "artifact": {
+          "id": 17767881643,
+          "bytes": 248721,
+          "zip_sha256": "d13b449625456fb6e4043d7b6f8e8e47877f59551c838e45fd69cc71066a56c0"
+        },
+        "result": "All CI steps completed SUCCESS. This proves bounded live source acquisition and checkpoint resume for one date plus sampled SH/SZ history, not historical all-market coverage or PIT readiness. Domain CONTRACT remains partial."
+      },
+      "latest_bse_probe_guard": {
+        "commit_sha": "dac573376ab415a29179b06d6b8d8169d98110e7",
+        "run_id": "51585932156",
+        "focused_pytest_step": "SUCCESS",
+        "live_baostock_source_audit_step": "SUCCESS",
+        "change": "Expose BSE daily-history start date 20210101 and explicit historical_delisted_bse_coverage_verified=false; add regression test; include BSE probe path in workflow triggers.",
+        "contract_effect": "No C2/C6 status change; current-only BSE source still cannot prove historical delisted-BSE universe, and official source_public_at remains UNKNOWN.",
+        "full_run_conclusion": "success",
+        "focused_tests": "16 passed in 0.44s",
+        "artifact_id": "17768287889",
+        "artifact_bytes": 248957,
+        "artifact_zip_sha256": "e09ce70d497051d5686549d4f0160be512e90acc38262b51cb8110faa3236eba",
+        "raw_sha256": "bace2df25bf9652c24662b0043bd42d1f6de3da04ec0d48389ed41c56f9415a0",
+        "normalized_sha256": "6584059dc3760b81e24891a6fd885c76f1e4e280bcf0f39605b3965339d6cfd2",
+        "counts": {
+          "raw_rows": 113,
+          "normalized_rows": 113,
+          "failed": 0,
+          "empty_unverified": 0,
+          "resumed": 1,
+          "duplicate_primary_keys": 0,
+          "rows_new_this_process": 81
+        },
+        "coverage_complete": false,
+        "strict_pit_ready": false
+      }
+    }
+  ],
+  "global_gate": {
+    "main_merged": false,
+    "strict_pit_ready": false,
+    "full_history_verified": false,
+    "live_strategy_approval": false,
+    "contract_v1_passed_domains": 0,
+    "latest_validator_audit": {
+      "pr": 175,
+      "branch": "feat/33-collector-contract-gate-20261224",
+      "sha": "73543851e11f12aef42d465428e533c9c2b4346b",
+      "run_id": 51577706035,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51577706035",
+      "test_result": "SUCCESS",
+      "test_summary": "34 passed in 0.11s; regression-test workflow green. External SSE homepage probe removed from blocking CI after HTTP 403; it is not part of the contract validator acceptance test.",
+      "negative_test_red_run": {
+        "run_id": 51576904033,
+        "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51576904033",
+        "conclusion": "FAILURE",
+        "tests": "27 passed, 3 failed",
+        "failing_tests": [
+          "test_collector_entrypoint_string_without_hashed_source_file_is_blocked",
+          "test_pit_publication_time_must_match_timestamp_in_raw_record",
+          "test_coverage_reconciliation_requires_hashed_authoritative_universe_snapshot"
+        ],
+        "observed": "All three deliberately invalid manifests returned PASS or lacked the required raw timestamp mismatch error before fixes."
+      },
+      "intermediate_fixture_failure": {
+        "run_id": 51577145787,
+        "conclusion": "FAILURE",
+        "tests": "29 passed, 1 failed",
+        "cause": "The C1 test helper overwrote the intentionally malformed string entrypoint with a valid hashed fixture before validation; test was corrected to mutate the written manifest after fixture creation."
+      },
+      "followup_green_run": {
+        "run_id": 51577262893,
+        "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51577262893",
+        "conclusion": "SUCCESS",
+        "tests": "30 passed"
+      },
+      "changes": [
+        "C1: collector_entrypoint must be a contained path+SHA256 file reference to non-empty syntactically valid Python source; string-only declarations are blocked.",
+        "C2: coverage evidence now requires a hashed longxing.official-universe-snapshot.v1 file; its unit_id/year/entity_id set must exactly match the expected ledger, in addition to expected/observed reconciliation and pagination completion.",
+        "C6: source_public_at evidence must name raw_timestamp_field; its timestamp must equal that field in the same raw source record, whose exact line hash is bound by evidence.",
+        "C7: strict CLI now queries GitHub Actions REST API for unit/live/forced-resume run IDs and verifies exact ID, repository, canonical run URL, completed/success conclusion and valid head SHA. Missing GITHUB_REPOSITORY or GITHUB_TOKEN blocks strict validation.",
+        "Added tests for fake numeric run IDs, wrong repository, failed run, URL mismatch, missing API credentials, and valid API run response.",
+        "Removed flaky SSE homepage reachability from blocking regression workflow; source reachability is not a substitute for collector-contract tests."
+      ],
+      "limitations": [
+        "The validator does not itself fetch every record-specific source_url or verify every redirect hop/DNS resolution.",
+        "A hashed official-universe snapshot is mechanically reconciled to the expected ledger, but its source authenticity still requires domain-specific retrieval logs and independent source review.",
+        "A source_public_at timestamp is checked against the raw record field named by evidence; field semantics still require domain-specific source documentation.",
+        "GitHub API run attestation verifies run existence, repository, URL, success conclusion and head SHA; it does not independently review the exact job steps or acquisition artifact contents."
+      ],
+      "gate_status": "PASS",
+      "gate_scope": "S1 validator negative-test gate only; no data domain has passed CONTRACT-v1.",
+      "global_contract_domains_passed": 0
+    },
+    "phase1_pr175_release_record": {
+      "status": "validator_gate_passed_open_unmerged",
+      "recorded_at": "2026-12-24",
+      "rationale": "PR #175 is a read-only local-artifact validator. It cannot independently establish live reachability, official publication-time semantics, or full-history completeness without each domain collector's source-specific retrieval and reconciliation evidence. A single homepage probe is explicitly insufficient.",
+      "required_before_any_domain_can_pass": [
+        "Each normalized row must carry a canonical record-specific source URL/locator and stable source_record_id, not a generic homepage URL.",
+        "CI/domain run must fetch each referenced source URL, validate redirects and destination safety at every hop, bind response bytes/hash to the same record_id, and reject missing/unreachable/mismatched records.",
+        "source_public_at must be derived from a documented official publication-time field or official source evidence; known_at must represent when the information became available to the system; captured_at is only retrieval time. Unknown or inferred timestamps block strict PIT.",
+        "Coverage must reconcile requested date intervals and the historically correct security universe, explicitly including delisted securities where applicable; counts, missing dates, missing securities, pagination completion, and cross-run resume must be independently evidenced.",
+        "Raw-to-normalized record identity and row hashes, duplicate primary keys, PIT chronology, and forced-kill resume must be verified by domain artifact tests."
+      ],
+      "pr175_residuals": [
+        "Validator does not fetch every record-specific source URL or verify redirect-hop/DNS behavior.",
+        "Official universe snapshot provenance and timestamp-field semantics remain domain-specific evidence obligations.",
+        "GitHub Actions run attestation verifies run identity/repository/success/head SHA, but not every workflow job step or the domain artifact's actual collection content."
+      ],
+      "release_boundary": "PR #175 remains OPEN and unmerged. S1 gate code is PASS; this does not pass any data domain. Next stage is S2 PR #161. No main merge, deployment, or full-history collection.",
+      "hardening_followup": {
+        "recorded_at": "2026-12-24",
+        "red_run_id": 51573287018,
+        "green_run_id": 51573997073,
+        "branch": "feat/33-collector-contract-gate-20261224",
+        "head_sha": "82fd35c2a08b2e5d7b635e7513a1aeb373616d89",
+        "remaining_limits": [
+          "Validator still performs no per-record HTTP retrieval or redirect-hop/DNS-rebinding verification.",
+          "SSE homepage reachability does not establish per-record source reachability or official timestamp semantics.",
+          "Structured expected/observed ledgers are mechanically reconciled, but authoritative completeness of each domain's expected universe remains a domain-specific evidence obligation."
+        ]
+      },
+      "gate_status": "PASS",
+      "latest_head_sha": "73543851e11f12aef42d465428e533c9c2b4346b",
+      "latest_actions_run_id": 51577706035,
+      "latest_tests": "34 passed"
+    },
+    "phase": "phase_2_market_breadth_collector",
+    "active_task": "PR #161: C2 historical all-A/BSE/delisted universe reconciliation and C6 official publication-time source discovery; latest bounded live probe and checkpoint-resume evidence recorded.",
+    "latest_market_breadth_audit": {
+      "pr": 161,
+      "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
+      "sha": "78f55428c6341e523e80c09bd2f3ea35db99abb9",
+      "run_id": 51571932009,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009",
+      "conclusion": "SUCCESS",
+      "tests": "9 passed in 0.05s",
+      "source_probe": {
+        "prior_full_security_master_rows": 5569,
+        "latest_probe_scope": "filtered code checks",
+        "known_delisted_samples_present": {
+          "sh.600002": true,
+          "sz.000003": true
+        },
+        "daily_fields": [
+          "date",
+          "code",
+          "open",
+          "high",
+          "low",
+          "close",
+          "preclose",
+          "volume",
+          "amount",
+          "adjustflag",
+          "turn",
+          "tradestatus",
+          "pctChg",
+          "isST"
+        ],
+        "daily_sample_rows": 1,
+        "official_publication_time_field_present": false,
+        "coverage_complete": false
+      },
+      "real_source_smoke": {
+        "forced_kill": true,
+        "resumed_tasks": 1,
+        "rows_total_artifact": 113,
+        "rows_new_after_resume": 81,
+        "failed": 0,
+        "empty_unverified": 0,
+        "duplicate_primary_keys": 0,
+        "strict_pit_ready": false
+      },
+      "artifact_id": 17762670424,
+      "artifact_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009/artifacts/17762670424",
+      "artifact_sha256": "5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7"
+    },
+    "pending_baostock_live_probe": {
+      "run_id": 51570155985,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51570155985",
+      "job_id": 159386605230,
+      "status": "in_progress",
+      "purpose": "live query_stock_basic and one historical daily-bar row; measure BaoStock universe/exchange/status counts and whether daily response exposes official publication time"
+    },
+    "validator_gate_status": "PASS"
+  },
+  "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
+  "last_updated_at": "2026-12-24",
+  "calendar_dependency": {
+    "dataset_id": "exchange_trading_calendar",
+    "source_pr": 137,
+    "contract": {
+      "C1": true,
+      "C2": false,
+      "C3": false,
+      "C4": false,
+      "C5": false,
+      "C6": false,
+      "C7": false,
+      "contract_status": "partial",
+      "last_run_id": null,
+      "artifact": null,
+      "blocker": "仅BaoStock单文件日历快照；没有跨run checkpoint、失败/空/部分状态、raw+normalized双层、合同级manifest/PIT/杀进程恢复证据。"
+    }
+  },
+  "phase": "phase_2_market_breadth_collector",
+  "active_task": "S2 PR #161 remains locked: run 51588266406 passed 17 tests and fetched 369/369 current BSE rows, but historical/delisted-BSE identity plus per-session reconciliation are absent (C2=false); official publication timestamp absent in 0/113 live records (C6=false). Continue source discovery and authoritative reconciliation; no domain contract pass, no merge/deploy.",
+  "latest_market_breadth_audit": {
+    "pr": 161,
+    "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
+    "sha": "78f55428c6341e523e80c09bd2f3ea35db99abb9",
+    "run_id": 51571932009,
+    "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009",
+    "conclusion": "SUCCESS",
+    "tests": "9 passed",
+    "source_probe": {
+      "prior_full_security_master_rows": 5569,
+      "latest_probe_scope": "filtered code checks",
+      "known_delisted_samples_present": {
+        "sh.600002": true,
+        "sz.000003": true
+      },
+      "daily_fields": [
+        "date",
+        "code",
+        "open",
+        "high",
+        "low",
+        "close",
+        "preclose",
+        "volume",
+        "amount",
+        "adjustflag",
+        "turn",
+        "tradestatus",
+        "pctChg",
+        "isST"
+      ],
+      "daily_sample_rows": 1,
+      "official_publication_time_field_present": false,
+      "coverage_complete": false
+    },
+    "real_source_smoke": {
+      "forced_kill": true,
+      "resumed_tasks": 1,
+      "rows_total_artifact": 113,
+      "rows_new_after_resume": 81,
+      "failed": 0,
+      "empty_unverified": 0,
+      "duplicate_primary_keys": 0,
+      "strict_pit_ready": false
+    },
+    "artifact_id": 17762670424,
+    "artifact_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51571932009/artifacts/17762670424",
+    "artifact_sha256": "5ed148dc485ecf26091ae47a1f7f71b06bfcde19f3bf3f152d050c7f07a253a7"
+  },
+  "latest_audit": {
+    "pr": 175,
+    "branch": "feat/33-collector-contract-gate-20261224",
+    "sha": "82fd35c2a08b2e5d7b635e7513a1aeb373616d89",
+    "run_id": 51573997073,
+    "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51573997073",
+    "test_result": "SUCCESS",
+    "test_summary": "27 passed in 0.09s; SSE homepage HTTPS probe HTTP 200; 65,780 bytes; response SHA256 b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
+    "regression_red_run": {
+      "run_id": 51573287018,
+      "run_url": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51573287018",
+      "conclusion": "FAILURE",
+      "tests": "24 passed, 1 failed",
+      "failing_test": "test_coverage_claim_without_reconciliation_evidence_is_blocked",
+      "observed": "Validator returned PASS for a manifest with coverage.complete=true and only a generic hashed evidence file; expected BLOCKED."
+    },
+    "evidence_changes": [
+      "C2 no longer accepts coverage.complete=true plus any arbitrary hashed file. Requires longxing.coverage-reconciliation.v1 with manifest-matching requested range, hashed expected_units_file and observed_units_file, row-level unit_id/year/entity_id reconciliation, zero missing/unexpected/changed/duplicate units, at least two years and two entities.",
+      "Cursor coverage must prove at least two fetched pages and end_of_stream; full_dump must declare dump_complete; method must match pagination.mode.",
+      "C7 now requires a hashed longxing.forced-resume-evidence.v1 file, numeric unit/live/forced-resume Actions run IDs, forced_kill=true, resumed=true, valid pre/post checkpoint SHA-256 and integer zero duplicate primary keys.",
+      "Removed mutable validate_row_provenance.expected_timestamp function attribute; expected PIT timestamp is passed explicitly.",
+      "Regression coverage includes generic coverage evidence rejection, expected-versus-observed missing-unit rejection, missing forced-resume evidence, candidate-only/acquired-unverified rejection, hash/PIT failures and duplicate primary-key rejection."
+    ],
+    "live_source_probe": {
+      "source_url": "https://www.sse.com.cn/",
+      "final_url": "https://www.sse.com.cn/",
+      "http_status": 200,
+      "response_bytes_sampled": 65780,
+      "response_sample_sha256": "b929d7f855af532c4f10ea66e01d3ba46fc702ca10ba730186234702c1ff16fa",
+      "job_id": "159399358615",
+      "run_id": 51573997073
+    },
+    "limitation": "This proves the validator regression suite and SSE homepage reachability only. It does not independently fetch every record URL or authenticate record identity/publication-time semantics; domain-specific historical universe and source reconciliation remain collector-owned. No dataset C1-C7 PASS is implied."
+  }
+}
