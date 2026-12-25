@@ -11,3 +11,17 @@ def test_bse_global_status_variants_are_paginated_and_hashed(tmp_path):
     assert report["variants"][0]["rows"]==1
     assert report["variants"][1]["rows"]==0
     assert len(report["output_jsonl"]["sha256"])==64
+
+
+def test_legacy_status_variant_pages_are_bounded_and_not_promoted_to_bse_history(tmp_path):
+    calls=[]
+    row={"xxzqdm":"430019","xxzqjc":"旧市场样本","xxgprq":"20070928","xxjsrq":"20261225"}
+    def fetch(variant,page):
+        calls.append((variant,page))
+        return payload(172 if variant=="0" else 112,[row])
+    report=probe.collect(tmp_path,page_fetcher=fetch)
+    assert len([x for x in calls if x[0]=="0"])==5
+    assert len([x for x in calls if x[0]=="1"])==5
+    assert report["eligible_as_bse_historical_roster"] is False
+    assert report["observed_code_prefixes"]==["43"]
+    assert report["pagination_complete"] is False
