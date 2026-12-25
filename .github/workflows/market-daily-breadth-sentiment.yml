@@ -26,6 +26,10 @@ jobs:
         with:
           path: |
             artifacts/market-breadth/bse-current/920-code-range
+            artifacts/market-breadth/bse-current/official-bse-pages
+            artifacts/market-breadth/bse-current/checkpoint.json
+            artifacts/market-breadth/bse-current/bse_securities.csv
+            artifacts/market-breadth/bse-current/bse_probe_manifest.json
             artifacts/market-breadth/bse-current/official-kline-history
             artifacts/market-breadth/bse-current/daily-reconciliation
             artifacts/market-breadth/bse-current/suspension-resumption
@@ -142,6 +146,10 @@ jobs:
         with:
           path: |
             artifacts/market-breadth/bse-current/920-code-range
+            artifacts/market-breadth/bse-current/official-bse-pages
+            artifacts/market-breadth/bse-current/checkpoint.json
+            artifacts/market-breadth/bse-current/bse_securities.csv
+            artifacts/market-breadth/bse-current/bse_probe_manifest.json
             artifacts/market-breadth/bse-current/official-kline-history
             artifacts/market-breadth/bse-current/daily-reconciliation
             artifacts/market-breadth/bse-current/suspension-resumption
