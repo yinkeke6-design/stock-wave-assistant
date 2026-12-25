@@ -158,3 +158,20 @@ python scripts/probe_bse_eastmoney.py --universe-only --output artifacts/market-
 ```
 
 The workflow invokes it in step `Acquire current BSE universe and run fail-closed C2/C6 audit`, with a 5-minute step timeout. The same-source BSE route is stopped; no pagination expansion or additional retry is authorized. The canonical cross-domain `data/core-data-coverage-ledger.json` is owned by stacked PR #128 and is not present in PR #161's base tree; this PR therefore adds a scoped S2 domain ledger without modifying PR #128 or PR #168. No merge or deployment.
+
+### BSE lifecycle and C2/C6 re-audit (2026-12-25)
+
+New official-source probes were run after the earlier Eastmoney HTTP 502 blocker; this is a different source path, not a retry against the failed Eastmoney listing endpoint.
+
+- BSE current roster: official endpoint returned 18/18 pages and 360/360 unique current issuers.
+- CNINFO official delisting search returned two BSE issuer candidates: 920305 (云创退) and 920680 (广道退). The two official delisting PDFs and IPO-anchor PDFs were downloaded and hashed. Explicit PDF text verifies both BSE listing dates (2021-11-15) and effective delisting dates (2026-07-30 and 2026-01-05); CNINFO announcement metadata verifies each notice's timezone-aware first-public timestamp. The enriched JSONL has 2 rows and SHA-256 `4449c1af76016c16f63235ffe22a9c6f61cb63526d72ec16a368f95af9739661`.
+- BSE issuer-specific company-notice endpoint returned zero rows for those two candidates. This is recorded as a source/filter limitation, not evidence that no delistings exist.
+- A separate BSE official K-line reconciliation artifact covers 1,242 sessions from 2021-11-15; 1,241 sessions had official daily reports and exact turnover matches, with zero turnover mismatches and zero unexplained missing rows. One session had no daily report. It contains 293 zero-volume rows, but those are not official suspension notices; suspension classification remains UNKNOWN. Expected membership is derived from observed K-line lifecycle intervals, not a complete independently verified historical issuer roster.
+- The latest C2/C6 cross-audit remains fail-closed: historical candidate master 362 rows (360 current + 2 delisted); all 360 current issuers lack verified BSE admission/IPO dates; 113 normalized market observations have zero row-matched official `source_public_at` provenance. The two verified CNINFO notice timestamps do not satisfy the 113-row market-data PIT requirement.
+
+Latest evidence:
+- BSE lifecycle probe run `51732015529`, artifact `17828975794`, ZIP SHA-256 `0bbd3e2367c725a58f0e9cac94c69dccaca908640cfdfae421adb96d4092a797`.
+- Market breadth smoke run `51733731704`, artifact `17827967962`, ZIP SHA-256 `c58c54fcd2430f27bb700a293ff6362a5d9686372a8fa5d6d57f1a7fd4180e30`.
+- Machine-readable detail is recorded in `data/market_daily_breadth_turnover_sentiment_history.contract-ledger.json`.
+
+**Decision remains PARTIAL_NOT_ACCEPTED. C2=false, C6=false, contract_pass=false.** No merge or deployment.
