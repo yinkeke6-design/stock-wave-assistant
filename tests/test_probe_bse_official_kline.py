@@ -94,3 +94,20 @@ def test_bse_official_kline_retries_transient_403(monkeypatch):
     raw=probe.fetch_code(session,"920680",attempts=3)
     assert raw==fixture()
     assert len(session.calls)==3
+
+
+def test_bse_official_kline_direct_api_success_skips_detail_page():
+    class Response:
+        status_code=200
+        content=fixture()
+        def raise_for_status(self):pass
+    class Session:
+        headers={}
+        def __init__(self):self.urls=[]
+        def get(self,url,**kwargs):
+            self.urls.append(url)
+            return Response()
+    session=Session()
+    assert probe.fetch_code(session,"920680")==fixture()
+    assert len(session.urls)==1
+    assert "getKLine/list/920680.do" in session.urls[0]
