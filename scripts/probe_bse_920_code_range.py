@@ -97,6 +97,11 @@ def collect(current_csv:Path,output:Path,start:int=DEFAULT_START,end:int=DEFAULT
     atomic_write(results_path,body)
     current_count=sum(results[c]["status"]=="current_roster_verified" for c in current)
     historical=[results[c] for c in codes if c not in current and results[c]["status"]=="official_kline_found"]
+    candidate_rows=[{"code":x["code"],"source_public_at":None,"first_bar_date":x["first_bar_date"],
+                     "last_bar_date":x["last_bar_date"],"bar_rows":x["bar_rows"],
+                     "source_payload_sha256":x["sha256"]} for x in historical]
+    candidate_body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\\n" for x in candidate_rows).encode()
+    atomic_write(output/"historical_candidate_codes.jsonl",candidate_body)
     empty=sum(results[c]["status"]=="official_kline_empty" for c in codes if c not in current)
     not_found=sum(results[c]["status"]=="official_endpoint_404" for c in codes if c not in current)
     failed=sum(results[c]["status"]=="error" for c in codes)
@@ -109,7 +114,7 @@ def collect(current_csv:Path,output:Path,start:int=DEFAULT_START,end:int=DEFAULT
         "empty_codes":empty,"endpoint_404_codes":not_found,"failed_codes":failed,
         "range_scan_complete":len(completed)==len(codes) and failed==0,
         "checkpoint":{"path":"checkpoint.json","sha256":sha256(checkpoint_path.read_bytes()) if checkpoint_path.exists() else None},
-        "output_jsonl":{"path":"bse_920_code_range.jsonl","rows":len(results),"sha256":sha256(body)},
+        "output_jsonl":{"path":"bse_920_code_range.jsonl","rows":len(results),"sha256":sha256(body)},\n        "historical_candidate_codes_jsonl":{"path":"historical_candidate_codes.jsonl","rows":len(candidate_rows),"sha256":sha256(candidate_body)},
         "limitation":"This exhaustively probes only the 920000-920999 BSE code namespace. It does not prove there are no legacy pre-renumbering issuer codes outside this range, and official K-line has no source_public_at timestamp. Codes with bars outside the current roster are candidates, not automatically verified delistings."
     }
     atomic_write(output/"bse_920_code_range_manifest.json",(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n").encode())
