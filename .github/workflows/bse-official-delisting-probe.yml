@@ -45,7 +45,8 @@ jobs:
         run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
       - name: Find original BSE IPO announcement anchors
         timeout-minutes: 3
-        run: python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-ipo-anchors
+        continue-on-error: true
+        run: python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-ipo-anchors || echo 'CNINFO IPO anchor search incomplete; lifecycle dates remain UNKNOWN'
       - name: Extract effective dates from official CNINFO PDFs
         timeout-minutes: 4
         run: python scripts/enrich_bse_delisted_candidate_dates.py --input artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --ipo-input artifacts/bse-ipo-anchors/bse_ipo_anchors.jsonl --output artifacts/bse-delisted-date-enrichment
