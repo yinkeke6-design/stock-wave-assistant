@@ -61,7 +61,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "source_url":BSE_SOURCE,
         "current_roster_source_url":BSE_SOURCE,
         "delisted_candidate_source_url":CNINFO_SOURCE,
-        "current_roster_rows":len(current_rows) if current_rows else len([x for x in normalized if x["row_status"]=="current"]),
+        "current_roster_rows":current_rows if current_rows else len([x for x in normalized if x["row_status"]=="current"]),
         "current_roster_unique_codes":len([x for x in normalized if x["row_status"]=="current"]),
         "current_roster_pages_fetched":pages_fetched,
         "current_roster_pages_expected":current_manifest.get("total_pages") or current_manifest.get("pages_expected") or pages_fetched,
