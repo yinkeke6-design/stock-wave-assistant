@@ -65,3 +65,45 @@ def test_bse_daily_report_reconciliation_rejects_stale_checkpoint_input(tmp_path
         assert "input changed" in str(exc)
     else:
         raise AssertionError("stale report checkpoint must be rejected")
+
+
+def test_bse_reconciliation_classifies_zero_volume_only_with_hash_verified_cninfo_intervals(tmp_path):
+    import hashlib
+    bars=tmp_path/"bars.jsonl"
+    write_bars(bars,[
+        {"code":"920000","trade_date":"2021-11-15","turnover_cny":0,"volume_shares":0},
+        {"code":"920001","trade_date":"2021-11-15","turnover_cny":100,"volume_shares":10},
+        {"code":"920000","trade_date":"2021-11-16","turnover_cny":0,"volume_shares":0},
+        {"code":"920001","trade_date":"2021-11-16","turnover_cny":100,"volume_shares":10},
+        {"code":"920000","trade_date":"2021-11-17","turnover_cny":50,"volume_shares":5},
+        {"code":"920001","trade_date":"2021-11-17","turnover_cny":50,"volume_shares":5},
+    ])
+    artifact_root=tmp_path/"artifacts";payload_dir=artifact_root/"cninfo";payload_dir.mkdir(parents=True)
+    payload_path=payload_dir/"920000-page-001.json";payload_path.write_bytes(b'{"announcements":[]}') 
+    payload_hash=hashlib.sha256(payload_path.read_bytes()).hexdigest()
+    event_dir=tmp_path/"events";pdf_dir=event_dir/"raw-pdfs";pdf_dir.mkdir(parents=True)
+    events=[]
+    for kind,day,aid in [("suspension","2021-11-15","S1"),("resumption","2021-11-17","R1")]:
+        pdf_path=pdf_dir/f"{aid}.pdf";pdf_path.write_bytes(f"%PDF-{aid}".encode())
+        pdf_hash=hashlib.sha256(pdf_path.read_bytes()).hexdigest()
+        published="2021-11-14T12:00:00+00:00" if kind=="suspension" else "2021-11-16T12:00:00+00:00"
+        url=f"https://static.cninfo.com.cn/2021/{aid}.pdf"
+        events.append({
+            "code":"920000","event_type":kind,"event_date":day,"event_date_verified":True,
+            "source_public_at":published,"source_public_at_verified":True,
+            "source_pdf_sha256":pdf_hash,"source_pdf_path":f"raw-pdfs/{aid}.pdf",
+            "source_publication_evidence":{"published_at":published,"document_id":aid,
+                "publisher":"cninfo","url":url,"source_payload_path":"cninfo/920000-page-001.json",
+                "source_payload_sha256":payload_hash}
+        })
+    event_jsonl=event_dir/"bse_suspension_resumption_events.jsonl"
+    event_jsonl.write_text("".join(json.dumps(x)+"\n" for x in events),encoding="utf-8")
+    reports={d:report(d,100) for d in ("2021-11-15","2021-11-16","2021-11-17")}
+    result=reconcile(bars,tmp_path/"out",fetcher=lambda day:reports[day],sleep_seconds=0,
+                     suspension_events_jsonl=event_jsonl,artifact_root=artifact_root)
+    assert result["suspension_classification_verified"] is True
+    assert result["verified_suspension_notice_rows"]==1
+    assert result["verified_resumption_notice_rows"]==1
+    assert result["zero_volume_rows_covered_by_verified_suspension"]==2
+    assert result["zero_volume_rows_unclassified"]==0
+    assert result["independent_historical_roster_verified"] is False
