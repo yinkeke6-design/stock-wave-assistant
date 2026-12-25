@@ -81,7 +81,20 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             if code in rows:continue
             ipo=range_ipo.get(code,{})
             ipo_verified=ipo.get("ipoDate_verified") is True and bool(ipo.get("ipoDate")) and bool(ipo.get("source_pdf_sha256"))
-            publication_verified=ipo.get("source_public_at_verified") is True and bool(ipo.get("source_public_at")) and bool(ipo.get("source_publication_evidence",{}).get("document_id"))
+            publication=ipo.get("source_public_at")
+            publication_evidence=ipo.get("source_publication_evidence") or {}
+            try:
+                parsed_publication=datetime.fromisoformat(str(publication).replace("Z","+00:00"))
+                timezone_aware=parsed_publication.tzinfo is not None and parsed_publication.utcoffset() is not None
+            except (TypeError,ValueError):
+                timezone_aware=False
+            publication_verified=(
+                ipo.get("source_public_at_verified") is True and timezone_aware
+                and bool(publication_evidence.get("document_id"))
+                and publication_evidence.get("publisher")=="cninfo"
+                and str(publication_evidence.get("url") or "").startswith("https://static.cninfo.com.cn/")
+                and len(str(publication_evidence.get("source_payload_sha256") or ""))==64
+            )
             row={
                 "code":code,"name":str(ipo.get("name") or item.get("name") or ""),
                 "ipoDate":ipo.get("ipoDate") if ipo_verified else None,"ipoDate_verified":ipo_verified,
