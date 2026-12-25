@@ -1,12 +1,6 @@
 name: Market daily breadth sentiment collector tests and bounded smoke
 # Gate raw/normalized natural-key uniqueness, BSE identity coverage and strict PIT.
 on:
-  push:
-    branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
-    paths:
-      - 'scripts/**'
-      - 'tests/**'
-      - '.github/workflows/market-daily-breadth-sentiment.yml'
   pull_request:
     paths:
       - 'scripts/**'
