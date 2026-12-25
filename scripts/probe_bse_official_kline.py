@@ -142,9 +142,9 @@ def collect(codes:list[str],output:Path,fetcher=None,workers:int=6)->dict:
     return manifest
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--code",action="append",default=[]);p.add_argument("--candidate-file");p.add_argument("--current-csv");p.add_argument("--output",required=True);p.add_argument("--workers",type=int,default=6);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--code",action="append",default=[]);p.add_argument("--candidate-file",action="append",default=[]);p.add_argument("--current-csv");p.add_argument("--output",required=True);p.add_argument("--workers",type=int,default=6);a=p.parse_args()
     codes=list(a.code)
-    if a.candidate_file:codes.extend(str(json.loads(line).get("code") or "") for line in Path(a.candidate_file).read_text(encoding="utf-8").splitlines() if line.strip())
+    for candidate_file in a.candidate_file:\n        candidate_path=Path(candidate_file)\n        if candidate_path.is_file():\n            codes.extend(str(json.loads(line).get("code") or "") for line in candidate_path.read_text(encoding="utf-8").splitlines() if line.strip())
     if a.current_csv:
         with Path(a.current_csv).open(encoding="utf-8-sig",newline="") as f:codes.extend(str(r.get("code") or "") for r in csv.DictReader(f))
     report=collect(codes,Path(a.output),workers=a.workers)
