@@ -53,18 +53,17 @@ def test_bse_daily_report_reconciliation_resumes_from_hash_verified_raw_pages(tm
     assert calls==["2021-11-15"]
 
 
-def test_bse_daily_report_reconciliation_rejects_stale_checkpoint_input(tmp_path):
+def test_bse_daily_report_reuses_official_reports_when_kline_input_expands(tmp_path):
     bars=tmp_path/"bars.jsonl"
     write_bars(bars,[{"code":"920000","trade_date":"2021-11-15","turnover_cny":100,"volume_shares":10}])
-    out=tmp_path/"out"
-    reconcile(bars,out,fetcher=lambda day:report(day,100),sleep_seconds=0)
+    out=tmp_path/"out";calls=[]
+    reconcile(bars,out,fetcher=lambda day:(calls.append(day) or report(day,100)),sleep_seconds=0)
     write_bars(bars,[{"code":"920000","trade_date":"2021-11-15","turnover_cny":101,"volume_shares":10}])
-    try:
-        reconcile(bars,out,fetcher=lambda day:report(day,101),sleep_seconds=0)
-    except ValueError as exc:
-        assert "input changed" in str(exc)
-    else:
-        raise AssertionError("stale report checkpoint must be rejected")
+    result=reconcile(bars,out,fetcher=lambda day:(_ for _ in ()).throw(AssertionError("daily report is independent of K-line changes")),
+                     sleep_seconds=0)
+    assert result["all_sessions_turnover_reconciled"] is False
+    assert result["checkpoint"]["bars_input_changed"] is True
+    assert calls==["2021-11-15"]
 
 
 def test_bse_reconciliation_classifies_zero_volume_only_with_hash_verified_cninfo_intervals(tmp_path):
