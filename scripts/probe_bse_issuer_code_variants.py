@@ -7,7 +7,8 @@ import requests
 
 URL="https://www.bse.cn/nqxxController/nqxxCnzq.do"
 LANDING="https://www.bse.cn/nq/listedcompany.html"
-VARIANTS=("0","1","2")\nUNSUPPORTED_VARIANTS=("3","4","5")
+VARIANTS=("0","1","2")
+UNSUPPORTED_VARIANTS=("3","4","5")
 HEADERS={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36","Referer":LANDING,"Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"}
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
