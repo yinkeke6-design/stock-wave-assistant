@@ -59,6 +59,29 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
         for line in results_path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 item=json.loads(line);results[str(item["code"])]=item
+    page_hashes_by_code={}
+    for item in page_hashes:page_hashes_by_code.setdefault(str(item.get("code")),[]).append(item)
+    for code in list(completed):
+        row=results.get(code);page_items=page_hashes_by_code.get(code,[])
+        expected_pages=(row or {}).get("search_pages_fetched",(row or {}).get("pages_fetched",0))
+        integrity_ok=bool(row) and expected_pages>0 and len(page_items)==expected_pages
+        if integrity_ok:
+            for page_item in page_items:
+                raw_path=output/str(page_item.get("path") or "__missing__")
+                try:
+                    if not raw_path.is_file() or sha256(raw_path.read_bytes())!=page_item.get("sha256"):
+                        integrity_ok=False;break
+                except OSError:
+                    integrity_ok=False;break
+        if integrity_ok and row.get("status")=="anchor_found":
+            pdf_path=output/str(row.get("source_pdf_path") or "__missing__")
+            try:
+                integrity_ok=pdf_path.is_file() and sha256(pdf_path.read_bytes())==row.get("source_pdf_sha256")
+            except OSError:
+                integrity_ok=False
+        if not integrity_ok:
+            completed.discard(code);results.pop(code,None)
+            page_hashes=[x for x in page_hashes if str(x.get("code"))!=code]
     errors={str(x.get("code")):x for x in checkpoint.get("errors",[]) if x.get("code")}
 
     def persist():
