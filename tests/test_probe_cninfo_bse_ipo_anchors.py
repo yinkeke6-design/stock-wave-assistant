@@ -39,14 +39,17 @@ def test_fetch_page_retries_504_and_normalizes_total_pages(monkeypatch):
     class FakeSession:
         def __init__(self):
             self.calls=0
+            self.data=None
         def post(self,*args,**kwargs):
             self.calls+=1
+            self.data=kwargs.get("data")
             if self.calls==1:
                 return FakeResponse(504)
             return FakeResponse(200,{"announcements":[],"totalRecordNum":"60","totalpages":"2"})
     session=FakeSession()
     monkeypatch.setattr(probe.time,"sleep",lambda _:None)
-    result=probe.fetch_page(session,"920305","org-1",1)
+    result=probe.fetch_page(session,"920305","org-1",1,"停牌")
     assert session.calls==2
+    assert session.data["searchkey"]=="停牌"
     assert result["totalRecord"]=="60"
     assert result["totalPages"]=="2"
