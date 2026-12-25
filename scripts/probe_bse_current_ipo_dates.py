@@ -162,7 +162,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                 "source_pdf_pages":selected_pdf_pages,
                 "source_pdf_path":f"raw-pdfs/{code}-{aid}.pdf",
                 "search_pages_fetched":pages_seen,"reported_total_pages":total_pages,"reported_total_records":expected_records,
-                "pagination_complete":True
+                "pagination_complete":False,"search_complete_for_ipo_anchor":True
             }
             atomic_write(output/row["source_pdf_path"],selected_pdf)
             return code,row,local_hashes,None,True
