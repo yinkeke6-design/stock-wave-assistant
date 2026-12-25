@@ -4,7 +4,7 @@
   "stage": "S2",
   "pr": 161,
   "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-  "head_sha_before_this_ledger_commit": "b9c2624f0361b5a38a91b5da28babb38164e1ec0",
+  "head_sha_before_this_ledger_commit": "3a71a4fd569cecce4c4b1a9189139592f6a2bfcf",
   "status": "partial",
   "gate_status": "BLOCKED",
   "contract_pass": false,
@@ -372,7 +372,7 @@
   ],
   "latest_validation": {
     "updated_at": "2026-12-25T02:15:04Z",
-    "status": "CI_GREEN_CONTRACT_BLOCKED",
+    "status": "OFFICIAL_BSE_ADAPTER_ADDED_LIVE_VALIDATION_PENDING",
     "runs": [
       {
         "run_id": "51617204900",
@@ -433,9 +433,38 @@
       "contract_pass": false
     },
     "remaining_blockers": [
-      "C2: BaoStock universe excludes BSE; CNINFO returned 231 announcement search rows across 9 pages but no reported_total, with pagination_complete=false and only 2 deduplicated candidate codes; no authenticated complete historical BSE roster or per-session expected/observed/suspended/missing reconciliation.",
-      "C6: all 113 market proxy observations lack verified official source_public_at and matching official source-document provenance; known_at is retrieval/persistence time only."
+      "C2: new official BSE endpoint adapter is implemented and awaiting Actions live evidence; even a complete current roster is not a historical BSE issuer master, does not include delisted issuers or verified IPO/out dates, and does not satisfy per-session expected/observed/suspended reconciliation.",
+      "C6: official SSE daily turnover and Eastmoney limit-pool responses expose trade/session dates but no verified official first-publication timestamp plus matching document payload for each of the 113 historical proxy records. Retrieval known_at cannot substitute for source_public_at. Historical source-publication timestamps cannot be backfilled from these payloads."
     ],
     "decision": "PARTIAL_NOT_ACCEPTED"
+  },
+  "official_bse_source_replacement": {
+    "status": "IMPLEMENTED_AWAITING_LIVE_ACTIONS_EVIDENCE",
+    "endpoint": "https://www.bse.cn/nqxxController/nqxxCnzq.do",
+    "referer": "https://www.bse.cn/nq/listedcompany.html",
+    "source_type": "Beijing Stock Exchange official listed-company endpoint",
+    "implementation": {
+      "script": "scripts/probe_bse_official_universe.py",
+      "test": "tests/test_probe_bse_official_universe.py",
+      "workflow": ".github/workflows/market-daily-breadth-sentiment.yml",
+      "commits": [
+        "4604cb6123159f001c1778681764286ff19a3777",
+        "17ec11956c92ddd0207072e5cf1a6cf0e70d569d",
+        "3a71a4fd569cecce4c4b1a9189139592f6a2bfcf"
+      ],
+      "controls": [
+        "zero-based full pagination via totalPages",
+        "page-level raw payload persistence and SHA-256",
+        "reject changing totalPages",
+        "reject malformed codes and cross-page duplicate codes",
+        "current roster only; historical/delisted coverage explicitly false"
+      ],
+      "independent_reference": "AKShare stock_info_bj_name_code implementation at https://github.com/akfamily/akshare/blob/9cea01033bb4d11e14780bd55ff7a28d3346e7b8/akshare/stock/issue/stock_info.py"
+    },
+    "actions_pending": [
+      51709697603,
+      51709703163
+    ],
+    "eastmoney_same_source_retry_prohibited": true
   }
 }
