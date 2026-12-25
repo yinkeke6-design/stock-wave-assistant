@@ -230,7 +230,8 @@ def main():
     p.add_argument("--bse-dir", required=True)
     p.add_argument("--market-dir", required=True)
     args = p.parse_args()
-    audit(args.source_audit, args.bse_dir, args.market_dir)
+    report = audit(args.source_audit, args.bse_dir, args.market_dir)
+    return 0 if report.get("contract_pass") is True else 2
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
