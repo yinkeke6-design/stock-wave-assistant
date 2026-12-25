@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-25T07-24Z",
-  "captured_at_utc": "2026-12-25T07:24:11.677233+00:00",
+  "snapshot_id": "2026-12-25T20-24Z",
+  "captured_at_utc": "2026-12-25T20:24:49.741515+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -13,9 +13,9 @@
     },
     "limitup": {
       "ok": true,
-      "count": 89,
+      "count": 90,
       "limit_up_count": 24,
-      "limit_down_count": 65
+      "limit_down_count": 66
     },
     "movers": {
       "ok": false,
@@ -51,26 +51,25 @@
       "count": 197
     },
     "themes": {
-      "ok": true,
-      "count": 8,
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"error\":\"新浪概念目录响应缺少JS对象\",\"offset\":0,\"processed\":0,\"themes\":[]}",
       "requested_codes": 49
     },
     "announcements": {
       "ok": true,
-      "count": 20,
+      "count": 15,
       "requested_codes": 49,
       "sentiment_counts": {
-        "positive": 1,
-        "negative": 6,
+        "positive": 0,
+        "negative": 4,
         "mixed": 0,
-        "unclear": 13
+        "unclear": 11
       },
       "event_category_counts": {
-        "其他待核实": 5,
-        "并购股权": 10,
-        "债务流动性": 2,
-        "股东资本运作": 2,
-        "监管诉讼": 1
+        "其他待核实": 4,
+        "并购股权": 9,
+        "债务流动性": 2
       }
     }
   }
