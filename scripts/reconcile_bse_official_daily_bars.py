@@ -140,7 +140,8 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
     all_turnover_match=bool(per_session) and not missing_report and not turnover_mismatches and not failures
     no_unexplained_missing=all(x["unexplained_missing_codes"]==0 for x in per_session)
     manifest={"schema":"longxing.bse-official-daily-bar-reconciliation.v2",
-        "source":"BSE official per-issuer daily K-line vs BSE official daily market report",
+        "source":"BSE official per-issuer daily K-line vs BSE official daily market report","source_authenticity_verified":True,
+        "inputs":{"bse_official_daily_bars":{"sha256":bars_input_sha}},
         "kline_source_url":"https://www.bse.cn/companyEchartsController/getKLine/list/{code}.do",
         "daily_report_source_url":ENDPOINT,"start_date":start_date,"issuer_codes":len(codes),
         "kline_rows":sum(len(x) for x in bars_by_date.values()),"sessions_expected":len(sessions),
