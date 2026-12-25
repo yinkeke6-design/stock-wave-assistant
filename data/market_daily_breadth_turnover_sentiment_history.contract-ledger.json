@@ -4,7 +4,7 @@
   "stage": "S2",
   "pr": 161,
   "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-  "head_sha_before_this_ledger_commit": "c994b85ee653ace728137e945bb22c053052ea1d",
+  "head_sha_before_this_ledger_commit": "74a7ae6af8c3c2b757a67d343b55e5885e02a1eb",
   "status": "partial",
   "gate_status": "BLOCKED",
   "contract_pass": false,
@@ -213,6 +213,14 @@
       "size_bytes": 327242,
       "sha256": "e5f8e1fed08137e19939e6cba6b61a14f5022892cbb4e32bf88ee7815476e23f",
       "local_sha256_verified": true
+    },
+    {
+      "run_id": "51797656145",
+      "artifact_id": "17854171904",
+      "size_bytes": 162165604,
+      "sha256": "00232812332056b19459a7024a736323db0622b74317612197c8fcb9eeff56d8",
+      "local_sha256_verified": false,
+      "conclusion": "failure"
     }
   ],
   "exact_30_line_failure_log_excerpts": [
@@ -389,11 +397,34 @@
         ],
         "candidate_dates_are_not_verified_effective_delisting_dates": true
       }
+    },
+    {
+      "date": "2026-12-25",
+      "issue": "The first C2/C6 audit run correctly failed closed but recorded the PY_COMPILE status row in malformed TSV form, so the auditor additionally reported a malformed status record.",
+      "change": "Changed the compile status writer to emit the numeric exit code and tab-delimited label using separate printf calls; retained non-zero propagation for probe failures and the audit's own exit code.",
+      "commits": [
+        "74a7ae6af8c3c2b757a67d343b55e5885e02a1eb"
+      ],
+      "regression_test": "Existing audit regression test verifies non-zero lifecycle probe status rows force C2 false; CI rerun will verify valid compile-status TSV parsing.",
+      "validation": {
+        "run_id": "51797656145",
+        "status": "FAILURE",
+        "head_sha": "4aab6482a9e4add505c2b24f432a39c607fc2b74",
+        "pytest": "94 passed",
+        "artifact_id": "17854171904",
+        "artifact_zip_sha256": "00232812332056b19459a7024a736323db0622b74317612197c8fcb9eeff56d8",
+        "local_download_sha256_verified": false,
+        "contract_pass": false
+      },
+      "remaining_blockers": [
+        "C2: official BSE disclosure endpoint returned HTTP 504; historical identity builder rejected duplicate range IPO evidence code 920316; suspension/resumption notice probe returned failure; historical roster/per-session official membership remains incomplete.",
+        "C6: 113/113 normalized market observations lack verified official source_public_at, matching publisher URL, document ID and payload hash."
+      ]
     }
   ],
   "latest_validation": {
-    "updated_at": "2026-12-25T10:42:49Z",
-    "status": "CI_GREEN_CURRENT_IPO_FULL_HISTORY_PROBE_PARTIAL_C2_C6_BLOCKED",
+    "updated_at": "2026-12-25T14:25:14Z",
+    "status": "FAIL_CLOSED_AUDIT_FAILURE_AFTER_94_TESTS_PASSED",
     "runs": [
       {
         "run_id": "51617204900",
@@ -559,6 +590,30 @@
         "c2": false,
         "c6": false,
         "contract_pass": false
+      },
+      {
+        "run_id": "51797656145",
+        "head_sha": "4aab6482a9e4add505c2b24f432a39c607fc2b74",
+        "conclusion": "failure",
+        "job_id": "160133330165",
+        "pytest": "94 passed",
+        "artifact_id": "17854171904",
+        "artifact_size_bytes": 162165604,
+        "artifact_zip_sha256": "00232812332056b19459a7024a736323db0622b74317612197c8fcb9eeff56d8",
+        "local_download_sha256_verified": false,
+        "market_rows": 113,
+        "empty_unverified": 0,
+        "failed": 0,
+        "duplicate_primary_keys": 0,
+        "resumed_tasks": 1,
+        "forced_kill_resume": true,
+        "lifecycle_probe_failures_or_skips": 7,
+        "verified_official_source_public_at": 0,
+        "missing_verified_official_source_public_at": 113,
+        "C2": false,
+        "C6": false,
+        "contract_pass": false,
+        "failure": "Fail-closed C2/C6 audit exit 2; malformed first compile-status TSV record plus real BSE HTTP 504 and identity/suspension probe failures."
       }
     ],
     "verified_artifact_findings": {
@@ -590,7 +645,7 @@
       "C6": false,
       "contract_pass": false,
       "current_bse_pages": 18,
-      "latest_probe_run": "51732015529",
+      "latest_probe_run": "51797656145",
       "latest_smoke_run": "51733731704",
       "bse_official_issuer_notice_rows": 0,
       "cninfo_delisted_candidate_rows": 2,
