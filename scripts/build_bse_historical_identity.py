@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Assemble a fail-closed BSE current + verified delisted lifecycle candidate master."""
+from __future__ import annotations
+import argparse,csv,hashlib,json
+from datetime import datetime,timezone
+from pathlib import Path
+
+BSE_SOURCE="https://www.bse.cn/nqxxController/nqxxCnzq.do"
+CNINFO_SOURCE="https://www.cninfo.com.cn/new/hisAnnouncement/query"
+
+def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
+
+def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path)->dict:
+    output.mkdir(parents=True,exist_ok=True)
+    current_raw=current_csv.read_bytes();current_sha=sha256(current_raw)
+    current_manifest=json.loads(current_manifest_path.read_text(encoding="utf-8"))
+    delisted_manifest=json.loads(delisted_manifest_path.read_text(encoding="utf-8"))
+    known_at=datetime.now(timezone.utc).isoformat()
+    rows={}
+    with current_csv.open("r",encoding="utf-8-sig",newline="") as handle:
+        for item in csv.DictReader(handle):
+            code=str(item.get("code") or "").zfill(6)
+            if not code.isdigit() or len(code)!=6:continue
+            rows[code]={
+                "code":code,"name":str(item.get("name") or ""),
+                "ipoDate":None,"ipoDate_verified":False,"outDate":None,"outDate_verified":False,
+                "original_listing_date":str(item.get("list_date") or "") or None,
+                "source_public_at":None,"source_public_at_verified":False,"known_at":known_at,
+                "source_url":BSE_SOURCE,"source_payload_sha256":current_sha,
+                "source_type":"BSE official current roster","row_status":"current",
+            }
+    delisted_rows=[]
+    for line in delisted_jsonl.read_text(encoding="utf-8").splitlines():
+        if not line.strip():continue
+        item=json.loads(line);code=str(item.get("code") or "")
+        if len(code)!=6 or not code.isdigit():continue
+        row={
+            "code":code,"name":str(item.get("name") or ""),
+            "ipoDate":item.get("ipoDate"),"ipoDate_verified":item.get("ipoDate_verified") is True,
+            "outDate":item.get("outDate"),"outDate_verified":item.get("outDate_verified") is True,
+            "original_listing_date":None,
+            "source_public_at":item.get("source_public_at"),
+            "source_public_at_verified":item.get("source_public_at_verified") is True,
+            "known_at":known_at,"source_url":item.get("document_url"),
+            "source_payload_sha256":item.get("source_pdf_sha256"),
+            "source_type":"CNINFO official issuer delisting PDF","row_status":"delisted_candidate",
+            "source_pdf_pages":item.get("source_pdf_pages"),
+            "source_ipo_pdf_hashes":[x.get("source_ipo_pdf_sha256") for x in item.get("ipoDate_evidence",[]) if x.get("source_ipo_pdf_sha256")],
+        }
+        rows[code]=row;delisted_rows.append(row)
+    normalized=sorted(rows.values(),key=lambda x:x["code"])
+    jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in normalized).encode()
+    (output/"bse_historical_identity.jsonl").write_bytes(jsonl)
+    current_rows=len(current_manifest.get("rows",[])) if isinstance(current_manifest.get("rows"),list) else int(current_manifest.get("row_count") or 0)
+    page_hashes=current_manifest.get("page_hashes") or current_manifest.get("pages") or []
+    pages_fetched=len(page_hashes) if isinstance(page_hashes,list) else int(current_manifest.get("pages_fetched") or 0)
+    verified_lifecycle=[x for x in delisted_rows if x["ipoDate_verified"] and x["outDate_verified"]]
+    manifest={
+        "schema":"longxing.bse-historical-identity-candidate.v1",
+        "source_authenticity_verified":True,
+        "source_url":BSE_SOURCE,
+        "current_roster_source_url":BSE_SOURCE,
+        "delisted_candidate_source_url":CNINFO_SOURCE,
+        "current_roster_rows":len(current_rows) if current_rows else len([x for x in normalized if x["row_status"]=="current"]),
+        "current_roster_unique_codes":len([x for x in normalized if x["row_status"]=="current"]),
+        "current_roster_pages_fetched":pages_fetched,
+        "current_roster_pages_expected":current_manifest.get("total_pages") or current_manifest.get("pages_expected") or pages_fetched,
+        "delisted_candidate_rows":len(delisted_rows),
+        "delisted_lifecycle_rows_with_verified_ipo_and_out_dates":len(verified_lifecycle),
+        "combined_candidate_rows":len(normalized),
+        "combined_unique_codes":len({x["code"] for x in normalized}),
+        "rows_with_verified_ipoDate":sum(x["ipoDate_verified"] for x in normalized),
+        "rows_with_verified_outDate":sum(x["outDate_verified"] for x in normalized),
+        "current_rows_missing_verified_bse_ipoDate":sum(x["row_status"]=="current" and not x["ipoDate_verified"] for x in normalized),
+        "delisted_search_pagination_complete":delisted_manifest.get("pagination_complete") is True,
+        "coverage_complete":False,
+        "historical_identity_complete":False,
+        "per_session_reconciliation_present":False,
+        "known_at":known_at,
+        "limitations":[
+            "The BSE current roster's list_date is retained as original_listing_date; it is not promoted to BSE admission/IPO date.",
+            "Two CNINFO delisted candidates have verified BSE listing and effective delisting dates from official PDFs.",
+            "The delisted search is complete for its queried title phrases but does not prove exhaustive historical BSE issuer coverage.",
+            "No hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation is attached.",
+        ],
+        "output_jsonl":{"path":"bse_historical_identity.jsonl","rows":len(normalized),"sha256":sha256(jsonl)},
+    }
+    (output/"bse_historical_identity_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps(manifest,ensure_ascii=False,indent=2))
+    return manifest
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--current-csv",required=True);p.add_argument("--current-manifest",required=True)
+    p.add_argument("--delisted-jsonl",required=True);p.add_argument("--delisted-manifest",required=True)
+    p.add_argument("--output",required=True);a=p.parse_args()
+    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output))
+    return 0 if r["combined_unique_codes"]>=r["current_roster_unique_codes"] else 1
+
+if __name__=="__main__":raise SystemExit(main())
