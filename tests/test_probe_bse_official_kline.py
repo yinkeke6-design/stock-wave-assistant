@@ -39,14 +39,24 @@ def test_bse_kline_probe_resumes_completed_raw_payload_without_refetch(tmp_path)
     assert resumed["checkpoint"]["completed_codes"]==2
 
 
-def test_bse_kline_probe_refuses_changed_code_universe_with_old_checkpoint(tmp_path):
+def test_bse_kline_probe_resumes_when_code_universe_expands(tmp_path):
     probe.collect(["920680"],tmp_path,fetcher=lambda code,url:fixture())
+    calls=[]
+    report=probe.collect(["920680","920681"],tmp_path,
+                         fetcher=lambda code,url:(calls.append(code) or fixture()))
+    assert calls==["920681"]
+    assert report["coverage_complete"] is True
+    assert report["checkpoint"]["completed_codes"]==2
+
+
+def test_bse_kline_probe_rejects_code_universe_removal(tmp_path):
+    probe.collect(["920680","920681"],tmp_path,fetcher=lambda code,url:fixture())
     try:
-        probe.collect(["920680","920681"],tmp_path,fetcher=lambda code,url:fixture())
+        probe.collect(["920680"],tmp_path,fetcher=lambda code,url:fixture())
     except ValueError as exc:
-        assert "universe changed" in str(exc)
+        assert "universe removed" in str(exc)
     else:
-        raise AssertionError("stale checkpoint must not be reused")
+        raise AssertionError("removed codes must not reuse a stale universe checkpoint")
 
 
 def test_bse_kline_resume_retries_if_raw_payload_hash_changes(tmp_path):
