@@ -94,7 +94,7 @@ jobs:
               assert len(keys)==len(set(keys)), f"{layer} duplicate primary keys"
           print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
           PY
-      - name: Acquire current BSE universe and run fail-closed C2/C6 audit
+      - name: Run fail-closed C2/C6 audit without blocked Eastmoney retry
         timeout-minutes: 5
         run: |
           python -m py_compile scripts/probe_bse_eastmoney.py scripts/probe_bse_delisted_cninfo.py scripts/audit_market_breadth_identity_and_pit.py
