@@ -206,8 +206,15 @@ def build(source_root, output_dir):
     files = {}
     for p in sorted(out.iterdir()):
         if p.is_file() and p.name != "manifest.json":
-            files[p.name] = {"rows": sum(1 for line in p.read_text(encoding="utf-8-sig").splitlines() if line.strip()) - (1 if p.suffix == ".csv" else 0),
-                             "bytes": p.stat().st_size, "sha256": digest(p)}
+            if p.suffix == ".csv":
+                row_count = max(0, sum(1 for line in p.open(encoding="utf-8-sig")) - 1)
+            elif p.suffix == ".jsonl":
+                row_count = sum(1 for line in p.open(encoding="utf-8") if line.strip())
+            elif p.name == "source_pit_note.json":
+                row_count = len(load_json(p).get("sources", []))
+            else:
+                row_count = 1
+            files[p.name] = {"rows": row_count, "bytes": p.stat().st_size, "sha256": digest(p)}
     manifest = {
         "schema": "longxing.c2-c6-evidence-pack.v1",
         "source_run_id": SOURCE_RUN_ID, "source_artifact_id": SOURCE_ARTIFACT_ID,
