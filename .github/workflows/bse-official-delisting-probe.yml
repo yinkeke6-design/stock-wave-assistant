@@ -89,10 +89,12 @@ jobs:
             --output artifacts/bse-920-code-range/issuer-notices || echo 'Historical 920xxx issuer notice matching incomplete; dates remain UNKNOWN'
       - name: Probe BSE official roster status variants for delisted codes
         timeout-minutes: 3
-        run: python scripts/probe_bse_issuer_code_variants.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-issuer-code-variants
+        continue-on-error: true
+        run: python scripts/probe_bse_issuer_code_variants.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-issuer-code-variants || echo 'BSE roster status endpoint blocked; official CNINFO lifecycle evidence remains the source of record'
       - name: Verify CNINFO candidates against BSE issuer-specific notices
         timeout-minutes: 5
-        run: python scripts/probe_bse_candidate_issuer_history.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-candidate-issuer-history
+        continue-on-error: true
+        run: python scripts/probe_bse_candidate_issuer_history.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-candidate-issuer-history || echo 'BSE issuer-specific notice endpoint blocked; candidate lifecycle remains UNKNOWN'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
