@@ -46,3 +46,18 @@ def test_range_scan_refuses_stale_checkpoint_when_current_roster_changes(tmp_pat
     current.write_text("code,name,list_date\n920000,变更公司,20201223\n",encoding="utf-8")
     with pytest.raises(ValueError,match="roster changed"):
         collect(current,out,start=920000,end=920001,fetcher=lambda code:payload([]))
+
+
+def test_range_scan_refetches_completed_code_when_raw_payload_hash_changes(tmp_path):
+    current=tmp_path/"current.csv"
+    current.write_text("code,name,list_date\n920000,当前公司,20201223\n",encoding="utf-8")
+    out=tmp_path/"out";calls=[]
+    collect(current,out,start=920000,end=920001,
+            fetcher=lambda code:(calls.append(code) or payload([bar()])))
+    raw=out/"raw"/"920001.json"
+    raw.write_bytes(payload([]))
+    resumed=collect(current,out,start=920000,end=920001,
+                    fetcher=lambda code:(calls.append(code) or payload([bar()])))
+    assert calls==["920001","920001"]
+    assert resumed["historical_codes_with_official_bars"]==1
+    assert resumed["range_scan_complete"] is True
