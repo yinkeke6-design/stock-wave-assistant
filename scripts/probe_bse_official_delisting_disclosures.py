@@ -13,10 +13,10 @@ import requests
 
 BASE="https://www.bse.cn"
 LANDING=BASE+"/disclosure/announcement.html"
-ENDPOINT=BASE+"/disclosureInfoController/companyAnnouncement.do"
+ENDPOINT=BASE+"/disclosureInfoController/initDisclosureList.do"
 KEYWORDS=("终止上市","摘牌")
-PAGE_SIZE=50
-MAX_PAGES=200
+PAGE_SIZE=20
+MAX_PAGES=1000
 HEADERS={
  "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
  "Referer":LANDING,"Origin":BASE,
@@ -28,19 +28,26 @@ def sha256(data:bytes)->str:return hashlib.sha256(data).hexdigest()
 
 def parse_jsonp(raw:str):
  text=raw.strip().removesuffix(";")
- m=re.fullmatch(r"[A-Za-z_$][\w$]*\((.*)\)",text,re.S)
+ m=re.fullmatch(r"[A-Za-z_$][\\w$]*\\((.*)\\)",text,re.S)
  if m:text=m.group(1)
  try: payload=json.loads(text)
  except json.JSONDecodeError as exc:raise ValueError(f"invalid BSE disclosure JSONP: {raw[:160]!r}") from exc
  if not isinstance(payload,list) or not payload or not isinstance(payload[0],dict):
   raise ValueError("BSE disclosure response has no result object")
- info=payload[0].get("pageList") or payload[0].get("listInfo")
- if not isinstance(info,dict) or not isinstance(info.get("content"),list) or "totalElements" not in info:
-  raise ValueError("BSE disclosure response lacks pageList/content/totalElements")
- total=int(info["totalElements"])
- if total<0:raise ValueError("negative BSE disclosure totalElements")
- if not all(isinstance(x,dict) for x in info["content"]):raise ValueError("invalid disclosure row")
- return total,info["content"]
+ data=payload[0].get("data")
+ if not isinstance(data,dict) or not isinstance(data.get("content"),list) or "totalElements" not in data:
+  raise ValueError("BSE disclosure response lacks data/content/totalElements")
+ total=int(data["totalElements"])
+ pages=int(data.get("totalPages") or max(1,math.ceil(total/PAGE_SIZE)))
+ if total<0 or pages<0:raise ValueError("negative BSE disclosure pagination metadata")
+ rows=[]
+ for block in data["content"]:
+  if not isinstance(block,dict):raise ValueError("invalid disclosure block")
+  disclosures=block.get("disclosures") or []
+  if not isinstance(disclosures,list) or not all(isinstance(x,dict) for x in disclosures):
+   raise ValueError("invalid disclosure rows")
+  rows.extend(disclosures)
+ return total,rows,pages
 
 def _new_session():
  s=requests.Session();s.headers.update(HEADERS)
@@ -50,11 +57,13 @@ def _new_session():
 
 def fetch_page(session,keyword,page):
  form=[
-  ("startTime","2000-01-01"),("endTime",datetime.now().date().isoformat()),("isNewThree","1"),("siteId","1"),("page",str(page)),
-  ("companyCd",""),("keyword",keyword),("sortfield","xxssdq"),("sorttype","asc"),
-  ("xxfcbj[]","2"),
+  ("siteId","6"),("flag","0"),("page",str(page)),("companyCd",""),
+  ("isNewThree","1"),("keyword",keyword),
+  ("date","2000-01-01 ~ "+datetime.now().date().isoformat()),
+  ("startTime","2000-01-01"),("endTime",datetime.now().date().isoformat()),
+  ("xxfcbj[]","2"),("sortfield","xxssdq"),("sorttype","asc"),
  ]
- for field in ("companyCd","companyName","disclosureTitle","announcementTitle","disclosurePostTitle","destFilePath","publishDate","disclosureCode","xxfcbj","fileExt","xxzrlx"):
+ for field in ("companyCd","companyName","disclosureTitle","disclosurePostTitle","destFilePath","publishDate","xxfcbj","fileExt","xxzrlx"):
   form.append(("needFields[]",field))
  callback=f"jQueryLongxing{int(time.time()*1000)}{page}"
  r=session.post(ENDPOINT,params={"callback":callback},data=form,timeout=25,allow_redirects=False)
@@ -72,14 +81,13 @@ def collect(output:Path,page_fetcher=None):
  all_docs={};reports=[];errors=[]
  try:
   for keyword in KEYWORDS:
-   first=fetch(keyword,0);total,rows=parse_jsonp(first.decode("utf-8","replace"))
-   pages=max(1,math.ceil(total/PAGE_SIZE))
+   first=fetch(keyword,0);total,rows,pages=parse_jsonp(first.decode("utf-8","replace"))
    if pages>MAX_PAGES:raise RuntimeError(f"unsafe BSE disclosure pages={pages}")
    page_hashes=[]
    for page in range(pages):
     raw=first if page==0 else fetch(keyword,page)
-    got_total,content=parse_jsonp(raw.decode("utf-8","replace"))
-    if got_total!=total:raise RuntimeError(f"BSE disclosure totalElements changed for {keyword!r}: {total}->{got_total}")
+    got_total,content,got_pages=parse_jsonp(raw.decode("utf-8","replace"))
+    if got_total!=total or got_pages!=pages:raise RuntimeError(f"BSE disclosure pagination changed for {keyword!r}: total/pages {(total,pages)}->{(got_total,got_pages)}")
     if page>0 and not content:raise RuntimeError(f"empty BSE disclosure page before advertised total: {keyword} page={page}")
     rawpath=rawdir/f"q{KEYWORDS.index(keyword)+1}-page-{page:04d}.json"
     tmp=rawpath.with_suffix(".json.tmp");tmp.write_bytes(raw);tmp.replace(rawpath)
@@ -109,8 +117,8 @@ def collect(output:Path,page_fetcher=None):
  (output/"bse_official_delisting_disclosures.jsonl").write_bytes(body)
  manifest={
   "schema":"longxing.bse-official-delisting-disclosures.v1",
-  "source":"Beijing Stock Exchange official market-disclosure endpoint",
-  "source_url":ENDPOINT,"source_authenticity_verified":True,
+  "source":"Beijing Stock Exchange official initDisclosureList endpoint",
+  "source_url":ENDPOINT,"source_authenticity_verified":True,"page_size":PAGE_SIZE,"date_filter_status":"best_effort_unverified",
   "query_reports":reports,"candidate_rows":len(rows),
   "candidate_unique_codes":len({x["code"] for x in rows if x["code"]}),
   "candidate_rows_with_publication_date":sum(bool(x["publish_date"]) for x in rows),
