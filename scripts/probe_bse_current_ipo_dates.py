@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resolve official CNINFO IPO-date evidence for every current BSE issuer."""
 from __future__ import annotations
-import argparse, csv, hashlib, json, time
+import argparse, csv, hashlib, json, os, time
 from datetime import datetime, timezone
 from pathlib import Path
 import requests
@@ -20,8 +20,15 @@ MAX_PAGES_PER_ISSUER = 80
 def sha256(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
+def atomic_write(path: Path, raw: bytes) -> None:
+    tmp=path.with_suffix(path.suffix+".tmp")
+    tmp.write_bytes(raw)
+    with tmp.open("rb") as stream: os.fsync(stream.fileno())
+    tmp.replace(path)
+
 def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
-            page_fetcher=fetch_page, downloader=download_pdf, extractor=extract_ipo_date, pdf_reader=_read_pdf) -> dict:
+            page_fetcher=fetch_page, downloader=download_pdf, extractor=extract_ipo_date,
+            pdf_reader=_read_pdf) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     raw_dir=output/"raw-pages"; raw_dir.mkdir(parents=True, exist_ok=True)
     pdf_dir=output/"raw-pdfs"; pdf_dir.mkdir(parents=True, exist_ok=True)
@@ -34,11 +41,35 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
             if code in issuers: raise ValueError(f"duplicate current BSE code: {code}")
             issuers[code]=str(row.get("name") or "")
     if not issuers: raise ValueError("current BSE roster is empty")
+
+    checkpoint_path=output/"checkpoint.json"
+    results_path=output/"bse_current_ipo_dates.jsonl"
+    checkpoint=json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    completed=set(checkpoint.get("completed_codes",[]))
+    page_hashes=list(checkpoint.get("page_payloads",[]))
+    results={}
+    if results_path.exists():
+        for line in results_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                item=json.loads(line);results[str(item["code"])]=item
+    errors={str(x.get("code")):x for x in checkpoint.get("errors",[]) if x.get("code")}
     session=requests.Session()
     session.headers.update({"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/new/disclosure/stock","X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"})
-    results=[]; page_hashes=[]; errors=[]
+
+    def persist():
+        body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(results.values(),key=lambda x:x["code"])).encode()
+        atomic_write(results_path,body)
+        state={"schema":"longxing.bse-current-ipo-checkpoint.v1","completed_codes":sorted(completed),
+               "page_payloads":page_hashes,"errors":list(errors.values()),
+               "current_roster_input_sha256":sha256(current_csv.read_bytes())}
+        atomic_write(checkpoint_path,(json.dumps(state,ensure_ascii=False,indent=2)+"\n").encode())
+
     try:
         for index,(code,name) in enumerate(sorted(issuers.items())):
+            if code in completed:
+                continue
+            # A retry replaces this issuer's prior partial page-hash set.
+            page_hashes=[x for x in page_hashes if x.get("code")!=code]
             try:
                 org_id=org_resolver(session,code)
                 selected=None
@@ -48,7 +79,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                     rows=payload.get("announcements") or []
                     raw=json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()
                     raw_path=raw_dir/f"{code}-page-{page:03d}.json"
-                    raw_path.write_bytes(raw)
+                    atomic_write(raw_path,raw)
                     page_hashes.append({"code":code,"page":page,"rows":len(rows),"sha256":sha256(raw),"path":str(raw_path.relative_to(output))})
                     pages_seen=page
                     for item in rows:
@@ -65,7 +96,11 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                     if not rows or len(rows)<30: break
                     time.sleep(0.12)
                 if not selected:
-                    results.append({"code":code,"name":name,"status":"ipo_anchor_not_found","pages_fetched":pages_seen})
+                    results[code]={"code":code,"name":name,"status":"ipo_anchor_not_found","pages_fetched":pages_seen,
+                                   "ipoDate":None,"ipoDate_verified":False,"source_public_at":None,"source_public_at_verified":False}
+                    completed.add(code)
+                    errors.pop(code,None)
+                    persist()
                     continue
                 aid=str(selected["announcementId"])
                 url="https://static.cninfo.com.cn/"+str(selected["adjunctUrl"]).lstrip("/")
@@ -74,7 +109,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                 parsed=extractor(pdf_text)
                 pub=publication_time(selected)
                 row={
-                    "code":code,"name":name,"announcement_id":aid,
+                    "code":code,"name":name,"status":"anchor_found","announcement_id":aid,
                     "announcement_title":str(selected.get("announcementTitle") or ""),
                     "ipoDate":parsed.get("ipoDate"),"ipoDate_verified":parsed.get("ipoDate_verified") is True,
                     "ipoDate_evidence":parsed.get("ipoDate_evidence") or [],
@@ -88,29 +123,39 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                     "source_pdf_pages":pdf_pages,"source_pdf_path":f"raw-pdfs/{code}-{aid}.pdf",
                     "search_key":SEARCH_KEY,"search_pages_fetched":pages_seen
                 }
-                (output/row["source_pdf_path"]).write_bytes(pdf)
-                results.append(row)
+                atomic_write(output/row["source_pdf_path"],pdf)
+                results[code]=row
+                completed.add(code)
+                errors.pop(code,None)
             except Exception as exc:
-                errors.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
-                results.append({"code":code,"name":name,"status":"error","error":str(exc)})
+                errors[code]={"code":code,"error":f"{type(exc).__name__}: {exc}"}
+                results[code]={"code":code,"name":name,"status":"error","error":str(exc),
+                               "ipoDate":None,"ipoDate_verified":False,"source_public_at":None,"source_public_at_verified":False}
+            persist()
             if index+1<len(issuers): time.sleep(0.12)
     finally:
         session.close()
-    body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(results,key=lambda x:x["code"])).encode()
-    (output/"bse_current_ipo_dates.jsonl").write_bytes(body)
-    verified=sum(bool(x.get("ipoDate_verified") is True and x.get("source_public_at_verified") is True and x.get("source_pdf_sha256")) for x in results)
+
+    # Preserve one result per official current-roster issuer, including UNKNOWNs.
+    for code,name in issuers.items():
+        results.setdefault(code,{"code":code,"name":name,"status":"not_attempted","ipoDate":None,"ipoDate_verified":False,
+                                 "source_public_at":None,"source_public_at_verified":False})
+    body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(results.values(),key=lambda x:x["code"])).encode()
+    atomic_write(results_path,body)
+    verified=sum(bool(x.get("ipoDate_verified") is True and x.get("source_public_at_verified") is True and x.get("source_pdf_sha256")) for x in results.values())
     manifest={
         "schema":"longxing.bse-current-ipo-dates.v1","source":"CNINFO official issuer announcement search and official PDF",
         "current_roster_input_sha256":sha256(current_csv.read_bytes()),"current_roster_rows":len(issuers),
-        "results":len(results),"rows_with_verified_ipoDate_and_publication":verified,
-        "rows_missing_verified_ipoDate":len(issuers)-sum(x.get("ipoDate_verified") is True for x in results),
-        "rows_missing_publication_timestamp":len(issuers)-sum(x.get("source_public_at_verified") is True for x in results),
-        "search_key":SEARCH_KEY,"errors":errors,"page_payloads":page_hashes,
-        "coverage_complete":len(results)==len(issuers) and verified==len(issuers) and not errors,
+        "results":len(results),"completed_codes":len(completed),"rows_with_verified_ipoDate_and_publication":verified,
+        "rows_missing_verified_ipoDate":len(issuers)-sum(x.get("ipoDate_verified") is True for x in results.values()),
+        "rows_missing_publication_timestamp":len(issuers)-sum(x.get("source_public_at_verified") is True for x in results.values()),
+        "search_key":SEARCH_KEY,"errors":list(errors.values()),"page_payloads":page_hashes,
+        "checkpoint":{"path":"checkpoint.json","completed_codes":len(completed),"sha256":sha256(checkpoint_path.read_bytes()) if checkpoint_path.exists() else None},
+        "coverage_complete":len(results)==len(issuers) and len(completed)==len(issuers) and verified==len(issuers) and not errors,
         "output_jsonl":{"path":"bse_current_ipo_dates.jsonl","rows":len(results),"sha256":sha256(body)},
         "limitation":"Search-key targeted IPO anchors; any issuer without an explicitly parsed date remains UNKNOWN. A complete current roster does not establish completeness of all historical/delisted issuers."
     }
-    (output/"bse_current_ipo_dates_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    atomic_write(output/"bse_current_ipo_dates_manifest.json",(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n").encode())
     print(json.dumps(manifest,ensure_ascii=False,indent=2))
     return manifest
 
