@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble a fail-closed BSE current + verified delisted lifecycle candidate master."""
 from __future__ import annotations
-import argparse,csv,hashlib,json
+import argparse,csv,hashlib,json,re
 from datetime import datetime,timezone
 from pathlib import Path
 
@@ -16,6 +16,18 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     current_manifest=json.loads(current_manifest_path.read_text(encoding="utf-8"))
     delisted_manifest=json.loads(delisted_manifest_path.read_text(encoding="utf-8"))
     known_at=datetime.now(timezone.utc).isoformat()
+    page_hashes=current_manifest.get("page_payloads") or []
+    pages_expected=int(current_manifest.get("pages_expected") or 0)
+    pages_fetched=int(current_manifest.get("pages_fetched") or 0)
+    current_csv_meta=current_manifest.get("csv") or {}
+    current_roster_verified=(
+        current_manifest.get("source_authenticity_verified") is True
+        and current_manifest.get("current_universe_complete") is True
+        and pages_expected > 0 and pages_fetched == pages_expected
+        and len(page_hashes) == pages_expected
+        and all(x.get("sha256") and len(str(x.get("sha256"))) == 64 for x in page_hashes)
+        and current_csv_meta.get("sha256") == current_sha
+    )
     current_ipo={}
     if current_ipo_jsonl and current_ipo_jsonl.exists():
         for line in current_ipo_jsonl.read_text(encoding="utf-8").splitlines():
@@ -29,21 +41,28 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             code=str(item.get("code") or "").zfill(6)
             if not code.isdigit() or len(code)!=6:continue
             ipo=current_ipo.get(code,{})
-            verified=ipo.get("ipoDate_verified") is True and bool(ipo.get("ipoDate")) and bool(ipo.get("source_pdf_sha256"))
+            roster_date=str(item.get("list_date") or "").strip()
+            date_field=str(item.get("list_date_source_field") or "").strip()
+            date_valid=bool(re.fullmatch(r"(?:\d{8}|\d{4}-\d{2}-\d{2})",roster_date))
+            roster_date_verified=(current_roster_verified and date_valid and date_field in {"xxgprq","fxssrq"})
+            pdf_verified=ipo.get("ipoDate_verified") is True and bool(ipo.get("ipoDate")) and bool(ipo.get("source_pdf_sha256"))
+            verified=pdf_verified or roster_date_verified
+            verified_date=ipo.get("ipoDate") if pdf_verified else (roster_date if roster_date_verified else None)
             rows[code]={
                 "code":code,"name":str(item.get("name") or ""),
-                "ipoDate":ipo.get("ipoDate") if verified else None,"ipoDate_verified":verified,
+                "ipoDate":verified_date,"ipoDate_verified":verified,
+                "ipo_date_source_field":("cninfo_official_pdf" if pdf_verified else date_field if roster_date_verified else None),
                 "outDate":None,"outDate_verified":False,
                 "original_listing_date":str(item.get("list_date") or "") or None,
                 "source_public_at":ipo.get("source_public_at") if verified else None,
                 "source_public_at_verified":verified and ipo.get("source_public_at_verified") is True,
                 "source_publication_evidence":ipo.get("source_publication_evidence") or {},
                 "known_at":known_at,
-                "source_url":ipo.get("source_url") if verified else BSE_SOURCE,
-                "source_payload_sha256":ipo.get("source_pdf_sha256") if verified else current_sha,
+                "source_url":ipo.get("source_url") if pdf_verified else BSE_SOURCE,
+                "source_payload_sha256":ipo.get("source_pdf_sha256") if pdf_verified else current_sha,
                 "bse_roster_source_url":BSE_SOURCE,"bse_roster_payload_sha256":current_sha,
                 "source_ipo_pdf_sha256":ipo.get("source_pdf_sha256") if verified else None,
-                "source_type":"BSE current roster + CNINFO official IPO PDF" if verified else "BSE official current roster",
+                "source_type":"CNINFO official IPO PDF" if pdf_verified else ("BSE official current roster listing-date field" if roster_date_verified else "BSE official current roster; listing date unverified"),
                 "row_status":"current",
             }
     delisted_rows=[]
@@ -140,6 +159,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "combined_unique_codes":len({x["code"] for x in normalized}),
         "rows_with_verified_ipoDate":sum(x["ipoDate_verified"] for x in normalized),
         "rows_with_verified_outDate":sum(x["outDate_verified"] for x in normalized),
+        "current_rows_with_verified_bse_ipoDate":sum(x["row_status"]=="current" and x["ipoDate_verified"] for x in normalized),
         "current_rows_missing_verified_bse_ipoDate":sum(x["row_status"]=="current" and not x["ipoDate_verified"] for x in normalized),
         "current_ipo_evidence_input_sha256":sha256(current_ipo_jsonl.read_bytes()) if current_ipo_jsonl and current_ipo_jsonl.exists() else None,
         "delisted_search_pagination_complete":delisted_manifest.get("pagination_complete") is True,
@@ -148,7 +168,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "per_session_reconciliation_present":False,
         "known_at":known_at,
         "limitations":[
-            "The BSE current roster's list_date is retained as original_listing_date; it is not promoted to BSE admission/IPO date.",
+            "Current issuer admission dates may be verified from the official BSE roster only when every roster page is complete/hash-backed and the date field is explicitly xxgprq (挂牌日期) or fxssrq (发行上市日期).",
             "Two CNINFO delisted candidates have verified BSE listing and effective delisting dates from official PDFs.",
             "Historical K-line-only codes are retained as candidates; first bar dates are not promoted to IPO dates and lifecycle remains unverified.",
             "The delisted search is complete for its queried title phrases but does not prove exhaustive historical BSE issuer coverage.",
