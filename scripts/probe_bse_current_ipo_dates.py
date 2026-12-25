@@ -98,7 +98,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
         session.close()
     body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(results,key=lambda x:x["code"])).encode()
     (output/"bse_current_ipo_dates.jsonl").write_bytes(body)
-    verified=sum(x.get("ipoDate_verified") is True and x.get("source_public_at_verified") is True and x.get("source_pdf_sha256") for x in results)
+    verified=sum(bool(x.get("ipoDate_verified") is True and x.get("source_public_at_verified") is True and x.get("source_pdf_sha256")) for x in results)
     manifest={
         "schema":"longxing.bse-current-ipo-dates.v1","source":"CNINFO official issuer announcement search and official PDF",
         "current_roster_input_sha256":sha256(current_csv.read_bytes()),"current_roster_rows":len(issuers),
