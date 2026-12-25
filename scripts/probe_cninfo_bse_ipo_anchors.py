@@ -30,7 +30,7 @@ def resolve_org_id(session:requests.Session,code:str)->str:
     if not match or not match.get("orgId"):raise ValueError(f"CNINFO topSearch has no orgId for {code}")
     return str(match["orgId"])
 
-def fetch_page(session:requests.Session,code:str,org_id:str,page:int)->dict:
+def fetch_page(session:requests.Session,code:str,org_id:str,page:int,searchkey:str="")->dict:
     data={
         "stock":f"{code},{org_id}","searchkey":"","plate":"",
         "category":"","trade":"","column":"szse","pageNum":str(page),
