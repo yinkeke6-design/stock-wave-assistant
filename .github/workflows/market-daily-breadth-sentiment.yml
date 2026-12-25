@@ -141,6 +141,7 @@ jobs:
             artifacts/market-breadth/bse-current/920-code-range
             artifacts/market-breadth/bse-current/official-kline-history
             artifacts/market-breadth/bse-current/daily-reconciliation
+            artifacts/market-breadth/bse-current/suspension-resumption
           key: bse-historical-probes-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
