@@ -228,7 +228,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
         "source_payload_integrity":all(len(x["source_payload_sha256"])==64 for x in events),
         "output_jsonl":{"path":"bse_suspension_resumption_events.jsonl","rows":len(events),"sha256":sha256(body)},
         "pdf_hashes":hashes,
-        "coverage_complete":bool(zero_rows) and len(covered)==len(zero_rows) and not errors and all(x.get("event_date_verified") for x in events),
+        "coverage_complete":bool(zero_rows) and len(covered)==len(zero_rows) and not errors and all(x.get("event_date_verified") for x in events) and (not live_search or (bool(live_query_results) and all(x["pagination_complete"] for x in live_query_results))),
         "limitation":"Only notices present in the supplied CNINFO raw-page archives are examined. A zero-volume K-line row is classified as suspension only when an explicit, PDF-verified suspension/resumption interval covers that code/date; no-trade is never inferred as suspension."}
     (output/"bse_suspension_resumption_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(manifest,ensure_ascii=False,indent=2));return manifest
