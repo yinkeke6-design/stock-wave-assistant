@@ -51,9 +51,9 @@ def extract_event_dates(text:str,event_type:str)->dict:
     return {"event_date":None,"event_date_verified":False,"event_date_evidence":matches,
             "event_date_status":"conflicting_dates" if len(unique)>1 else "no_explicit_effective_date"}
 
-def read_pdf(raw:bytes)->str:
+def read_pdf(raw:bytes)->tuple[str,int]:
     reader=PdfReader(BytesIO(raw))
-    return "\n".join(page.extract_text() or "" for page in reader.pages)
+    return "\n".join(page.extract_text() or "" for page in reader.pages),len(reader.pages)
 
 def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:Path,workers:int=4,downloader=None,pdf_reader=read_pdf)->dict:
     if workers<1 or workers>8:raise ValueError("workers must be between 1 and 8")
@@ -94,13 +94,13 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                                   timeout=30)
             response.raise_for_status();raw=response.content
         if not raw.startswith(b"%PDF"):raise ValueError("CNINFO document is not a PDF")
-        text=pdf_reader(raw);digest=sha256(raw)
+        parsed_pdf=pdf_reader(raw)\n        if isinstance(parsed_pdf,tuple):text,pages=parsed_pdf\n        else:text,pages=parsed_pdf,None\n        digest=sha256(raw)
         events=[]
         for event_type in item["event_types"]:
             parsed=extract_event_dates(text,event_type)
             events.append({**item,**parsed,"event_type":event_type,
                 "source_pdf_sha256":digest,"source_pdf_bytes":len(raw),
-                "source_pdf_pages":len(PdfReader(BytesIO(raw)).pages)})
+                "source_pdf_pages":pages})
         return item,raw,digest,events,None
     events=[];hashes=[];errors=[]
     with ThreadPoolExecutor(max_workers=workers) as pool:
