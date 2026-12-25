@@ -8,6 +8,7 @@ on:
       - 'scripts/probe_bse_candidate_issuer_history.py'
       - 'tests/test_probe_bse_candidate_issuer_history.py'
       - 'scripts/probe_bse_delisted_cninfo.py'
+      - 'tests/test_probe_bse_delisted_cninfo.py'
       - 'scripts/enrich_bse_delisted_candidate_dates.py'
       - 'tests/test_enrich_bse_delisted_candidate_dates.py'
       - '.github/workflows/bse-official-delisting-probe.yml'
@@ -24,7 +25,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest requests pypdf
-      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_enrich_bse_delisted_candidate_dates.py
+      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py
       - name: Query CNINFO delisting candidate archive
         timeout-minutes: 3
         run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
