@@ -1,31 +1,16 @@
 name: Market daily breadth sentiment collector tests and bounded smoke
-# Gate raw/normalized natural-key uniqueness and strict source-publication-time semantics.
+# Gate raw/normalized natural-key uniqueness, BSE identity coverage and strict PIT.
 on:
   push:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
     paths:
-      - 'scripts/collect_market_daily_breadth_sentiment_history.py'
-      - 'scripts/probe_baostock_market_breadth_source.py'
-      - 'scripts/probe_bse_eastmoney.py'
-      - 'scripts/probe_bse_official_universe.py'
-      - 'scripts/probe_bse_official_delisting_disclosures.py'
-      - 'tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py'
-      - 'tests/test_probe_bse_official_universe.py tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_official_delisting_disclosures.py'
-      - 'tests/test_probe_bse_delisted_cninfo.py'
-      - 'scripts/probe_bse_delisted_cninfo.py'
-      - 'scripts/audit_market_breadth_identity_and_pit.py'
-      - 'tests/test_audit_market_breadth_identity_and_pit.py'
-      - 'tests/test_collect_market_daily_breadth_sentiment_history.py'
-      - 'scripts/reconcile_market_breadth_sessions.py'
-      - 'tests/test_reconcile_market_breadth_sessions.py'
+      - 'scripts/**'
+      - 'tests/**'
       - '.github/workflows/market-daily-breadth-sentiment.yml'
   pull_request:
     paths:
-      - 'scripts/collect_market_daily_breadth_sentiment_history.py'
-      - 'scripts/probe_baostock_market_breadth_source.py'
-      - 'scripts/audit_market_breadth_identity_and_pit.py'
-      - 'tests/test_audit_market_breadth_identity_and_pit.py'
-      - 'tests/test_collect_market_daily_breadth_sentiment_history.py'
+      - 'scripts/**'
+      - 'tests/**'
       - '.github/workflows/market-daily-breadth-sentiment.yml'
   workflow_dispatch:
 permissions:
