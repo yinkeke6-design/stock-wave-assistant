@@ -10,6 +10,25 @@ TOP_SEARCH="https://www.cninfo.com.cn/new/information/topSearch/query"
 ANNOUNCEMENT="https://www.cninfo.com.cn/new/hisAnnouncement/query"
 PAGE_SIZE=30
 MAX_PAGES=1000
+RETRYABLE_STATUS={429,500,502,503,504}
+
+def post_with_retry(session:requests.Session,url:str,**kwargs):
+    last=None
+    for attempt in range(4):
+        try:
+            response=session.post(url,**kwargs)
+            if response.status_code in RETRYABLE_STATUS and attempt<3:
+                time.sleep(0.5*(2**attempt))
+                continue
+            response.raise_for_status()
+            return response
+        except requests.RequestException as exc:
+            last=exc
+            status=getattr(getattr(exc,"response",None),"status_code",None)
+            if attempt>=3 or (status is not None and status not in RETRYABLE_STATUS):
+                raise
+            time.sleep(0.5*(2**attempt))
+    raise last or RuntimeError("CNINFO request retries exhausted")
 
 def sha256(raw: bytes)->str:
     return hashlib.sha256(raw).hexdigest()
@@ -22,8 +41,7 @@ def publication_time(row:dict)->str|None:
     except (TypeError,ValueError,OSError):return None
 
 def resolve_org_id(session:requests.Session,code:str)->str:
-    response=session.post(TOP_SEARCH,data={"keyWord":code},timeout=25)
-    response.raise_for_status()
+    response=post_with_retry(session,TOP_SEARCH,data={"keyWord":code},timeout=25)
     payload=response.json()
     if not isinstance(payload,list):raise ValueError("CNINFO topSearch response is not a list")
     match=next((x for x in payload if isinstance(x,dict) and str(x.get("code"))==code),None)
@@ -38,8 +56,7 @@ def fetch_page(session:requests.Session,code:str,org_id:str,page:int,searchkey:s
         "sortType":"","limit":"","showTitle":"",
         "seDate":"2000-01-01~2026-12-25","isHLtitle":"true",
     }
-    response=session.post(ANNOUNCEMENT,data=data,timeout=25)
-    response.raise_for_status()
+    response=post_with_retry(session,ANNOUNCEMENT,data=data,timeout=25)
     payload=response.json()
     if not isinstance(payload,dict):
         raise ValueError(f"CNINFO IPO response is not an object for {code}: {str(payload)[:400]}")
