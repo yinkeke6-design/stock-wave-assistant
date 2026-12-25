@@ -173,6 +173,8 @@ def collect(output: Path, page_fetcher=None) -> dict:
         token = snapshot_token(page)
         if current_snapshot and token and token != current_snapshot:
             raise RuntimeError(f"official BSE snapshot changed within pagination: {current_snapshot} -> {token}")
+        if page_no + 1 < total_pages and not page["content"]:
+            raise RuntimeError(f"official BSE page {page_no} unexpectedly empty before totalPages")
         raw_path = page_dir / f"page-{page_no:04d}.json"
         atomic_write(raw_path, raw)
         record = {
