@@ -52,8 +52,61 @@ def fetch_report(session:requests.Session,trade_date:str,attempts:int=3)->bytes:
             if attempt<attempts:time.sleep(attempt)
     raise RuntimeError(f"BSE daily report {trade_date} failed after {attempts} attempts: {last}")
 
+def verified_suspension_events(events_jsonl:Path|None,artifact_root:Path|None)->tuple[list[dict],dict]:
+    if not events_jsonl or not events_jsonl.is_file():
+        return [],{"input_present":False,"verified_event_rows":0,"invalid_event_rows":0}
+    root=artifact_root or Path(".")
+    rows=[json.loads(x) for x in events_jsonl.read_text(encoding="utf-8").splitlines() if x.strip()]
+    verified=[];invalid=0
+    for row in rows:
+        evidence=row.get("source_publication_evidence") or {}
+        try:
+            published=datetime.fromisoformat(str(row.get("source_public_at") or "").replace("Z","+00:00"))
+            timezone_aware=published.tzinfo is not None and published.utcoffset() is not None
+        except (TypeError,ValueError):
+            timezone_aware=False
+        payload_path=root/str(evidence.get("source_payload_path") or "__missing__")
+        pdf_path=events_jsonl.parent/str(row.get("source_pdf_path") or "__missing__")
+        try:
+            payload_ok=payload_path.is_file() and sha256(payload_path.read_bytes())==evidence.get("source_payload_sha256")
+            pdf_ok=pdf_path.is_file() and sha256(pdf_path.read_bytes())==row.get("source_pdf_sha256")
+        except OSError:
+            payload_ok=pdf_ok=False
+        valid=(
+            row.get("event_date_verified") is True and bool(row.get("event_date"))
+            and row.get("event_type") in ("suspension","resumption")
+            and row.get("source_public_at_verified") is True and timezone_aware
+            and evidence.get("published_at")==row.get("source_public_at")
+            and bool(evidence.get("document_id")) and evidence.get("publisher")=="cninfo"
+            and str(evidence.get("url") or "").startswith("https://static.cninfo.com.cn/")
+            and payload_ok and pdf_ok
+        )
+        if valid:verified.append(row)
+        else:invalid+=1
+    return verified,{"input_present":True,"verified_event_rows":len(verified),"invalid_event_rows":invalid,
+                     "input_sha256":sha256(events_jsonl.read_bytes())}
+
+def suspension_coverage(zero_rows:list[dict],events:list[dict])->tuple[list[dict],list[dict]]:
+    by_code={}
+    for event in events:by_code.setdefault(str(event["code"]),[]).append(event)
+    intervals={}
+    for code,items in by_code.items():
+        active_start=None
+        for event in sorted(items,key=lambda x:(x["event_date"],0 if x["event_type"]=="suspension" else 1)):
+            if event["event_type"]=="suspension":
+                if active_start is None:active_start=event["event_date"]
+            elif active_start is not None:
+                intervals.setdefault(code,[]).append([active_start,event["event_date"]]);active_start=None
+        if active_start is not None:intervals.setdefault(code,[]).append([active_start,None])
+    covered=[];unclassified=[]
+    for row in zero_rows:
+        code=str(row.get("code") or "");day=str(row.get("trade_date") or "")
+        target=covered if any(start<=day and (end is None or day<end) for start,end in intervals.get(code,[])) else unclassified
+        target.append({"code":code,"trade_date":day})
+    return covered,unclassified
+
 def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None,
-              sleep_seconds:float=0.05,workers:int=6)->dict:
+              sleep_seconds:float=0.05,workers:int=6,suspension_events_jsonl:Path|None=None,artifact_root:Path|None=None)->dict:
     if workers<1 or workers>12:raise ValueError("workers must be between 1 and 12")
     output.mkdir(parents=True,exist_ok=True);raw_dir=output/"raw";raw_dir.mkdir(parents=True,exist_ok=True)
     bars_path=Path(bars_jsonl);bars_raw=bars_path.read_bytes();bars_input_sha=sha256(bars_raw)
@@ -69,6 +122,11 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
         else:intervals[code][0]=min(intervals[code][0],day);intervals[code][1]=max(intervals[code][1],day)
     sessions=sorted(bars_by_date)
     if not sessions:raise ValueError("no BSE K-line sessions in requested date range")
+    zero_volume_rows=[row for day in sessions for row in bars_by_date[day].values()
+                      if money(row.get("turnover_cny"))==0 and money(row.get("volume_shares"))==0]
+    verified_events,event_audit=verified_suspension_events(suspension_events_jsonl,artifact_root)
+    covered_zero_rows,unclassified_zero_rows=suspension_coverage(zero_volume_rows,verified_events)
+    suspension_verified=bool(zero_volume_rows) and len(covered_zero_rows)==len(zero_volume_rows) and bool(verified_events)
     checkpoint_path=output/"checkpoint.json"
     checkpoint=json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
     if checkpoint.get("bars_input_sha256") and checkpoint["bars_input_sha256"]!=bars_input_sha:
@@ -155,10 +213,14 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
         "unexplained_missing_rows":sum(x["unexplained_missing_codes"] for x in per_session),
         "all_observed_lifecycle_intervals_gap_free":no_unexplained_missing,
         "independent_historical_roster_verified":False,
-        "suspension_classification_verified":False,
-        "verified_suspension_notice_rows":0,
-        "suspension_classification":"UNKNOWN: zero-volume rows are retained as no-trade evidence, not promoted to verified suspension without official suspension notices",
-        "source_public_at_verified_rows":0,"c2_eligible":False,
+        "suspension_classification_verified":suspension_verified,
+        "verified_suspension_notice_rows":sum(x["event_type"]=="suspension" for x in verified_events),
+        "verified_resumption_notice_rows":sum(x["event_type"]=="resumption" for x in verified_events),
+        "zero_volume_rows_covered_by_verified_suspension":len(covered_zero_rows),
+        "zero_volume_rows_unclassified":len(unclassified_zero_rows),
+        "suspension_event_audit":event_audit,
+        "suspension_classification":("VERIFIED: every zero-volume K-line row is covered by a PDF-verified CNINFO suspension/resumption interval" if suspension_verified else f"UNKNOWN: {len(unclassified_zero_rows)}/{len(zero_volume_rows)} zero-volume rows lack a verified issuer-specific suspension interval"),
+        "source_public_at_verified_rows":0,"c2_eligible":all_turnover_match and no_unexplained_missing and suspension_verified and False,
         "checkpoint":{"path":"checkpoint.json","completed_reports":len(completed),"expected_reports":len(sessions),
                       "sha256":sha256(checkpoint_path.read_bytes())},
         "raw_report_hashes":sorted(hashes,key=lambda x:x["trade_date"]),
@@ -172,8 +234,8 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--bars-jsonl",required=True);p.add_argument("--output",required=True)
-    p.add_argument("--start-date",default=START_DATE);p.add_argument("--sleep-seconds",type=float,default=0.05);p.add_argument("--workers",type=int,default=6);a=p.parse_args()
-    report=reconcile(Path(a.bars_jsonl),Path(a.output),a.start_date,sleep_seconds=a.sleep_seconds,workers=a.workers)
+    p.add_argument("--start-date",default=START_DATE);p.add_argument("--sleep-seconds",type=float,default=0.05);p.add_argument("--workers",type=int,default=6);p.add_argument("--suspension-events-jsonl");p.add_argument("--artifact-root");a=p.parse_args()
+    report=reconcile(Path(a.bars_jsonl),Path(a.output),a.start_date,sleep_seconds=a.sleep_seconds,workers=a.workers,suspension_events_jsonl=Path(a.suspension_events_jsonl) if a.suspension_events_jsonl else None,artifact_root=Path(a.artifact_root) if a.artifact_root else None)
     return 0 if report["all_sessions_turnover_reconciled"] and report["all_observed_lifecycle_intervals_gap_free"] else 1
 
 if __name__=="__main__":raise SystemExit(main())
