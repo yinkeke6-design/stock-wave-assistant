@@ -48,6 +48,10 @@ def fetch_page(session:requests.Session,code:str,org_id:str,page:int,searchkey:s
     if not isinstance(rows,list):
         raise ValueError(f"CNINFO IPO response announcements is not a list for {code}: {str(payload)[:500]}")
     payload["announcements"]=rows
+    if payload.get("totalRecord") is None and payload.get("totalRecordNum") is not None:
+        payload["totalRecord"]=payload.get("totalRecordNum")
+    if payload.get("totalPages") is None and payload.get("totalpages") is not None:
+        payload["totalPages"]=payload.get("totalpages")
     return payload
 
 def collect(output:Path,candidate_codes:list[str],org_resolver=resolve_org_id,page_fetcher=fetch_page)->dict:
