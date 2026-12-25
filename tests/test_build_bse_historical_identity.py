@@ -116,3 +116,72 @@ def test_bse_identity_master_attaches_verified_cninfo_ipo_pdf_to_range_candidate
     assert row["ipoDate"]=="2021-08-26"
     assert row["first_observed_bar_date"]=="2021-08-26"
     assert row["source_public_at_verified"] is True
+
+
+def test_repeated_unverified_ipo_notices_for_same_issuer_are_aggregated(tmp_path):
+    current, current_manifest = write_current(tmp_path, [["920000", "安徽凤凰", "20201223", "xxgprq"]], complete=False)
+    delisted, delisted_manifest = write_delisted(tmp_path)
+    candidates = tmp_path / "candidates.jsonl"
+    candidates.write_text(json.dumps({"code": "920316", "first_bar_date": "2026-12-25",
+                                      "last_bar_date": "2026-12-25", "source_payload_sha256": "a" * 64}) + "\\n",
+                         encoding="utf-8")
+    range_manifest = tmp_path / "range-manifest.json"
+    range_manifest.write_text(json.dumps({"range_scan_complete": True}), encoding="utf-8")
+    ipo = tmp_path / "ipo.jsonl"
+    notices = [
+        {"code": "920316", "announcement_id": "doc-1", "name": "鑫巨宏", "ipoDate": None,
+         "ipoDate_verified": False, "source_public_at": "2026-12-13T16:00:00+00:00",
+         "source_public_at_verified": True, "document_url": "https://static.cninfo.com.cn/doc-1.pdf",
+         "source_pdf_sha256": "b" * 64, "source_publication_evidence": {"document_id": "doc-1"}},
+        {"code": "920316", "announcement_id": "doc-2", "name": "鑫巨宏", "ipoDate": None,
+         "ipoDate_verified": False, "source_public_at": "2026-12-24T16:00:00+00:00",
+         "source_public_at_verified": True, "document_url": "https://static.cninfo.com.cn/doc-2.pdf",
+         "source_pdf_sha256": "c" * 64, "source_publication_evidence": {"document_id": "doc-2"}},
+    ]
+    ipo.write_text("".join(json.dumps(x) + "\\n" for x in notices), encoding="utf-8")
+    out = tmp_path / "out"
+    report = build(current, current_manifest, delisted, delisted_manifest, out,
+                   range_candidates_jsonl=candidates, range_manifest_path=range_manifest,
+                   range_ipo_jsonl=ipo)
+    row = next(json.loads(x) for x in (out / "bse_historical_identity.jsonl").read_text().splitlines()
+               if json.loads(x)["code"] == "920316")
+    assert report["historical_kline_candidates_with_verified_ipoDate"] == 0
+    assert report["range_ipo_duplicate_evidence_codes"] == ["920316"]
+    assert row["ipoDate"] is None
+    assert row["ipoDate_verified"] is False
+    assert row["source_public_at_verified"] is True
+    assert row["source_publication_evidence"]["document_id"] == "doc-2"
+    assert len(row["range_ipo_evidence_documents"]) == 2
+
+
+def test_conflicting_verified_ipo_dates_are_not_promoted(tmp_path):
+    current, current_manifest = write_current(tmp_path, [["920000", "安徽凤凰", "20201223", "xxgprq"]], complete=False)
+    delisted, delisted_manifest = write_delisted(tmp_path)
+    candidates = tmp_path / "candidates.jsonl"
+    candidates.write_text(json.dumps({"code": "920316", "first_bar_date": "2026-12-25",
+                                      "last_bar_date": "2026-12-25", "source_payload_sha256": "a" * 64}) + "\\n",
+                         encoding="utf-8")
+    range_manifest = tmp_path / "range-manifest.json"
+    range_manifest.write_text(json.dumps({"range_scan_complete": True}), encoding="utf-8")
+    ipo = tmp_path / "ipo.jsonl"
+    notices = [
+        {"code": "920316", "announcement_id": "doc-1", "ipoDate": "2026-12-20",
+         "ipoDate_verified": True, "source_public_at": "2026-12-13T16:00:00+00:00",
+         "source_pdf_sha256": "b" * 64, "document_url": "https://static.cninfo.com.cn/doc-1.pdf"},
+        {"code": "920316", "announcement_id": "doc-2", "ipoDate": "2026-12-21",
+         "ipoDate_verified": True, "source_public_at": "2026-12-24T16:00:00+00:00",
+         "source_pdf_sha256": "c" * 64, "document_url": "https://static.cninfo.com.cn/doc-2.pdf"},
+    ]
+    ipo.write_text("".join(json.dumps(x) + "\\n" for x in notices), encoding="utf-8")
+    out = tmp_path / "out"
+    report = build(current, current_manifest, delisted, delisted_manifest, out,
+                   range_candidates_jsonl=candidates, range_manifest_path=range_manifest,
+                   range_ipo_jsonl=ipo)
+    row = next(json.loads(x) for x in (out / "bse_historical_identity.jsonl").read_text().splitlines()
+               if json.loads(x)["code"] == "920316")
+    assert report["historical_kline_candidates_with_verified_ipoDate"] == 0
+    assert report["range_ipo_conflicting_verified_date_codes"] == ["920316"]
+    assert row["ipoDate"] is None
+    assert row["ipoDate_verified"] is False
+    assert row["range_ipo_date_conflict"] is True
+    assert row["range_ipo_conflicting_dates"] == ["2026-12-20", "2026-12-21"]
