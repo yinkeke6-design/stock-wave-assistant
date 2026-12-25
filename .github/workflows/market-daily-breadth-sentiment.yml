@@ -29,6 +29,9 @@ jobs:
             artifacts/market-breadth/bse-current/official-kline-history
             artifacts/market-breadth/bse-current/daily-reconciliation
             artifacts/market-breadth/bse-current/suspension-resumption
+            artifacts/market-breadth/bse-current-ipo-dates
+            artifacts/market-breadth/bse-ipo-anchors
+            artifacts/market-breadth/bse-delisted-date-enrichment
           key: bse-historical-probes-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
           restore-keys: |
             bse-historical-probes-${{ github.head_ref || github.ref_name }}-
@@ -142,6 +145,9 @@ jobs:
             artifacts/market-breadth/bse-current/official-kline-history
             artifacts/market-breadth/bse-current/daily-reconciliation
             artifacts/market-breadth/bse-current/suspension-resumption
+            artifacts/market-breadth/bse-current-ipo-dates
+            artifacts/market-breadth/bse-ipo-anchors
+            artifacts/market-breadth/bse-delisted-date-enrichment
           key: bse-historical-probes-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
