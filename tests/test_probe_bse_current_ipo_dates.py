@@ -95,3 +95,26 @@ def test_cninfo_total_pages_underreport_does_not_skip_final_ipo_page(tmp_path):
     assert rows[0]["ipoDate_verified"] is True
     assert rows[0]["reported_total_records"]==31
     assert report["coverage_complete"] is True
+
+
+def test_cninfo_underreported_total_record_does_not_skip_a_full_page_successor(tmp_path):
+    current=tmp_path/"current.csv"
+    current.write_text("code,name,list_date\n920004,末页股份,2021-11-15\n",encoding="utf-8")
+    seen=[]
+    def fetch(_session,code,org,page,searchkey):
+        seen.append(page)
+        if page==1:
+            rows=[{"announcementId":f"NO-{i}","announcementTitle":"普通公告"} for i in range(30)]
+        else:
+            rows=[{"announcementId":"IPO-LAST","announcementTitle":"北京证券交易所上市公告书",
+                   "announcementTime":1760000000000,"adjunctUrl":"2026/10/01/IPO-LAST.pdf"}]
+        return {"totalRecord":30,"totalPages":1,"announcements":rows}
+    report=collect(current,tmp_path/"out",org_resolver=lambda *_:"ORG",
+                   page_fetcher=fetch,downloader=lambda _:b"%PDF-last-page",
+                   pdf_reader=lambda _:("股票于2021年11月15日在北京证券交易所上市",1),
+                   extractor=lambda _text:{"ipoDate":"2021-11-15","ipoDate_verified":True,
+                                            "ipoDate_evidence":[{"date":"2021-11-15","evidence":"PDF"}]})
+    rows=[json.loads(x) for x in (tmp_path/"out"/"bse_current_ipo_dates.jsonl").read_text().splitlines()]
+    assert seen==[1,2]
+    assert rows[0]["ipoDate_verified"] is True
+    assert report["coverage_complete"] is True
