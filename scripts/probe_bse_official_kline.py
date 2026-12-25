@@ -73,14 +73,17 @@ def collect(codes:list[str],output:Path,fetcher=None,workers:int=6)->dict:
     if checkpoint.get("codes_sha256") and checkpoint["codes_sha256"]!=code_hash:
         raise ValueError("code universe changed; refusing stale BSE K-line checkpoint")
     completed=set(checkpoint.get("completed_codes",[]))
+    completed_hashes=checkpoint.get("completed_payload_sha256",{})
     results={}
     for code in unique:
         raw_path=raw_dir/f"{code}.json"
         if code in completed and raw_path.is_file():
             try:
-                raw=raw_path.read_bytes();bars=normalize_bars(code,parse_jsonp(raw)["rows"])
+                raw=raw_path.read_bytes();digest=sha256(raw)
+                if completed_hashes.get(code)!=digest: raise ValueError("checkpoint raw payload hash mismatch")
+                bars=normalize_bars(code,parse_jsonp(raw)["rows"])
                 results[code]={"status":"success" if bars else "empty","bars":bars,
-                               "sha256":sha256(raw),"bytes":len(raw)}
+                               "sha256":digest,"bytes":len(raw)}
             except Exception:
                 completed.discard(code)
     errors={x["code"]:x for x in checkpoint.get("errors",[]) if x.get("code")}
@@ -89,8 +92,8 @@ def collect(codes:list[str],output:Path,fetcher=None,workers:int=6)->dict:
         jsonl="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(all_bars,key=lambda x:(x["code"],x["trade_date"]))).encode()
         atomic_write(output/"bse_official_daily_bars.jsonl",jsonl)
         state={"schema":"longxing.bse-official-kline-checkpoint.v2","codes_sha256":code_hash,
-               "completed_codes":sorted(completed),"errors":list(errors.values()),
-               "completed_count":len(completed),"expected_count":len(unique)}
+               "completed_codes":sorted(completed),"completed_payload_sha256":{k:results[k]["sha256"] for k in sorted(completed) if k in results},
+               "errors":list(errors.values()),"completed_count":len(completed),"expected_count":len(unique)}
         atomic_write(checkpoint_path,(json.dumps(state,ensure_ascii=False,indent=2)+"\n").encode())
     def probe(code):
         session=requests.Session();session.headers.update(HEADERS)
