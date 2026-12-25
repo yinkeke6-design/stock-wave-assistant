@@ -328,15 +328,82 @@
         "C2: no complete independently authenticated official historical BSE roster with delisted securities and full-session reconciliation.",
         "C6: all 113 existing market proxy rows lack verified official publication evidence; known_at remains retrieval time."
       ]
+    },
+    {
+      "date": "2026-12-25",
+      "issue": "Two successful CI runs could be mistaken for CONTRACT acceptance; uploaded artifacts had not previously been downloaded and locally hash-verified.",
+      "change": "Downloaded both run artifacts and verified local SHA-256 against GitHub upload digests; parsed latest artifact and recorded concrete C2/C6 findings, CNINFO candidate count and full resume-smoke counts.",
+      "evidence": {
+        "run_ids": [
+          "51617204900",
+          "51617211904"
+        ],
+        "artifact_ids": [
+          "17779499658",
+          "17780711993"
+        ],
+        "local_sha256_verified": true,
+        "cninfo_candidate_codes": [
+          "920305",
+          "920680"
+        ],
+        "candidate_dates_are_not_verified_effective_delisting_dates": true
+      }
     }
   ],
   "latest_validation": {
-    "run_ids": [
-      "51617204900",
-      "51617211904"
+    "updated_at": "2026-12-24T15:45:13Z",
+    "status": "CI_GREEN_CONTRACT_BLOCKED",
+    "runs": [
+      {
+        "run_id": "51617204900",
+        "head_sha": "ee7ee8b79255b6253d09a7e6dab3e31b30d549bd",
+        "conclusion": "success",
+        "pytest": "26 passed",
+        "artifact_id": "17779499658",
+        "artifact_zip_sha256": "0ecb77e41ff53dd47634a38cecc426a8fe546bef90ee029edaadeb0ae0d07361",
+        "local_download_sha256_verified": true
+      },
+      {
+        "run_id": "51617211904",
+        "head_sha": "947a1351c32efa52401464647ac2bd301a863f46",
+        "conclusion": "success",
+        "pytest": "26 passed",
+        "artifact_id": "17780711993",
+        "artifact_zip_sha256": "91d40112417bb79e9652ca931ad3b91070f2566429dcfb2809805472b7d60a84",
+        "local_download_sha256_verified": true
+      }
     ],
-    "status": "IN_PROGRESS",
-    "updated_at": "2026-12-24T15:42:13Z",
-    "note": "No PASS claim until both runs reach terminal state; earlier run 51615223734 failed at repeated Eastmoney HTTP 502 and 5-minute timeout."
+    "verified_artifact_findings": {
+      "raw_rows": 113,
+      "normalized_rows": 113,
+      "rows_new_this_process": 81,
+      "resumed_tasks": 1,
+      "failed": 0,
+      "empty_unverified": 0,
+      "duplicate_primary_keys": 0,
+      "forced_kill_resume": true,
+      "strict_pit_ready": false,
+      "source_public_at_verified": 0,
+      "source_public_at_missing": 113,
+      "baostock_all_instrument_rows": 9086,
+      "baostock_equity_rows": 5569,
+      "bse_included": false,
+      "cninfo_candidate_rows": 2,
+      "cninfo_unique_codes": 2,
+      "cninfo_query_reported_total": null,
+      "cninfo_pagination_complete": false,
+      "official_historical_bse_roster_rows": 0,
+      "official_historical_bse_delisted_rows": 0,
+      "per_session_reconciliation": false,
+      "C2": false,
+      "C6": false,
+      "contract_pass": false
+    },
+    "remaining_blockers": [
+      "C2: BaoStock snapshot excludes BSE; CNINFO search returned only two delisting candidates and no reported_total, so pagination and historical identity coverage cannot be proven; no per-session reconciliation artifact exists.",
+      "C6: all 113 market-proxy observations lack verified official publication timestamps and source-document payload provenance; known_at is retrieval time only."
+    ],
+    "decision": "PARTIAL_NOT_ACCEPTED"
   }
 }
