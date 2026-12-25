@@ -84,7 +84,7 @@ def collect(output:Path,page_fetcher=None):
  try:
   for keyword in KEYWORDS:
    first=fetch(keyword,0)
-   (output/"first-response-"+str(KEYWORDS.index(keyword))+".txt").write_text(first.decode("utf-8","replace"),encoding="utf-8")
+   (output/("first-response-"+str(KEYWORDS.index(keyword))+".txt")).write_text(first.decode("utf-8","replace"),encoding="utf-8")
    total,rows,pages=parse_jsonp(first.decode("utf-8","replace"))
    if pages>MAX_PAGES:raise RuntimeError(f"unsafe BSE disclosure pages={pages}")
    page_hashes=[]
