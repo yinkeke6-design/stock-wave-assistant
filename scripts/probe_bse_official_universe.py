@@ -7,7 +7,6 @@ delisted-security master. The manifest deliberately preserves that limitation.
 from __future__ import annotations
 import argparse, csv, hashlib, json, re, time
 from pathlib import Path
-from urllib.parse import urlencode
 import requests
 
 URL = "https://www.bse.cn/nqxxController/nqxxCnzq.do"
@@ -44,11 +43,10 @@ def parse_payload(raw: str) -> dict:
     return page
 
 def request_page(page: int, attempts: int = 2) -> tuple[bytes, dict]:
-    """Read a BSE page with the official quotation/listing page cookie.
+    """Read a page with a cookie from the official listing page.
 
-    BSE may answer the JSON endpoint with a same-URL 307 while refreshing its
-    WAF cookie. Never follow an arbitrary redirect target; reload the official
-    landing page once and retry the same endpoint.
+    A 3xx from the API is treated only as a possible WAF-cookie refresh signal;
+    arbitrary Location targets are never followed.
     """
     data = {
         "page": str(page), "typejb": "T", "xxfcbj[]": "2", "xxzqdm": "",
@@ -69,8 +67,6 @@ def request_page(page: int, attempts: int = 2) -> tuple[bytes, dict]:
                     timeout=20, allow_redirects=False,
                 )
                 if response.status_code in (301, 302, 307, 308):
-                    # A redirect from this endpoint is treated as a WAF cookie
-                    # refresh signal, not as permission to follow its Location.
                     if attempt + 1 < attempts:
                         continue
                     raise RuntimeError(f"BSE endpoint returned HTTP {response.status_code} after landing refresh")
@@ -84,3 +80,80 @@ def request_page(page: int, attempts: int = 2) -> tuple[bytes, dict]:
     finally:
         session.close()
 
+def collect(output: Path, page_fetcher=None) -> dict:
+    output.mkdir(parents=True, exist_ok=True)
+    page_dir = output / "official-bse-pages"
+    page_dir.mkdir(parents=True, exist_ok=True)
+    fetch = page_fetcher or request_page
+    all_rows, page_hashes, total_pages = [], [], None
+    for page_no in range(MAX_PAGES):
+        raw, headers = fetch(page_no)
+        page = parse_payload(raw.decode("utf-8", "replace"))
+        reported = int(page["totalPages"])
+        if total_pages is not None and reported != total_pages:
+            raise RuntimeError(f"totalPages changed during pagination: {total_pages} -> {reported}")
+        total_pages = reported
+        page_rows = page["content"]
+        raw_path = page_dir / f"page-{page_no:04d}.json"
+        tmp = raw_path.with_suffix(".json.tmp")
+        tmp.write_bytes(raw)
+        tmp.replace(raw_path)
+        page_hashes.append({
+            "page": page_no, "rows": len(page_rows), "sha256": sha256(raw),
+            "path": str(raw_path.relative_to(output)),
+            "etag": headers.get("ETag") or headers.get("Etag"),
+            "last_modified": headers.get("Last-Modified"),
+        })
+        all_rows.extend(page_rows)
+        if page_no + 1 >= total_pages:
+            break
+        if not page_rows:
+            raise RuntimeError(f"official BSE page {page_no} unexpectedly empty before totalPages")
+        time.sleep(0.2)
+    if total_pages is None or len(page_hashes) != total_pages:
+        raise RuntimeError("official BSE pagination incomplete")
+    normalized = {}
+    for row in all_rows:
+        code = str(row.get("xxzqdm") or "").strip()
+        if not code.isdigit() or len(code) != 6:
+            raise RuntimeError(f"invalid BSE security code in official response: {code!r}")
+        if code in normalized:
+            raise RuntimeError(f"duplicate BSE security code across pages: {code}")
+        normalized[code] = row
+    csv_path = output / "bse_securities.csv"
+    with csv_path.open("w", newline="", encoding="utf-8-sig") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["code", "name", "list_date"])
+        for code, row in sorted(normalized.items()):
+            writer.writerow([code, row.get("xxzqjc", ""), row.get("xxgprq") or row.get("fxssrq") or ""])
+    manifest = {
+        "schema": "longxing.bse-official-current-universe.v1",
+        "source": "Beijing Stock Exchange official listed-company endpoint",
+        "source_url": URL, "referer": REFERER, "source_authenticity_verified": True,
+        "pages_expected": total_pages, "pages_fetched": len(page_hashes),
+        "reported_rows": len(all_rows), "unique_rows": len(normalized),
+        "current_universe_complete": len(page_hashes) == total_pages and len(all_rows) == len(normalized),
+        "coverage_complete": False, "historical_identity_complete": False,
+        "historical_delisted_bse_coverage": False, "page_payloads": page_hashes,
+        "csv": {"path": csv_path.name, "sha256": sha256(csv_path.read_bytes()), "rows": len(normalized)},
+        "limitation": "Official current listed-company roster only; no historical BSE issuer master, delisted issuers, verified IPO/out dates, or per-session expected/observed/suspended reconciliation."
+    }
+    (output / "bse_probe_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return manifest
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="artifacts/market-breadth/bse-current")
+    args = parser.parse_args()
+    try:
+        report = collect(Path(args.output))
+    except Exception as exc:
+        print(f"official BSE probe failed: {type(exc).__name__}: {exc}")
+        return 1
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report["current_universe_complete"] else 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())
