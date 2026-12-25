@@ -28,8 +28,8 @@ def sha256(data:bytes)->str:return hashlib.sha256(data).hexdigest()
 
 def parse_jsonp(raw:str):
  text=raw.strip().removesuffix(";")
- m=re.fullmatch(r"[A-Za-z_$][\\w$]*\\((.*)\\)",text,re.S)
- if m:text=m.group(1)
+ if "(" in text and text.endswith(")"):
+  text=text[text.find("(")+1:-1]
  try: payload=json.loads(text)
  except json.JSONDecodeError as exc:raise ValueError(f"invalid BSE disclosure JSONP: {raw[:160]!r}") from exc
  if not isinstance(payload,list) or not payload or not isinstance(payload[0],dict):
