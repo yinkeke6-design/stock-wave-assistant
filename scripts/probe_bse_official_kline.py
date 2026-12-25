@@ -62,11 +62,15 @@ def fetch_code(session:requests.Session,code:str,fetcher=None,attempts:int=4)->b
     headers={**HEADERS,"Accept-Language":"zh-CN,zh;q=0.9,en;q=0.8"}
     for attempt in range(1,attempts+1):
         try:
-            landing=session.get(detail,headers={**headers,"Referer":BASE+"/nq/quotation.html"},
-                                timeout=25,allow_redirects=True)
-            landing.raise_for_status()
-            response=session.get(url,params={"begin":"0","end":"-1","type":"dayKline","xxfcbj":"2"},
-                                 headers={**headers,"Referer":detail},timeout=40,allow_redirects=True)
+            params={"begin":"0","end":"-1","type":"dayKline","xxfcbj":"2"}
+            response=session.get(url,params=params,headers={**headers,"Referer":BASE+"/nq/quotation.html"},
+                                 timeout=40,allow_redirects=True)
+            if response.status_code==403:
+                landing=session.get(detail,headers={**headers,"Referer":BASE+"/nq/quotation.html"},
+                                    timeout=25,allow_redirects=True)
+                landing.raise_for_status()
+                response=session.get(url,params=params,headers={**headers,"Referer":detail},
+                                     timeout=40,allow_redirects=True)
             response.raise_for_status()
             return response.content
         except requests.RequestException as exc:
