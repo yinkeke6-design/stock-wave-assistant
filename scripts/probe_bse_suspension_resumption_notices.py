@@ -93,7 +93,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                     "source_payload_path":str(path.relative_to(artifact_root)),
                     "source_payload_sha256":sha256(raw),"event_types":
                         (["suspension"] if has_susp else [])+(["resumption"] if has_resume else [])}
-    live_search_errors=[];live_page_hashes=[]
+    live_search_errors=[];live_page_hashes=[];live_query_results=[]
     if live_search:
         live_dir=output/"raw-cninfo-pages";live_dir.mkdir(parents=True,exist_ok=True)
         session=requests.Session()
@@ -103,7 +103,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
             try:
                 org_id=resolve_org_id(session,code)
                 for keyword in ("停牌","复牌"):
-                    fetched=0;expected=None
+                    fetched=0;expected=None;pages_fetched=0;query_complete=False
                     for page in range(1,41):
                         payload=fetch_page(session,code,org_id,page,keyword)
                         rows=payload.get("announcements") or []
@@ -116,7 +116,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                         relative=str(raw_path.relative_to(artifact_root))
                         live_page_hashes.append({"code":code,"searchkey":keyword,"page":page,"rows":len(rows),
                                                  "sha256":sha256(raw),"path":relative})
-                        fetched+=len(rows)
+                        pages_fetched+=1;fetched+=len(rows)
                         for item in rows:
                             if not isinstance(item,dict):continue
                             title=str(item.get("announcementTitle") or "")
@@ -132,11 +132,19 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                                 "document_url":"https://static.cninfo.com.cn/"+adjunct.lstrip("/"),
                                 "source_payload_path":relative,"source_payload_sha256":sha256(raw),
                                 "event_types":(["suspension"] if has_susp else [])+(["resumption"] if has_resume else [])})
+                        if expected is not None and fetched>=expected:
+                            query_complete=True;break
                         if not rows or len(rows)<30:
-                            if expected is not None and fetched<expected:
-                                live_search_errors.append({"code":code,"searchkey":keyword,"error":"short page before reported totalRecord"})
+                            query_complete=expected is None or fetched>=expected
                             break
                         time.sleep(0.12)
+                    query_result={"code":code,"searchkey":keyword,"pages_fetched":pages_fetched,
+                                  "rows_fetched":fetched,"reported_total":expected,
+                                  "pagination_complete":query_complete}
+                    live_query_results.append(query_result)
+                    if not query_complete:
+                        live_search_errors.append({"code":code,"searchkey":keyword,
+                            "error":f"pagination incomplete: fetched {fetched}, reported total {expected}, pages {pages_fetched}"})
             except Exception as exc:
                 live_search_errors.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
         session.close()
@@ -210,7 +218,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
         "raw_page_directories":[str(x) for x in raw_pages_dirs],
         "candidate_notice_documents":len(candidates),"live_search_enabled":live_search,
         "live_search_page_count":len(live_page_hashes),"live_search_page_hashes":live_page_hashes,
-        "live_search_errors":live_search_errors,"event_rows":len(events),
+        "live_search_errors":live_search_errors,"live_query_results":live_query_results,\n        "live_pagination_complete":bool(live_query_results) and all(x["pagination_complete"] for x in live_query_results),"event_rows":len(events),
         "verified_event_rows":len(verified),"verified_suspension_events":sum(x["event_type"]=="suspension" for x in verified),
         "verified_resumption_events":sum(x["event_type"]=="resumption" for x in verified),
         "unverified_event_rows":len(events)-len(verified),"pdf_errors":errors,
