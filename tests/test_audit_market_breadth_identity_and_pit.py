@@ -67,3 +67,28 @@ def test_c2_rejects_roster_without_complete_official_manifest(tmp_path):
     report=audit(src,bse,market)
     assert report["historical_bse_roster_official_and_timestamped"] is False
     assert report["C2"]["pass"] is False
+
+def test_c2_reports_partial_bse_lifecycle_master_without_claiming_coverage(tmp_path):
+    src,bse,market=setup_inputs(tmp_path,[])
+    known="2026-12-25T00:00:00+00:00"
+    rows=[
+        {"code":"920000","row_status":"current","ipoDate":None,"ipoDate_verified":False,"outDate":None,
+         "source_url":"https://www.bse.cn/nqxxController/nqxxCnzq.do","source_payload_sha256":"a"*64,"known_at":known},
+        {"code":"920001","row_status":"current","ipoDate":None,"ipoDate_verified":False,"outDate":None,
+         "source_url":"https://www.bse.cn/nqxxController/nqxxCnzq.do","source_payload_sha256":"a"*64,"known_at":known},
+        {"code":"920680","row_status":"delisted_candidate","ipoDate":"2021-11-15","ipoDate_verified":True,
+         "outDate":"2026-01-05","outDate_verified":True,"source_url":"https://static.cninfo.com.cn/finalpage/delist.pdf",
+         "source_payload_sha256":"b"*64,"known_at":known,"source_public_at":"2025-12-30T16:00:00+00:00",
+         "source_public_at_verified":True},
+    ]
+    (bse/"bse_historical_identity.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows))
+    (bse/"bse_historical_identity_manifest.json").write_text(json.dumps({
+        "source_authenticity_verified":True,"coverage_complete":False,"combined_unique_codes":3,
+        "current_roster_pages_fetched":18,"current_roster_pages_expected":18
+    }))
+    report=audit(src,bse,market)
+    assert report["historical_bse_roster_rows"]==3
+    assert report["historical_bse_current_rows"]==2
+    assert report["historical_bse_delisted_rows"]==1
+    assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"]==1
+    assert report["C2"]["pass"] is False
