@@ -4,7 +4,7 @@
   "stage": "S2",
   "pr": 161,
   "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-  "head_sha_before_this_ledger_commit": "3a71a4fd569cecce4c4b1a9189139592f6a2bfcf",
+  "head_sha_before_this_ledger_commit": "4e61d23a543fa3f28135e5541a0bb658aa0e71ad",
   "status": "partial",
   "gate_status": "BLOCKED",
   "contract_pass": false,
@@ -79,13 +79,13 @@
         }
       ],
       "latest_verified_run": {
-        "run_id": "51707537369",
-        "rows_success": 113,
+        "run_id": "51710257451",
+        "rows_success": 105,
         "empty_unverified": 0,
         "failed": 0,
         "duplicate_primary_keys": 0,
-        "raw_rows": 113,
-        "normalized_rows": 113,
+        "raw_rows": 105,
+        "normalized_rows": 105,
         "rows_new_this_process": 81,
         "resumed_tasks": 1,
         "strict_pit_ready": false
@@ -191,6 +191,13 @@
       "artifact_id": "17817218428",
       "size_bytes": 272155,
       "sha256": "c3ccd0b4f5ca80aba69091312fce8d417ac92e10b326d3de7d52ad57ce3adf05",
+      "local_sha256_verified": true
+    },
+    {
+      "run_id": "51710257451",
+      "artifact_id": "17818612425",
+      "size_bytes": 323882,
+      "sha256": "35cbcbeffd44522966374dcfe94363d298d6953c48fbabd38b2e3452246eb369",
       "local_sha256_verified": true
     }
   ],
@@ -371,8 +378,8 @@
     }
   ],
   "latest_validation": {
-    "updated_at": "2026-12-25T02:15:04Z",
-    "status": "OFFICIAL_BSE_ADAPTER_ADDED_LIVE_VALIDATION_PENDING",
+    "updated_at": "2026-12-25T02:37:00Z",
+    "status": "CI_GREEN_OFFICIAL_CURRENT_BSE_ROSTER_VERIFIED_CONTRACT_BLOCKED",
     "runs": [
       {
         "run_id": "51617204900",
@@ -402,69 +409,84 @@
         "local_download_sha256_verified": true,
         "pytest": "selected suite passed (26 tests from prior same-suite run; latest job step success)",
         "forced_kill_resume": true
+      },
+      {
+        "run_id": "51710257451",
+        "head_sha": "4e61d23a543fa3f28135e5541a0bb658aa0e71ad",
+        "conclusion": "success",
+        "job_id": "159852478838",
+        "pytest": "29 passed",
+        "artifact_id": "17818612425",
+        "artifact_zip_sha256": "35cbcbeffd44522966374dcfe94363d298d6953c48fbabd38b2e3452246eb369",
+        "local_download_sha256_verified": true,
+        "market_rows": 105,
+        "empty_unverified": 0,
+        "failed": 0,
+        "duplicate_primary_keys": 0,
+        "resumed_tasks": 1,
+        "strict_pit_ready": false,
+        "bse_current_pages": 18,
+        "bse_current_rows": 360,
+        "bse_current_unique": 360,
+        "bse_current_universe_complete": true
       }
     ],
     "verified_artifact_findings": {
-      "raw_rows": 113,
-      "normalized_rows": 113,
-      "rows_new_this_process": 81,
-      "resumed_tasks": 1,
-      "failed": 0,
+      "market_rows": 105,
       "empty_unverified": 0,
+      "failed": 0,
       "duplicate_primary_keys": 0,
+      "resumed_tasks": 1,
       "forced_kill_resume": true,
-      "strict_pit_ready": false,
       "source_public_at_verified": 0,
-      "source_public_at_missing": 113,
-      "baostock_all_instrument_rows": 9086,
-      "baostock_equity_rows": 5569,
-      "bse_included": false,
+      "source_public_at_missing": 105,
+      "strict_pit_ready": false,
+      "official_bse_current_pages": 18,
+      "official_bse_current_rows": 360,
+      "official_bse_current_unique": 360,
+      "official_bse_current_universe_complete": true,
       "cninfo_candidate_rows": 2,
-      "cninfo_unique_codes": 2,
-      "cninfo_query_reported_total": null,
+      "cninfo_candidate_unique_codes": 2,
       "cninfo_pagination_complete": false,
-      "cninfo_query_pages": 9,
-      "cninfo_query_rows": 231,
-      "official_historical_bse_roster_rows": 0,
-      "official_historical_bse_delisted_rows": 0,
+      "historical_bse_roster_rows": 0,
+      "historical_bse_delisted_rows": 0,
       "per_session_reconciliation": false,
       "C2": false,
       "C6": false,
       "contract_pass": false
     },
     "remaining_blockers": [
-      "C2: new official BSE endpoint adapter is implemented and awaiting Actions live evidence; even a complete current roster is not a historical BSE issuer master, does not include delisted issuers or verified IPO/out dates, and does not satisfy per-session expected/observed/suspended reconciliation.",
-      "C6: official SSE daily turnover and Eastmoney limit-pool responses expose trade/session dates but no verified official first-publication timestamp plus matching document payload for each of the 113 historical proxy records. Retrieval known_at cannot substitute for source_public_at. Historical source-publication timestamps cannot be backfilled from these payloads."
+      "C2: official BSE current roster is now live-verified and complete (18/18 pages, 360/360 unique current securities), but no authenticated complete historical BSE roster with verified IPO/out dates and delisted issuers exists; CNINFO yields only 2 candidates with pagination_complete=false; per-session expected/observed/suspended/unexplained-missing reconciliation is absent.",
+      "C6: latest run produced 105 market records and all 105 lack verified official source_public_at plus source-document provenance. The official SSE turnover endpoint and Eastmoney limit-pool API expose trade/session date, not a per-record official publication timestamp; known_at is retrieval time only. Do not synthesize or substitute."
     ],
     "decision": "PARTIAL_NOT_ACCEPTED"
   },
   "official_bse_source_replacement": {
-    "status": "IMPLEMENTED_AWAITING_LIVE_ACTIONS_EVIDENCE",
+    "status": "LIVE_VERIFIED_CURRENT_ROSTER_COMPLETE_HISTORICAL_COVERAGE_INCOMPLETE",
     "endpoint": "https://www.bse.cn/nqxxController/nqxxCnzq.do",
     "referer": "https://www.bse.cn/nq/listedcompany.html",
-    "source_type": "Beijing Stock Exchange official listed-company endpoint",
-    "implementation": {
-      "script": "scripts/probe_bse_official_universe.py",
-      "test": "tests/test_probe_bse_official_universe.py",
-      "workflow": ".github/workflows/market-daily-breadth-sentiment.yml",
-      "commits": [
-        "4604cb6123159f001c1778681764286ff19a3777",
-        "17ec11956c92ddd0207072e5cf1a6cf0e70d569d",
-        "3a71a4fd569cecce4c4b1a9189139592f6a2bfcf"
-      ],
-      "controls": [
-        "zero-based full pagination via totalPages",
-        "page-level raw payload persistence and SHA-256",
-        "reject changing totalPages",
-        "reject malformed codes and cross-page duplicate codes",
-        "current roster only; historical/delisted coverage explicitly false"
-      ],
-      "independent_reference": "AKShare stock_info_bj_name_code implementation at https://github.com/akfamily/akshare/blob/9cea01033bb4d11e14780bd55ff7a28d3346e7b8/akshare/stock/issue/stock_info.py"
-    },
-    "actions_pending": [
-      51709697603,
-      51709703163
+    "run_id": "51710257451",
+    "head_sha": "4e61d23a543fa3f28135e5541a0bb658aa0e71ad",
+    "job_id": "159852478838",
+    "artifact_id": "17818612425",
+    "artifact_zip_sha256": "35cbcbeffd44522966374dcfe94363d298d6953c48fbabd38b2e3452246eb369",
+    "local_sha256_verified": true,
+    "pages_expected": 18,
+    "pages_fetched": 18,
+    "reported_rows": 360,
+    "unique_rows": 360,
+    "current_universe_complete": true,
+    "raw_page_payloads_sha256_recorded": true,
+    "csv_path": "bse-current/bse_securities.csv",
+    "source_manifest_path": "bse-current/bse_probe_manifest.json",
+    "implementation_commits": [
+      "4604cb6123159f001c1778681764286ff19a3777",
+      "17ec11956c92ddd0207072e5cf1a6cf0e70d569d",
+      "3a71a4fd569cecce4c4b1a9189139592f6a2bfcf",
+      "7553fa4a4a18843c6176c5f75ba157f94730e050",
+      "4e61d23a543fa3f28135e5541a0bb658aa0e71ad"
     ],
-    "eastmoney_same_source_retry_prohibited": true
+    "tests": "29 passed",
+    "important_limitation": "This official endpoint returns the current listed-company roster only. It does not prove historical/delisted coverage or per-session reconciliation. C2 remains false."
   }
 }
