@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Resolve official CNINFO IPO-date evidence for every current BSE issuer."""
+from __future__ import annotations
+import argparse, csv, hashlib, json, time
+from datetime import datetime, timezone
+from pathlib import Path
+import requests
+
+from probe_cninfo_bse_ipo_anchors import resolve_org_id, fetch_page, publication_time
+from enrich_bse_delisted_candidate_dates import download_pdf, _read_pdf, extract_ipo_date
+
+SEARCH_KEY = "上市公告书"
+ANCHOR_TERMS = ("上市公告书", "上市公告", "首次公开发行", "公开发行股票并在北京证券交易所上市")
+MAX_PAGES_PER_ISSUER = 80
+
+def sha256(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
+            page_fetcher=fetch_page, downloader=download_pdf, extractor=extract_ipo_date) -> dict:
+    output.mkdir(parents=True, exist_ok=True)
+    raw_dir=output/"raw-pages"; raw_dir.mkdir(parents=True, exist_ok=True)
+    pdf_dir=output/"raw-pdfs"; pdf_dir.mkdir(parents=True, exist_ok=True)
+    with current_csv.open(encoding="utf-8-sig", newline="") as stream:
+        current=list(csv.DictReader(stream))
+    issuers={}
+    for row in current:
+        code=str(row.get("code") or "").strip().zfill(6)
+        if len(code)==6 and code.isdigit():
+            if code in issuers: raise ValueError(f"duplicate current BSE code: {code}")
+            issuers[code]=str(row.get("name") or "")
+    if not issuers: raise ValueError("current BSE roster is empty")
+    session=requests.Session()
+    session.headers.update({"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/new/disclosure/stock","X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"})
+    results=[]; page_hashes=[]; errors=[]
+    try:
+        for index,(code,name) in enumerate(sorted(issuers.items())):
+            try:
+                org_id=org_resolver(session,code)
+                selected=None
+                pages_seen=0
+                for page in range(1,MAX_PAGES_PER_ISSUER+1):
+                    payload=page_fetcher(session,code,org_id,page,SEARCH_KEY)
+                    rows=payload.get("announcements") or []
+                    raw=json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()
+                    raw_path=raw_dir/f"{code}-page-{page:03d}.json"
+                    raw_path.write_bytes(raw)
+                    page_hashes.append({"code":code,"page":page,"rows":len(rows),"sha256":sha256(raw),"path":str(raw_path.relative_to(output))})
+                    pages_seen=page
+                    for item in rows:
+                        title=str(item.get("announcementTitle") or "")
+                        if any(term in title for term in ANCHOR_TERMS) and not any(term in title for term in ("定向发行","增发","再融资","新增股份")) and item.get("adjunctUrl") and item.get("announcementId"):
+                            selected=item
+                            break
+                    if selected: break
+                    total=payload.get("totalRecord")
+                    if total is not None:
+                        try:
+                            if page*30>=int(total): break
+                        except (TypeError,ValueError): pass
+                    if not rows or len(rows)<30: break
+                    time.sleep(0.12)
+                if not selected:
+                    results.append({"code":code,"name":name,"status":"ipo_anchor_not_found","pages_fetched":pages_seen})
+                    continue
+                aid=str(selected["announcementId"])
+                url="https://static.cninfo.com.cn/"+str(selected["adjunctUrl"]).lstrip("/")
+                pdf=downloader(url)
+                parsed=extractor(_read_pdf(pdf)[0])
+                pub=publication_time(selected)
+                row={
+                    "code":code,"name":name,"announcement_id":aid,
+                    "announcement_title":str(selected.get("announcementTitle") or ""),
+                    "ipoDate":parsed.get("ipoDate"),"ipoDate_verified":parsed.get("ipoDate_verified") is True,
+                    "ipoDate_evidence":parsed.get("ipoDate_evidence") or [],
+                    "source_public_at":pub,"source_public_at_verified":bool(pub),
+                    "source_field":"announcementTime","source_publication_evidence":{
+                        "published_at":pub,"document_id":aid,"source_field":"announcementTime",
+                        "publisher":"cninfo","url":url,"source_payload_path":str(raw_path.relative_to(output)),
+                        "source_payload_sha256":page_hashes[-1]["sha256"]
+                    },
+                    "source_url":url,"source_pdf_sha256":sha256(pdf),"source_pdf_bytes":len(pdf),
+                    "source_pdf_pages":_read_pdf(pdf)[1],"source_pdf_path":f"raw-pdfs/{code}-{aid}.pdf",
+                    "search_key":SEARCH_KEY,"search_pages_fetched":pages_seen
+                }
+                (output/row["source_pdf_path"]).write_bytes(pdf)
+                results.append(row)
+            except Exception as exc:
+                errors.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
+                results.append({"code":code,"name":name,"status":"error","error":str(exc)})
+            if index+1<len(issuers): time.sleep(0.12)
+    finally:
+        session.close()
+    body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in sorted(results,key=lambda x:x["code"])).encode()
+    (output/"bse_current_ipo_dates.jsonl").write_bytes(body)
+    verified=sum(x.get("ipoDate_verified") is True and x.get("source_public_at_verified") is True and x.get("source_pdf_sha256") for x in results)
+    manifest={
+        "schema":"longxing.bse-current-ipo-dates.v1","source":"CNINFO official issuer announcement search and official PDF",
+        "current_roster_input_sha256":sha256(current_csv.read_bytes()),"current_roster_rows":len(issuers),
+        "results":len(results),"rows_with_verified_ipoDate_and_publication":verified,
+        "rows_missing_verified_ipoDate":len(issuers)-sum(x.get("ipoDate_verified") is True for x in results),
+        "rows_missing_publication_timestamp":len(issuers)-sum(x.get("source_public_at_verified") is True for x in results),
+        "search_key":SEARCH_KEY,"errors":errors,"page_payloads":page_hashes,
+        "coverage_complete":len(results)==len(issuers) and verified==len(issuers) and not errors,
+        "output_jsonl":{"path":"bse_current_ipo_dates.jsonl","rows":len(results),"sha256":sha256(body)},
+        "limitation":"Search-key targeted IPO anchors; any issuer without an explicitly parsed date remains UNKNOWN. A complete current roster does not establish completeness of all historical/delisted issuers."
+    }
+    (output/"bse_current_ipo_dates_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps(manifest,ensure_ascii=False,indent=2))
+    return manifest
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--current-csv",required=True)
+    parser.add_argument("--output",required=True)
+    args=parser.parse_args()
+    report=collect(Path(args.current_csv),Path(args.output))
+    return 0 if report["coverage_complete"] else 1
+
+if __name__=="__main__":
+    raise SystemExit(main())
