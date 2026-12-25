@@ -4,7 +4,7 @@
   "stage": "S2",
   "pr": 161,
   "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
-  "head_sha_before_this_ledger_commit": "4e61d23a543fa3f28135e5541a0bb658aa0e71ad",
+  "head_sha_before_this_ledger_commit": "c994b85ee653ace728137e945bb22c053052ea1d",
   "status": "partial",
   "gate_status": "BLOCKED",
   "contract_pass": false,
@@ -79,7 +79,7 @@
         }
       ],
       "latest_verified_run": {
-        "run_id": "51710708752",
+        "run_id": "51712225496",
         "rows_success": 113,
         "empty_unverified": 0,
         "failed": 0,
@@ -205,6 +205,13 @@
       "artifact_id": "17819635550",
       "size_bytes": 325494,
       "sha256": "f0a8477eb85bb445fec0394fa281ab8746df5e4c74e1c5355509c0e48e8a2101",
+      "local_sha256_verified": true
+    },
+    {
+      "run_id": "51712225496",
+      "artifact_id": "17818514962",
+      "size_bytes": 327242,
+      "sha256": "e5f8e1fed08137e19939e6cba6b61a14f5022892cbb4e32bf88ee7815476e23f",
       "local_sha256_verified": true
     }
   ],
@@ -385,7 +392,7 @@
     }
   ],
   "latest_validation": {
-    "updated_at": "2026-12-25T02:42:00Z",
+    "updated_at": "2026-12-25T02:55:00Z",
     "status": "CI_GREEN_OFFICIAL_CURRENT_BSE_ROSTER_VERIFIED_CONTRACT_BLOCKED",
     "runs": [
       {
@@ -456,6 +463,33 @@
         "bse_current_rows": 360,
         "bse_current_unique": 360,
         "bse_current_universe_complete": true
+      },
+      {
+        "run_id": "51712225496",
+        "head_sha": "c994b85ee653ace728137e945bb22c053052ea1d",
+        "conclusion": "success",
+        "job_id": "159858847467",
+        "pytest": "29 passed",
+        "artifact_id": "17818514962",
+        "artifact_zip_sha256": "e5f8e1fed08137e19939e6cba6b61a14f5022892cbb4e32bf88ee7815476e23f",
+        "local_download_sha256_verified": true,
+        "market_rows": 113,
+        "empty_unverified": 0,
+        "failed": 0,
+        "duplicate_primary_keys": 0,
+        "resumed_tasks": 1,
+        "strict_pit_ready": false,
+        "bse_current_pages": 18,
+        "bse_current_rows": 360,
+        "bse_current_unique": 360,
+        "bse_current_universe_complete": true,
+        "bse_official_delisting_disclosure_candidates": 0,
+        "bse_disclosure_query_reported_totals": [
+          0,
+          0
+        ],
+        "cninfo_delisting_candidates": 2,
+        "cninfo_pagination_complete": false
       }
     ],
     "verified_artifact_findings": {
@@ -472,9 +506,14 @@
       "official_bse_current_rows": 360,
       "official_bse_current_unique": 360,
       "official_bse_current_universe_complete": true,
+      "official_bse_disclosure_query_rows": 0,
+      "official_bse_disclosure_query_totals": [
+        0,
+        0
+      ],
       "cninfo_candidate_rows": 2,
       "cninfo_candidate_unique_codes": 2,
-      "cninfo_pagination_complete": false,
+      "cninfo_candidate_pagination_complete": false,
       "historical_bse_roster_rows": 0,
       "historical_bse_delisted_rows": 0,
       "per_session_reconciliation": false,
@@ -483,8 +522,8 @@
       "contract_pass": false
     },
     "remaining_blockers": [
-      "C2: official BSE current roster live-verified complete at 18/18 pages and 360/360 unique securities. Still missing a complete official historical roster with delisted issuers and verified IPO/out dates, plus hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation. CNINFO has only 2 deduplicated candidates and no reported_total; candidate search is not a complete historical roster.",
-      "C6: latest PR run contains 113 market observations; all 113 lack verified official source_public_at and matching official document provenance. The SSE daily turnover and Eastmoney limit-pool responses expose trade/session dates, not official publication timestamps. Retrieval known_at is not a substitute. Historical timestamps cannot be reconstructed from current payloads."
+      "C2: official BSE current roster is live-verified complete (18/18 pages, 360/360 unique). Historical BSE issuer master with delisted issuers and verified IPO/out dates remains absent; CNINFO returned 2 candidates but no reported_total; the attempted BSE company-disclosure keyword endpoint returned zero for both search terms and cannot be interpreted as proof of no delistings; no per-session expected/observed/suspended/missing reconciliation exists.",
+      "C6: all 113 market proxy rows lack verified official source_public_at plus document payload provenance. Existing SSE daily turnover and Eastmoney limit-pool feeds expose trade date/session date only. Retrieval known_at cannot substitute; historical publication timestamps cannot be reconstructed."
     ],
     "decision": "PARTIAL_NOT_ACCEPTED"
   },
@@ -515,5 +554,31 @@
     ],
     "tests": "29 passed",
     "important_limitation": "This official endpoint returns the current listed-company roster only. It does not prove historical/delisted coverage or per-session reconciliation. C2 remains false."
+  },
+  "official_bse_delisting_disclosure_probe": {
+    "status": "LIVE_PROBE_ZERO_CANDIDATES_FILTER_UNVERIFIED",
+    "endpoint": "https://www.bse.cn/disclosureInfoController/companyAnnouncement.do",
+    "run_id": "51712225496",
+    "head_sha": "c994b85ee653ace728137e945bb22c053052ea1d",
+    "keyword_queries": [
+      {
+        "keyword": "终止上市",
+        "reported_total": 0,
+        "pages_fetched": 1,
+        "pagination_complete": true
+      },
+      {
+        "keyword": "摘牌",
+        "reported_total": 0,
+        "pages_fetched": 1,
+        "pagination_complete": true
+      }
+    ],
+    "candidate_rows": 0,
+    "candidate_unique_codes": 0,
+    "artifact_id": "17818514962",
+    "artifact_zip_sha256": "e5f8e1fed08137e19939e6cba6b61a14f5022892cbb4e32bf88ee7815476e23f",
+    "local_sha256_verified": true,
+    "interpretation": "Zero results from this endpoint/query combination is not proof that no historical delistings exist; the query/filter semantics may not cover the exchange's historical issuer disclosures. Do not use it to pass C2."
   }
 }
