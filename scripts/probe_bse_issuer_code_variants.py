@@ -68,7 +68,7 @@ def collect(output:Path,candidate_codes:list[str],page_fetcher=None)->dict:
         "attempts":attempts,"matches":matches,"errors":errors,
         "candidate_codes_with_roster_row":sorted({x["candidate_code"] for x in matches}),
         "candidate_codes_without_roster_row":sorted(set(codes)-{x["candidate_code"] for x in matches}),
-        "pagination_complete":len(attempts)==len(codes)*len(VARIANTS) and not errors,
+        "pagination_complete":len(attempts)==len(codes)*len(VARIANTS) and all(a["query_complete"] for a in attempts) and not errors,
         "historical_identity_complete":False,
         "limitation":"Status-filter variants are exploratory. An empty response is not proof of no issuer history; any returned fxssrq requires independent verification as the first BSE listing date.",
         "output_jsonl":{"path":"bse_issuer_code_variant_matches.jsonl","rows":len(matches),"sha256":sha256(jsonl)},
