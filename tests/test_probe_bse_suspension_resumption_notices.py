@@ -84,3 +84,22 @@ def test_live_cninfo_search_finds_missing_suspension_and_resumption_notices(tmp_
     assert report["live_search_enabled"] is True
     assert report["candidate_notice_documents"]==2
     assert report["verified_event_rows"]==2
+
+
+def test_live_cninfo_short_page_before_reported_total_fails_closed(tmp_path,monkeypatch):
+    from scripts import probe_bse_suspension_resumption_notices as probe
+    root=tmp_path/"artifacts";root.mkdir()
+    bars=root/"bars.jsonl"
+    bars.write_text(json.dumps({"code":"920000","trade_date":"2021-11-15","turnover_cny":0,"volume_shares":0})+"\n")
+    monkeypatch.setattr(probe,"resolve_org_id",lambda *_:"ORG")
+    monkeypatch.setattr(probe,"fetch_page",lambda session,code,org,page,keyword:{
+        "totalRecord":31,"announcements":[{"secCode":code,"announcementId":"S1",
+            "announcementTitle":"股票停牌公告","announcementTime":1636934400000,
+            "adjunctUrl":"2021/S1.pdf"}]})
+    report=probe.collect([],root,bars,root/"out",downloader=lambda _:b"%PDF",
+        pdf_reader=lambda _:("本公司股票自2021年11月15日起停牌。",1),live_search=True)
+    assert report["live_pagination_complete"] is False
+    assert report["live_query_results"]
+    assert all(not item["pagination_complete"] for item in report["live_query_results"])
+    assert report["coverage_complete"] is False
+    assert report["live_search_errors"]
