@@ -103,6 +103,10 @@ def test_c2_consumes_hash_verified_bse_daily_reconciliation_manifest(tmp_path):
         "all_sessions_turnover_reconciled":True,
         "all_observed_lifecycle_intervals_gap_free":True,
         "unexplained_missing_rows":0,
+        "independent_historical_roster_verified":True,
+        "suspension_classification_verified":True,
+        "verified_suspension_notice_rows":0,
+        "zero_volume_rows":0,
         "turnover_mismatch_sessions":0,
         "sessions_with_official_report":1,
         "sessions_expected":1,
@@ -134,3 +138,29 @@ def test_c2_rejects_daily_reconciliation_without_raw_report_hashes(tmp_path):
     }))
     report=audit(src,bse,market)
     assert report["per_session_reconciliation_present"] is False
+
+
+def test_c2_rejects_reconciliation_without_independent_roster_and_suspension_classification(tmp_path):
+    src,bse,market=setup_inputs(tmp_path,[])
+    rec=bse/"daily-reconciliation"
+    rec.mkdir()
+    (rec/"bse_session_reconciliation_manifest.json").write_text(json.dumps({
+        "source_authenticity_verified":True,
+        "all_sessions_turnover_reconciled":True,
+        "all_observed_lifecycle_intervals_gap_free":True,
+        "unexplained_missing_rows":0,
+        "independent_historical_roster_verified":False,
+        "suspension_classification_verified":False,
+        "verified_suspension_notice_rows":0,
+        "zero_volume_rows":293,
+        "turnover_mismatch_sessions":0,
+        "sessions_with_official_report":1,
+        "sessions_expected":1,
+        "raw_report_hashes":[{"trade_date":"2021-11-15","sha256":"a"*64}],
+        "inputs":{"bse_official_daily_bars":{"sha256":"b"*64}},
+        "output_jsonl":{"sha256":"c"*64}
+    }))
+    report=audit(src,bse,market)
+    assert report["per_session_reconciliation_present"] is False
+    assert any("independent complete historical BSE roster" in x for x in report["C2"]["blockers"])
+    assert any("293 zero-volume" in x for x in report["C2"]["blockers"])
