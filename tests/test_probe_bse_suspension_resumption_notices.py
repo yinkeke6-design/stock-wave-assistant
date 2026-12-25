@@ -56,3 +56,31 @@ def test_ambiguous_suspension_date_does_not_classify_zero_volume_rows(tmp_path):
     assert report["verified_event_rows"]==0
     assert report["zero_volume_rows_unclassified"]==1
     assert report["coverage_complete"] is False
+
+
+def test_live_cninfo_search_finds_missing_suspension_and_resumption_notices(tmp_path,monkeypatch):
+    from scripts import probe_bse_suspension_resumption_notices as probe
+    root=tmp_path/"artifacts";root.mkdir()
+    bars=root/"bars.jsonl"
+    bars.write_text(json.dumps({"code":"920000","trade_date":"2021-11-15","turnover_cny":0,"volume_shares":0})+"\n")
+    seen=[]
+    def fetch(_session,code,org,page,searchkey):
+        seen.append(searchkey)
+        title="股票停牌公告" if searchkey=="停牌" else "股票复牌公告"
+        aid="S1" if searchkey=="停牌" else "R1"
+        return {"totalRecord":1,"announcements":[{
+            "secCode":code,"secName":"测试股份","announcementId":aid,"announcementTitle":title,
+            "announcementTime":1636934400000 if aid=="S1" else 1637107200000,
+            "adjunctUrl":f"2021/{aid}.pdf"
+        }]}
+    monkeypatch.setattr(probe,"resolve_org_id",lambda *_:"ORG")
+    monkeypatch.setattr(probe,"fetch_page",fetch)
+    def pdf_reader(raw):
+        return (("本公司股票自2021年11月15日起停牌。" if b"S1" in raw
+                 else "本公司股票自2021年11月17日起复牌交易。"),1)
+    report=probe.collect([],root,bars,root/"out",downloader=lambda url:(b"%PDF-S1" if url.endswith("S1.pdf") else b"%PDF-R1"),
+                         pdf_reader=pdf_reader,live_search=True)
+    assert seen==["停牌","复牌"]
+    assert report["live_search_enabled"] is True
+    assert report["candidate_notice_documents"]==2
+    assert report["verified_event_rows"]==2
