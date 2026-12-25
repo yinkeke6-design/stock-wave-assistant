@@ -92,6 +92,8 @@ def test_bse_reconciliation_classifies_zero_volume_only_with_hash_verified_cninf
             "code":"920000","event_type":kind,"event_date":day,"event_date_verified":True,
             "source_public_at":published,"source_public_at_verified":True,
             "source_pdf_sha256":pdf_hash,"source_pdf_path":f"raw-pdfs/{aid}.pdf",
+            "source_pdf_pages":1,"source_pdf_bytes":len(pdf_path.read_bytes()),
+            "event_date_evidence":[{"date":day,"evidence":f"stock {kind} effective {day}"}],
             "source_publication_evidence":{"published_at":published,"document_id":aid,
                 "publisher":"cninfo","url":url,"source_payload_path":"cninfo/920000-page-001.json",
                 "source_payload_sha256":payload_hash}
