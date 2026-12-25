@@ -9,7 +9,7 @@ on:
       - 'scripts/probe_bse_eastmoney.py'
       - 'scripts/probe_bse_official_universe.py'
       - 'scripts/probe_bse_official_delisting_disclosures.py'
-      - 'tests/test_probe_bse_official_delisting_disclosures.py'
+      - 'tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py'
       - 'tests/test_probe_bse_official_universe.py tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_official_delisting_disclosures.py'
       - 'tests/test_probe_bse_delisted_cninfo.py'
       - 'scripts/probe_bse_delisted_cninfo.py'
