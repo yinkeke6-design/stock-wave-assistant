@@ -52,6 +52,11 @@ def collect(current_csv:Path,output:Path,start:int=DEFAULT_START,end:int=DEFAULT
                     raise ValueError("raw payload hash mismatch")
             except Exception:
                 results.pop(code,None);completed.discard(code)
+    for code in list(completed):
+        if code not in results or results[code].get("status") not in (
+            "current_roster_verified","official_kline_found","official_kline_empty","official_endpoint_404"
+        ):
+            completed.discard(code)
     errors={x["code"]:x for x in checkpoint.get("errors",[]) if x.get("code")}
 
     def persist():
@@ -125,7 +130,7 @@ def collect(current_csv:Path,output:Path,start:int=DEFAULT_START,end:int=DEFAULT
         "noncurrent_codes_probed":len(codes)-len(current),"completed_codes":len(completed),
         "historical_codes_with_official_bars":len(historical),"historical_candidate_codes":[x["code"] for x in historical],
         "empty_codes":empty,"endpoint_404_codes":not_found,"failed_codes":failed,
-        "range_scan_complete":len(completed)==len(codes) and failed==0,
+        "range_scan_complete":len(completed)==len(codes) and len(results)==len(codes) and failed==0 and all(results[c].get("status") in ("current_roster_verified","official_kline_found","official_kline_empty","official_endpoint_404") for c in codes),
         "checkpoint":{"path":"checkpoint.json","sha256":sha256(checkpoint_path.read_bytes()) if checkpoint_path.exists() else None},
         "output_jsonl":{"path":"bse_920_code_range.jsonl","rows":len(results),"sha256":sha256(body)},
         "historical_candidate_codes_jsonl":{"path":"historical_candidate_codes.jsonl","rows":len(candidate_rows),"sha256":sha256(candidate_body)},
