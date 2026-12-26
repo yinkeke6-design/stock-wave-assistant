@@ -53,3 +53,13 @@ def test_fetch_page_retries_504_and_normalizes_total_pages(monkeypatch):
     assert session.data["searchkey"]=="停牌"
     assert result["totalRecord"]=="60"
     assert result["totalPages"]=="2"
+
+def test_ipo_anchor_search_excludes_current_issuer_risk_warnings(tmp_path):
+    candidate=tmp_path/"candidates.jsonl"
+    rows=[
+        {"code":"920023","announcement_title":"关于公司股票可能被实施重大违法强制退市的风险提示公告"},
+        {"code":"920680","announcement_title":"关于公司股票终止上市暨摘牌的公告"},
+        {"code":"920681","announcement_title":"关于公司股票可能因股价低于面值被终止上市的风险提示公告"},
+    ]
+    candidate.write_text("".join(json.dumps(row,ensure_ascii=False)+"\\n" for row in rows),encoding="utf-8")
+    assert probe.final_delisting_codes(candidate)==["920680"]
