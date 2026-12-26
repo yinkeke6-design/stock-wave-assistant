@@ -35,6 +35,21 @@ def test_cninfo_delisted_candidate_retains_official_timestamp_and_payload_hash(t
     assert set(x["keyword"] for x in report["query_reports"]) == set(probe.KEYWORDS)
     assert len(report["query_reports"]) == 6
 
+def test_cninfo_delisted_probe_stops_on_repeated_nonempty_page(tmp_path, monkeypatch):
+    payload={"totalRecord":999,"announcements":[{
+        "secCode":"920680","announcementId":"same-doc",
+        "announcementTitle":"股票终止上市暨摘牌公告"
+    }]}
+    monkeypatch.setattr(probe,"request_page",lambda keyword,page:payload)
+    monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
+    report=probe.collect(tmp_path,max_pages_per_keyword=10)
+    assert report["pagination_complete"] is False
+    assert report["pagination_blocked"] is True
+    assert any(x.get("pagination_blocker")=="repeated_page_signature" for x in report["query_reports"])
+    assert all(x["pages_fetched"] <= 1 for x in report["query_reports"])
+    assert report["errors"]
+
+
 def test_cninfo_delisted_probe_proves_short_page_termination_without_claiming_total(tmp_path, monkeypatch):
     payload={"announcements":[{"secCode":"830001","announcementId":"x","announcementTime":1}]}
     monkeypatch.setattr(probe,"request_page",lambda keyword,page:payload if page==1 else {"announcements":[]})
