@@ -208,7 +208,7 @@ def test_c6_accepts_reproducible_derived_metric_without_official_publication_tim
         "available_at":"2026-12-24T01:00:00+00:00",
         "known_at":"2026-12-24T01:00:00+00:00",
     }
-    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is True
     assert report["records_with_verified_derived_metric_lineage"] == 1
@@ -227,7 +227,7 @@ def test_c6_rejects_derived_metric_with_missing_input_hash(tmp_path):
         "available_at":"2026-12-24T01:00:00+00:00",
         "known_at":"2026-12-24T01:00:00+00:00",
     }
-    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is False
 
@@ -245,7 +245,7 @@ def test_c6_accepts_market_observation_with_payload_lineage_not_official_publish
         "captured_at":"2026-12-24T01:00:00+00:00",
         "known_at":"2026-12-24T01:00:00+00:00",
     }
-    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is True
     assert report["records_with_verified_market_observation_lineage"] == 1
