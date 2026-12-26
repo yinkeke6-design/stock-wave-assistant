@@ -295,6 +295,8 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
     manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     (output / "bse_delisted_candidates_manifest.json").write_bytes(manifest_bytes)
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
+    if manifest["pagination_blocked"]:
+        raise RuntimeError("pagination stalled: repeated CNINFO page payload; pageNum is not advancing")
     return manifest
 
 def main():
