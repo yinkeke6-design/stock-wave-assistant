@@ -321,9 +321,9 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "known_at":known_at,
         "limitations":[
             "Current issuer admission dates may be verified from the official BSE roster only when every roster page is complete/hash-backed and the date field is explicitly xxgprq (挂牌日期) or fxssrq (发行上市日期).",
-            "Two CNINFO delisted candidates have verified BSE listing and effective delisting dates from official PDFs.",
+            f"{len(verified_lifecycle)} CNINFO delisted issuers have verified IPO and effective delisting dates from official PDFs.",
             "Historical K-line-only codes are retained as candidates; first bar dates are not promoted to IPO dates and lifecycle remains unverified.",
-            "The delisted search is complete for its queried title phrases but does not prove exhaustive historical BSE issuer coverage.",
+            "C2 lifecycle coverage requires complete pagination of both CNINFO candidate searches and official BSE delisting disclosures; unmatched final delisting notices keep the gate closed.",
             "No hash-backed per-session expected/observed/suspended/unexplained-missing reconciliation is attached.",
         ],
         "output_jsonl":{"path":"bse_historical_identity.jsonl","rows":len(normalized),"sha256":sha256(jsonl)},
