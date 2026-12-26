@@ -268,7 +268,7 @@ def test_strict_pit_accepts_market_observation_only_after_available_time(tmp_pat
         "known_at":"2026-12-24T01:00:00+00:00",
         "pit_decision_at":"2026-12-24T02:00:00+00:00",
     }
-    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is True
     assert report["strict_pit_ready"] is True
@@ -288,7 +288,7 @@ def test_strict_pit_rejects_market_observation_available_after_decision(tmp_path
         "known_at":"2026-12-24T03:00:00+00:00",
         "pit_decision_at":"2026-12-24T02:00:00+00:00",
     }
-    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\n")
     report=audit(src,bse,market)
     assert report["C6"]["pass"] is True
     assert report["strict_pit_ready"] is False
