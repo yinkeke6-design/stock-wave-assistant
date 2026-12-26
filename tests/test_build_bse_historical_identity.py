@@ -185,3 +185,29 @@ def test_conflicting_verified_ipo_dates_are_not_promoted(tmp_path):
     assert row["ipoDate_verified"] is False
     assert row["range_ipo_date_conflict"] is True
     assert row["range_ipo_conflicting_dates"] == ["2026-12-20", "2026-12-21"]
+
+
+def test_current_bse_roster_date_wins_over_later_refinancing_pdf_date(tmp_path):
+    current, current_manifest = write_current(
+        tmp_path, [["920174", "五新智能", "20210820", "xxgprq"]]
+    )
+    delisted, delisted_manifest = write_delisted(tmp_path)
+    ipo = tmp_path / "current-ipo.jsonl"
+    ipo.write_text(json.dumps({
+        "code": "920174", "name": "五新智能", "ipoDate": "2026-02-05",
+        "ipoDate_verified": True, "source_public_at": "2026-01-29T16:00:00+00:00",
+        "source_public_at_verified": True,
+        "source_url": "https://static.cninfo.com.cn/refinancing.pdf",
+        "source_pdf_sha256": "a" * 64,
+        "source_publication_evidence": {"document_id": "REFI", "publisher": "cninfo"},
+    }) + "\\n", encoding="utf-8")
+    out = tmp_path / "out"
+    build(current, current_manifest, delisted, delisted_manifest, out,
+          current_ipo_jsonl=ipo)
+    row = json.loads((out / "bse_historical_identity.jsonl").read_text().splitlines()[0])
+    assert row["ipoDate"] == "20210820"
+    assert row["ipoDate_verified"] is True
+    assert row["ipo_date_source_field"] == "xxgprq"
+    assert row["cninfo_reported_ipo_date"] == "2026-02-05"
+    assert row["cninfo_ipo_date_conflicts_with_bse_roster"] is True
+    assert row["source_url"] == "https://www.bse.cn/nqxxController/nqxxCnzq.do"
