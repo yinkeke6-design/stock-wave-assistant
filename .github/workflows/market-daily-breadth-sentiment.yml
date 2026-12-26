@@ -32,6 +32,7 @@ jobs:
             artifacts/market-breadth/bse-official-disclosures
             artifacts/market-breadth/bse-current/official-bse-pages
             artifacts/market-breadth/bse-current/checkpoint.json
+            artifacts/market-breadth/bse-current/delisted-cninfo
             artifacts/market-breadth/bse-current/bse_securities.csv
             artifacts/market-breadth/bse-current/bse_probe_manifest.json
             artifacts/market-breadth/bse-current/official-kline-history
@@ -155,13 +156,15 @@ jobs:
           run_probe python scripts/probe_bse_official_universe.py --output "$bse_dir" || echo 'Official BSE current roster unavailable/incomplete; C2 remains fail-closed'
           # CNINFO is paginated. Continue from its durable checkpoint until every
           # delisting-title query is complete or the shared suite deadline is reached.
-          delisted_manifest="$bse_dir/bse_delisted_candidates_manifest.json"
+          delisted_dir="$bse_dir/delisted-cninfo"
+          mkdir -p "$delisted_dir"
+          delisted_manifest="$delisted_dir/bse_delisted_candidates_manifest.json"
           delisted_complete=0
           while [ "$SECONDS" -lt "$probe_deadline" ]; do
             remaining=$((probe_deadline - SECONDS))
             budget=480
             if [ "$remaining" -lt "$budget" ]; then budget="$remaining"; fi
-            timeout "${budget}s" python scripts/probe_bse_delisted_cninfo.py --output "$bse_dir" --max-pages-per-keyword 10
+            timeout "${budget}s" python scripts/probe_bse_delisted_cninfo.py --output "$delisted_dir" --max-pages-per-keyword 10
             probe_rc=$?
             if [ -s "$delisted_manifest" ] && python -c "import json,sys; raise SystemExit(0 if json.load(open(sys.argv[1])).get('pagination_complete') is True else 1)" "$delisted_manifest"; then
               delisted_complete=1
@@ -177,12 +180,12 @@ jobs:
           if [ "$delisted_complete" -ne 1 ]; then
             echo 'CNINFO delisting search remains incomplete at the bounded deadline; historical C2 remains fail-closed'
           fi
-          run_probe python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file "$bse_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-ipo-anchors || echo 'CNINFO IPO anchor search incomplete; missing dates remain UNKNOWN'
-          run_probe python scripts/enrich_bse_delisted_candidate_dates.py --input "$bse_dir/bse_delisted_candidates.jsonl" --ipo-input artifacts/market-breadth/bse-ipo-anchors/bse_ipo_anchors.jsonl --output artifacts/market-breadth/bse-delisted-date-enrichment || echo 'Official PDF lifecycle date extraction incomplete; unknown dates remain UNKNOWN'
+          run_probe python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file "$delisted_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-ipo-anchors || echo 'CNINFO IPO anchor search incomplete; missing dates remain UNKNOWN'
+          run_probe python scripts/enrich_bse_delisted_candidate_dates.py --input "$delisted_dir/bse_delisted_candidates.jsonl" --ipo-input artifacts/market-breadth/bse-ipo-anchors/bse_ipo_anchors.jsonl --output artifacts/market-breadth/bse-delisted-date-enrichment || echo 'Official PDF lifecycle date extraction incomplete; unknown dates remain UNKNOWN'
           # C2 issuer lifecycle is built from the complete current BSE roster and
           # fully paginated CNINFO delisting disclosures. Optional K-line code scans,
           # status variants and per-code notice searches are not acceptance gates.
-          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$bse_dir/bse_delisted_candidates_manifest.json" --official-delisting-jsonl artifacts/market-breadth/bse-official-disclosures/bse_official_delisting_disclosures.jsonl --official-delisting-manifest artifacts/market-breadth/bse-official-disclosures/bse_official_delisting_manifest.json --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
+          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$delisted_dir/bse_delisted_candidates_manifest.json" --official-delisting-jsonl artifacts/market-breadth/bse-official-disclosures/bse_official_delisting_disclosures.jsonl --official-delisting-manifest artifacts/market-breadth/bse-official-disclosures/bse_official_delisting_manifest.json --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
           # User-approved third-party market observations: Eastmoney is a provider,
           # not an exchange-by-exchange reconciliation target. Failure is recorded
           # as a provider limitation and does not invalidate issuer lifecycle C2.
@@ -213,6 +216,7 @@ jobs:
             artifacts/market-breadth/bse-current/920-code-range
             artifacts/market-breadth/bse-current/official-bse-pages
             artifacts/market-breadth/bse-current/checkpoint.json
+            artifacts/market-breadth/bse-current/delisted-cninfo
             artifacts/market-breadth/bse-current/bse_securities.csv
             artifacts/market-breadth/bse-current/bse_probe_manifest.json
             artifacts/market-breadth/bse-current/official-kline-history
