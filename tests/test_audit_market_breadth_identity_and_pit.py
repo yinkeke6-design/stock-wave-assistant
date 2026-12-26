@@ -188,8 +188,8 @@ def test_c2_blocks_when_lifecycle_probe_status_records_failure(tmp_path):
     )
     report = audit(src, bse, market)
     assert report["C2"]["pass"] is False
-    assert any("probe command(s) failed or were skipped" in item for item in report["C2"]["blockers"])
-    assert any("exit=124" in item for item in report["C2"]["blockers"])
+    assert report["C2"]["blockers"]  # Missing issuer lifecycle evidence still blocks C2.
+    assert any("exit=124" in item for item in report["failed_probe_commands"])
 
 
 def test_c6_accepts_reproducible_derived_metric_without_official_publication_time(tmp_path):
@@ -307,6 +307,8 @@ def test_c2_accepts_verified_bounded_issuer_lifecycle_without_daily_bar_reconcil
         "source_authenticity_verified":True,"coverage_complete":True,"combined_unique_codes":1,
         "current_roster_pages_fetched":18,"current_roster_pages_expected":18
     }))
+    (bse.parent/"bse-probe-command-status.tsv").write_text(
+        "124\\tOPTIONAL_RECONCILIATION_PROBE_TIMEOUT\\n",encoding="utf-8")
     report=audit(src,bse,market)
     assert report["C2"]["pass"] is True
     assert report["per_session_reconciliation_present"] is False
