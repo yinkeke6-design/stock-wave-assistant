@@ -160,8 +160,8 @@ jobs:
             remaining=$((probe_deadline - SECONDS))
             budget=480
             if [ "$remaining" -lt "$budget" ]; then budget="$remaining"; fi
-            timeout "${budget}s" python scripts/probe_bse_delisted_cninfo.py --output "$delisted_dir" --max-pages-per-keyword 10
-            probe_rc=$?
+            probe_rc=0
+            timeout "${budget}s" python scripts/probe_bse_delisted_cninfo.py --output "$delisted_dir" --max-pages-per-keyword 10 || probe_rc=$?
             if [ -s "$delisted_manifest" ] && python -c "import json,sys; raise SystemExit(0 if json.load(open(sys.argv[1])).get('pagination_complete') is True else 1)" "$delisted_manifest"; then
               delisted_complete=1
               printf '0\t%s\n' "CNINFO_DELISITING_SEARCH_COMPLETE" >> "$probe_status"
