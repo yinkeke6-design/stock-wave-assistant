@@ -316,8 +316,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     # CNINFO's complete, hash-verified six-keyword issuer search is the
     # authoritative historical delisting candidate discovery contract here.
     range_discovery_complete=(
-        (range_manifest.get("range_scan_complete") is True or official_delisting_complete)
-        and delisted_manifest.get("pagination_complete") is True
+        range_manifest.get("range_scan_complete") is True or delisted_search_complete
     )
     range_lifecycle_complete=(
         range_discovery_complete
