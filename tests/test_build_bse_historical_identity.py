@@ -346,3 +346,18 @@ def test_verified_lifecycle_document_resolves_duplicate_unparsed_final_notice(tm
                  official_delisting_jsonl=official,official_delisting_manifest_path=official_manifest)
     assert report["unverified_final_delistings"]==[]
     assert report["delisted_lifecycle_complete"] is True
+
+def test_incomplete_or_unverified_cninfo_search_scope_blocks_historical_lifecycle_coverage(tmp_path):
+    current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]])
+    delisted,delisted_manifest=write_delisted(tmp_path)
+    manifest=json.loads(delisted_manifest.read_text(encoding="utf-8"))
+    manifest["search_scope_verified"]=False
+    manifest["query_reports"][2]["keyword_scope_verified"]=False
+    delisted_manifest.write_text(json.dumps(manifest),encoding="utf-8")
+    candidates=tmp_path/"range-candidates.jsonl";candidates.write_text("",encoding="utf-8")
+    range_manifest=tmp_path/"range-manifest.json";range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
+    report=build(current,current_manifest,delisted,delisted_manifest,tmp_path/"out",
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+    assert report["cninfo_delisted_search_evidence_complete"] is False
+    assert report["delisted_lifecycle_complete"] is False
+    assert report["coverage_complete"] is False
