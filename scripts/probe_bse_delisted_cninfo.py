@@ -90,7 +90,7 @@ def collect(output: Path) -> dict:
 
     def persist():
         rows = sorted(candidates.values(), key=lambda r: (r["code"], r["source_public_at"] or "", r["announcement_id"]))
-        body = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\\n" for row in rows).encode("utf-8")
+        body = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows).encode("utf-8")
         tmp = candidates_path.with_suffix(".jsonl.tmp")
         tmp.write_bytes(body)
         tmp.replace(candidates_path)
@@ -102,7 +102,7 @@ def collect(output: Path) -> dict:
             "candidate_jsonl_sha256": sha256(body),
             "candidate_rows": len(rows),
         }
-        raw = (json.dumps(state, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+        raw = (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         tmp_state = checkpoint_path.with_suffix(".json.tmp")
         tmp_state.write_bytes(raw)
         tmp_state.replace(checkpoint_path)
@@ -194,7 +194,7 @@ def collect(output: Path) -> dict:
         })
 
     out_rows = sorted(candidates.values(), key=lambda r: (r["code"], r["source_public_at"] or "", r["announcement_id"]))
-    jsonl = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\\n" for row in out_rows).encode("utf-8")
+    jsonl = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in out_rows).encode("utf-8")
     (output / "bse_delisted_candidates.jsonl").write_bytes(jsonl)
     complete = bool(query_reports) and all(q["pagination_complete"] for q in query_reports) and not errors
     manifest = {
@@ -217,7 +217,7 @@ def collect(output: Path) -> dict:
         },
         "candidate_jsonl": {"path": "bse_delisted_candidates.jsonl", "rows": len(out_rows), "sha256": sha256(jsonl)},
     }
-    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     (output / "bse_delisted_candidates_manifest.json").write_bytes(manifest_bytes)
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return manifest
