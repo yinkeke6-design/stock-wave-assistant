@@ -215,3 +215,16 @@ This correction changes the meaning of C6, not the truth of the current evidence
 A suspension/resumption status is evidenced by the exchange/issuer announcement itself. For C2 event-state coverage, accept an official CNINFO notice when the retained official PDF has a verifiable source URL and SHA-256 and its text states an unambiguous effective suspension/resumption date. The CNINFO `announcementTime` field is optional metadata: if absent, record `publication_time_status=UNKNOWN`; do not reject otherwise valid C2 event evidence solely for that reason. Keep the effective date distinct from the first-public timestamp.
 
 This does not permit inferring suspension from zero volume. A zero-volume row without a matching official notice interval remains unclassified. Nor does a C2-accepted notice automatically pass C6: missing first-public/availability evidence remains unavailable for historical PIT decisions. C2 coverage and C6 point-in-time availability are separate gates. The suspension probe implements this distinction and its regression fixture omits `announcementTime` while retaining the official PDF effective-date evidence.
+
+
+### BSE suspension evidence extraction defects and corrections (2026-12-26)
+
+A review of the completed live CNINFO artifact from run `51902710614` found three independent defects that had kept C2 suspension classification at zero:
+
+1. The reconciliation validator still required `source_public_at_verified=true` and a timezone-aware `source_public_at` for each notice. That was an invalid C2 requirement. The validator now checks the official CNINFO document ID/URL, retained raw-page payload and SHA-256, retained PDF and SHA-256, PDF metadata, and an unambiguous effective date. It no longer requires publication time. Publication time remains optional metadata and C6 remains a separate PIT gate.
+2. CNINFO search results wrap highlighted title characters in inline HTML. Some resumption titles arrive as `<em>复</em><em>牌</em>`, so literal title matching silently discarded them. The collector now strips inline markup and unescapes titles before filtering, for both archived and live results.
+3. The previous date parser searched a broad text window around “停牌/复牌”. A suspension notice saying “自 2023 年 3 月 1 日起停牌，预计将于 2023 年 3 月 15 日前复牌” was incorrectly treated as two conflicting suspension dates. The parser now accepts only dates directly attached to the corresponding effective event phrase and ignores estimated “前复牌” deadlines.
+
+The retained raw-page archive from run `51902710614` contained 19 additional resumption-title matches that the old HTML-sensitive filter had not downloaded as PDFs. These are discovery findings only; their PDFs and effective dates must be verified by the next live run. Regression tests now cover HTML-highlighted resumption titles, effective-date extraction versus estimated deadlines, and C2 classification when publication time is UNKNOWN.
+
+**Gate status is unchanged until the corrected collector and reconciler run against live sources and their new artifact is checked:** C2=false, C6=false, no merge or deployment.
