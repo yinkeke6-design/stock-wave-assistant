@@ -32,10 +32,13 @@ def parse_lifecycle_date(value):
     return date.fromisoformat(raw)
 
 def lifecycle_date_order_valid(row):
-    if row.get("row_status") != "delisted" and not row.get("outDate"):
-        return True
-    if not row.get("outDate"):
-        return True
+    status = row.get("row_status")
+    if status == "current":
+        # A current issuer must have a verified IPO/admission date and no
+        # effective delisting date. Unknown statuses never count as lifecycle.
+        return not row.get("outDate") and row.get("outDate_verified") is not True
+    if status != "delisted" or not row.get("outDate") or row.get("outDate_verified") is not True:
+        return False
     try:
         return parse_lifecycle_date(row.get("ipoDate")) <= parse_lifecycle_date(row.get("outDate"))
     except (TypeError, ValueError):
@@ -93,15 +96,21 @@ def audit(source_dir, bse_dir, market_dir):
     historical_manifest = json.loads(historical_manifest_path.read_text(encoding="utf-8")) if historical_manifest_path.exists() else {}
     bse_daily_manifest_path = bse_dir / "daily-turnover" / "bse_daily_turnover_manifest.json"
     bse_daily_manifest = json.loads(bse_daily_manifest_path.read_text(encoding="utf-8")) if bse_daily_manifest_path.exists() else {}
-    delisted_rows = [r for r in historical_rows if r.get("outDate") and r.get("outDate_verified") is True]
     current_rows = [r for r in historical_rows if r.get("row_status") == "current"]
-    lifecycle_verified_rows = [
-        r for r in historical_rows
-        if r.get("ipoDate_verified") is True
-        and r.get("ipoDate")
-        and (not r.get("outDate") or r.get("outDate_verified") is True)
+    delisted_rows = [r for r in historical_rows if r.get("row_status") == "delisted"]
+    current_lifecycle_rows = [
+        r for r in current_rows
+        if r.get("ipoDate_verified") is True and r.get("ipoDate") and lifecycle_date_order_valid(r)
+    ]
+    delisted_lifecycle_rows = [
+        r for r in delisted_rows
+        if r.get("ipoDate_verified") is True and r.get("ipoDate")
+        and r.get("outDate_verified") is True and r.get("outDate")
         and lifecycle_date_order_valid(r)
     ]
+    lifecycle_verified_rows = current_lifecycle_rows + delisted_lifecycle_rows
+    historical_codes = [str(r.get("code") or "").strip() for r in historical_rows]
+    unique_historical_codes = {code for code in historical_codes if code}
     historical_rows_have_provenance = all(
         r.get("code")
         and r.get("source_payload_sha256")
@@ -111,12 +120,35 @@ def audit(source_dir, bse_dir, market_dir):
         and (not r.get("source_public_at_verified") or aware_timestamp(r.get("source_public_at")))
         for r in historical_rows
     )
+    # Do not trust the aggregate coverage_complete flag alone: verify the
+    # component gates and reconcile their counts against the actual row set.
+    required_lifecycle_gates = (
+        "current_lifecycle_complete",
+        "delisted_lifecycle_complete",
+        "official_delisting_search_pagination_complete",
+        "delisted_search_pagination_complete",
+        "cninfo_delisted_search_evidence_complete",
+        "cninfo_delisted_page_payload_hashes_valid",
+        "cninfo_delisted_enrichment_output_hash_valid",
+        "cninfo_delisted_query_pagination_valid",
+        "lifecycle_coverage_complete",
+        "range_discovery_complete",
+        "range_lifecycle_complete",
+    )
+    lifecycle_gates_complete = all(historical_manifest.get(key) is True for key in required_lifecycle_gates)
+    expected_pages = historical_manifest.get("current_roster_pages_expected")
+    fetched_pages = historical_manifest.get("current_roster_pages_fetched")
     historical_official = (
         bool(historical_rows)
         and historical_manifest.get("source_authenticity_verified") is True
         and historical_manifest.get("coverage_complete") is True
+        and lifecycle_gates_complete
+        and isinstance(expected_pages, int) and expected_pages > 0
+        and fetched_pages == expected_pages
         and historical_manifest.get("combined_unique_codes") == len(historical_rows)
-        and historical_manifest.get("current_roster_pages_fetched") == historical_manifest.get("current_roster_pages_expected")
+        and len(unique_historical_codes) == len(historical_rows)
+        and historical_manifest.get("current_roster_unique_codes") == len(current_rows)
+        and historical_manifest.get("delisted_lifecycle_rows_with_verified_ipo_and_out_dates") == len(delisted_lifecycle_rows)
         and historical_rows_have_provenance
         and len(lifecycle_verified_rows) == len(historical_rows)
     )
@@ -173,9 +205,10 @@ def audit(source_dir, bse_dir, market_dir):
     if not historical_official:
         c2_blockers.append(
             f"Historical BSE issuer lifecycle evidence is incomplete: {len(historical_rows)} rows "
-            f"({len(current_rows)} current, {len(delisted_rows)} verified delisted); "
-            f"{len(lifecycle_verified_rows)} rows have verified IPO/out dates. "
-            "C2 requires complete paginated issuer coverage and a verified admission date for every current/historical candidate."
+            f"({len(current_lifecycle_rows)}/{len(current_rows)} current rows with verified IPO dates; "
+            f"{len(delisted_lifecycle_rows)}/{len(delisted_rows)} delisted rows with verified IPO and effective out dates; "
+            f"{len(historical_rows) - len(lifecycle_verified_rows)} rows fail lifecycle classification/date checks). "
+            "C2 requires unique issuer codes, complete component pagination, and verified dates for each current or delisted issuer."
         )
     c2_pass = not c2_blockers
 
@@ -284,8 +317,14 @@ def audit(source_dir, bse_dir, market_dir):
         "historical_bse_roster_rows": len(historical_rows),
         "historical_bse_current_rows": len(current_rows),
         "historical_bse_delisted_rows": len(delisted_rows),
-        "historical_bse_lifecycle_rows_with_verified_ipo_out_dates": len(lifecycle_verified_rows),
-        "historical_bse_current_rows_missing_verified_ipoDate": sum(not r.get("ipoDate_verified") for r in current_rows),
+        "historical_bse_current_rows_with_verified_ipoDate": len(current_lifecycle_rows),
+        "historical_bse_delisted_rows_with_verified_ipo_and_out_dates": len(delisted_lifecycle_rows),
+        "historical_bse_rows_with_verified_lifecycle_dates": len(lifecycle_verified_rows),
+        # Backward-compatible field now has its literal meaning: both IPO and out dates.
+        "historical_bse_lifecycle_rows_with_verified_ipo_out_dates": len(delisted_lifecycle_rows),
+        "historical_bse_rows_with_invalid_lifecycle_status_or_dates": len(historical_rows) - len(lifecycle_verified_rows),
+        "historical_bse_duplicate_code_rows": len(historical_rows) - len(unique_historical_codes),
+        "historical_bse_current_rows_missing_verified_ipoDate": len(current_rows) - len(current_lifecycle_rows),
         "historical_bse_roster_official_and_timestamped": historical_official,
         "historical_bse_manifest": historical_manifest,
         "per_session_reconciliation_present": reconciliation_ok,
