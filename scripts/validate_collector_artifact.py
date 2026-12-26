@@ -628,15 +628,21 @@ def validate(
     if not strict_tier and manifest.get("strict_pit_ready") is True:
         errors.append(f"{tier} cannot claim strict_pit_ready=true")
 
-    # C7: tests alone are insufficient; require a real source run and kill/resume proof.
+    # C7: source smoke is universal; forced-kill proof is mandatory for T1/T2,
+    # while short-cycle auxiliary feeds may use their declared lightweight cadence.
     tests = manifest.get("tests")
     if not isinstance(tests, dict):
         errors.append("tests must be an object")
     else:
-        for key in ("unit_tests_passed", "live_api_passed", "forced_kill_resume_passed"):
+        required_test_flags = ["unit_tests_passed", "live_api_passed"]
+        required_run_ids = ["unit_test_run_id", "live_run_id"]
+        if not auxiliary_tier:
+            required_test_flags.append("forced_kill_resume_passed")
+            required_run_ids.append("forced_kill_resume_run_id")
+        for key in required_test_flags:
             if tests.get(key) is not True:
                 errors.append(f"tests.{key} is not true")
-        for key in ("unit_test_run_id", "live_run_id", "forced_kill_resume_run_id"):
+        for key in required_run_ids:
             value = tests.get(key)
             if not isinstance(value, str) or not value.isdigit():
                 errors.append(f"tests.{key} must be a numeric GitHub Actions run id")
@@ -646,28 +652,29 @@ def validate(
             if not repository or not token:
                 errors.append("GitHub Actions run authenticity requires GITHUB_REPOSITORY and GITHUB_TOKEN (actions:read)")
             else:
-                for key in ("unit_test_run_id", "live_run_id", "forced_kill_resume_run_id"):
+                for key in required_run_ids:
                     value = tests.get(key)
                     if isinstance(value, str) and value.isdigit():
                         verify_github_action_run(value, repository, token, f"tests.{key}", errors, urlopen_fn)
-        resume_payload = load_json_evidence(
-            root, tests.get("forced_kill_resume_evidence"),
-            "tests.forced_kill_resume_evidence", errors,
-        )
-        if resume_payload is not None:
-            if resume_payload.get("resume_schema") != "longxing.forced-resume-evidence.v1":
-                errors.append("tests forced-resume evidence schema is invalid")
-            if resume_payload.get("forced_kill") is not True or resume_payload.get("resumed") is not True:
-                errors.append("tests forced-resume evidence must prove forced_kill and resumed")
-            duplicate_count = resume_payload.get("duplicate_primary_keys")
-            if not isinstance(duplicate_count, int) or isinstance(duplicate_count, bool) or duplicate_count != 0:
-                errors.append("tests forced-resume evidence must report integer zero duplicate primary keys")
-            for hash_field in ("pre_kill_checkpoint_sha256", "post_resume_checkpoint_sha256"):
-                digest = resume_payload.get(hash_field)
-                if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
-                    errors.append(f"tests forced-resume evidence requires a valid {hash_field}")
-            if resume_payload.get("run_id") != tests.get("forced_kill_resume_run_id"):
-                errors.append("tests forced-resume evidence run_id does not match manifest")
+        if not auxiliary_tier:
+            resume_payload = load_json_evidence(
+                root, tests.get("forced_kill_resume_evidence"),
+                "tests.forced_kill_resume_evidence", errors,
+            )
+            if resume_payload is not None:
+                if resume_payload.get("resume_schema") != "longxing.forced-resume-evidence.v1":
+                    errors.append("tests forced-resume evidence schema is invalid")
+                if resume_payload.get("forced_kill") is not True or resume_payload.get("resumed") is not True:
+                    errors.append("tests forced-resume evidence must prove forced_kill and resumed")
+                duplicate_count = resume_payload.get("duplicate_primary_keys")
+                if not isinstance(duplicate_count, int) or isinstance(duplicate_count, bool) or duplicate_count != 0:
+                    errors.append("tests forced-resume evidence must report integer zero duplicate primary keys")
+                for hash_field in ("pre_kill_checkpoint_sha256", "post_resume_checkpoint_sha256"):
+                    digest = resume_payload.get(hash_field)
+                    if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+                        errors.append(f"tests forced-resume evidence requires a valid {hash_field}")
+                if resume_payload.get("run_id") != tests.get("forced_kill_resume_run_id"):
+                    errors.append("tests forced-resume evidence run_id does not match manifest")
 
     return {
         "dataset_id": manifest.get("dataset_id"),
