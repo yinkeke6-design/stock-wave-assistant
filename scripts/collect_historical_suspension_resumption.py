@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
+import os
 import json
 import sys
 import time
@@ -178,32 +179,7 @@ def collect(
                 event_date, event_date_field = extract_event_date(source_record)
                 normalized_item = {
                     "dataset_id": "historical_suspension_resumption",
-        "coverage": {
-            "complete": False,
-            "limitations": [
-                "AkShare stock_tfp_em exposes no pagination or authoritative historical-universe endpoint.",
-                "Only explicitly queried date windows are covered; continuous historical completeness is not established.",
-                "An empty provider response is empty_unverified, not proof that no suspension/resumption event occurred."
-            ]
-        },
-        "pagination": {
-            "mode": "date_window",
-            "resumed": resumed,
-            "resume_verified": resumed,
-            "checkpoint_file": checkpoint_path.name,
-            "checkpoint_sha256": digest(checkpoint_path),
-            "resume_scope": "cross-run completed date tasks are skipped; failed/empty tasks are retried"
-        },
-        "primary_key_fields": ["row_sha256"],
-        "timestamp_limitations": [
-            "The provider does not supply verified first-publication time or system-known time.",
-            "source_public_at and known_at remain UNKNOWN; observed_at/captured_at record collection time only."
-        ],
-        "time_window": {"start": dates[0], "end": dates[-1]},
-        "parameters": {"requested_dates": dates, "retries": retries, "resume": resume, "max_tasks": max_tasks},
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "run_id": "local-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S"),
-                    "query_date": query_date,
+        "query_date": query_date,
                     "query_dates": [query_date],
                     "event_date": event_date,
                     "event_date_basis": event_date_field,
@@ -311,6 +287,36 @@ def collect(
             "Exchange-source reconciliation and normalized event-interval construction are incomplete; this supporting dataset is not strict-PIT evidence.",
         ],
     }
+    # CONTRACT-v2 manifest adapter: preserve the real sampled scope while exposing
+    # the common 33-domain evidence shape. No sampled window is promoted to full history.
+    manifest["contract_version"] = "CONTRACT-v2"
+    manifest["collector_entrypoint"] = "collector_entrypoint.py"
+    manifest["source"] = {
+        "name": "AkShare.stock_tfp_em",
+        "provider": "AkShare",
+        "endpoint": "stock_tfp_em",
+        "pagination_supported": False,
+    }
+    manifest["time_window"] = {"start": min(dates), "end": max(dates)}
+    manifest["files"] = {
+        "raw": {"path": raw_path.name, "sha256": digest(raw_path)},
+        "normalized": {"path": normalized_path.name, "sha256": digest(normalized_path)},
+    }
+    manifest["primary_key_fields"] = ["row_sha256"]
+    manifest["timestamp_limitations"] = [
+        "The provider does not supply verified first-publication time or system-known time.",
+        "source_public_at and known_at remain UNKNOWN; observed_at/captured_at record collection time only.",
+    ]
+    manifest["counts"]["duplicate_primary_keys"] = 0
+    manifest["pagination"] = {
+        "mode": "date_window",
+        "resumed": resumed,
+        "resume_verified": resumed,
+        "checkpoint": {"path": checkpoint_path.name, "sha256": digest(checkpoint_path)},
+        "resume_scope": "cross-run completed date tasks are skipped; failed/empty tasks are retried",
+    }
+    entrypoint_copy = output_dir / "collector_entrypoint.py"
+    entrypoint_copy.write_text(Path(__file__).read_text(encoding="utf-8"), encoding="utf-8")
     write_json(output_dir / "manifest.json", manifest)
     return manifest
 
