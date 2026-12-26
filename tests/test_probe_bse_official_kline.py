@@ -84,16 +84,16 @@ def test_bse_official_kline_retries_transient_403(monkeypatch):
             self.headers={}
         def get(self,url,**kwargs):
             self.calls.append(url)
-            if len(self.calls)==1:
+            if len(self.calls)<=2:
                 return Response(403)
-            if len(self.calls)==2:
-                return Response(200)
             return Response(200,fixture())
     session=Session()
     monkeypatch.setattr(probe.time,"sleep",lambda *_:None)
     raw=probe.fetch_code(session,"920680",attempts=3)
     assert raw==fixture()
     assert len(session.calls)==3
+    assert all("getKLine/list/920680.do" in url for url in session.calls)
+    assert all("company_time_sharing.html" not in url for url in session.calls)
 
 
 def test_bse_official_kline_direct_api_success_skips_detail_page():
