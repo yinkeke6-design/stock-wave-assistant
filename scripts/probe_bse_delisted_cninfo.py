@@ -51,7 +51,7 @@ def request_page(keyword: str, page: int, attempts: int = 4) -> dict:
     raise RuntimeError(f"CNINFO page {page} keyword={keyword!r} failed after {attempts} attempts: {last}")
 
 def normalize_title(value: str) -> str:
-    return html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).replace("\\u3000", " ").strip()
+    return html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).replace("\u3000", " ").strip()
 
 
 def title_matches_search_keyword(keyword: str, title: str) -> bool:
