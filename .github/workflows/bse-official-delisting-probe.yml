@@ -47,7 +47,7 @@ jobs:
       - run: python -m pip install --upgrade pip pytest requests pypdf
       - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py tests/test_probe_bse_official_kline.py tests/test_probe_bse_920_code_range.py tests/test_reconcile_bse_official_daily_bars.py tests/test_probe_bse_suspension_resumption_notices.py
       - name: Restore CNINFO delisting candidate pagination checkpoint
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: artifacts/cninfo-bse-delisted-candidates
           key: bse-cninfo-delisted-candidates-v1-${{ github.ref_name }}-${{ github.run_id }}
@@ -57,6 +57,12 @@ jobs:
       - name: Query CNINFO delisting candidate archive
         timeout-minutes: 15
         run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
+      - name: Save CNINFO delisting candidate pagination checkpoint
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: artifacts/cninfo-bse-delisted-candidates
+          key: bse-cninfo-delisted-candidates-v1-${{ github.ref_name }}-${{ github.run_id }}
       - name: Find original BSE IPO announcement anchors
         timeout-minutes: 3
         continue-on-error: true
