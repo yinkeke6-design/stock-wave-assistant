@@ -10,11 +10,17 @@ CNINFO_SOURCE="https://www.cninfo.com.cn/new/hisAnnouncement/query"
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
 
-def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path,current_ipo_jsonl:Path|None=None,range_candidates_jsonl:Path|None=None,range_manifest_path:Path|None=None,range_ipo_jsonl:Path|None=None)->dict:
+def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path,current_ipo_jsonl:Path|None=None,range_candidates_jsonl:Path|None=None,range_manifest_path:Path|None=None,range_ipo_jsonl:Path|None=None,official_delisting_jsonl:Path|None=None,official_delisting_manifest_path:Path|None=None)->dict:
     output.mkdir(parents=True,exist_ok=True)
     current_raw=current_csv.read_bytes();current_sha=sha256(current_raw)
     current_manifest=json.loads(current_manifest_path.read_text(encoding="utf-8"))
     delisted_manifest=json.loads(delisted_manifest_path.read_text(encoding="utf-8"))
+    official_delisting_manifest=(json.loads(official_delisting_manifest_path.read_text(encoding="utf-8"))
+        if official_delisting_manifest_path and official_delisting_manifest_path.exists() else {})
+    official_delisting_rows=(
+        [json.loads(line) for line in official_delisting_jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if official_delisting_jsonl and official_delisting_jsonl.exists() else []
+    )
     known_at=datetime.now(timezone.utc).isoformat()
     page_hashes=current_manifest.get("page_payloads") or []
     pages_expected=int(current_manifest.get("pages_expected") or 0)
@@ -238,6 +244,32 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         range_discovery_complete
         and all(x.get("ipoDate_verified") is True and x.get("ipoDate") for x in range_candidates)
     )
+    official_final_delisting_docs=[]
+    for item in official_delisting_rows:
+        title=str(item.get("title") or "")
+        risk=any(term in title for term in ("风险提示","可能被","风险警示","风险公告"))
+        if any(term in title for term in ("终止上市","终止挂牌","摘牌")) and not risk:
+            official_final_delisting_docs.append(item)
+    official_unmatched_final_delistings=[
+        {"code":str(item.get("code") or ""),"title":str(item.get("title") or "")}
+        for item in official_final_delisting_docs
+        if str(item.get("code") or "") not in verified_delisted_codes
+    ]
+    official_delisting_complete=(
+        official_delisting_manifest.get("pagination_complete") is True
+        and not official_unmatched_final_delistings
+    )
+    delisted_lifecycle_complete=(
+        delisted_lifecycle_complete and official_delisting_complete
+    )
+    range_discovery_complete=(
+        (range_manifest.get("range_scan_complete") is True or official_delisting_complete)
+        and delisted_manifest.get("pagination_complete") is True
+    )
+    range_lifecycle_complete=(
+        range_discovery_complete
+        and all(x.get("ipoDate_verified") is True and x.get("ipoDate") for x in range_candidates)
+    )
     lifecycle_coverage_complete=(
         current_lifecycle_complete and delisted_lifecycle_complete and range_lifecycle_complete
         and not range_ipo_conflict_codes
@@ -262,6 +294,9 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "historical_kline_range_scan_complete":range_manifest.get("range_scan_complete") is True,
         "current_lifecycle_complete":current_lifecycle_complete,
         "delisted_lifecycle_complete":delisted_lifecycle_complete,
+        "official_delisting_search_pagination_complete":official_delisting_manifest.get("pagination_complete") is True,
+        "official_delisting_final_notice_rows":len(official_final_delisting_docs),
+        "official_delisting_unmatched_final_notices":official_unmatched_final_delistings,
         "unverified_final_delistings":unverified_final_delistings,
         "delisting_notice_candidates_not_promoted_to_issuer_lifecycle":len(delisting_notice_candidates),
         "delisted_code_conflicts":sorted(set(delisted_code_conflicts)),
@@ -299,8 +334,8 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--current-csv",required=True);p.add_argument("--current-manifest",required=True)
     p.add_argument("--delisted-jsonl",required=True);p.add_argument("--delisted-manifest",required=True)
-    p.add_argument("--output",required=True);p.add_argument("--current-ipo-jsonl");p.add_argument("--range-candidates-jsonl");p.add_argument("--range-manifest");p.add_argument("--range-ipo-jsonl");a=p.parse_args()
-    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output),Path(a.current_ipo_jsonl) if a.current_ipo_jsonl else None,Path(a.range_candidates_jsonl) if a.range_candidates_jsonl else None,Path(a.range_manifest) if a.range_manifest else None,Path(a.range_ipo_jsonl) if a.range_ipo_jsonl else None)
+    p.add_argument("--output",required=True);p.add_argument("--current-ipo-jsonl");p.add_argument("--range-candidates-jsonl");p.add_argument("--range-manifest");p.add_argument("--range-ipo-jsonl");p.add_argument("--official-delisting-jsonl");p.add_argument("--official-delisting-manifest");a=p.parse_args()
+    r=build(Path(a.current_csv),Path(a.current_manifest),Path(a.delisted_jsonl),Path(a.delisted_manifest),Path(a.output),Path(a.current_ipo_jsonl) if a.current_ipo_jsonl else None,Path(a.range_candidates_jsonl) if a.range_candidates_jsonl else None,Path(a.range_manifest) if a.range_manifest else None,Path(a.range_ipo_jsonl) if a.range_ipo_jsonl else None,Path(a.official_delisting_jsonl) if a.official_delisting_jsonl else None,Path(a.official_delisting_manifest) if a.official_delisting_manifest else None)
     return 0 if r["combined_unique_codes"]>=r["current_roster_unique_codes"] else 1
 
 if __name__=="__main__":raise SystemExit(main())
