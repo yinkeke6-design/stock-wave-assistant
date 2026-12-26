@@ -59,15 +59,24 @@ def test_cninfo_repeated_nonempty_page_fails_closed_and_checkpoints_stall(tmp_pa
     monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-31"),))
     monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:(calls.append((keyword,page)) or payload))
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
-    report=probe.collect(tmp_path,max_pages_per_keyword=10)
-    assert calls[:2] == [(probe.KEYWORDS[0],1),(probe.KEYWORDS[0],2)]
-    assert len(calls) == 2
-    assert report["pagination_complete"] is False
-    assert any("pagination stalled" in x["error"] for x in report["errors"])
+    try:
+        probe.collect(tmp_path,max_pages_per_keyword=10)
+    except RuntimeError as exc:
+        assert "pagination stalled" in str(exc)
+    else:
+        raise AssertionError("repeated CNINFO pages must fail closed")
+    assert calls == [(probe.KEYWORDS[0],1),(probe.KEYWORDS[0],2)]
+    manifest=json.loads((tmp_path/"bse_delisted_candidates_manifest.json").read_text())
+    assert manifest["pagination_complete"] is False
+    assert manifest["pagination_blocked"] is True
     checkpoint=json.loads((tmp_path/"checkpoint.json").read_text())
     query_id=f"{probe.KEYWORDS[0]}|2026-01-01~2026-12-31"
     assert checkpoint["keywords"][query_id]["stalled"] is True
     calls.clear()
-    second=probe.collect(tmp_path,max_pages_per_keyword=10)
+    try:
+        probe.collect(tmp_path,max_pages_per_keyword=10)
+    except RuntimeError as exc:
+        assert "pagination stalled" in str(exc)
+    else:
+        raise AssertionError("checkpointed stalled query must remain fail-closed")
     assert calls == []
-    assert second["pagination_complete"] is False
