@@ -89,13 +89,29 @@ def collect(output:Path,page_fetcher=None):
    if pages>MAX_PAGES:raise RuntimeError(f"unsafe BSE disclosure pages={pages}")
    page_hashes=[]
    for page in range(pages):
-    raw=first if page==0 else fetch(keyword,page)
+    raw_path=rawdir/f"q{KEYWORDS.index(keyword)+1}-page-{page:04d}.json"
+    # Durable page cache: a workflow timeout must not discard already fetched
+    # official pages. Reuse only bytes whose payload still matches current
+    # pagination metadata; otherwise fetch and atomically replace the page.
+    if page==0:
+     raw=first
+    elif raw_path.is_file():
+     cached=raw_path.read_bytes()
+     try:
+      cached_total,cached_rows,cached_pages=parse_jsonp(cached.decode("utf-8","replace"))
+      if cached_total==total and cached_pages==pages:
+       raw=cached
+      else:
+       raw=fetch(keyword,page)
+     except Exception:
+      raw=fetch(keyword,page)
+    else:
+     raw=fetch(keyword,page)
     got_total,content,got_pages=parse_jsonp(raw.decode("utf-8","replace"))
     if got_total!=total or got_pages!=pages:raise RuntimeError(f"BSE disclosure pagination changed for {keyword!r}: total/pages {(total,pages)}->{(got_total,got_pages)}")
     if page>0 and not content:raise RuntimeError(f"empty BSE disclosure page before advertised total: {keyword} page={page}")
-    rawpath=rawdir/f"q{KEYWORDS.index(keyword)+1}-page-{page:04d}.json"
-    tmp=rawpath.with_suffix(".json.tmp");tmp.write_bytes(raw);tmp.replace(rawpath)
-    page_hashes.append({"page":page,"rows":len(content),"sha256":sha256(raw),"path":str(rawpath.relative_to(output))})
+    tmp=raw_path.with_suffix(".json.tmp");tmp.write_bytes(raw);tmp.replace(raw_path)
+    page_hashes.append({"page":page,"rows":len(content),"sha256":sha256(raw),"path":str(raw_path.relative_to(output))})
     for row in content:
      title=str(row.get("disclosureTitle") or row.get("announcementTitle") or "").strip()
      path=str(row.get("destFilePath") or "").strip()
