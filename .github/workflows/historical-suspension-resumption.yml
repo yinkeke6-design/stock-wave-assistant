@@ -1,0 +1,73 @@
+name: Historical suspension resumption collector CONTRACT-v1 checks
+on:
+  push:
+    branches:
+      - "feat/historical-suspension-resumption-collector-20261223"
+    paths:
+      - "scripts/collect_historical_suspension_resumption.py"
+      - "tests/test_collect_historical_suspension_resumption.py"
+      - ".github/workflows/historical-suspension-resumption.yml"
+  pull_request:
+    paths:
+      - "scripts/collect_historical_suspension_resumption.py"
+      - "tests/test_collect_historical_suspension_resumption.py"
+      - ".github/workflows/historical-suspension-resumption.yml"
+  workflow_dispatch:
+    inputs:
+      smoke_date:
+        description: "YYYYMMDD real-source smoke date"
+        required: true
+        default: "20261223"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip pytest akshare
+      - run: python -m pytest -q tests/test_collect_historical_suspension_resumption.py
+  live_smoke:
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip akshare
+      - name: Create bounded multi-year date sample
+        env:
+          DISPATCH_DATE: ${{ inputs.smoke_date || '20261223' }}
+        run: |
+          printf '%s\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" > smoke-dates.txt
+      - name: First real-source window and durable checkpoint
+        run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --max-tasks 1
+      - name: Resume remaining windows from checkpoint
+        run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --resume
+      - name: Validate live row and resumed manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("artifacts/suspension-resumption")
+          manifest = json.loads((root / "manifest.json").read_text())
+          raw = root / "raw_provider_rows.jsonl"
+          assert raw.exists() and raw.stat().st_size > 0, "no real raw provider row was persisted"
+          assert manifest["resumed"] is True, "second invocation did not resume"
+          assert manifest["skipped_completed_count"] >= 1, "no previously completed window was skipped"
+          assert manifest["sampled_years"] == ["2018", "2020", "2023", "2026"]
+          assert manifest["counts"]["successful_dates"] >= 1, "no date returned real source rows"
+          print(json.dumps({"counts": manifest["counts"], "raw_sha256": manifest["raw_sha256"], "normalized_sha256": manifest["normalized_sha256"], "resumed": manifest["resumed"], "skipped_completed_count": manifest["skipped_completed_count"]}, ensure_ascii=False))
+          PY
+      - name: Upload evidence even on source failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suspension-resumption-contract-smoke-${{ github.run_id }}
+          path: artifacts/suspension-resumption/
+          if-no-files-found: warn
+          retention-days: 90

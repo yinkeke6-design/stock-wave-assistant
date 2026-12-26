@@ -1,0 +1,131 @@
+import json
+from scripts.collect_historical_suspension_resumption import collect, normalize_date
+
+
+def test_normalize_date():
+    assert normalize_date("2026-01-02") == "20260102"
+
+
+def test_raw_normalized_manifest_and_unknown_pit(tmp_path):
+    def provider(date):
+        return [{"证券代码": "600000", "停牌时间": date, "停牌原因": "重大事项"}]
+    result = collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
+    assert result["counts"]["successful_dates"] == 1
+    assert result["source_public_at"] == "UNKNOWN"
+    assert result["known_at"] == "UNKNOWN"
+    assert (tmp_path / "raw_provider_rows.jsonl").exists()
+    normalized = tmp_path / "normalized_candidates.jsonl"
+    row = json.loads(normalized.read_text().splitlines()[0])
+    assert row["event_date"] == "2026-01-02"
+    assert row["event_date_basis"] == "停牌时间"
+    assert row["observed_at"] == row["captured_at"]
+    assert row["report_period"] is None
+    assert result["raw_sha256"] and result["normalized_sha256"]
+
+
+def test_empty_response_is_unverified_and_retried_next_run(tmp_path):
+    calls = []
+    def empty(date):
+        calls.append(date)
+        return []
+    first = collect(["20260102"], tmp_path, provider=empty)
+    second = collect(["20260102"], tmp_path, provider=empty)
+    assert first["counts"]["empty_unverified"] == 1
+    assert second["counts"]["empty_unverified"] == 1
+    assert len(calls) == 2
+
+
+def test_cross_run_resume_skips_successful_date_and_keeps_rows_idempotent(tmp_path):
+    def provider(date):
+        return [{"代码": "600000", "停牌时间": date}]
+    first = collect(["20260102"], tmp_path, provider=provider)
+    second = collect(["20260102"], tmp_path, provider=lambda **kw: (_ for _ in ()).throw(AssertionError("must skip")))
+    assert second["counts"]["skipped_completed"] == 1
+    assert second["cumulative_counts"]["successful_dates"] == 1
+    assert second["cumulative_counts"]["raw_rows"] == 1
+    assert second["cumulative_counts"]["normalized_rows"] == 1
+    assert second["persisted_raw_rows"] == 1
+    assert second["persisted_normalized_rows"] == 1
+    assert len((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()) == 1
+    assert first["normalized_sha256"] == second["normalized_sha256"]
+
+
+def test_failed_task_is_retryable(tmp_path):
+    attempts = {"n": 0}
+    def flaky(date):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise TimeoutError("simulated disconnect")
+        return [{"证券代码": "600000"}]
+    first = collect(["20260102"], tmp_path, provider=flaky, retries=1)
+    second = collect(["20260102"], tmp_path, provider=flaky, retries=1)
+    assert first["counts"]["failed"] == 1
+    assert second["counts"]["successful_dates"] == 1
+
+
+def test_partial_stop_then_resume_records_skips_and_is_idempotent(tmp_path):
+    calls = []
+    def provider(date):
+        calls.append(date)
+        return [{"证券代码": "600000", "停牌时间": date}]
+    dates = ["20261223", "20230103"]
+    first = collect(dates, tmp_path, provider=provider, max_tasks=1)
+    assert first["processed_this_run"] == 1
+    assert first["resumed"] is False
+    assert len(calls) == 1
+
+    second = collect(dates, tmp_path, provider=provider, resume=True)
+    assert second["resumed"] is True
+    assert second["skipped_completed_count"] == 1
+    assert second["counts"]["skipped_completed"] == 1
+    assert second["processed_this_run"] == 1
+    assert len(calls) == 2
+    assert len((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()) == 2
+
+
+def test_event_date_is_never_inferred_from_query_date(tmp_path):
+    def provider(date):
+        return [{"证券代码": "600000", "停牌原因": "重大事项"}]
+    collect(["20260102"], tmp_path, provider=provider)
+    row = json.loads((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()[0])
+    assert row["query_date"] == "20260102"
+    assert row["event_date"] == "UNKNOWN"
+    assert row["event_date_basis"] is None
+
+
+def test_deduplicates_identical_provider_rows_across_query_dates(tmp_path):
+    def provider(date):
+        return [{"代码": "600000", "停牌时间": "2026-01-02", "停牌原因": "重大事项"}]
+
+    result = collect(["20260102", "20260103"], tmp_path, provider=provider)
+    normalized = [
+        json.loads(line)
+        for line in (tmp_path / "normalized_candidates.jsonl").read_text().splitlines()
+    ]
+    raw = (tmp_path / "raw_provider_rows.jsonl").read_text().splitlines()
+
+    assert len(raw) == 2
+    assert len(normalized) == 1
+    assert normalized[0]["query_dates"] == ["20260102", "20260103"]
+    assert result["counts"]["duplicate_rows_suppressed"] == 1
+    assert result["normalized_unique_row_count"] == 1
+    assert result["persisted_normalized_rows"] == 1
+
+
+
+def test_manifest_exposes_tiered_c2_c6_limitations_and_resume_state(tmp_path):
+    def provider(date):
+        return [{"证券代码": "600000", "停牌时间": date}]
+
+    first = collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
+    assert first["acceptance_tier"] == "T2_CORPORATE_CONTEXT"
+    assert first["coverage"]["complete"] is False
+    assert first["coverage"]["limitations"]
+    assert first["pagination"]["mode"] == "date_window"
+    assert first["pagination"]["resume_verified"] is False
+    assert first["timestamp_limitations"]
+    assert first["time_window"] == {"start": "20260102", "end": "20260102"}
+
+    second = collect(["20260102"], tmp_path, provider=lambda **kw: (_ for _ in ()).throw(AssertionError("completed task should resume")), sleep_seconds=0)
+    assert second["pagination"]["resumed"] is True
+    assert second["pagination"]["resume_verified"] is True

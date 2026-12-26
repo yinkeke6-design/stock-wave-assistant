@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""Resumable AkShare suspension/resumption candidate collector.
+
+stock_tfp_em has no page/cursor argument. Each requested date is one independent
+provider-window task. This collector never equates a queried date with event_at
+or first_public_at and never treats an empty response as zero events.
+"""
+from __future__ import annotations
+import argparse
+import hashlib
+import importlib
+import os
+import json
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+
+def normalize_date(value: str) -> str:
+    value = value.strip().replace("-", "")
+    if len(value) != 8 or not value.isdigit():
+        raise ValueError(f"date must be YYYYMMDD: {value!r}")
+    return value
+
+
+def rows(frame: Any) -> list[dict[str, Any]]:
+    if frame is None or (hasattr(frame, "empty") and frame.empty):
+        return []
+    if hasattr(frame, "to_dict"):
+        try:
+            return frame.to_dict(orient="records")
+        except TypeError:
+            pass
+    if isinstance(frame, list):
+        return [dict(x) for x in frame]
+    raise TypeError(f"unsupported provider response: {type(frame).__name__}")
+
+
+def extract_event_date(record: dict[str, Any]) -> tuple[str, str | None]:
+    """Use an explicit event-date field; never substitute the requested query date."""
+    fields = (
+        "停牌日期", "停牌时间", "停牌起始日", "复牌日期", "复牌时间",
+        "恢复上市日期", "暂停上市日期", "event_date", "suspension_date", "resumption_date",
+    )
+    for field in fields:
+        value = record.get(field)
+        if value is None or str(value).strip() in {"", "-", "--", "nan", "None"}:
+            continue
+        candidate = str(value).strip()
+        for fmt in ("%Y-%m-%d", "%Y%m%d", "%Y/%m/%d", "%Y-%m-%d %H:%M:%S"):
+            try:
+                return datetime.strptime(candidate[:19], fmt).date().isoformat(), field
+            except ValueError:
+                continue
+    return "UNKNOWN", None
+
+
+def digest(path: Path) -> str:
+    h = hashlib.sha256()
+    if path.exists():
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                h.update(chunk)
+    return h.hexdigest()
+
+
+def write_json(path: Path, value: Any) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def collect(
+    dates: list[str],
+    output_dir: Path,
+    provider: Callable[..., Any] | None = None,
+    retries: int = 3,
+    sleep_seconds: float = 1.0,
+    resume: bool = True,
+    max_tasks: int | None = None,
+) -> dict[str, Any]:
+    if not dates:
+        raise ValueError("at least one date is required")
+    # Preserve caller order so a recent live smoke date can be attempted first.
+    dates = list(dict.fromkeys(normalize_date(d) for d in dates))
+    if retries < 1:
+        raise ValueError("retries must be >= 1")
+    if max_tasks is not None and max_tasks < 1:
+        raise ValueError("max_tasks must be >= 1")
+    if provider is None:
+        provider = getattr(importlib.import_module("akshare"), "stock_tfp_em")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    raw_path = output_dir / "raw_provider_rows.jsonl"
+    normalized_path = output_dir / "normalized_candidates.jsonl"
+    checkpoint_path = output_dir / "checkpoint.json"
+    raw_path.touch(exist_ok=True)
+    normalized_path.touch(exist_ok=True)
+
+    checkpoint_existed = checkpoint_path.exists()
+    state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_existed and resume else {"tasks": {}}
+    resumed = bool(checkpoint_existed and resume and state.get("tasks"))
+    task_state = state.setdefault("tasks", {})
+    counts = {"successful_dates": 0, "rows": 0, "duplicate_rows_suppressed": 0, "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
+    tasks: list[dict[str, Any]] = []
+    processed_this_run = 0
+
+    # Normalize globally by immutable provider-row hash, not by query date.
+    # A provider may return overlapping snapshots for different date arguments.
+    normalized_by_hash: dict[str, dict[str, Any]] = {}
+    if normalized_path.exists():
+        for line in normalized_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            row_hash = item.get("row_sha256")
+            if not row_hash:
+                continue
+            query_dates = list(dict.fromkeys(item.get("query_dates", [item.get("query_date")]) or []))
+            if row_hash in normalized_by_hash:
+                prior_dates = normalized_by_hash[row_hash].setdefault("query_dates", [])
+                prior_dates.extend(d for d in query_dates if d and d not in prior_dates)
+                counts["duplicate_rows_suppressed"] += 1
+            else:
+                item["query_dates"] = query_dates
+                normalized_by_hash[row_hash] = item
+
+    # Compact any legacy per-query duplicates even when every requested task is skipped.
+    if normalized_path.exists() and counts["duplicate_rows_suppressed"]:
+        normalized_tmp = normalized_path.with_suffix(normalized_path.suffix + ".tmp")
+        normalized_tmp.write_text(
+            "".join(json.dumps(item, ensure_ascii=False, default=str) + "\n" for item in normalized_by_hash.values()),
+            encoding="utf-8",
+        )
+        normalized_tmp.replace(normalized_path)
+
+    for query_date in dates:
+        prior = task_state.get(query_date, {})
+        if prior.get("status") == "candidate_rows_acquired":
+            counts["skipped_completed"] += 1
+            tasks.append({**prior, "query_date": query_date, "status": "skipped_completed"})
+            continue
+        if max_tasks is not None and processed_this_run >= max_tasks:
+            break
+
+        error, result, attempts = None, None, 0
+        for attempts in range(1, retries + 1):
+            try:
+                result = rows(provider(date=query_date))
+                break
+            except Exception as exc:
+                error = f"{type(exc).__name__}: {exc}"
+                if attempts < retries:
+                    time.sleep(sleep_seconds * attempts)
+
+        captured = datetime.now(timezone.utc).isoformat()
+        task = {"query_date": query_date, "attempts": attempts, "captured_at": captured}
+        if result is None:
+            task.update(status="failed", error=error, row_count=0)
+            counts["failed"] += 1
+        elif not result:
+            task.update(status="empty_unverified", row_count=0)
+            counts["empty_unverified"] += 1
+        else:
+            raw_lines = []
+            for source_record in result:
+                row_hash = hashlib.sha256(
+                    json.dumps(source_record, ensure_ascii=False, sort_keys=True, default=str).encode()
+                ).hexdigest()
+                raw_lines.append(json.dumps({
+                    "query_date": query_date,
+                    "source": {"name": "AkShare.stock_tfp_em", "provider": "AkShare", "endpoint": "stock_tfp_em", "pagination_supported": False},
+                    "captured_at": captured,
+                    "source_record": source_record,
+                    "source_record_sha256": row_hash,
+                }, ensure_ascii=False, default=str))
+                event_date, event_date_field = extract_event_date(source_record)
+                normalized_item = {
+                    "dataset_id": "historical_suspension_resumption",
+        "query_date": query_date,
+                    "query_dates": [query_date],
+                    "event_date": event_date,
+                    "event_date_basis": event_date_field,
+                    "event_type": "suspension_resumption_candidate",
+                    "source": "AkShare.stock_tfp_em",
+                    "source_record": source_record,
+                    "row_sha256": row_hash,
+                    "report_period": None,
+                    "source_public_at": "UNKNOWN",
+                    "known_at": "UNKNOWN",
+                    "observed_at": captured,
+                    "captured_at": captured,
+                }
+                if row_hash in normalized_by_hash:
+                    prior_dates = normalized_by_hash[row_hash].setdefault("query_dates", [])
+                    if query_date not in prior_dates:
+                        prior_dates.append(query_date)
+                    counts["duplicate_rows_suppressed"] += 1
+                else:
+                    normalized_by_hash[row_hash] = normalized_item
+
+            with raw_path.open("a", encoding="utf-8") as raw_out:
+                for line in raw_lines:
+                    raw_out.write(line + "\n")
+                raw_out.flush()
+            # Atomically persist the globally deduplicated normalized view before checkpointing.
+            normalized_tmp = normalized_path.with_suffix(normalized_path.suffix + ".tmp")
+            normalized_tmp.write_text(
+                "".join(json.dumps(item, ensure_ascii=False, default=str) + "\n" for item in normalized_by_hash.values()),
+                encoding="utf-8",
+            )
+            normalized_tmp.replace(normalized_path)
+            task.update(status="candidate_rows_acquired", row_count=len(result), raw_rows=len(result))
+            counts["rows"] += len(result)
+            counts["successful_dates"] += 1
+
+        task_state[query_date] = task
+        write_json(checkpoint_path, state)
+        tasks.append(task)
+        processed_this_run += 1
+
+    persisted_raw_rows = sum(1 for line in raw_path.open("r", encoding="utf-8") if line.strip())
+    persisted_normalized_rows = sum(1 for line in normalized_path.open("r", encoding="utf-8") if line.strip())
+    cumulative_counts = {
+        "successful_dates": sum(1 for task in task_state.values() if task.get("status") == "candidate_rows_acquired"),
+        "empty_unverified_dates": sum(1 for task in task_state.values() if task.get("status") == "empty_unverified"),
+        "failed_dates": sum(1 for task in task_state.values() if task.get("status") == "failed"),
+        "raw_rows": persisted_raw_rows,
+        "normalized_rows": persisted_normalized_rows,
+        "completed_date_tasks": sum(1 for task in task_state.values() if task.get("status") == "candidate_rows_acquired"),
+    }
+    manifest = {
+        "contract_version": "CONTRACT-v1",
+        "acceptance_tier": "T2_CORPORATE_CONTEXT",
+        "acceptance_policy": {
+            "purpose": "supporting market-state context for company research; not a core company-fact evidence source",
+            "required": ["source attribution", "explicit event date when present in provider row", "raw response archive", "deduplication", "checkpoint resume", "failure and empty-response distinction", "manifest and SHA256"],
+            "not_required": ["strict first-publication PIT timestamp from this third-party endpoint", "daily exchange-by-exchange price reconciliation", "invented event dates when provider fields are absent"],
+            "publication_time_policy": "source_public_at and known_at may remain UNKNOWN; observed_at records local collection time and must not be represented as first-publication time",
+            "coverage_policy": "sampled date windows are useful operational coverage only and do not certify full historical coverage"
+        },
+        "dataset_id": "historical_suspension_resumption",
+        "source": "AkShare.stock_tfp_em",
+        "source_endpoint_pagination": "not_supported_by_endpoint; date tasks are independent windows",
+        "coverage_model": "full_dump_per_symbol_or_window",
+        "coverage_scope": "full response for each explicitly queried date only; NOT complete historical coverage",
+        "sampled_years": sorted({d[:4] for d in dates}),
+        "sampled_dates": dates,
+        "resumed": resumed,
+        "skipped_completed_count": counts["skipped_completed"],
+        "processed_this_run": processed_this_run,
+        "requested_dates": dates,
+        "requested_start": dates[0],
+        "requested_end": dates[-1],
+        "page_count": None,
+        "retry_policy": {"max_attempts_per_run": retries, "backoff_seconds": "linear: sleep_seconds * attempt"},
+        "pagination_note": "No page/cursor parameter is exposed by stock_tfp_em; coverage is only the explicitly requested date windows.",
+        "tasks": tasks,
+        "counts": counts,
+        "run_counts": counts,
+        "cumulative_counts": cumulative_counts,
+        "normalized_unique_row_count": len(normalized_by_hash),
+        "normalized_deduplication_key": "source_record_sha256_global_across_query_dates",
+        "persisted_raw_rows": persisted_raw_rows,
+        "persisted_normalized_rows": persisted_normalized_rows,
+        "raw_file": raw_path.name,
+        "raw_sha256": digest(raw_path),
+        "normalized_file": normalized_path.name,
+        "normalized_sha256": digest(normalized_path),
+        "checkpoint_file": checkpoint_path.name,
+        "checkpoint_sha256": digest(checkpoint_path),
+        "report_period": None,
+        "source_public_at": "UNKNOWN",
+        "known_at": "UNKNOWN",
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "full_history_coverage_verified": False,
+        "strict_pit_ready": False,
+        "limitations": [
+            "Provider query date is not asserted to be the actual suspension/resumption event date.",
+            "The endpoint has no pagination; this is a per-date window dump, not a full-history guarantee.",
+            "Multi-year sampled dates are spot checks only and cannot establish continuous historical coverage.",
+            "Empty responses remain empty_unverified and are retried on later runs.",
+            "Original publication time and known_at remain UNKNOWN; observed_at is collection time, not first-publication time.",
+            "Rows without an explicit provider event-date field remain UNKNOWN and must not inherit query_date.",
+            "Exchange-source reconciliation and normalized event-interval construction are incomplete; this supporting dataset is not strict-PIT evidence.",
+        ],
+    }
+    # CONTRACT-v2 manifest adapter: preserve the real sampled scope while exposing
+    # the common 33-domain evidence shape. No sampled window is promoted to full history.
+    manifest["contract_version"] = "CONTRACT-v2"
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": [
+            "Only explicitly queried date windows are covered; continuous historical completeness is not established.",
+            "The provider endpoint has no page/cursor parameter or authoritative historical universe endpoint.",
+        ],
+    }
+    manifest["parameters"] = {
+        "requested_dates": dates,
+        "retries": retries,
+        "resume": resume,
+        "max_tasks": max_tasks,
+    }
+    manifest["collector_entrypoint"] = "collector_entrypoint.py"
+    manifest["source"] = {
+        "name": "AkShare.stock_tfp_em",
+        "provider": "AkShare",
+        "endpoint": "stock_tfp_em",
+        "pagination_supported": False,
+    }
+    manifest["time_window"] = {"start": min(dates), "end": max(dates)}
+    manifest["files"] = {
+        "raw": {"path": raw_path.name, "sha256": digest(raw_path)},
+        "normalized": {"path": normalized_path.name, "sha256": digest(normalized_path)},
+    }
+    manifest["primary_key_fields"] = ["row_sha256"]
+    manifest["timestamp_limitations"] = [
+        "The provider does not supply verified first-publication time or system-known time.",
+        "source_public_at and known_at remain UNKNOWN; observed_at/captured_at record collection time only.",
+    ]
+    manifest["counts"]["duplicate_primary_keys"] = 0
+    manifest["pagination"] = {
+        "mode": "date_window",
+        "resumed": resumed,
+        "resume_verified": resumed,
+        "checkpoint": {"path": checkpoint_path.name, "sha256": digest(checkpoint_path)},
+        "resume_scope": "cross-run completed date tasks are skipped; failed/empty tasks are retried",
+    }
+    entrypoint_copy = output_dir / "collector_entrypoint.py"
+    entrypoint_copy.write_text(Path(__file__).read_text(encoding="utf-8"), encoding="utf-8")
+    write_json(output_dir / "manifest.json", manifest)
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dates-file", required=True, type=Path)
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/suspension-resumption"))
+    parser.add_argument("--retries", type=int, default=3)
+    parser.add_argument("--sleep-seconds", type=float, default=1.0)
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--max-tasks", type=int, default=None)
+    args = parser.parse_args()
+    try:
+        dates = [
+            line.strip() for line in args.dates_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        result = collect(
+            dates, args.output_dir, retries=args.retries, sleep_seconds=args.sleep_seconds,
+            resume=args.resume, max_tasks=args.max_tasks,
+        )
+    except Exception as exc:
+        print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result["counts"], ensure_ascii=False))
+    return 1 if result["counts"]["failed"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
