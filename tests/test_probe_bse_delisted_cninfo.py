@@ -80,3 +80,27 @@ def test_cninfo_repeated_nonempty_page_fails_closed_and_checkpoints_stall(tmp_pa
     else:
         raise AssertionError("checkpointed stalled query must remain fail-closed")
     assert calls == []
+
+def test_cninfo_ignored_date_filter_is_detected_across_year_windows(tmp_path, monkeypatch):
+    payload={"totalRecord":None,"announcements":[{
+        "secCode":"920680","announcementId":f"same-page-{i}","announcementTime":1,
+        "announcementTitle":"关于终止上市的公告","adjunctUrl":f"2026/12/page-{i}.pdf"
+    } for i in range(30)]}
+    calls=[]
+    monkeypatch.setattr(probe,"KEYWORDS",(probe.KEYWORDS[0],))
+    monkeypatch.setattr(probe,"DATE_WINDOWS",(
+        ("2025-01-01","2025-12-31"),
+        ("2026-01-01","2026-12-26"),
+    ))
+    monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:(calls.append((start_date,page)) or payload))
+    monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
+    try:
+        probe.collect(tmp_path,max_pages_per_keyword=1)
+    except RuntimeError as exc:
+        assert "seDate date filter not applied" in str(exc)
+    else:
+        raise AssertionError("identical first pages across years must fail closed")
+    assert calls == [("2025-01-01",1),("2026-01-01",1)]
+    manifest=json.loads((tmp_path/"bse_delisted_candidates_manifest.json").read_text())
+    assert manifest["pagination_blocked"] is True
+    assert any("date filter not applied" in x["error"] for x in manifest["errors"])
