@@ -83,7 +83,7 @@ jobs:
             --bars-jsonl artifacts/bse-official-kline-history/bse_official_daily_bars.jsonl \
             --output artifacts/bse-daily-reconciliation \
             --start-date 2021-11-15 \
-            --workers 2 \\
+            --workers 2 \
             --sleep-seconds 0.25
 
       - name: Restore 920xxx scan checkpoint
