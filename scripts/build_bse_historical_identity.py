@@ -144,7 +144,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         lifecycle_verified=(item.get("ipoDate_verified") is True and bool(item.get("ipoDate"))
                             and item.get("outDate_verified") is True and bool(item.get("outDate")))
         if code in rows and not lifecycle_verified:
-            if explicit_final:
+            if explicit_final or title_final:
                 delisted_code_conflicts.append(code)
                 unverified_final_delistings.append({"code":code,"title":title,"status":"current-roster-versus-delisting-conflict"})
             else:
