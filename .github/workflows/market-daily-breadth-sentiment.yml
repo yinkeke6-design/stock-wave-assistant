@@ -150,6 +150,10 @@ jobs:
           fi
           bse_dir=artifacts/market-breadth/bse-current
           run_probe python scripts/probe_bse_official_universe.py --output "$bse_dir" || echo 'Official BSE current roster unavailable/incomplete; C2 remains fail-closed'
+          # Independently query the Beijing Stock Exchange's own disclosure index.
+          # This source is separate from CNINFO and is required for the C2 cross-check.
+          official_disclosure_dir=artifacts/market-breadth/bse-official-disclosures
+          run_probe python scripts/probe_bse_official_delisting_disclosures.py --output "$official_disclosure_dir" || echo 'Official BSE delisting disclosure search incomplete; C2 remains fail-closed'
           # CNINFO is paginated. Continue from its durable checkpoint until every
           # delisting-title query is complete or the shared suite deadline is reached.
           delisted_dir="$bse_dir/delisted-cninfo"
@@ -191,7 +195,7 @@ jobs:
           # C2 issuer lifecycle is built from the complete current BSE roster and
           # fully paginated CNINFO delisting disclosures. Optional K-line code scans,
           # status variants and per-code notice searches are not acceptance gates.
-          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$delisted_dir/bse_delisted_candidates_manifest.json" --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
+          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$delisted_dir/bse_delisted_candidates_manifest.json" --official-delisting-jsonl "$official_disclosure_dir/bse_official_delisting_disclosures.jsonl" --official-delisting-manifest "$official_disclosure_dir/bse_official_delisting_manifest.json" --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
           # C2/C6 acceptance is independent of optional third-party BSE K-line coverage.
           # Market quote provider acquisition is validated by its own data-domain gate.
           python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir "$bse_dir" --market-dir artifacts/market-breadth/output
@@ -218,6 +222,7 @@ jobs:
         with:
           path: |
             artifacts/market-breadth/bse-current/920-code-range
+            artifacts/market-breadth/bse-official-disclosures
             artifacts/market-breadth/bse-current/official-bse-pages
             artifacts/market-breadth/bse-current/checkpoint.json
             artifacts/market-breadth/bse-current/delisted-cninfo
