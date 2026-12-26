@@ -2,7 +2,7 @@
 """Fail-closed C2/C6 evidence audit for market breadth data."""
 from __future__ import annotations
 import argparse, csv, json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -22,6 +22,22 @@ def aware_timestamp(value):
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         return parsed.tzinfo is not None and parsed.utcoffset() is not None
+    except (TypeError, ValueError):
+        return False
+
+def parse_lifecycle_date(value):
+    raw = str(value or "").strip()
+    if len(raw) == 8 and raw.isdigit():
+        return datetime.strptime(raw, "%Y%m%d").date()
+    return date.fromisoformat(raw)
+
+def lifecycle_date_order_valid(row):
+    if row.get("row_status") != "delisted" and not row.get("outDate"):
+        return True
+    if not row.get("outDate"):
+        return True
+    try:
+        return parse_lifecycle_date(row.get("ipoDate")) <= parse_lifecycle_date(row.get("outDate"))
     except (TypeError, ValueError):
         return False
 
@@ -84,6 +100,7 @@ def audit(source_dir, bse_dir, market_dir):
         if r.get("ipoDate_verified") is True
         and r.get("ipoDate")
         and (not r.get("outDate") or r.get("outDate_verified") is True)
+        and lifecycle_date_order_valid(r)
     ]
     historical_rows_have_provenance = all(
         r.get("code")
