@@ -379,3 +379,26 @@ def test_unverified_final_delisting_notice_conflicts_with_current_roster_and_blo
                  range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
     assert "920023" in report["delisted_code_conflicts"]
     assert report["coverage_complete"] is False
+
+
+
+def test_ipo_date_after_delisting_date_cannot_complete_lifecycle(tmp_path):
+    current, current_manifest = write_current(tmp_path, [["920000", "安徽凤凰", "20201223", "xxgprq"]])
+    invalid = {
+        "code": "920778", "name": "错误日期顺序",
+        "announcement_title": "关于公司股票终止上市的公告",
+        "ipoDate": "2025-01-01", "ipoDate_verified": True,
+        "outDate": "2024-12-31", "outDate_verified": True,
+        "document_url": "https://static.cninfo.com.cn/final.pdf",
+        "source_pdf_sha256": "f" * 64,
+    }
+    delisted, delisted_manifest = write_delisted(tmp_path, invalid)
+    out = tmp_path / "out"
+    report = build(current, current_manifest, delisted, delisted_manifest, out)
+    rows = [json.loads(line) for line in (out / "bse_historical_identity.jsonl").read_text().splitlines()]
+    assert report["delisted_lifecycle_rows_with_invalid_date_order"] == 1
+    assert report["delisted_lifecycle_complete"] is False
+    assert report["coverage_complete"] is False
+    assert any(x["code"] == "920778" and x["status"] == "ipo_date_after_effective_delisting"
+               for x in report["unverified_final_delistings"])
+    assert not any(x["code"] == "920778" and x["row_status"] == "delisted" for x in rows)
