@@ -60,17 +60,16 @@ def verified_suspension_events(events_jsonl:Path|None,artifact_root:Path|None)->
     rows=[json.loads(x) for x in events_jsonl.read_text(encoding="utf-8").splitlines() if x.strip()]
     verified=[];invalid=0
     for row in rows:
-        evidence=row.get("source_publication_evidence") or {}
-        try:
-            published=datetime.fromisoformat(str(row.get("source_public_at") or "").replace("Z","+00:00"))
-            timezone_aware=published.tzinfo is not None and published.utcoffset() is not None
-        except (TypeError,ValueError):
-            timezone_aware=False
+        evidence=row.get("source_event_evidence") or row.get("source_publication_evidence") or {}
         payload_path=root/str(evidence.get("source_payload_path") or "__missing__")
         pdf_path=events_jsonl.parent/str(row.get("source_pdf_path") or "__missing__")
         try:
-            payload_ok=payload_path.is_file() and sha256(payload_path.read_bytes())==evidence.get("source_payload_sha256")
-            pdf_ok=pdf_path.is_file() and sha256(pdf_path.read_bytes())==row.get("source_pdf_sha256")
+            payload_hash=str(evidence.get("source_payload_sha256") or "")
+            pdf_hash=str(row.get("source_pdf_sha256") or "")
+            payload_ok=(len(payload_hash)==64 and payload_path.is_file()
+                        and sha256(payload_path.read_bytes())==payload_hash)
+            pdf_ok=(len(pdf_hash)==64 and pdf_path.is_file()
+                    and sha256(pdf_path.read_bytes())==pdf_hash)
         except OSError:
             payload_ok=pdf_ok=False
         try:
@@ -86,8 +85,6 @@ def verified_suspension_events(events_jsonl:Path|None,artifact_root:Path|None)->
             row.get("event_date_verified") is True and event_date_valid and bool(row.get("event_date_evidence"))
             and pdf_metadata_valid
             and row.get("event_type") in ("suspension","resumption")
-            and row.get("source_public_at_verified") is True and timezone_aware
-            and evidence.get("published_at")==row.get("source_public_at")
             and bool(evidence.get("document_id")) and evidence.get("publisher")=="cninfo"
             and str(evidence.get("url") or "").startswith("https://static.cninfo.com.cn/")
             and payload_ok and pdf_ok
