@@ -137,12 +137,14 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
               'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),
               'task_checkpoint_sha256':hashlib.sha256(task_file.read_bytes()).hexdigest() if task_file.exists() else hashlib.sha256(b'').hexdigest(),
               'captured_at':datetime.now(timezone.utc).isoformat(),
-              'coverage_complete':bool(tasks) and all(t['status']=='candidate_rows_acquired' and t.get('terminal_empty_page_seen') is True for t in tasks) and not errors,
+              'query_tasks_complete':bool(tasks) and all(t.get('terminal_empty_page_seen') is True and t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,
+              'coverage_complete':False,
               'strict_pit_ready':False,
               'limitations':['Keyword hits are candidate corrections/restatements; they are not linked to original versions until issuer, report period and announcement IDs are reconciled.',
               'Raw CNINFO publication timestamp is not promoted to verified first_public_at or known_at.',
               'Keyword search and empty results do not establish complete correction history.',
-              'Full-text comparison, version chains, restated-value extraction and PIT validation remain required.']}
+              'Full-text comparison, version chains, restated-value extraction and PIT validation remain required.',
+              'query_tasks_complete means every requested keyword-market window reached an empty terminal page; it does not prove complete historical correction/restatement coverage.']}
     (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     return manifest
 
@@ -150,5 +152,5 @@ def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/correction-restatement'); p.add_argument('--max-pages',type=int,default=100); a=p.parse_args()
  try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),max_pages=a.max_pages)
  except Exception as e: print(f'collector failed: {e}',file=__import__('sys').stderr); return 1
- print(json.dumps({'counts':r['counts'],'errors':len(r['errors'])},ensure_ascii=False)); return 1 if any(t['status']=='failed' for t in r['tasks']) else 0
+ print(json.dumps({'counts':r['counts'],'errors':len(r['errors']),'query_tasks_complete':r['query_tasks_complete'],'coverage_complete':r['coverage_complete']},ensure_ascii=False)); return 1 if any(t['status'] in ('failed','partial_pages_pending') for t in r['tasks']) else 0
 if __name__=='__main__': raise SystemExit(main())
