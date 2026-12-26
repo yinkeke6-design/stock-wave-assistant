@@ -95,6 +95,29 @@ def test_suspension_notice_intervals_classify_zero_volume_bars_with_pit_evidence
     assert all(x["source_public_at"] is None for x in events)
     assert all(len(x["source_payload_sha256"])==64 for x in events)
 
+def test_verified_delisting_date_closes_final_suspension_interval(tmp_path):
+    root=tmp_path/"artifacts";pages=root/"cninfo";pages.mkdir(parents=True)
+    identity_dir=root/"bse-current";identity_dir.mkdir(parents=True)
+    identity={"code":"920305","row_status":"delisted_candidate","outDate":"2026-07-30",
+        "outDate_verified":True,"source_url":"https://static.cninfo.com.cn/finalpage/2026-07-29/1225446929.PDF",
+        "source_pdf_pages":3,"source_payload_sha256":"a"*64,"source_ipo_pdf_hashes":["b"*64]}
+    (identity_dir/"bse_historical_identity.jsonl").write_text(json.dumps(identity)+"\n",encoding="utf-8")
+    (pages/"920305-page-001.json").write_text(json.dumps({"announcements":[{
+        "secCode":"920305","announcementId":"S1","announcementTitle":"股票停牌公告",
+        "adjunctUrl":"2026/S1.pdf"}]},ensure_ascii=False),encoding="utf-8")
+    bars=root/"bars.jsonl"
+    bars.write_text("".join(json.dumps({"code":"920305","trade_date":day,
+        "turnover_cny":0,"volume_shares":0})+"\\n" for day in
+        ("2026-04-30","2026-05-06","2026-07-08")),encoding="utf-8")
+    report=collect([pages],root,bars,root/"out",downloader=lambda _:b"%PDF",
+        pdf_reader=lambda _:( "公司股票自2026年4月30日开市起停牌。",1))
+    assert report["verified_event_rows"]==1
+    assert report["zero_volume_rows_covered_by_verified_suspension"]==3
+    assert report["zero_volume_rows_unclassified"]==0
+    assert report["verified_delisting_terminal_dates"]=={"920305":"2026-07-30"}
+    assert report["coverage_complete"] is True
+
+
 def test_ambiguous_suspension_date_does_not_classify_zero_volume_rows(tmp_path):
     root=tmp_path/"artifacts";pages=root/"cninfo";pages.mkdir(parents=True)
     (pages/"920000-page-001.json").write_text(json.dumps({"announcements":[{
