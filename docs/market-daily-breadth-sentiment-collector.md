@@ -193,3 +193,18 @@ Latest cross-audit remains fail-closed:
 - C2=false: 362 candidate identities (360 current + 2 delisted), only 57 rows with verified lifecycle dates, 305 current issuer admission dates missing, no complete historical master, and no hash-backed per-session expected/observed/suspended/missing reconciliation.
 - C6=false: 113/113 normalized market observations still lack row-matched official `source_public_at`, publisher URL, document ID and payload-hash provenance.
 - Contract decision: `PARTIAL_NOT_ACCEPTED`; no merge or deployment.
+
+
+## Corrected C6 semantics — data-class-aware provenance (2026-12-26)
+
+The previous rule requiring every market-sentiment row to carry an official first-public timestamp was incorrect for indicators calculated by this research system. A derived statistic such as advancing/declining counts, limit-up breadth, broken-board rate, consecutive-limit height, or prior-limit-up return is not an official publication event. It must never be assigned a fabricated exchange publication timestamp.
+
+C6 is now evaluated by record class:
+
+- `official_source_event`: require timezone-aware `source_public_at`, publisher, official URL, document ID, source field, and a locally retained payload whose SHA-256 matches.
+- `market_observation`: require the observation/trade date, named source/provider, timezone-aware `captured_at` and `known_at`, and retained source-payload path plus matching SHA-256. An official publication timestamp is optional and must remain null when the source does not publish one.
+- `derived_metric`: require observation date, formula ID/version, non-empty input dataset IDs, a retained input snapshot with matching SHA-256, and timezone-aware `computed_at`, `available_at`, and `known_at`. `source_public_at` is not applicable.
+
+C6 provenance PASS is not a blanket historical-PIT PASS. A derived row is eligible for a particular historical decision only when its evidenced `available_at` is no later than that decision's `pit_decision_at`. Backfilled calculations whose first availability is today cannot be represented as historically available years ago. If no defensible decision-time availability evidence exists, strict PIT remains false and the row must be excluded from historical strategy inputs.
+
+This correction changes the meaning of C6, not the truth of the current evidence. Existing Eastmoney/AkShare and SSE rows are not automatically reclassified as system-derived metrics; they remain source observations until actual input lineage and calculation are implemented. Existing C2 blockers are unchanged. Do not claim C6 or the domain contract passes until the live normalized rows satisfy their respective class rules.
