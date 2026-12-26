@@ -36,6 +36,23 @@ HEADERS = {
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
+def normalize_response_payload(payload: object) -> dict:
+    """Normalize CNINFO empty-search shape without hiding malformed responses."""
+    if not isinstance(payload, dict) or "announcements" not in payload:
+        keys = sorted(payload) if isinstance(payload, dict) else type(payload).__name__
+        raise ValueError(f"CNINFO response lacks announcements field; payload_keys={keys}")
+    rows = payload.get("announcements")
+    if rows is None:
+        rows = []
+    if not isinstance(rows, list):
+        raise ValueError(f"CNINFO announcements is not a list: {type(rows).__name__}")
+    normalized = dict(payload)
+    normalized["announcements"] = rows
+    if normalized.get("totalRecord") is None and normalized.get("totalRecordNum") is not None:
+        normalized["totalRecord"] = normalized.get("totalRecordNum")
+    return normalized
+
+
 def request_page(keyword: str, page: int, start_date: str = "2000-01-01", end_date: str | None = None, attempts: int = 4) -> dict:
     params = {
         "pageNum": str(page), "pageSize": str(PAGE_SIZE), "column": "bj",
@@ -52,9 +69,7 @@ def request_page(keyword: str, page: int, start_date: str = "2000-01-01", end_da
                 "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"}, method="POST")
             with urlopen(req, timeout=25) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-            if not isinstance(payload, dict) or not isinstance(payload.get("announcements"), list):
-                raise ValueError("CNINFO response lacks announcements array")
-            return payload
+            return normalize_response_payload(payload)
         except Exception as exc:
             last = f"{type(exc).__name__}: {exc}"
             if attempt < attempts:
