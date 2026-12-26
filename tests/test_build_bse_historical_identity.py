@@ -230,3 +230,36 @@ def test_complete_bounded_bse_scope_can_pass_when_all_lifecycle_sources_are_veri
     assert report["delisted_lifecycle_complete"] is True
     assert report["range_lifecycle_complete"] is True
     assert report["coverage_complete"] is True
+
+def test_current_issuer_delisting_risk_warning_is_not_promoted_to_delisted_identity(tmp_path):
+    current,current_manifest=write_current(tmp_path,[["920023","ST田野","20210101","xxgprq"]])
+    warning={
+        "code":"920023","name":"ST田野","announcement_title":"关于公司股票可能被实施重大违法强制退市的风险提示公告",
+        "ipoDate":None,"ipoDate_verified":False,"outDate":None,"outDate_verified":False,
+        "document_url":"https://static.cninfo.com.cn/risk.pdf","source_pdf_sha256":"a"*64
+    }
+    delisted,delisted_manifest=write_delisted(tmp_path,warning)
+    candidates=tmp_path/"range-candidates.jsonl";candidates.write_text("",encoding="utf-8")
+    range_manifest=tmp_path/"range-manifest.json";range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
+    out=tmp_path/"out"
+    report=build(current,current_manifest,delisted,delisted_manifest,out,
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+    rows=[json.loads(x) for x in (out/"bse_historical_identity.jsonl").read_text().splitlines()]
+    assert len(rows)==1 and rows[0]["row_status"]=="current"
+    assert report["delisted_candidate_rows"]==0
+    assert report["delisting_notice_candidates_not_promoted_to_issuer_lifecycle"]==1
+    assert report["coverage_complete"] is True
+
+
+def test_unverified_final_delisting_notice_keeps_lifecycle_coverage_blocked(tmp_path):
+    current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]])
+    notice={"code":"920680","name":"退市候选","announcement_title":"关于终止上市的公告",
+            "ipoDate":None,"ipoDate_verified":False,"outDate":None,"outDate_verified":False,
+            "document_url":"https://static.cninfo.com.cn/delist.pdf","source_pdf_sha256":"a"*64}
+    delisted,delisted_manifest=write_delisted(tmp_path,notice)
+    candidates=tmp_path/"range-candidates.jsonl";candidates.write_text("",encoding="utf-8")
+    range_manifest=tmp_path/"range-manifest.json";range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
+    report=build(current,current_manifest,delisted,delisted_manifest,tmp_path/"out",
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+    assert report["unverified_final_delistings"][0]["code"]=="920680"
+    assert report["coverage_complete"] is False
