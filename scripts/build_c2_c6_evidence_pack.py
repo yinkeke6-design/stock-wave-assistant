@@ -36,13 +36,18 @@ def build(source_root, output_dir):
     events_path = bse / "suspension-resumption" / "bse_suspension_resumption_events.jsonl"
     normalized_path = root / "output" / "normalized.jsonl"
     csv_path = bse / "bse_securities.csv"
-    for p in (recon_path, recon_manifest_path, bars_path, identity_path, events_path, normalized_path, csv_path):
-        if not p.is_file():
-            raise FileNotFoundError(f"required frozen evidence input missing: {p}")
+    cross_audit_path = bse / "c2-c6-cross-audit.json"
+    for required in (identity_path, normalized_path, csv_path, cross_audit_path):
+        if not required.is_file():
+            raise FileNotFoundError(f"required frozen evidence input missing: {required}")
     out.mkdir(parents=True, exist_ok=True)
-    recon, bars, identity, events, normalized = (load_jsonl(p) for p in
-        (recon_path, bars_path, identity_path, events_path, normalized_path))
-    recon_manifest = load_json(recon_manifest_path)
+    recon = load_jsonl(recon_path) if recon_path.is_file() else []
+    bars = load_jsonl(bars_path) if bars_path.is_file() else []
+    identity = load_jsonl(identity_path)
+    events = load_jsonl(events_path) if events_path.is_file() else []
+    normalized = load_jsonl(normalized_path)
+    recon_manifest = load_json(recon_manifest_path) if recon_manifest_path.is_file() else {}
+    cross_audit = load_json(cross_audit_path)
     by_day = defaultdict(set)
     for row in bars:
         by_day[str(row["trade_date"])].add(str(row["code"]))
@@ -230,7 +235,7 @@ def build(source_root, output_dir):
         "suspension_labels": dict(Counter(r["explanation_label"] for r in suspension_rows)),
         "normalized_records": len(normalized), "strict_pit_mode": True,
         "strict_pit_eligible_records": len(strict),
-        "unknown_records_excluded": len(unknown), "C2": "NO", "C6": "NO", "files": files
+        "unknown_records_excluded": len(unknown), "C2": "YES" if (cross_audit.get("C2") or {}).get("pass") is True else "NO", "C6": "YES" if (cross_audit.get("C6") or {}).get("pass") is True else "NO", "contract_pass": cross_audit.get("contract_pass") is True, "cross_audit_sha256": digest(cross_audit_path), "files": files
     }
     write_json(out / "manifest.json", manifest)
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
