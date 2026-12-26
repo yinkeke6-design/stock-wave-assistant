@@ -263,3 +263,14 @@ def test_unverified_final_delisting_notice_keeps_lifecycle_coverage_blocked(tmp_
                  range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
     assert report["unverified_final_delistings"][0]["code"]=="920680"
     assert report["coverage_complete"] is False
+
+def test_complete_cninfo_delisting_pagination_replaces_unneeded_per_code_kline_scan(tmp_path):
+    current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]])
+    delisted,delisted_manifest=write_delisted(tmp_path)
+    candidates=tmp_path/"range-candidates.jsonl";candidates.write_text("",encoding="utf-8")
+    out=tmp_path/"out"
+    report=build(current,current_manifest,delisted,delisted_manifest,out,
+                 range_candidates_jsonl=candidates)
+    assert report["range_discovery_complete"] is True
+    assert report["range_lifecycle_complete"] is True
+    assert report["coverage_complete"] is True
