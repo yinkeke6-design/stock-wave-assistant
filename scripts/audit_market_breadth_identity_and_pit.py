@@ -241,13 +241,15 @@ def audit(source_dir, bse_dir, market_dir):
             )
             if valid:
                 verified_derived += 1
-                decision_at = row.get("pit_decision_at")
-                if aware_timestamp(decision_at):
-                    try:
-                        if datetime.fromisoformat(row["available_at"].replace("Z", "+00:00")) <= datetime.fromisoformat(decision_at.replace("Z", "+00:00")):
-                            strict_pit_eligible += 1
-                    except (TypeError, ValueError):
-                        pass
+        if valid:
+            decision_at = row.get("pit_decision_at")
+            available_at = row.get("available_at") or row.get("known_at")
+            if aware_timestamp(decision_at) and aware_timestamp(available_at):
+                try:
+                    if datetime.fromisoformat(str(available_at).replace("Z", "+00:00")) <= datetime.fromisoformat(str(decision_at).replace("Z", "+00:00")):
+                        strict_pit_eligible += 1
+                except (TypeError, ValueError):
+                    pass
         if not valid and len(invalid_publication_examples) < 5:
             invalid_publication_examples.append({"row": index, "data_class": data_class, "evidence": evidence})
     c6_pass = bool(normalized) and (
