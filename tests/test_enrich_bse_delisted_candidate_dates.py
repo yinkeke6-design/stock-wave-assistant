@@ -36,3 +36,19 @@ def test_extracts_bse_listing_time_from_sponsor_work_summary():
     result=extract_ipo_date("本次证券上市时间 2021 年 11 月 15 日平移至北京证券交易所上市。")
     assert result["ipoDate"] == "2021-11-15"
     assert result["ipoDate_verified"] is True
+
+def test_risk_warning_is_not_downloaded_or_promoted_to_delisted_lifecycle(tmp_path):
+    import json
+    from pathlib import Path
+    from scripts.enrich_bse_delisted_candidate_dates import enrich
+    source=tmp_path/"candidates.jsonl"
+    row={"code":"920023","announcement_title":"关于公司股票可能被实施重大违法强制退市的风险提示公告",
+         "document_url":"https://static.cninfo.com.cn/risk.pdf"}
+    source.write_text(json.dumps(row,ensure_ascii=False)+"\\n",encoding="utf-8")
+    def no_download(_url):
+        raise AssertionError("risk warning PDF must not be downloaded for lifecycle enrichment")
+    report=enrich(source,tmp_path/"out",downloader=no_download)
+    enriched=json.loads((tmp_path/"out"/"bse_delisted_candidates_enriched.jsonl").read_text().splitlines()[0])
+    assert report["errors"]==[]
+    assert enriched["outDate_verified"] is False
+    assert enriched["outDate_status"]=="risk_warning_or_nonfinal_notice"
