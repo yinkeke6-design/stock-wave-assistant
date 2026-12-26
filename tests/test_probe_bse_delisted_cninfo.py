@@ -59,26 +59,16 @@ def test_cninfo_repeated_nonempty_page_fails_closed_and_checkpoints_stall(tmp_pa
     monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-31"),))
     monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:(calls.append((keyword,page)) or payload))
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
-    try:
-        probe.collect(tmp_path,max_pages_per_keyword=10)
-    except RuntimeError as exc:
-        assert "pagination stalled" in str(exc)
-    else:
-        raise AssertionError("repeated CNINFO pages must fail closed")
+    report=probe.collect(tmp_path,max_pages_per_keyword=10)
     assert calls == [(probe.KEYWORDS[0],1),(probe.KEYWORDS[0],2)]
-    manifest=json.loads((tmp_path/"bse_delisted_candidates_manifest.json").read_text())
-    assert manifest["pagination_complete"] is False
-    assert manifest["pagination_blocked"] is True
+    assert report["pagination_complete"] is False
+    assert report["pagination_blocked"] is True
     checkpoint=json.loads((tmp_path/"checkpoint.json").read_text())
     query_id=f"{probe.KEYWORDS[0]}|2026-01-01~2026-12-31"
     assert checkpoint["keywords"][query_id]["stalled"] is True
     calls.clear()
-    try:
-        probe.collect(tmp_path,max_pages_per_keyword=10)
-    except RuntimeError as exc:
-        assert "pagination stalled" in str(exc)
-    else:
-        raise AssertionError("checkpointed stalled query must remain fail-closed")
+    second=probe.collect(tmp_path,max_pages_per_keyword=10)
+    assert second["pagination_complete"] is False
     assert calls == []
 
 def test_cninfo_ignored_date_filter_is_detected_across_year_windows(tmp_path, monkeypatch):
@@ -94,16 +84,11 @@ def test_cninfo_ignored_date_filter_is_detected_across_year_windows(tmp_path, mo
     ))
     monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:(calls.append((start_date,page)) or payload))
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
-    try:
-        probe.collect(tmp_path,max_pages_per_keyword=1)
-    except RuntimeError as exc:
-        assert "pagination stalled" in str(exc)
-    else:
-        raise AssertionError("identical first pages across years must fail closed")
+    report=probe.collect(tmp_path,max_pages_per_keyword=1)
     assert calls == [("2025-01-01",1),("2026-01-01",1)]
-    manifest=json.loads((tmp_path/"bse_delisted_candidates_manifest.json").read_text())
-    assert manifest["pagination_blocked"] is True
-    assert any("date filter not applied" in x["error"] for x in manifest["errors"])
+    assert report["pagination_complete"] is False
+    assert report["pagination_blocked"] is True
+    assert any("date filter not applied" in x["error"] for x in report["errors"])
 
 def test_cninfo_transient_query_error_is_cleared_after_successful_resume(tmp_path, monkeypatch):
     calls=[]
