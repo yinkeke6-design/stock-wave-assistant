@@ -102,16 +102,29 @@ def collect(
     state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_existed and resume else {"tasks": {}}
     resumed = bool(checkpoint_existed and resume and state.get("tasks"))
     task_state = state.setdefault("tasks", {})
-    counts = {"successful_dates": 0, "rows": 0, "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
+    counts = {"successful_dates": 0, "rows": 0, "duplicate_rows_suppressed": 0, "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
     tasks: list[dict[str, Any]] = []
     processed_this_run = 0
 
-    known_keys = set()
+    # Normalize globally by immutable provider-row hash, not by query date.
+    # A provider may return overlapping snapshots for different date arguments.
+    normalized_by_hash: dict[str, dict[str, Any]] = {}
     if normalized_path.exists():
         for line in normalized_path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                item = json.loads(line)
-                known_keys.add((item.get("query_date"), item.get("row_sha256")))
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            row_hash = item.get("row_sha256")
+            if not row_hash:
+                continue
+            query_dates = list(dict.fromkeys(item.get("query_dates", [item.get("query_date")]) or []))
+            if row_hash in normalized_by_hash:
+                prior_dates = normalized_by_hash[row_hash].setdefault("query_dates", [])
+                prior_dates.extend(d for d in query_dates if d and d not in prior_dates)
+                counts["duplicate_rows_suppressed"] += 1
+            else:
+                item["query_dates"] = query_dates
+                normalized_by_hash[row_hash] = item
 
     for query_date in dates:
         prior = task_state.get(query_date, {})
@@ -141,7 +154,7 @@ def collect(
             task.update(status="empty_unverified", row_count=0)
             counts["empty_unverified"] += 1
         else:
-            raw_lines, normalized_lines = [], []
+            raw_lines = []
             for source_record in result:
                 row_hash = hashlib.sha256(
                     json.dumps(source_record, ensure_ascii=False, sort_keys=True, default=str).encode()
@@ -154,9 +167,10 @@ def collect(
                     "source_record_sha256": row_hash,
                 }, ensure_ascii=False, default=str))
                 event_date, event_date_field = extract_event_date(source_record)
-                normalized_lines.append(json.dumps({
+                normalized_item = {
                     "dataset_id": "historical_suspension_resumption",
                     "query_date": query_date,
+                    "query_dates": [query_date],
                     "event_date": event_date,
                     "event_date_basis": event_date_field,
                     "event_type": "suspension_resumption_candidate",
@@ -168,19 +182,26 @@ def collect(
                     "known_at": "UNKNOWN",
                     "observed_at": captured,
                     "captured_at": captured,
-                }, ensure_ascii=False, default=str))
+                }
+                if row_hash in normalized_by_hash:
+                    prior_dates = normalized_by_hash[row_hash].setdefault("query_dates", [])
+                    if query_date not in prior_dates:
+                        prior_dates.append(query_date)
+                    counts["duplicate_rows_suppressed"] += 1
+                else:
+                    normalized_by_hash[row_hash] = normalized_item
 
-            with raw_path.open("a", encoding="utf-8") as raw_out, normalized_path.open("a", encoding="utf-8") as norm_out:
+            with raw_path.open("a", encoding="utf-8") as raw_out:
                 for line in raw_lines:
                     raw_out.write(line + "\n")
-                for line in normalized_lines:
-                    item = json.loads(line)
-                    key = (query_date, item["row_sha256"])
-                    if key not in known_keys:
-                        norm_out.write(line + "\n")
-                        known_keys.add(key)
                 raw_out.flush()
-                norm_out.flush()
+            # Atomically persist the globally deduplicated normalized view before checkpointing.
+            normalized_tmp = normalized_path.with_suffix(normalized_path.suffix + ".tmp")
+            normalized_tmp.write_text(
+                "".join(json.dumps(item, ensure_ascii=False, default=str) + "\n" for item in normalized_by_hash.values()),
+                encoding="utf-8",
+            )
+            normalized_tmp.replace(normalized_path)
             task.update(status="candidate_rows_acquired", row_count=len(result), raw_rows=len(result))
             counts["rows"] += len(result)
             counts["successful_dates"] += 1
@@ -230,6 +251,8 @@ def collect(
         "counts": counts,
         "run_counts": counts,
         "cumulative_counts": cumulative_counts,
+        "normalized_unique_row_count": len(normalized_by_hash),
+        "normalized_deduplication_key": "source_record_sha256_global_across_query_dates",
         "persisted_raw_rows": persisted_raw_rows,
         "persisted_normalized_rows": persisted_normalized_rows,
         "raw_file": raw_path.name,
