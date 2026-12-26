@@ -167,6 +167,11 @@ jobs:
               printf '0\t%s\n' "CNINFO_DELISITING_SEARCH_COMPLETE" >> "$probe_status"
               break
             fi
+            if [ -s "$delisted_manifest" ] && python -c "import json,sys; raise SystemExit(0 if json.load(open(sys.argv[1])).get('pagination_blocked') is True else 1)" "$delisted_manifest"; then
+              printf '2\t%s\n' "CNINFO_PAGINATION_BLOCKED_REPEATED_PAGE" >> "$probe_status"
+              echo "CNINFO pageNum did not advance; stopping repeated requests and preserving UNKNOWN lifecycle dates"
+              break
+            fi
             if [ "$probe_rc" -eq 124 ] || [ "$remaining" -le "$budget" ]; then
               printf '124\t%s\n' "CNINFO_DELISITING_SEARCH_DEADLINE_OR_TIMEOUT" >> "$probe_status"
               break
