@@ -82,6 +82,24 @@ def test_ambiguous_suspension_date_does_not_classify_zero_volume_rows(tmp_path):
     assert report["coverage_complete"] is False
 
 
+
+def test_cninfo_inline_highlight_markup_does_not_hide_resumption_notice(tmp_path):
+    root=tmp_path/"artifacts";pages=root/"cninfo";pages.mkdir(parents=True)
+    (pages/"920039-page-001.json").write_text(json.dumps({"announcements":[{
+        "secCode":"831039","secName":"国义招标","announcementId":"R1",
+        "announcementTitle":"关于筹划重大资产重组事项的<em>复</em><em>牌</em>公告",
+        "adjunctUrl":"2023/R1.pdf"
+    }]},ensure_ascii=False),encoding="utf-8")
+    bars=root/"bars.jsonl"
+    bars.write_text(json.dumps({"code":"920039","trade_date":"2023-03-01","turnover_cny":0,"volume_shares":0})+"\\n")
+    report=collect([pages],root,bars,root/"out",downloader=lambda _:b"%PDF-R1",
+        pdf_reader=lambda _:("公司股票自2023年3月15日起复牌交易。",1))
+    events=[json.loads(x) for x in (root/"out/bse_suspension_resumption_events.jsonl").read_text().splitlines()]
+    assert report["candidate_notice_documents"]==1
+    assert report["verified_resumption_events"]==1
+    assert events[0]["event_date"]=="2023-03-15"
+    assert events[0]["announcement_title"]=="关于筹划重大资产重组事项的复牌公告"
+
 def test_live_cninfo_search_finds_missing_suspension_and_resumption_notices(tmp_path,monkeypatch):
     from scripts import probe_bse_suspension_resumption_notices as probe
     root=tmp_path/"artifacts";root.mkdir()
