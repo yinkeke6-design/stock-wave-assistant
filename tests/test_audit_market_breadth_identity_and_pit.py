@@ -243,6 +243,7 @@ def test_c6_accepts_market_observation_with_payload_lineage_not_official_publish
         "source_payload_path":"observation.json",
         "source_payload_sha256":hashlib.sha256(payload).hexdigest(),
         "captured_at":"2026-12-24T01:00:00+00:00",
+        "available_at":"2026-12-24T01:00:00+00:00",
         "known_at":"2026-12-24T01:00:00+00:00",
     }
     (market/"normalized.jsonl").write_text(json.dumps(row)+"\n")
