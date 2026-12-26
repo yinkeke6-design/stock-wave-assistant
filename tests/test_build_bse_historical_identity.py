@@ -96,8 +96,7 @@ def test_bse_identity_master_retains_920xxx_kline_only_candidates_without_promot
     range_manifest.write_text(json.dumps({"range_scan_complete":False}),encoding="utf-8")
     out=tmp_path/"out"
     report=build(current,current_manifest,delisted,delisted_manifest,out,
-                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest,
-                 official_delisting_jsonl=official,official_delisting_manifest_path=official_manifest)
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
     rows=[json.loads(x) for x in (out/"bse_historical_identity.jsonl").read_text().splitlines()]
     candidate=next(x for x in rows if x["code"]=="920305")
     assert report["historical_kline_candidate_rows"]==1
