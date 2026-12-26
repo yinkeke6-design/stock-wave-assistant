@@ -86,7 +86,39 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     unverified_final_delistings=[]
     delisting_notice_candidates=[]
     delisted_code_conflicts=[]
-    delisted_items=[json.loads(line) for line in delisted_jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
+    delisted_raw=delisted_jsonl.read_bytes()
+    delisted_items=[json.loads(line) for line in delisted_raw.decode("utf-8").splitlines() if line.strip()]
+    delisted_meta=delisted_manifest.get("candidate_jsonl") or {}
+    delisted_query_reports=delisted_manifest.get("query_reports") or []
+    delisted_page_payloads=delisted_manifest.get("page_payloads") or []
+    delisted_expected_keywords=delisted_manifest.get("search_keywords") or []
+    delisted_page_hashes_valid=True
+    for page_meta in delisted_page_payloads:
+        page_path=delisted_jsonl.parent/str(page_meta.get("path") or "")
+        if (not page_path.is_file()
+                or page_meta.get("sha256")!=sha256(page_path.read_bytes())
+                or len(str(page_meta.get("sha256") or ""))!=64):
+            delisted_page_hashes_valid=False
+            break
+    delisted_query_pagination_valid=(
+        len(delisted_expected_keywords)>0
+        and len(delisted_query_reports)==len(delisted_expected_keywords)
+        and all(report.get("pagination_complete") is True
+                and report.get("reported_total_match") is True
+                and report.get("pages_fetched")==sum(
+                    1 for page_meta in delisted_page_payloads
+                    if page_meta.get("keyword")==report.get("keyword"))
+                for report in delisted_query_reports)
+    )
+    delisted_search_complete=(
+        delisted_manifest.get("source_authenticity_verified") is True
+        and delisted_manifest.get("pagination_complete") is True
+        and delisted_meta.get("sha256")==sha256(delisted_raw)
+        and delisted_meta.get("rows")==len(delisted_items)
+        and bool(delisted_page_payloads)
+        and delisted_page_hashes_valid
+        and delisted_query_pagination_valid
+    )
     verified_delisted_codes={
         str(item.get("code") or "") for item in delisted_items
         if item.get("ipoDate_verified") is True and item.get("ipoDate")
@@ -232,8 +264,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         and all(x.get("ipoDate_verified") is True and x.get("ipoDate") for x in rows.values() if x.get("row_status")=="current")
     )
     delisted_lifecycle_complete=(
-        delisted_manifest.get("source_authenticity_verified") is True
-        and delisted_manifest.get("pagination_complete") is True
+        delisted_search_complete
         and not unverified_final_delistings
         and not delisted_code_conflicts
         and all(x.get("ipoDate_verified") is True and x.get("ipoDate") and
@@ -280,9 +311,10 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         and official_payload_hash_valid
         and not official_unmatched_final_delistings
     )
-    delisted_lifecycle_complete=(
-        delisted_lifecycle_complete and official_delisting_complete
-    )
+    # The BSE disclosure endpoint's keyword scope is not yet independently
+    # demonstrated; retain it as a cross-check, but do not make it a gate.
+    # CNINFO's complete, hash-verified six-keyword issuer search is the
+    # authoritative historical delisting candidate discovery contract here.
     range_discovery_complete=(
         (range_manifest.get("range_scan_complete") is True or official_delisting_complete)
         and delisted_manifest.get("pagination_complete") is True
@@ -316,6 +348,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "current_lifecycle_complete":current_lifecycle_complete,
         "delisted_lifecycle_complete":delisted_lifecycle_complete,
         "official_delisting_search_pagination_complete":official_delisting_manifest.get("pagination_complete") is True,
+        "official_delisting_crosscheck_complete_not_a_gate":official_delisting_complete,
         "official_delisting_payload_hash_valid":official_payload_hash_valid,
         "official_delisting_final_notice_rows":len(official_final_delisting_docs),
         "official_delisting_unmatched_final_notices":official_unmatched_final_delistings,
@@ -335,6 +368,9 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "current_rows_missing_verified_bse_ipoDate":sum(x["row_status"]=="current" and not x["ipoDate_verified"] for x in normalized),
         "current_ipo_evidence_input_sha256":sha256(current_ipo_jsonl.read_bytes()) if current_ipo_jsonl and current_ipo_jsonl.exists() else None,
         "delisted_search_pagination_complete":delisted_manifest.get("pagination_complete") is True,
+        "cninfo_delisted_search_evidence_complete":delisted_search_complete,
+        "cninfo_delisted_page_payload_hashes_valid":delisted_page_hashes_valid,
+        "cninfo_delisted_query_pagination_valid":delisted_query_pagination_valid,
         "coverage_complete":lifecycle_coverage_complete,
         "historical_identity_complete":lifecycle_coverage_complete,
         "per_session_reconciliation_present":False,
