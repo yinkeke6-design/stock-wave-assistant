@@ -10,6 +10,33 @@ def test_extract_explicit_suspension_and_resumption_dates():
     assert resumption["event_date"]=="2021-11-17"
     assert resumption["event_date_verified"] is True
 
+def test_effective_date_parser_ignores_retrospective_stop_date():
+    text=("公司于2025年6月27日停牌核查；经申请，公司股票自2025年7月7日开市起停牌，"
+          "停牌时间预计不超过5个交易日。")
+    result=extract_event_dates(text,"suspension")
+    assert result["event_date"]=="2025-07-07"
+    assert result["event_date_verified"] is True
+
+
+def test_pdf_body_keywords_do_not_create_opposite_notice_event(tmp_path):
+    root=tmp_path/"artifacts";pages=root/"cninfo";pages.mkdir(parents=True)
+    (pages/"920000-page-001.json").write_text(json.dumps({"announcements":[{
+        "secCode":"920000","announcementId":"S1","announcementTitle":"股票停牌公告",
+        "adjunctUrl":"2025/S1.pdf"}]},ensure_ascii=False),encoding="utf-8")
+    bars=root/"bars.jsonl"
+    bars.write_text(json.dumps({"code":"920000","trade_date":"2025-07-07",
+        "turnover_cny":0,"volume_shares":0})+"\\n",encoding="utf-8")
+    pdf_text=("公司于2025年6月27日停牌核查；公司股票自2025年7月7日开市起停牌，"
+              "预计于2025年7月14日前复牌。")
+    report=collect([pages],root,bars,root/"out",downloader=lambda _:b"%PDF",
+        pdf_reader=lambda _:(pdf_text,1))
+    events=[json.loads(x) for x in (root/"out/bse_suspension_resumption_events.jsonl").read_text().splitlines()]
+    assert len(events)==1
+    assert events[0]["event_type"]=="suspension"
+    assert events[0]["event_date"]=="2025-07-07"
+    assert report["verified_event_rows"]==1
+
+
 def test_effective_date_parser_ignores_estimated_resumption_deadline():
     from scripts.probe_bse_suspension_resumption_notices import extract_event_dates
     text=("经向北京证券交易所申请，公司股票自 2023 年 3 月 1 日起停牌，"
