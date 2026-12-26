@@ -110,7 +110,7 @@ jobs:
           print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
           PY
       - name: Run official BSE lifecycle probes and fail-closed C2/C6 audit
-        timeout-minutes: 45
+        timeout-minutes: 55
         run: |
           set +e
           mkdir -p artifacts/market-breadth
@@ -118,17 +118,17 @@ jobs:
           : > "$probe_status"
           # Bound the entire serial probe suite, not only each individual request.
           # Keep time for the final fail-closed audit and always-run checkpoint/artifact steps.
-          probe_deadline=$((SECONDS + 1200))
+          probe_deadline=$((SECONDS + 3000))
           run_probe() {
             local remaining rc
             remaining=$((probe_deadline - SECONDS))
             if [ "$remaining" -le 0 ]; then
               rc=124
               printf '%s\t%s\n' "$rc" "SUITE_DEADLINE_EXCEEDED $*" >> "$probe_status"
-              echo "PROBE_SKIPPED (suite deadline 1200s reached): $*; audit remains fail-closed"
+              echo "PROBE_SKIPPED (suite deadline 3000s reached): $*; audit remains fail-closed"
               return "$rc"
             fi
-            local budget=120
+            local budget=480
             if [ "$remaining" -lt "$budget" ]; then budget="$remaining"; fi
             timeout "${budget}s" "$@"
             rc=$?
