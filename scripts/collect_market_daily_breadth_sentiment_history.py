@@ -50,7 +50,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         sse_daily=getattr(ak,'stock_deal_daily_sse',None) or getattr(ak,'stock_sse_deal_daily')
         providers={'limit_up':lambda date:ak.stock_zt_pool_em(date=date),'limit_down':lambda date:ak.stock_zt_pool_dtgc_em(date=date),'broken_board':lambda date:ak.stock_zt_pool_zbgc_em(date=date),'previous_limit_up':lambda date:ak.stock_zt_pool_previous_em(date=date),'sse_turnover':lambda date:sse_daily(date=date)}
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True)
-    raw=outdir/'raw.jsonl'; normalized=outdir/'normalized.jsonl'; checkpoint=outdir/'checkpoint.json'
+    raw=outdir/'raw.jsonl'; normalized=outdir/'normalized.jsonl'; checkpoint=outdir/'checkpoint.json'; payload_dir=outdir/'source-payloads'; payload_dir.mkdir(exist_ok=True)
     state=json.loads(checkpoint.read_text(encoding='utf-8')) if checkpoint.exists() else {'completed':[]}
     completed=set(state.get('completed',[])); tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0,'resumed':0,'duplicate_primary_keys':0}
     seen_keys=set()
@@ -91,8 +91,16 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                             continue
                         seen_keys.add(pk)
                         known_at=captured
-                        record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'source_public_at_verified':row.get('source_public_at_verified') is True,'source_publication_evidence':row.get('source_publication_evidence') or {},'known_at':known_at,'captured_at':captured,'source_record':row}
-                        normalized_record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'source_public_at_verified':row.get('source_public_at_verified') is True,'source_publication_evidence':row.get('source_publication_evidence') or {},'known_at':known_at,'captured_at':captured,'fields':{str(k):v for k,v in row.items()}}
+                        payload_name=hashlib.sha256(pk.encode('utf-8')).hexdigest()+'.json'
+                        payload_path=payload_dir/payload_name
+                        payload_bytes=(json.dumps(row,ensure_ascii=False,sort_keys=True,default=str)+'\\n').encode('utf-8')
+                        if not payload_path.exists():
+                            payload_path.write_bytes(payload_bytes)
+                        payload_sha256=digest(payload_path)
+                        source_name='SSE daily turnover feed' if kind=='sse_turnover' else 'AkShare/Eastmoney limit-pool feed'
+                        common={'dataset_id':DATASET,'data_class':'market_observation','trade_date':date,'feed':kind,'source':source_name,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'source_public_at_verified':row.get('source_public_at_verified') is True,'source_publication_evidence':row.get('source_publication_evidence') or {},'source_payload_path':'source-payloads/'+payload_name,'source_payload_sha256':payload_sha256,'known_at':known_at,'captured_at':captured}
+                        record={**common,'source_record':row}
+                        normalized_record={**common,'fields':{str(k):v for k,v in row.items()}}
                         rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
                         nout.write(json.dumps(normalized_record,ensure_ascii=False,default=str)+'\n')
                         written+=1
