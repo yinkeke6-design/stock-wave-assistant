@@ -162,8 +162,9 @@ def test_c2_rejects_reconciliation_without_independent_roster_and_suspension_cla
     }))
     report=audit(src,bse,market)
     assert report["per_session_reconciliation_present"] is False
-    assert any("independent complete historical BSE roster" in x for x in report["C2"]["blockers"])
-    assert any("293 zero-volume" in x for x in report["C2"]["blockers"])
+    # Daily-bar reconciliation and zero-volume classification are not C2 issuer-lifecycle gates.
+    assert not any("independent complete historical BSE roster" in x for x in report["C2"]["blockers"])
+    assert not any("293 zero-volume" in x for x in report["C2"]["blockers"])
 
 
 def test_cli_returns_blocked_exit_code_when_contract_is_partial(monkeypatch):
