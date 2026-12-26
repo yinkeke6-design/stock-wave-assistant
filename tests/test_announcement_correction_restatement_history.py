@@ -3,7 +3,7 @@ from scripts.collect_announcement_correction_restatement_history import collect
 
 def test_collects_both_candidate_domains(tmp_path,monkeypatch):
     import scripts.collect_announcement_correction_restatement_history as mod
-    monkeypatch.setattr(mod,'query',lambda keyword,market,start,end,page,page_size:{'announcements':[{'announcementId':keyword+market,'adjunctUrl':'a.pdf','secCode':'600000','announcementTitle':keyword,'announcementTime':'2026-12-01'}],'totalpages':1})
+    monkeypatch.setattr(mod,'query',lambda keyword,market,start,end,page,page_size:{'announcements':[{'announcementId':keyword+market,'adjunctUrl':'a.pdf','secCode':'600000','announcementTitle':keyword,'announcementTime':'2026-12-01'}] if page==1 else [],'totalpages':1})
     monkeypatch.setattr(mod,'request',lambda url,**kw:b'%PDF-1.4 test')
     r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
     rows=[json.loads(x) for x in (tmp_path/'correction_restatement_candidates.jsonl').read_text().splitlines()]
@@ -38,17 +38,23 @@ def test_failed_tasks_resume_without_recollecting_completed_tasks(tmp_path, monk
     def fake_query(keyword, market, start, end, page, page_size):
         key = (keyword, market)
         calls[key] = calls.get(key, 0) + 1
-        if not failed_once["value"]:
+        if page == 2 and not failed_once["value"]:
             failed_once["value"] = True
-            raise RuntimeError("temporary CNINFO failure")
-        return {"announcements": [{"announcementId": keyword + market, "adjunctUrl": "a.pdf",
-                "secCode": "600000", "announcementTitle": keyword, "announcementTime": "2026-12-01"}],
-                "totalpages": 1}
+            raise RuntimeError("temporary CNINFO page-2 failure")
+        if page == 1:
+            return {"announcements": [{"announcementId": keyword + market, "adjunctUrl": "a.pdf",
+                    "secCode": "600000", "announcementTitle": keyword, "announcementTime": "2026-12-01"}],
+                    "totalpages": 1}
+        return {"announcements": [], "totalpages": 0}
 
     monkeypatch.setattr(mod, "query", fake_query)
     monkeypatch.setattr(mod, "request", lambda url, **kw: b"%PDF-1.4 test")
     first = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
     assert sum(t["status"] == "failed" for t in first["tasks"]) == 1
+    first_key = (next(iter(mod.SEARCHES.values()))[0], "sh")
+    saved_tasks = [json.loads(line) for line in (tmp_path / "tasks.jsonl").read_text().splitlines()]
+    first_task = [task for task in saved_tasks if (task["keyword"], task["market"]) == first_key][-1]
+    assert first_task["next_page"] == 2
     first_calls = sum(calls.values())
 
     second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
@@ -58,3 +64,33 @@ def test_failed_tasks_resume_without_recollecting_completed_tasks(tmp_path, monk
     assert len({(x["dataset_id"], x["announcement_id"]) for x in rows}) == len(rows)
     assert sum(calls.values()) == first_calls + 1
     assert second["coverage_complete"] is True
+
+
+def test_query_routes_each_market_to_its_exchange_column(monkeypatch):
+    from urllib.parse import parse_qs
+    import scripts.collect_announcement_correction_restatement_history as mod
+    seen = []
+    def fake_request(url, data=None, **kwargs):
+        seen.append(parse_qs(data.decode("utf-8"), keep_blank_values=True))
+        return b'{"announcements":[],"totalRecordNum":0,"totalpages":0}'
+    monkeypatch.setattr(mod, "request", fake_request)
+    for market in ("sz", "sh", "bj"):
+        mod.query("更正公告", market, "2026-12-01", "2026-12-02", 1, 30)
+    assert [item["column"][0] for item in seen] == ["szse", "sse", "bjse"]
+    assert all(item["plate"] == [""] for item in seen)
+
+
+def test_short_page_does_not_end_pagination_before_empty_page(tmp_path, monkeypatch):
+    import scripts.collect_announcement_correction_restatement_history as mod
+    calls = []
+    def fake_query(keyword, market, start, end, page, page_size):
+        calls.append(page)
+        if page == 1:
+            return {"announcements": [{"announcementId": keyword + market, "adjunctUrl": "a.pdf",
+                    "secCode": "600000", "announcementTitle": keyword}], "totalpages": 1}
+        return {"announcements": [], "totalpages": 1}
+    monkeypatch.setattr(mod, "query", fake_query)
+    monkeypatch.setattr(mod, "request", lambda url, **kw: b"%PDF-1.4 test")
+    result = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), page_size=30)
+    assert calls.count(2) == len(calls) // 2
+    assert all(task["terminal_empty_page_seen"] for task in result["tasks"])
