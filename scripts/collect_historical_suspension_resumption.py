@@ -290,6 +290,19 @@ def collect(
     # CONTRACT-v2 manifest adapter: preserve the real sampled scope while exposing
     # the common 33-domain evidence shape. No sampled window is promoted to full history.
     manifest["contract_version"] = "CONTRACT-v2"
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": [
+            "Only explicitly queried date windows are covered; continuous historical completeness is not established.",
+            "The provider endpoint has no page/cursor parameter or authoritative historical universe endpoint.",
+        ],
+    }
+    manifest["parameters"] = {
+        "requested_dates": dates,
+        "retries": retries,
+        "resume": resume,
+        "max_tasks": max_tasks,
+    }
     manifest["collector_entrypoint"] = "collector_entrypoint.py"
     manifest["source"] = {
         "name": "AkShare.stock_tfp_em",
