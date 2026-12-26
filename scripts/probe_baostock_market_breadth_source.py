@@ -79,8 +79,8 @@ def assess_contract_gate(report, bse_manifest=None, session_reconciliation=None)
     if not reconciliation_ok:
         c2_blockers.append("per-session expected/observed/suspended/missing reconciliation is absent or incomplete")
     c2 = not c2_blockers
-    c6 = report.get("source_public_at_verified") is True
-    return {"C2": {"pass": c2, "blockers": c2_blockers}, "C6": {"pass": c6, "blocker": None if c6 else "official source_public_at is not verified; retrieval known_at cannot substitute"}, "contract_pass": c2 and c6}
+    c6 = report.get("market_data_lineage_verified") is True
+    return {"C2": {"pass": c2, "blockers": c2_blockers}, "C6": {"pass": c6, "blocker": None if c6 else "BaoStock security-master probe does not assess market-row provenance; downstream C6 audit must validate official events, source observations, and derived metrics by data class."}, "contract_pass": c2 and c6}
 
 
 def main():
