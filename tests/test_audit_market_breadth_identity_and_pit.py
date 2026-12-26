@@ -252,3 +252,43 @@ def test_c6_accepts_market_observation_with_payload_lineage_not_official_publish
     assert report["records_with_verified_market_observation_lineage"] == 1
     assert report["records_with_verified_official_source_public_at"] == 0
     assert report["strict_pit_ready"] is False
+
+
+def test_strict_pit_accepts_market_observation_only_after_available_time(tmp_path):
+    import hashlib
+    src,bse,market=setup_inputs(tmp_path,[])
+    payload=b'{"trade_date":"20261223","source":"market feed"}'
+    (market/"observation.json").write_bytes(payload)
+    row={
+        "data_class":"market_observation","trade_date":"20261223",
+        "source":"market feed","source_payload_path":"observation.json",
+        "source_payload_sha256":hashlib.sha256(payload).hexdigest(),
+        "captured_at":"2026-12-24T01:00:00+00:00",
+        "available_at":"2026-12-24T01:00:00+00:00",
+        "known_at":"2026-12-24T01:00:00+00:00",
+        "pit_decision_at":"2026-12-24T02:00:00+00:00",
+    }
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    report=audit(src,bse,market)
+    assert report["C6"]["pass"] is True
+    assert report["strict_pit_ready"] is True
+
+
+def test_strict_pit_rejects_market_observation_available_after_decision(tmp_path):
+    import hashlib
+    src,bse,market=setup_inputs(tmp_path,[])
+    payload=b'{"trade_date":"20261223","source":"market feed"}'
+    (market/"observation.json").write_bytes(payload)
+    row={
+        "data_class":"market_observation","trade_date":"20261223",
+        "source":"market feed","source_payload_path":"observation.json",
+        "source_payload_sha256":hashlib.sha256(payload).hexdigest(),
+        "captured_at":"2026-12-24T03:00:00+00:00",
+        "available_at":"2026-12-24T03:00:00+00:00",
+        "known_at":"2026-12-24T03:00:00+00:00",
+        "pit_decision_at":"2026-12-24T02:00:00+00:00",
+    }
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    report=audit(src,bse,market)
+    assert report["C6"]["pass"] is True
+    assert report["strict_pit_ready"] is False
