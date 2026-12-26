@@ -105,6 +105,16 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
     errors = []
     query_reports = []
 
+    def page_signature(rows):
+        # CNINFO occasionally ignores pageNum and repeats the same first-page
+        # payload while returning a full page. Treat this as a source pagination
+        # failure, never as additional historical coverage.
+        return tuple(sorted(
+            str(row.get("announcementId") or row.get("adjunctUrl") or
+                (str(row.get("secCode") or "") + "|" + str(row.get("announcementTitle") or "")))
+            for row in rows
+        ))
+
     def persist():
         rows = sorted(candidates.values(), key=lambda r: (r["code"], r["source_public_at"] or "", r["announcement_id"]))
         body = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows).encode("utf-8")
@@ -131,6 +141,49 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         fetched = int(state.get("rows_fetched", 0))
         terminated = bool(state.get("terminated_by_short_page", False))
         title_keyword_hits = int(state.get("title_keyword_hits", 0))
+        # Rebuild page signatures from hash-verified checkpoint files. This
+        # also quarantines legacy checkpoints that already contain repeated pages.
+        seen_page_signatures = set()
+        repeated_checkpoint_page = False
+        for page_meta in page_hashes:
+            if page_meta.get("keyword") != keyword:
+                continue
+            raw_page = output / str(page_meta.get("path") or "")
+            if not raw_page.is_file() or sha256(raw_page.read_bytes()) != page_meta.get("sha256"):
+                continue
+            cached_payload = json.loads(raw_page.read_text(encoding="utf-8"))
+            signature = page_signature(cached_payload.get("announcements") or [])
+            if signature and signature in seen_page_signatures:
+                repeated_checkpoint_page = True
+                break
+            if signature:
+                seen_page_signatures.add(signature)
+        if repeated_checkpoint_page:
+            state["complete"] = False
+            state["pagination_blocker"] = "repeated_page_signature_in_checkpoint"
+            progress[keyword] = state
+            errors.append({"keyword": keyword, "page": state.get("next_page"),
+                           "error": "repeated page signature already present in durable checkpoint; pagination is not trusted"})
+            persist()
+            query_reports.append({
+                "keyword": keyword, "reported_total": expected_total,
+                "rows_fetched": fetched, "pages_fetched": state.get("pages_fetched", 0),
+                "reported_total_match": False, "terminated_by_short_page": False,
+                "pagination_complete": False, "pagination_blocker": state["pagination_blocker"],
+                "resumed_from_checkpoint": True,
+                "keyword_scope_verified": state.get("keyword_scope_verified") is True,
+            })
+            continue
+        if state.get("pagination_blocker"):
+            query_reports.append({
+                "keyword": keyword, "reported_total": expected_total,
+                "rows_fetched": fetched, "pages_fetched": state.get("pages_fetched", 0),
+                "reported_total_match": False, "terminated_by_short_page": False,
+                "pagination_complete": False, "pagination_blocker": state["pagination_blocker"],
+                "resumed_from_checkpoint": True,
+                "keyword_scope_verified": state.get("keyword_scope_verified") is True,
+            })
+            continue
         if state.get("complete") is True:
             if "keyword_scope_verified" not in state:
                 # Upgrade older durable checkpoints by auditing the retained raw pages,
@@ -168,6 +221,23 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 errors.append({"keyword": keyword, "page": page, "error": str(exc)})
                 break
             rows = payload.get("announcements") or []
+            signature = page_signature(rows)
+            if signature and signature in seen_page_signatures:
+                blocker = "repeated_page_signature"
+                progress[keyword] = {
+                    "next_page": page, "reported_total": expected_total,
+                    "rows_fetched": fetched, "pages_fetched": state.get("pages_fetched", page - 1),
+                    "terminated_by_short_page": False, "complete": False,
+                    "title_keyword_hits": title_keyword_hits,
+                    "keyword_scope_verified": (expected_total == 0 or title_keyword_hits > 0),
+                    "pagination_blocker": blocker,
+                }
+                errors.append({"keyword": keyword, "page": page,
+                               "error": "CNINFO returned an identical non-empty page payload; pageNum pagination is not advancing"})
+                persist()
+                break
+            if signature:
+                seen_page_signatures.add(signature)
             total = payload.get("totalRecord")
             if total is None:
                 total = payload.get("totalRecords")
@@ -250,6 +320,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
             "terminated_by_short_page": terminated,
             "pagination_complete": progress.get(keyword, {}).get("complete") is True,
             "keyword_scope_verified": progress.get(keyword, {}).get("keyword_scope_verified") is True,
+            "pagination_blocker": progress.get(keyword, {}).get("pagination_blocker"),
             "title_keyword_hits": progress.get(keyword, {}).get("title_keyword_hits", 0),
             "resumed_from_checkpoint": page > 1,
         })
@@ -267,7 +338,9 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         "candidate_unique_codes": len({r["code"] for r in out_rows}),
         "candidate_delisted_codes": len({r["code"] for r in out_rows}),
         "candidate_rows_with_official_publication_time": sum(bool(r["source_public_at_verified"]) for r in out_rows),
-        "pagination_complete": complete, "search_scope_verified": search_scope_verified, "coverage_complete": False,
+        "pagination_complete": complete,
+        "pagination_blocked": any(bool(v.get("pagination_blocker")) for v in progress.values()),
+        "search_scope_verified": search_scope_verified, "coverage_complete": False,
         "historical_identity_complete": False, "ipo_out_dates_verified": False,
         "search_keywords": list(KEYWORDS),
         "limitation": "Search results cover six official CNINFO title phrases within the Beijing market column. They are candidate disclosures, not proof of an exhaustive historical BSE roster; IPO dates and effective delisting dates remain UNKNOWN until verified from official PDFs.",
