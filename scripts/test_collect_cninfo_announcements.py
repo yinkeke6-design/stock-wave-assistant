@@ -51,3 +51,20 @@ def test_market_mapping_rejects_unknown_market():
     import pytest
     with pytest.raises(KeyError):
         m.query_page("unknown", date(2024, 1, 1), date(2024, 1, 31), 1, 30)
+
+
+def test_cninfo_exact_null_zero_result_is_normalized_to_empty(monkeypatch):
+    def fake_request(url, data=None, **kwargs):
+        return b'{"announcements":null,"totalRecordNum":0,"totalpages":0}'
+    monkeypatch.setattr(m, "request_bytes", fake_request)
+    payload = m.query_page("sz", date(2024, 1, 1), date(2024, 1, 31), 1, 30)
+    assert payload["announcements"] == []
+
+
+def test_cninfo_unexpected_null_response_remains_error(monkeypatch):
+    import pytest
+    def fake_request(url, data=None, **kwargs):
+        return b'{"announcements":null,"totalRecordNum":12,"totalpages":1}'
+    monkeypatch.setattr(m, "request_bytes", fake_request)
+    with pytest.raises(RuntimeError, match="unexpected CNINFO announcements field"):
+        m.query_page("sz", date(2024, 1, 1), date(2024, 1, 31), 1, 30)
