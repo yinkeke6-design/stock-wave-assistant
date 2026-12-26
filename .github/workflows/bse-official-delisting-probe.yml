@@ -5,6 +5,8 @@ on:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
     paths:
       - 'scripts/reconcile_bse_official_daily_bars.py'
+      - 'scripts/probe_bse_suspension_resumption_notices.py'
+      - 'tests/test_probe_bse_suspension_resumption_notices.py'
       - 'tests/test_reconcile_bse_official_daily_bars.py'
       - 'scripts/probe_bse_official_universe.py'
       - 'tests/test_probe_bse_official_universe.py'
@@ -43,7 +45,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest requests pypdf
-      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py tests/test_probe_bse_official_kline.py tests/test_probe_bse_920_code_range.py tests/test_reconcile_bse_official_daily_bars.py
+      - run: python -m pytest -q tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_probe_bse_delisted_cninfo.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py tests/test_probe_bse_official_kline.py tests/test_probe_bse_920_code_range.py tests/test_reconcile_bse_official_daily_bars.py tests/test_probe_bse_suspension_resumption_notices.py
       - name: Query CNINFO delisting candidate archive
         timeout-minutes: 3
         run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
@@ -86,6 +88,17 @@ jobs:
             --start-date 2021-11-15 \
             --workers 2 \
             --sleep-seconds 0.25
+
+      - name: Acquire issuer-specific suspension and resumption notices for zero-volume rows
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          python scripts/probe_bse_suspension_resumption_notices.py \
+            --artifact-root artifacts \
+            --bars-jsonl artifacts/bse-official-kline-history/bse_official_daily_bars.jsonl \
+            --output artifacts/bse-suspension-resumption \
+            --workers 2 \
+            --live-search || echo 'Suspension/resumption evidence incomplete; zero-volume rows remain UNKNOWN'
 
       - name: Restore 920xxx scan checkpoint
         uses: actions/cache@v4
