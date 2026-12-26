@@ -678,6 +678,7 @@ def validate(
 
     return {
         "dataset_id": manifest.get("dataset_id"),
+        "acceptance_tier": tier,
         "status": "PASS" if not errors else "BLOCKED",
         "task_count": len(tasks),
         "raw_file_verified": raw_path is not None,
