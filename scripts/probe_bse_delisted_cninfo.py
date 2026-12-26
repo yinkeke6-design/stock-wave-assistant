@@ -18,7 +18,15 @@ KEYWORDS = ("终止上市暨摘牌", "终止上市并摘牌", "终止上市", "�
 PAGE_SIZE = 30
 # CNINFO silently wraps pageNum > 100 back to page 1 for broad searches.
 # Partition broad historical searches by calendar year to keep every query bounded.
-DATE_WINDOWS = tuple((f"{year}-01-01", f"{year}-12-31") for year in range(2000, datetime.now().year)) + ((f"{datetime.now().year}-01-01", datetime.now().date().isoformat()),)
+# The Beijing Stock Exchange began trading on 2021-11-15. Earlier CNINFO
+# disclosure pages describe NEEQ-era history, not BSE issuer delistings.
+DATE_WINDOWS = tuple(
+    (
+        "2021-11-15" if year == 2021 else f"{year}-01-01",
+        f"{year}-12-31" if year < datetime.now().year else datetime.now().date().isoformat(),
+    )
+    for year in range(2021, datetime.now().year + 1)
+)
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
     "Referer": REFERER,
@@ -94,6 +102,9 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
     if checkpoint.get("schema") not in (None, schema):
         checkpoint = {}
     if checkpoint.get("search_keywords") not in (None, list(KEYWORDS)):
+        checkpoint = {}
+    expected_date_windows = [{"start": a, "end": b} for a, b in DATE_WINDOWS]
+    if checkpoint.get("date_windows") not in (None, expected_date_windows):
         checkpoint = {}
     progress = checkpoint.get("keywords", {})
     candidates = {}
