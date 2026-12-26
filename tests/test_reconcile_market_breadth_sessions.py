@@ -50,5 +50,5 @@ def test_bse_probe_exposes_current_history_boundary_and_never_claims_delisted_hi
         BSE_HISTORICAL_DELISTED_COVERAGE_VERIFIED,
     )
 
-    assert BSE_DAILY_HISTORY_START_DATE == "20210101"
+    assert BSE_DAILY_HISTORY_START_DATE == "20211115"
     assert BSE_HISTORICAL_DELISTED_COVERAGE_VERIFIED is False
