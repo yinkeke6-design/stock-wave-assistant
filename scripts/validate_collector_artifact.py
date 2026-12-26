@@ -15,8 +15,45 @@ from urllib.request import Request, urlopen
 from typing import Any
 
 GOOD_STATUSES = {"acquired", "completed"}
+CONTEXT_STATUSES = GOOD_STATUSES | {"candidate_rows_acquired", "acquired_unverified"}
 PIT_FIELDS = ("report_period", "source_public_at", "known_at", "captured_at")
 TRUSTED_SOURCE_HOSTS = {"sse.com.cn", "szse.cn", "bse.cn", "cninfo.com.cn", "csrc.gov.cn", "pbc.gov.cn", "gov.cn"}
+ACCEPTANCE_TIERS = {"T1_CORE_FACTS", "T2_CORPORATE_CONTEXT", "T3_MARKET_AUXILIARY"}
+DATASET_ACCEPTANCE_TIERS = {
+    "shareholders_institutions_funds": "T2_CORPORATE_CONTEXT",
+    "company_products_technology_patents": "T1_CORE_FACTS",
+    "customers_suppliers_orders_capacity_yield": "T1_CORE_FACTS",
+    "industry_supply_demand_profit_chain": "T2_CORPORATE_CONTEXT",
+    "historical_suspension_resumption": "T2_CORPORATE_CONTEXT",
+    "historical_price_limit_rules": "T2_CORPORATE_CONTEXT",
+    "historical_st_board_rules": "T2_CORPORATE_CONTEXT",
+    "announcement_fulltext_pdf_archive": "T1_CORE_FACTS",
+    "announcement_correction_version_history": "T1_CORE_FACTS",
+    "shareholder_top10_and_control_changes": "T2_CORPORATE_CONTEXT",
+    "institutional_fund_holdings": "T2_CORPORATE_CONTEXT",
+    "research_visits_history": "T2_CORPORATE_CONTEXT",
+    "pledge_reduction_unlocks_history": "T2_CORPORATE_CONTEXT",
+    "lhb_institutional_trading_history": "T3_MARKET_AUXILIARY",
+    "company_product_patent_certification_history": "T1_CORE_FACTS",
+    "company_customer_supplier_order_history": "T1_CORE_FACTS",
+    "production_capacity_mass_production_yield_history": "T1_CORE_FACTS",
+    "industry_price_inventory_capacity_history": "T2_CORPORATE_CONTEXT",
+    "industry_supply_demand_profit_pool_history": "T2_CORPORATE_CONTEXT",
+    "policy_news_original_source_archive": "T1_CORE_FACTS",
+    "financial_statement_restatement_versions": "T1_CORE_FACTS",
+    "corporate_action_event_history": "T2_CORPORATE_CONTEXT",
+    "issuer_legal_entity_control_asset_history": "T1_CORE_FACTS",
+    "security_listing_delisting_name_change_history": "T1_CORE_FACTS",
+    "security_identifier_crosswalk_history": "T1_CORE_FACTS",
+    "security_board_st_risk_status_history": "T2_CORPORATE_CONTEXT",
+    "macro_industry_market_time_series": "T2_CORPORATE_CONTEXT",
+    "historical_index_constituents_weights": "T3_MARKET_AUXILIARY",
+    "margin_financing_short_selling_history": "T3_MARKET_AUXILIARY",
+    "block_trade_history": "T3_MARKET_AUXILIARY",
+    "share_capital_free_float_history": "T3_MARKET_AUXILIARY",
+    "insider_management_share_trade_history": "T2_CORPORATE_CONTEXT",
+    "market_daily_breadth_turnover_sentiment_history": "T3_MARKET_AUXILIARY",
+}
 
 def parse_timestamp(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
