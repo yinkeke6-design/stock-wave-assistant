@@ -121,3 +121,37 @@ def test_enrich_uses_explicit_bse_conversion_date_from_delisting_pdf(tmp_path, m
     assert row["outDate"] == "2022-07-25"
     assert row["outDate_verified"] is True
     assert row["ipo_date_evidence_kind"] == "bse_transition_date_in_official_delisting_notice"
+
+
+
+def test_does_not_use_received_delisting_consent_date_as_ipo_date():
+    text = (
+        "公司于2022年4月25日收到北京证券交易所下发的同意函，"
+        "同意公司于2022年4月26日在北交所终止上市。"
+    )
+    result = extract_ipo_date(text)
+    assert result["ipoDate"] is None
+    assert result["ipoDate_verified"] is False
+
+
+def test_delisting_enrichment_keeps_ipo_unknown_without_bse_conversion_evidence(tmp_path, monkeypatch):
+    import json
+    import scripts.enrich_bse_delisted_candidate_dates as module
+
+    source = tmp_path / "candidates.jsonl"
+    source.write_text(json.dumps({
+        "code": "832317",
+        "announcement_title": "关于公司股票在北京证券交易所终止上市的公告",
+        "document_url": "https://static.cninfo.com.cn/finalpage/2022-04-25/1213098305.PDF",
+    }, ensure_ascii=False) + "\\n", encoding="utf-8")
+    pdf_text = (
+        "公司于2022年4月25日收到北京证券交易所下发的同意函，"
+        "同意公司于2022年4月26日在北交所终止上市。"
+    )
+    monkeypatch.setattr(module, "_read_pdf", lambda _raw: (pdf_text, 1))
+    module.enrich(source, tmp_path / "out", downloader=lambda _url: b"%PDF-test")
+    row = json.loads((tmp_path / "out" / "bse_delisted_candidates_enriched.jsonl").read_text().splitlines()[0])
+    assert row["outDate"] == "2022-04-26"
+    assert row["outDate_verified"] is True
+    assert row["ipoDate"] is None
+    assert row["ipoDate_verified"] is False
