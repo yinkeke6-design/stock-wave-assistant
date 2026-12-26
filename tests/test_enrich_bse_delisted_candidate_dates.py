@@ -73,3 +73,24 @@ def test_bse_transfer_out_parser_does_not_confuse_notice_receipt_date_with_effec
     result = extract_out_date(text)
     assert result["outDate"] == "2022-07-18"
     assert result["outDate_verified"] is True
+
+
+def test_extracts_bse_dates_when_pdf_line_wrap_splits_termination_phrase():
+    text = (
+        "同意公司于2022年7月25日起在北交所终止\\n"
+        "上市。"
+    )
+    result = extract_out_date(text)
+    assert result["outDate"] == "2022-07-25"
+    assert result["outDate_verified"] is True
+
+
+def test_extracts_bse_conversion_date_from_same_year_transition_notice():
+    text = (
+        "公司于2021年8月31日召开临时股东大会，"
+        "同年11月15日北京证券交易所设立，公司身份转换为北交所上市公司。"
+    )
+    result = extract_ipo_date(text)
+    assert result["ipoDate"] == "2021-11-15"
+    assert result["ipoDate_verified"] is True
+    assert result["ipoDate_status"] == "verified_bse_exchange_conversion_date"
