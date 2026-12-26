@@ -130,7 +130,7 @@ def collect(
     if normalized_path.exists() and counts["duplicate_rows_suppressed"]:
         normalized_tmp = normalized_path.with_suffix(normalized_path.suffix + ".tmp")
         normalized_tmp.write_text(
-            "".join(json.dumps(item, ensure_ascii=False, default=str) + "\\n" for item in normalized_by_hash.values()),
+            "".join(json.dumps(item, ensure_ascii=False, default=str) + "\n" for item in normalized_by_hash.values()),
             encoding="utf-8",
         )
         normalized_tmp.replace(normalized_path)
