@@ -126,26 +126,49 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     captured_at=datetime.now(timezone.utc).isoformat()
     run_id=os.environ.get('GITHUB_RUN_ID')
     raw_records=[json.loads(line) for line in raw.open(encoding='utf-8') if line.strip()]
-    # A timestamp string alone is not publication evidence. Match the C6
-    # auditor's minimum provenance contract before allowing strict PIT readiness.
-    def has_publication_provenance(row):
-        evidence=row.get('source_publication_evidence') or {}
-        return (
-            row.get('source_public_at_verified') is True
-            and bool(row.get('source_public_at'))
-            and evidence.get('published_at') == row.get('source_public_at')
-            and bool(evidence.get('document_id'))
-            and bool(evidence.get('source_field'))
-            and bool(evidence.get('source_payload_path'))
-            and len(str(evidence.get('source_payload_sha256') or '')) == 64
-            and bool(evidence.get('publisher'))
-            and bool(evidence.get('url'))
-            and (outdir / str(evidence.get('source_payload_path') or '__missing__')).is_file()
-            and digest(outdir / str(evidence.get('source_payload_path') or '__missing__')) == evidence.get('source_payload_sha256')
-        )
-    pit_source_public_count=sum(1 for row in raw_records if has_publication_provenance(row))
-    pit_known_count=sum(1 for row in raw_records if row.get('known_at'))
-    strict_pit_ready=bool(raw_records) and pit_source_public_count==len(raw_records) and pit_known_count==len(raw_records)
+    # C6 is data-class aware: source observations need retained payload lineage;
+    # derived metrics need reproducible input lineage; only publication events
+    # require an official first-public timestamp/document.
+    def has_class_provenance(row):
+        data_class=row.get('data_class') or row.get('record_class')
+        if data_class=='market_observation':
+            payload=outdir/str(row.get('source_payload_path') or '__missing__')
+            return (bool(row.get('trade_date')) and bool(row.get('source') or row.get('provider'))
+                    and bool(row.get('captured_at')) and bool(row.get('known_at'))
+                    and payload.is_file() and digest(payload)==row.get('source_payload_sha256'))
+        if data_class=='derived_metric':
+            snapshot=outdir/str(row.get('input_snapshot_path') or '__missing__')
+            return (bool(row.get('observation_date')) and bool(row.get('formula_id'))
+                    and bool(row.get('formula_version')) and bool(row.get('input_dataset_ids'))
+                    and snapshot.is_file() and digest(snapshot)==row.get('input_snapshot_sha256')
+                    and bool(row.get('computed_at')) and bool(row.get('available_at')) and bool(row.get('known_at')))
+        if data_class=='official_source_event':
+            evidence=row.get('source_publication_evidence') or {}
+            payload=outdir/str(evidence.get('source_payload_path') or '__missing__')
+            return (row.get('source_public_at_verified') is True and bool(row.get('source_public_at'))
+                    and evidence.get('published_at')==row.get('source_public_at')
+                    and bool(evidence.get('document_id')) and bool(evidence.get('source_field'))
+                    and bool(evidence.get('publisher')) and bool(evidence.get('url'))
+                    and payload.is_file() and digest(payload)==evidence.get('source_payload_sha256'))
+        return False
+    c6_lineage_count=sum(1 for row in raw_records if has_class_provenance(row))
+    strict_pit_eligible_count=0
+    for row in raw_records:
+        decision=row.get('pit_decision_at')
+        if not decision:
+            continue
+        try:
+            decision_dt=datetime.fromisoformat(str(decision).replace('Z','+00:00'))
+            available=row.get('available_at')
+            if not available and row.get('data_class')=='official_source_event':
+                available=row.get('known_at')
+            available_dt=datetime.fromisoformat(str(available).replace('Z','+00:00'))
+            if decision_dt.tzinfo is not None and available_dt.tzinfo is not None and available_dt<=decision_dt:
+                strict_pit_eligible_count+=1
+        except (TypeError,ValueError):
+            pass
+    c6_provenance_complete=bool(raw_records) and c6_lineage_count==len(raw_records)
+    strict_pit_ready=bool(raw_records) and strict_pit_eligible_count==len(raw_records)
     counts['rows_new_this_process']=counts['rows']
     counts['rows']=len(raw_records)
     forced_kill=os.environ.get('COLLECTOR_FORCED_KILL_RESUME_CONFIRMED')=='1' and counts['resumed']>0
@@ -166,7 +189,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         'coverage_complete':False,
         'historical_breadth_source_candidate':{'source':'BaoStock full-history daily bars','source_run_id':48123450347,'artifact_id':16282360967,'artifact_sha256':'617862abfdaf26107e091d17c4c1175ac19b80101d59aa3ce4a16723cf6496d2','reported_securities':5568,'reported_daily_rows':18767274,'reported_exchange_sessions':8781,'reported_breadth_days':8721,'date_range':['1990-12-19','2026-12-09'],'bse_included':False,'historical_delisted_bse_coverage':False,'eligible_for_c2_pass':False},
         'pagination':{'mode':'per-date-per-feed durable checkpoint','resumed':counts['resumed']>0,'resume_verified':forced_kill,'checkpoint':{'path':checkpoint.name,'sha256':digest(checkpoint)}},
-        'strict_pit_ready':strict_pit_ready,
+        'c6_provenance_complete':c6_provenance_complete,\n        'c6_provenance_verified_rows':c6_lineage_count,\n        'c6_provenance_missing_rows':len(raw_records)-c6_lineage_count,\n        'strict_pit_eligible_count':strict_pit_eligible_count,\n        'strict_pit_ready':strict_pit_ready,
         'pit_evidence':{'records':len(raw_records),'source_public_at_present':pit_source_public_count,'source_public_at_missing':len(raw_records)-pit_source_public_count,'known_at_present':pit_known_count,'known_at_missing':len(raw_records)-pit_known_count,'known_at_semantics':'first_observed_and_persisted_at_utc','captured_at_semantics':'retrieval_time_only','strict_pit_ready':strict_pit_ready},
         'first_public_at':None,
         'known_at':None,
