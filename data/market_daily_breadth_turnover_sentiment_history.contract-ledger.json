@@ -1166,5 +1166,69 @@
     "current_evidence": "New collector output is classified as market_observation with row-level payload path/hash and captured_at/available_at/known_at. Historical artifacts created before this change are not retroactively rewritten. No derived_metric pipeline has yet been delivered.",
     "C6": false,
     "contract_pass": false
+  },
+  "notice_evidence_fix_2026_12_26": {
+    "status": "implemented_waiting_live_actions_validation",
+    "prior_run_id": "51902710614",
+    "prior_artifact_id": "17894881846",
+    "observed_prior_output": {
+      "candidate_notice_documents": 64,
+      "event_rows": 125,
+      "verified_event_rows": 7,
+      "verified_suspension_events": 0,
+      "zero_volume_kline_rows": 293,
+      "zero_volume_rows_unclassified": 293
+    },
+    "root_causes": [
+      "C2 reconciler incorrectly required source_public_at_verified and timezone-aware source_public_at for each suspension/resumption event.",
+      "CNINFO title search highlighting inserts inline HTML between characters, e.g. <em>复</em><em>牌</em>, causing valid resumption notices to be filtered out.",
+      "The event-date parser searched a broad text window and treated estimated resumption deadlines as conflicting effective suspension dates."
+    ],
+    "fixes": [
+      {
+        "path": "scripts/reconcile_bse_official_daily_bars.py",
+        "commit": "fb4c8ca8b4aa3ee4f651c5239a5a80adfc2b7be8",
+        "change": "C2 now validates official notice identity, URL, raw-page payload hash, PDF hash and explicit effective date without requiring publication time."
+      },
+      {
+        "path": "scripts/probe_bse_suspension_resumption_notices.py",
+        "commits": [
+          "bcb56a85dea1b242fd89ab1bb20a4f7532beb728",
+          "d8cc2c53b2b42d8f729d5b8a4162790d821d9c6b",
+          "27bdaaa6919970fafdf9b55eb25115ccd6d479ca",
+          "90e08bd67968da68b96c781ad9d53f2643bcd625"
+        ],
+        "change": "Extract only explicit effective dates; normalize HTML-highlighted titles; separate source_event_evidence from optional publication-time metadata."
+      },
+      {
+        "path": "tests/test_probe_bse_suspension_resumption_notices.py",
+        "commits": [
+          "b7f727ce199c0bf8c2f301422455a2a08e49e8df",
+          "8128a74e04f55e40269081a92f864746f184e6b0",
+          "49a7dc277d8bb744e2081f4775f5491f39356b3f"
+        ],
+        "change": "Cover exact effective dates, estimated deadlines and highlighted resumption titles."
+      },
+      {
+        "path": "tests/test_reconcile_bse_official_daily_bars.py",
+        "commit": "393c9944241cbd7fb304b3412e1d7a6672943af7",
+        "change": "C2 suspension interval regression fixture has publication_time_status UNKNOWN and no source_public_at."
+      }
+    ],
+    "retained_raw_archive_diagnostic": {
+      "newly_discovered_resumption_documents": 19,
+      "status": "title matches found in the retained CNINFO raw-page archive; corresponding PDFs and effective dates require live collection and verification"
+    },
+    "local_checks": {
+      "effective_date_parser_examples": "4/4 passed",
+      "html_highlight_normalization": "passed",
+      "full_pytest_and_live_actions": "not_yet_run"
+    },
+    "gates": {
+      "C2": false,
+      "C6": false,
+      "contract_pass": false
+    },
+    "no_merge_or_deployment": true
   }
 }
