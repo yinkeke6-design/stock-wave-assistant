@@ -25,7 +25,7 @@ def test_pdf_body_keywords_do_not_create_opposite_notice_event(tmp_path):
         "adjunctUrl":"2025/S1.pdf"}]},ensure_ascii=False),encoding="utf-8")
     bars=root/"bars.jsonl"
     bars.write_text(json.dumps({"code":"920000","trade_date":"2025-07-07",
-        "turnover_cny":0,"volume_shares":0})+"\\n",encoding="utf-8")
+        "turnover_cny":0,"volume_shares":0})+"\n",encoding="utf-8")
     pdf_text=("公司于2025年6月27日停牌核查；公司股票自2025年7月7日开市起停牌，"
               "预计于2025年7月14日前复牌。")
     report=collect([pages],root,bars,root/"out",downloader=lambda _:b"%PDF",
