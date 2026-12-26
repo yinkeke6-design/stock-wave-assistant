@@ -2,13 +2,25 @@
 """Assemble a fail-closed BSE current + verified delisted lifecycle candidate master."""
 from __future__ import annotations
 import argparse,csv,hashlib,json,re
-from datetime import datetime,timezone
+from datetime import date,datetime,timezone
 from pathlib import Path
 
 BSE_SOURCE="https://www.bse.cn/nqxxController/nqxxCnzq.do"
 CNINFO_SOURCE="https://www.cninfo.com.cn/new/hisAnnouncement/query"
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
+
+def _date_value(value):
+    raw=str(value or "").strip()
+    if re.fullmatch(r"\\d{8}",raw):
+        return datetime.strptime(raw,"%Y%m%d").date()
+    return date.fromisoformat(raw)
+
+def _lifecycle_dates_ordered(ipo_date,out_date):
+    try:
+        return _date_value(ipo_date) <= _date_value(out_date)
+    except (TypeError,ValueError):
+        return False
 
 def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delisted_manifest_path:Path,output:Path,current_ipo_jsonl:Path|None=None,range_candidates_jsonl:Path|None=None,range_manifest_path:Path|None=None,range_ipo_jsonl:Path|None=None,official_delisting_jsonl:Path|None=None,official_delisting_manifest_path:Path|None=None)->dict:
     output.mkdir(parents=True,exist_ok=True)
@@ -151,6 +163,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         str(item.get("code") or "") for item in delisted_items
         if item.get("ipoDate_verified") is True and item.get("ipoDate")
         and item.get("outDate_verified") is True and item.get("outDate")
+        and _lifecycle_dates_ordered(item.get("ipoDate"),item.get("outDate"))
     }
     for item in delisted_items:
         code=str(item.get("code") or "")
@@ -160,7 +173,8 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         explicit_final=item.get("outDate_verified") is True
         title_final=any(term in title for term in ("终止上市","终止挂牌","摘牌","退市公告","退市决定")) and not risk_notice
         lifecycle_verified=(item.get("ipoDate_verified") is True and bool(item.get("ipoDate"))
-                            and item.get("outDate_verified") is True and bool(item.get("outDate")))
+                            and item.get("outDate_verified") is True and bool(item.get("outDate"))
+                            and _lifecycle_dates_ordered(item.get("ipoDate"),item.get("outDate")))
         if code in current_codes and not lifecycle_verified:
             if explicit_final or title_final:
                 delisted_code_conflicts.append(code)
@@ -171,7 +185,15 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             continue
         if not lifecycle_verified:
             if (title_final or explicit_final) and code not in verified_delisted_codes:
-                unverified_final_delistings.append({"code":code,"title":title,"status":"effective_dates_unverified"})
+                date_order_invalid=(
+                    item.get("ipoDate_verified") is True and item.get("outDate_verified") is True
+                    and bool(item.get("ipoDate")) and bool(item.get("outDate"))
+                    and not _lifecycle_dates_ordered(item.get("ipoDate"),item.get("outDate"))
+                )
+                unverified_final_delistings.append({
+                    "code":code,"title":title,
+                    "status":"ipo_date_after_effective_delisting" if date_order_invalid else "effective_dates_unverified"
+                })
             else:
                 # Risk warnings are not proof that a delisting became effective,
                 # including for issuers absent from today's roster.
@@ -387,6 +409,12 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "lifecycle_coverage_complete":lifecycle_coverage_complete,
         "historical_kline_range_manifest_sha256":sha256(range_manifest_path.read_bytes()) if range_manifest_path and range_manifest_path.exists() else None,
         "delisted_lifecycle_rows_with_verified_ipo_and_out_dates":len(verified_lifecycle),
+        "delisted_lifecycle_rows_with_invalid_date_order":sum(
+            x.get("ipoDate_verified") is True and x.get("outDate_verified") is True
+            and bool(x.get("ipoDate")) and bool(x.get("outDate"))
+            and not _lifecycle_dates_ordered(x.get("ipoDate"),x.get("outDate"))
+            for x in delisted_items
+        ),
         "combined_candidate_rows":len(normalized),
         "combined_unique_codes":len({x["code"] for x in normalized}),
         "rows_with_verified_ipoDate":sum(x["ipoDate_verified"] for x in normalized),
