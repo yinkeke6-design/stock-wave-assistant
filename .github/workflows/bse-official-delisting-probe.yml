@@ -82,7 +82,7 @@ jobs:
         run: |
           python scripts/probe_bse_920_code_range.py \
             --current-csv artifacts/bse-current/bse_securities.csv \
-            --output artifacts/bse-920-code-range || echo '920xxx namespace scan incomplete; historical C2 remains fail-closed'
+            --output artifacts/bse-920-code-range --workers 2 || echo '920xxx namespace scan incomplete; historical C2 remains fail-closed'
 
       - name: Verify discovered 920xxx historical codes against issuer notices
         timeout-minutes: 5
