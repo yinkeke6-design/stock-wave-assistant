@@ -643,9 +643,12 @@ def test_t3_auxiliary_feed_does_not_require_strict_pit_or_kill_resume(tmp_path):
         "complete": False,
         "limitations": ["Derived daily indicators are bounded by available input history."],
     }
-    manifest.pop("pagination")
     manifest["tests"].pop("forced_kill_resume_passed")
     path = write_artifact(tmp_path, manifest)
+    manifest.pop("pagination")
+    manifest["tests"].pop("forced_kill_resume_run_id", None)
+    manifest["tests"].pop("forced_kill_resume_evidence", None)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
     result = validate(path)
     assert result["status"] == "PASS", result["errors"]
     assert result["acceptance_tier"] == "T3_MARKET_AUXILIARY"
