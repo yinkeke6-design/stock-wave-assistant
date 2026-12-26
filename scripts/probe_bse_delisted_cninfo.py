@@ -232,9 +232,23 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                     total = None
                 if expected_total is None:
                     expected_total = total
+                elif total == 0 and not rows and expected_total is not None and fetched == expected_total:
+                    # CNINFO sometimes resets totalRecord to zero on the first
+                    # empty page after the exact reported result count has been
+                    # fetched. Treat that response as the terminal page, not
+                    # as a contradictory result-set mutation.
+                    total = expected_total
                 elif total is not None and expected_total is not None and total != expected_total:
                     errors.append({"keyword": keyword, "date_range": [start_date, end_date], "page": page,
                                    "error": f"CNINFO totalRecord changed {expected_total}->{total}"})
+                    progress[query_id] = {
+                        "next_page": page, "reported_total": expected_total,
+                        "rows_fetched": fetched, "pages_fetched": page - 1,
+                        "terminated_by_short_page": False, "complete": False,
+                        "stalled": True, "title_keyword_hits": title_keyword_hits,
+                        "keyword_scope_verified": False,
+                    }
+                    persist()
                     break
                 raw_bytes = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
                 digest = sha256(raw_bytes)
