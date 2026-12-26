@@ -98,7 +98,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                             payload_path.write_bytes(payload_bytes)
                         payload_sha256=digest(payload_path)
                         source_name='SSE daily turnover feed' if kind=='sse_turnover' else 'AkShare/Eastmoney limit-pool feed'
-                        common={'dataset_id':DATASET,'data_class':'market_observation','trade_date':date,'feed':kind,'source':source_name,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'source_public_at_verified':row.get('source_public_at_verified') is True,'source_publication_evidence':row.get('source_publication_evidence') or {},'source_payload_path':'source-payloads/'+payload_name,'source_payload_sha256':payload_sha256,'known_at':known_at,'captured_at':captured}
+                        common={'dataset_id':DATASET,'data_class':'market_observation','trade_date':date,'feed':kind,'source':source_name,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'source_public_at_verified':row.get('source_public_at_verified') is True,'source_publication_evidence':row.get('source_publication_evidence') or {},'source_payload_path':'source-payloads/'+payload_name,'source_payload_sha256':payload_sha256,'known_at':known_at,'captured_at':captured,'available_at':captured}
                         record={**common,'source_record':row}
                         normalized_record={**common,'fields':{str(k):v for k,v in row.items()}}
                         rout.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
