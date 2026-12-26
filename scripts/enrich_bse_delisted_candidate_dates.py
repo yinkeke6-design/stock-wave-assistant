@@ -52,36 +52,46 @@ def _extract_dates(text: str, patterns: tuple[re.Pattern, ...], field: str, stat
 def extract_out_date(text: str) -> dict:
     return _extract_dates(text,OUT_PATTERNS,"outDate","no_explicit_effective_date")
 
-def extract_ipo_date(text: str) -> dict:
+def extract_bse_transition_ipo_date(text: str) -> dict:
     # For issuers converted from the NEEQ to BSE at the exchange's founding,
-    # official transition notices say "同年11月15日...身份转换为北交所上市公司".
-    # Resolve "同年" only from the nearest preceding explicit four-digit year,
-    # and require the BSE-establishment / issuer-conversion wording in the same clause.
+    # official transfer-out notices say "同年11月15日...身份转换为北交所上市公司".
+    # Resolve "同年" only from the nearest preceding explicit four-digit year.
     compact = _compact_pdf_text(text)
     transition = re.search(
         r"同年(\d{1,2})月(\d{1,2})日.{0,80}(?:北京证券交易所设立|身份转换为北交所上市公司)",
         compact,
     )
-    if transition:
-        preceding_years = re.findall(r"(20\d{2})年", compact[:transition.start()])
-        if preceding_years:
-            from datetime import date
-            year = int(preceding_years[-1])
-            month, day = map(int, transition.groups())
-            try:
-                value = date(year, month, day).isoformat()
-                return {
-                    "ipoDate": value,
-                    "ipoDate_verified": True,
-                    "ipoDate_evidence": [{
-                        "date": value,
-                        "evidence": compact[max(0, transition.start()-100):transition.end()+100],
-                        "basis": "explicit_same_year_bse_issuer_conversion_notice",
-                    }],
-                    "ipoDate_status": "verified_bse_exchange_conversion_date",
-                }
-            except ValueError:
-                pass
+    if not transition:
+        return {"ipoDate": None, "ipoDate_verified": False, "ipoDate_evidence": [],
+                "ipoDate_status": "no_explicit_bse_conversion_date"}
+    preceding_years = re.findall(r"(20\d{2})年", compact[:transition.start()])
+    if not preceding_years:
+        return {"ipoDate": None, "ipoDate_verified": False, "ipoDate_evidence": [],
+                "ipoDate_status": "same_year_without_preceding_year"}
+    from datetime import date
+    year = int(preceding_years[-1])
+    month, day = map(int, transition.groups())
+    try:
+        value = date(year, month, day).isoformat()
+    except ValueError:
+        return {"ipoDate": None, "ipoDate_verified": False, "ipoDate_evidence": [],
+                "ipoDate_status": "invalid_bse_conversion_date"}
+    return {
+        "ipoDate": value,
+        "ipoDate_verified": True,
+        "ipoDate_evidence": [{
+            "date": value,
+            "evidence": compact[max(0, transition.start()-100):transition.end()+100],
+            "basis": "explicit_same_year_bse_issuer_conversion_notice",
+        }],
+        "ipoDate_status": "verified_bse_exchange_conversion_date",
+    }
+
+
+def extract_ipo_date(text: str) -> dict:
+    transition = extract_bse_transition_ipo_date(text)
+    if transition.get("ipoDate_verified") is True:
+        return transition
     return _extract_dates(text,IPO_PATTERNS,"ipoDate","no_explicit_first_listing_date")
 
 def download_pdf(url: str, timeout: int = 30) -> bytes:
@@ -144,7 +154,7 @@ def enrich(input_jsonl: Path, output: Path, downloader=download_pdf, ipo_input_j
                 # Some transfer-out notices also preserve the issuer's explicit
                 # BSE founding-day conversion date. Use that first-party evidence
                 # rather than leaving a valid BSE admission date UNKNOWN.
-                transition_ipo=extract_ipo_date(text)
+                transition_ipo=extract_bse_transition_ipo_date(text)
                 if transition_ipo.get("ipoDate_verified") is True:
                     ipo_fields={
                         **transition_ipo,
