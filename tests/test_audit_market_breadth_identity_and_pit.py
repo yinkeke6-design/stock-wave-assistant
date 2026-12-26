@@ -352,7 +352,7 @@ def test_c2_rejects_historical_issuer_with_ipo_date_after_delisting(tmp_path):
         "current_roster_pages_expected": 18,
     }))
     report = audit(src, bse, market)
-    assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"] == 1
+    assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"] == 0
     assert report["historical_bse_roster_official_and_timestamped"] is False
     assert report["C2"]["pass"] is False
 
