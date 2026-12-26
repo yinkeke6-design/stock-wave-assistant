@@ -140,7 +140,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         title=str(item.get("announcement_title") or "")
         risk_notice=any(term in title for term in ("风险提示","可能被","风险警示","风险公告"))
         explicit_final=item.get("outDate_verified") is True
-        title_final=any(term in title for term in ("终止上市","终止挂牌","摘牌")) and not risk_notice
+        title_final=any(term in title for term in ("终止上市","终止挂牌","摘牌","退市公告","退市决定")) and not risk_notice
         lifecycle_verified=(item.get("ipoDate_verified") is True and bool(item.get("ipoDate"))
                             and item.get("outDate_verified") is True and bool(item.get("outDate")))
         if code in rows and not lifecycle_verified:
