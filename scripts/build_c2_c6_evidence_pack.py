@@ -120,7 +120,8 @@ def build(source_root, output_dir):
     jsonl_path.write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in mismatch_rows), encoding="utf-8")
     csv_out = out / "mismatch_1019_sample50.csv"
     with csv_out.open("w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(mismatch_rows[0]))
+        mismatch_fields = list(mismatch_rows[0]) if mismatch_rows else ["trade_date", "codes_only_in_breadth", "codes_only_in_universe", "codes_intersection_count", "mismatch_type", "breadth_code_count", "provisional_universe_code_count", "turnover_difference_cny"]
+        writer = csv.DictWriter(f, fieldnames=mismatch_fields)
         writer.writeheader()
         for row in mismatch_rows:
             cooked = dict(row)
@@ -219,7 +220,8 @@ def build(source_root, output_dir):
         "source_artifact_zip_sha256": SOURCE_ARTIFACT_SHA256,
         "total_mismatch_days": len(mismatches), "sampled": len(sample),
         "sample_rule": "earliest 50 trade_date values where turnover_match=false and official_turnover_cny is present; ascending",
-        "sample_date_start": sample[0]["trade_date"], "sample_date_end": sample[-1]["trade_date"],
+        "sample_date_start": sample[0]["trade_date"] if sample else None,
+        "sample_date_end": sample[-1]["trade_date"] if sample else None,
         "reconciliation_sessions": len(recon),
         "official_report_sessions": recon_manifest.get("sessions_with_official_report"),
         "turnover_exact_match_sessions": recon_manifest.get("turnover_exact_match_sessions"),
