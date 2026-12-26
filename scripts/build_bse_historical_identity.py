@@ -266,8 +266,11 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         official_delisting_jsonl is not None and official_delisting_jsonl.is_file()
         and official_output_meta.get("sha256")==sha256(official_delisting_jsonl.read_bytes())
         and bool(official_page_hashes)
+        and len(official_page_hashes)==sum(int(query.get("pages_expected") or 0) for query in official_query_reports)
         and all(len(str(page.get("sha256") or ""))==64 for page in official_page_hashes)
-        and all(query.get("pagination_complete") is True for query in official_query_reports)
+        and all(query.get("pagination_complete") is True
+                and query.get("pages_fetched")==query.get("pages_expected")
+                for query in official_query_reports)
     )
     official_delisting_complete=(
         official_delisting_manifest.get("source_authenticity_verified") is True
