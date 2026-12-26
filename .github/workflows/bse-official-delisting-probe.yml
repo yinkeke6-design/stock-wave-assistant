@@ -34,11 +34,11 @@ permissions:
   contents: read
 concurrency:
   group: bse-delisting-probe-${{ github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -62,8 +62,16 @@ jobs:
       - name: Acquire official current BSE roster
         timeout-minutes: 3
         run: python scripts/probe_bse_official_universe.py --output artifacts/bse-current
+      - name: Restore official BSE K-line collection checkpoint
+        uses: actions/cache@v4
+        with:
+          path: artifacts/bse-official-kline-history
+          key: bse-kline-${{ hashFiles('artifacts/bse-current/bse_securities.csv', 'artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl') }}-${{ github.run_id }}
+          restore-keys: |
+            bse-kline-${{ hashFiles('artifacts/bse-current/bse_securities.csv', 'artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl') }}-
+
       - name: Collect official BSE daily bars for current and delisted issuer candidates
-        timeout-minutes: 10
+        timeout-minutes: 25
         run: |
           python scripts/probe_bse_official_kline.py \
             --current-csv artifacts/bse-current/bse_securities.csv \
