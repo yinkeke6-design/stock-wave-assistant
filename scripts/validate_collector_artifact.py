@@ -465,10 +465,11 @@ def validate(
     if not isinstance(tasks, list) or not tasks:
         errors.append("tasks must be a non-empty list")
         tasks = []
+    allowed_task_statuses = GOOD_STATUSES if strict_tier else CONTEXT_STATUSES
     bad_tasks = [
         {"index": i, "status": task.get("status", "missing") if isinstance(task, dict) else "invalid"}
         for i, task in enumerate(tasks)
-        if not isinstance(task, dict) or task.get("status") not in GOOD_STATUSES
+        if not isinstance(task, dict) or task.get("status") not in allowed_task_statuses
     ]
     if bad_tasks:
         errors.append(f"tasks not positively acquired: {bad_tasks[:20]}")
@@ -484,32 +485,47 @@ def validate(
             value = counts.get(key)
             if not isinstance(value, int) or isinstance(value, bool) or value < 0:
                 errors.append(f"counts.{key} must be a non-negative integer")
-            elif value != 0:
+            elif key in {"failed", "duplicate_primary_keys"} and value != 0:
                 errors.append(f"counts.{key} must be zero, got {value}")
+            elif key == "empty_unverified" and strict_tier and value != 0:
+                errors.append(f"counts.{key} must be zero for T1, got {value}")
 
-    # C2: full requested range plus a persisted, verified cross-run resume checkpoint.
+    # C2: T1 proves full coverage; T2/T3 may declare honest scope limits without
+    # pretending a sampled window is a continuous historical archive.
     coverage = manifest.get("coverage")
-    if not isinstance(coverage, dict) or coverage.get("complete") is not True:
-        errors.append("coverage.complete is not true")
-    if not isinstance(coverage, dict) or not coverage.get("universe"):
-        errors.append("coverage must identify the covered universe")
-    elif not isinstance(coverage.get("evidence"), list) or not coverage["evidence"]:
-        errors.append("coverage.evidence must contain hashed reconciliation evidence files")
+    if not isinstance(coverage, dict):
+        errors.append("coverage must be an object")
+    elif strict_tier:
+        if coverage.get("complete") is not True:
+            errors.append("coverage.complete is not true")
+        if not coverage.get("universe"):
+            errors.append("coverage must identify the covered universe")
+        elif not isinstance(coverage.get("evidence"), list) or not coverage["evidence"]:
+            errors.append("coverage.evidence must contain hashed reconciliation evidence files")
+        else:
+            for index, evidence in enumerate(coverage["evidence"]):
+                validate_coverage_evidence(
+                    root, evidence, manifest.get("time_window"), manifest.get("pagination"),
+                    f"coverage.evidence[{index}]", errors,
+                )
     else:
-        for index, evidence in enumerate(coverage["evidence"]):
-            validate_coverage_evidence(
-                root, evidence, manifest.get("time_window"), manifest.get("pagination"),
-                f"coverage.evidence[{index}]", errors,
-            )
+        limitations = coverage.get("limitations")
+        if not isinstance(limitations, list) or not limitations or any(not isinstance(x, str) or not x.strip() for x in limitations):
+            errors.append(f"{tier} requires explicit non-empty coverage.limitations")
+        if coverage.get("complete") is True and not coverage.get("evidence"):
+            errors.append(f"{tier} cannot claim complete coverage without reconciliation evidence")
+
     pagination = manifest.get("pagination")
-    if not isinstance(pagination, dict):
-        errors.append("pagination must be an object")
-    else:
-        if pagination.get("mode") not in {"cursor", "full_dump"}:
-            errors.append("pagination.mode must be cursor or full_dump")
-        if pagination.get("resume_verified") is not True or pagination.get("resumed") is not True:
-            errors.append("cross-run checkpoint resume has not been verified")
-        contained_file(root, pagination.get("checkpoint"), "checkpoint", errors)
+    if strict_tier or context_tier:
+        if not isinstance(pagination, dict):
+            errors.append("pagination must be an object")
+        else:
+            allowed_modes = {"cursor", "full_dump"} if strict_tier else {"cursor", "full_dump", "date_window", "snapshot"}
+            if pagination.get("mode") not in allowed_modes:
+                errors.append(f"{tier} pagination.mode is unsupported")
+            if pagination.get("resume_verified") is not True or pagination.get("resumed") is not True:
+                errors.append(f"{tier} cross-run checkpoint resume has not been verified")
+            contained_file(root, pagination.get("checkpoint"), "checkpoint", errors)
 
     # C4: retain immutable source payload and a separately normalized dataset.
     files = manifest.get("files")
