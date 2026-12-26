@@ -61,16 +61,67 @@ def publication_time(row: dict):
         return None
 
 def collect(output: Path) -> dict:
+    """Paginate CNINFO with durable per-keyword checkpoints.
+
+    The previous implementation restarted all six broad full-text searches from
+    page one after a timeout. Persist each successful page and cursor atomically
+    so bounded Actions runs make cumulative progress instead of repeating work.
+    """
     output.mkdir(parents=True, exist_ok=True)
+    page_dir = output / "raw-pages"
+    page_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_path = output / "checkpoint.json"
+    candidates_path = output / "bse_delisted_candidates.jsonl"
+    checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
+    if checkpoint.get("schema") not in (None, "longxing.bse-delisted-cninfo-checkpoint.v1"):
+        raise ValueError("unexpected CNINFO delisted checkpoint schema")
+    if checkpoint.get("search_keywords") not in (None, list(KEYWORDS)):
+        raise ValueError("CNINFO search keywords changed; refusing stale checkpoint")
+    progress = checkpoint.get("keywords", {})
     candidates = {}
-    query_reports = []
-    page_hashes = []
+    if candidates_path.exists():
+        for line in candidates_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                candidates[(row["code"], row["announcement_id"])] = row
+    page_hashes = list(checkpoint.get("page_payloads", []))
     errors = []
+    query_reports = []
+
+    def persist():
+        rows = sorted(candidates.values(), key=lambda r: (r["code"], r["source_public_at"] or "", r["announcement_id"]))
+        body = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\\n" for row in rows).encode("utf-8")
+        tmp = candidates_path.with_suffix(".jsonl.tmp")
+        tmp.write_bytes(body)
+        tmp.replace(candidates_path)
+        state = {
+            "schema": "longxing.bse-delisted-cninfo-checkpoint.v1",
+            "search_keywords": list(KEYWORDS),
+            "keywords": progress,
+            "page_payloads": page_hashes,
+            "candidate_jsonl_sha256": sha256(body),
+            "candidate_rows": len(rows),
+        }
+        raw = (json.dumps(state, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+        tmp_state = checkpoint_path.with_suffix(".json.tmp")
+        tmp_state.write_bytes(raw)
+        tmp_state.replace(checkpoint_path)
+
     for keyword in KEYWORDS:
-        page = 1
-        expected_total = None
-        fetched = 0
-        terminated_by_short_page = False
+        state = progress.get(keyword, {})
+        page = int(state.get("next_page", 1))
+        expected_total = state.get("reported_total")
+        fetched = int(state.get("rows_fetched", 0))
+        terminated = bool(state.get("terminated_by_short_page", False))
+        if state.get("complete") is True:
+            query_reports.append({
+                "keyword": keyword, "reported_total": expected_total,
+                "rows_fetched": fetched, "pages_fetched": state.get("pages_fetched", 0),
+                "reported_total_match": expected_total is not None and fetched == expected_total,
+                "terminated_by_short_page": terminated, "pagination_complete": True,
+                "resumed_from_checkpoint": True,
+            })
+            continue
         while page <= 1000:
             try:
                 payload = request_page(keyword, page)
@@ -88,9 +139,17 @@ def collect(output: Path) -> dict:
             if expected_total is None:
                 expected_total = total
             raw_bytes = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
-            page_hashes.append({"keyword": keyword, "page": page, "sha256": sha256(raw_bytes),
-                                "rows": len(rows), "reported_total": total})
-            (output / f"page-{len(page_hashes):04d}.json").write_bytes(raw_bytes)
+            digest = sha256(raw_bytes)
+            page_name = f"{len(page_hashes) + 1:05d}-{keyword[:12]}-page-{page:04d}.json"
+            page_path = page_dir / page_name
+            tmp_page = page_path.with_suffix(".json.tmp")
+            tmp_page.write_bytes(raw_bytes)
+            tmp_page.replace(page_path)
+            page_hashes.append({
+                "keyword": keyword, "page": page, "sha256": digest,
+                "rows": len(rows), "reported_total": total,
+                "path": str(page_path.relative_to(output)),
+            })
             fetched += len(rows)
             for row in rows:
                 code = str(row.get("secCode") or "").strip()
@@ -101,60 +160,64 @@ def collect(output: Path) -> dict:
                     continue
                 key = (code, announcement_id)
                 candidates[key] = {
-                    "code": code,
-                    "name": str(row.get("secName") or "").strip(),
-                    "market": "bj",
-                    "ipoDate": None,
-                    "outDate": None,
+                    "code": code, "name": str(row.get("secName") or "").strip(),
+                    "market": "bj", "ipoDate": None, "outDate": None,
                     "source_public_at": publication_time(row),
                     "source_public_at_raw": row.get("announcementTime"),
                     "source_url": "https://www.cninfo.com.cn",
                     "document_url": "https://static.cninfo.com.cn/" + str(row.get("adjunctUrl") or "").lstrip("/"),
                     "announcement_id": announcement_id,
-                    "announcement_title": str(row.get("announcementTitle") or "").strip(),
-                    "search_keyword": keyword,
-                    "source_field": "announcementTime",
-                    "source_payload_sha256": sha256(raw_bytes),
+                    "announcement_title": str(row.get("announcementTitle") or ""),
+                    "search_keyword": keyword, "source_field": "announcementTime",
+                    "source_payload_sha256": digest,
                     "source_public_at_verified": bool(publication_time(row)),
                 }
-            if not rows or len(rows) < PAGE_SIZE:
-                terminated_by_short_page = True
+            short_page = not rows or len(rows) < PAGE_SIZE
+            complete = bool(short_page and (expected_total is None or fetched >= expected_total))
+            progress[keyword] = {
+                "next_page": page + 1, "reported_total": expected_total,
+                "rows_fetched": fetched, "pages_fetched": page,
+                "terminated_by_short_page": short_page, "complete": complete,
+            }
+            persist()
+            if complete:
+                terminated = short_page
                 break
             page += 1
         query_reports.append({
             "keyword": keyword, "reported_total": expected_total,
-            "rows_fetched": fetched, "pages_fetched": page if fetched else 0,
+            "rows_fetched": fetched, "pages_fetched": progress.get(keyword, {}).get("pages_fetched", 0),
             "reported_total_match": expected_total is not None and fetched == expected_total,
-            "terminated_by_short_page": terminated_by_short_page,
-            "pagination_complete": (expected_total is not None and fetched == expected_total or terminated_by_short_page) and not any(
-                e["keyword"] == keyword for e in errors
-            ),
+            "terminated_by_short_page": terminated,
+            "pagination_complete": progress.get(keyword, {}).get("complete") is True,
+            "resumed_from_checkpoint": page > 1,
         })
+
     out_rows = sorted(candidates.values(), key=lambda r: (r["code"], r["source_public_at"] or "", r["announcement_id"]))
-    jsonl = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in out_rows).encode("utf-8")
+    jsonl = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\\n" for row in out_rows).encode("utf-8")
     (output / "bse_delisted_candidates.jsonl").write_bytes(jsonl)
     complete = bool(query_reports) and all(q["pagination_complete"] for q in query_reports) and not errors
     manifest = {
         "schema": "longxing.bse-delisted-cninfo-candidates.v1",
         "source": "CNINFO official issuer disclosure search",
-        "source_url": ENDPOINT,
-        "source_authenticity_verified": True,
-        "query_reports": query_reports,
-        "candidate_rows": len(out_rows),
+        "source_url": ENDPOINT, "source_authenticity_verified": True,
+        "query_reports": query_reports, "candidate_rows": len(out_rows),
         "candidate_unique_codes": len({r["code"] for r in out_rows}),
         "candidate_delisted_codes": len({r["code"] for r in out_rows}),
         "candidate_rows_with_official_publication_time": sum(bool(r["source_public_at_verified"]) for r in out_rows),
-        "pagination_complete": complete,
-        "coverage_complete": False,
-        "historical_identity_complete": False,
-        "ipo_out_dates_verified": False,
+        "pagination_complete": complete, "coverage_complete": False,
+        "historical_identity_complete": False, "ipo_out_dates_verified": False,
         "search_keywords": list(KEYWORDS),
         "limitation": "Search results cover six official CNINFO title phrases within the Beijing market column. They are candidate disclosures, not proof of an exhaustive historical BSE roster; IPO dates and effective delisting dates remain UNKNOWN until verified from official PDFs.",
-        "page_payloads": page_hashes,
-        "errors": errors,
+        "page_payloads": page_hashes, "errors": errors,
+        "checkpoint": {
+            "path": "checkpoint.json", "completed_keywords": [k for k,v in progress.items() if v.get("complete")],
+            "next_pages": {k:v.get("next_page",1) for k,v in progress.items() if not v.get("complete")},
+            "candidate_jsonl_sha256": sha256(jsonl),
+        },
         "candidate_jsonl": {"path": "bse_delisted_candidates.jsonl", "rows": len(out_rows), "sha256": sha256(jsonl)},
     }
-    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
     (output / "bse_delisted_candidates_manifest.json").write_bytes(manifest_bytes)
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return manifest
