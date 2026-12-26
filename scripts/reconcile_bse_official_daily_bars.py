@@ -107,13 +107,11 @@ def load_verified_delisting_dates(artifact_root:Path|None)->dict[str,str]:
         if not line.strip():continue
         try:row=json.loads(line)
         except ValueError:continue
-        hashes=row.get("source_ipo_pdf_hashes") or []
         if (row.get("row_status") in ("delisted_candidate","delisted")
             and row.get("outDate_verified") is True and row.get("outDate")
             and str(row.get("source_url") or "").startswith("https://static.cninfo.com.cn/")
             and row.get("source_pdf_pages",0)>0
-            and row.get("source_payload_sha256") and len(row["source_payload_sha256"])==64
-            and any(isinstance(h,str) and len(h)==64 for h in hashes)):
+            and row.get("source_payload_sha256") and len(row["source_payload_sha256"])==64):
             dates[str(row.get("code") or "")]=str(row["outDate"])
     return dates
 
