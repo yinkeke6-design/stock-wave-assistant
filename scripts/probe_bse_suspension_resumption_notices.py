@@ -85,7 +85,9 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                 has_susp=any(x in title for x in SUSPENSION_TERMS)
                 has_resume=any(x in title for x in RESUMPTION_TERMS)
                 if (not has_susp and not has_resume) or any(term in title for term in EXCLUDE_TITLE_TERMS):continue
-                code=str(item.get("secCode") or path.name.split("-page-")[0]).zfill(6)
+                page_code=path.name.split("-page-")[0].zfill(6)
+                reported_code=str(item.get("secCode") or "").zfill(6)
+                code=page_code if page_code in bar_codes else reported_code
                 aid=str(item.get("announcementId") or "")
                 adjunct=str(item.get("adjunctUrl") or "")
                 if not (len(code)==6 and code.isdigit() and code in bar_codes and aid and adjunct):continue
