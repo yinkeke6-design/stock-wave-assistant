@@ -53,8 +53,13 @@ def normalize_bars(code:str,rows:list[dict])->list[dict]:
                     "source_public_at":None,"source_public_at_verified":False,"source_row":row})
     return sorted(out,key=lambda x:x["trade_date"])
 
-def fetch_code(session:requests.Session,code:str,fetcher=None,attempts:int=4)->bytes:
-    detail=DETAIL.format(code=code)
+def fetch_code(session:requests.Session,code:str,fetcher=None,attempts:int=6)->bytes:
+    """Fetch the official JSON endpoint without requiring the HTML detail page.
+
+    The HTML company_time_sharing page is separately protected and can return
+    403 even when the official getKLine endpoint is usable. Do not make that
+    unrelated page a prerequisite for daily-bar collection.
+    """
     url=KLINE.format(code=code)
     if fetcher:return fetcher(code,url)
     if attempts<1:raise ValueError("attempts must be positive")
@@ -65,12 +70,6 @@ def fetch_code(session:requests.Session,code:str,fetcher=None,attempts:int=4)->b
             params={"begin":"0","end":"-1","type":"dayKline","xxfcbj":"2"}
             response=session.get(url,params=params,headers={**headers,"Referer":BASE+"/nq/quotation.html"},
                                  timeout=40,allow_redirects=True)
-            if response.status_code==403:
-                landing=session.get(detail,headers={**headers,"Referer":BASE+"/nq/quotation.html"},
-                                    timeout=25,allow_redirects=True)
-                landing.raise_for_status()
-                response=session.get(url,params=params,headers={**headers,"Referer":detail},
-                                     timeout=40,allow_redirects=True)
             response.raise_for_status()
             return response.content
         except requests.RequestException as exc:
@@ -78,7 +77,7 @@ def fetch_code(session:requests.Session,code:str,fetcher=None,attempts:int=4)->b
             status=getattr(getattr(exc,"response",None),"status_code",None)
             if status not in (403,408,425,429,500,502,503,504) or attempt==attempts:
                 raise
-            time.sleep(min(8.0,0.75*(2**(attempt-1))))
+            time.sleep(min(20.0,1.5*(2**(attempt-1))))
     raise RuntimeError(f"BSE K-line fetch exhausted retries: {last}")
 
 def collect(codes:list[str],output:Path,fetcher=None,workers:int=6)->dict:
