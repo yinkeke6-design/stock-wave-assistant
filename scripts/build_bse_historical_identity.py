@@ -261,8 +261,8 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "current_rows_missing_verified_bse_ipoDate":sum(x["row_status"]=="current" and not x["ipoDate_verified"] for x in normalized),
         "current_ipo_evidence_input_sha256":sha256(current_ipo_jsonl.read_bytes()) if current_ipo_jsonl and current_ipo_jsonl.exists() else None,
         "delisted_search_pagination_complete":delisted_manifest.get("pagination_complete") is True,
-        "coverage_complete":False,
-        "historical_identity_complete":False,
+        "coverage_complete":lifecycle_coverage_complete,
+        "historical_identity_complete":lifecycle_coverage_complete,
         "per_session_reconciliation_present":False,
         "known_at":known_at,
         "limitations":[
