@@ -132,3 +132,21 @@ def test_cninfo_bse_candidates_exclude_neeq_only_and_tender_offer_titles(tmp_pat
     candidates=[json.loads(line) for line in (tmp_path/"bse_delisted_candidates.jsonl").read_text().splitlines()]
     assert report["candidate_unique_codes"] == 1
     assert [row["code"] for row in candidates] == ["920680"]
+
+
+def test_cninfo_null_announcements_is_normalized_as_a_valid_empty_page():
+    payload = probe.normalize_response_payload({"totalRecord": 0, "announcements": None})
+    assert payload["announcements"] == []
+    assert payload["totalRecord"] == 0
+
+def test_cninfo_null_announcements_with_legacy_total_field_is_normalized():
+    payload = probe.normalize_response_payload({"totalRecordNum": 0, "announcements": None})
+    assert payload["announcements"] == []
+    assert payload["totalRecord"] == 0
+
+def test_cninfo_missing_or_malformed_announcements_field_remains_a_source_error():
+    import pytest
+    with pytest.raises(ValueError, match="lacks announcements field"):
+        probe.normalize_response_payload({"totalRecord": 0})
+    with pytest.raises(ValueError, match="is not a list"):
+        probe.normalize_response_payload({"announcements": {"unexpected": True}})
