@@ -186,12 +186,21 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                 pdf_path.write_bytes(raw)
                 for event in found:
                     event["source_pdf_path"]=str(pdf_path.relative_to(output))
-                    event["source_publication_evidence"]={
-                        "published_at":event["source_public_at"],"document_id":event["announcement_id"],
-                        "document_title":event["announcement_title"],"source_field":"announcementTime",
+                    event["source_event_evidence"]={
+                        "document_id":event["announcement_id"],"document_title":event["announcement_title"],
                         "publisher":"cninfo","url":event["document_url"],
                         "source_payload_path":event["source_payload_path"],
-                        "source_payload_sha256":event["source_payload_sha256"]}
+                        "source_payload_sha256":event["source_payload_sha256"],
+                        "source_pdf_path":event["source_pdf_path"],
+                        "source_pdf_sha256":event["source_pdf_sha256"],
+                        "effective_date":event["event_date"],"event_type":event["event_type"]}
+                    if event.get("source_public_at"):
+                        event["source_publication_evidence"]={
+                            "published_at":event["source_public_at"],"document_id":event["announcement_id"],
+                            "document_title":event["announcement_title"],"source_field":"announcementTime",
+                            "publisher":"cninfo","url":event["document_url"],
+                            "source_payload_path":event["source_payload_path"],
+                            "source_payload_sha256":event["source_payload_sha256"]}
                     event["publication_time_status"]="VERIFIED" if event.get("source_public_at") else "UNKNOWN"
                     event["source_event_evidence_verified"]=bool(
                         event.get("event_date_verified") is True
