@@ -16,6 +16,8 @@ def test_empty_results_are_unverified(tmp_path,monkeypatch):
     monkeypatch.setattr(mod,'query',lambda *a,**k:{'announcements':[],'totalpages':0})
     r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
     assert all(x['status']=='empty_unverified' for x in r['tasks'])
+    assert r['query_tasks_complete'] is True
+    assert r['coverage_complete'] is False
 
 def test_invalid_market_rejected(tmp_path):
     try: collect('2026-12-01','2026-12-02',tmp_path,markets=('xx',))
@@ -63,7 +65,8 @@ def test_failed_tasks_resume_without_recollecting_completed_tasks(tmp_path, monk
     assert len(rows) == sum(len(v) for v in mod.SEARCHES.values())
     assert len({(x["dataset_id"], x["announcement_id"]) for x in rows}) == len(rows)
     assert sum(calls.values()) == first_calls + 1
-    assert second["coverage_complete"] is True
+    assert second["query_tasks_complete"] is True
+    assert second["coverage_complete"] is False
 
 
 def test_query_routes_each_market_to_its_exchange_column(monkeypatch):
