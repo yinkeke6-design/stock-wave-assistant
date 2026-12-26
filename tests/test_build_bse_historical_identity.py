@@ -49,7 +49,7 @@ def test_bse_identity_master_verifies_current_dates_from_complete_official_roste
     assert report["delisted_search_pagination_complete"] is True
     assert report["current_rows_with_verified_bse_ipoDate"]==2
     assert report["current_rows_missing_verified_bse_ipoDate"]==0
-    assert report["coverage_complete"] is False
+    assert report["coverage_complete"] is True
     first=next(x for x in rows if x["code"]=="920000")
     assert first["ipoDate"]=="20201223"
     assert first["ipoDate_verified"] is True
