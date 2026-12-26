@@ -13,12 +13,12 @@ try:
 except ImportError:
     from probe_cninfo_bse_ipo_anchors import resolve_org_id,fetch_page
 
-DATE=r"(20\\d{2})\\s*[年./-]\\s*(\\d{1,2})\\s*[月./-]\\s*(\\d{1,2})\\s*日?"
+DATE=r"(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?"
 # Only accept an effective date directly tied to the event verb. In particular,
 # "预计将于 YYYY年MM月DD日前复牌" is an estimate, not an effective date.
 EFFECTIVE_EVENT_PATTERNS={
-    "suspension": re.compile(DATE+r"(?:日)?(?:\\s*[（(][^）)]{0,24}[）)])?\\s*(?:开市)?\\s*(?:起|开始)?\\s*(?:停牌|暂停交易)"),
-    "resumption": re.compile(DATE+r"(?:日)?(?:\\s*[（(][^）)]{0,24}[）)])?\\s*(?:开市)?\\s*(?:起|开始)?\\s*(?:复牌|恢复交易)"),
+    "suspension": re.compile(DATE+r"(?:日)?(?:\s*[（(][^）)]{0,24}[）)])?\s*(?:开市)?\s*(?:起|开始)?\s*(?:停牌|暂停交易)"),
+    "resumption": re.compile(DATE+r"(?:日)?(?:\s*[（(][^）)]{0,24}[）)])?\s*(?:开市)?\s*(?:起|开始)?\s*(?:复牌|恢复交易)"),
 }
 
 SUSPENSION_TERMS=("停牌","暂停交易")
@@ -44,7 +44,7 @@ def date_value(match)->str:
     return date(y,m,d).isoformat()
 
 def extract_event_dates(text:str,event_type:str)->dict:
-    normalized=re.sub(r"\\s+"," ",text or "")
+    normalized=re.sub(r"\s+"," ",text or "")
     pattern=EFFECTIVE_EVENT_PATTERNS.get(event_type)
     if pattern is None:raise ValueError(f"unsupported event type: {event_type}")
     matches=[]
