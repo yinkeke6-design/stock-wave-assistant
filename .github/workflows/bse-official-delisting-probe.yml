@@ -65,7 +65,8 @@ jobs:
           python scripts/probe_bse_official_kline.py \
             --current-csv artifacts/bse-current/bse_securities.csv \
             --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl \
-            --output artifacts/bse-official-kline-history
+            --output artifacts/bse-official-kline-history \
+            --workers 2
       - name: Reconcile BSE K-lines against every official daily market report
         timeout-minutes: 15
         continue-on-error: true
