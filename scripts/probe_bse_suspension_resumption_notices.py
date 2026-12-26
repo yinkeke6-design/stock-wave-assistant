@@ -250,13 +250,11 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
             if not line.strip():continue
             try:row=json.loads(line)
             except ValueError:continue
-            hashes=row.get("source_ipo_pdf_hashes") or []
             if (row.get("row_status") in ("delisted_candidate","delisted")
                 and row.get("outDate_verified") is True and row.get("outDate")
                 and str(row.get("source_url") or "").startswith("https://static.cninfo.com.cn/")
                 and row.get("source_pdf_pages",0)>0
-                and row.get("source_payload_sha256") and len(row["source_payload_sha256"])==64
-                and any(isinstance(h,str) and len(h)==64 for h in hashes)):
+                and row.get("source_payload_sha256") and len(row["source_payload_sha256"])==64):
                 delisting_dates[str(row.get("code") or "")]=str(row["outDate"])
     intervals={}
     by_code={}
