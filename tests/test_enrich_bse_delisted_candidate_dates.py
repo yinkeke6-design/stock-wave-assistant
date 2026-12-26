@@ -94,3 +94,30 @@ def test_extracts_bse_conversion_date_from_same_year_transition_notice():
     assert result["ipoDate"] == "2021-11-15"
     assert result["ipoDate_verified"] is True
     assert result["ipoDate_status"] == "verified_bse_exchange_conversion_date"
+
+
+
+def test_enrich_uses_explicit_bse_conversion_date_from_delisting_pdf(tmp_path, monkeypatch):
+    import json
+    import scripts.enrich_bse_delisted_candidate_dates as module
+
+    source = tmp_path / "candidates.jsonl"
+    source.write_text(json.dumps({
+        "code": "833994",
+        "announcement_title": "关于公司股票在北京证券交易所终止上市的公告",
+        "document_url": "https://static.cninfo.com.cn/finalpage/2022-07-22/1214121811.PDF",
+    }, ensure_ascii=False) + "\\n", encoding="utf-8")
+    pdf_text = (
+        "公司于2021年8月31日召开临时股东大会，"
+        "同年11月15日北京证券交易所设立，公司身份转换为北交所上市公司。"
+        "同意公司于2022年7月25日起在北交所终止\\n上市。"
+    )
+    monkeypatch.setattr(module, "_read_pdf", lambda _raw: (pdf_text, 1))
+    report = module.enrich(source, tmp_path / "out", downloader=lambda _url: b"%PDF-test")
+    row = json.loads((tmp_path / "out" / "bse_delisted_candidates_enriched.jsonl").read_text().splitlines()[0])
+    assert report["errors"] == []
+    assert row["ipoDate"] == "2021-11-15"
+    assert row["ipoDate_verified"] is True
+    assert row["outDate"] == "2022-07-25"
+    assert row["outDate_verified"] is True
+    assert row["ipo_date_evidence_kind"] == "bse_transition_date_in_official_delisting_notice"
