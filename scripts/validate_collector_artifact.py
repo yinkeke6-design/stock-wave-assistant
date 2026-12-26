@@ -415,10 +415,28 @@ def validate(
     except (OSError, json.JSONDecodeError) as exc:
         return {"status": "BLOCKED", "errors": [f"manifest unreadable: {exc}"]}
 
-    # C1 + C5: reproducible collector/run provenance.
-    for field in ("dataset_id", "run_id", "collector_entrypoint", "created_at",
-                  "source", "parameters", "time_window", "tasks", "counts",
-                  "coverage", "pagination", "files", "tests", "strict_pit_ready"):
+    # Select a tier from the immutable 33-domain registry; a manifest cannot downgrade itself.
+    dataset_id = manifest.get("dataset_id")
+    tier = manifest.get("acceptance_tier", "T1_CORE_FACTS")
+    expected_tier = DATASET_ACCEPTANCE_TIERS.get(dataset_id) if isinstance(dataset_id, str) else None
+    if tier not in ACCEPTANCE_TIERS:
+        errors.append(f"acceptance_tier must be one of {sorted(ACCEPTANCE_TIERS)}")
+        tier = "T1_CORE_FACTS"
+    if expected_tier and tier != expected_tier:
+        errors.append(f"dataset {dataset_id} is assigned {expected_tier}, not {tier}")
+    strict_tier = tier == "T1_CORE_FACTS"
+    context_tier = tier == "T2_CORPORATE_CONTEXT"
+    auxiliary_tier = tier == "T3_MARKET_AUXILIARY"
+
+    # C1 + C5: common provenance. Strict coverage/PIT fields are tier-specific below.
+    required_fields = ["dataset_id", "run_id", "collector_entrypoint", "created_at",
+                       "source", "parameters", "time_window", "tasks", "counts",
+                       "files", "tests", "acceptance_tier", "strict_pit_ready"]
+    if not auxiliary_tier:
+        required_fields.extend(["coverage", "pagination"])
+    else:
+        required_fields.append("coverage")
+    for field in required_fields:
         if field not in manifest:
             errors.append(f"missing required manifest field: {field}")
     if not isinstance(manifest.get("dataset_id"), str) or not manifest.get("dataset_id", "").strip():
