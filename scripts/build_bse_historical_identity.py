@@ -98,7 +98,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         if enrichment_manifest_path.is_file() else {})
     enrichment_output_meta=enrichment_manifest.get("output_jsonl") or {}
     enrichment_output_hash_valid=(
-        bool(source_candidate_raw)
+        source_candidate_path.is_file()
         and enrichment_manifest.get("input_rows")==source_candidate_rows
         and enrichment_output_meta.get("rows")==len(delisted_items)
         and enrichment_output_meta.get("sha256")==sha256(delisted_raw)
