@@ -150,3 +150,28 @@ def test_cninfo_missing_or_malformed_announcements_field_remains_a_source_error(
         probe.normalize_response_payload({"totalRecord": 0})
     with pytest.raises(ValueError, match="is not a list"):
         probe.normalize_response_payload({"announcements": {"unexpected": True}})
+
+
+def test_cninfo_zero_total_on_empty_terminal_page_after_exact_count_is_normalized(tmp_path, monkeypatch):
+    rows=[{
+        "secCode":f"92{i:04d}","announcementId":f"doc-{i}","announcementTime":1,
+        "announcementTitle":"关于股票终止上市的公告","adjunctUrl":f"2026/12/{i}.pdf"
+    } for i in range(30)]
+    calls=[]
+    monkeypatch.setattr(probe,"KEYWORDS",(probe.KEYWORDS[2],))
+    monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-26"),))
+    def fetch(keyword,page,start_date,end_date):
+        calls.append(page)
+        if page == 1:
+            return {"totalRecord":30,"announcements":rows}
+        return {"totalRecord":0,"announcements":[]}
+    monkeypatch.setattr(probe,"request_page",fetch)
+    monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
+    report=probe.collect(tmp_path,max_pages_per_keyword=2)
+    query=report["query_reports"][0]
+    assert calls == [1,2]
+    assert query["pagination_complete"] is True
+    assert query["reported_total"] == 30
+    assert query["rows_fetched"] == 30
+    assert query["reported_total_match"] is True
+    assert report["errors"] == []
