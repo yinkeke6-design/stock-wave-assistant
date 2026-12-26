@@ -134,7 +134,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         if data_class=='market_observation':
             payload=outdir/str(row.get('source_payload_path') or '__missing__')
             return (bool(row.get('trade_date')) and bool(row.get('source') or row.get('provider'))
-                    and bool(row.get('captured_at')) and bool(row.get('known_at'))
+                    and bool(row.get('captured_at')) and bool(row.get('available_at')) and bool(row.get('known_at'))
                     and payload.is_file() and digest(payload)==row.get('source_payload_sha256'))
         if data_class=='derived_metric':
             snapshot=outdir/str(row.get('input_snapshot_path') or '__missing__')
