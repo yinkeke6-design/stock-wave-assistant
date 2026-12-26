@@ -38,6 +38,11 @@ def write_delisted(tmp_path, item=None):
         "search_keywords":list(keywords),"query_reports":query_reports,"page_payloads":page_payloads,"search_scope_verified":True,
         "candidate_jsonl":{"path":"delisted.jsonl","rows":len(items),"sha256":hashlib.sha256(body).hexdigest()}
     }),encoding="utf-8")
+    enrichment=(tmp_path/"bse_delisted_candidate_date_enrichment_manifest.json")
+    enrichment.write_text(json.dumps({
+        "input_rows":len(items),
+        "output_jsonl":{"path":"delisted.jsonl","rows":len(items),"sha256":hashlib.sha256(body).hexdigest()}
+    }),encoding="utf-8")
     return delisted,manifest
 
 
