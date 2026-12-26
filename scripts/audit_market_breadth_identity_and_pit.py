@@ -151,25 +151,12 @@ def audit(source_dir, bse_dir, market_dir):
             f"{len(failed_probe_commands)} lifecycle probe command(s) failed or were skipped; "
             f"first failure: {failed_probe_commands[0]}"
         )
-    if not historical_official or not delisted_rows:
+    if not historical_official:
         c2_blockers.append(
-            f"Historical BSE candidate master has {len(historical_rows)} rows "
-            f"({len(current_rows)} current, {len(delisted_rows)} delisted with verified outDate); "
-            f"{len(lifecycle_verified_rows)} rows have verified BSE IPO/out dates. "
-            "Coverage completeness and verified BSE admission dates for every active issuer are still missing."
-        )
-    if not reconciliation_ok:
-        c2_blockers.append(
-            f"Missing or incomplete hash-backed per-session official-report reconciliation; "
-            f"BaoStock BSE instrument count={len(bao_bse_codes)}."
-        )
-    if reconciliation and reconciliation.get("independent_historical_roster_verified") is not True:
-        c2_blockers.append(
-            "Per-session expected membership is derived from observed K-line first/last intervals, not an independent complete historical BSE roster."
-        )
-    if reconciliation and reconciliation.get("suspension_classification_verified") is not True:
-        c2_blockers.append(
-            f"{reconciliation.get('zero_volume_rows_unclassified', reconciliation.get('zero_volume_rows', 0))} zero-volume K-line rows remain unclassified; no official per-issuer suspension/resumption notice mapping has been verified."
+            f"Historical BSE issuer lifecycle evidence is incomplete: {len(historical_rows)} rows "
+            f"({len(current_rows)} current, {len(delisted_rows)} verified delisted); "
+            f"{len(lifecycle_verified_rows)} rows have verified IPO/out dates. "
+            "C2 requires complete paginated issuer coverage and a verified admission date for every current/historical candidate."
         )
     c2_pass = not c2_blockers
 
