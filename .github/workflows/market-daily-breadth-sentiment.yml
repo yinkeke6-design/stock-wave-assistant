@@ -27,6 +27,7 @@ jobs:
         with:
           path: |
             artifacts/market-breadth/bse-current/920-code-range
+            artifacts/market-breadth/bse-official-disclosures
             artifacts/market-breadth/bse-current/official-bse-pages
             artifacts/market-breadth/bse-current/checkpoint.json
             artifacts/market-breadth/bse-current/bse_securities.csv
