@@ -143,7 +143,7 @@ def test_delisting_enrichment_keeps_ipo_unknown_without_bse_conversion_evidence(
         "code": "832317",
         "announcement_title": "关于公司股票在北京证券交易所终止上市的公告",
         "document_url": "https://static.cninfo.com.cn/finalpage/2022-04-25/1213098305.PDF",
-    }, ensure_ascii=False) + "\\n", encoding="utf-8")
+    }, ensure_ascii=False) + "\n", encoding="utf-8")
     pdf_text = (
         "公司于2022年4月25日收到北京证券交易所下发的同意函，"
         "同意公司于2022年4月26日在北交所终止上市。"
