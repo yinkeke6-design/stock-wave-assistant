@@ -355,3 +355,66 @@ def test_c2_rejects_historical_issuer_with_ipo_date_after_delisting(tmp_path):
     assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"] == 1
     assert report["historical_bse_roster_official_and_timestamped"] is False
     assert report["C2"]["pass"] is False
+
+
+def test_c2_rejects_unknown_lifecycle_status_even_when_dates_are_present(tmp_path):
+    src, bse, market = setup_inputs(tmp_path, [])
+    known = "2026-12-25T00:00:00+00:00"
+    row = {
+        "code": "920001", "row_status": "delisted_candidate",
+        "ipoDate": "2021-11-15", "ipoDate_verified": True,
+        "outDate": None, "outDate_verified": False,
+        "source_url": "https://www.bse.cn/nqxxController/nqxxCnzq.do",
+        "source_payload_sha256": "a" * 64, "known_at": known,
+    }
+    (bse / "bse_historical_identity.jsonl").write_text(json.dumps(row) + "\\n")
+    (bse / "bse_historical_identity_manifest.json").write_text(json.dumps({
+        "source_authenticity_verified": True, "coverage_complete": True,
+        "combined_unique_codes": 1, "current_roster_unique_codes": 0,
+        "delisted_lifecycle_rows_with_verified_ipo_and_out_dates": 0,
+        "current_roster_pages_fetched": 18, "current_roster_pages_expected": 18,
+        "current_lifecycle_complete": True, "delisted_lifecycle_complete": True,
+        "official_delisting_search_pagination_complete": True,
+        "delisted_search_pagination_complete": True,
+        "cninfo_delisted_search_evidence_complete": True,
+        "cninfo_delisted_page_payload_hashes_valid": True,
+        "cninfo_delisted_enrichment_output_hash_valid": True,
+        "cninfo_delisted_query_pagination_valid": True,
+        "lifecycle_coverage_complete": True, "range_discovery_complete": True,
+        "range_lifecycle_complete": True,
+    }))
+    report = audit(src, bse, market)
+    assert report["historical_bse_rows_with_invalid_lifecycle_status_or_dates"] == 1
+    assert report["C2"]["pass"] is False
+
+
+def test_c2_rejects_aggregate_coverage_flag_when_component_gate_is_false(tmp_path):
+    src, bse, market = setup_inputs(tmp_path, [])
+    known = "2026-12-25T00:00:00+00:00"
+    row = {
+        "code": "920001", "row_status": "current",
+        "ipoDate": "2021-11-15", "ipoDate_verified": True,
+        "outDate": None, "outDate_verified": False,
+        "source_url": "https://www.bse.cn/nqxxController/nqxxCnzq.do",
+        "source_payload_sha256": "a" * 64, "known_at": known,
+    }
+    (bse / "bse_historical_identity.jsonl").write_text(json.dumps(row) + "\\n")
+    (bse / "bse_historical_identity_manifest.json").write_text(json.dumps({
+        "source_authenticity_verified": True, "coverage_complete": True,
+        "combined_unique_codes": 1, "current_roster_unique_codes": 1,
+        "delisted_lifecycle_rows_with_verified_ipo_and_out_dates": 0,
+        "current_roster_pages_fetched": 18, "current_roster_pages_expected": 18,
+        "current_lifecycle_complete": True, "delisted_lifecycle_complete": True,
+        "official_delisting_search_pagination_complete": True,
+        "delisted_search_pagination_complete": True,
+        "cninfo_delisted_search_evidence_complete": True,
+        "cninfo_delisted_page_payload_hashes_valid": True,
+        "cninfo_delisted_enrichment_output_hash_valid": True,
+        "cninfo_delisted_query_pagination_valid": True,
+        "lifecycle_coverage_complete": True, "range_discovery_complete": True,
+        "range_lifecycle_complete": False,
+    }))
+    report = audit(src, bse, market)
+    assert report["historical_bse_current_rows_with_verified_ipoDate"] == 1
+    assert report["historical_bse_rows_with_verified_lifecycle_dates"] == 1
+    assert report["C2"]["pass"] is False
