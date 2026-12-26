@@ -200,7 +200,7 @@ def test_current_bse_roster_date_wins_over_later_refinancing_pdf_date(tmp_path):
         "source_url": "https://static.cninfo.com.cn/refinancing.pdf",
         "source_pdf_sha256": "a" * 64,
         "source_publication_evidence": {"document_id": "REFI", "publisher": "cninfo"},
-    }) + "\\n", encoding="utf-8")
+    }) + "\n", encoding="utf-8")
     out = tmp_path / "out"
     build(current, current_manifest, delisted, delisted_manifest, out,
           current_ipo_jsonl=ipo)
