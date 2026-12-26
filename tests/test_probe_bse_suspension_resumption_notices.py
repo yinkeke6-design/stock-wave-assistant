@@ -15,10 +15,10 @@ def test_suspension_notice_intervals_classify_zero_volume_bars_with_pit_evidence
     page={
         "announcements":[
             {"secCode":"920000","secName":"测试股份","announcementId":"S1",
-             "announcementTitle":"关于公司股票停牌的公告","announcementTime":1636934400000,
+             "announcementTitle":"关于公司股票停牌的公告",
              "adjunctUrl":"2021/S1.pdf"},
             {"secCode":"920000","secName":"测试股份","announcementId":"R1",
-             "announcementTitle":"关于公司股票复牌的公告","announcementTime":1637107200000,
+             "announcementTitle":"关于公司股票复牌的公告",
              "adjunctUrl":"2021/R1.pdf"}
         ]
     }
@@ -41,7 +41,9 @@ def test_suspension_notice_intervals_classify_zero_volume_bars_with_pit_evidence
     assert report["zero_volume_kline_rows"]==2
     assert report["zero_volume_rows_covered_by_verified_suspension"]==2
     assert report["coverage_complete"] is True
-    assert all(x["source_public_at_verified"] for x in events)
+    assert all(x["publication_time_status"]=="UNKNOWN" for x in events)
+    assert all(x["source_event_evidence_verified"] for x in events)
+    assert all(x["source_public_at"] is None for x in events)
     assert all(len(x["source_payload_sha256"])==64 for x in events)
 
 def test_ambiguous_suspension_date_does_not_classify_zero_volume_rows(tmp_path):
