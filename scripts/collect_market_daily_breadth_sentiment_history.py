@@ -168,6 +168,8 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         except (TypeError,ValueError):
             pass
     c6_provenance_complete=bool(raw_records) and c6_lineage_count==len(raw_records)
+    pit_source_public_count=sum(1 for row in raw_records if row.get('source_public_at_verified') is True and row.get('source_public_at'))
+    pit_known_count=sum(1 for row in raw_records if row.get('known_at'))
     strict_pit_ready=bool(raw_records) and strict_pit_eligible_count==len(raw_records)
     counts['rows_new_this_process']=counts['rows']
     counts['rows']=len(raw_records)
@@ -189,7 +191,11 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         'coverage_complete':False,
         'historical_breadth_source_candidate':{'source':'BaoStock full-history daily bars','source_run_id':48123450347,'artifact_id':16282360967,'artifact_sha256':'617862abfdaf26107e091d17c4c1175ac19b80101d59aa3ce4a16723cf6496d2','reported_securities':5568,'reported_daily_rows':18767274,'reported_exchange_sessions':8781,'reported_breadth_days':8721,'date_range':['1990-12-19','2026-12-09'],'bse_included':False,'historical_delisted_bse_coverage':False,'eligible_for_c2_pass':False},
         'pagination':{'mode':'per-date-per-feed durable checkpoint','resumed':counts['resumed']>0,'resume_verified':forced_kill,'checkpoint':{'path':checkpoint.name,'sha256':digest(checkpoint)}},
-        'c6_provenance_complete':c6_provenance_complete,\n        'c6_provenance_verified_rows':c6_lineage_count,\n        'c6_provenance_missing_rows':len(raw_records)-c6_lineage_count,\n        'strict_pit_eligible_count':strict_pit_eligible_count,\n        'strict_pit_ready':strict_pit_ready,
+        'c6_provenance_complete':c6_provenance_complete,
+        'c6_provenance_verified_rows':c6_lineage_count,
+        'c6_provenance_missing_rows':len(raw_records)-c6_lineage_count,
+        'strict_pit_eligible_count':strict_pit_eligible_count,
+        'strict_pit_ready':strict_pit_ready,
         'pit_evidence':{'records':len(raw_records),'source_public_at_present':pit_source_public_count,'source_public_at_missing':len(raw_records)-pit_source_public_count,'known_at_present':pit_known_count,'known_at_missing':len(raw_records)-pit_known_count,'known_at_semantics':'first_observed_and_persisted_at_utc','captured_at_semantics':'retrieval_time_only','strict_pit_ready':strict_pit_ready},
         'first_public_at':None,
         'known_at':None,
