@@ -39,3 +39,8 @@ def test_universe_does_not_claim_complete_if_both_page_sizes_fail(monkeypatch):
     _securities, report=probe.fetch_universe()
     assert report["list_complete"] is False
     assert len(report["pagination_attempts"]) == 2
+
+
+def test_bse_daily_history_starts_on_exchange_opening_date():
+    # Beijing Stock Exchange began trading on 2021-11-15.
+    assert probe.BSE_DAILY_HISTORY_START_DATE == "20211115"
