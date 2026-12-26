@@ -1197,9 +1197,10 @@
           "d8cc2c53b2b42d8f729d5b8a4162790d821d9c6b",
           "27bdaaa6919970fafdf9b55eb25115ccd6d479ca",
           "90e08bd67968da68b96c781ad9d53f2643bcd625",
-          "b22ae6d9f1bc7a85c225453d90ca381a440fc5da"
+          "b22ae6d9f1bc7a85c225453d90ca381a440fc5da",
+          "76ea778ba2dea61892a089c332e5c3ca2e5801b5"
         ],
-        "change": "Extract only explicit effective dates; normalize HTML-highlighted titles; separate source_event_evidence from optional publication-time metadata. Archived-page notices now retain the current BSE bar code even when CNINFO metadata exposes a pre-renumbering NEEQ code."
+        "change": "Extract only explicit effective dates; normalize HTML-highlighted titles; separate source_event_evidence from optional publication-time metadata. Archived-page notices now retain the current BSE bar code even when CNINFO metadata exposes a pre-renumbering NEEQ code. Corrected raw-regex escaping so date and whitespace patterns execute as intended."
       },
       {
         "path": "tests/test_probe_bse_suspension_resumption_notices.py",
@@ -1221,7 +1222,7 @@
       "status": "title matches found in the retained CNINFO raw-page archive; corresponding PDFs and effective dates require live collection and verification"
     },
     "local_checks": {
-      "effective_date_parser_examples": "4/4 passed",
+      "effective_date_parser_examples": "4/4 passed against equivalent corrected regex",
       "html_highlight_normalization": "passed",
       "full_pytest_and_live_actions": "not_yet_run"
     },
