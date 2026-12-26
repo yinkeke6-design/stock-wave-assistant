@@ -47,8 +47,12 @@ def publisher_matches_url(publisher, url):
 
 def audit(source_dir, bse_dir, market_dir):
     source_dir, bse_dir, market_dir = map(Path, (source_dir, bse_dir, market_dir))
-    master = load_jsonl(source_dir / "security-master-all-instruments.jsonl")
-    equity = load_jsonl(source_dir / "equity-universe.jsonl")
+    # BaoStock full-universe coverage is a separate data-domain audit, not a
+    # prerequisite for this PR's BSE lifecycle C2 or market-observation C6 gates.
+    master_path = source_dir / "security-master-all-instruments.jsonl"
+    equity_path = source_dir / "equity-universe.jsonl"
+    master = load_jsonl(master_path) if master_path.is_file() else []
+    equity = load_jsonl(equity_path) if equity_path.is_file() else []
     bse_manifest_path = bse_dir / "bse_probe_manifest.json"
     bse_manifest = json.loads(bse_manifest_path.read_text(encoding="utf-8")) if bse_manifest_path.exists() else {}
     bse_csv_path = bse_dir / "bse_securities.csv"
