@@ -24,7 +24,7 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
     "Referer": "https://quote.eastmoney.com/",
 }
-BSE_DAILY_HISTORY_START_DATE = "20210101"
+BSE_DAILY_HISTORY_START_DATE = "20211115"
 BSE_HISTORICAL_DELISTED_COVERAGE_VERIFIED = False
 
 FIELDS = ["date", "code", "open", "close", "high", "low", "volume",
