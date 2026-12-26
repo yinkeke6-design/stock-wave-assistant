@@ -299,3 +299,18 @@ def test_complete_cninfo_delisting_pagination_replaces_unneeded_per_code_kline_s
     assert report["range_discovery_complete"] is True
     assert report["range_lifecycle_complete"] is True
     assert report["coverage_complete"] is True
+
+def test_historical_delisting_risk_warning_is_not_treated_as_effective_delisting(tmp_path):
+    current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]])
+    warning={"code":"920777","name":"历史候选","announcement_title":"关于公司股票可能被实施退市风险警示的公告",
+             "ipoDate":None,"ipoDate_verified":False,"outDate":None,"outDate_verified":False,
+             "document_url":"https://static.cninfo.com.cn/warning.pdf","source_pdf_sha256":"b"*64}
+    delisted,delisted_manifest=write_delisted(tmp_path,warning)
+    official,official_manifest=write_official_delistings(tmp_path)
+    candidates=tmp_path/"range-candidates.jsonl";candidates.write_text("",encoding="utf-8")
+    range_manifest=tmp_path/"range-manifest.json";range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
+    report=build(current,current_manifest,delisted,delisted_manifest,tmp_path/"out",
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest,
+                 official_delisting_jsonl=official,official_delisting_manifest_path=official_manifest)
+    assert report["unverified_final_delistings"]==[]
+    assert report["delisting_notice_candidates_not_promoted_to_issuer_lifecycle"]==1
