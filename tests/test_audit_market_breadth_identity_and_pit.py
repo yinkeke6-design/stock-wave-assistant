@@ -335,7 +335,7 @@ def test_c2_rejects_historical_issuer_with_ipo_date_after_delisting(tmp_path):
         },
     ]
     (bse / "bse_historical_identity.jsonl").write_text(
-        "".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8"
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
     )
     (bse / "bse_historical_identity_manifest.json").write_text(json.dumps({
         "source_authenticity_verified": True,
