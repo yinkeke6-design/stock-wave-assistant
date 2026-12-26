@@ -585,6 +585,7 @@ def test_t2_accepts_documented_unknown_publication_times_and_partial_coverage(tm
         "limitations": ["Provider endpoint has no page/cursor; sampled dates do not prove full history."],
     }
     manifest["pagination"]["mode"] = "date_window"
+    manifest["tasks"][0]["status"] = "skipped_completed"
     manifest["timestamp_limitations"] = [
         "The third-party endpoint does not expose first-publication or known-at timestamps."
     ]
