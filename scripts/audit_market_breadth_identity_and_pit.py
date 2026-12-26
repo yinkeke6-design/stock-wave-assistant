@@ -174,33 +174,85 @@ def audit(source_dir, bse_dir, market_dir):
     c2_pass = not c2_blockers
 
     verified_publications = 0
+    verified_derived = 0
+    verified_observations = 0
+    strict_pit_eligible = 0
     invalid_publication_examples = []
     for index, row in enumerate(normalized):
+        data_class = row.get("data_class") or row.get("record_class")
+        if not data_class:
+            data_class = "official_source_event" if row.get("source_public_at") else "unclassified"
         evidence = row.get("source_publication_evidence") or {}
-        timestamp = row.get("source_public_at")
-        payload_path = market_dir / str(evidence.get("source_payload_path") or "__missing_source_payload__")
-        try:
-            payload_hash_matches = (
-                payload_path.is_file()
-                and evidence.get("source_payload_sha256") == sha256_file(payload_path)
+        valid = False
+        if data_class == "official_source_event":
+            timestamp = row.get("source_public_at")
+            payload_path = market_dir / str(evidence.get("source_payload_path") or "__missing_source_payload__")
+            try:
+                payload_hash_matches = (
+                    payload_path.is_file()
+                    and evidence.get("source_payload_sha256") == sha256_file(payload_path)
+                )
+            except OSError:
+                payload_hash_matches = False
+            valid = (
+                row.get("source_public_at_verified") is True
+                and aware_timestamp(timestamp)
+                and evidence.get("published_at") == timestamp
+                and evidence.get("document_id")
+                and evidence.get("source_field")
+                and payload_hash_matches
+                and official_url(evidence.get("url"))
+                and publisher_matches_url(evidence.get("publisher"), evidence.get("url"))
             )
-        except OSError:
-            payload_hash_matches = False
-        valid = (
-            row.get("source_public_at_verified") is True
-            and aware_timestamp(timestamp)
-            and evidence.get("published_at") == timestamp
-            and evidence.get("document_id")
-            and evidence.get("source_field")
-            and payload_hash_matches
-            and official_url(evidence.get("url"))
-            and publisher_matches_url(evidence.get("publisher"), evidence.get("url"))
-        )
-        if valid:
-            verified_publications += 1
-        elif len(invalid_publication_examples) < 5:
-            invalid_publication_examples.append({"row": index, "source_public_at": timestamp, "evidence": evidence})
-    c6_pass = bool(normalized) and verified_publications == len(normalized)
+            if valid:
+                verified_publications += 1
+        elif data_class == "market_observation":
+            payload_path = market_dir / str(row.get("source_payload_path") or "__missing_source_payload__")
+            try:
+                payload_hash_matches = payload_path.is_file() and row.get("source_payload_sha256") == sha256_file(payload_path)
+            except OSError:
+                payload_hash_matches = False
+            valid = (
+                bool(row.get("trade_date"))
+                and bool(row.get("source") or row.get("provider"))
+                and aware_timestamp(row.get("captured_at"))
+                and aware_timestamp(row.get("known_at"))
+                and payload_hash_matches
+            )
+            if valid:
+                verified_observations += 1
+        elif data_class == "derived_metric":
+            payload_path = market_dir / str(row.get("input_snapshot_path") or "__missing_input_snapshot__")
+            try:
+                snapshot_hash_matches = payload_path.is_file() and row.get("input_snapshot_sha256") == sha256_file(payload_path)
+            except OSError:
+                snapshot_hash_matches = False
+            inputs = row.get("input_dataset_ids")
+            valid = (
+                bool(row.get("observation_date"))
+                and bool(row.get("formula_id"))
+                and bool(row.get("formula_version"))
+                and isinstance(inputs, list) and len(inputs) > 0
+                and snapshot_hash_matches
+                and aware_timestamp(row.get("computed_at"))
+                and aware_timestamp(row.get("available_at"))
+                and aware_timestamp(row.get("known_at"))
+            )
+            if valid:
+                verified_derived += 1
+                decision_at = row.get("pit_decision_at")
+                if aware_timestamp(decision_at):
+                    try:
+                        if datetime.fromisoformat(row["available_at"].replace("Z", "+00:00")) <= datetime.fromisoformat(decision_at.replace("Z", "+00:00")):
+                            strict_pit_eligible += 1
+                    except (TypeError, ValueError):
+                        pass
+        if not valid and len(invalid_publication_examples) < 5:
+            invalid_publication_examples.append({"row": index, "data_class": data_class, "evidence": evidence})
+    c6_pass = bool(normalized) and (
+        verified_publications + verified_observations + verified_derived == len(normalized)
+    )
+    strict_pit_ready = bool(normalized) and strict_pit_eligible == len(normalized)
     report = {
         "schema": "longxing.market-breadth-c2-c6-cross-audit.v2",
         "bse_source": bse_manifest.get("source"),
@@ -232,10 +284,10 @@ def audit(source_dir, bse_dir, market_dir):
         "bse_daily_reconciliation_manifest": reconciliation,
         "C2": {"pass": c2_pass, "blockers": c2_blockers},
         "live_records": len(normalized),
-        "records_with_verified_official_source_public_at": verified_publications,
+        "records_with_verified_official_source_public_at": verified_publications,\n        "records_with_verified_market_observation_lineage": verified_observations,\n        "records_with_verified_derived_metric_lineage": verified_derived,\n        "strict_pit_eligible_records": strict_pit_eligible,\n        "strict_pit_ready": strict_pit_ready,
         "records_missing_verified_official_source_public_at": len(normalized) - verified_publications,
         "invalid_publication_examples": invalid_publication_examples,
-        "C6": {"pass": c6_pass, "blocker": None if c6_pass else "Every normalized row must carry a timezone-aware official publication timestamp plus matching official publisher URL, document ID and explicit verification flag."},
+        "C6": {"pass": c6_pass, "blocker": None if c6_pass else "Each row must satisfy provenance rules for its data class: official event, source market observation, or reproducible derived metric. Official publication timestamps are required only for official publication events; derived metrics use input lineage and computation/availability timestamps."},
         "contract_pass": c2_pass and c6_pass,
         "decision": "PASS" if c2_pass and c6_pass else "PARTIAL_NOT_ACCEPTED"
     }
