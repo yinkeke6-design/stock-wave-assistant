@@ -100,15 +100,23 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
                 or len(str(page_meta.get("sha256") or ""))!=64):
             delisted_page_hashes_valid=False
             break
+    report_keywords=[report.get("keyword") for report in delisted_query_reports]
     delisted_query_pagination_valid=(
         len(delisted_expected_keywords)>0
+        and len(set(delisted_expected_keywords))==len(delisted_expected_keywords)
         and len(delisted_query_reports)==len(delisted_expected_keywords)
-        and all(report.get("pagination_complete") is True
-                and report.get("reported_total_match") is True
-                and report.get("pages_fetched")==sum(
-                    1 for page_meta in delisted_page_payloads
-                    if page_meta.get("keyword")==report.get("keyword"))
-                for report in delisted_query_reports)
+        and set(report_keywords)==set(delisted_expected_keywords)
+        and len(set(report_keywords))==len(report_keywords)
+        and all(
+            report.get("pagination_complete") is True
+            and report.get("reported_total_match") is True
+            and sorted(int(page_meta.get("page") or 0) for page_meta in delisted_page_payloads
+                       if page_meta.get("keyword")==report.get("keyword"))
+                ==list(range(1,int(report.get("pages_fetched") or 0)+1))
+            and report.get("pages_fetched")==sum(
+                1 for page_meta in delisted_page_payloads
+                if page_meta.get("keyword")==report.get("keyword"))
+            for report in delisted_query_reports)
     )
     delisted_search_complete=(
         delisted_manifest.get("source_authenticity_verified") is True
