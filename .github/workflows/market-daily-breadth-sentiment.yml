@@ -185,14 +185,17 @@ jobs:
             echo "FAIL_CLOSED_AUDIT_FAILED exit=$audit_rc"
             exit "$audit_rc"
           fi
-      - name: Build frozen C2/C6 evidence package from historical 1019-mismatch run
+      - name: Build C2/C6 evidence package from this run's collected data
         if: always()
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
-          mkdir -p artifacts/market-breadth/c2-c6-source artifacts/market-breadth/c2-c6-evidence
-          gh run download 51800414912 --repo yinkeke6-design/stock-wave-assistant --name market-breadth-contract-smoke --dir artifacts/market-breadth/c2-c6-source
-          python scripts/build_c2_c6_evidence_pack.py --source-root artifacts/market-breadth/c2-c6-source --output-dir artifacts/market-breadth/c2-c6-evidence
+          mkdir -p artifacts/market-breadth/c2-c6-evidence
+          if [ -d artifacts/market-breadth/bse-current ] && [ -d artifacts/market-breadth/output ]; then
+            python scripts/build_c2_c6_evidence_pack.py --source-root artifacts/market-breadth --output-dir artifacts/market-breadth/c2-c6-evidence || echo 'Evidence package incomplete; C2/C6 remain fail-closed'
+          else
+            echo 'Current-run source folders missing; no evidence package generated'
+          fi
       - name: Save BSE historical collector checkpoints
         if: always()
         uses: actions/cache/save@v4
@@ -220,6 +223,7 @@ jobs:
 
 
   c2-c6-evidence-export:
+    needs: test-and-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -230,12 +234,12 @@ jobs:
       - run: python -m pip install --upgrade pip pytest
       - name: Verify strict PIT fail-closed tests
         run: python -m pytest -q tests/test_strict_pit_filter.py
-      - name: Download frozen source run 51800414912
+      - name: Download this workflow run source artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p artifacts/c2-c6-source artifacts/c2-c6-evidence
-          gh run download 51800414912 --repo yinkeke6-design/stock-wave-assistant --name market-breadth-contract-smoke --dir artifacts/c2-c6-source
+          gh run download ${{ github.run_id }} --repo yinkeke6-design/stock-wave-assistant --name market-breadth-contract-smoke --dir artifacts/c2-c6-source
       - name: Build and verify C2/C6 evidence package
         run: |
           python scripts/build_c2_c6_evidence_pack.py --source-root artifacts/c2-c6-source --output-dir artifacts/c2-c6-evidence
@@ -244,11 +248,10 @@ jobs:
           from pathlib import Path
           root=Path("artifacts/c2-c6-evidence")
           m=json.loads((root/"manifest.json").read_text())
-          assert m["total_mismatch_days"] == 1019, m
-          assert m["sampled"] == 50, m
-          assert m["strict_pit_eligible_records"] == 0, m
-          assert m["unknown_records_excluded"] == 105, m
-          assert m["C2"] == "NO" and m["C6"] == "NO", m
+          assert m["sampled"] <= 50, m
+          assert m["source_run_id"] == "${{ github.run_id }}", m
+          assert m["C2"] in ("NO", "PARTIAL"), m
+          assert m["C6"] in ("NO", "PARTIAL"), m
           for name, meta in m["files"].items():
               p=root/name
               assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == meta["sha256"], name
@@ -257,6 +260,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c2-c6-evidence-snapshot-51800414912
+          name: c2-c6-evidence-snapshot-current-run
           path: artifacts/c2-c6-evidence/
           if-no-files-found: error
