@@ -257,6 +257,11 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 "title_keyword_hits": title_keyword_hits,
                 "resumed_from_checkpoint": page > 1,
             })
+            # A repeated page means the server is not advancing the cursor.
+            # Stop the whole search suite rather than issuing the same broken
+            # query for every remaining year/keyword.
+            if progress.get(query_id, {}).get("stalled") is True:
+                break
     out_rows = sorted(candidates.values(), key=lambda r: (r["code"], r["source_public_at"] or "", r["announcement_id"]))
     jsonl = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in out_rows).encode("utf-8")
     (output / "bse_delisted_candidates.jsonl").write_bytes(jsonl)
