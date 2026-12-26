@@ -14,8 +14,16 @@ except ImportError:
     from enrich_bse_delisted_candidate_dates import download_pdf, _read_pdf, extract_ipo_date
 
 SEARCH_KEY = ""
-ANCHOR_TERMS = ("上市公告书", "挂牌公告书", "上市公告", "挂牌公告", "首次公开发行", "公开发行股票并在北京证券交易所上市", "上市保荐书", "上市申请文件")
-EXCLUDE_TERMS = ("超额配售", "实施情况", "提示性公告", "发行结果公告", "法律意见", "核查意见")
+ANCHOR_TERMS = ("首次公开发行", "公开发行股票并在北京证券交易所上市", "北京证券交易所上市公告书", "北交所上市公告书")
+EXCLUDE_TERMS = ("向特定对象发行", "向不特定对象发行", "向特定投资者发行", "上市保荐书",
+                 "再融资", "定向发行", "配股", "可转换公司债券", "发行股份购买资产",
+                 "超额配售", "实施情况", "提示性公告", "发行结果公告", "法律意见", "核查意见")
+
+def is_initial_bse_listing_title(title: str) -> bool:
+    """Reject financing/listing-admission documents that are not the issuer's initial BSE listing."""
+    normalized = str(title or "").replace("<em>", "").replace("</em>", "").strip()
+    return (any(term in normalized for term in ANCHOR_TERMS)
+            and not any(term in normalized for term in EXCLUDE_TERMS))
 MAX_PAGES_PER_ISSUER = 40
 DEFAULT_WORKERS = 6
 
@@ -128,7 +136,7 @@ def collect(current_csv: Path, output: Path, org_resolver=resolve_org_id,
                 except (TypeError,ValueError): expected_records=None
                 for item in rows:
                     title=str(item.get("announcementTitle") or "").strip()
-                    if not any(term in title for term in ANCHOR_TERMS) or any(term in title for term in EXCLUDE_TERMS):
+                    if not is_initial_bse_listing_title(title):
                         continue
                     if not item.get("adjunctUrl") or not item.get("announcementId"):
                         continue
