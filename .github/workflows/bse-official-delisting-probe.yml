@@ -67,6 +67,14 @@ jobs:
             --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl \
             --output artifacts/bse-official-kline-history \
             --workers 2
+      - name: Restore official daily-report reconciliation checkpoint
+        uses: actions/cache@v4
+        with:
+          path: artifacts/bse-daily-reconciliation
+          key: bse-daily-reports-${{ hashFiles('artifacts/bse-official-kline-history/bse_official_daily_bars.jsonl') }}
+          restore-keys: |
+            bse-daily-reports-
+
       - name: Reconcile BSE K-lines against every official daily market report
         timeout-minutes: 15
         continue-on-error: true
@@ -74,7 +82,9 @@ jobs:
           python scripts/reconcile_bse_official_daily_bars.py \
             --bars-jsonl artifacts/bse-official-kline-history/bse_official_daily_bars.jsonl \
             --output artifacts/bse-daily-reconciliation \
-            --start-date 2021-11-15
+            --start-date 2021-11-15 \\
+            --workers 2 \\
+            --sleep-seconds 0.25
 
       - name: Restore 920xxx scan checkpoint
         uses: actions/cache@v4
