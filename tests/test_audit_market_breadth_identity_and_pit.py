@@ -90,7 +90,8 @@ def test_c2_reports_partial_bse_lifecycle_master_without_claiming_coverage(tmp_p
     assert report["historical_bse_roster_rows"]==3
     assert report["historical_bse_current_rows"]==2
     assert report["historical_bse_delisted_rows"]==1
-    assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"]==1
+    assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"]==0
+    assert report["historical_bse_rows_with_invalid_lifecycle_status_or_dates"]==1
     assert report["C2"]["pass"] is False
 
 
@@ -305,7 +306,13 @@ def test_c2_accepts_verified_bounded_issuer_lifecycle_without_daily_bar_reconcil
     (bse/"bse_historical_identity.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows))
     (bse/"bse_historical_identity_manifest.json").write_text(json.dumps({
         "source_authenticity_verified":True,"coverage_complete":True,"combined_unique_codes":1,
-        "current_roster_pages_fetched":18,"current_roster_pages_expected":18
+        "current_roster_unique_codes":1,"delisted_lifecycle_rows_with_verified_ipo_and_out_dates":0,
+        "current_roster_pages_fetched":18,"current_roster_pages_expected":18,
+        "current_lifecycle_complete":True,"delisted_lifecycle_complete":True,
+        "official_delisting_search_pagination_complete":True,"delisted_search_pagination_complete":True,
+        "cninfo_delisted_search_evidence_complete":True,"cninfo_delisted_page_payload_hashes_valid":True,
+        "cninfo_delisted_enrichment_output_hash_valid":True,"cninfo_delisted_query_pagination_valid":True,
+        "lifecycle_coverage_complete":True,"range_discovery_complete":True,"range_lifecycle_complete":True
     }))
     (bse.parent/"bse-probe-command-status.tsv").write_text(
         "124\tOPTIONAL_RECONCILIATION_PROBE_TIMEOUT\n",encoding="utf-8")
