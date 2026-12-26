@@ -964,5 +964,36 @@
       "source_run_id": "51805068110",
       "meaning": "另一轮对1,242个官方日报交易日的换手率核对，曾报告1,242/1,242精确匹配；不是1,019样本的反证，也不是证券名册完整性证明。"
     }
+  },
+  "c2_c6_root_cause_remediation": {
+    "updated_at": "2026-12-26",
+    "C2": {
+      "status": "remediation_in_progress",
+      "root_cause": "BSE official delisting disclosure pagination was serial and had no durable page-level resume; workflow bounded each probe, so timeout discarded progress. Historical issuer universe still lacks complete independent official lifecycle roster.",
+      "fix_commit": "f57801f5b91bed1e082b8e2e9e53fd6b7bf2765c",
+      "changes": [
+        "Persist each official response page atomically",
+        "Reuse cached pages only after validating totalElements and totalPages against fresh page zero",
+        "Cache artifacts/market-breadth/bse-official-disclosures across Actions runs"
+      ],
+      "test_run_id": "51884402416",
+      "targeted_tests": "passed",
+      "live_probe_status": "in_progress",
+      "C2": false,
+      "pass_condition": "Complete official historical issuer roster with verified IPO/out dates for every row and independent per-session reconciliation."
+    },
+    "C6": {
+      "status": "root_cause_confirmed_not_yet_remediated",
+      "root_cause": "Normalized daily sentiment rows come from AkShare Eastmoney limit pools and SSE turnover. The collector only copies source_publication_evidence when provider rows already contain it; it does not fetch row-matched official publisher documents, publication timestamps, document IDs and payload hashes.",
+      "false_substitutes": [
+        "captured_at",
+        "known_at",
+        "trade_date",
+        "CNINFO IPO-anchor announcement timestamps unrelated to daily sentiment rows"
+      ],
+      "strict_pit_eligible_count": 0,
+      "C6": false,
+      "pass_condition": "Replace or augment each feed with official publisher source evidence matched to each normalized record; verify timezone-aware source_public_at, document_id, source_field, official URL/publisher and payload path/hash."
+    }
   }
 }
