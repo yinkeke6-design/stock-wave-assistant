@@ -302,13 +302,13 @@ def test_c2_accepts_verified_bounded_issuer_lifecycle_without_daily_bar_reconcil
         "outDate":None,"outDate_verified":False,"source_url":"https://www.bse.cn/nqxxController/nqxxCnzq.do",
         "source_payload_sha256":"a"*64,"known_at":known
     }]
-    (bse/"bse_historical_identity.jsonl").write_text("".join(json.dumps(r)+"\\n" for r in rows))
+    (bse/"bse_historical_identity.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows))
     (bse/"bse_historical_identity_manifest.json").write_text(json.dumps({
         "source_authenticity_verified":True,"coverage_complete":True,"combined_unique_codes":1,
         "current_roster_pages_fetched":18,"current_roster_pages_expected":18
     }))
     (bse.parent/"bse-probe-command-status.tsv").write_text(
-        "124\\tOPTIONAL_RECONCILIATION_PROBE_TIMEOUT\\n",encoding="utf-8")
+        "124\tOPTIONAL_RECONCILIATION_PROBE_TIMEOUT\n",encoding="utf-8")
     report=audit(src,bse,market)
     assert report["C2"]["pass"] is True
     assert report["per_session_reconciliation_present"] is False
