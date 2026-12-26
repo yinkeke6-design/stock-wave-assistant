@@ -52,3 +52,24 @@ def test_risk_warning_is_not_downloaded_or_promoted_to_delisted_lifecycle(tmp_pa
     assert report["errors"]==[]
     assert enriched["outDate_verified"] is False
     assert enriched["outDate_status"]=="risk_warning_or_nonfinal_notice"
+
+
+def test_extracts_effective_dates_from_bse_transfer_out_notices():
+    cases = [
+        ("同意公司于 2022 年 4 月 26 日在北交所终止上市。", "2022-04-26"),
+        ("同意公司于2022年7月18日在北交所终止上市。", "2022-07-18"),
+        ("同意公司于2022年7月25日起在北交所终止上市。", "2022-07-25"),
+    ]
+    for text, expected in cases:
+        result = extract_out_date(text)
+        assert result["outDate"] == expected, result
+        assert result["outDate_verified"] is True
+
+def test_bse_transfer_out_parser_does_not_confuse_notice_receipt_date_with_effective_date():
+    text = (
+        "公司于2022年7月13日收到北京证券交易所下发的同意函，"
+        "同意公司于2022年7月18日在北交所终止上市。"
+    )
+    result = extract_out_date(text)
+    assert result["outDate"] == "2022-07-18"
+    assert result["outDate_verified"] is True
