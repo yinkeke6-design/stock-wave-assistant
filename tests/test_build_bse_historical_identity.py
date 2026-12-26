@@ -29,9 +29,15 @@ def write_delisted(tmp_path, item=None):
 
 def write_official_delistings(tmp_path, rows=None, complete=True):
     data=tmp_path/"official-delistings.jsonl"
-    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in (rows or [])),encoding="utf-8")
+    body="".join(json.dumps(row,ensure_ascii=False)+"\n" for row in (rows or [])).encode("utf-8")
+    data.write_bytes(body)
+    digest=hashlib.sha256(body).hexdigest()
     manifest=tmp_path/"official-delistings-manifest.json"
-    manifest.write_text(json.dumps({"source_authenticity_verified":True,"pagination_complete":complete}),encoding="utf-8")
+    manifest.write_text(json.dumps({
+        "source_authenticity_verified":True,"pagination_complete":complete,
+        "candidate_jsonl":{"sha256":digest},
+        "query_reports":[{"pagination_complete":complete,"page_payloads":[{"sha256":digest}]}]
+    }),encoding="utf-8")
     return data,manifest
 
 def test_bse_identity_master_verifies_current_dates_from_complete_official_roster_and_keeps_delisted_separate(tmp_path):
