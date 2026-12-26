@@ -123,3 +123,20 @@ def test_cninfo_transient_query_error_is_cleared_after_successful_resume(tmp_pat
     assert second["pagination_complete"] is True
     assert second["errors"] == []
     assert calls == [1,1]
+
+def test_cninfo_bse_candidates_exclude_neeq_only_and_tender_offer_titles(tmp_path, monkeypatch):
+    rows=[
+        {"secCode":"833575","announcementId":"neeq-1","announcementTime":1,
+         "announcementTitle":"关于公司股票在全国中小企业股份转让系统终止挂牌的提示性公告"},
+        {"secCode":"920981","announcementId":"mna-1","announcementTime":1,
+         "announcementTitle":"关于通过公开摘牌方式收购铜陵市峰华电子有限公司100%股权的进展公告"},
+        {"secCode":"920680","announcementId":"bse-1","announcementTime":1,
+         "announcementTitle":"关于收到股票终止上市暨摘牌决定的公告"},
+    ]
+    monkeypatch.setattr(probe,"KEYWORDS",(probe.KEYWORDS[0],))
+    monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-26"),))
+    monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:{"totalRecord":3,"announcements":rows})
+    report=probe.collect(tmp_path,max_pages_per_keyword=2)
+    candidates=[json.loads(line) for line in (tmp_path/"bse_delisted_candidates.jsonl").read_text().splitlines()]
+    assert report["candidate_unique_codes"] == 1
+    assert [row["code"] for row in candidates] == ["920680"]
