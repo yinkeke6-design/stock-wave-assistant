@@ -23,11 +23,20 @@ jobs:
           python - <<'PY'
           import json
           from datetime import date, timedelta
-          from scripts.collect_cninfo_announcements import query_page
+          import hashlib
+          from scripts.collect_cninfo_announcements import BASE, query_page, request_bytes
 
           target = date.today() - timedelta(days=1)
           payload = query_page("sz", target, target, 1, 1)
           rows = payload["announcements"]
+          pdf_bytes = None
+          if rows:
+              relative = str(rows[0].get("adjunctUrl") or "").lstrip("/")
+              if not relative:
+                  raise RuntimeError("CNINFO result row has no adjunctUrl")
+              pdf_bytes = request_bytes(BASE + relative, timeout=60)
+              if not pdf_bytes.startswith(b"%PDF"):
+                  raise RuntimeError("CNINFO PDF endpoint did not return a PDF")
           result = {
               "source": "CNINFO",
               "market": "sz",
@@ -38,6 +47,9 @@ jobs:
               "totalRecord": payload.get("totalRecord", payload.get("totalRecordNum")),
               "totalpages": payload.get("totalpages"),
               "empty_result_classified": len(rows) == 0,
+              "pdf_downloaded": pdf_bytes is not None,
+              "pdf_bytes": len(pdf_bytes) if pdf_bytes is not None else 0,
+              "pdf_sha256": hashlib.sha256(pdf_bytes).hexdigest() if pdf_bytes is not None else None,
           }
           print(json.dumps(result, ensure_ascii=False))
           PY
