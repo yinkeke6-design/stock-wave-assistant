@@ -34,3 +34,34 @@ def test_official_bse_disclosure_total_drift_fails_closed(tmp_path):
  try:probe.collect(tmp_path,page_fetcher=lambda kw,p:pages[(kw,p)])
  except RuntimeError as exc:assert "pagination changed" in str(exc)
  else:raise AssertionError("total drift must fail closed")
+
+
+def test_official_bse_disclosure_pages_resume_from_verified_cache(tmp_path):
+    pages=empty_queries()
+    pages[("终止上市",0)]=payload(41,[row("920305","终止上市公告","2026-07-28","/files/a.pdf")],3)
+    pages[("终止上市",1)]=payload(41,[row("920680","摘牌公告","2025-12-30","/files/b.pdf")],3)
+    calls=[]
+    def interrupted(keyword,page):
+        calls.append((keyword,page))
+        if keyword=="终止上市" and page==2:
+            raise TimeoutError("simulated Actions timeout")
+        return pages[(keyword,page)]
+    try:
+        probe.collect(tmp_path,page_fetcher=interrupted)
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError("first attempt must stop at simulated timeout")
+    assert (tmp_path/"bse-disclosure-pages/q1-page-0001.json").is_file()
+    calls.clear()
+    def resumed(keyword,page):
+        calls.append((keyword,page))
+        if keyword=="终止上市" and page==1:
+            raise AssertionError("verified cached page must not be fetched again")
+        if keyword=="终止上市" and page==2:
+            return payload(41,[row("920999","退市公告","2024-01-01","/files/c.pdf")],3)
+        return pages[(keyword,page)]
+    report=probe.collect(tmp_path,page_fetcher=resumed)
+    assert report["pagination_complete"] is True
+    assert ("终止上市",1) not in calls
+    assert ("终止上市",2) in calls
