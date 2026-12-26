@@ -13,7 +13,7 @@ except ImportError:
 
 DEFAULT_START=920000
 DEFAULT_END=920999
-DEFAULT_WORKERS=6
+DEFAULT_WORKERS=2
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
 
@@ -73,7 +73,7 @@ def collect(current_csv:Path,output:Path,start:int=DEFAULT_START,end:int=DEFAULT
                 raw=fetcher(code)
             else:
                 session.headers.update({"User-Agent":"Mozilla/5.0","Referer":"https://www.bse.cn/nq/quotation.html"})
-                raw=fetch_code(session,code)
+                raw=fetch_code(session,code,attempts=3)
             raw_path=raw_dir/f"{code}.json";atomic_write(raw_path,raw);digest=sha256(raw)
             bars=normalize_bars(code,parse_jsonp(raw)["rows"])
             if not bars:
