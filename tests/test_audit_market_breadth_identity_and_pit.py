@@ -367,7 +367,7 @@ def test_c2_rejects_unknown_lifecycle_status_even_when_dates_are_present(tmp_pat
         "source_url": "https://www.bse.cn/nqxxController/nqxxCnzq.do",
         "source_payload_sha256": "a" * 64, "known_at": known,
     }
-    (bse / "bse_historical_identity.jsonl").write_text(json.dumps(row) + "\\n")
+    (bse / "bse_historical_identity.jsonl").write_text(json.dumps(row) + "\n")
     (bse / "bse_historical_identity_manifest.json").write_text(json.dumps({
         "source_authenticity_verified": True, "coverage_complete": True,
         "combined_unique_codes": 1, "current_roster_unique_codes": 0,
@@ -398,7 +398,7 @@ def test_c2_rejects_aggregate_coverage_flag_when_component_gate_is_false(tmp_pat
         "source_url": "https://www.bse.cn/nqxxController/nqxxCnzq.do",
         "source_payload_sha256": "a" * 64, "known_at": known,
     }
-    (bse / "bse_historical_identity.jsonl").write_text(json.dumps(row) + "\\n")
+    (bse / "bse_historical_identity.jsonl").write_text(json.dumps(row) + "\n")
     (bse / "bse_historical_identity_manifest.json").write_text(json.dumps({
         "source_authenticity_verified": True, "coverage_complete": True,
         "combined_unique_codes": 1, "current_roster_unique_codes": 1,
