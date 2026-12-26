@@ -87,7 +87,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         title=str(item.get("announcement_title") or "")
         risk_notice=any(term in title for term in ("风险提示","可能被","风险警示","风险公告"))
         explicit_final=("outDate_verified" in item and item.get("outDate_verified") is True)
-        title_final=any(term in title for term in ("终止上市公告","终止挂牌公告","摘牌公告")) and not risk_notice
+        title_final=any(term in title for term in ("终止上市","终止挂牌","摘牌")) and not risk_notice
         if code in rows and not explicit_final:
             # A warning notice for a still-listed issuer is an event, not a delisting.
             delisting_notice_candidates.append(item)
