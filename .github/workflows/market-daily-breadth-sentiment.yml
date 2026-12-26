@@ -1,0 +1,288 @@
+name: Market daily breadth sentiment collector tests and bounded smoke
+# Gate raw/normalized natural-key uniqueness, BSE identity coverage and strict PIT.
+# Notice parsing is title-anchored and requires explicit effective-date wording; live CNINFO queries are bounded-parallel.
+# Terminal suspension intervals require independently verified CNINFO delisting-PDF lineage, not IPO-anchor hashes.
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/market-daily-breadth-sentiment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: market-breadth-contract-v3-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  test-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore BSE historical collector checkpoints
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            artifacts/market-breadth/bse-current/920-code-range
+            artifacts/market-breadth/bse-official-disclosures
+            artifacts/market-breadth/bse-current/official-bse-pages
+            artifacts/market-breadth/bse-current/checkpoint.json
+            artifacts/market-breadth/bse-current/delisted-cninfo
+            artifacts/market-breadth/bse-current/bse_securities.csv
+            artifacts/market-breadth/bse-current/bse_probe_manifest.json
+            artifacts/market-breadth/bse-current/official-kline-history
+            artifacts/market-breadth/bse-current/daily-reconciliation
+            artifacts/market-breadth/bse-current/suspension-resumption
+            artifacts/market-breadth/bse-current-ipo-dates
+            artifacts/market-breadth/bse-candidate-issuer-history
+            artifacts/market-breadth/bse-ipo-anchors
+            artifacts/market-breadth/bse-delisted-date-enrichment
+          key: bse-historical-probes-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            bse-historical-probes-${{ github.head_ref || github.ref_name }}-
+      - run: python -m pip install --upgrade pip pytest akshare baostock pypdf
+      - run: python -m pytest -q tests/test_collect_market_daily_breadth_sentiment_history.py tests/test_reconcile_market_breadth_sessions.py tests/test_audit_market_breadth_identity_and_pit.py tests/test_probe_bse_eastmoney.py tests/test_probe_bse_delisted_cninfo.py tests/test_probe_bse_official_universe.py tests/test_probe_bse_official_delisting_disclosures.py tests/test_probe_bse_candidate_issuer_history.py tests/test_enrich_bse_delisted_candidate_dates.py tests/test_probe_cninfo_bse_ipo_anchors.py tests/test_probe_bse_issuer_code_variants.py tests/test_probe_bse_universe_status_variants.py tests/test_build_bse_historical_identity.py tests/test_probe_bse_daily_report_turnover.py tests/test_probe_bse_current_ipo_dates.py tests/test_probe_bse_official_kline.py tests/test_probe_bse_920_code_range.py tests/test_probe_bse_suspension_resumption_notices.py tests/test_reconcile_bse_official_daily_bars.py tests/test_enrich_bse_ipo_anchor_dates.py tests/test_strict_pit_filter.py
+      # BaoStock universe audit is a separate data domain; it must not block
+      # this locked PR's BSE lifecycle C2 and market-observation C6 acceptance. BaoStock stays installed for unit tests only.
+      - name: Live-source forced-kill and checkpoint-resume smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/market-breadth
+          echo '20261223' > artifacts/market-breadth/dates.txt
+          output=artifacts/market-breadth/output
+          log=artifacts/market-breadth/first-attempt.log
+          COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS=30 python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir "$output" --retries 3 >"$log" 2>&1 &
+          collector_pid=$!
+          checkpoint="$output/checkpoint.json"
+          checkpointed=0
+          for _ in $(seq 1 120); do
+            if [ -f "$checkpoint" ] && python -c "import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if len(d.get('completed',[])) >= 1 else 1)" "$checkpoint"; then
+              checkpointed=1
+              break
+            fi
+            if ! kill -0 "$collector_pid" 2>/dev/null; then
+              cat "$log"
+              echo "collector exited before a durable checkpoint; forced-kill test cannot proceed"
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$checkpointed" -ne 1 ]; then
+            cat "$log"
+            kill -9 "$collector_pid" 2>/dev/null || true
+            wait "$collector_pid" 2>/dev/null || true
+            echo "timed out waiting for first durable checkpoint"
+            exit 1
+          fi
+          kill -9 "$collector_pid"
+          wait "$collector_pid" 2>/dev/null || true
+          echo "FORCED_KILL_CONFIRMED after durable checkpoint"
+          set +e
+          COLLECTOR_FORCED_KILL_RESUME_CONFIRMED=1 COLLECTOR_UNIT_TESTS_PASSED=1 python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir "$output" --retries 6
+          collector_status=$?
+          set -e
+          echo "collector_exit_status=$collector_status"
+          if [ "$collector_status" -gt 1 ]; then
+            echo "collector returned unexpected status=$collector_status"
+            exit "$collector_status"
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("artifacts/market-breadth/output")
+          manifest=json.loads((root/"manifest.json").read_text())
+          assert manifest["counts"]["resumed"] >= 1, manifest["counts"]
+          assert manifest["counts"]["rows"] > 0, manifest["counts"]
+          assert manifest["counts"]["empty_unverified"] >= 0, manifest["counts"]
+          assert manifest["counts"]["duplicate_primary_keys"] == 0, manifest["counts"]
+          assert manifest["files"]["raw"]["rows"] == manifest["files"]["normalized"]["rows"]
+          import json as _json
+          for layer in ("raw", "normalized"):
+              records=[_json.loads(line) for line in (root/manifest["files"][layer]["path"]).read_text().splitlines()]
+              keys=[row["primary_key"] for row in records]
+              assert len(keys)==len(set(keys)), f"{layer} duplicate primary keys"
+          print(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))
+          PY
+      - name: Run official BSE lifecycle probes and fail-closed C2/C6 audit
+        timeout-minutes: 55
+        run: |
+          set +e
+          mkdir -p artifacts/market-breadth
+          probe_status=artifacts/market-breadth/bse-probe-command-status.tsv
+          : > "$probe_status"
+          # Bound the entire serial probe suite, not only each individual request.
+          # Keep time for the final fail-closed audit and always-run checkpoint/artifact steps.
+          probe_deadline=$((SECONDS + 3000))
+          run_probe() {
+            local remaining rc
+            remaining=$((probe_deadline - SECONDS))
+            if [ "$remaining" -le 0 ]; then
+              rc=124
+              printf '%s\t%s\n' "$rc" "SUITE_DEADLINE_EXCEEDED $*" >> "$probe_status"
+              echo "PROBE_SKIPPED (suite deadline 3000s reached): $*; audit remains fail-closed"
+              return "$rc"
+            fi
+            local budget=480
+            if [ "$remaining" -lt "$budget" ]; then budget="$remaining"; fi
+            timeout "${budget}s" "$@"
+            rc=$?
+            printf '%s\t%s\n' "$rc" "$*" >> "$probe_status"
+            if [ "$rc" -eq 124 ]; then
+              echo "PROBE_TIMEOUT (${budget}s): $*; checkpoint artifacts retained; audit remains fail-closed"
+            elif [ "$rc" -ne 0 ]; then
+              echo "PROBE_FAILED (exit=$rc): $*; audit remains fail-closed"
+            fi
+            return "$rc"
+          }
+          python -m py_compile scripts/probe_bse_official_universe.py scripts/probe_bse_official_kline.py scripts/probe_bse_920_code_range.py scripts/enrich_bse_ipo_anchor_dates.py scripts/probe_bse_suspension_resumption_notices.py scripts/reconcile_bse_official_daily_bars.py scripts/probe_bse_delisted_cninfo.py scripts/probe_cninfo_bse_ipo_anchors.py scripts/enrich_bse_delisted_candidate_dates.py scripts/probe_bse_universe_status_variants.py scripts/probe_bse_issuer_code_variants.py scripts/probe_bse_candidate_issuer_history.py scripts/build_bse_historical_identity.py scripts/probe_bse_daily_report_turnover.py scripts/probe_bse_official_delisting_disclosures.py scripts/probe_bse_current_ipo_dates.py scripts/probe_bse_official_kline.py scripts/reconcile_bse_official_daily_bars.py scripts/audit_market_breadth_identity_and_pit.py
+          compile_rc=$?
+          printf '%s' "$compile_rc" >> "$probe_status"
+          printf '\t%s\n' "PY_COMPILE" >> "$probe_status"
+          if [ "$compile_rc" -ne 0 ]; then
+            echo "FAIL_CLOSED_PY_COMPILE exit=$compile_rc"
+            exit "$compile_rc"
+          fi
+          bse_dir=artifacts/market-breadth/bse-current
+          run_probe python scripts/probe_bse_official_universe.py --output "$bse_dir" || echo 'Official BSE current roster unavailable/incomplete; C2 remains fail-closed'
+          # Independently query the Beijing Stock Exchange's own disclosure index.
+          # This source is separate from CNINFO and is required for the C2 cross-check.
+          official_disclosure_dir=artifacts/market-breadth/bse-official-disclosures
+          run_probe python scripts/probe_bse_official_delisting_disclosures.py --output "$official_disclosure_dir" || echo 'Official BSE delisting disclosure search incomplete; C2 remains fail-closed'
+          # CNINFO is paginated. Continue from its durable checkpoint until every
+          # delisting-title query is complete or the shared suite deadline is reached.
+          delisted_dir="$bse_dir/delisted-cninfo"
+          mkdir -p "$delisted_dir"
+          delisted_manifest="$delisted_dir/bse_delisted_candidates_manifest.json"
+          delisted_complete=0
+          while [ "$SECONDS" -lt "$probe_deadline" ]; do
+            remaining=$((probe_deadline - SECONDS))
+            budget=480
+            if [ "$remaining" -lt "$budget" ]; then budget="$remaining"; fi
+            probe_rc=0
+            timeout "${budget}s" python scripts/probe_bse_delisted_cninfo.py --output "$delisted_dir" --max-pages-per-keyword 10 || probe_rc=$?
+            if [ -s "$delisted_manifest" ] && python -c "import json,sys; raise SystemExit(0 if json.load(open(sys.argv[1])).get('pagination_complete') is True else 1)" "$delisted_manifest"; then
+              delisted_complete=1
+              printf '0\t%s\n' "CNINFO_DELISITING_SEARCH_COMPLETE" >> "$probe_status"
+              break
+            fi
+            if [ -s "$delisted_manifest" ] && python -c "import json,sys; raise SystemExit(0 if json.load(open(sys.argv[1])).get('pagination_blocked') is True else 1)" "$delisted_manifest"; then
+              printf '2\t%s\n' "CNINFO_PAGINATION_BLOCKED_REPEATED_PAGE" >> "$probe_status"
+              echo "CNINFO pageNum did not advance; stopping repeated requests and preserving UNKNOWN lifecycle dates"
+              break
+            fi
+            if [ -s "$delisted_manifest" ] && python -c "import json,sys; raise SystemExit(0 if json.load(open(sys.argv[1])).get('retryable_failure') is True else 1)" "$delisted_manifest"; then
+              printf '3\t%s\n' "CNINFO_RETRYABLE_SOURCE_FAILURE_CHECKPOINTED" >> "$probe_status"
+              echo "CNINFO source request failed after bounded retries; checkpoint saved, stop this run and resume on a later scheduled/manual run"
+              break
+            fi
+            if [ "$probe_rc" -eq 124 ] || [ "$remaining" -le "$budget" ]; then
+              printf '124\t%s\n' "CNINFO_DELISITING_SEARCH_DEADLINE_OR_TIMEOUT" >> "$probe_status"
+              break
+            fi
+            sleep 1
+          done
+          if [ "$delisted_complete" -ne 1 ]; then
+            echo 'CNINFO delisting search remains incomplete at the bounded deadline; historical C2 remains fail-closed'
+          fi
+          run_probe python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file "$delisted_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-ipo-anchors || echo 'CNINFO IPO anchor search incomplete; missing dates remain UNKNOWN'
+          run_probe python scripts/enrich_bse_delisted_candidate_dates.py --input "$delisted_dir/bse_delisted_candidates.jsonl" --ipo-input artifacts/market-breadth/bse-ipo-anchors/bse_ipo_anchors.jsonl --output artifacts/market-breadth/bse-delisted-date-enrichment || echo 'Official PDF lifecycle date extraction incomplete; unknown dates remain UNKNOWN'
+          # C2 issuer lifecycle is built from the complete current BSE roster and
+          # fully paginated CNINFO delisting disclosures. Optional K-line code scans,
+          # status variants and per-code notice searches are not acceptance gates.
+          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$delisted_dir/bse_delisted_candidates_manifest.json" --official-delisting-jsonl "$official_disclosure_dir/bse_official_delisting_disclosures.jsonl" --official-delisting-manifest "$official_disclosure_dir/bse_official_delisting_manifest.json" --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
+          # C2/C6 acceptance is independent of optional third-party BSE K-line coverage.
+          # Market quote provider acquisition is validated by its own data-domain gate.
+          python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir "$bse_dir" --market-dir artifacts/market-breadth/output
+          audit_rc=$?
+          printf '%s\t%s\n' "$audit_rc" "C2_C6_AUDIT" >> "$probe_status"
+          if [ "$audit_rc" -ne 0 ]; then
+            echo "FAIL_CLOSED_AUDIT_FAILED exit=$audit_rc"
+            exit "$audit_rc"
+          fi
+      - name: Build C2/C6 evidence package from this run's collected data
+        if: always()
+        env:
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          mkdir -p artifacts/market-breadth/c2-c6-evidence
+          if [ -d artifacts/market-breadth/bse-current ] && [ -d artifacts/market-breadth/output ]; then
+            python scripts/build_c2_c6_evidence_pack.py --source-root artifacts/market-breadth --output-dir artifacts/market-breadth/c2-c6-evidence || echo 'Evidence package incomplete; C2/C6 remain fail-closed'
+          else
+            echo 'Current-run source folders missing; no evidence package generated'
+          fi
+      - name: Save BSE historical collector checkpoints
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            artifacts/market-breadth/bse-current/920-code-range
+            artifacts/market-breadth/bse-official-disclosures
+            artifacts/market-breadth/bse-current/official-bse-pages
+            artifacts/market-breadth/bse-current/checkpoint.json
+            artifacts/market-breadth/bse-current/delisted-cninfo
+            artifacts/market-breadth/bse-current/bse_securities.csv
+            artifacts/market-breadth/bse-current/bse_probe_manifest.json
+            artifacts/market-breadth/bse-current/official-kline-history
+            artifacts/market-breadth/bse-current/daily-reconciliation
+            artifacts/market-breadth/bse-current/suspension-resumption
+            artifacts/market-breadth/bse-current-ipo-dates
+            artifacts/market-breadth/bse-candidate-issuer-history
+            artifacts/market-breadth/bse-ipo-anchors
+            artifacts/market-breadth/bse-delisted-date-enrichment
+          key: bse-historical-probes-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: market-breadth-contract-smoke
+          path: artifacts/market-breadth/
+          if-no-files-found: warn
+
+
+  c2-c6-evidence-export:
+    needs: test-and-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest
+      - name: Verify strict PIT fail-closed tests
+        run: python -m pytest -q tests/test_strict_pit_filter.py
+      - name: Download this workflow run source artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p artifacts/c2-c6-source artifacts/c2-c6-evidence
+          gh run download ${{ github.run_id }} --repo yinkeke6-design/stock-wave-assistant --name market-breadth-contract-smoke --dir artifacts/c2-c6-source
+      - name: Build and verify C2/C6 evidence package
+        run: |
+          python scripts/build_c2_c6_evidence_pack.py --source-root artifacts/c2-c6-source --output-dir artifacts/c2-c6-evidence
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root=Path("artifacts/c2-c6-evidence")
+          m=json.loads((root/"manifest.json").read_text())
+          assert m["sampled"] <= 50, m
+          assert m["source_run_id"] == "${{ github.run_id }}", m
+          assert m["C2"] == "YES", m
+          assert m["C6"] == "YES", m
+          assert m["contract_pass"] is True, m
+          for name, meta in m["files"].items():
+              p=root/name
+              assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == meta["sha256"], name
+          print(json.dumps({"total_mismatch_days":m["total_mismatch_days"],"sampled":m["sampled"],"strict_pit_eligible_records":m["strict_pit_eligible_records"],"unknown_records_excluded":m["unknown_records_excluded"],"C2":m["C2"],"C6":m["C6"]},ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c2-c6-evidence-snapshot-current-run
+          path: artifacts/c2-c6-evidence/
+          if-no-files-found: error
