@@ -32,7 +32,7 @@ def date_text(match) -> str:
 def _compact_pdf_text(text: str) -> str:
     # PDF extractors often split a single Chinese word across visual line wraps
     # (for example "终止\\n上市"). Remove layout whitespace before semantic matching.
-    return re.sub(r"\\s+", "", text)
+    return re.sub(r"\s+", "", text)
 
 
 def _extract_dates(text: str, patterns: tuple[re.Pattern, ...], field: str, status: str) -> dict:
@@ -59,11 +59,11 @@ def extract_ipo_date(text: str) -> dict:
     # and require the BSE-establishment / issuer-conversion wording in the same clause.
     compact = _compact_pdf_text(text)
     transition = re.search(
-        r"同年(\\d{1,2})月(\\d{1,2})日.{0,80}(?:北京证券交易所设立|身份转换为北交所上市公司)",
+        r"同年(\d{1,2})月(\d{1,2})日.{0,80}(?:北京证券交易所设立|身份转换为北交所上市公司)",
         compact,
     )
     if transition:
-        preceding_years = re.findall(r"(20\\d{2})年", compact[:transition.start()])
+        preceding_years = re.findall(r"(20\d{2})年", compact[:transition.start()])
         if preceding_years:
             from datetime import date
             year = int(preceding_years[-1])
