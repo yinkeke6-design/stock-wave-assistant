@@ -22,9 +22,22 @@ def write_current(tmp_path, rows, complete=True):
 def write_delisted(tmp_path, item=None):
     delisted=tmp_path/"delisted.jsonl"
     items=item if isinstance(item,list) else ([item] if item else [])
-    delisted.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in items),encoding="utf-8")
+    body="".join(json.dumps(row,ensure_ascii=False)+"\n" for row in items).encode("utf-8")
+    delisted.write_bytes(body)
+    keywords=("终止上市暨摘牌","终止上市并摘牌","终止上市","终止挂牌","退市公告","摘牌公告")
+    raw_dir=tmp_path/"raw-pages";raw_dir.mkdir(exist_ok=True)
+    page_payloads=[];query_reports=[]
+    for index,keyword in enumerate(keywords):
+        raw=b"{}";name=f"page-{index}.json";(raw_dir/name).write_bytes(raw)
+        page_payloads.append({"keyword":keyword,"page":1,"sha256":hashlib.sha256(raw).hexdigest(),"path":"raw-pages/"+name})
+        query_reports.append({"keyword":keyword,"reported_total":0,"rows_fetched":0,"pages_fetched":1,
+                              "reported_total_match":True,"pagination_complete":True})
     manifest=tmp_path/"delisted-manifest.json"
-    manifest.write_text(json.dumps({"source_authenticity_verified":True,"pagination_complete":True}),encoding="utf-8")
+    manifest.write_text(json.dumps({
+        "source_authenticity_verified":True,"pagination_complete":True,
+        "search_keywords":list(keywords),"query_reports":query_reports,"page_payloads":page_payloads,
+        "candidate_jsonl":{"path":"delisted.jsonl","rows":len(items),"sha256":hashlib.sha256(body).hexdigest()}
+    }),encoding="utf-8")
     return delisted,manifest
 
 
