@@ -74,8 +74,18 @@ def query_page(market, lo, hi, page, page_size):
     raw = request_bytes(API + "?" + urlencode({"random": str(random.random())}),
                         urlencode(fields).encode("utf-8"))
     payload = json.loads(raw.decode("utf-8-sig"))
-    if not isinstance(payload, dict) or not isinstance(payload.get("announcements"), list):
-        raise RuntimeError(f"unexpected CNINFO schema: {list(payload) if isinstance(payload, dict) else type(payload)}")
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"unexpected CNINFO schema: {type(payload)}")
+    announcements = payload.get("announcements")
+    total_records = payload.get("totalRecord", payload.get("totalRecordNum"))
+    total_pages = payload.get("totalpages")
+    # CNINFO's documented zero-result shape is null + zero totals.
+    # Treat only that exact shape as an unverified empty page; other nulls remain errors.
+    if announcements is None and str(total_records) == "0" and str(total_pages) == "0":
+        announcements = []
+    if not isinstance(announcements, list):
+        raise RuntimeError(f"unexpected CNINFO announcements field: {type(announcements).__name__}")
+    payload["announcements"] = announcements
     return payload
 
 def main():
@@ -167,7 +177,7 @@ def main():
                             manifest["errors"].append({"error_key": f"pdf:{aid}", "resolved": False, "announcementId": aid, "url": pdf_url, "window": window, "page": page, "error": str(exc)})
                     window_record["unique_announcement_ids"] = sorted(window_ids)
                     if not has_more_pages(rows, total_pages, page, a.page_size):
-                        total_record_raw = payload.get("totalRecord")
+                        total_record_raw = payload.get("totalRecord", payload.get("totalRecordNum"))
                         total_record = int(total_record_raw) if total_record_raw is not None else -1
                         window_has_errors = any(e.get("window") == window and e.get("resolved") is not True for e in manifest["errors"])
                         window_record["complete"] = total_record >= 0 and len(window_ids) == total_record and not window_has_errors
