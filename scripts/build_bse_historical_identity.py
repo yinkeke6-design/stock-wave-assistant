@@ -12,7 +12,7 @@ def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
 
 def _date_value(value):
     raw=str(value or "").strip()
-    if re.fullmatch(r"\\d{8}",raw):
+    if re.fullmatch(r"\d{8}",raw):
         return datetime.strptime(raw,"%Y%m%d").date()
     return date.fromisoformat(raw)
 
