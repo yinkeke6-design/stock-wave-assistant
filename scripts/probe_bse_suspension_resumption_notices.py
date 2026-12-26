@@ -13,15 +13,14 @@ try:
 except ImportError:
     from probe_cninfo_bse_ipo_anchors import resolve_org_id,fetch_page
 
-DATE=r"(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?"
-SUSPENSION_PATTERNS=(
-    re.compile(r"(?:自|从|将于|于)?\s*"+DATE+r".{0,100}(?:停牌|暂停交易)"),
-    re.compile(r"(?:停牌|暂停交易).{0,100}(?:自|从|将于|于)?\s*"+DATE),
-)
-RESUMPTION_PATTERNS=(
-    re.compile(r"(?:自|从|将于|于)?\s*"+DATE+r".{0,100}(?:复牌|恢复交易)"),
-    re.compile(r"(?:复牌|恢复交易).{0,100}(?:自|从|将于|于)?\s*"+DATE),
-)
+DATE=r"(20\\d{2})\\s*[年./-]\\s*(\\d{1,2})\\s*[月./-]\\s*(\\d{1,2})\\s*日?"
+# Only accept an effective date directly tied to the event verb. In particular,
+# "预计将于 YYYY年MM月DD日前复牌" is an estimate, not an effective date.
+EFFECTIVE_EVENT_PATTERNS={
+    "suspension": re.compile(DATE+r"(?:日)?(?:\\s*[（(][^）)]{0,24}[）)])?\\s*(?:开市)?\\s*(?:起|开始)?\\s*(?:停牌|暂停交易)"),
+    "resumption": re.compile(DATE+r"(?:日)?(?:\\s*[（(][^）)]{0,24}[）)])?\\s*(?:开市)?\\s*(?:起|开始)?\\s*(?:复牌|恢复交易)"),
+}
+
 SUSPENSION_TERMS=("停牌","暂停交易")
 RESUMPTION_TERMS=("复牌","恢复交易")
 EXCLUDE_TITLE_TERMS=("停牌前一个交易日","停牌前十大股东","停牌前十名股东")
@@ -41,18 +40,20 @@ def date_value(match)->str:
     return date(y,m,d).isoformat()
 
 def extract_event_dates(text:str,event_type:str)->dict:
-    normalized=re.sub(r"\s+"," ",text or "")
-    patterns=SUSPENSION_PATTERNS if event_type=="suspension" else RESUMPTION_PATTERNS
+    normalized=re.sub(r"\\s+"," ",text or "")
+    pattern=EFFECTIVE_EVENT_PATTERNS.get(event_type)
+    if pattern is None:raise ValueError(f"unsupported event type: {event_type}")
     matches=[]
-    for pattern in patterns:
-        for match in pattern.finditer(normalized):
-            try:day=date_value(match)
-            except ValueError:continue
-            matches.append({"date":day,"evidence":normalized[max(0,match.start()-100):min(len(normalized),match.end()+100)]})
+    for match in pattern.finditer(normalized):
+        try:day=date_value(match)
+        except ValueError:continue
+        context=normalized[max(0,match.start()-36):min(len(normalized),match.end()+36)]
+        matches.append({"date":day,"evidence":context})
     unique=sorted({x["date"] for x in matches})
     if len(unique)==1:
         day=unique[0]
-        return {"event_date":day,"event_date_verified":True,"event_date_evidence":[x for x in matches if x["date"]==day]}
+        return {"event_date":day,"event_date_verified":True,
+                "event_date_evidence":[x for x in matches if x["date"]==day]}
     return {"event_date":None,"event_date_verified":False,"event_date_evidence":matches,
             "event_date_status":"conflicting_dates" if len(unique)>1 else "no_explicit_effective_date"}
 
