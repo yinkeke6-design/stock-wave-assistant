@@ -103,10 +103,14 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
     live_search_errors=[];live_page_hashes=[];live_query_results=[]
     if live_search:
         live_dir=output/"raw-cninfo-pages";live_dir.mkdir(parents=True,exist_ok=True)
-        session=requests.Session()
-        session.headers.update({"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/new/disclosure/stock",
-                                "X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"})
-        for code in sorted(zero_codes):
+
+        def search_code(code):
+            # Each worker owns its HTTP session. Serially searching every zero-volume
+            # code made the live notice probe exceed its Actions time budget.
+            found={};code_errors=[];page_hashes=[];query_results=[]
+            session=requests.Session()
+            session.headers.update({"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/new/disclosure/stock",
+                                    "X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"})
             try:
                 org_id=resolve_org_id(session,code)
                 for keyword in ("停牌","复牌"):
@@ -121,8 +125,8 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                         raw_path=live_dir/f"{code}-{keyword}-{page:03d}.json"
                         raw_path.parent.mkdir(parents=True,exist_ok=True);raw_path.write_bytes(raw)
                         relative=str(raw_path.relative_to(artifact_root))
-                        live_page_hashes.append({"code":code,"searchkey":keyword,"page":page,"rows":len(rows),
-                                                 "sha256":sha256(raw),"path":relative})
+                        page_hashes.append({"code":code,"searchkey":keyword,"page":page,"rows":len(rows),
+                                            "sha256":sha256(raw),"path":relative})
                         pages_fetched+=1;fetched+=len(rows)
                         for item in rows:
                             if not isinstance(item,dict):continue
@@ -132,7 +136,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                             if (not has_susp and not has_resume) or any(term in title for term in EXCLUDE_TITLE_TERMS):continue
                             aid=str(item.get("announcementId") or "");adjunct=str(item.get("adjunctUrl") or "")
                             if not aid or not adjunct:continue
-                            candidates.setdefault((code,aid),{"code":code,"name":str(item.get("secName") or ""),
+                            found.setdefault((code,aid),{"code":code,"name":str(item.get("secName") or ""),
                                 "announcement_id":aid,"announcement_title":title,"announcement_time_raw":item.get("announcementTime"),
                                 "source_public_at":publication_time(item.get("announcementTime")),
                                 "publication_time_status":"VERIFIED" if publication_time(item.get("announcementTime")) else "UNKNOWN",
@@ -148,13 +152,27 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                     query_result={"code":code,"searchkey":keyword,"pages_fetched":pages_fetched,
                                   "rows_fetched":fetched,"reported_total":expected,
                                   "pagination_complete":query_complete}
-                    live_query_results.append(query_result)
+                    query_results.append(query_result)
                     if not query_complete:
-                        live_search_errors.append({"code":code,"searchkey":keyword,
+                        code_errors.append({"code":code,"searchkey":keyword,
                             "error":f"pagination incomplete: fetched {fetched}, reported total {expected}, pages {pages_fetched}"})
             except Exception as exc:
-                live_search_errors.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
-        session.close()
+                code_errors.append({"code":code,"error":f"{type(exc).__name__}: {exc}"})
+            finally:
+                session.close()
+            return found,code_errors,page_hashes,query_results
+
+        # Bound concurrency to avoid hammering CNINFO while cutting serial wall time.
+        with ThreadPoolExecutor(max_workers=min(workers,4)) as search_pool:
+            futures={search_pool.submit(search_code,code):code for code in sorted(zero_codes)}
+            for future in as_completed(futures):
+                found,code_errors,page_hashes,query_results=future.result()
+                candidates.update(found)
+                live_search_errors.extend(code_errors)
+                live_page_hashes.extend(page_hashes)
+                live_query_results.extend(query_results)
+        live_page_hashes.sort(key=lambda x:(x["code"],x["searchkey"],x["page"]))
+        live_query_results.sort(key=lambda x:(x["code"],x["searchkey"]))
     def fetch_one(item):
         if downloader:
             raw=downloader(item["document_url"])
