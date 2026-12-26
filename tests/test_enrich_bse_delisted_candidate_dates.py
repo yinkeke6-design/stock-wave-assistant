@@ -155,3 +155,10 @@ def test_delisting_enrichment_keeps_ipo_unknown_without_bse_conversion_evidence(
     assert row["outDate_verified"] is True
     assert row["ipoDate"] is None
     assert row["ipoDate_verified"] is False
+
+
+
+def test_does_not_read_termination_date_label_as_ipo_date():
+    result = extract_ipo_date("终止上市日期：2022年4月26日；摘牌日期：2022年4月26日。")
+    assert result["ipoDate"] is None
+    assert result["ipoDate_verified"] is False
