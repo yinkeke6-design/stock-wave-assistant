@@ -1,0 +1,84 @@
+import json
+from scripts.collect_company_operating_evidence_cninfo import collect
+
+def test_collects_and_classifies_candidate_pdfs(tmp_path,monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    def fake_query(keyword,market,start,end,page,page_size):
+        return {'announcements':[{'announcementId':keyword+market,'adjunctUrl':'x.pdf','secCode':'600000','secName':'浦发银行','announcementTitle':keyword+'公告','announcementTime':'2026-12-01'}],'totalpages':1}
+    monkeypatch.setattr(mod,'query',fake_query)
+    monkeypatch.setattr(mod,'request_bytes',lambda url,**kw:b'%PDF-1.4 test')
+    monkeypatch.setattr(mod,'extract_pdf_text',lambda body:{'text':'[PAGE 1] 客户订单与产能证据','pages':1,'status':'extracted'})
+    r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',),page_size=30)
+    rows=[json.loads(x) for x in (tmp_path/'company_operating_evidence.jsonl').read_text().splitlines()]
+    assert len(rows)==sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
+    assert set(x['dataset_id'] for x in rows)==set(mod.DOMAIN_KEYWORDS)
+    assert all(x['first_public_at'] is None and x['known_at'] is None for x in rows)
+    assert all(x['text_extraction_status']=='extracted' and x['text_path'] for x in rows)
+    assert all((tmp_path/x['text_path']).exists() for x in rows)
+    assert r['strict_pit_ready'] is False
+
+def test_empty_search_is_unverified(tmp_path,monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    monkeypatch.setattr(mod,'query',lambda *a,**k:{'announcements':[],'totalpages':0})
+    r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
+    assert all(t['status']=='empty_unverified' for t in r['tasks'])
+
+def test_rejects_invalid_market(tmp_path):
+    try: collect('2026-12-01','2026-12-02',tmp_path,markets=('xx',))
+    except ValueError: pass
+    else: assert False
+
+def test_cninfo_null_announcements_zero_total_is_empty_unverified(tmp_path,monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    monkeypatch.setattr(mod,'request_bytes',lambda *a,**k:b'{"announcements":null,"totalRecordNum":0,"totalpages":0}')
+    r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
+    assert all(t['status']=='empty_unverified' for t in r['tasks'])
+    assert r['coverage_complete'] is False
+
+
+def test_failed_tasks_resume_without_recollecting_completed_tasks(tmp_path, monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    calls={}
+    failed_once={"value":False}
+    def fake_query(keyword,market,start,end,page,page_size):
+        key=(keyword,market)
+        calls[key]=calls.get(key,0)+1
+        if not failed_once["value"]:
+            failed_once["value"]=True
+            raise RuntimeError("temporary CNINFO schema/network failure")
+        return {"announcements":[{"announcementId":keyword+market,"adjunctUrl":"x.pdf",
+            "secCode":"600000","secName":"浦发银行","announcementTitle":keyword+"公告",
+            "announcementTime":"2026-12-01"}],"totalpages":1}
+    monkeypatch.setattr(mod,"query",fake_query)
+    monkeypatch.setattr(mod,"request_bytes",lambda url,**kw:b"%PDF-1.4 test")
+    monkeypatch.setattr(mod,"extract_pdf_text",lambda body:{"text":"订单证据","pages":1,"status":"extracted"})
+    first=mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",))
+    assert sum(t["status"]=="failed" for t in first["tasks"])==1
+    first_success_calls=sum(v for v in calls.values())
+    second=mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",))
+    rows=[json.loads(x) for x in (tmp_path/"company_operating_evidence.jsonl").read_text().splitlines()]
+    assert all(t["status"]=="candidate_rows_acquired" for t in second["tasks"])
+    assert len(rows)==sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
+    assert len({(x["dataset_id"],x["announcement_id"]) for x in rows})==len(rows)
+    # The 14 completed keyword-market tasks were skipped on the second run.
+    assert sum(calls.values())==first_success_calls+1
+    assert second["coverage_complete"] is True
+
+
+def test_pdf_text_extraction_uses_real_page_separators(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import scripts.collect_company_operating_evidence_cninfo as mod
+
+    class FakePage:
+        def __init__(self, value): self.value = value
+        def extract_text(self): return self.value
+
+    class FakeReader:
+        def __init__(self, stream, strict=False):
+            self.pages = [FakePage("第一页文本"), FakePage("第二页文本")]
+
+    monkeypatch.setitem(sys.modules, "pypdf", SimpleNamespace(PdfReader=FakeReader))
+    result = mod.extract_pdf_text(b"%PDF-test")
+    assert result["status"] == "extracted"
+    assert result["text"] == "[PAGE 1]\n第一页文本\n[PAGE 2]\n第二页文本"

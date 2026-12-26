@@ -1,0 +1,20 @@
+name: CNINFO company operating evidence collector tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/collect_company_operating_evidence_cninfo.py'
+      - 'tests/test_collect_company_operating_evidence_cninfo.py'
+      - '.github/workflows/company-operating-evidence-cninfo.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest pypdf
+      - run: python -m pytest -q tests/test_collect_company_operating_evidence_cninfo.py
