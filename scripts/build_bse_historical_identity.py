@@ -185,6 +185,24 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     page_hashes=current_manifest.get("page_payloads") or current_manifest.get("page_hashes") or current_manifest.get("pages") or []
     pages_fetched=int(current_manifest.get("pages_fetched") or (len(page_hashes) if isinstance(page_hashes,list) else 0))
     verified_lifecycle=[x for x in delisted_rows if x["ipoDate_verified"] and x["outDate_verified"]]
+    current_lifecycle_complete=(
+        current_roster_verified
+        and bool(rows)
+        and all(x.get("ipoDate_verified") is True and x.get("ipoDate") for x in rows.values() if x.get("row_status")=="current")
+    )
+    delisted_lifecycle_complete=(
+        delisted_manifest.get("pagination_complete") is True
+        and all(x.get("ipoDate_verified") is True and x.get("ipoDate") and
+                x.get("outDate_verified") is True and x.get("outDate") for x in delisted_rows)
+    )
+    range_lifecycle_complete=(
+        range_manifest.get("range_scan_complete") is True
+        and all(x.get("ipoDate_verified") is True and x.get("ipoDate") for x in range_candidates)
+    )
+    lifecycle_coverage_complete=(
+        current_lifecycle_complete and delisted_lifecycle_complete and range_lifecycle_complete
+        and not range_ipo_conflict_codes
+    )
     manifest={
         "schema":"longxing.bse-historical-identity-candidate.v1",
         "source_authenticity_verified":True,
@@ -202,7 +220,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "range_ipo_evidence_input_sha256":sha256(range_ipo_jsonl.read_bytes()) if range_ipo_jsonl and range_ipo_jsonl.exists() else None,
         "range_ipo_duplicate_evidence_codes":sorted(range_ipo_duplicate_codes),
         "range_ipo_conflicting_verified_date_codes":sorted(range_ipo_conflict_codes),
-        "historical_kline_range_scan_complete":range_manifest.get("range_scan_complete") is True,
+        "historical_kline_range_scan_complete":range_manifest.get("range_scan_complete") is True,\n        "current_lifecycle_complete":current_lifecycle_complete,\n        "delisted_lifecycle_complete":delisted_lifecycle_complete,\n        "range_lifecycle_complete":range_lifecycle_complete,\n        "lifecycle_coverage_complete":lifecycle_coverage_complete,
         "historical_kline_range_manifest_sha256":sha256(range_manifest_path.read_bytes()) if range_manifest_path and range_manifest_path.exists() else None,
         "delisted_lifecycle_rows_with_verified_ipo_and_out_dates":len(verified_lifecycle),
         "combined_candidate_rows":len(normalized),
