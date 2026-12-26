@@ -80,26 +80,38 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     unverified_final_delistings=[]
     delisting_notice_candidates=[]
     delisted_code_conflicts=[]
-    for line in delisted_jsonl.read_text(encoding="utf-8").splitlines():
-        if not line.strip():continue
-        item=json.loads(line);code=str(item.get("code") or "")
+    delisted_items=[json.loads(line) for line in delisted_jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
+    verified_delisted_codes={
+        str(item.get("code") or "") for item in delisted_items
+        if item.get("ipoDate_verified") is True and item.get("ipoDate")
+        and item.get("outDate_verified") is True and item.get("outDate")
+    }
+    for item in delisted_items:
+        code=str(item.get("code") or "")
         if len(code)!=6 or not code.isdigit():continue
         title=str(item.get("announcement_title") or "")
         risk_notice=any(term in title for term in ("风险提示","可能被","风险警示","风险公告"))
-        explicit_final=("outDate_verified" in item and item.get("outDate_verified") is True)
+        explicit_final=item.get("outDate_verified") is True
         title_final=any(term in title for term in ("终止上市","终止挂牌","摘牌")) and not risk_notice
-        if code in rows and not explicit_final:
-            # A warning notice for a still-listed issuer is an event, not a delisting.
-            delisting_notice_candidates.append(item)
+        lifecycle_verified=(item.get("ipoDate_verified") is True and bool(item.get("ipoDate"))
+                            and item.get("outDate_verified") is True and bool(item.get("outDate")))
+        if code in rows and not lifecycle_verified:
+            if explicit_final:
+                delisted_code_conflicts.append(code)
+                unverified_final_delistings.append({"code":code,"title":title,"status":"current-roster-versus-delisting-conflict"})
+            else:
+                # Current-issuer warning notices remain events, never delisted identities.
+                delisting_notice_candidates.append(item)
             continue
-        if not (item.get("ipoDate_verified") is True and item.get("ipoDate")
-                and item.get("outDate_verified") is True and item.get("outDate")):
-            if title_final or explicit_final:
+        if not lifecycle_verified:
+            if title_final or explicit_final or (risk_notice and code not in rows and code not in verified_delisted_codes):
                 unverified_final_delistings.append({"code":code,"title":title,"status":"effective_dates_unverified"})
             else:
                 delisting_notice_candidates.append(item)
             continue
         if code in rows:
+            if rows[code].get("row_status")=="delisted":
+                continue
             delisted_code_conflicts.append(code)
             continue
         row={
