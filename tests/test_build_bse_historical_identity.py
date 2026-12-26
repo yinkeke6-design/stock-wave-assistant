@@ -36,7 +36,8 @@ def write_official_delistings(tmp_path, rows=None, complete=True):
     manifest.write_text(json.dumps({
         "source_authenticity_verified":True,"pagination_complete":complete,
         "candidate_jsonl":{"sha256":digest},
-        "query_reports":[{"pagination_complete":complete,"page_payloads":[{"sha256":digest}]}]
+        "query_reports":[{"pagination_complete":complete,"pages_expected":1,"pages_fetched":1,
+                          "page_payloads":[{"sha256":digest}]}]
     }),encoding="utf-8")
     return data,manifest
 
