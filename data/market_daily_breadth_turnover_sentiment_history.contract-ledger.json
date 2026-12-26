@@ -870,29 +870,50 @@
     }
   },
   "latest_run": {
-    "run_id": "51808920777",
-    "job_id": "160176920187",
-    "conclusion": "failure",
-    "artifact_id": "17857934095",
-    "artifact_size_bytes": 302311476,
-    "artifact_zip_sha256": "487c26939501097eaeb96b7e3e79cb5c015f5747935fd7da3012feca496e896b",
-    "pytest": "selected suite passed",
-    "lifecycle_probe_failure": "probe_bse_official_delisting_disclosures.py exit=124",
-    "historical_candidate_rows": 363,
-    "current_official_bse_roster_rows": 360,
-    "zero_volume_rows_unclassified": 294,
-    "live_records": 105,
-    "live_records_with_verified_official_source_public_at": 0,
-    "strict_pit_eligible_count": 0,
+    "run_id": "51886481627",
+    "job_id": "160417749778",
+    "conclusion": "success",
+    "head_sha": "e4184d38b67d22f1ae7ffff80c0ed938bc295036",
+    "artifact_id": "17889311186",
+    "artifact_size_bytes": 27091634,
+    "artifact_zip_sha256": "10e47efb8ae470d08986a50375c810cbf0960a1497294e413632a20dcb0610cf",
+    "pytest": "selected BSE suite passed",
+    "bse_kline_expected_codes": 362,
+    "bse_kline_success_codes": 362,
+    "bse_kline_empty_codes": 0,
+    "bse_kline_failed_codes": 0,
+    "bse_kline_rows": 294507,
+    "previous_seven_403_codes_recovered": true,
+    "bse_920_code_range": {
+      "namespace": "920000-920999",
+      "completed_codes": 883,
+      "total_codes": 1000,
+      "historical_candidate_codes": [
+        "920305",
+        "920316",
+        "920680"
+      ],
+      "failed_codes": 117,
+      "range_scan_complete": false
+    },
+    "bse_issuer_specific_notice_rows": 0,
+    "bse_issuer_notice_endpoint_http_403": true,
+    "bse_daily_reconciliation": {
+      "issuer_codes": 362,
+      "kline_rows": 280264,
+      "sessions_expected": 1242,
+      "sessions_with_official_report": 300,
+      "missing_report_sessions": 942
+    },
     "C2": false,
     "C6": false,
     "contract_pass": false
   },
   "remaining_blockers": [
-    "C2: 5 lifecycle probe commands failed or were skipped; first is probe_bse_official_delisting_disclosures.py exit 1.",
-    "C2: current BSE roster has 360/360 verified IPO dates, but historical issuer master is only 363 rows including 2 delisted; exhaustive historical issuer coverage is not proven.",
-    "C2: 1,242/1,242 official daily reports fetched, but K-line turnover exactly matches only 223 sessions and mismatches 1,019; 294 zero-volume rows remain unclassified because no verified suspension intervals were found.",
-    "C6: all 105 normalized observations lack verified official source_public_at; BaoStock daily endpoint exposes trade date only, and retrieval known_at cannot substitute."
+    "C2: official historical BSE issuer universe remains incomplete; 920000-920999 scan completed only 883/1000 with 117 failures and does not cover legacy codes outside the range.",
+    "C2: BSE issuer-specific notice/status endpoints returned HTTP 403; 920316 remains an unverified historical candidate.",
+    "C2: per-session reconciliation is incomplete: this run fetched 300/1242 expected official daily reports; 942 sessions lack reports in the artifact.",
+    "C6: all daily market sentiment observations still require row-matched official source_public_at, document ID, source field, publisher URL and payload hash evidence; K-line data does not provide publication timestamps."
   ],
   "evidence_paths": {
     "C2.universe_source": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808794739/artifacts/17857745883#universe_source.json",
@@ -978,9 +999,28 @@
       ],
       "test_run_id": "51884402416",
       "targeted_tests": "passed",
-      "live_probe_status": "in_progress",
+      "live_probe_status": "completed_partial",
       "C2": false,
-      "pass_condition": "Complete official historical issuer roster with verified IPO/out dates for every row and independent per-session reconciliation."
+      "pass_condition": "Complete official historical issuer roster with verified IPO/out dates for every row and independent per-session reconciliation.",
+      "latest_run_id": "51886481627",
+      "latest_artifact_id": "17889311186",
+      "latest_artifact_sha256": "10e47efb8ae470d08986a50375c810cbf0960a1497294e413632a20dcb0610cf",
+      "kline_recovery": {
+        "expected_codes": 362,
+        "success_codes": 362,
+        "empty_codes": 0,
+        "failed_codes": 0,
+        "bar_rows": 294507,
+        "previous_seven_403_codes_recovered": true,
+        "source": "BSE official companyEchartsController/getKLine",
+        "manifest_path": "bse-official-kline-history/bse_official_kline_manifest.json"
+      },
+      "remaining_blockers": [
+        "920000-920999 namespace scan is incomplete: 883/1000 codes completed; 117 failed; 3 historical candidates found (920305, 920316, 920680). It does not cover any legacy codes outside this namespace.",
+        "BSE issuer-specific notice/status pages returned HTTP 403; no issuer-notice rows were obtained and historical lifecycle for 920316 remains UNKNOWN.",
+        "Daily reconciliation is incomplete: only 300/1242 expected sessions have official daily reports in this run; missing report sessions are not classified.",
+        "Complete independent historical BSE issuer universe and per-session membership/suspension reconciliation remain unproven."
+      ]
     },
     "C6": {
       "status": "root_cause_confirmed_not_yet_remediated",
