@@ -216,6 +216,7 @@ def audit(source_dir, bse_dir, market_dir):
                 bool(row.get("trade_date"))
                 and bool(row.get("source") or row.get("provider"))
                 and aware_timestamp(row.get("captured_at"))
+                and aware_timestamp(row.get("available_at"))
                 and aware_timestamp(row.get("known_at"))
                 and payload_hash_matches
             )
