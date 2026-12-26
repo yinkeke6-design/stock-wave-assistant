@@ -110,9 +110,11 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
                 delisting_notice_candidates.append(item)
             continue
         if not lifecycle_verified:
-            if title_final or explicit_final or (risk_notice and code not in rows and code not in verified_delisted_codes):
+            if title_final or explicit_final:
                 unverified_final_delistings.append({"code":code,"title":title,"status":"effective_dates_unverified"})
             else:
+                # Risk warnings are not proof that a delisting became effective,
+                # including for issuers absent from today's roster.
                 delisting_notice_candidates.append(item)
             continue
         if code in rows:
