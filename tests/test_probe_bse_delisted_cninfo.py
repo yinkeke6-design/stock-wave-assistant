@@ -49,7 +49,7 @@ def test_cninfo_delisted_probe_proves_short_page_termination_without_claiming_to
     assert report["coverage_complete"] is False
 
 
-def test_cninfo_repeated_nonempty_page_fails_fast_instead_of_faking_coverage(tmp_path, monkeypatch):
+def test_cninfo_repeated_nonempty_page_fails_closed_and_checkpoints_stall(tmp_path, monkeypatch):
     payload={"totalRecord":None,"announcements":[{
         "secCode":"920680","announcementId":"same-row","announcementTime":1,
         "announcementTitle":"终止上市暨摘牌公告","adjunctUrl":"2026/12/a.pdf"
@@ -58,12 +58,15 @@ def test_cninfo_repeated_nonempty_page_fails_fast_instead_of_faking_coverage(tmp
     monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-31"),))
     monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:(calls.append((keyword,page)) or payload))
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
-    try:
-        probe.collect(tmp_path,max_pages_per_keyword=10)
-    except RuntimeError as exc:
-        assert "pagination stalled" in str(exc)
-        assert "pageNum is not advancing" in str(exc)
-    else:
-        raise AssertionError("repeated CNINFO pages must fail closed")
+    report=probe.collect(tmp_path,max_pages_per_keyword=10)
     assert calls[:2] == [(probe.KEYWORDS[0],1),(probe.KEYWORDS[0],2)]
     assert len(calls) == 2
+    assert report["pagination_complete"] is False
+    assert any("pagination stalled" in x["error"] for x in report["errors"])
+    checkpoint=json.loads((tmp_path/"checkpoint.json").read_text())
+    query_id=f"{probe.KEYWORDS[0]}|2026-01-01~2026-12-31"
+    assert checkpoint["keywords"][query_id]["stalled"] is True
+    calls.clear()
+    second=probe.collect(tmp_path,max_pages_per_keyword=10)
+    assert calls == []
+    assert second["pagination_complete"] is False
