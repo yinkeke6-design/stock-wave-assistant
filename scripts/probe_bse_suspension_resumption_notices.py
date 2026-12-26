@@ -88,7 +88,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                 candidates[key]={"code":code,"name":str(item.get("secName") or ""),
                     "announcement_id":aid,"announcement_title":title,"announcement_time_raw":item.get("announcementTime"),
                     "source_public_at":publication_time(item.get("announcementTime")),
-                    "source_public_at_verified":bool(publication_time(item.get("announcementTime"))),
+                    "publication_time_status":"VERIFIED" if publication_time(item.get("announcementTime")) else "UNKNOWN",
                     "document_url":"https://static.cninfo.com.cn/"+adjunct.lstrip("/"),
                     "source_payload_path":str(path.relative_to(artifact_root)),
                     "source_payload_sha256":sha256(raw),"event_types":
@@ -128,7 +128,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                             candidates.setdefault((code,aid),{"code":code,"name":str(item.get("secName") or ""),
                                 "announcement_id":aid,"announcement_title":title,"announcement_time_raw":item.get("announcementTime"),
                                 "source_public_at":publication_time(item.get("announcementTime")),
-                                "source_public_at_verified":bool(publication_time(item.get("announcementTime"))),
+                                "publication_time_status":"VERIFIED" if publication_time(item.get("announcementTime")) else "UNKNOWN",
                                 "document_url":"https://static.cninfo.com.cn/"+adjunct.lstrip("/"),
                                 "source_payload_path":relative,"source_payload_sha256":sha256(raw),
                                 "event_types":(["suspension"] if has_susp else [])+(["resumption"] if has_resume else [])})
@@ -187,7 +187,14 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                         "publisher":"cninfo","url":event["document_url"],
                         "source_payload_path":event["source_payload_path"],
                         "source_payload_sha256":event["source_payload_sha256"]}
-                    event["source_public_at_verified"]=bool(event["source_public_at"] and len(event["source_payload_sha256"])==64)
+                    event["publication_time_status"]="VERIFIED" if event.get("source_public_at") else "UNKNOWN"
+                    event["source_event_evidence_verified"]=bool(
+                        event.get("event_date_verified") is True
+                        and event.get("document_url","").startswith("https://static.cninfo.com.cn/")
+                        and len(event.get("source_payload_sha256",""))==64
+                        and len(digest)==64
+                        and event.get("source_pdf_path")
+                    )
                     events.append(event)
                 hashes.append({"code":item["code"],"announcement_id":item["announcement_id"],"sha256":digest,
                                "path":str(pdf_path.relative_to(output))})
@@ -196,7 +203,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
     events.sort(key=lambda x:(x["code"],x.get("event_date") or "9999-99-99",x["event_type"],x["announcement_id"]))
     body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in events).encode()
     (output/"bse_suspension_resumption_events.jsonl").write_bytes(body)
-    verified=[x for x in events if x.get("event_date_verified") is True and x.get("source_public_at_verified") is True]
+    verified=[x for x in events if x.get("source_event_evidence_verified") is True]
     intervals={}
     by_code={}
     for event in verified:by_code.setdefault(event["code"],[]).append(event)
@@ -229,7 +236,8 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
         "source_payload_integrity":all(len(x["source_payload_sha256"])==64 for x in events),
         "output_jsonl":{"path":"bse_suspension_resumption_events.jsonl","rows":len(events),"sha256":sha256(body)},
         "pdf_hashes":hashes,
-        "coverage_complete":bool(zero_rows) and len(covered)==len(zero_rows) and not errors and all(x.get("event_date_verified") for x in events) and (not live_search or (bool(live_query_results) and all(x["pagination_complete"] for x in live_query_results))),
+        "coverage_complete":bool(zero_rows) and len(covered)==len(zero_rows) and not errors and all(x.get("source_event_evidence_verified") for x in events) and (not live_search or (bool(live_query_results) and all(x["pagination_complete"] for x in live_query_results))),
+        "publication_time_policy":"CNINFO announcementTime is optional metadata. Missing official publication time is recorded as UNKNOWN and does not invalidate an otherwise source- and PDF-verified effective-date event; this event evidence does not by itself establish historical PIT availability under C6.",
         "limitation":"Only notices present in the supplied CNINFO raw-page archives are examined. A zero-volume K-line row is classified as suspension only when an explicit, PDF-verified suspension/resumption interval covers that code/date; no-trade is never inferred as suspension."}
     (output/"bse_suspension_resumption_manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(manifest,ensure_ascii=False,indent=2));return manifest
