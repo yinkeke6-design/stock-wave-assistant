@@ -55,6 +55,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             pdf_date=str(ipo.get("ipoDate") or "").replace("-","")
             roster_date_compact=roster_date.replace("-","")
             pdf_date_conflict=bool(pdf_verified and roster_date_verified and pdf_date!=roster_date_compact)
+            accepted_pdf=pdf_verified and not pdf_date_conflict
             rows[code]={
                 "code":code,"name":str(item.get("name") or ""),
                 "ipoDate":verified_date,"ipoDate_verified":verified,
@@ -63,14 +64,15 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
                 "cninfo_ipo_date_conflicts_with_bse_roster":pdf_date_conflict,
                 "outDate":None,"outDate_verified":False,
                 "original_listing_date":str(item.get("list_date") or "") or None,
-                "source_public_at":ipo.get("source_public_at") if pdf_verified else None,
-                "source_public_at_verified":pdf_verified and ipo.get("source_public_at_verified") is True,
-                "source_publication_evidence":ipo.get("source_publication_evidence") or {} if pdf_verified else {},
+                "source_public_at":ipo.get("source_public_at") if accepted_pdf else None,
+                "source_public_at_verified":accepted_pdf and ipo.get("source_public_at_verified") is True,
+                "source_publication_evidence":ipo.get("source_publication_evidence") or {} if accepted_pdf else {},
+                "cninfo_candidate_pdf_sha256":ipo.get("source_pdf_sha256") if pdf_verified else None,
                 "known_at":known_at,
                 "source_url":BSE_SOURCE if roster_date_verified else (ipo.get("source_url") if pdf_verified else BSE_SOURCE),
                 "source_payload_sha256":current_sha if roster_date_verified else (ipo.get("source_pdf_sha256") if pdf_verified else current_sha),
                 "bse_roster_source_url":BSE_SOURCE,"bse_roster_payload_sha256":current_sha,
-                "source_ipo_pdf_sha256":ipo.get("source_pdf_sha256") if pdf_verified else None,
+                "source_ipo_pdf_sha256":ipo.get("source_pdf_sha256") if accepted_pdf else None,
                 "source_type":"BSE official current roster listing-date field" if roster_date_verified else ("CNINFO official IPO PDF" if pdf_verified else "BSE official current roster; listing date unverified"),
                 "row_status":"current",
             }
