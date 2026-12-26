@@ -256,9 +256,23 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         for item in official_final_delisting_docs
         if str(item.get("code") or "") not in verified_delisted_codes
     ]
+    official_query_reports=official_delisting_manifest.get("query_reports") or []
+    official_page_hashes=[
+        page for query in official_query_reports
+        for page in (query.get("page_payloads") or [])
+    ]
+    official_output_meta=official_delisting_manifest.get("candidate_jsonl") or {}
+    official_payload_hash_valid=(
+        official_delisting_jsonl is not None and official_delisting_jsonl.is_file()
+        and official_output_meta.get("sha256")==sha256(official_delisting_jsonl.read_bytes())
+        and bool(official_page_hashes)
+        and all(len(str(page.get("sha256") or ""))==64 for page in official_page_hashes)
+        and all(query.get("pagination_complete") is True for query in official_query_reports)
+    )
     official_delisting_complete=(
         official_delisting_manifest.get("source_authenticity_verified") is True
         and official_delisting_manifest.get("pagination_complete") is True
+        and official_payload_hash_valid
         and not official_unmatched_final_delistings
     )
     delisted_lifecycle_complete=(
@@ -297,6 +311,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "current_lifecycle_complete":current_lifecycle_complete,
         "delisted_lifecycle_complete":delisted_lifecycle_complete,
         "official_delisting_search_pagination_complete":official_delisting_manifest.get("pagination_complete") is True,
+        "official_delisting_payload_hash_valid":official_payload_hash_valid,
         "official_delisting_final_notice_rows":len(official_final_delisting_docs),
         "official_delisting_unmatched_final_notices":official_unmatched_final_delistings,
         "unverified_final_delistings":unverified_final_delistings,
