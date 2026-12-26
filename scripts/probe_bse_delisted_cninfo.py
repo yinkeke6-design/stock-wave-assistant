@@ -192,7 +192,20 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 try:
                     payload = request_page(keyword, page, start_date, end_date)
                 except Exception as exc:
-                    errors.append({"keyword": keyword, "date_range": [start_date, end_date], "page": page, "error": str(exc)})
+                    error_text = str(exc)
+                    errors.append({"keyword": keyword, "date_range": [start_date, end_date], "page": page, "error": error_text})
+                    # Persist the failed page and stop this run. A later workflow
+                    # invocation can retry from this exact checkpoint; do not loop
+                    # through the same unavailable endpoint for the full job timeout.
+                    progress[query_id] = {
+                        "next_page": page, "reported_total": expected_total,
+                        "rows_fetched": fetched, "pages_fetched": int(state.get("pages_fetched", 0)),
+                        "terminated_by_short_page": False, "complete": False,
+                        "retryable_failure": True, "last_error": error_text,
+                        "title_keyword_hits": title_keyword_hits,
+                        "keyword_scope_verified": False,
+                    }
+                    persist()
                     break
                 rows = payload.get("announcements") or []
                 total = payload.get("totalRecord")
@@ -306,13 +319,15 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 "keyword_scope_verified": state.get("keyword_scope_verified") is True,
                 "title_keyword_hits": title_keyword_hits,
                 "resumed_from_checkpoint": page > 1,
+                "retryable_failure": state.get("retryable_failure") is True,
+                "last_error": state.get("last_error"),
             })
             # A repeated page means the server is not advancing the cursor.
             # Stop the whole search suite rather than issuing the same broken
             # query for every remaining year/keyword.
-            if progress.get(query_id, {}).get("stalled") is True:
+            if progress.get(query_id, {}).get("stalled") is True or progress.get(query_id, {}).get("retryable_failure") is True:
                 break
-        if any(bool(item.get("stalled")) for item in progress.values()):
+        if any(bool(item.get("stalled") or item.get("retryable_failure")) for item in progress.values()):
             break
     # Persist cleared transient errors even when every remaining query resumed
     # from an already-complete checkpoint and no new page was fetched.
@@ -331,6 +346,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         "candidate_rows_with_official_publication_time": sum(bool(r["source_public_at_verified"]) for r in out_rows),
         "pagination_complete": complete,
         "pagination_blocked": any("pagination stalled" in str(item.get("error") or "").lower() for item in errors),
+        "retryable_failure": any(item.get("retryable_failure") is True for item in progress.values()),
         "search_scope_verified": search_scope_verified,
         "coverage_complete": False, "historical_identity_complete": False, "ipo_out_dates_verified": False,
         "search_keywords": [q["keyword"] for q in query_reports],
