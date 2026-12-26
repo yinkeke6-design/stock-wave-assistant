@@ -10,12 +10,12 @@ def test_cninfo_delisted_candidate_retains_official_timestamp_and_payload_hash(t
         "adjunctUrl":"2026/12/01/abc.pdf"
     }]}
     titles={
-        "终止上市暨摘牌":"股票终止上市暨摘牌公告",
-        "终止上市并摘牌":"股票终止上市并摘牌公告",
-        "终止上市":"股票终止上市公告",
-        "终止挂牌":"股票终止挂牌公告",
-        "退市公告":"股票退市公告",
-        "摘牌公告":"股票摘牌公告",
+        "终止上市暨摘牌":"股票<em>终止上市暨摘牌</em>公告",
+        "终止上市并摘牌":"股票<em>终止上市并摘牌</em>公告",
+        "终止上市":"股票<em>终止上市</em>公告",
+        "终止挂牌":"股票<em>终止挂牌</em>公告",
+        "退市公告":"股票<em>退市</em>公告",
+        "摘牌公告":"股票<em>摘牌</em>公告",
     }
     monkeypatch.setattr(probe,"request_page",lambda keyword,page:{
         "totalRecord":1,"announcements":[{**payload["announcements"][0],"announcementTitle":titles[keyword]}]
