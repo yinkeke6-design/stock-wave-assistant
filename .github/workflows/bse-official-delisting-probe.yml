@@ -56,6 +56,7 @@ jobs:
             bse-cninfo-delisted-candidates-v1-
       - name: Query CNINFO delisting candidate archive
         timeout-minutes: 15
+        continue-on-error: true
         run: python scripts/probe_bse_delisted_cninfo.py --output artifacts/cninfo-bse-delisted-candidates
       - name: Save CNINFO delisting candidate pagination checkpoint
         if: always()
