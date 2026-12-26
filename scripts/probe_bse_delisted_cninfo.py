@@ -142,6 +142,13 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         for start_date, end_date in DATE_WINDOWS:
             query_id = f"{keyword}|{start_date}~{end_date}"
             state = progress.get(query_id, {})
+            if state.get("stalled") is not True:
+                # A transient HTTP failure is retried from next_page on the next
+                # workflow iteration. Clear only that query's old error before retry.
+                errors = [
+                    item for item in errors
+                    if not (item.get("keyword") == keyword and item.get("date_range") == [start_date, end_date])
+                ]
             if state.get("stalled") is True:
                 query_reports.append({
                     "keyword": query_id, "search_keyword": keyword, "date_range": [start_date, end_date],
@@ -295,6 +302,9 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 break
         if any(bool(item.get("stalled")) for item in progress.values()):
             break
+    # Persist cleared transient errors even when every remaining query resumed
+    # from an already-complete checkpoint and no new page was fetched.
+    persist()
     out_rows = sorted(candidates.values(), key=lambda r: (r["code"], r["source_public_at"] or "", r["announcement_id"]))
     jsonl = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in out_rows).encode("utf-8")
     (output / "bse_delisted_candidates.jsonl").write_bytes(jsonl)
