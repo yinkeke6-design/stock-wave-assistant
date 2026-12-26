@@ -126,6 +126,15 @@ def collect(
                 item["query_dates"] = query_dates
                 normalized_by_hash[row_hash] = item
 
+    # Compact any legacy per-query duplicates even when every requested task is skipped.
+    if normalized_path.exists() and counts["duplicate_rows_suppressed"]:
+        normalized_tmp = normalized_path.with_suffix(normalized_path.suffix + ".tmp")
+        normalized_tmp.write_text(
+            "".join(json.dumps(item, ensure_ascii=False, default=str) + "\\n" for item in normalized_by_hash.values()),
+            encoding="utf-8",
+        )
+        normalized_tmp.replace(normalized_path)
+
     for query_date in dates:
         prior = task_state.get(query_date, {})
         if prior.get("status") == "candidate_rows_acquired":
