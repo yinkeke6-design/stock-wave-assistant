@@ -113,6 +113,24 @@ def test_bse_reconciliation_classifies_zero_volume_only_with_hash_verified_cninf
     assert result["independent_historical_roster_verified"] is False
 
 
+def test_verified_delisting_date_closes_open_suspension_without_faking_resumption(tmp_path):
+    from scripts.reconcile_bse_official_daily_bars import load_verified_delisting_dates
+    artifact_root=tmp_path/"artifacts";identity_dir=artifact_root/"bse-current";identity_dir.mkdir(parents=True)
+    identity={
+        "code":"920305","row_status":"delisted_candidate","outDate":"2026-07-30",
+        "outDate_verified":True,"source_url":"https://static.cninfo.com.cn/finalpage/2026-07-29/1225446929.PDF",
+        "source_pdf_pages":3,"source_payload_sha256":"a"*64,"source_ipo_pdf_hashes":["b"*64]
+    }
+    (identity_dir/"bse_historical_identity.jsonl").write_text(json.dumps(identity)+"\n",encoding="utf-8")
+    dates=load_verified_delisting_dates(artifact_root)
+    zero=[{"code":"920305","trade_date":"2026-04-30"},{"code":"920305","trade_date":"2026-07-08"}]
+    events=[{"code":"920305","event_type":"suspension","event_date":"2026-04-30"}]
+    covered,unclassified=suspension_coverage(zero,events,dates)
+    assert dates=={"920305":"2026-07-30"}
+    assert covered==zero
+    assert unclassified==[]
+
+
 def test_open_ended_suspension_without_resumption_does_not_classify_zero_volume_rows():
     zero=[{"code":"920000","trade_date":"2021-11-15"}]
     events=[{"code":"920000","event_type":"suspension","event_date":"2021-11-15"}]
