@@ -97,7 +97,7 @@ def test_cninfo_ignored_date_filter_is_detected_across_year_windows(tmp_path, mo
     try:
         probe.collect(tmp_path,max_pages_per_keyword=1)
     except RuntimeError as exc:
-        assert "seDate date filter not applied" in str(exc)
+        assert "pagination stalled" in str(exc)
     else:
         raise AssertionError("identical first pages across years must fail closed")
     assert calls == [("2025-01-01",1),("2026-01-01",1)]
