@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract PIT-stamped suspension/resumption events from archived CNINFO issuer pages."""
 from __future__ import annotations
-import argparse,hashlib,json,re,time
+import argparse,hashlib,json,re,time,html
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from datetime import datetime,timezone
 from io import BytesIO
@@ -26,6 +26,10 @@ RESUMPTION_TERMS=("复牌","恢复交易")
 EXCLUDE_TITLE_TERMS=("停牌前一个交易日","停牌前十大股东","停牌前十名股东")
 
 def sha256(raw:bytes)->str:return hashlib.sha256(raw).hexdigest()
+
+def clean_title(value)->str:
+    """CNINFO highlights search terms with inline HTML tags; normalize before matching."""
+    return html.unescape(re.sub(r"<[^>]*>","",str(value or "")))
 
 def publication_time(value)->str|None:
     try:
@@ -77,7 +81,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
             except Exception:continue
             for item in payload.get("announcements") or []:
                 if not isinstance(item,dict):continue
-                title=str(item.get("announcementTitle") or "")
+                title=clean_title(item.get("announcementTitle"))
                 has_susp=any(x in title for x in SUSPENSION_TERMS)
                 has_resume=any(x in title for x in RESUMPTION_TERMS)
                 if (not has_susp and not has_resume) or any(term in title for term in EXCLUDE_TITLE_TERMS):continue
