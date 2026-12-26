@@ -61,5 +61,5 @@ def test_ipo_anchor_search_excludes_current_issuer_risk_warnings(tmp_path):
         {"code":"920680","announcement_title":"关于公司股票终止上市暨摘牌的公告"},
         {"code":"920681","announcement_title":"关于公司股票可能因股价低于面值被终止上市的风险提示公告"},
     ]
-    candidate.write_text("".join(json.dumps(row,ensure_ascii=False)+"\\n" for row in rows),encoding="utf-8")
+    candidate.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in rows),encoding="utf-8")
     assert probe.final_delisting_codes(candidate)==["920680"]
