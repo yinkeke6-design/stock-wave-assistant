@@ -111,6 +111,7 @@ def write_artifact(root, manifest):
 def complete_manifest():
     return {
         "dataset_id": "example_domain",
+        "acceptance_tier": "T1_CORE_FACTS",
         "run_id": "run-123",
         "collector_entrypoint": "scripts/collect_example.py",
         "created_at": "2026-12-24T00:00:00+08:00",
@@ -570,3 +571,81 @@ def test_github_run_verification_accepts_verified_success_run():
     opener = lambda request, timeout: io.BytesIO(json.dumps(payload).encode("utf-8"))
     verify_github_action_run("1001", "owner/repo", "token", "unit_test", errors, opener)
     assert errors == []
+
+
+def test_t2_accepts_documented_unknown_publication_times_and_partial_coverage(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "historical_suspension_resumption"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"] = {
+        "complete": False,
+        "universe": "available provider date windows",
+        "limitations": ["Provider endpoint has no page/cursor; sampled dates do not prove full history."],
+    }
+    manifest["pagination"]["mode"] = "date_window"
+    manifest["timestamp_limitations"] = [
+        "The third-party endpoint does not expose first-publication or known-at timestamps."
+    ]
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row["source_public_at"] = "UNKNOWN"
+    row["known_at"] = "UNKNOWN"
+    row["observed_at"] = "2026-12-26T15:00:00+00:00"
+    row.pop("source_public_at_evidence", None)
+    row.pop("known_at_evidence", None)
+    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate(path)
+    assert result["status"] == "PASS", result["errors"]
+    assert result["acceptance_tier"] == "T2_CORPORATE_CONTEXT"
+    assert result["strict_pit_ready"] is False
+    assert result["coverage_complete"] is False
+
+
+def test_t2_unknown_timestamps_without_explanation_block(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "historical_suspension_resumption"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": ["Sampled windows only; not full history."],
+    }
+    manifest["pagination"]["mode"] = "date_window"
+    manifest.pop("timestamp_limitations")
+    path = write_artifact(tmp_path, manifest)
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("timestamp_limitations" in item for item in result["errors"])
+
+
+def test_registry_prevents_weakening_a_core_domain(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "announcement_fulltext_pdf_archive"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    path = write_artifact(tmp_path, manifest)
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("is assigned T1_CORE_FACTS" in item for item in result["errors"])
+
+
+def test_t3_auxiliary_feed_does_not_require_strict_pit_or_kill_resume(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "market_daily_breadth_turnover_sentiment_history"
+    manifest["acceptance_tier"] = "T3_MARKET_AUXILIARY"
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": ["Derived daily indicators are bounded by available input history."],
+    }
+    manifest.pop("pagination")
+    manifest["tests"].pop("forced_kill_resume_passed")
+    manifest["tests"].pop("forced_kill_resume_run_id")
+    path = write_artifact(tmp_path, manifest)
+    result = validate(path)
+    assert result["status"] == "PASS", result["errors"]
+    assert result["acceptance_tier"] == "T3_MARKET_AUXILIARY"
