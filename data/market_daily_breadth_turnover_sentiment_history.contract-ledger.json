@@ -1187,8 +1187,8 @@
     "fixes": [
       {
         "path": "scripts/reconcile_bse_official_daily_bars.py",
-        "commit": "fb4c8ca8b4aa3ee4f651c5239a5a80adfc2b7be8",
-        "change": "C2 now validates official notice identity, URL, raw-page payload hash, PDF hash and explicit effective date without requiring publication time."
+        "commit": "ca69db0f3a300e8c7aa2149c9050c4f1d57d97f7",
+        "change": "C2 now validates official notice identity, URL, raw-page payload hash, PDF hash and explicit effective date without requiring publication time. The event evidence object is cross-bound to the exact event type, effective date and retained PDF path/hash."
       },
       {
         "path": "scripts/probe_bse_suspension_resumption_notices.py",
@@ -1224,7 +1224,8 @@
     "local_checks": {
       "effective_date_parser_examples": "4/4 passed against equivalent corrected regex",
       "html_highlight_normalization": "passed",
-      "full_pytest_and_live_actions": "not_yet_run"
+      "full_pytest_and_live_actions": "not_yet_run",
+      "c2_evidence_fixture": "PASS: official CNINFO event with publication_time_status UNKNOWN accepted only when page and PDF hashes and event/date cross-links match."
     },
     "gates": {
       "C2": false,
