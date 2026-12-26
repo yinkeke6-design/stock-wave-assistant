@@ -111,3 +111,21 @@ def test_deduplicates_identical_provider_rows_across_query_dates(tmp_path):
     assert result["normalized_unique_row_count"] == 1
     assert result["persisted_normalized_rows"] == 1
 
+
+
+def test_manifest_exposes_tiered_c2_c6_limitations_and_resume_state(tmp_path):
+    def provider(date):
+        return [{"证券代码": "600000", "停牌时间": date}]
+
+    first = collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
+    assert first["acceptance_tier"] == "T2_CORPORATE_CONTEXT"
+    assert first["coverage"]["complete"] is False
+    assert first["coverage"]["limitations"]
+    assert first["pagination"]["mode"] == "date_window"
+    assert first["pagination"]["resume_verified"] is False
+    assert first["timestamp_limitations"]
+    assert first["time_window"] == {"start": "20260102", "end": "20260102"}
+
+    second = collect(["20260102"], tmp_path, provider=lambda **kw: (_ for _ in ()).throw(AssertionError("completed task should resume")), sleep_seconds=0)
+    assert second["pagination"]["resumed"] is True
+    assert second["pagination"]["resume_verified"] is True
