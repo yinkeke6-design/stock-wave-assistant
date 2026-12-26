@@ -113,6 +113,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         expected_total = state.get("reported_total")
         fetched = int(state.get("rows_fetched", 0))
         terminated = bool(state.get("terminated_by_short_page", False))
+        title_keyword_hits = int(state.get("title_keyword_hits", 0))
         if state.get("complete") is True:
             query_reports.append({
                 "keyword": keyword, "reported_total": expected_total,
@@ -120,6 +121,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 "reported_total_match": expected_total is not None and fetched == expected_total,
                 "terminated_by_short_page": terminated, "pagination_complete": True,
                 "resumed_from_checkpoint": True,
+                "keyword_scope_verified": state.get("keyword_scope_verified") is True,
             })
             continue
         page_limit = min(1000, page + max(1, max_pages_per_keyword) - 1)
@@ -153,6 +155,12 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
             })
             fetched += len(rows)
             for row in rows:
+                title = str(row.get("announcementTitle") or "")
+                title_relevant = any(term in title for term in ("终止上市", "终止挂牌", "摘牌", "退市"))
+                if title_relevant:
+                    title_keyword_hits += 1
+                if not title_relevant:
+                    continue
                 code = str(row.get("secCode") or "").strip()
                 if len(code) != 6 or not code.isdigit() or not code.startswith(("4", "8", "92")):
                     continue
@@ -168,7 +176,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                     "source_url": "https://www.cninfo.com.cn",
                     "document_url": "https://static.cninfo.com.cn/" + str(row.get("adjunctUrl") or "").lstrip("/"),
                     "announcement_id": announcement_id,
-                    "announcement_title": str(row.get("announcementTitle") or ""),
+                    "announcement_title": title,
                     "search_keyword": keyword, "source_field": "announcementTime",
                     "source_payload_sha256": digest,
                     "source_public_at_verified": bool(publication_time(row)),
@@ -179,6 +187,8 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 "next_page": page + 1, "reported_total": expected_total,
                 "rows_fetched": fetched, "pages_fetched": page,
                 "terminated_by_short_page": short_page, "complete": complete,
+                "title_keyword_hits": title_keyword_hits,
+                "keyword_scope_verified": (expected_total == 0 or title_keyword_hits > 0),
             }
             persist()
             if complete:
@@ -191,6 +201,8 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
             "reported_total_match": expected_total is not None and fetched == expected_total,
             "terminated_by_short_page": terminated,
             "pagination_complete": progress.get(keyword, {}).get("complete") is True,
+            "keyword_scope_verified": progress.get(keyword, {}).get("keyword_scope_verified") is True,
+            "title_keyword_hits": progress.get(keyword, {}).get("title_keyword_hits", 0),
             "resumed_from_checkpoint": page > 1,
         })
 
@@ -198,6 +210,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
     jsonl = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in out_rows).encode("utf-8")
     (output / "bse_delisted_candidates.jsonl").write_bytes(jsonl)
     complete = bool(query_reports) and all(q["pagination_complete"] for q in query_reports) and not errors
+    search_scope_verified = bool(query_reports) and all(q.get("keyword_scope_verified") is True for q in query_reports)
     manifest = {
         "schema": "longxing.bse-delisted-cninfo-candidates.v1",
         "source": "CNINFO official issuer disclosure search",
@@ -206,7 +219,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         "candidate_unique_codes": len({r["code"] for r in out_rows}),
         "candidate_delisted_codes": len({r["code"] for r in out_rows}),
         "candidate_rows_with_official_publication_time": sum(bool(r["source_public_at_verified"]) for r in out_rows),
-        "pagination_complete": complete, "coverage_complete": False,
+        "pagination_complete": complete, "search_scope_verified": search_scope_verified, "coverage_complete": False,
         "historical_identity_complete": False, "ipo_out_dates_verified": False,
         "search_keywords": list(KEYWORDS),
         "limitation": "Search results cover six official CNINFO title phrases within the Beijing market column. They are candidate disclosures, not proof of an exhaustive historical BSE roster; IPO dates and effective delisting dates remain UNKNOWN until verified from official PDFs.",
