@@ -110,6 +110,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         and all(
             report.get("pagination_complete") is True
             and report.get("reported_total_match") is True
+            and report.get("keyword_scope_verified") is True
             and sorted(int(page_meta.get("page") or 0) for page_meta in delisted_page_payloads
                        if page_meta.get("keyword")==report.get("keyword"))
                 ==list(range(1,int(report.get("pages_fetched") or 0)+1))
@@ -121,6 +122,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     delisted_search_complete=(
         delisted_manifest.get("source_authenticity_verified") is True
         and delisted_manifest.get("pagination_complete") is True
+        and delisted_manifest.get("search_scope_verified") is True
         and delisted_meta.get("sha256")==sha256(delisted_raw)
         and delisted_meta.get("rows")==len(delisted_items)
         and bool(delisted_page_payloads)
