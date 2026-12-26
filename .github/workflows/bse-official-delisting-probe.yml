@@ -65,19 +65,24 @@ jobs:
           path: artifacts/cninfo-bse-delisted-candidates
           key: bse-cninfo-delisted-candidates-v1-${{ github.ref_name }}-${{ github.run_id }}
       - name: Find original BSE IPO announcement anchors
+        if: ${{ !cancelled() }}
         timeout-minutes: 3
         continue-on-error: true
         run: python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-ipo-anchors || echo 'CNINFO IPO anchor search incomplete; lifecycle dates remain UNKNOWN'
       - name: Extract effective dates from official CNINFO PDFs
+        if: ${{ !cancelled() }}
         timeout-minutes: 4
         run: python scripts/enrich_bse_delisted_candidate_dates.py --input artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --ipo-input artifacts/bse-ipo-anchors/bse_ipo_anchors.jsonl --output artifacts/bse-delisted-date-enrichment
       - name: Probe BSE global official universe status variants
+        if: ${{ !cancelled() }}
         timeout-minutes: 3
         run: python scripts/probe_bse_universe_status_variants.py --output artifacts/bse-global-status-variants
       - name: Acquire official current BSE roster
+        if: ${{ !cancelled() }}
         timeout-minutes: 3
         run: python scripts/probe_bse_official_universe.py --output artifacts/bse-current
       - name: Restore official BSE K-line collection checkpoint
+        if: ${{ !cancelled() }}
         uses: actions/cache@v4
         with:
           path: artifacts/bse-official-kline-history
@@ -86,6 +91,7 @@ jobs:
             bse-kline-${{ hashFiles('artifacts/bse-current/bse_securities.csv', 'artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl') }}-
 
       - name: Collect official BSE daily bars for current and delisted issuer candidates
+        if: ${{ !cancelled() }}
         timeout-minutes: 25
         run: |
           python scripts/probe_bse_official_kline.py \
@@ -94,6 +100,7 @@ jobs:
             --output artifacts/bse-official-kline-history \
             --workers 2
       - name: Restore official daily-report reconciliation checkpoint
+        if: ${{ !cancelled() }}
         uses: actions/cache@v4
         with:
           path: artifacts/bse-daily-reconciliation
@@ -102,6 +109,7 @@ jobs:
             bse-daily-reports-
 
       - name: Reconcile BSE K-lines against every official daily market report
+        if: ${{ !cancelled() }}
         timeout-minutes: 15
         continue-on-error: true
         run: |
@@ -113,6 +121,7 @@ jobs:
             --sleep-seconds 0.25
 
       - name: Acquire issuer-specific suspension and resumption notices for zero-volume rows
+        if: ${{ !cancelled() }}
         timeout-minutes: 15
         continue-on-error: true
         run: |
@@ -124,6 +133,7 @@ jobs:
             --live-search || echo 'Suspension/resumption evidence incomplete; zero-volume rows remain UNKNOWN'
 
       - name: Restore 920xxx scan checkpoint
+        if: ${{ !cancelled() }}
         uses: actions/cache@v4
         with:
           path: artifacts/bse-920-code-range
@@ -132,6 +142,7 @@ jobs:
             bse-920-code-range-
 
       - name: Enumerate official BSE 920xxx code range outside current roster
+        if: ${{ !cancelled() }}
         timeout-minutes: 18
         continue-on-error: true
         run: |
@@ -140,6 +151,7 @@ jobs:
             --output artifacts/bse-920-code-range --workers 2 || echo '920xxx namespace scan incomplete; historical C2 remains fail-closed'
 
       - name: Verify discovered 920xxx historical codes against issuer notices
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         continue-on-error: true
         run: |
@@ -147,10 +159,12 @@ jobs:
             --candidate-file artifacts/bse-920-code-range/historical_candidate_codes.jsonl \
             --output artifacts/bse-920-code-range/issuer-notices || echo 'Historical 920xxx issuer notice matching incomplete; dates remain UNKNOWN'
       - name: Probe BSE official roster status variants for delisted codes
+        if: ${{ !cancelled() }}
         timeout-minutes: 3
         continue-on-error: true
         run: python scripts/probe_bse_issuer_code_variants.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-issuer-code-variants || echo 'BSE roster status endpoint blocked; official CNINFO lifecycle evidence remains the source of record'
       - name: Verify CNINFO candidates against BSE issuer-specific notices
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         continue-on-error: true
         run: python scripts/probe_bse_candidate_issuer_history.py --candidate-file artifacts/cninfo-bse-delisted-candidates/bse_delisted_candidates.jsonl --output artifacts/bse-candidate-issuer-history || echo 'BSE issuer-specific notice endpoint blocked; candidate lifecycle remains UNKNOWN'
