@@ -91,7 +91,7 @@ def test_cninfo_inline_highlight_markup_does_not_hide_resumption_notice(tmp_path
         "adjunctUrl":"2023/R1.pdf"
     }]},ensure_ascii=False),encoding="utf-8")
     bars=root/"bars.jsonl"
-    bars.write_text(json.dumps({"code":"920039","trade_date":"2023-03-01","turnover_cny":0,"volume_shares":0})+"\\n")
+    bars.write_text(json.dumps({"code":"920039","trade_date":"2023-03-01","turnover_cny":0,"volume_shares":0})+"\n")
     report=collect([pages],root,bars,root/"out",downloader=lambda _:b"%PDF-R1",
         pdf_reader=lambda _:("公司股票自2023年3月15日起复牌交易。",1))
     events=[json.loads(x) for x in (root/"out/bse_suspension_resumption_events.jsonl").read_text().splitlines()]
