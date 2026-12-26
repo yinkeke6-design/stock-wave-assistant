@@ -271,6 +271,7 @@ def audit(source_dir, bse_dir, market_dir):
         "bse_daily_reconciliation_summary": {k:reconciliation.get(k) for k in ("sessions_expected","sessions_with_official_report","turnover_exact_match_sessions","turnover_mismatch_sessions","zero_volume_rows","zero_volume_rows_covered_by_verified_suspension","zero_volume_rows_unclassified","unexplained_missing_rows","independent_historical_roster_verified","suspension_classification_verified","verified_suspension_notice_rows")},
         "bse_daily_reconciliation_manifest": reconciliation,
         "C2": {"pass": c2_pass, "blockers": c2_blockers},
+        "failed_probe_commands_diagnostic_only": failed_probe_commands,
         "live_records": len(normalized),
         "records_with_verified_official_source_public_at": verified_publications,
         "records_with_verified_market_observation_lineage": verified_observations,
