@@ -43,7 +43,7 @@ def query(keyword,market,start,end,page,page_size):
 
 def persist_task(task_file, task):
     with task_file.open('a',encoding='utf-8') as checkpoint:
-        checkpoint.write(json.dumps(task,ensure_ascii=False)+'\\n')
+        checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
         checkpoint.flush()
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100,delay=.2):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
@@ -86,7 +86,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
           with raw_pages.open('a',encoding='utf-8') as raw:
            raw.write(json.dumps({'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
                                  'page':page,'captured_at':captured,'source':'CNINFO','payload':x},
-                                ensure_ascii=False,default=str)+'\\n')
+                                ensure_ascii=False,default=str)+'\n')
            raw.flush()
           task['pages_ok']+=1; task['rows_seen']+=len(rows)
           page_failed=False
@@ -109,7 +109,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                  'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),
                  'first_public_at':None,'known_at':None,'captured_at':captured,
                  'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
-            out.write(json.dumps(row,ensure_ascii=False)+'\\n'); out.flush()
+            out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush()
             seen.add((domain,aid)); counts[domain]+=1
            except Exception as e:
             page_failed=True
@@ -143,7 +143,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
               'Raw CNINFO publication timestamp is not promoted to verified first_public_at or known_at.',
               'Keyword search and empty results do not establish complete correction history.',
               'Full-text comparison, version chains, restated-value extraction and PIT validation remain required.']}
-    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     return manifest
 
 def main():
