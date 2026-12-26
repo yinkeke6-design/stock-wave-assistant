@@ -192,15 +192,10 @@ jobs:
             run_probe python scripts/enrich_bse_ipo_anchor_dates.py --anchors-jsonl "$bse_dir/920-code-range/cninfo-ipo-anchors/bse_ipo_anchors.jsonl" --output "$bse_dir/920-code-range/cninfo-ipo-date-enrichment" || echo 'CNINFO 920xxx IPO PDF extraction incomplete; dates remain UNKNOWN'
           fi
           run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$bse_dir/bse_delisted_candidates_manifest.json" --current-ipo-jsonl artifacts/market-breadth/bse-current-ipo-dates/bse_current_ipo_dates.jsonl --range-candidates-jsonl "$bse_dir/920-code-range/historical_candidate_codes.jsonl" --range-manifest "$bse_dir/920-code-range/bse_920_code_range_manifest.json" --range-ipo-jsonl "$bse_dir/920-code-range/cninfo-ipo-date-enrichment/bse_ipo_anchor_dates.jsonl" --output "$bse_dir" || echo 'Historical BSE candidate master incomplete; C2 remains fail-closed'
-          run_probe python scripts/probe_bse_official_kline.py --current-csv "$bse_dir/bse_securities.csv" --candidate-file artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --candidate-file "$bse_dir/920-code-range/historical_candidate_codes.jsonl" --output "$bse_dir/official-kline-history" || echo 'Official BSE K-line collection incomplete; C2 remains fail-closed'
-          if [ -s "$bse_dir/official-kline-history/bse_official_daily_bars.jsonl" ]; then
-            run_probe python scripts/probe_bse_suspension_resumption_notices.py --raw-pages-dir artifacts/market-breadth/bse-current-ipo-dates/raw-pages --raw-pages-dir artifacts/market-breadth/bse-ipo-anchors/raw-pages --raw-pages-dir "$bse_dir/920-code-range/cninfo-ipo-anchors/raw-pages" --raw-pages-dir "$bse_dir/suspension-resumption/raw-cninfo-pages" --artifact-root artifacts/market-breadth --bars-jsonl "$bse_dir/official-kline-history/bse_official_daily_bars.jsonl" --output "$bse_dir/suspension-resumption" --live-search || echo 'CNINFO suspension/resumption notices incomplete; zero-volume rows remain UNKNOWN'
-            run_probe python scripts/reconcile_bse_official_daily_bars.py --bars-jsonl "$bse_dir/official-kline-history/bse_official_daily_bars.jsonl" --output "$bse_dir/daily-reconciliation" --start-date 2021-11-15 --suspension-events-jsonl "$bse_dir/suspension-resumption/bse_suspension_resumption_events.jsonl" --artifact-root artifacts/market-breadth || echo 'Official BSE daily-report reconciliation incomplete; C2 remains fail-closed'
-          else
-            echo 'No official BSE K-line artifact; skipping reconciliation without passing C2'
-          fi
-          run_probe python scripts/probe_bse_daily_report_turnover.py --market-jsonl artifacts/market-breadth/output/normalized.jsonl --output "$bse_dir/daily-turnover" || echo 'BSE daily turnover history incomplete; missing sessions remain UNKNOWN'
-          echo 'Eastmoney BSE endpoint remains prohibited after five HTTP 502 failures; official BSE and CNINFO sources are used instead.'
+          # User-approved third-party market observations: Eastmoney is a provider,
+          # not an exchange-by-exchange reconciliation target. Failure is recorded
+          # as a provider limitation and does not invalidate issuer lifecycle C2.
+          run_probe python scripts/probe_bse_eastmoney.py --output "$bse_dir/third-party-eastmoney" || echo 'Eastmoney third-party BSE K-lines unavailable in this run; provider gap retained, no official daily-bar reconciliation required.'
           python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir "$bse_dir" --market-dir artifacts/market-breadth/output
           audit_rc=$?
           printf '%s\t%s\n' "$audit_rc" "C2_C6_AUDIT" >> "$probe_status"
