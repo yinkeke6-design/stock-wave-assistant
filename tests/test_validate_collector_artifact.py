@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 
+from scripts.validate_collector_artifact import DATASET_ACCEPTANCE_TIERS
 from scripts.validate_collector_artifact import validate as validate_with_github
 from scripts.validate_collector_artifact import verify_github_action_run
 
@@ -616,7 +617,7 @@ def test_t2_unknown_timestamps_without_explanation_block(tmp_path):
         "limitations": ["Sampled windows only; not full history."],
     }
     manifest["pagination"]["mode"] = "date_window"
-    manifest.pop("timestamp_limitations")
+    manifest.pop("timestamp_limitations", None)
     path = write_artifact(tmp_path, manifest)
     result = validate(path)
     assert result["status"] == "BLOCKED"
@@ -649,3 +650,10 @@ def test_t3_auxiliary_feed_does_not_require_strict_pit_or_kill_resume(tmp_path):
     result = validate(path)
     assert result["status"] == "PASS", result["errors"]
     assert result["acceptance_tier"] == "T3_MARKET_AUXILIARY"
+
+
+def test_acceptance_registry_covers_exactly_33_domains():
+    assert len(DATASET_ACCEPTANCE_TIERS) == 33
+    assert set(DATASET_ACCEPTANCE_TIERS.values()) == {
+        "T1_CORE_FACTS", "T2_CORPORATE_CONTEXT", "T3_MARKET_AUXILIARY"
+    }
