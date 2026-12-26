@@ -100,7 +100,7 @@ def test_verified_delisting_date_closes_final_suspension_interval(tmp_path):
     identity_dir=root/"bse-current";identity_dir.mkdir(parents=True)
     identity={"code":"920305","row_status":"delisted_candidate","outDate":"2026-07-30",
         "outDate_verified":True,"source_url":"https://static.cninfo.com.cn/finalpage/2026-07-29/1225446929.PDF",
-        "source_pdf_pages":3,"source_payload_sha256":"a"*64,"source_ipo_pdf_hashes":["b"*64]}
+        "source_pdf_pages":3,"source_payload_sha256":"a"*64}
     (identity_dir/"bse_historical_identity.jsonl").write_text(json.dumps(identity)+"\n",encoding="utf-8")
     (pages/"920305-page-001.json").write_text(json.dumps({"announcements":[{
         "secCode":"920305","announcementId":"S1","announcementTitle":"股票停牌公告",
