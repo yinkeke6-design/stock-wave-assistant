@@ -269,7 +269,9 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         "candidate_rows": len(out_rows), "candidate_unique_codes": len({r["code"] for r in out_rows}),
         "candidate_delisted_codes": len({r["code"] for r in out_rows}),
         "candidate_rows_with_official_publication_time": sum(bool(r["source_public_at_verified"]) for r in out_rows),
-        "pagination_complete": complete, "search_scope_verified": search_scope_verified,
+        "pagination_complete": complete,
+        "pagination_blocked": any("pagination stalled" in str(item.get("error") or "").lower() for item in errors),
+        "search_scope_verified": search_scope_verified,
         "coverage_complete": False, "historical_identity_complete": False, "ipo_out_dates_verified": False,
         "search_keywords": [q["keyword"] for q in query_reports],
         "date_windows": [{"start": a, "end": b} for a, b in DATE_WINDOWS],
@@ -286,6 +288,8 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
     manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     (output / "bse_delisted_candidates_manifest.json").write_bytes(manifest_bytes)
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
+    if manifest["pagination_blocked"]:
+        raise RuntimeError("pagination stalled: repeated CNINFO page payload; pageNum is not advancing")
     return manifest
 
 def main():
