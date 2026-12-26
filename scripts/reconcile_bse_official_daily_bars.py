@@ -87,6 +87,10 @@ def verified_suspension_events(events_jsonl:Path|None,artifact_root:Path|None)->
             and row.get("event_type") in ("suspension","resumption")
             and bool(evidence.get("document_id")) and evidence.get("publisher")=="cninfo"
             and str(evidence.get("url") or "").startswith("https://static.cninfo.com.cn/")
+            and evidence.get("source_pdf_path")==row.get("source_pdf_path")
+            and evidence.get("source_pdf_sha256")==row.get("source_pdf_sha256")
+            and evidence.get("effective_date")==row.get("event_date")
+            and evidence.get("event_type")==row.get("event_type")
             and payload_ok and pdf_ok
         )
         if valid:verified.append(row)
