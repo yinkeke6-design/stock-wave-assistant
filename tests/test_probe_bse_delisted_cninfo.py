@@ -51,9 +51,9 @@ def test_cninfo_delisted_probe_proves_short_page_termination_without_claiming_to
 
 def test_cninfo_repeated_nonempty_page_fails_closed_and_checkpoints_stall(tmp_path, monkeypatch):
     payload={"totalRecord":None,"announcements":[{
-        "secCode":"920680","announcementId":"same-row","announcementTime":1,
-        "announcementTitle":"终止上市暨摘牌公告","adjunctUrl":"2026/12/a.pdf"
-    }]}
+        "secCode":"920680","announcementId":f"same-row-{i}","announcementTime":1,
+        "announcementTitle":"终止上市暨摘牌公告","adjunctUrl":f"2026/12/a-{i}.pdf"
+    } for i in range(30)]}
     calls=[]
     monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-31"),))
     monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:(calls.append((keyword,page)) or payload))
