@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-25T20-24Z",
-  "captured_at_utc": "2026-12-25T20:24:49.741515+00:00",
+  "snapshot_id": "2026-12-26T06-58Z",
+  "captured_at_utc": "2026-12-26T06:58:30.006567+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -51,9 +51,8 @@
       "count": 197
     },
     "themes": {
-      "ok": false,
-      "count": 0,
-      "error": "HTTP 502: {\"ok\":false,\"error\":\"新浪概念目录响应缺少JS对象\",\"offset\":0,\"processed\":0,\"themes\":[]}",
+      "ok": true,
+      "count": 8,
       "requested_codes": 49
     },
     "announcements": {
