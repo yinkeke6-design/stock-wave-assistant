@@ -870,13 +870,13 @@
     }
   },
   "latest_run": {
-    "run_id": "51890155835",
-    "job_id": "160429453133",
+    "run_id": "51899866182",
+    "job_id": "160460592174",
     "conclusion": "success",
-    "head_sha": "a4fd03c0a2260617d3c1e2f1faed0e240f8374ef",
-    "artifact_id": "17890189246",
-    "artifact_size_bytes": 27035333,
-    "artifact_zip_sha256": "dead03a148a3797c77dad2ef10850d0a8cebfdbc151558d5d607e4b1af2cd468",
+    "head_sha": "d93cc995a8742f3999d41feb3480a980cf5e2536",
+    "artifact_id": "17893546536",
+    "artifact_size_bytes": 27797333,
+    "artifact_zip_sha256": "9571080198685bca49bb4d0459be69e210246395ba3c84b900df579a2c2e5e53",
     "bse_kline": {
       "expected_codes": 362,
       "success_codes": 362,
@@ -886,35 +886,43 @@
     },
     "bse_920_code_range": {
       "namespace": "920000-920999",
-      "completed_codes": 720,
+      "completed_codes": 1000,
       "total_codes": 1000,
-      "current_roster_codes": 360,
-      "empty_codes": 359,
+      "empty_codes": 637,
       "historical_candidate_codes": [
+        "920305",
+        "920316",
         "920680"
       ],
-      "failed_codes": 280,
-      "failed_status": "HTTP 403",
-      "range_scan_complete": false
+      "failed_codes": 0,
+      "range_scan_complete": true
     },
-    "bse_issuer_specific_notice_rows": 0,
-    "bse_issuer_notice_search_pagination_complete": true,
     "bse_daily_reconciliation": {
       "issuer_codes": 362,
       "kline_rows": 280264,
       "sessions_expected": 1242,
-      "sessions_with_official_report": 300,
-      "missing_report_sessions": 942
+      "sessions_with_official_report": 1242,
+      "missing_report_sessions": 0,
+      "turnover_exact_match_sessions": 1242,
+      "turnover_mismatch_sessions": 0,
+      "zero_volume_rows": 293,
+      "zero_volume_rows_unclassified": 293,
+      "independent_historical_roster_verified": false,
+      "suspension_classification_verified": false
+    },
+    "cache_validation": {
+      "daily_report_checkpoint": "hit",
+      "code_range_checkpoint": "hit"
     },
     "C2": false,
     "C6": false,
     "contract_pass": false
   },
   "remaining_blockers": [
-    "C2: official historical BSE issuer universe remains incomplete; 920000-920999 scan completed only 883/1000 with 117 failures and does not cover legacy codes outside the range.",
-    "C2: BSE issuer-specific notice/status endpoints returned HTTP 403; 920316 remains an unverified historical candidate.",
-    "C2: per-session reconciliation is incomplete: this run fetched 300/1242 expected official daily reports; 942 sessions lack reports in the artifact.",
-    "C6: all daily market sentiment observations still require row-matched official source_public_at, document ID, source field, publisher URL and payload hash evidence; K-line data does not provide publication timestamps."
+    "C2: daily report reconciliation is now complete for 1242/1242 sessions with 1242 exact turnover matches, and 920000-920999 scan is complete 1000/1000; however an independent complete historical BSE issuer roster is still missing.",
+    "C2: 293 zero-volume K-line rows remain unclassified; no verified issuer-specific official suspension/resumption notice intervals are attached.",
+    "C2: namespace scan does not cover legacy pre-renumbering codes outside 920000-920999.",
+    "C6: daily market sentiment observations still lack row-matched official source_public_at, document ID, source field, publisher URL and payload-hash provenance; strict PIT eligible count remains 0."
   ],
   "evidence_paths": {
     "C2.universe_source": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808794739/artifacts/17857745883#universe_source.json",
@@ -975,7 +983,7 @@
     "strict_pit_mode": "恒为空",
     "strict_pit_eligible_count": 0,
     "contract_pass_prohibited": true,
-    "reason": "当前域无完整官方历史证券宇宙及逐行官方发布时间证据；不得把captured_at/known_at冒充source_public_at。"
+    "reason": "本次已完成1242/1242交易日官方日报对账、1242/1242换手额精确匹配及920000-920999代码空间1000/1000扫描；但独立完整历史发行人名册和293条零成交行停复牌公告映射仍缺失，且情绪记录无逐行官方首发时间证据。不得将captured_at/known_at冒充source_public_at。"
   },
   "semantics_clarification": {
     "mismatch_1019": {
@@ -990,7 +998,7 @@
   "c2_c6_root_cause_remediation": {
     "updated_at": "2026-12-26",
     "C2": {
-      "status": "remediation_in_progress_unverified",
+      "status": "partial_progress_verified_C2_still_blocked",
       "root_cause": "BSE official delisting disclosure pagination was serial and had no durable page-level resume; workflow bounded each probe, so timeout discarded progress. Historical issuer universe still lacks complete independent official lifecycle roster.",
       "fix_commit": "f57801f5b91bed1e082b8e2e9e53fd6b7bf2765c",
       "changes": [
@@ -1017,10 +1025,9 @@
         "manifest_path": "bse-official-kline-history/bse_official_kline_manifest.json"
       },
       "remaining_blockers": [
-        "920000-920999 scan: 720/1000 codes completed; 280 requests returned HTTP 403; one historical K-line candidate 920680 found. The scan remains incomplete and does not cover legacy codes outside this namespace.",
-        "BSE issuer-specific notice endpoint returned zero rows for 920680 across tested query layers; zero rows do not prove absence of issuer notices or complete lifecycle coverage.",
-        "Per-session reconciliation obtained only 300/1242 official daily reports; 942 sessions remain without reports in this artifact. These are missing evidence, not zero-data sessions.",
-        "A complete independent historical BSE issuer universe and per-session membership/suspension reconciliation remain unproven."
+        "Independent complete historical BSE issuer roster is still not verified; current roster plus two CNINFO delisted candidates is not exhaustive.",
+        "All 293 zero-volume K-line rows remain unclassified because no issuer-specific official suspension/resumption notice interval was verified.",
+        "The 920000-920999 code namespace is now exhaustively scanned (1000/1000), but legacy codes outside this namespace remain outside coverage."
       ],
       "latest_probe": {
         "completed_codes": 720,
@@ -1042,16 +1049,85 @@
       "checkpoint_persistence_fix": {
         "commit": "6ed5550caef9002765b31f5e8034b409e268c18b",
         "change": "Added actions/cache@v4 restore/save for artifacts/bse-920-code-range keyed by official current-roster CSV SHA256, so completed codes and raw page payloads survive subsequent workflow runs; errors remain retryable.",
-        "verification_run_id": "51895707121",
-        "verification_status": "queued_at_ledger_update"
+        "verification_run_id": "51899866182",
+        "verification_status": "verified_cache_hit"
       },
       "daily_report_checkpoint_persistence": {
         "workflow_head_sha": "cbe541d9a1b67d3b4ed6af7e1d20ca5fc0cbd883",
         "change": "Added actions/cache@v4 for artifacts/bse-daily-reconciliation keyed by BSE official K-line input hash; reconciliation workers reduced from 6 to 2 and inter-request delay set to 0.25s.",
-        "validation_status": "not_yet_run_on_this_workflow_head",
+        "validation_status": "verified_cache_hit_and_completed_reconciliation",
         "reason": "GitHub contents-API commits after the first workflow run did not produce a new push run; the in-progress run was cancelled by subsequent workflow edits."
       },
-      "latest_workflow_head_sha": "cbe541d9a1b67d3b4ed6af7e1d20ca5fc0cbd883"
+      "latest_workflow_head_sha": "d93cc995a8742f3999d41feb3480a980cf5e2536",
+      "latest_verification": {
+        "run_id": "51899866182",
+        "job_id": "160460592174",
+        "conclusion": "success",
+        "head_sha": "d93cc995a8742f3999d41feb3480a980cf5e2536",
+        "artifact_id": "17893546536",
+        "artifact_size_bytes": 27797333,
+        "artifact_zip_sha256": "9571080198685bca49bb4d0459be69e210246395ba3c84b900df579a2c2e5e53",
+        "local_download_sha256_verified": true,
+        "cache_validation": {
+          "daily_report_checkpoint": "hit",
+          "daily_report_cache_key": "bse-daily-reports-085b699317a0945ce434c6986105c59b0c1ae6e151477940b920d18ec774d9ba",
+          "code_range_checkpoint": "hit",
+          "code_range_cache_key": "bse-920-code-range-f57c129a316934f1df441eb2e3362a0a6fcf1707a4a794450b8d9307419e20a1"
+        },
+        "official_kline": {
+          "expected_codes": 362,
+          "success_codes": 362,
+          "empty_codes": 0,
+          "failed_codes": 0,
+          "bar_rows": 294507
+        },
+        "daily_reconciliation": {
+          "sessions_expected": 1242,
+          "sessions_with_official_report": 1242,
+          "missing_report_sessions": 0,
+          "failed_report_sessions": 0,
+          "turnover_exact_match_sessions": 1242,
+          "turnover_mismatch_sessions": 0,
+          "all_sessions_turnover_reconciled": true,
+          "issuer_codes": 362,
+          "kline_rows": 280264,
+          "zero_volume_rows": 293,
+          "zero_volume_rows_unclassified": 293,
+          "independent_historical_roster_verified": false,
+          "suspension_classification_verified": false,
+          "verified_suspension_notice_rows": 0,
+          "verified_resumption_notice_rows": 0,
+          "c2_eligible": false
+        },
+        "code_range_scan": {
+          "namespace": "920000-920999",
+          "total_codes": 1000,
+          "completed_codes": 1000,
+          "empty_codes": 637,
+          "historical_candidate_codes": [
+            "920305",
+            "920316",
+            "920680"
+          ],
+          "failed_codes": 0,
+          "range_scan_complete": true,
+          "limitation": "Does not cover legacy pre-renumbering codes outside 920000-920999."
+        },
+        "candidate_lifecycle": {
+          "cninfo_candidates": [
+            "920305",
+            "920680"
+          ],
+          "verified_ipo_dates": 2,
+          "verified_out_dates": 2,
+          "bse_issuer_notice_evidence_rows": 0,
+          "interpretation": "CNINFO PDF lifecycle dates verified for two candidates; BSE per-issuer notice search returned no rows and cannot establish complete historical universe."
+        },
+        "tests": "10 targeted test modules passed",
+        "c2": false,
+        "c6": false,
+        "contract_pass": false
+      }
     },
     "C6": {
       "status": "root_cause_confirmed_not_yet_remediated",
@@ -1064,7 +1140,16 @@
       ],
       "strict_pit_eligible_count": 0,
       "C6": false,
-      "pass_condition": "Replace or augment each feed with official publisher source evidence matched to each normalized record; verify timezone-aware source_public_at, document_id, source_field, official URL/publisher and payload path/hash."
+      "pass_condition": "Replace or augment each feed with official publisher source evidence matched to each normalized record; verify timezone-aware source_public_at, document_id, source_field, official URL/publisher and payload path/hash.",
+      "latest_evidence": {
+        "run_id": "51899866182",
+        "artifact_id": "17893546536",
+        "source_public_at_verified_rows": 0,
+        "daily_report_source_publication_time": "not provided by BSE daily report payload",
+        "official_kline_source_publication_time": "not provided by BSE K-line endpoint",
+        "strict_pit_eligible_count": 0,
+        "C6": false
+      }
     }
   }
 }
