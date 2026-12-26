@@ -312,3 +312,39 @@ def test_c2_accepts_verified_bounded_issuer_lifecycle_without_daily_bar_reconcil
     report=audit(src,bse,market)
     assert report["C2"]["pass"] is True
     assert report["per_session_reconciliation_present"] is False
+
+
+
+def test_c2_rejects_historical_issuer_with_ipo_date_after_delisting(tmp_path):
+    src, bse, market = setup_inputs(tmp_path, [])
+    known = "2026-12-25T00:00:00+00:00"
+    rows = [
+        {
+            "code": "920000", "row_status": "current",
+            "ipoDate": "2020-01-01", "ipoDate_verified": True,
+            "outDate": None, "outDate_verified": False,
+            "source_url": "https://www.bse.cn/nqxxController/nqxxCnzq.do",
+            "source_payload_sha256": "a" * 64, "known_at": known,
+        },
+        {
+            "code": "920778", "row_status": "delisted",
+            "ipoDate": "2025-01-01", "ipoDate_verified": True,
+            "outDate": "2024-12-31", "outDate_verified": True,
+            "source_url": "https://static.cninfo.com.cn/finalpage/delist.pdf",
+            "source_payload_sha256": "b" * 64, "known_at": known,
+        },
+    ]
+    (bse / "bse_historical_identity.jsonl").write_text(
+        "".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8"
+    )
+    (bse / "bse_historical_identity_manifest.json").write_text(json.dumps({
+        "source_authenticity_verified": True,
+        "coverage_complete": True,
+        "combined_unique_codes": 2,
+        "current_roster_pages_fetched": 18,
+        "current_roster_pages_expected": 18,
+    }))
+    report = audit(src, bse, market)
+    assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"] == 1
+    assert report["historical_bse_roster_official_and_timestamped"] is False
+    assert report["C2"]["pass"] is False
