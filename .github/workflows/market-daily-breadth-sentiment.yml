@@ -149,7 +149,6 @@ jobs:
             exit "$compile_rc"
           fi
           bse_dir=artifacts/market-breadth/bse-current
-          run_probe python scripts/probe_bse_official_delisting_disclosures.py --output artifacts/market-breadth/bse-official-disclosures || echo 'Official BSE disclosure discovery incomplete; historical C2 remains fail-closed'
           run_probe python scripts/probe_bse_official_universe.py --output "$bse_dir" || echo 'Official BSE current roster unavailable/incomplete; C2 remains fail-closed'
           # CNINFO is paginated. Continue from its durable checkpoint until every
           # delisting-title query is complete or the shared suite deadline is reached.
@@ -182,7 +181,7 @@ jobs:
           # C2 issuer lifecycle is built from the complete current BSE roster and
           # fully paginated CNINFO delisting disclosures. Optional K-line code scans,
           # status variants and per-code notice searches are not acceptance gates.
-          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$delisted_dir/bse_delisted_candidates_manifest.json" --official-delisting-jsonl artifacts/market-breadth/bse-official-disclosures/bse_official_delisting_disclosures.jsonl --official-delisting-manifest artifacts/market-breadth/bse-official-disclosures/bse_official_delisting_manifest.json --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
+          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$delisted_dir/bse_delisted_candidates_manifest.json" --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
           # User-approved third-party market observations: Eastmoney is a provider,
           # not an exchange-by-exchange reconciliation target. Failure is recorded
           # as a provider limitation and does not invalidate issuer lifecycle C2.
