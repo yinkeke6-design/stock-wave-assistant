@@ -124,7 +124,7 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                         pages_fetched+=1;fetched+=len(rows)
                         for item in rows:
                             if not isinstance(item,dict):continue
-                            title=str(item.get("announcementTitle") or "")
+                            title=clean_title(item.get("announcementTitle"))
                             has_susp=any(x in title for x in SUSPENSION_TERMS)
                             has_resume=any(x in title for x in RESUMPTION_TERMS)
                             if (not has_susp and not has_resume) or any(term in title for term in EXCLUDE_TITLE_TERMS):continue
