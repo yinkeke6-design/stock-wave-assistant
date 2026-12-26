@@ -5,47 +5,20 @@
   "pr": 161,
   "branch": "feat/market-daily-breadth-sentiment-collector-20261223",
   "head_sha_before_this_ledger_commit": "bbbc66e188468a90f9f4c028b085e3ecd50a8c2c",
-  "status": "partial",
+  "status": "limited",
   "gate_status": "BLOCKED",
   "contract_pass": false,
   "coverage_complete": false,
   "strict_pit_ready": false,
   "blocker": {
-    "type": "external_source_http_502_and_incomplete_official_history",
-    "service": "Eastmoney public quote BSE current-universe listing endpoint",
-    "root_cause": "BSE list pagination repeatedly returned HTTP 502 on later pages; the alternate page-size fallback also returned HTTP 502. CNINFO official disclosure search produced candidate rows but no reported_total and explicitly incomplete pagination; it is not a complete historical BSE issuer roster.",
-    "reproduction_command": "python scripts/probe_bse_eastmoney.py --universe-only --output artifacts/market-breadth/bse-current",
-    "workflow_step": "Acquire current BSE universe and run fail-closed C2/C6 audit",
-    "step_timeout": "5 minutes",
-    "attempts": [
-      {
-        "run_id": "51593735870",
-        "result": "FAILURE",
-        "failure": "page=4 page_size=100: 10 attempts HTTP 502; fallback request: 8 attempts HTTP 502"
-      },
-      {
-        "run_id": "51593746141",
-        "result": "FAILURE",
-        "failure": "page=4 page_size=100: 10 attempts HTTP 502; fallback request: 8 attempts HTTP 502"
-      },
-      {
-        "run_id": "51595267008",
-        "result": "FAILURE",
-        "failure": "page=3 page_size=100: 10 attempts HTTP 502; workflow step timed out at 5 minutes"
-      },
-      {
-        "run_id": "51598461244",
-        "result": "FAILURE",
-        "failure": "BSE universe step completed failure; page=4 page_size=100 returned 10 attempts HTTP 502; fallback request ended HTTP 502 after 8 attempts; artifact uploaded successfully."
-      },
-      {
-        "run_id": "51599039195",
-        "result": "FAILURE",
-        "failure": "BSE universe step completed failure; same Eastmoney BSE listing source returned HTTP 502 (exact failed page not asserted from available log excerpt); artifact uploaded successfully."
-      }
-    ],
+    "type": "official_historical_universe_and_publication_time_unavailable",
+    "c2_blocker": "no_official_complete_historical_universe",
+    "c2_evidence": "Latest rerun 51808920777 completed failure. Current official BSE roster is 360 issuers, but historical candidate roster is only 363 rows (360 current plus 2 delisted with verified IPO/out dates plus 1 other candidate); no exhaustive official historical issuer roster. BSE official delisting disclosure probe timed out with exit=124. 294 zero-volume K-line rows remain unclassified.",
+    "c6_blocker": "no_official_source_published_at",
+    "c6_evidence": "105 normalized market records; 0 carry verified official source_public_at. strict_pit_eligible_count=0. Retrieval known_at is not official publication time.",
+    "reproduction_command": "Inspect Actions run 51808920777, job 160176920187; inspect artifact 17857934095 and fail-closed audit output.",
     "same_source_retry_prohibited": true,
-    "resume_condition": "Only resume after a materially different independently documented official source or official historical BSE roster is available; do not increase pagination or repeat same-source retries."
+    "resume_condition": "Only resume C2 after a materially different, independently documented complete official historical BSE issuer roster is available; only resume C6 after row-matched official publisher URL, document ID, timezone-aware publication timestamp and payload-hash provenance are available."
   },
   "counts": {
     "daily_sentiment_artifact": {
@@ -162,6 +135,22 @@
       },
       "c2": false,
       "c6": false
+    },
+    "latest_rerun_51808920777": {
+      "run_id": "51808920777",
+      "job_id": "160176920187",
+      "artifact_id": "17857934095",
+      "artifact_zip_sha256": "487c26939501097eaeb96b7e3e79cb5c015f5747935fd7da3012feca496e896b",
+      "artifact_size_bytes": 302311476,
+      "historical_candidate_rows": 363,
+      "current_official_bse_roster_rows": 360,
+      "live_records": 105,
+      "official_publication_timestamp_verified": 0,
+      "strict_pit_eligible_count": 0,
+      "lifecycle_probe_failure": "exit=124",
+      "C2": false,
+      "C6": false,
+      "contract_pass": false
     }
   },
   "c1_c7": {
@@ -185,7 +174,8 @@
       "known_at_present": 113,
       "strict_pit_ready": false
     },
-    "latest_run_id": "51800414912"
+    "latest_run_id": "51808920777",
+    "strict_pit_eligible_count": 0
   },
   "artifacts": [
     {
@@ -880,40 +870,23 @@
     }
   },
   "latest_run": {
-    "run_id": "51800414912",
-    "head_sha": "bbbc66e188468a90f9f4c028b085e3ecd50a8c2c",
+    "run_id": "51808920777",
+    "job_id": "160176920187",
     "conclusion": "failure",
-    "job_id": "160142137171",
-    "pytest": "94 passed",
-    "artifact_id": "17853639500",
-    "artifact_size_bytes": 150928373,
-    "artifact_zip_sha256": "b1db21bbdab989aa77561e39f1ba27fac9c35599df021164e65d83fb8d8c19fe",
-    "market_rows": 105,
-    "empty_unverified": 0,
-    "failed": 0,
-    "duplicate_primary_keys": 0,
-    "resumed_tasks": 1,
-    "current_bse_rows": 360,
-    "historical_bse_candidate_rows": 363,
-    "verified_lifecycle_rows": 362,
-    "current_ipo_dates_missing": 0,
-    "per_session_expected": 1242,
-    "official_report_sessions": 1242,
-    "turnover_exact_match_sessions": 223,
-    "turnover_mismatch_sessions": 1019,
-    "zero_volume_rows": 294,
-    "zero_volume_rows_classified_by_verified_suspension": 0,
+    "artifact_id": "17857934095",
+    "artifact_size_bytes": 302311476,
+    "artifact_zip_sha256": "487c26939501097eaeb96b7e3e79cb5c015f5747935fd7da3012feca496e896b",
+    "pytest": "selected suite passed",
+    "lifecycle_probe_failure": "probe_bse_official_delisting_disclosures.py exit=124",
+    "historical_candidate_rows": 363,
+    "current_official_bse_roster_rows": 360,
+    "zero_volume_rows_unclassified": 294,
+    "live_records": 105,
     "live_records_with_verified_official_source_public_at": 0,
-    "live_records_missing_verified_official_source_public_at": 105,
+    "strict_pit_eligible_count": 0,
     "C2": false,
     "C6": false,
-    "contract_pass": false,
-    "blockers": [
-      "C2: 5 lifecycle probe commands failed or were skipped; first is probe_bse_official_delisting_disclosures.py exit 1.",
-      "C2: current BSE roster has 360/360 verified IPO dates, but historical issuer master is only 363 rows including 2 delisted; exhaustive historical issuer coverage is not proven.",
-      "C2: 1,242/1,242 official daily reports fetched, but K-line turnover exactly matches only 223 sessions and mismatches 1,019; 294 zero-volume rows remain unclassified because no verified suspension intervals were found.",
-      "C6: all 105 normalized observations lack verified official source_public_at; BaoStock daily endpoint exposes trade date only, and retrieval known_at cannot substitute."
-    ]
+    "contract_pass": false
   },
   "remaining_blockers": [
     "C2: 5 lifecycle probe commands failed or were skipped; first is probe_bse_official_delisting_disclosures.py exit 1.",
@@ -929,7 +902,11 @@
     "C6.source_pit_note": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808794739/artifacts/17857745883#source_pit_note.json",
     "C6.record_pit_status": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808794739/artifacts/17857745883#c6_record_pit_status.jsonl",
     "C6.strict_pit_eligible": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808794739/artifacts/17857745883#strict_pit_eligible.jsonl",
-    "evidence.manifest": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808794739/artifacts/17857745883#manifest.json"
+    "evidence.manifest": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808794739/artifacts/17857745883#manifest.json",
+    "latest_rerun_artifact": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808920777/artifacts/17857934095",
+    "latest_rerun_audit_job": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808920777",
+    "frozen_mismatch_1019": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808920777/artifacts/17857284782",
+    "latest_export_artifact": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808920777/artifacts/17857934095"
   },
   "evidence_export": {
     "source_run_id": "51800414912",
@@ -963,6 +940,29 @@
       "turnover_exact_match_sessions": 1242,
       "turnover_mismatch_sessions": 0,
       "note": "The frozen 1019 mismatch sample is from run 51800414912. A later run reports zero turnover mismatches; do not treat 1019 as the latest mismatch count."
+    }
+  },
+  "c2_status": "否",
+  "c6_status": "否",
+  "domain_limit": {
+    "mode": "research_mode_only",
+    "accepted_time_fields": [
+      "trade_date",
+      "captured_at"
+    ],
+    "strict_pit_mode": "恒为空",
+    "strict_pit_eligible_count": 0,
+    "contract_pass_prohibited": true,
+    "reason": "当前域无完整官方历史证券宇宙及逐行官方发布时间证据；不得把captured_at/known_at冒充source_public_at。"
+  },
+  "semantics_clarification": {
+    "mismatch_1019": {
+      "source_run_id": "51800414912",
+      "meaning": "冻结样本中的1,019个换手率不匹配交易日；不是当前重跑的证券宇宙不匹配总数。"
+    },
+    "turnover_1242": {
+      "source_run_id": "51805068110",
+      "meaning": "另一轮对1,242个官方日报交易日的换手率核对，曾报告1,242/1,242精确匹配；不是1,019样本的反证，也不是证券名册完整性证明。"
     }
   }
 }
