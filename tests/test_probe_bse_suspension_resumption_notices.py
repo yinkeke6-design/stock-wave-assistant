@@ -10,6 +10,28 @@ def test_extract_explicit_suspension_and_resumption_dates():
     assert resumption["event_date"]=="2021-11-17"
     assert resumption["event_date_verified"] is True
 
+def test_effective_date_parser_ignores_estimated_resumption_deadline():
+    from scripts.probe_bse_suspension_resumption_notices import extract_event_dates
+    text=("经向北京证券交易所申请，公司股票自 2023 年 3 月 1 日起停牌，"
+          "预计将于 2023 年 3 月 15 日前复牌。")
+    suspension=extract_event_dates(text,"suspension")
+    resumption=extract_event_dates(text,"resumption")
+    assert suspension["event_date"]=="2023-03-01"
+    assert suspension["event_date_verified"] is True
+    assert resumption["event_date"] is None
+    assert resumption["event_date_verified"] is False
+
+
+def test_effective_date_parser_accepts_explicit_one_day_suspension_and_resumption():
+    from scripts.probe_bse_suspension_resumption_notices import extract_event_dates
+    text=("公司于 2026 年 4 月 29 日（星期三）开市起停牌一天，"
+          "并于 2026 年 4 月 30 日（星期四）开市起复牌。")
+    suspension=extract_event_dates(text,"suspension")
+    resumption=extract_event_dates(text,"resumption")
+    assert suspension["event_date"]=="2026-04-29"
+    assert resumption["event_date"]=="2026-04-30"
+
+
 def test_suspension_notice_intervals_classify_zero_volume_bars_with_pit_evidence(tmp_path):
     root=tmp_path/"artifacts";pages=root/"cninfo"/"raw-pages";pages.mkdir(parents=True)
     page={
