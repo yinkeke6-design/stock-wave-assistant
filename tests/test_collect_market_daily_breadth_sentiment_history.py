@@ -9,6 +9,9 @@ def test_collects_each_proxy_feed_and_writes_two_layers(tmp_path):
     assert r['counts']['rows']==5 and {x['feed'] for x in raw}==set(providers)
     assert len(norm)==5 and r['files']['raw']['sha256'] and r['files']['normalized']['sha256']
     assert r['coverage_complete'] is False and r['strict_pit_ready'] is False
+    assert all(x['data_class']=='market_observation' and x['available_at'] for x in norm)
+    assert all((tmp_path/x['source_payload_path']).is_file() for x in norm)
+    assert all(x['source_payload_sha256'] for x in norm)
 
 def test_empty_is_unverified_and_retried_on_next_run(tmp_path):
     calls={'n':0}
@@ -77,7 +80,9 @@ def test_missing_official_publication_time_stays_unknown(tmp_path):
     result=collect(['20261223'],tmp_path,providers={'limit_up':lambda date:[{'代码':'600000','涨跌幅':1.2}]})
     raw=json.loads((tmp_path/'raw.jsonl').read_text().splitlines()[0])
     assert raw['source_public_at'] is None
-    assert raw['known_at'] and raw['captured_at']
+    assert raw['known_at'] and raw['captured_at'] and raw['available_at']
+    assert raw['data_class']=='market_observation'
+    assert result['c6_provenance_complete'] is True
     assert result['strict_pit_ready'] is False
 
 
@@ -104,11 +109,11 @@ def test_breadth_gate_rejects_current_only_bse_and_missing_daily_reconciliation(
     assert any("per-session" in x for x in gate["C2"]["blockers"])
 
 
-def test_breadth_gate_requires_official_publication_time_not_retrieval_time():
+def test_baostock_security_master_probe_does_not_impose_universal_publication_time():
     from scripts.probe_baostock_market_breadth_source import assess_contract_gate
     gate = assess_contract_gate({"source_public_at_verified": False})
     assert gate["C6"]["pass"] is False
-    assert "known_at cannot substitute" in gate["C6"]["blocker"]
+    assert "does not assess market-row provenance" in gate["C6"]["blocker"]
 
 def test_strict_pit_requires_hash_verified_official_publication_payload(tmp_path):
     import hashlib
@@ -129,4 +134,5 @@ def test_strict_pit_requires_hash_verified_official_publication_payload(tmp_path
     raw=json.loads((tmp_path/'raw.jsonl').read_text().splitlines()[0])
     assert raw['source_publication_evidence']==evidence
     assert raw['source_public_at_verified'] is True
-    assert result['strict_pit_ready'] is True
+    assert result['strict_pit_ready'] is False  # publication evidence alone is not a historical decision-time proof
+    assert result['c6_provenance_complete'] is True
