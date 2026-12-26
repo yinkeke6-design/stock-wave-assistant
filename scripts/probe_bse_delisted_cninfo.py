@@ -115,6 +115,25 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         terminated = bool(state.get("terminated_by_short_page", False))
         title_keyword_hits = int(state.get("title_keyword_hits", 0))
         if state.get("complete") is True:
+            if "keyword_scope_verified" not in state:
+                # Upgrade older durable checkpoints by auditing the retained raw pages,
+                # rather than trusting a completed pagination cursor with unknown query scope.
+                recovered_hits=0
+                for page_meta in page_hashes:
+                    if page_meta.get("keyword")!=keyword:
+                        continue
+                    raw_page=output/str(page_meta.get("path") or "")
+                    if not raw_page.is_file() or sha256(raw_page.read_bytes())!=page_meta.get("sha256"):
+                        continue
+                    cached_payload=json.loads(raw_page.read_text(encoding="utf-8"))
+                    for block in cached_payload.get("announcements") or []:
+                        title=str(block.get("announcementTitle") or "")
+                        if any(term in title for term in ("终止上市","终止挂牌","摘牌","退市")):
+                            recovered_hits+=1
+                state["title_keyword_hits"]=recovered_hits
+                state["keyword_scope_verified"]=(expected_total==0 or recovered_hits>0)
+                progress[keyword]=state
+                persist()
             query_reports.append({
                 "keyword": keyword, "reported_total": expected_total,
                 "rows_fetched": fetched, "pages_fetched": state.get("pages_fetched", 0),
