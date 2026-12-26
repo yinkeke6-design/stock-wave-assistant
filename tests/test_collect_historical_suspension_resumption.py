@@ -92,3 +92,22 @@ def test_event_date_is_never_inferred_from_query_date(tmp_path):
     assert row["event_date"] == "UNKNOWN"
     assert row["event_date_basis"] is None
 
+
+def test_deduplicates_identical_provider_rows_across_query_dates(tmp_path):
+    def provider(date):
+        return [{"代码": "600000", "停牌时间": "2026-01-02", "停牌原因": "重大事项"}]
+
+    result = collect(["20260102", "20260103"], tmp_path, provider=provider)
+    normalized = [
+        json.loads(line)
+        for line in (tmp_path / "normalized_candidates.jsonl").read_text().splitlines()
+    ]
+    raw = (tmp_path / "raw_provider_rows.jsonl").read_text().splitlines()
+
+    assert len(raw) == 2
+    assert len(normalized) == 1
+    assert normalized[0]["query_dates"] == ["20260102", "20260103"]
+    assert result["counts"]["duplicate_rows_suppressed"] == 1
+    assert result["normalized_unique_row_count"] == 1
+    assert result["persisted_normalized_rows"] == 1
+
