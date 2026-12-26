@@ -9,6 +9,7 @@ from urllib.request import Request,urlopen
 from urllib.error import HTTPError,URLError
 
 API='https://www.cninfo.com.cn/new/hisAnnouncement/query'; BASE='https://static.cninfo.com.cn/'
+MARKET_COLUMNS={'sz':'szse','sh':'sse','bj':'bjse'}
 SEARCHES={
  'announcement_correction_version_history':['更正公告','补充公告','修订公告','更新后公告'],
  'financial_statement_restatement_versions':['会计差错更正','财务报表更正','追溯调整','前期差错更正'],
@@ -27,19 +28,29 @@ def request(url,data=None,timeout=45):
             if n<3: time.sleep(min(2**n+random.random(),10))
     raise RuntimeError(f'CNINFO request failed: {last}')
 def query(keyword,market,start,end,page,page_size):
-    fields={'column':'szse','tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':market,'stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
+    if market not in MARKET_COLUMNS: raise ValueError(f'unsupported market: {market}')
+    fields={'column':MARKET_COLUMNS[market],'tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':'','stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
     x=json.loads(request(API+'?'+urlencode({'random':str(random.random())}),urlencode(fields).encode()).decode('utf-8-sig'))
-    if isinstance(x,dict) and x.get('announcements') is None and int(x.get('totalRecordNum') or 0)==0 and int(x.get('totalpages') or 0)==0:
-        # CNINFO returns null for valid zero-result queries; keep them empty_unverified.
-        x['announcements']=[]
-    if not isinstance(x,dict) or not isinstance(x.get('announcements'),list): raise RuntimeError(f'unexpected CNINFO response {type(x).__name__}: keys={list(x) if isinstance(x,dict) else None}; preview={str(x)[:300]}')
+    if not isinstance(x,dict): raise RuntimeError(f'unexpected CNINFO response {type(x).__name__}')
+    announcements=x.get('announcements')
+    total_records=x.get('totalRecord',x.get('totalRecordNum'))
+    if announcements is None and str(total_records)=='0' and str(x.get('totalpages'))=='0':
+        # Only the exact null + zero totals response is an unverified empty result.
+        announcements=[]
+    if not isinstance(announcements,list): raise RuntimeError(f'unexpected CNINFO announcements field: {type(announcements).__name__}; keys={list(x)}')
+    x['announcements']=announcements
     return x
+
+def persist_task(task_file, task):
+    with task_file.open('a',encoding='utf-8') as checkpoint:
+        checkpoint.write(json.dumps(task,ensure_ascii=False)+'\\n')
+        checkpoint.flush()
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100,delay=.2):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
     if not markets or any(x not in ('sz','sh','bj') for x in markets): raise ValueError('invalid market')
     root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
-    data=root/'correction_restatement_candidates.jsonl'; task_file=root/'tasks.jsonl'
+    data=root/'correction_restatement_candidates.jsonl'; task_file=root/'tasks.jsonl'; raw_pages=root/'raw_pages.jsonl'
     tasks=[]; errors=[]; counts={k:0 for k in SEARCHES}; seen=set(); previous_tasks={}
     if data.exists():
         for line in data.read_text(encoding='utf-8').splitlines():
@@ -57,49 +68,84 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
        for keyword in keywords:
         for market in markets:
          task_key=(domain,keyword,market,start,end); prior=previous_tasks.get(task_key)
-         if prior and prior.get('status')=='candidate_rows_acquired':
+         if prior and prior.get('status')=='candidate_rows_acquired' and prior.get('terminal_empty_page_seen') is True:
           tasks.append(prior); continue
-         page=1; task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
-                       'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior)}
-         try:
-          while page<=max_pages:
-           x=query(keyword,market,start,end,page,page_size); rows=x['announcements']; total=int(x.get('totalpages') or 0)
-           task['pages_ok']+=1; task['rows_seen']+=len(rows)
-           for item in rows:
-            aid=str(item.get('announcementId') or '').strip(); rel=str(item.get('adjunctUrl') or '').lstrip('/')
-            if not aid or not rel or (domain,aid) in seen: continue
-            url=BASE+rel
-            try:
-             body=request(url,timeout=60)
-             if not body.startswith(b'%PDF'): raise RuntimeError('download is not PDF')
-             digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
-             row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,
-                  'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),
-                  'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),
-                  'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),
-                  'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
-             out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush()
-             seen.add((domain,aid)); counts[domain]+=1
-            except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'market':market,'error':str(e)})
-           if not rows or (total and page>=total) or len(rows)<page_size: break
-           page+=1; time.sleep(delay)
-          task['status']='candidate_rows_acquired' if task['rows_seen'] else 'empty_unverified'
-         except Exception as e:
-          task.update(status='failed',error=f'{type(e).__name__}: {e}'); errors.append({'task':task})
+         page=int(prior.get('next_page',1)) if prior else 1
+         task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
+               'pages_ok':int(prior.get('pages_ok',0)) if prior else 0,
+               'rows_seen':int(prior.get('rows_seen',0)) if prior else 0,
+               'next_page':page,'status':'running','resumed':bool(prior),
+               'terminal_empty_page_seen':False,'errors':[]}
+         while page<=max_pages:
+          try:
+           x=query(keyword,market,start,end,page,page_size)
+          except Exception as e:
+           task.update(status='failed',next_page=page,error=f'{type(e).__name__}: {e}')
+           errors.append({'task':task.copy()}); persist_task(task_file,task); break
+          rows=x['announcements']; captured=datetime.now(timezone.utc).isoformat()
+          with raw_pages.open('a',encoding='utf-8') as raw:
+           raw.write(json.dumps({'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
+                                 'page':page,'captured_at':captured,'source':'CNINFO','payload':x},
+                                ensure_ascii=False,default=str)+'\\n')
+           raw.flush()
+          task['pages_ok']+=1; task['rows_seen']+=len(rows)
+          page_failed=False
+          for item in rows:
+           aid=str(item.get('announcementId') or '').strip()
+           rel=str(item.get('adjunctUrl') or '').lstrip('/')
+           if not aid or not rel:
+            page_failed=True
+            err={'dataset_id':domain,'announcement_id':aid or None,'keyword':keyword,'market':market,
+                 'page':page,'error':'missing announcementId or adjunctUrl'}
+            task['errors'].append(err); errors.append(err); continue
+           if (domain,aid) in seen: continue
+           url=BASE+rel
+           try:
+            body=request(url,timeout=60)
+            if not body.startswith(b'%PDF'): raise RuntimeError('download is not PDF')
+            digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
+            row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,
+                 'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),
+                 'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),
+                 'first_public_at':None,'known_at':None,'captured_at':captured,
+                 'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
+            out.write(json.dumps(row,ensure_ascii=False)+'\\n'); out.flush()
+            seen.add((domain,aid)); counts[domain]+=1
+           except Exception as e:
+            page_failed=True
+            err={'dataset_id':domain,'announcement_id':aid,'keyword':keyword,'market':market,'page':page,'error':str(e)}
+            task['errors'].append(err); errors.append(err)
+          if not rows:
+           task.update(terminal_empty_page_seen=True,next_page=page,
+                       status='partial_pages_pending' if task['errors'] else ('candidate_rows_acquired' if task['rows_seen'] else 'empty_unverified'))
+           persist_task(task_file,task); break
+          if page_failed:
+           task.update(status='partial_pages_pending',next_page=page)
+           persist_task(task_file,task); break
+          page+=1
+          task.update(next_page=page,status='running')
+          persist_task(task_file,task)
+          time.sleep(delay)
+         else:
+          task.update(status='partial_pages_pending',next_page=page)
+          persist_task(task_file,task)
          tasks.append(task)
-         with task_file.open('a',encoding='utf-8') as checkpoint:
-          checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
     manifest={'datasets':list(SEARCHES),'date_range':{'start':start,'end':end},'markets':list(markets),
-              'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'task_checkpoint_file':task_file.name,
-              'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),
-              'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,
+              'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'raw_pages_file':raw_pages.name,
+              'task_checkpoint_file':task_file.name,
+              'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),
+              'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),
+              'task_checkpoint_sha256':hashlib.sha256(task_file.read_bytes()).hexdigest() if task_file.exists() else hashlib.sha256(b'').hexdigest(),
+              'captured_at':datetime.now(timezone.utc).isoformat(),
+              'coverage_complete':bool(tasks) and all(t['status']=='candidate_rows_acquired' and t.get('terminal_empty_page_seen') is True for t in tasks) and not errors,
               'strict_pit_ready':False,
               'limitations':['Keyword hits are candidate corrections/restatements; they are not linked to original versions until issuer, report period and announcement IDs are reconciled.',
               'Raw CNINFO publication timestamp is not promoted to verified first_public_at or known_at.',
               'Keyword search and empty results do not establish complete correction history.',
               'Full-text comparison, version chains, restated-value extraction and PIT validation remain required.']}
-    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
     return manifest
+
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/correction-restatement'); p.add_argument('--max-pages',type=int,default=100); a=p.parse_args()
  try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),max_pages=a.max_pages)
