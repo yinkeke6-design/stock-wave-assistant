@@ -14,11 +14,11 @@
     "type": "official_historical_universe_and_publication_time_unavailable",
     "c2_blocker": "no_official_complete_historical_universe",
     "c2_evidence": "Latest rerun 51808920777 completed failure. Current official BSE roster is 360 issuers, but historical candidate roster is only 363 rows (360 current plus 2 delisted with verified IPO/out dates plus 1 other candidate); no exhaustive official historical issuer roster. BSE official delisting disclosure probe timed out with exit=124. 294 zero-volume K-line rows remain unclassified.",
-    "c6_blocker": "data_class_aware_provenance_not_yet_migrated",
-    "c6_evidence": "C6 definition corrected: official publication timestamps apply only to official source events. Market observations require source payload lineage and captured_at/known_at; system-derived metrics require formula/version, input snapshot hash, computed_at/available_at/known_at. Existing 105 normalized rows have not been migrated to this schema; strict historical PIT remains false unless available_at is proven <= decision time.",
+    "c6_blocker": "data_class_aware_provenance_migration_and_historical_pit_evidence_pending",
+    "c6_evidence": "The universal official-publication-time requirement has been removed for non-event data. New collector rows are classified market_observation and retain row-level payload paths/SHA-256 plus captured_at/available_at/known_at. System-computed indicators will be classified derived_metric and must retain formula/version, input dataset IDs, input snapshot path/hash, computed_at and available_at. Existing artifacts still require a rerun/migration; strict historical PIT remains false without decision-time evidence.",
     "reproduction_command": "Inspect Actions run 51808920777, job 160176920187; inspect artifact 17857934095 and fail-closed audit output.",
     "same_source_retry_prohibited": true,
-    "resume_condition": "Only resume C2 after a materially different, independently documented complete official historical BSE issuer roster is available; only resume C6 after row-matched official publisher URL, document ID, timezone-aware publication timestamp and payload-hash provenance are available."
+    "resume_condition": "C2 resumes only after an independently documented complete official historical BSE issuer roster is available. C6 is evaluated by row class: official events need official publication evidence; source observations need retained source payload lineage and availability timestamps; derived metrics need formula/version and hashed input lineage. Historical PIT additionally requires available_at <= pit_decision_at."
   },
   "counts": {
     "daily_sentiment_artifact": {
@@ -922,7 +922,7 @@
     "C2: daily report reconciliation is now complete for 1242/1242 sessions with 1242 exact turnover matches, and 920000-920999 scan is complete 1000/1000; however an independent complete historical BSE issuer roster is still missing.",
     "C2: 293 zero-volume K-line rows remain unclassified; no verified issuer-specific official suspension/resumption notice intervals are attached.",
     "C2: namespace scan does not cover legacy pre-renumbering codes outside 920000-920999.",
-    "C6: daily market sentiment observations still lack row-matched official source_public_at, document ID, source field, publisher URL and payload-hash provenance; strict PIT eligible count remains 0."
+    "C6: corrected class-specific contract is implemented in code, but the latest live artifact has not yet been rerun with row-level payload lineage; the independent derived-metric pipeline and historical decision-time availability evidence remain pending. Strict PIT remains false."
   ],
   "evidence_paths": {
     "C2.universe_source": "https://github.com/yinkeke6-design/stock-wave-assistant/actions/runs/51808794739/artifacts/17857745883#universe_source.json",
@@ -973,17 +973,22 @@
     }
   },
   "c2_status": "否",
-  "c6_status": "否",
+  "c6_status": "DEFINITION_CORRECTED_MIGRATION_PENDING",
   "domain_limit": {
     "mode": "research_mode_only",
     "accepted_time_fields": [
       "trade_date",
-      "captured_at"
+      "observation_date",
+      "captured_at",
+      "available_at",
+      "known_at",
+      "computed_at",
+      "pit_decision_at"
     ],
-    "strict_pit_mode": "恒为空",
+    "strict_pit_mode": "only rows with evidenced available_at <= pit_decision_at; otherwise excluded",
     "strict_pit_eligible_count": 0,
     "contract_pass_prohibited": true,
-    "reason": "本次已完成1242/1242交易日官方日报对账、1242/1242换手额精确匹配及920000-920999代码空间1000/1000扫描；但独立完整历史发行人名册和293条零成交行停复牌公告映射仍缺失，且情绪记录无逐行官方首发时间证据。不得将captured_at/known_at冒充source_public_at。"
+    "reason": "C6 uses data-class-specific provenance. A source observation does not need a fictitious official publication timestamp; a derived metric requires reproducible inputs and availability time. This does not solve C2 historical universe/suspension blockers and does not make historical backfills PIT eligible."
   },
   "semantics_clarification": {
     "mismatch_1019": {
@@ -1130,26 +1135,22 @@
       }
     },
     "C6": {
-      "status": "root_cause_confirmed_not_yet_remediated",
-      "root_cause": "Normalized daily sentiment rows come from AkShare Eastmoney limit pools and SSE turnover. The collector only copies source_publication_evidence when provider rows already contain it; it does not fetch row-matched official publisher documents, publication timestamps, document IDs and payload hashes.",
+      "status": "definition_corrected_live_evidence_migration_pending",
+      "root_cause": "The prior audit incorrectly required an official first-public timestamp for every daily sentiment row, including metrics computed by the research system. Current AkShare/Eastmoney and SSE rows are source observations, not system-derived metrics.",
       "false_substitutes": [
-        "captured_at",
-        "known_at",
-        "trade_date",
-        "CNINFO IPO-anchor announcement timestamps unrelated to daily sentiment rows"
+        "captured_at or known_at must not be relabeled as source_public_at",
+        "trade_date is an observation date, not an availability timestamp",
+        "CNINFO IPO-anchor timestamps are unrelated to daily market sentiment rows"
       ],
+      "revised_contract": {
+        "official_source_event": "Require timezone-aware source_public_at, publisher, official URL, document_id, source_field, retained payload path and matching SHA-256.",
+        "market_observation": "Require trade_date, source/provider, captured_at, available_at, known_at, retained source payload path and matching SHA-256; source_public_at is optional.",
+        "derived_metric": "Require observation_date, formula_id/version, input_dataset_ids, retained input snapshot path/hash, computed_at, available_at and known_at; source_public_at is not applicable."
+      },
+      "pit_rule": "Historical strategy eligibility requires available_at <= pit_decision_at. Backfilled data first acquired or computed later is not eligible for earlier decisions.",
+      "implementation": "Collector now labels new vendor-feed rows market_observation and stores per-row source payloads with SHA-256. Auditor and regression tests validate all three classes. Existing artifacts still need rerun/migration; a dedicated derived-metric calculation pipeline is not yet delivered.",
       "strict_pit_eligible_count": 0,
-      "C6": false,
-      "pass_condition": "Replace or augment each feed with official publisher source evidence matched to each normalized record; verify timezone-aware source_public_at, document_id, source_field, official URL/publisher and payload path/hash.",
-      "latest_evidence": {
-        "run_id": "51899866182",
-        "artifact_id": "17893546536",
-        "source_public_at_verified_rows": 0,
-        "daily_report_source_publication_time": "not provided by BSE daily report payload",
-        "official_kline_source_publication_time": "not provided by BSE K-line endpoint",
-        "strict_pit_eligible_count": 0,
-        "C6": false
-      }
+      "C6": false
     }
   },
   "c6_policy_revision": {
@@ -1162,7 +1163,7 @@
       "derived_metric": "Requires observation_date, formula_id/version, input_dataset_ids, retained input snapshot path/hash, computed_at, available_at and known_at. source_public_at is NOT_APPLICABLE."
     },
     "pit_rule": "A row is eligible for a historical decision only when evidenced available_at <= pit_decision_at. Backfilled computations first available today are not historically available. Missing decision-time evidence means strict PIT false.",
-    "current_evidence": "Existing Eastmoney/AkShare/SSE records have not been reclassified as derived metrics and have not yet been migrated to the new row-class schema.",
+    "current_evidence": "New collector output is classified as market_observation with row-level payload path/hash and captured_at/available_at/known_at. Historical artifacts created before this change are not retroactively rewritten. No derived_metric pipeline has yet been delivered.",
     "C6": false,
     "contract_pass": false
   }
