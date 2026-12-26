@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Archive original CNINFO announcement PDFs with source and PIT provenance.
+
+This collector stores source metadata and original PDF bytes. It does not infer
+that an absent result means no announcement; every queried month/market is
+recorded, and incomplete/failed pages keep coverage_complete=false.
+"""
+from __future__ import annotations
+import argparse, hashlib, json, os, random, time
+from datetime import date, datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+API = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
+BASE = "https://static.cninfo.com.cn/"
+UA = "Mozilla/5.0 (compatible; LongXingResearch/1.0)"
+MARKETS = ("sz", "sh", "bj")
+MARKET_COLUMNS = {"sz": "szse", "sh": "sse", "bj": "bjse"}
+
+def request_bytes(url, data=None, timeout=45, attempts=5):
+    last = None
+    for n in range(attempts):
+        try:
+            headers = {"User-Agent": UA, "Accept": "application/json,application/pdf,*/*",
+                       "Referer": "https://www.cninfo.com.cn/"}
+            if data is not None:
+                headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
+            req = Request(url, data=data, headers=headers)
+            with urlopen(req, timeout=timeout) as r:
+                if r.status != 200:
+                    raise RuntimeError(f"HTTP {r.status}")
+                return r.read()
+        except (HTTPError, URLError, TimeoutError, OSError, RuntimeError) as exc:
+            last = exc
+            if n + 1 < attempts:
+                time.sleep(min(2 ** n + random.random(), 20))
+    raise RuntimeError(f"request failed after {attempts} attempts: {last}")
+
+def month_ranges(start: date, end: date):
+    y, m = start.year, start.month
+    while (y, m) <= (end.year, end.month):
+        lo = max(start, date(y, m, 1))
+        hi = min(end, date(y + (m == 12), (m % 12) + 1, 1).fromordinal(
+            date(y + (m == 12), (m % 12) + 1, 1).toordinal() - 1))
+        yield lo, hi
+        if m == 12: y, m = y + 1, 1
+        else: m += 1
+
+def has_more_pages(rows, total_pages=None, page=None, page_size=None):
+    # Ignore totalpages and short non-empty pages; only an empty page terminates.
+    return bool(rows)
+
+
+def pit_fields(source_timestamp):
+    return {
+        "source_publish_timestamp": source_timestamp,
+        "first_public_at": None,
+        "known_at": None,
+        "time_semantics_verified": False,
+    }
+
+
+def query_page(market, lo, hi, page, page_size):
+    fields = {
+        "column": MARKET_COLUMNS[market], "tabName": "fulltext", "pageNum": str(page),
+        "pageSize": str(page_size), "columnTitle": "历史公告查询",
+        "plate": "", "stock": "", "searchkey": "", "secid": "",
+        "category": "", "trade": "",
+        "seDate": f"{lo.isoformat()}~{hi.isoformat()}",
+        "sortName": "公告时间", "sortType": "desc",
+    }
+    raw = request_bytes(API + "?" + urlencode({"random": str(random.random())}),
+                        urlencode(fields).encode("utf-8"))
+    payload = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"unexpected CNINFO schema: {type(payload)}")
+    announcements = payload.get("announcements")
+    total_records = payload.get("totalRecord", payload.get("totalRecordNum"))
+    total_pages = payload.get("totalpages")
+    # CNINFO's documented zero-result shape is null + zero totals.
+    # Treat only that exact shape as an unverified empty page; other nulls remain errors.
+    if announcements is None and str(total_records) == "0" and str(total_pages) == "0":
+        announcements = []
+    if not isinstance(announcements, list):
+        raise RuntimeError(f"unexpected CNINFO announcements field: {type(announcements).__name__}")
+    payload["announcements"] = announcements
+    return payload
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--start-date", required=True)
+    p.add_argument("--end-date", required=True)
+    p.add_argument("--markets", default="sz,sh,bj")
+    p.add_argument("--output", default="cninfo-announcements")
+    p.add_argument("--page-size", type=int, default=30)
+    p.add_argument("--max-pages", type=int, default=10000)
+    p.add_argument("--delay", type=float, default=0.35)
+    a = p.parse_args()
+    start, end = date.fromisoformat(a.start_date), date.fromisoformat(a.end_date)
+    if start > end or not 1 <= a.page_size <= 100 or a.max_pages < 1:
+        raise SystemExit("invalid date range/page settings")
+    markets = [x.strip() for x in a.markets.split(",") if x.strip()]
+    if not markets or any(x not in MARKETS for x in markets):
+        raise SystemExit("markets must be a comma-separated subset of sz,sh,bj")
+    root = Path(a.output); pdf_dir = root / "pdf"; pdf_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {
+        "schema_version": 1, "source": "CNINFO", "source_api": API,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "queried_windows": [], "records": [], "errors": [], "strict_pit_ready": False}
+    known = {str(x["announcementId"]) for x in manifest["records"]}
+    windows_by_key = {(x["market"], x["start"], x["end"]): x for x in manifest["queried_windows"]}
+    for market in markets:
+        for lo, hi in month_ranges(start, end):
+            window = (market, lo.isoformat(), hi.isoformat())
+            window_record = windows_by_key.get(window)
+            if window_record and window_record.get("complete") is True:
+                continue
+            if window_record is None:
+                window_record = {"market": market, "start": window[1], "end": window[2],
+                                 "pages_ok": 0, "records_seen": 0, "next_page": 1, "unique_announcement_ids": [], "complete": False}
+                manifest["queried_windows"].append(window_record)
+                windows_by_key[window] = window_record
+            try:
+                page = int(window_record.get("next_page", 1))
+                while page <= a.max_pages:
+                    payload = query_page(market, lo, hi, page, a.page_size)
+                    query_error_key = f"query:{market}:{lo}:{hi}:{page}"
+                    for old_error in manifest["errors"]:
+                        if old_error.get("error_key") == query_error_key:
+                            old_error["resolved"] = True
+                    rows = payload["announcements"]
+                    total_pages = int(payload.get("totalpages") or 0)
+                    window_record["pages_ok"] += 1
+                    window_record["records_seen"] += len(rows)
+                    page_failed = False
+                    window_ids = set(window_record.get("unique_announcement_ids", []))
+                    for item in rows:
+                        aid = str(item.get("announcementId") or "").strip()
+                        if not aid:
+                            page_failed = True
+                            manifest["errors"].append({"error_key": f"missing-id:{market}:{lo}:{page}", "resolved": False, "window": window, "page": page, "error": "missing announcementId"})
+                            continue
+                        window_ids.add(aid)
+                        if aid in known:
+                            continue
+                        relative = str(item.get("adjunctUrl") or "").lstrip("/")
+                        if not relative:
+                            page_failed = True
+                            manifest["errors"].append({"error_key": f"pdf:{aid}", "resolved": False, "announcementId": aid, "window": window, "page": page, "error": "missing adjunctUrl"})
+                            continue
+                        pdf_url = BASE + relative
+                        try:
+                            body = request_bytes(pdf_url, timeout=60)
+                            if not body.startswith(b"%PDF"):
+                                raise RuntimeError("downloaded content is not a PDF")
+                            digest = hashlib.sha256(body).hexdigest()
+                            name = f"{aid}_{digest[:12]}.pdf"
+                            (pdf_dir / name).write_bytes(body)
+                            published = item.get("announcementTime") or item.get("announcementTimeStr")
+                            manifest["records"].append({
+                                "announcementId": aid, "secCode": item.get("secCode"),
+                                "secName": item.get("secName"), "title": item.get("announcementTitle"),
+                                "publish_time_raw": published,
+                                **pit_fields(published),
+                                "captured_at": datetime.now(timezone.utc).isoformat(),
+                                "pdf_path": f"pdf/{name}", "pdf_url": pdf_url,
+                                "sha256": digest, "bytes": len(body), "source": "CNINFO"})
+                            known.add(aid)
+                            for old_error in manifest["errors"]:
+                                if old_error.get("error_key") == f"pdf:{aid}":
+                                    old_error["resolved"] = True
+                        except Exception as exc:
+                            page_failed = True
+                            manifest["errors"].append({"error_key": f"pdf:{aid}", "resolved": False, "announcementId": aid, "url": pdf_url, "window": window, "page": page, "error": str(exc)})
+                    window_record["unique_announcement_ids"] = sorted(window_ids)
+                    if not has_more_pages(rows, total_pages, page, a.page_size):
+                        total_record_raw = payload.get("totalRecord", payload.get("totalRecordNum"))
+                        total_record = int(total_record_raw) if total_record_raw is not None else -1
+                        window_has_errors = any(e.get("window") == window and e.get("resolved") is not True for e in manifest["errors"])
+                        window_record["complete"] = total_record >= 0 and len(window_ids) == total_record and not window_has_errors
+                        window_record["terminal_empty_page_seen"] = True
+                        for old_error in manifest["errors"]:
+                            if old_error.get("error_key") == f"max-pages:{market}:{lo}:{hi}":
+                                old_error["resolved"] = True
+                        break
+                    if page_failed:
+                        window_record["next_page"] = page
+                        tmp = manifest_path.with_suffix(".tmp")
+                        tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), "utf-8")
+                        tmp.replace(manifest_path)
+                        break
+                    page += 1
+                    window_record["next_page"] = page
+                    tmp = manifest_path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), "utf-8")
+                    tmp.replace(manifest_path)
+                    time.sleep(a.delay)
+                if page > a.max_pages:
+                    manifest["errors"].append({"error_key": f"max-pages:{market}:{lo}:{hi}", "resolved": False, "window": window, "error": "max-pages reached"})
+            except Exception as exc:
+                error_page = int(window_record.get("next_page", 1))
+                manifest["errors"].append({"error_key": f"query:{market}:{lo}:{hi}:{error_page}", "resolved": False, "window": window, "page": error_page, "error": str(exc)})
+            manifest["updated_at"] = datetime.now(timezone.utc).isoformat()
+            manifest["strict_pit_ready"] = False
+            manifest["coverage_complete"] = bool(manifest["queried_windows"]) and all(
+                x["complete"] for x in manifest["queried_windows"]) and not any(e.get("resolved") is not True for e in manifest["errors"])
+            tmp = manifest_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), "utf-8")
+            tmp.replace(manifest_path)
+            print(json.dumps({"market": market, "window": f"{lo}~{hi}",
+                              "pages": window_record["pages_ok"],
+                              "seen": window_record["records_seen"],
+                              "coverage_complete": manifest["coverage_complete"]}), flush=True)
+    print(json.dumps({"records": len(manifest["records"]), "windows": len(manifest["queried_windows"]),
+                      "errors": len(manifest["errors"]), "coverage_complete": manifest["coverage_complete"],
+                      "manifest": str(manifest_path)}, ensure_ascii=False))
+    raise SystemExit(0 if manifest["coverage_complete"] else 2)
+
+if __name__ == "__main__":
+    main()
