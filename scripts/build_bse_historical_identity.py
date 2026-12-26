@@ -77,20 +77,41 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
                 "row_status":"current",
             }
     delisted_rows=[]
+    unverified_final_delistings=[]
+    delisting_notice_candidates=[]
+    delisted_code_conflicts=[]
     for line in delisted_jsonl.read_text(encoding="utf-8").splitlines():
         if not line.strip():continue
         item=json.loads(line);code=str(item.get("code") or "")
         if len(code)!=6 or not code.isdigit():continue
+        title=str(item.get("announcement_title") or "")
+        risk_notice=any(term in title for term in ("风险提示","可能被","风险警示","风险公告"))
+        explicit_final=("outDate_verified" in item and item.get("outDate_verified") is True)
+        title_final=any(term in title for term in ("终止上市公告","终止挂牌公告","摘牌公告")) and not risk_notice
+        if code in rows and not explicit_final:
+            # A warning notice for a still-listed issuer is an event, not a delisting.
+            delisting_notice_candidates.append(item)
+            continue
+        if not (item.get("ipoDate_verified") is True and item.get("ipoDate")
+                and item.get("outDate_verified") is True and item.get("outDate")):
+            if title_final or explicit_final:
+                unverified_final_delistings.append({"code":code,"title":title,"status":"effective_dates_unverified"})
+            else:
+                delisting_notice_candidates.append(item)
+            continue
+        if code in rows:
+            delisted_code_conflicts.append(code)
+            continue
         row={
             "code":code,"name":str(item.get("name") or ""),
-            "ipoDate":item.get("ipoDate"),"ipoDate_verified":item.get("ipoDate_verified") is True,
-            "outDate":item.get("outDate"),"outDate_verified":item.get("outDate_verified") is True,
+            "ipoDate":item.get("ipoDate"),"ipoDate_verified":True,
+            "outDate":item.get("outDate"),"outDate_verified":True,
             "original_listing_date":None,
             "source_public_at":item.get("source_public_at"),
             "source_public_at_verified":item.get("source_public_at_verified") is True,
             "known_at":known_at,"source_url":item.get("document_url"),
             "source_payload_sha256":item.get("source_pdf_sha256"),
-            "source_type":"CNINFO official issuer delisting PDF","row_status":"delisted_candidate",
+            "source_type":"CNINFO official issuer delisting PDF","row_status":"delisted",
             "source_pdf_pages":item.get("source_pdf_pages"),
             "source_ipo_pdf_hashes":[x.get("source_ipo_pdf_sha256") for x in item.get("ipoDate_evidence",[]) if x.get("source_ipo_pdf_sha256")],
         }
@@ -192,6 +213,8 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     )
     delisted_lifecycle_complete=(
         delisted_manifest.get("pagination_complete") is True
+        and not unverified_final_delistings
+        and not delisted_code_conflicts
         and all(x.get("ipoDate_verified") is True and x.get("ipoDate") and
                 x.get("outDate_verified") is True and x.get("outDate") for x in delisted_rows)
     )
@@ -223,6 +246,9 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "historical_kline_range_scan_complete":range_manifest.get("range_scan_complete") is True,
         "current_lifecycle_complete":current_lifecycle_complete,
         "delisted_lifecycle_complete":delisted_lifecycle_complete,
+        "unverified_final_delistings":unverified_final_delistings,
+        "delisting_notice_candidates_not_promoted_to_issuer_lifecycle":len(delisting_notice_candidates),
+        "delisted_code_conflicts":sorted(set(delisted_code_conflicts)),
         "range_lifecycle_complete":range_lifecycle_complete,
         "lifecycle_coverage_complete":lifecycle_coverage_complete,
         "historical_kline_range_manifest_sha256":sha256(range_manifest_path.read_bytes()) if range_manifest_path and range_manifest_path.exists() else None,
