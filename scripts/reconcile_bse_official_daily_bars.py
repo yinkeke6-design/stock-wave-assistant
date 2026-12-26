@@ -98,7 +98,29 @@ def verified_suspension_events(events_jsonl:Path|None,artifact_root:Path|None)->
     return verified,{"input_present":True,"verified_event_rows":len(verified),"invalid_event_rows":invalid,
                      "input_sha256":sha256(events_jsonl.read_bytes())}
 
-def suspension_coverage(zero_rows:list[dict],events:list[dict])->tuple[list[dict],list[dict]]:
+def load_verified_delisting_dates(artifact_root:Path|None)->dict[str,str]:
+    if artifact_root is None:return {}
+    path=Path(artifact_root)/"bse-current"/"bse_historical_identity.jsonl"
+    if not path.is_file():return {}
+    dates={}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():continue
+        try:row=json.loads(line)
+        except ValueError:continue
+        hashes=row.get("source_ipo_pdf_hashes") or []
+        if (row.get("row_status") in ("delisted_candidate","delisted")
+            and row.get("outDate_verified") is True and row.get("outDate")
+            and str(row.get("source_url") or "").startswith("https://static.cninfo.com.cn/")
+            and row.get("source_pdf_pages",0)>0
+            and row.get("source_payload_sha256") and len(row["source_payload_sha256"])==64
+            and any(isinstance(h,str) and len(h)==64 for h in hashes)):
+            dates[str(row.get("code") or "")]=str(row["outDate"])
+    return dates
+
+
+def suspension_coverage(zero_rows:list[dict],events:list[dict],
+                       delisting_dates:dict[str,str]|None=None)->tuple[list[dict],list[dict]]:
+    delisting_dates=delisting_dates or {}
     by_code={}
     for event in events:by_code.setdefault(str(event["code"]),[]).append(event)
     intervals={}
@@ -109,7 +131,9 @@ def suspension_coverage(zero_rows:list[dict],events:list[dict])->tuple[list[dict
                 if active_start is None:active_start=event["event_date"]
             elif active_start is not None:
                 intervals.setdefault(code,[]).append([active_start,event["event_date"]]);active_start=None
-        # Open-ended suspensions are not used to classify historical no-trade rows without a verified resumption anchor.
+        # A verified official delisting date closes a final suspension; it is not a resumption.
+        if active_start is not None and delisting_dates.get(code, "")>active_start:
+            intervals.setdefault(code,[]).append([active_start,delisting_dates[code]])
     covered=[];unclassified=[]
     for row in zero_rows:
         code=str(row.get("code") or "");day=str(row.get("trade_date") or "")
@@ -137,7 +161,9 @@ def reconcile(bars_jsonl:Path,output:Path,start_date:str=START_DATE,fetcher=None
     zero_volume_rows=[row for day in sessions for row in bars_by_date[day].values()
                       if money(row.get("turnover_cny"))==0 and money(row.get("volume_shares"))==0]
     verified_events,event_audit=verified_suspension_events(suspension_events_jsonl,artifact_root)
-    covered_zero_rows,unclassified_zero_rows=suspension_coverage(zero_volume_rows,verified_events)
+    verified_delisting_dates=load_verified_delisting_dates(artifact_root)
+    covered_zero_rows,unclassified_zero_rows=suspension_coverage(
+        zero_volume_rows,verified_events,verified_delisting_dates)
     suspension_verified=bool(zero_volume_rows) and len(covered_zero_rows)==len(zero_volume_rows) and bool(verified_events)
     checkpoint_path=output/"checkpoint.json"
     checkpoint=json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else {}
