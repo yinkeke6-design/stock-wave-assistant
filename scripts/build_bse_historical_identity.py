@@ -82,6 +82,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
                 "source_type":"BSE official current roster listing-date field" if roster_date_verified else ("CNINFO official IPO PDF" if pdf_verified else "BSE official current roster; listing date unverified"),
                 "row_status":"current",
             }
+    current_codes=set(rows)
     delisted_rows=[]
     unverified_final_delistings=[]
     delisting_notice_candidates=[]
@@ -143,7 +144,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         title_final=any(term in title for term in ("终止上市","终止挂牌","摘牌","退市公告","退市决定")) and not risk_notice
         lifecycle_verified=(item.get("ipoDate_verified") is True and bool(item.get("ipoDate"))
                             and item.get("outDate_verified") is True and bool(item.get("outDate")))
-        if code in rows and not lifecycle_verified:
+        if code in current_codes and not lifecycle_verified:
             if explicit_final or title_final:
                 delisted_code_conflicts.append(code)
                 unverified_final_delistings.append({"code":code,"title":title,"status":"current-roster-versus-delisting-conflict"})
