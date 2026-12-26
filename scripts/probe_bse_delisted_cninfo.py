@@ -50,6 +50,19 @@ def request_page(keyword: str, page: int, attempts: int = 4) -> dict:
                 time.sleep(min(attempt * 2, 8))
     raise RuntimeError(f"CNINFO page {page} keyword={keyword!r} failed after {attempts} attempts: {last}")
 
+def title_matches_search_keyword(keyword: str, title: str) -> bool:
+    title=str(title or "")
+    if keyword in title:
+        return True
+    if keyword in ("终止上市暨摘牌", "终止上市并摘牌"):
+        return "终止上市" in title and "摘牌" in title
+    if keyword == "退市公告":
+        return "退市" in title and "公告" in title
+    if keyword == "摘牌公告":
+        return "摘牌" in title and "公告" in title
+    return False
+
+
 def publication_time(row: dict):
     raw = row.get("announcementTime")
     try:
@@ -176,7 +189,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
             for row in rows:
                 title = str(row.get("announcementTitle") or "")
                 title_relevant = any(term in title for term in ("终止上市", "终止挂牌", "摘牌", "退市"))
-                if title_relevant:
+                if title_matches_search_keyword(keyword, title):
                     title_keyword_hits += 1
                 if not title_relevant:
                     continue
