@@ -111,7 +111,7 @@ def write_artifact(root, manifest):
 
 def complete_manifest():
     return {
-        "dataset_id": "example_domain",
+        "dataset_id": "company_products_technology_patents",
         "acceptance_tier": "T1_CORE_FACTS",
         "run_id": "run-123",
         "collector_entrypoint": "scripts/collect_example.py",
