@@ -44,7 +44,7 @@ def test_risk_warning_is_not_downloaded_or_promoted_to_delisted_lifecycle(tmp_pa
     source=tmp_path/"candidates.jsonl"
     row={"code":"920023","announcement_title":"关于公司股票可能被实施重大违法强制退市的风险提示公告",
          "document_url":"https://static.cninfo.com.cn/risk.pdf"}
-    source.write_text(json.dumps(row,ensure_ascii=False)+"\\n",encoding="utf-8")
+    source.write_text(json.dumps(row,ensure_ascii=False)+"\n",encoding="utf-8")
     def no_download(_url):
         raise AssertionError("risk warning PDF must not be downloaded for lifecycle enrichment")
     report=enrich(source,tmp_path/"out",downloader=no_download)
