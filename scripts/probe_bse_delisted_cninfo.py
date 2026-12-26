@@ -6,7 +6,7 @@ announcement publication time is retained, while IPO/out dates stay UNKNOWN
 unless the official source supplies an explicit effective date.
 """
 from __future__ import annotations
-import argparse, hashlib, json, socket, time
+import argparse, hashlib, html, json, re, socket, time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -50,8 +50,12 @@ def request_page(keyword: str, page: int, attempts: int = 4) -> dict:
                 time.sleep(min(attempt * 2, 8))
     raise RuntimeError(f"CNINFO page {page} keyword={keyword!r} failed after {attempts} attempts: {last}")
 
+def normalize_title(value: str) -> str:
+    return html.unescape(re.sub(r"<[^>]*>", "", str(value or ""))).replace("\\u3000", " ").strip()
+
+
 def title_matches_search_keyword(keyword: str, title: str) -> bool:
-    title=str(title or "")
+    title=normalize_title(title)
     if keyword in title:
         return True
     if keyword in ("终止上市暨摘牌", "终止上市并摘牌"):
@@ -187,7 +191,8 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
             })
             fetched += len(rows)
             for row in rows:
-                title = str(row.get("announcementTitle") or "")
+                raw_title = str(row.get("announcementTitle") or "")
+                title = normalize_title(raw_title)
                 title_relevant = any(term in title for term in ("终止上市", "终止挂牌", "摘牌", "退市"))
                 if title_matches_search_keyword(keyword, title):
                     title_keyword_hits += 1
@@ -209,6 +214,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                     "document_url": "https://static.cninfo.com.cn/" + str(row.get("adjunctUrl") or "").lstrip("/"),
                     "announcement_id": announcement_id,
                     "announcement_title": title,
+                    "announcement_title_raw": raw_title,
                     "search_keyword": keyword, "source_field": "announcementTime",
                     "source_payload_sha256": digest,
                     "source_public_at_verified": bool(publication_time(row)),
