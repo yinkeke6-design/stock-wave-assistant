@@ -9,7 +9,17 @@ def test_cninfo_delisted_candidate_retains_official_timestamp_and_payload_hash(t
         "announcementTime":stamp,"announcementTitle":"股票终止上市暨摘牌公告",
         "adjunctUrl":"2026/12/01/abc.pdf"
     }]}
-    monkeypatch.setattr(probe,"request_page",lambda keyword,page:payload if page==1 else {"totalRecord":1,"announcements":[]})
+    titles={
+        "终止上市暨摘牌":"股票终止上市暨摘牌公告",
+        "终止上市并摘牌":"股票终止上市并摘牌公告",
+        "终止上市":"股票终止上市公告",
+        "终止挂牌":"股票终止挂牌公告",
+        "退市公告":"股票退市公告",
+        "摘牌公告":"股票摘牌公告",
+    }
+    monkeypatch.setattr(probe,"request_page",lambda keyword,page:{
+        "totalRecord":1,"announcements":[{**payload["announcements"][0],"announcementTitle":titles[keyword]}]
+    } if page==1 else {"totalRecord":1,"announcements":[]})
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
     report=probe.collect(tmp_path)
     rows=[json.loads(line) for line in (tmp_path/"bse_delisted_candidates.jsonl").read_text().splitlines()]
@@ -20,6 +30,8 @@ def test_cninfo_delisted_candidate_retains_official_timestamp_and_payload_hash(t
     assert len(rows[0]["source_payload_sha256"]) == 64
     assert rows[0]["ipoDate"] is None and rows[0]["outDate"] is None
     assert report["coverage_complete"] is False
+    assert report["search_scope_verified"] is True
+    assert all(x["keyword_scope_verified"] for x in report["query_reports"])
     assert set(x["keyword"] for x in report["query_reports"]) == set(probe.KEYWORDS)
     assert len(report["query_reports"]) == 6
 
@@ -31,4 +43,5 @@ def test_cninfo_delisted_probe_proves_short_page_termination_without_claiming_to
     assert report["pagination_complete"] is True
     assert report["query_reports"][0]["reported_total_match"] is False
     assert report["query_reports"][0]["terminated_by_short_page"] is True
+    assert report["search_scope_verified"] is False
     assert report["coverage_complete"] is False
