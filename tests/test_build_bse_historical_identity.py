@@ -361,3 +361,16 @@ def test_incomplete_or_unverified_cninfo_search_scope_blocks_historical_lifecycl
     assert report["cninfo_delisted_search_evidence_complete"] is False
     assert report["delisted_lifecycle_complete"] is False
     assert report["coverage_complete"] is False
+
+def test_unverified_final_delisting_notice_conflicts_with_current_roster_and_blocks_c2(tmp_path):
+    current,current_manifest=write_current(tmp_path,[["920023","ST田野","20210101","xxgprq"]])
+    notice={"code":"920023","name":"ST田野","announcement_title":"关于公司股票终止上市的公告",
+            "ipoDate":None,"ipoDate_verified":False,"outDate":None,"outDate_verified":False,
+            "document_url":"https://static.cninfo.com.cn/final.pdf","source_pdf_sha256":"e"*64}
+    delisted,delisted_manifest=write_delisted(tmp_path,notice)
+    candidates=tmp_path/"range-candidates.jsonl";candidates.write_text("",encoding="utf-8")
+    range_manifest=tmp_path/"range-manifest.json";range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
+    report=build(current,current_manifest,delisted,delisted_manifest,tmp_path/"out",
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+    assert "920023" in report["delisted_code_conflicts"]
+    assert report["coverage_complete"] is False
