@@ -17,8 +17,10 @@ DATE=r"(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?"
 # Only accept an effective date directly tied to the event verb. In particular,
 # "预计将于 YYYY年MM月DD日前复牌" is an estimate, not an effective date.
 EFFECTIVE_EVENT_PATTERNS={
-    "suspension": re.compile(DATE+r"(?:日)?(?:\s*[（(][^）)]{0,24}[）)])?\s*(?:开市)?\s*(?:起|开始)?\s*(?:停牌|暂停交易)"),
-    "resumption": re.compile(DATE+r"(?:日)?(?:\s*[（(][^）)]{0,24}[）)])?\s*(?:开市)?\s*(?:起|开始)?\s*(?:复牌|恢复交易)"),
+    # A date is an effective date only when the notice explicitly says 起/开市起/开始.
+    # Do not accept retrospective wording such as "公司于 YYYY年MM月DD日停牌".
+    "suspension": re.compile(DATE+r"(?:日)?(?:\s*[（(][^）)]{0,24}[）)])?\s*(?:开市\s*起|起|开始)\s*(?:停牌|暂停交易)"),
+    "resumption": re.compile(DATE+r"(?:日)?(?:\s*[（(][^）)]{0,24}[）)])?\s*(?:开市\s*起|起|开始)\s*(?:复牌|恢复交易)"),
 }
 
 SUSPENSION_TERMS=("停牌","暂停交易")
@@ -185,9 +187,10 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
         if isinstance(parsed_pdf,tuple):text,pages=parsed_pdf
         else:text,pages=parsed_pdf,None
         digest=sha256(raw)
+        # Event type is anchored to the CNINFO notice title. Full PDF text often
+        # mentions the opposite event as history or an estimated future deadline;
+        # inferring event types from any keyword in the body creates false events.
         event_types=set(item["event_types"])
-        if any(term in text for term in SUSPENSION_TERMS):event_types.add("suspension")
-        if any(term in text for term in RESUMPTION_TERMS):event_types.add("resumption")
         events=[]
         for event_type in sorted(event_types):
             parsed=extract_event_dates(text,event_type)
