@@ -60,7 +60,7 @@ def publication_time(row: dict):
     except (TypeError, ValueError, OSError):
         return None
 
-def collect(output: Path) -> dict:
+def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
     """Paginate CNINFO with durable per-keyword checkpoints.
 
     The previous implementation restarted all six broad full-text searches from
@@ -122,7 +122,8 @@ def collect(output: Path) -> dict:
                 "resumed_from_checkpoint": True,
             })
             continue
-        while page <= 1000:
+        page_limit = min(1000, page + max(1, max_pages_per_keyword) - 1)
+        while page <= page_limit:
             try:
                 payload = request_page(keyword, page)
             except Exception as exc:
@@ -225,9 +226,11 @@ def collect(output: Path) -> dict:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
+    parser.add_argument("--max-pages-per-keyword", type=int, default=2,
+                        help="Bound each Actions run while preserving the next-page checkpoint")
     args = parser.parse_args()
     socket.setdefaulttimeout(30)
-    report = collect(Path(args.output))
+    report = collect(Path(args.output), max_pages_per_keyword=args.max_pages_per_keyword)
     return 0 if report["pagination_complete"] else 1
 
 if __name__ == "__main__":
