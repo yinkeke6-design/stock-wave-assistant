@@ -536,14 +536,16 @@ def validate(
         raw_path = contained_file(root, files.get("raw"), "raw", errors)
         normalized_path = contained_file(root, files.get("normalized"), "normalized", errors)
 
-    # C6: every PIT claim must bind to a hashed source-evidence document and
-    # to the exact immutable raw JSONL record; a URL string alone is not evidence.
-    raw_hashes = load_raw_record_hashes(raw_path, errors) if raw_path is not None else {}
+    # C6: PIT strictness follows the registered domain tier.
+    raw_hashes = load_raw_record_hashes(raw_path, errors) if raw_path is not None and strict_tier else {}
     primary_key_fields = manifest.get("primary_key_fields")
     if (not isinstance(primary_key_fields, list) or not primary_key_fields
             or any(not isinstance(field, str) or not field.strip() for field in primary_key_fields)):
         errors.append("primary_key_fields must declare the normalized dataset's natural primary key")
         primary_key_fields = []
+    timestamp_limitations = manifest.get("timestamp_limitations", [])
+    if context_tier and (not isinstance(timestamp_limitations, list) or not timestamp_limitations):
+        errors.append("T2 requires timestamp_limitations when source_public_at/known_at are not guaranteed")
     if normalized_path is not None:
         try:
             with normalized_path.open(encoding="utf-8") as stream:
@@ -561,13 +563,6 @@ def validate(
                     if not isinstance(row, dict):
                         errors.append(f"normalized row {line_no} must be an object")
                         continue
-                    for field in PIT_FIELDS:
-                        if field not in row:
-                            errors.append(f"normalized row {line_no} missing PIT field: {field}")
-                    for field in ("source_public_at", "known_at", "captured_at"):
-                        value = row.get(field)
-                        if not isinstance(value, str) or not value.strip() or value.upper() in {"UNKNOWN", "UNAVAILABLE", "NULL"}:
-                            errors.append(f"normalized row {line_no} has no evidenced {field}")
                     if primary_key_fields:
                         key_values = tuple(str(row.get(field, "")) for field in primary_key_fields)
                         if any(not value for value in key_values):
@@ -576,29 +571,62 @@ def validate(
                             errors.append(f"duplicate normalized primary key at row {line_no}: {key_values}")
                         else:
                             seen_primary_keys.add(key_values)
-                    source_record_id = row.get("source_record_id")
-                    public_at = parse_timestamp(row.get("source_public_at"))
-                    known_at = parse_timestamp(row.get("known_at"))
-                    captured_at = parse_timestamp(row.get("captured_at"))
-                    if public_at is None or known_at is None or captured_at is None:
-                        errors.append(f"normalized row {line_no} PIT timestamps must be timezone-aware ISO-8601")
-                    if public_at and known_at and known_at < public_at:
-                        errors.append(f"normalized row {line_no} known_at precedes source_public_at")
-                    if known_at and captured_at and captured_at < known_at:
-                        errors.append(f"normalized row {line_no} captured_at precedes known_at")
-                    for field in ("source_public_at_evidence", "known_at_evidence"):
-                        expected_timestamp = row.get("source_public_at" if field == "source_public_at_evidence" else "known_at")
-                        validate_row_provenance(
-                            root, row.get(field), f"normalized row {line_no} {field}",
-                            source_record_id, expected_timestamp, raw_hashes, errors,
-                        )
+
+                    if strict_tier:
+                        for field in PIT_FIELDS:
+                            if field not in row:
+                                errors.append(f"normalized row {line_no} missing PIT field: {field}")
+                        for field in ("source_public_at", "known_at", "captured_at"):
+                            value = row.get(field)
+                            if not isinstance(value, str) or not value.strip() or value.upper() in {"UNKNOWN", "UNAVAILABLE", "NULL"}:
+                                errors.append(f"normalized row {line_no} has no evidenced {field}")
+                        source_record_id = row.get("source_record_id")
+                        public_at = parse_timestamp(row.get("source_public_at"))
+                        known_at = parse_timestamp(row.get("known_at"))
+                        captured_at = parse_timestamp(row.get("captured_at"))
+                        if public_at is None or known_at is None or captured_at is None:
+                            errors.append(f"normalized row {line_no} PIT timestamps must be timezone-aware ISO-8601")
+                        if public_at and known_at and known_at < public_at:
+                            errors.append(f"normalized row {line_no} known_at precedes source_public_at")
+                        if known_at and captured_at and captured_at < known_at:
+                            errors.append(f"normalized row {line_no} captured_at precedes known_at")
+                        for field in ("source_public_at_evidence", "known_at_evidence"):
+                            expected_timestamp = row.get("source_public_at" if field == "source_public_at_evidence" else "known_at")
+                            validate_row_provenance(
+                                root, row.get(field), f"normalized row {line_no} {field}",
+                                source_record_id, expected_timestamp, raw_hashes, errors,
+                            )
+                    elif context_tier:
+                        for field in PIT_FIELDS:
+                            if field not in row:
+                                errors.append(f"T2 normalized row {line_no} missing timestamp field: {field}")
+                        for field in ("source_public_at", "known_at"):
+                            value = row.get(field)
+                            if not isinstance(value, str) or not value.strip():
+                                errors.append(f"T2 normalized row {line_no} must explicitly state {field} or UNKNOWN")
+                        observed = row.get("observed_at", row.get("captured_at"))
+                        if parse_timestamp(observed) is None:
+                            errors.append(f"T2 normalized row {line_no} requires timezone-aware observed_at/captured_at")
+                        public_at = parse_timestamp(row.get("source_public_at"))
+                        known_at = parse_timestamp(row.get("known_at"))
+                        captured_at = parse_timestamp(row.get("captured_at"))
+                        if public_at and known_at and known_at < public_at:
+                            errors.append(f"T2 normalized row {line_no} known_at precedes source_public_at")
+                        if known_at and captured_at and captured_at < known_at:
+                            errors.append(f"T2 normalized row {line_no} captured_at precedes known_at")
+                    else:
+                        observed = row.get("observed_at", row.get("captured_at"))
+                        if parse_timestamp(observed) is None:
+                            errors.append(f"T3 normalized row {line_no} requires timezone-aware observed_at/captured_at")
                 if row_count == 0:
                     errors.append("normalized data contains no rows")
         except OSError as exc:
             errors.append(f"normalized file unreadable: {exc}")
 
-    if manifest.get("strict_pit_ready") is not True:
-        errors.append("strict_pit_ready is not true")
+    if strict_tier and manifest.get("strict_pit_ready") is not True:
+        errors.append("strict_pit_ready is not true for T1_CORE_FACTS")
+    if not strict_tier and manifest.get("strict_pit_ready") is True:
+        errors.append(f"{tier} cannot claim strict_pit_ready=true")
 
     # C7: tests alone are insufficient; require a real source run and kill/resume proof.
     tests = manifest.get("tests")
