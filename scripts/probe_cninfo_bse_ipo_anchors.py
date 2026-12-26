@@ -14,18 +14,18 @@ RETRYABLE_STATUS={429,500,502,503,504}
 
 def post_with_retry(session:requests.Session,url:str,**kwargs):
     last=None
-    for attempt in range(4):
+    for attempt in range(8):
         try:
             response=session.post(url,**kwargs)
-            if response.status_code in RETRYABLE_STATUS and attempt<3:
-                time.sleep(0.5*(2**attempt))
+            if response.status_code in RETRYABLE_STATUS and attempt<7:
+                time.sleep(min(8.0, 0.75*(2**attempt)))
                 continue
             response.raise_for_status()
             return response
         except requests.RequestException as exc:
             last=exc
             status=getattr(getattr(exc,"response",None),"status_code",None)
-            if attempt>=3 or (status is not None and status not in RETRYABLE_STATUS):
+            if attempt>=7 or (status is not None and status not in RETRYABLE_STATUS):
                 raise
             time.sleep(0.5*(2**attempt))
     raise last or RuntimeError("CNINFO request retries exhausted")
