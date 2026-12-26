@@ -90,12 +90,25 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
     delisted_raw=delisted_jsonl.read_bytes()
     delisted_items=[json.loads(line) for line in delisted_raw.decode("utf-8").splitlines() if line.strip()]
     delisted_meta=delisted_manifest.get("candidate_jsonl") or {}
+    source_candidate_path=delisted_manifest_path.parent/str(delisted_meta.get("path") or "")
+    source_candidate_raw=source_candidate_path.read_bytes() if source_candidate_path.is_file() else b""
+    source_candidate_rows=sum(1 for line in source_candidate_raw.decode("utf-8").splitlines() if line.strip())
+    enrichment_manifest_path=delisted_jsonl.parent/"bse_delisted_candidate_date_enrichment_manifest.json"
+    enrichment_manifest=(json.loads(enrichment_manifest_path.read_text(encoding="utf-8"))
+        if enrichment_manifest_path.is_file() else {})
+    enrichment_output_meta=enrichment_manifest.get("output_jsonl") or {}
+    enrichment_output_hash_valid=(
+        bool(source_candidate_raw)
+        and enrichment_manifest.get("input_rows")==source_candidate_rows
+        and enrichment_output_meta.get("rows")==len(delisted_items)
+        and enrichment_output_meta.get("sha256")==sha256(delisted_raw)
+    )
     delisted_query_reports=delisted_manifest.get("query_reports") or []
     delisted_page_payloads=delisted_manifest.get("page_payloads") or []
     delisted_expected_keywords=delisted_manifest.get("search_keywords") or []
     delisted_page_hashes_valid=True
     for page_meta in delisted_page_payloads:
-        page_path=delisted_jsonl.parent/str(page_meta.get("path") or "")
+        page_path=delisted_manifest_path.parent/str(page_meta.get("path") or "")
         if (not page_path.is_file()
                 or page_meta.get("sha256")!=sha256(page_path.read_bytes())
                 or len(str(page_meta.get("sha256") or ""))!=64):
@@ -124,8 +137,9 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         delisted_manifest.get("source_authenticity_verified") is True
         and delisted_manifest.get("pagination_complete") is True
         and delisted_manifest.get("search_scope_verified") is True
-        and delisted_meta.get("sha256")==sha256(delisted_raw)
-        and delisted_meta.get("rows")==len(delisted_items)
+        and delisted_meta.get("sha256")==sha256(source_candidate_raw)
+        and delisted_meta.get("rows")==source_candidate_rows
+        and enrichment_output_hash_valid
         and bool(delisted_page_payloads)
         and delisted_page_hashes_valid
         and delisted_query_pagination_valid
@@ -380,6 +394,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "delisted_search_pagination_complete":delisted_manifest.get("pagination_complete") is True,
         "cninfo_delisted_search_evidence_complete":delisted_search_complete,
         "cninfo_delisted_page_payload_hashes_valid":delisted_page_hashes_valid,
+        "cninfo_delisted_enrichment_output_hash_valid":enrichment_output_hash_valid,
         "cninfo_delisted_query_pagination_valid":delisted_query_pagination_valid,
         "coverage_complete":lifecycle_coverage_complete,
         "historical_identity_complete":lifecycle_coverage_complete,
