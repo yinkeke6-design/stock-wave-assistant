@@ -76,6 +76,14 @@ jobs:
             --output artifacts/bse-daily-reconciliation \
             --start-date 2021-11-15
 
+      - name: Restore 920xxx scan checkpoint
+        uses: actions/cache@v4
+        with:
+          path: artifacts/bse-920-code-range
+          key: bse-920-code-range-${{ hashFiles('artifacts/bse-current/bse_securities.csv') }}
+          restore-keys: |
+            bse-920-code-range-
+
       - name: Enumerate official BSE 920xxx code range outside current roster
         timeout-minutes: 18
         continue-on-error: true
