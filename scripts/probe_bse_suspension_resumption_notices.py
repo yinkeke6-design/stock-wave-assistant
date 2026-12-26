@@ -241,6 +241,23 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
     body="".join(json.dumps(x,ensure_ascii=False,sort_keys=True)+"\n" for x in events).encode()
     (output/"bse_suspension_resumption_events.jsonl").write_bytes(body)
     verified=[x for x in events if x.get("source_event_evidence_verified") is True]
+    # A verified official delisting effective date is a terminal lifecycle boundary.
+    # It closes an already-open suspension interval, but is never mislabeled as a resumption.
+    delisting_dates={}
+    identity_path=artifact_root/"bse-current"/"bse_historical_identity.jsonl"
+    if identity_path.is_file():
+        for line in identity_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():continue
+            try:row=json.loads(line)
+            except ValueError:continue
+            hashes=row.get("source_ipo_pdf_hashes") or []
+            if (row.get("row_status") in ("delisted_candidate","delisted")
+                and row.get("outDate_verified") is True and row.get("outDate")
+                and str(row.get("source_url") or "").startswith("https://static.cninfo.com.cn/")
+                and row.get("source_pdf_pages",0)>0
+                and row.get("source_payload_sha256") and len(row["source_payload_sha256"])==64
+                and any(isinstance(h,str) and len(h)==64 for h in hashes)):
+                delisting_dates[str(row.get("code") or "")]=str(row["outDate"])
     intervals={}
     by_code={}
     for event in verified:by_code.setdefault(event["code"],[]).append(event)
@@ -251,7 +268,8 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
                 if active_start is None:active_start=event["event_date"]
             elif active_start is not None:
                 intervals.setdefault(code,[]).append([active_start,event["event_date"]]);active_start=None
-        # Open-ended suspensions are not used to classify historical no-trade rows without a verified resumption anchor.
+        if active_start is not None and delisting_dates.get(code, "")>active_start:
+            intervals.setdefault(code,[]).append([active_start,delisting_dates[code]])
     covered=[]
     for row in zero_rows:
         code=str(row.get("code") or "");day=str(row.get("trade_date") or "")
@@ -270,6 +288,9 @@ def collect(raw_pages_dirs:list[Path],artifact_root:Path,bars_jsonl:Path,output:
         "zero_volume_kline_rows":len(zero_rows),"zero_volume_rows_covered_by_verified_suspension":len(covered),
         "zero_volume_rows_unclassified":len(zero_rows)-len(covered),
         "suspension_intervals_by_code":{k:v for k,v in sorted(intervals.items())},
+        "verified_delisting_terminal_dates":delisting_dates,
+        "delisting_terminal_interval_codes":sorted(code for code,rows in intervals.items()
+            if code in delisting_dates and any(end==delisting_dates[code] for _,end in rows)),
         "source_payload_integrity":all(len(x["source_payload_sha256"])==64 for x in events),
         "output_jsonl":{"path":"bse_suspension_resumption_events.jsonl","rows":len(events),"sha256":sha256(body)},
         "pdf_hashes":hashes,
