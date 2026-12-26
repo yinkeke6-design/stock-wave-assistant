@@ -11,6 +11,9 @@ DATE = r"(20\d{2})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?"
 OUT_PATTERNS = (
     re.compile(r"(?:终止上市日期|摘牌日期|终止上市日)\s*[：:为是]?\s*" + DATE),
     re.compile(r"(?:自|从|将于)\s*" + DATE + r".{0,60}(?:终止上市|摘牌)"),
+    # BSE transfer-out notices use the precise wording "同意公司于 YYYY年M月D日在北交所终止上市".
+    # The received/announcement date appears nearby but is not the effective delisting date.
+    re.compile(r"(?:同意)?公司于\s*" + DATE + r"\s*(?:起\s*)?(?:在北京证券交易所|在北交所).{0,16}(?:终止上市|摘牌)"),
     re.compile(r"(?:公司股票|本公司股票).{0,40}(?:终止上市|摘牌).{0,30}(?:日期|时间)\s*[：:为是]?\s*" + DATE),
 )
 IPO_PATTERNS = (
