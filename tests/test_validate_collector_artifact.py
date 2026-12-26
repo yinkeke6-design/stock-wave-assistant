@@ -659,3 +659,20 @@ def test_acceptance_registry_covers_exactly_33_domains():
     assert set(DATASET_ACCEPTANCE_TIERS.values()) == {
         "T1_CORE_FACTS", "T2_CORPORATE_CONTEXT", "T3_MARKET_AUXILIARY"
     }
+
+
+def test_unknown_dataset_id_is_blocked_even_if_manifest_selects_t3(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "unregistered_dataset"
+    manifest["acceptance_tier"] = "T3_MARKET_AUXILIARY"
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": ["Unregistered test dataset."],
+    }
+    manifest["tests"].pop("forced_kill_resume_passed", None)
+    manifest["tests"].pop("forced_kill_resume_run_id", None)
+    path = write_artifact(tmp_path, manifest)
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("not registered in the fixed 33-domain" in item for item in result["errors"])
