@@ -71,6 +71,20 @@ def fetch_page(session:requests.Session,code:str,org_id:str,page:int,searchkey:s
         payload["totalPages"]=payload.get("totalpages")
     return payload
 
+def final_delisting_codes(candidate_file:Path)->list[str]:
+    codes=[]
+    for line in candidate_file.read_text(encoding="utf-8").splitlines():
+        if not line.strip():continue
+        row=json.loads(line)
+        title=str(row.get("announcement_title") or "")
+        risk=any(term in title for term in ("风险提示","可能被","可能因","风险警示","风险公告"))
+        final=any(term in title for term in ("终止上市","终止挂牌","摘牌","退市公告","退市决定"))
+        code=str(row.get("code") or "")
+        if final and not risk and len(code)==6 and code.isdigit():
+            codes.append(code)
+    return list(dict.fromkeys(codes))
+
+
 def collect(output:Path,candidate_codes:list[str],org_resolver=resolve_org_id,page_fetcher=fetch_page)->dict:
     output.mkdir(parents=True,exist_ok=True)
     raw_dir=output/"raw-pages";raw_dir.mkdir(parents=True,exist_ok=True)
@@ -140,7 +154,7 @@ def main():
     parser.add_argument("--candidate-file",required=True)
     parser.add_argument("--output",required=True)
     args=parser.parse_args()
-    codes=[str(json.loads(line).get("code") or "") for line in Path(args.candidate_file).read_text(encoding="utf-8").splitlines() if line.strip()]
+    codes=final_delisting_codes(Path(args.candidate_file))
     report=collect(Path(args.output),codes)
     return 0 if report["pagination_complete"] else 1
 
