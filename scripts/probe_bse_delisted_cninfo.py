@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 
 ENDPOINT = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
 REFERER = "https://www.cninfo.com.cn/new/commonUrl?url=disclosure/list/notice"
-KEYWORDS = ("终止上市暨摘牌", "终止上市并摘牌")
+KEYWORDS = ("终止上市暨摘牌", "终止上市并摘牌", "终止上市", "终止挂牌", "退市公告", "摘牌公告")
 PAGE_SIZE = 30
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
@@ -148,7 +148,8 @@ def collect(output: Path) -> dict:
         "coverage_complete": False,
         "historical_identity_complete": False,
         "ipo_out_dates_verified": False,
-        "limitation": "Search results are official delisting-announcement candidates, not a complete BSE historical security roster; IPO dates and effective delisting dates are deliberately UNKNOWN until verified from official records.",
+        "search_keywords": list(KEYWORDS),
+        "limitation": "Search results cover six official CNINFO title phrases within the Beijing market column. They are candidate disclosures, not proof of an exhaustive historical BSE roster; IPO dates and effective delisting dates remain UNKNOWN until verified from official PDFs.",
         "page_payloads": page_hashes,
         "errors": errors,
         "candidate_jsonl": {"path": "bse_delisted_candidates.jsonl", "rows": len(out_rows), "sha256": sha256(jsonl)},
