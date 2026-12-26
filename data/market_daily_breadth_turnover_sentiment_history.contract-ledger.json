@@ -14,8 +14,8 @@
     "type": "official_historical_universe_and_publication_time_unavailable",
     "c2_blocker": "no_official_complete_historical_universe",
     "c2_evidence": "Latest rerun 51808920777 completed failure. Current official BSE roster is 360 issuers, but historical candidate roster is only 363 rows (360 current plus 2 delisted with verified IPO/out dates plus 1 other candidate); no exhaustive official historical issuer roster. BSE official delisting disclosure probe timed out with exit=124. 294 zero-volume K-line rows remain unclassified.",
-    "c6_blocker": "no_official_source_published_at",
-    "c6_evidence": "105 normalized market records; 0 carry verified official source_public_at. strict_pit_eligible_count=0. Retrieval known_at is not official publication time.",
+    "c6_blocker": "data_class_aware_provenance_not_yet_migrated",
+    "c6_evidence": "C6 definition corrected: official publication timestamps apply only to official source events. Market observations require source payload lineage and captured_at/known_at; system-derived metrics require formula/version, input snapshot hash, computed_at/available_at/known_at. Existing 105 normalized rows have not been migrated to this schema; strict historical PIT remains false unless available_at is proven <= decision time.",
     "reproduction_command": "Inspect Actions run 51808920777, job 160176920187; inspect artifact 17857934095 and fail-closed audit output.",
     "same_source_retry_prohibited": true,
     "resume_condition": "Only resume C2 after a materially different, independently documented complete official historical BSE issuer roster is available; only resume C6 after row-matched official publisher URL, document ID, timezone-aware publication timestamp and payload-hash provenance are available."
@@ -1151,5 +1151,19 @@
         "C6": false
       }
     }
+  },
+  "c6_policy_revision": {
+    "date": "2026-12-26",
+    "status": "definition_corrected_evidence_migration_pending",
+    "reason": "Market sentiment indicators computed by the research system are derived metrics, not official publisher events. Requiring an official first-public timestamp for every derived row was a category error.",
+    "classes": {
+      "official_source_event": "Requires timezone-aware source_public_at, publisher, official URL, document_id, source_field, retained source payload path and matching SHA-256.",
+      "market_observation": "Requires trade_date, source/provider, captured_at, known_at, retained source payload path and matching SHA-256. source_public_at is optional and remains null when unavailable.",
+      "derived_metric": "Requires observation_date, formula_id/version, input_dataset_ids, retained input snapshot path/hash, computed_at, available_at and known_at. source_public_at is NOT_APPLICABLE."
+    },
+    "pit_rule": "A row is eligible for a historical decision only when evidenced available_at <= pit_decision_at. Backfilled computations first available today are not historically available. Missing decision-time evidence means strict PIT false.",
+    "current_evidence": "Existing Eastmoney/AkShare/SSE records have not been reclassified as derived metrics and have not yet been migrated to the new row-class schema.",
+    "C6": false,
+    "contract_pass": false
   }
-}
+}\n
