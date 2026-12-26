@@ -189,3 +189,65 @@ def test_c2_blocks_when_lifecycle_probe_status_records_failure(tmp_path):
     assert report["C2"]["pass"] is False
     assert any("probe command(s) failed or were skipped" in item for item in report["C2"]["blockers"])
     assert any("exit=124" in item for item in report["C2"]["blockers"])
+
+
+def test_c6_accepts_reproducible_derived_metric_without_official_publication_time(tmp_path):
+    import hashlib
+    src,bse,market=setup_inputs(tmp_path,[])
+    snapshot=b'{"dataset":"daily_bars","trade_date":"20261223","rows":2}'
+    (market/"inputs.json").write_bytes(snapshot)
+    row={
+        "data_class":"derived_metric",
+        "observation_date":"2026-12-23",
+        "formula_id":"limit_up_count",
+        "formula_version":"1.0.0",
+        "input_dataset_ids":["a_share_daily_bars"],
+        "input_snapshot_path":"inputs.json",
+        "input_snapshot_sha256":hashlib.sha256(snapshot).hexdigest(),
+        "computed_at":"2026-12-24T01:00:00+00:00",
+        "available_at":"2026-12-24T01:00:00+00:00",
+        "known_at":"2026-12-24T01:00:00+00:00",
+    }
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    report=audit(src,bse,market)
+    assert report["C6"]["pass"] is True
+    assert report["records_with_verified_derived_metric_lineage"] == 1
+    assert report["records_with_verified_official_source_public_at"] == 0
+    assert report["strict_pit_ready"] is False
+
+
+def test_c6_rejects_derived_metric_with_missing_input_hash(tmp_path):
+    src,bse,market=setup_inputs(tmp_path,[])
+    row={
+        "data_class":"derived_metric","observation_date":"2026-12-23",
+        "formula_id":"limit_up_count","formula_version":"1.0",
+        "input_dataset_ids":["a_share_daily_bars"],
+        "input_snapshot_path":"missing.json","input_snapshot_sha256":"0"*64,
+        "computed_at":"2026-12-24T01:00:00+00:00",
+        "available_at":"2026-12-24T01:00:00+00:00",
+        "known_at":"2026-12-24T01:00:00+00:00",
+    }
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    report=audit(src,bse,market)
+    assert report["C6"]["pass"] is False
+
+
+def test_c6_accepts_market_observation_with_payload_lineage_not_official_publish_time(tmp_path):
+    import hashlib
+    src,bse,market=setup_inputs(tmp_path,[])
+    payload=b'{"trade_date":"20261223","source":"exchange market data"}'
+    (market/"observation.json").write_bytes(payload)
+    row={
+        "data_class":"market_observation","trade_date":"20261223",
+        "source":"SSE daily market data",
+        "source_payload_path":"observation.json",
+        "source_payload_sha256":hashlib.sha256(payload).hexdigest(),
+        "captured_at":"2026-12-24T01:00:00+00:00",
+        "known_at":"2026-12-24T01:00:00+00:00",
+    }
+    (market/"normalized.jsonl").write_text(json.dumps(row)+"\\n")
+    report=audit(src,bse,market)
+    assert report["C6"]["pass"] is True
+    assert report["records_with_verified_market_observation_lineage"] == 1
+    assert report["records_with_verified_official_source_public_at"] == 0
+    assert report["strict_pit_ready"] is False
