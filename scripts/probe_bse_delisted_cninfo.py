@@ -103,7 +103,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 row = json.loads(line)
                 candidates[(row["code"], row["announcement_id"])] = row
     page_hashes = list(checkpoint.get("page_payloads", []))
-    errors = []
+    errors = list(checkpoint.get("errors", []))
     query_reports = []
 
     def persist():
@@ -118,6 +118,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
             "date_windows": [{"start": a, "end": b} for a, b in DATE_WINDOWS],
             "keywords": progress,
             "page_payloads": page_hashes,
+            "errors": errors,
             "candidate_jsonl_sha256": sha256(body),
             "candidate_rows": len(rows),
         }
@@ -130,6 +131,16 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
         for start_date, end_date in DATE_WINDOWS:
             query_id = f"{keyword}|{start_date}~{end_date}"
             state = progress.get(query_id, {})
+            if state.get("stalled") is True:
+                query_reports.append({
+                    "keyword": query_id, "search_keyword": keyword, "date_range": [start_date, end_date],
+                    "reported_total": state.get("reported_total"), "rows_fetched": state.get("rows_fetched", 0),
+                    "pages_fetched": state.get("pages_fetched", 0),
+                    "reported_total_match": False, "terminated_by_short_page": False,
+                    "pagination_complete": False, "resumed_from_checkpoint": True,
+                    "keyword_scope_verified": state.get("keyword_scope_verified") is True,
+                })
+                continue
             page = int(state.get("next_page", 1))
             expected_total = state.get("reported_total")
             fetched = int(state.get("rows_fetched", 0))
@@ -173,6 +184,13 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 if any(item.get("sha256") == digest and int(item.get("rows") or 0) > 0 for item in prior_same_query):
                     errors.append({"keyword": keyword, "date_range": [start_date, end_date], "page": page,
                                    "error": "CNINFO pagination stalled: repeated non-empty page payload; pageNum is not advancing"})
+                    progress[query_id] = {
+                        "next_page": page, "reported_total": expected_total,
+                        "rows_fetched": fetched, "pages_fetched": page - 1,
+                        "terminated_by_short_page": False, "complete": False, "stalled": True,
+                        "title_keyword_hits": title_keyword_hits, "keyword_scope_verified": title_keyword_hits > 0,
+                    }
+                    persist()
                     break
                 page_name = f"{keyword_index:02d}-{start_date[:4]}-{keyword[:12]}-page-{page:04d}.json"
                 page_path = page_dir / page_name
