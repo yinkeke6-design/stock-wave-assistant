@@ -37,6 +37,25 @@ def rows(frame: Any) -> list[dict[str, Any]]:
     raise TypeError(f"unsupported provider response: {type(frame).__name__}")
 
 
+def extract_event_date(record: dict[str, Any]) -> tuple[str, str | None]:
+    """Use an explicit event-date field; never substitute the requested query date."""
+    fields = (
+        "停牌日期", "停牌时间", "停牌起始日", "复牌日期", "复牌时间",
+        "恢复上市日期", "暂停上市日期", "event_date", "suspension_date", "resumption_date",
+    )
+    for field in fields:
+        value = record.get(field)
+        if value is None or str(value).strip() in {"", "-", "--", "nan", "None"}:
+            continue
+        candidate = str(value).strip()
+        for fmt in ("%Y-%m-%d", "%Y%m%d", "%Y/%m/%d", "%Y-%m-%d %H:%M:%S"):
+            try:
+                return datetime.strptime(candidate[:19], fmt).date().isoformat(), field
+            except ValueError:
+                continue
+    return "UNKNOWN", None
+
+
 def digest(path: Path) -> str:
     h = hashlib.sha256()
     if path.exists():
@@ -134,10 +153,12 @@ def collect(
                     "source_record": source_record,
                     "source_record_sha256": row_hash,
                 }, ensure_ascii=False, default=str))
+                event_date, event_date_field = extract_event_date(source_record)
                 normalized_lines.append(json.dumps({
                     "dataset_id": "historical_suspension_resumption",
                     "query_date": query_date,
-                    "event_date": "UNKNOWN",
+                    "event_date": event_date,
+                    "event_date_basis": event_date_field,
                     "event_type": "suspension_resumption_candidate",
                     "source": "AkShare.stock_tfp_em",
                     "source_record": source_record,
@@ -145,6 +166,7 @@ def collect(
                     "report_period": None,
                     "source_public_at": "UNKNOWN",
                     "known_at": "UNKNOWN",
+                    "observed_at": captured,
                     "captured_at": captured,
                 }, ensure_ascii=False, default=str))
 
@@ -180,6 +202,14 @@ def collect(
     }
     manifest = {
         "contract_version": "CONTRACT-v1",
+        "acceptance_tier": "T2_SUPPORTING_EVENT_DATA",
+        "acceptance_policy": {
+            "purpose": "supporting market-state context for company research; not a core company-fact evidence source",
+            "required": ["source attribution", "explicit event date when present in provider row", "raw response archive", "deduplication", "checkpoint resume", "failure and empty-response distinction", "manifest and SHA256"],
+            "not_required": ["strict first-publication PIT timestamp from this third-party endpoint", "daily exchange-by-exchange price reconciliation", "invented event dates when provider fields are absent"],
+            "publication_time_policy": "source_public_at and known_at may remain UNKNOWN; observed_at records local collection time and must not be represented as first-publication time",
+            "coverage_policy": "sampled date windows are useful operational coverage only and do not certify full historical coverage"
+        },
         "dataset_id": "historical_suspension_resumption",
         "source": "AkShare.stock_tfp_em",
         "source_endpoint_pagination": "not_supported_by_endpoint; date tasks are independent windows",
@@ -219,8 +249,9 @@ def collect(
             "The endpoint has no pagination; this is a per-date window dump, not a full-history guarantee.",
             "Multi-year sampled dates are spot checks only and cannot establish continuous historical coverage.",
             "Empty responses remain empty_unverified and are retried on later runs.",
-            "Original publication time and known_at remain UNKNOWN until supported by an exchange/company notice.",
-            "Exchange-source reconciliation and normalized event-interval construction are incomplete.",
+            "Original publication time and known_at remain UNKNOWN; observed_at is collection time, not first-publication time.",
+            "Rows without an explicit provider event-date field remain UNKNOWN and must not inherit query_date.",
+            "Exchange-source reconciliation and normalized event-interval construction are incomplete; this supporting dataset is not strict-PIT evidence.",
         ],
     }
     write_json(output_dir / "manifest.json", manifest)
