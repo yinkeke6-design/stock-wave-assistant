@@ -93,7 +93,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                         known_at=captured
                         payload_name=hashlib.sha256(pk.encode('utf-8')).hexdigest()+'.json'
                         payload_path=payload_dir/payload_name
-                        payload_bytes=(json.dumps(row,ensure_ascii=False,sort_keys=True,default=str)+'\\n').encode('utf-8')
+                        payload_bytes=(json.dumps(row,ensure_ascii=False,sort_keys=True,default=str)+'\n').encode('utf-8')
                         if not payload_path.exists():
                             payload_path.write_bytes(payload_bytes)
                         payload_sha256=digest(payload_path)
