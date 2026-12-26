@@ -268,8 +268,9 @@ jobs:
           m=json.loads((root/"manifest.json").read_text())
           assert m["sampled"] <= 50, m
           assert m["source_run_id"] == "${{ github.run_id }}", m
-          assert m["C2"] in ("NO", "PARTIAL"), m
-          assert m["C6"] in ("NO", "PARTIAL"), m
+          assert m["C2"] == "YES", m
+          assert m["C6"] == "YES", m
+          assert m["contract_pass"] is True, m
           for name, meta in m["files"].items():
               p=root/name
               assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == meta["sha256"], name
