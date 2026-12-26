@@ -78,6 +78,18 @@ def title_matches_search_keyword(keyword: str, title: str) -> bool:
     return False
 
 
+def is_bse_lifecycle_candidate_title(title: str) -> bool:
+    normalized = normalize_title(title)
+    # CNINFO's Beijing column also returns NEEQ-only delistings. They are not
+    # BSE issuer lifecycle events and must not enter the BSE historical roster.
+    if any(term in normalized for term in ("全国中小企业股份转让系统", "新三板", "股转系统")):
+        return False
+    # "公开摘牌方式收购" describes an M&A transaction, not a security delisting.
+    if any(term in normalized for term in ("公开摘牌方式收购", "公开摘牌收购", "摘牌方式收购")):
+        return False
+    return any(term in normalized for term in ("终止上市", "终止挂牌", "摘牌", "退市"))
+
+
 def publication_time(row: dict):
     raw = row.get("announcementTime")
     try:
@@ -244,7 +256,7 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 for row in rows:
                     raw_title = str(row.get("announcementTitle") or "")
                     title = normalize_title(raw_title)
-                    title_relevant = any(term in title for term in ("终止上市", "终止挂牌", "摘牌", "退市"))
+                    title_relevant = is_bse_lifecycle_candidate_title(title)
                     if title_matches_search_keyword(keyword, title):
                         title_keyword_hits += 1
                     if not title_relevant:
