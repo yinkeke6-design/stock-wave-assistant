@@ -77,7 +77,7 @@ def test_bse_transfer_out_parser_does_not_confuse_notice_receipt_date_with_effec
 
 def test_extracts_bse_dates_when_pdf_line_wrap_splits_termination_phrase():
     text = (
-        "同意公司于2022年7月25日起在北交所终止\\n"
+        "同意公司于2022年7月25日起在北交所终止\n"
         "上市。"
     )
     result = extract_out_date(text)
