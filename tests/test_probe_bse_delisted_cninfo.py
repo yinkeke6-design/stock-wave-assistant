@@ -104,3 +104,22 @@ def test_cninfo_ignored_date_filter_is_detected_across_year_windows(tmp_path, mo
     manifest=json.loads((tmp_path/"bse_delisted_candidates_manifest.json").read_text())
     assert manifest["pagination_blocked"] is True
     assert any("date filter not applied" in x["error"] for x in manifest["errors"])
+
+def test_cninfo_transient_query_error_is_cleared_after_successful_resume(tmp_path, monkeypatch):
+    calls=[]
+    monkeypatch.setattr(probe,"KEYWORDS",(probe.KEYWORDS[0],))
+    monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-26"),))
+    def fetch(keyword,page,start_date,end_date):
+        calls.append(page)
+        if len(calls)==1:
+            raise RuntimeError("temporary CNINFO gateway timeout")
+        return {"totalRecord":0,"announcements":[]}
+    monkeypatch.setattr(probe,"request_page",fetch)
+    monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
+    first=probe.collect(tmp_path,max_pages_per_keyword=2)
+    assert first["pagination_complete"] is False
+    assert first["errors"]
+    second=probe.collect(tmp_path,max_pages_per_keyword=2)
+    assert second["pagination_complete"] is True
+    assert second["errors"] == []
+    assert calls == [1,1]
