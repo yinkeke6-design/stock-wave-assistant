@@ -31,11 +31,11 @@ def write_delisted(tmp_path, item=None):
         raw=b"{}";name=f"page-{index}.json";(raw_dir/name).write_bytes(raw)
         page_payloads.append({"keyword":keyword,"page":1,"sha256":hashlib.sha256(raw).hexdigest(),"path":"raw-pages/"+name})
         query_reports.append({"keyword":keyword,"reported_total":0,"rows_fetched":0,"pages_fetched":1,
-                              "reported_total_match":True,"pagination_complete":True})
+                              "reported_total_match":True,"pagination_complete":True,"keyword_scope_verified":True})
     manifest=tmp_path/"delisted-manifest.json"
     manifest.write_text(json.dumps({
         "source_authenticity_verified":True,"pagination_complete":True,
-        "search_keywords":list(keywords),"query_reports":query_reports,"page_payloads":page_payloads,
+        "search_keywords":list(keywords),"query_reports":query_reports,"page_payloads":page_payloads,"search_scope_verified":True,
         "candidate_jsonl":{"path":"delisted.jsonl","rows":len(items),"sha256":hashlib.sha256(body).hexdigest()}
     }),encoding="utf-8")
     return delisted,manifest
