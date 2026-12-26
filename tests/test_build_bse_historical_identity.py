@@ -215,3 +215,18 @@ def test_current_bse_roster_date_wins_over_later_refinancing_pdf_date(tmp_path):
     assert row["source_public_at_verified"] is False
     assert row["source_ipo_pdf_sha256"] is None
     assert row["cninfo_candidate_pdf_sha256"] == "a" * 64
+
+def test_complete_bounded_bse_scope_can_pass_when_all_lifecycle_sources_are_verified(tmp_path):
+    current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]])
+    delisted,delisted_manifest=write_delisted(tmp_path)
+    candidates=tmp_path/"range-candidates.jsonl"
+    candidates.write_text("",encoding="utf-8")
+    range_manifest=tmp_path/"range-manifest.json"
+    range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
+    out=tmp_path/"out"
+    report=build(current,current_manifest,delisted,delisted_manifest,out,
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+    assert report["current_lifecycle_complete"] is True
+    assert report["delisted_lifecycle_complete"] is True
+    assert report["range_lifecycle_complete"] is True
+    assert report["coverage_complete"] is True
