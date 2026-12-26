@@ -990,7 +990,7 @@
   "c2_c6_root_cause_remediation": {
     "updated_at": "2026-12-26",
     "C2": {
-      "status": "remediation_in_progress",
+      "status": "remediation_in_progress_unverified",
       "root_cause": "BSE official delisting disclosure pagination was serial and had no durable page-level resume; workflow bounded each probe, so timeout discarded progress. Historical issuer universe still lacks complete independent official lifecycle roster.",
       "fix_commit": "f57801f5b91bed1e082b8e2e9e53fd6b7bf2765c",
       "changes": [
@@ -1044,7 +1044,14 @@
         "change": "Added actions/cache@v4 restore/save for artifacts/bse-920-code-range keyed by official current-roster CSV SHA256, so completed codes and raw page payloads survive subsequent workflow runs; errors remain retryable.",
         "verification_run_id": "51895707121",
         "verification_status": "queued_at_ledger_update"
-      }
+      },
+      "daily_report_checkpoint_persistence": {
+        "workflow_head_sha": "cbe541d9a1b67d3b4ed6af7e1d20ca5fc0cbd883",
+        "change": "Added actions/cache@v4 for artifacts/bse-daily-reconciliation keyed by BSE official K-line input hash; reconciliation workers reduced from 6 to 2 and inter-request delay set to 0.25s.",
+        "validation_status": "not_yet_run_on_this_workflow_head",
+        "reason": "GitHub contents-API commits after the first workflow run did not produce a new push run; the in-progress run was cancelled by subsequent workflow edits."
+      },
+      "latest_workflow_head_sha": "cbe541d9a1b67d3b4ed6af7e1d20ca5fc0cbd883"
     },
     "C6": {
       "status": "root_cause_confirmed_not_yet_remediated",
