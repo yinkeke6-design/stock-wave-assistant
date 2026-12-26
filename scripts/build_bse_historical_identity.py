@@ -46,23 +46,32 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
             date_valid=bool(re.fullmatch(r"(?:\d{8}|\d{4}-\d{2}-\d{2})",roster_date))
             roster_date_verified=(current_roster_verified and date_valid and date_field in {"xxgprq","fxssrq"})
             pdf_verified=ipo.get("ipoDate_verified") is True and bool(ipo.get("ipoDate")) and bool(ipo.get("source_pdf_sha256"))
-            verified=pdf_verified or roster_date_verified
-            verified_date=ipo.get("ipoDate") if pdf_verified else (roster_date if roster_date_verified else None)
+            # The exchange's own current-roster admission date is authoritative for
+            # the BSE lifecycle. CNINFO title searches can return later refinancing
+            # documents ("向特定对象发行股票上市公告书") for the same issuer.
+            # Such a PDF date must never overwrite the BSE roster's xxgprq/fxssrq.
+            verified=roster_date_verified or (pdf_verified and not roster_date)
+            verified_date=roster_date if roster_date_verified else (ipo.get("ipoDate") if pdf_verified else None)
+            pdf_date=str(ipo.get("ipoDate") or "").replace("-","")
+            roster_date_compact=roster_date.replace("-","")
+            pdf_date_conflict=bool(pdf_verified and roster_date_verified and pdf_date!=roster_date_compact)
             rows[code]={
                 "code":code,"name":str(item.get("name") or ""),
                 "ipoDate":verified_date,"ipoDate_verified":verified,
-                "ipo_date_source_field":("cninfo_official_pdf" if pdf_verified else date_field if roster_date_verified else None),
+                "ipo_date_source_field":date_field if roster_date_verified else ("cninfo_official_pdf" if pdf_verified else None),
+                "cninfo_reported_ipo_date":ipo.get("ipoDate") if pdf_verified else None,
+                "cninfo_ipo_date_conflicts_with_bse_roster":pdf_date_conflict,
                 "outDate":None,"outDate_verified":False,
                 "original_listing_date":str(item.get("list_date") or "") or None,
                 "source_public_at":ipo.get("source_public_at") if pdf_verified else None,
                 "source_public_at_verified":pdf_verified and ipo.get("source_public_at_verified") is True,
                 "source_publication_evidence":ipo.get("source_publication_evidence") or {} if pdf_verified else {},
                 "known_at":known_at,
-                "source_url":ipo.get("source_url") if pdf_verified else BSE_SOURCE,
-                "source_payload_sha256":ipo.get("source_pdf_sha256") if pdf_verified else current_sha,
+                "source_url":BSE_SOURCE if roster_date_verified else (ipo.get("source_url") if pdf_verified else BSE_SOURCE),
+                "source_payload_sha256":current_sha if roster_date_verified else (ipo.get("source_pdf_sha256") if pdf_verified else current_sha),
                 "bse_roster_source_url":BSE_SOURCE,"bse_roster_payload_sha256":current_sha,
                 "source_ipo_pdf_sha256":ipo.get("source_pdf_sha256") if pdf_verified else None,
-                "source_type":"CNINFO official IPO PDF" if pdf_verified else ("BSE official current roster listing-date field" if roster_date_verified else "BSE official current roster; listing date unverified"),
+                "source_type":"BSE official current roster listing-date field" if roster_date_verified else ("CNINFO official IPO PDF" if pdf_verified else "BSE official current roster; listing date unverified"),
                 "row_status":"current",
             }
     delisted_rows=[]
