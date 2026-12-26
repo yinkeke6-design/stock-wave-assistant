@@ -80,6 +80,17 @@ def enrich(input_jsonl: Path, output: Path, downloader=download_pdf, ipo_input_j
     for line_no,line in enumerate(input_jsonl.read_text(encoding="utf-8").splitlines(),1):
         if not line.strip():continue
         row=json.loads(line);code=str(row.get("code") or "")
+        title=str(row.get("announcement_title") or "")
+        risk_notice=any(term in title for term in ("风险提示","可能被","可能因","风险警示","风险公告"))
+        final_notice=any(term in title for term in ("终止上市","终止挂牌","摘牌","退市公告","退市决定")) and not risk_notice
+        if not final_notice:
+            enriched.append({
+                **row,"outDate":None,"outDate_verified":False,
+                "outDate_status":"risk_warning_or_nonfinal_notice",
+                "ipoDate":None,"ipoDate_verified":False,
+                "ipoDate_status":"not_required_for_nonfinal_notice",
+            })
+            continue
         try:
             raw=downloader(str(row["document_url"]))
             text,pages=_read_pdf(raw)
