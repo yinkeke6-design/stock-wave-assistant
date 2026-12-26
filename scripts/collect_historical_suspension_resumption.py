@@ -170,7 +170,7 @@ def collect(
                 ).hexdigest()
                 raw_lines.append(json.dumps({
                     "query_date": query_date,
-                    "source": "AkShare.stock_tfp_em",
+                    "source": {"name": "AkShare.stock_tfp_em", "provider": "AkShare", "endpoint": "stock_tfp_em", "pagination_supported": False},
                     "captured_at": captured,
                     "source_record": source_record,
                     "source_record_sha256": row_hash,
@@ -178,6 +178,31 @@ def collect(
                 event_date, event_date_field = extract_event_date(source_record)
                 normalized_item = {
                     "dataset_id": "historical_suspension_resumption",
+        "coverage": {
+            "complete": False,
+            "limitations": [
+                "AkShare stock_tfp_em exposes no pagination or authoritative historical-universe endpoint.",
+                "Only explicitly queried date windows are covered; continuous historical completeness is not established.",
+                "An empty provider response is empty_unverified, not proof that no suspension/resumption event occurred."
+            ]
+        },
+        "pagination": {
+            "mode": "date_window",
+            "resumed": resumed,
+            "resume_verified": resumed,
+            "checkpoint_file": checkpoint_path.name,
+            "checkpoint_sha256": digest(checkpoint_path),
+            "resume_scope": "cross-run completed date tasks are skipped; failed/empty tasks are retried"
+        },
+        "primary_key_fields": ["row_sha256"],
+        "timestamp_limitations": [
+            "The provider does not supply verified first-publication time or system-known time.",
+            "source_public_at and known_at remain UNKNOWN; observed_at/captured_at record collection time only."
+        ],
+        "time_window": {"start": dates[0], "end": dates[-1]},
+        "parameters": {"requested_dates": dates, "retries": retries, "resume": resume, "max_tasks": max_tasks},
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "run_id": "local-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S"),
                     "query_date": query_date,
                     "query_dates": [query_date],
                     "event_date": event_date,
@@ -232,7 +257,7 @@ def collect(
     }
     manifest = {
         "contract_version": "CONTRACT-v1",
-        "acceptance_tier": "T2_SUPPORTING_EVENT_DATA",
+        "acceptance_tier": "T2_CORPORATE_CONTEXT",
         "acceptance_policy": {
             "purpose": "supporting market-state context for company research; not a core company-fact evidence source",
             "required": ["source attribution", "explicit event date when present in provider row", "raw response archive", "deduplication", "checkpoint resume", "failure and empty-response distinction", "manifest and SHA256"],
