@@ -1,4 +1,5 @@
 name: BSE official delisting disclosure probe
+# C2 checkpoint-cache validation run marker
 on:
   push:
     branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
