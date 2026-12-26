@@ -419,6 +419,8 @@ def validate(
     dataset_id = manifest.get("dataset_id")
     tier = manifest.get("acceptance_tier", "T1_CORE_FACTS")
     expected_tier = DATASET_ACCEPTANCE_TIERS.get(dataset_id) if isinstance(dataset_id, str) else None
+    if expected_tier is None:
+        errors.append(f"dataset_id is not registered in the fixed 33-domain acceptance registry: {dataset_id!r}")
     if tier not in ACCEPTANCE_TIERS:
         errors.append(f"acceptance_tier must be one of {sorted(ACCEPTANCE_TIERS)}")
         tier = "T1_CORE_FACTS"
