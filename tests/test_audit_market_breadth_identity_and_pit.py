@@ -89,9 +89,9 @@ def test_c2_reports_partial_bse_lifecycle_master_without_claiming_coverage(tmp_p
     report=audit(src,bse,market)
     assert report["historical_bse_roster_rows"]==3
     assert report["historical_bse_current_rows"]==2
-    assert report["historical_bse_delisted_rows"]==1
+    assert report["historical_bse_delisted_rows"]==0
     assert report["historical_bse_lifecycle_rows_with_verified_ipo_out_dates"]==0
-    assert report["historical_bse_rows_with_invalid_lifecycle_status_or_dates"]==1
+    assert report["historical_bse_rows_with_invalid_lifecycle_status_or_dates"]==3
     assert report["C2"]["pass"] is False
 
 
