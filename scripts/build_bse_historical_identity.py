@@ -230,7 +230,8 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         and all(x.get("ipoDate_verified") is True and x.get("ipoDate") for x in rows.values() if x.get("row_status")=="current")
     )
     delisted_lifecycle_complete=(
-        delisted_manifest.get("pagination_complete") is True
+        delisted_manifest.get("source_authenticity_verified") is True
+        and delisted_manifest.get("pagination_complete") is True
         and not unverified_final_delistings
         and not delisted_code_conflicts
         and all(x.get("ipoDate_verified") is True and x.get("ipoDate") and
@@ -256,7 +257,8 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         if str(item.get("code") or "") not in verified_delisted_codes
     ]
     official_delisting_complete=(
-        official_delisting_manifest.get("pagination_complete") is True
+        official_delisting_manifest.get("source_authenticity_verified") is True
+        and official_delisting_manifest.get("pagination_complete") is True
         and not official_unmatched_final_delistings
     )
     delisted_lifecycle_complete=(
