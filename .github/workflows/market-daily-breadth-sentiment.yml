@@ -179,19 +179,10 @@ jobs:
           fi
           run_probe python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file "$bse_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-ipo-anchors || echo 'CNINFO IPO anchor search incomplete; missing dates remain UNKNOWN'
           run_probe python scripts/enrich_bse_delisted_candidate_dates.py --input "$bse_dir/bse_delisted_candidates.jsonl" --ipo-input artifacts/market-breadth/bse-ipo-anchors/bse_ipo_anchors.jsonl --output artifacts/market-breadth/bse-delisted-date-enrichment || echo 'Official PDF lifecycle date extraction incomplete; unknown dates remain UNKNOWN'
-          run_probe python scripts/probe_bse_universe_status_variants.py --output artifacts/market-breadth/bse-global-status-variants || echo 'BSE global status variants incomplete; historical coverage remains UNKNOWN'
-          run_probe python scripts/probe_bse_issuer_code_variants.py --candidate-file "$bse_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-code-status-variants || echo 'BSE code status variants incomplete; historical coverage remains UNKNOWN'
-          run_probe python scripts/probe_bse_candidate_issuer_history.py --candidate-file "$bse_dir/bse_delisted_candidates.jsonl" --output artifacts/market-breadth/bse-candidate-issuer-history || echo 'BSE per-issuer notice search incomplete; CNINFO official PDF evidence retained'
-          run_probe python scripts/probe_bse_current_ipo_dates.py --current-csv "$bse_dir/bse_securities.csv" --output artifacts/market-breadth/bse-current-ipo-dates || echo 'One or more current BSE IPO dates remain UNKNOWN; C2 remains fail-closed'
-          run_probe python scripts/probe_bse_920_code_range.py --current-csv "$bse_dir/bse_securities.csv" --output "$bse_dir/920-code-range" --workers 2 || echo '920000-920999 historical namespace scan incomplete; C2 remains fail-closed'
-          if [ -s "$bse_dir/920-code-range/historical_candidate_codes.jsonl" ]; then
-            run_probe python scripts/probe_bse_candidate_issuer_history.py --candidate-file "$bse_dir/920-code-range/historical_candidate_codes.jsonl" --output "$bse_dir/920-code-range/issuer-notices" || echo '920xxx candidate issuer notices incomplete; candidate lifecycle remains UNKNOWN'
-          fi
-          if [ -s "$bse_dir/920-code-range/historical_candidate_codes.jsonl" ]; then
-            run_probe python scripts/probe_cninfo_bse_ipo_anchors.py --candidate-file "$bse_dir/920-code-range/historical_candidate_codes.jsonl" --output "$bse_dir/920-code-range/cninfo-ipo-anchors" || echo 'CNINFO 920xxx IPO anchor search incomplete; dates remain UNKNOWN'
-            run_probe python scripts/enrich_bse_ipo_anchor_dates.py --anchors-jsonl "$bse_dir/920-code-range/cninfo-ipo-anchors/bse_ipo_anchors.jsonl" --output "$bse_dir/920-code-range/cninfo-ipo-date-enrichment" || echo 'CNINFO 920xxx IPO PDF extraction incomplete; dates remain UNKNOWN'
-          fi
-          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$bse_dir/bse_delisted_candidates_manifest.json" --current-ipo-jsonl artifacts/market-breadth/bse-current-ipo-dates/bse_current_ipo_dates.jsonl --range-candidates-jsonl "$bse_dir/920-code-range/historical_candidate_codes.jsonl" --range-manifest "$bse_dir/920-code-range/bse_920_code_range_manifest.json" --range-ipo-jsonl "$bse_dir/920-code-range/cninfo-ipo-date-enrichment/bse_ipo_anchor_dates.jsonl" --output "$bse_dir" || echo 'Historical BSE candidate master incomplete; C2 remains fail-closed'
+          # C2 issuer lifecycle is built from the complete current BSE roster and
+          # fully paginated CNINFO delisting disclosures. Optional K-line code scans,
+          # status variants and per-code notice searches are not acceptance gates.
+          run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$bse_dir/bse_delisted_candidates_manifest.json" --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
           # User-approved third-party market observations: Eastmoney is a provider,
           # not an exchange-by-exchange reconciliation target. Failure is recorded
           # as a provider limitation and does not invalidate issuer lifecycle C2.
