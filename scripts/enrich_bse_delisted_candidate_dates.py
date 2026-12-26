@@ -29,7 +29,14 @@ def date_text(match) -> str:
     from datetime import date
     return date(y, m, d).isoformat()
 
+def _compact_pdf_text(text: str) -> str:
+    # PDF extractors often split a single Chinese word across visual line wraps
+    # (for example "终止\\n上市"). Remove layout whitespace before semantic matching.
+    return re.sub(r"\\s+", "", text)
+
+
 def _extract_dates(text: str, patterns: tuple[re.Pattern, ...], field: str, status: str) -> dict:
+    text = _compact_pdf_text(text)
     matches=[]
     for pattern in patterns:
         for match in pattern.finditer(text):
@@ -46,6 +53,35 @@ def extract_out_date(text: str) -> dict:
     return _extract_dates(text,OUT_PATTERNS,"outDate","no_explicit_effective_date")
 
 def extract_ipo_date(text: str) -> dict:
+    # For issuers converted from the NEEQ to BSE at the exchange's founding,
+    # official transition notices say "同年11月15日...身份转换为北交所上市公司".
+    # Resolve "同年" only from the nearest preceding explicit four-digit year,
+    # and require the BSE-establishment / issuer-conversion wording in the same clause.
+    compact = _compact_pdf_text(text)
+    transition = re.search(
+        r"同年(\\d{1,2})月(\\d{1,2})日.{0,80}(?:北京证券交易所设立|身份转换为北交所上市公司)",
+        compact,
+    )
+    if transition:
+        preceding_years = re.findall(r"(20\\d{2})年", compact[:transition.start()])
+        if preceding_years:
+            from datetime import date
+            year = int(preceding_years[-1])
+            month, day = map(int, transition.groups())
+            try:
+                value = date(year, month, day).isoformat()
+                return {
+                    "ipoDate": value,
+                    "ipoDate_verified": True,
+                    "ipoDate_evidence": [{
+                        "date": value,
+                        "evidence": compact[max(0, transition.start()-100):transition.end()+100],
+                        "basis": "explicit_same_year_bse_issuer_conversion_notice",
+                    }],
+                    "ipoDate_status": "verified_bse_exchange_conversion_date",
+                }
+            except ValueError:
+                pass
     return _extract_dates(text,IPO_PATTERNS,"ipoDate","no_explicit_first_listing_date")
 
 def download_pdf(url: str, timeout: int = 30) -> bytes:
@@ -104,8 +140,24 @@ def enrich(input_jsonl: Path, output: Path, downloader=download_pdf, ipo_input_j
             ipo_dates=sorted({m["ipoDate"] for m in matches if m.get("ipoDate_verified")})
             if len(ipo_dates)==1:
                 ipo_fields={"ipoDate":ipo_dates[0],"ipoDate_verified":True,"ipoDate_evidence":[m for m in matches if m.get("ipoDate")==ipo_dates[0]]}
+            elif not ipo_dates:
+                # Some transfer-out notices also preserve the issuer's explicit
+                # BSE founding-day conversion date. Use that first-party evidence
+                # rather than leaving a valid BSE admission date UNKNOWN.
+                transition_ipo=extract_ipo_date(text)
+                if transition_ipo.get("ipoDate_verified") is True:
+                    ipo_fields={
+                        **transition_ipo,
+                        "ipoDate_evidence":transition_ipo.get("ipoDate_evidence",[]),
+                        "source_ipo_pdf_sha256":sha256(raw),
+                        "source_ipo_pdf_pages":pages,
+                        "source_ipo_document_url":row.get("document_url"),
+                        "ipo_date_evidence_kind":"bse_transition_date_in_official_delisting_notice",
+                    }
+                else:
+                    ipo_fields={"ipoDate":None,"ipoDate_verified":False,"ipoDate_evidence":matches,"ipoDate_status":"no_explicit_first_listing_date"}
             else:
-                ipo_fields={"ipoDate":None,"ipoDate_verified":False,"ipoDate_evidence":matches,"ipoDate_status":"conflicting_dates" if len(ipo_dates)>1 else "no_explicit_first_listing_date"}
+                ipo_fields={"ipoDate":None,"ipoDate_verified":False,"ipoDate_evidence":matches,"ipoDate_status":"conflicting_dates"}
             enriched.append({
                 **row,**parsed,**ipo_fields,
                 "source_pdf_sha256":sha256(raw),"source_pdf_bytes":len(raw),"source_pdf_pages":pages,
