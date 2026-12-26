@@ -104,8 +104,15 @@ def test_cninfo_transient_query_error_is_cleared_after_successful_resume(tmp_pat
     first=probe.collect(tmp_path,max_pages_per_keyword=2)
     assert first["pagination_complete"] is False
     assert first["errors"]
+    assert first["retryable_failure"] is True
+    checkpoint=json.loads((tmp_path/"checkpoint.json").read_text())
+    query_id=f"{probe.KEYWORDS[0]}|2026-01-01~2026-12-26"
+    assert checkpoint["keywords"][query_id]["retryable_failure"] is True
+    # A new workflow invocation resumes the exact failed page; it does not
+    # repeatedly hammer the unavailable endpoint within the original run.
     second=probe.collect(tmp_path,max_pages_per_keyword=2)
     assert second["pagination_complete"] is True
+    assert second["retryable_failure"] is False
     assert second["errors"] == []
     assert calls == [1,1]
 
