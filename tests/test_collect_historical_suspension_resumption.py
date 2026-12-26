@@ -16,7 +16,9 @@ def test_raw_normalized_manifest_and_unknown_pit(tmp_path):
     assert (tmp_path / "raw_provider_rows.jsonl").exists()
     normalized = tmp_path / "normalized_candidates.jsonl"
     row = json.loads(normalized.read_text().splitlines()[0])
-    assert row["event_date"] == "UNKNOWN"
+    assert row["event_date"] == "2026-01-02"
+    assert row["event_date_basis"] == "停牌时间"
+    assert row["observed_at"] == row["captured_at"]
     assert row["report_period"] is None
     assert result["raw_sha256"] and result["normalized_sha256"]
 
@@ -79,3 +81,14 @@ def test_partial_stop_then_resume_records_skips_and_is_idempotent(tmp_path):
     assert second["processed_this_run"] == 1
     assert len(calls) == 2
     assert len((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()) == 2
+
+
+def test_event_date_is_never_inferred_from_query_date(tmp_path):
+    def provider(date):
+        return [{"证券代码": "600000", "停牌原因": "重大事项"}]
+    collect(["20260102"], tmp_path, provider=provider)
+    row = json.loads((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()[0])
+    assert row["query_date"] == "20260102"
+    assert row["event_date"] == "UNKNOWN"
+    assert row["event_date_basis"] is None
+
