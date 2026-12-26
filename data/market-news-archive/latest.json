@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2026-12-26T06-58Z",
-  "captured_at_utc": "2026-12-26T06:58:30.006567+00:00",
+  "snapshot_id": "2026-12-26T19-16Z",
+  "captured_at_utc": "2026-12-26T19:16:27.424371+00:00",
   "sources": {
     "news": {
       "ok": true,
@@ -52,7 +52,7 @@
     },
     "themes": {
       "ok": true,
-      "count": 8,
+      "count": 9,
       "requested_codes": 49
     },
     "announcements": {
