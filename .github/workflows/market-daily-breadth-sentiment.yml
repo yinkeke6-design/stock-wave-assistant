@@ -1,5 +1,6 @@
 name: Market daily breadth sentiment collector tests and bounded smoke
 # Gate raw/normalized natural-key uniqueness, BSE identity coverage and strict PIT.
+# Notice parsing is title-anchored and requires explicit effective-date wording; live CNINFO queries are bounded-parallel.
 on:
   pull_request:
     paths:
