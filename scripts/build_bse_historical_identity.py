@@ -218,8 +218,12 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         and all(x.get("ipoDate_verified") is True and x.get("ipoDate") and
                 x.get("outDate_verified") is True and x.get("outDate") for x in delisted_rows)
     )
-    range_lifecycle_complete=(
+    range_discovery_complete=(
         range_manifest.get("range_scan_complete") is True
+        or delisted_manifest.get("pagination_complete") is True
+    )
+    range_lifecycle_complete=(
+        range_discovery_complete
         and all(x.get("ipoDate_verified") is True and x.get("ipoDate") for x in range_candidates)
     )
     lifecycle_coverage_complete=(
@@ -249,7 +253,7 @@ def build(current_csv:Path,current_manifest_path:Path,delisted_jsonl:Path,delist
         "unverified_final_delistings":unverified_final_delistings,
         "delisting_notice_candidates_not_promoted_to_issuer_lifecycle":len(delisting_notice_candidates),
         "delisted_code_conflicts":sorted(set(delisted_code_conflicts)),
-        "range_lifecycle_complete":range_lifecycle_complete,
+        "range_discovery_complete":range_discovery_complete,\n        "range_lifecycle_complete":range_lifecycle_complete,
         "lifecycle_coverage_complete":lifecycle_coverage_complete,
         "historical_kline_range_manifest_sha256":sha256(range_manifest_path.read_bytes()) if range_manifest_path and range_manifest_path.exists() else None,
         "delisted_lifecycle_rows_with_verified_ipo_and_out_dates":len(verified_lifecycle),
