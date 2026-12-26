@@ -55,6 +55,7 @@ def test_cninfo_repeated_nonempty_page_fails_closed_and_checkpoints_stall(tmp_pa
         "announcementTitle":"终止上市暨摘牌公告","adjunctUrl":f"2026/12/a-{i}.pdf"
     } for i in range(30)]}
     calls=[]
+    monkeypatch.setattr(probe,"KEYWORDS",(probe.KEYWORDS[0],))
     monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-31"),))
     monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:(calls.append((keyword,page)) or payload))
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
