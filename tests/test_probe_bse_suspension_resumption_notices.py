@@ -107,7 +107,7 @@ def test_verified_delisting_date_closes_final_suspension_interval(tmp_path):
         "adjunctUrl":"2026/S1.pdf"}]},ensure_ascii=False),encoding="utf-8")
     bars=root/"bars.jsonl"
     bars.write_text("".join(json.dumps({"code":"920305","trade_date":day,
-        "turnover_cny":0,"volume_shares":0})+"\\n" for day in
+        "turnover_cny":0,"volume_shares":0})+"\n" for day in
         ("2026-04-30","2026-05-06","2026-07-08")),encoding="utf-8")
     report=collect([pages],root,bars,root/"out",downloader=lambda _:b"%PDF",
         pdf_reader=lambda _:( "公司股票自2026年4月30日开市起停牌。",1))
