@@ -118,3 +118,11 @@ def test_cninfo_underreported_total_record_does_not_skip_a_full_page_successor(t
     assert seen==[1,2]
     assert rows[0]["ipoDate_verified"] is True
     assert report["coverage_complete"] is True
+
+
+def test_refinancing_listing_documents_are_not_accepted_as_initial_ipo_anchors(tmp_path):
+    from scripts.probe_bse_current_ipo_dates import is_initial_bse_listing_title
+    assert is_initial_bse_listing_title("首次公开发行股票并在北京证券交易所上市公告书")
+    assert not is_initial_bse_listing_title("向特定对象发行股票上市公告书")
+    assert not is_initial_bse_listing_title("上市保荐书")
+    assert not is_initial_bse_listing_title("关于公司2026年度向特定对象发行股票的上市公告书")
