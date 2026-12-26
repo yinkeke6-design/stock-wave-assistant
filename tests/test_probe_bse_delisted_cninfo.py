@@ -20,6 +20,8 @@ def test_cninfo_delisted_candidate_retains_official_timestamp_and_payload_hash(t
     assert len(rows[0]["source_payload_sha256"]) == 64
     assert rows[0]["ipoDate"] is None and rows[0]["outDate"] is None
     assert report["coverage_complete"] is False
+    assert set(x["keyword"] for x in report["query_reports"]) == set(probe.KEYWORDS)
+    assert len(report["query_reports"]) == 6
 
 def test_cninfo_delisted_probe_proves_short_page_termination_without_claiming_total(tmp_path, monkeypatch):
     payload={"announcements":[{"secCode":"830001","announcementId":"x","announcementTime":1}]}
