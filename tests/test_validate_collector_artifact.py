@@ -596,7 +596,7 @@ def test_t2_accepts_documented_unknown_publication_times_and_partial_coverage(tm
     row["observed_at"] = "2026-12-26T15:00:00+00:00"
     row.pop("source_public_at_evidence", None)
     row.pop("known_at_evidence", None)
-    normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
     manifest["files"]["normalized"] = file_ref(normalized)
     path.write_text(json.dumps(manifest), encoding="utf-8")
 
@@ -645,7 +645,6 @@ def test_t3_auxiliary_feed_does_not_require_strict_pit_or_kill_resume(tmp_path):
     }
     manifest.pop("pagination")
     manifest["tests"].pop("forced_kill_resume_passed")
-    manifest["tests"].pop("forced_kill_resume_run_id")
     path = write_artifact(tmp_path, manifest)
     result = validate(path)
     assert result["status"] == "PASS", result["errors"]
