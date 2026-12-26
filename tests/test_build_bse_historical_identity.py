@@ -21,7 +21,8 @@ def write_current(tmp_path, rows, complete=True):
 
 def write_delisted(tmp_path, item=None):
     delisted=tmp_path/"delisted.jsonl"
-    delisted.write_text((json.dumps(item,ensure_ascii=False)+"\n") if item else "",encoding="utf-8")
+    items=item if isinstance(item,list) else ([item] if item else [])
+    delisted.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in items),encoding="utf-8")
     manifest=tmp_path/"delisted-manifest.json"
     manifest.write_text(json.dumps({"source_authenticity_verified":True,"pagination_complete":True}),encoding="utf-8")
     return delisted,manifest
