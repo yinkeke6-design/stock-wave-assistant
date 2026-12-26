@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 from typing import Any
 
 GOOD_STATUSES = {"acquired", "completed"}
-CONTEXT_STATUSES = GOOD_STATUSES | {"candidate_rows_acquired", "acquired_unverified"}
+CONTEXT_STATUSES = GOOD_STATUSES | {"candidate_rows_acquired", "acquired_unverified", "empty_unverified"}
 PIT_FIELDS = ("report_period", "source_public_at", "known_at", "captured_at")
 TRUSTED_SOURCE_HOSTS = {"sse.com.cn", "szse.cn", "bse.cn", "cninfo.com.cn", "csrc.gov.cn", "pbc.gov.cn", "gov.cn"}
 ACCEPTANCE_TIERS = {"T1_CORE_FACTS", "T2_CORPORATE_CONTEXT", "T3_MARKET_AUXILIARY"}
