@@ -106,11 +106,11 @@ def test_enrich_uses_explicit_bse_conversion_date_from_delisting_pdf(tmp_path, m
         "code": "833994",
         "announcement_title": "关于公司股票在北京证券交易所终止上市的公告",
         "document_url": "https://static.cninfo.com.cn/finalpage/2022-07-22/1214121811.PDF",
-    }, ensure_ascii=False) + "\\n", encoding="utf-8")
+    }, ensure_ascii=False) + "\n", encoding="utf-8")
     pdf_text = (
         "公司于2021年8月31日召开临时股东大会，"
         "同年11月15日北京证券交易所设立，公司身份转换为北交所上市公司。"
-        "同意公司于2022年7月25日起在北交所终止\\n上市。"
+        "同意公司于2022年7月25日起在北交所终止\n上市。"
     )
     monkeypatch.setattr(module, "_read_pdf", lambda _raw: (pdf_text, 1))
     report = module.enrich(source, tmp_path / "out", downloader=lambda _url: b"%PDF-test")
