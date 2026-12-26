@@ -26,6 +26,14 @@ def write_delisted(tmp_path, item=None):
     manifest.write_text(json.dumps({"pagination_complete":True}),encoding="utf-8")
     return delisted,manifest
 
+
+def write_official_delistings(tmp_path, rows=None, complete=True):
+    data=tmp_path/"official-delistings.jsonl"
+    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\\n" for row in (rows or [])),encoding="utf-8")
+    manifest=tmp_path/"official-delistings-manifest.json"
+    manifest.write_text(json.dumps({"pagination_complete":complete}),encoding="utf-8")
+    return data,manifest
+
 def test_bse_identity_master_verifies_current_dates_from_complete_official_roster_and_keeps_delisted_separate(tmp_path):
     current,current_manifest=write_current(tmp_path,[
         ["920000","安徽凤凰","20201223","xxgprq"],
@@ -39,8 +47,10 @@ def test_bse_identity_master_verifies_current_dates_from_complete_official_roste
         "source_pdf_sha256":"a"*64,"source_pdf_pages":3,"ipoDate_evidence":[{"source_ipo_pdf_sha256":"b"*64}]
     }
     delisted,delisted_manifest=write_delisted(tmp_path,delisted_item)
+    official,official_manifest=write_official_delistings(tmp_path)
     out=tmp_path/"out"
-    report=build(current,current_manifest,delisted,delisted_manifest,out)
+    report=build(current,current_manifest,delisted,delisted_manifest,out,
+                 official_delisting_jsonl=official,official_delisting_manifest_path=official_manifest)
     rows=[json.loads(x) for x in (out/"bse_historical_identity.jsonl").read_text(encoding="utf-8").splitlines()]
     assert report["combined_unique_codes"]==3
     assert report["delisted_lifecycle_rows_with_verified_ipo_and_out_dates"]==1
@@ -79,7 +89,8 @@ def test_bse_identity_master_retains_920xxx_kline_only_candidates_without_promot
     range_manifest.write_text(json.dumps({"range_scan_complete":False}),encoding="utf-8")
     out=tmp_path/"out"
     report=build(current,current_manifest,delisted,delisted_manifest,out,
-                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest,
+                 official_delisting_jsonl=official,official_delisting_manifest_path=official_manifest)
     rows=[json.loads(x) for x in (out/"bse_historical_identity.jsonl").read_text().splitlines()]
     candidate=next(x for x in rows if x["code"]=="920305")
     assert report["historical_kline_candidate_rows"]==1
@@ -219,6 +230,7 @@ def test_current_bse_roster_date_wins_over_later_refinancing_pdf_date(tmp_path):
 def test_complete_bounded_bse_scope_can_pass_when_all_lifecycle_sources_are_verified(tmp_path):
     current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]])
     delisted,delisted_manifest=write_delisted(tmp_path)
+    official,official_manifest=write_official_delistings(tmp_path)
     candidates=tmp_path/"range-candidates.jsonl"
     candidates.write_text("",encoding="utf-8")
     range_manifest=tmp_path/"range-manifest.json"
@@ -239,11 +251,15 @@ def test_current_issuer_delisting_risk_warning_is_not_promoted_to_delisted_ident
         "document_url":"https://static.cninfo.com.cn/risk.pdf","source_pdf_sha256":"a"*64
     }
     delisted,delisted_manifest=write_delisted(tmp_path,warning)
+    official,official_manifest=write_official_delistings(tmp_path,[{
+        "code":"920023","title":"关于公司股票可能被实施重大违法强制退市的风险提示公告"
+    }])
     candidates=tmp_path/"range-candidates.jsonl";candidates.write_text("",encoding="utf-8")
     range_manifest=tmp_path/"range-manifest.json";range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
     out=tmp_path/"out"
     report=build(current,current_manifest,delisted,delisted_manifest,out,
-                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest,
+                 official_delisting_jsonl=official,official_delisting_manifest_path=official_manifest)
     rows=[json.loads(x) for x in (out/"bse_historical_identity.jsonl").read_text().splitlines()]
     assert len(rows)==1 and rows[0]["row_status"]=="current"
     assert report["delisted_candidate_rows"]==0
@@ -267,10 +283,12 @@ def test_unverified_final_delisting_notice_keeps_lifecycle_coverage_blocked(tmp_
 def test_complete_cninfo_delisting_pagination_replaces_unneeded_per_code_kline_scan(tmp_path):
     current,current_manifest=write_current(tmp_path,[["920000","安徽凤凰","20201223","xxgprq"]])
     delisted,delisted_manifest=write_delisted(tmp_path)
+    official,official_manifest=write_official_delistings(tmp_path)
     candidates=tmp_path/"range-candidates.jsonl";candidates.write_text("",encoding="utf-8")
     out=tmp_path/"out"
     report=build(current,current_manifest,delisted,delisted_manifest,out,
-                 range_candidates_jsonl=candidates)
+                 range_candidates_jsonl=candidates,
+                 official_delisting_jsonl=official,official_delisting_manifest_path=official_manifest)
     assert report["range_discovery_complete"] is True
     assert report["range_lifecycle_complete"] is True
     assert report["coverage_complete"] is True
