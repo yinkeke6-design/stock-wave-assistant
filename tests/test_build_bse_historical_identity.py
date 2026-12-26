@@ -29,7 +29,7 @@ def write_delisted(tmp_path, item=None):
 
 def write_official_delistings(tmp_path, rows=None, complete=True):
     data=tmp_path/"official-delistings.jsonl"
-    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\\n" for row in (rows or [])),encoding="utf-8")
+    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in (rows or [])),encoding="utf-8")
     manifest=tmp_path/"official-delistings-manifest.json"
     manifest.write_text(json.dumps({"pagination_complete":complete}),encoding="utf-8")
     return data,manifest
@@ -237,7 +237,8 @@ def test_complete_bounded_bse_scope_can_pass_when_all_lifecycle_sources_are_veri
     range_manifest.write_text(json.dumps({"range_scan_complete":True}),encoding="utf-8")
     out=tmp_path/"out"
     report=build(current,current_manifest,delisted,delisted_manifest,out,
-                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest)
+                 range_candidates_jsonl=candidates,range_manifest_path=range_manifest,
+                 official_delisting_jsonl=official,official_delisting_manifest_path=official_manifest)
     assert report["current_lifecycle_complete"] is True
     assert report["delisted_lifecycle_complete"] is True
     assert report["range_lifecycle_complete"] is True
