@@ -182,10 +182,8 @@ jobs:
           # fully paginated CNINFO delisting disclosures. Optional K-line code scans,
           # status variants and per-code notice searches are not acceptance gates.
           run_probe python scripts/build_bse_historical_identity.py --current-csv "$bse_dir/bse_securities.csv" --current-manifest "$bse_dir/bse_probe_manifest.json" --delisted-jsonl artifacts/market-breadth/bse-delisted-date-enrichment/bse_delisted_candidates_enriched.jsonl --delisted-manifest "$delisted_dir/bse_delisted_candidates_manifest.json" --output "$bse_dir" || echo 'Historical BSE issuer lifecycle master incomplete; C2 remains fail-closed'
-          # User-approved third-party market observations: Eastmoney is a provider,
-          # not an exchange-by-exchange reconciliation target. Failure is recorded
-          # as a provider limitation and does not invalidate issuer lifecycle C2.
-          run_probe python scripts/probe_bse_eastmoney.py --output "$bse_dir/third-party-eastmoney" || echo 'Eastmoney third-party BSE K-lines unavailable in this run; provider gap retained, no official daily-bar reconciliation required.'
+          # C2/C6 acceptance is independent of optional third-party BSE K-line coverage.
+          # Market quote provider acquisition is validated by its own data-domain gate.
           python scripts/audit_market_breadth_identity_and_pit.py --source-audit artifacts/market-breadth/source-audit --bse-dir "$bse_dir" --market-dir artifacts/market-breadth/output
           audit_rc=$?
           printf '%s\t%s\n' "$audit_rc" "C2_C6_AUDIT" >> "$probe_status"
