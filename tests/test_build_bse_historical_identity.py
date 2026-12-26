@@ -211,3 +211,7 @@ def test_current_bse_roster_date_wins_over_later_refinancing_pdf_date(tmp_path):
     assert row["cninfo_reported_ipo_date"] == "2026-02-05"
     assert row["cninfo_ipo_date_conflicts_with_bse_roster"] is True
     assert row["source_url"] == "https://www.bse.cn/nqxxController/nqxxCnzq.do"
+    assert row["source_public_at"] is None
+    assert row["source_public_at_verified"] is False
+    assert row["source_ipo_pdf_sha256"] is None
+    assert row["cninfo_candidate_pdf_sha256"] == "a" * 64
