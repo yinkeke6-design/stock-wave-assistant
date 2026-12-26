@@ -179,6 +179,16 @@ def collect(output: Path, max_pages_per_keyword: int = 2) -> dict:
                 expected_total = total
             raw_bytes = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
             digest = sha256(raw_bytes)
+            # CNINFO can silently ignore pageNum and return page 1 repeatedly.
+            # Do not checkpoint hundreds of identical full pages as if they were
+            # historical coverage: that creates an endless false pagination run.
+            prior_same_keyword = [item for item in page_hashes if item.get("keyword") == keyword]
+            if any(item.get("sha256") == digest and int(item.get("rows") or 0) > 0
+                   for item in prior_same_keyword):
+                raise RuntimeError(
+                    f"CNINFO pagination stalled for {keyword!r}: page {page} repeats an earlier "
+                    "non-empty payload; pageNum is not advancing, coverage remains incomplete"
+                )
             page_name = f"{len(page_hashes) + 1:05d}-{keyword[:12]}-page-{page:04d}.json"
             page_path = page_dir / page_name
             tmp_page = page_path.with_suffix(".json.tmp")
