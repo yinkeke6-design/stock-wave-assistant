@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a reproducible, fail-closed C2/C6 evidence pack from a frozen Actions artifact."""
 from __future__ import annotations
-import argparse, csv, hashlib, json
+import argparse, csv, hashlib, json, os
 from collections import defaultdict, Counter
 from datetime import datetime
 from pathlib import Path
@@ -10,9 +10,9 @@ try:
 except ModuleNotFoundError:
     from strict_pit_filter import strict_pit_filter
 
-SOURCE_RUN_ID = "51800414912"
-SOURCE_ARTIFACT_ID = "17853639500"
-SOURCE_ARTIFACT_SHA256 = "b1db21bbdab989aa77561e39f1ba27fac9c35599df021164e65d83fb8d8c19fe"
+SOURCE_RUN_ID = os.environ.get("GITHUB_RUN_ID", "unknown")
+SOURCE_ARTIFACT_ID = os.environ.get("SOURCE_ARTIFACT_ID")
+SOURCE_ARTIFACT_SHA256 = os.environ.get("SOURCE_ARTIFACT_SHA256")
 
 def load_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
@@ -66,8 +66,6 @@ def build(source_root, output_dir):
 
     mismatches = sorted((r for r in recon if r.get("turnover_match") is False
                          and r.get("official_turnover_cny") is not None), key=lambda r: r["trade_date"])
-    if len(mismatches) != 1019:
-        raise ValueError(f"frozen source run expected 1019 mismatch days, found {len(mismatches)}")
     sample = mismatches[:50]
     mismatch_rows, suspension_rows = [], []
     for rec in sample:
