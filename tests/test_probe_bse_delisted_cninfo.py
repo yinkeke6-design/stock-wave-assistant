@@ -17,7 +17,8 @@ def test_cninfo_delisted_candidate_retains_official_timestamp_and_payload_hash(t
         "退市公告":"股票<em>退市</em>公告",
         "摘牌公告":"股票<em>摘牌</em>公告",
     }
-    monkeypatch.setattr(probe,"request_page",lambda keyword,page:{
+    monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-31"),))
+    monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:{
         "totalRecord":1,"announcements":[{**payload["announcements"][0],"announcementTitle":titles[keyword]}]
     } if page==1 else {"totalRecord":1,"announcements":[]})
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
@@ -32,12 +33,13 @@ def test_cninfo_delisted_candidate_retains_official_timestamp_and_payload_hash(t
     assert report["coverage_complete"] is False
     assert report["search_scope_verified"] is True
     assert all(x["keyword_scope_verified"] for x in report["query_reports"])
-    assert set(x["keyword"] for x in report["query_reports"]) == set(probe.KEYWORDS)
+    assert set(x["search_keyword"] for x in report["query_reports"]) == set(probe.KEYWORDS)
     assert len(report["query_reports"]) == 6
 
 def test_cninfo_delisted_probe_proves_short_page_termination_without_claiming_total(tmp_path, monkeypatch):
     payload={"announcements":[{"secCode":"830001","announcementId":"x","announcementTime":1}]}
-    monkeypatch.setattr(probe,"request_page",lambda keyword,page:payload if page==1 else {"announcements":[]})
+    monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-31"),))
+    monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:payload if page==1 else {"announcements":[]})
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
     report=probe.collect(tmp_path)
     assert report["pagination_complete"] is True
@@ -53,7 +55,8 @@ def test_cninfo_repeated_nonempty_page_fails_fast_instead_of_faking_coverage(tmp
         "announcementTitle":"终止上市暨摘牌公告","adjunctUrl":"2026/12/a.pdf"
     }]}
     calls=[]
-    monkeypatch.setattr(probe,"request_page",lambda keyword,page:(calls.append((keyword,page)) or payload))
+    monkeypatch.setattr(probe,"DATE_WINDOWS",(("2026-01-01","2026-12-31"),))
+    monkeypatch.setattr(probe,"request_page",lambda keyword,page,start_date,end_date:(calls.append((keyword,page)) or payload))
     monkeypatch.setattr(probe.time,"sleep",lambda _seconds:None)
     try:
         probe.collect(tmp_path,max_pages_per_keyword=10)
