@@ -65,7 +65,7 @@ jobs:
           import json
           from pathlib import Path
           m = json.loads(Path("artifacts/calendar-range-probe/manifest.json").read_text())
-          assert m["calendar_source"] == "AkShare.tool_trade_date_hist_sina"
+          assert m["calendar_source"] == "AkShare.calendar_trade_date_hist_sina"
           assert m["coverage"]["calendar_dates_enumerated"] > 0
           assert m["full_history_coverage_verified"] is False
           assert m["coverage"]["scope"].startswith("requested trading-date interval only")
