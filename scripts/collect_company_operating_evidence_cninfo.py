@@ -55,6 +55,15 @@ def persist_task_checkpoint(task_file, task):
         checkpoint.flush()
         os.fsync(checkpoint.fileno())
 
+def write_durable(path, content, binary=False):
+    """Write an artifact and force its bytes to disk before checkpointing it."""
+    mode = 'wb' if binary else 'w'
+    kwargs = {} if binary else {'encoding': 'utf-8'}
+    with Path(path).open(mode, **kwargs) as handle:
+        handle.write(content)
+        handle.flush()
+        os.fsync(handle.fileno())
+
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200,delay=.2):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
@@ -98,10 +107,10 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
             try:
              body=request_bytes(pdf_url,timeout=60)
              if not body.startswith(b'%PDF'): raise RuntimeError('not a PDF')
-             digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
+             digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; write_durable(pdfdir/name, body, binary=True)
              extracted=extract_pdf_text(body); text_name=None
              if extracted['status']=='extracted':
-              text_name=f'{aid}_{digest[:12]}.txt'; (pdfdir/text_name).write_text(extracted['text'],encoding='utf-8')
+              text_name=f'{aid}_{digest[:12]}.txt'; write_durable(pdfdir/text_name, extracted['text'])
              published=item.get('announcementTime') or item.get('announcementTimeStr')
              row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'text_path':f'pdf/{text_name}' if text_name else None,'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],'text_extraction_error':extracted.get('error'),'source':'CNINFO'}
              out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno())
@@ -126,11 +135,11 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
          except Exception as e:
           task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
          tasks.append(task); persist_task_checkpoint(task_file,task)
-    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
+    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'query_tasks_complete':bool(tasks) and all(t.get('terminal_page_verified') is True and t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','query_tasks_complete only means the requested keyword-market windows reached terminal pages; coverage_complete remains false until domain-level historical coverage is independently demonstrated.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
     (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/company-operating-evidence'); p.add_argument('--page-size',type=int,default=30); p.add_argument('--max-pages',type=int,default=200); a=p.parse_args()
  try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),a.page_size,a.max_pages)
  except Exception as e: print(f'collector failed: {type(e).__name__}: {e}',file=__import__('sys').stderr); return 1
- print(json.dumps({'counts':r['counts'],'errors':len(r['errors']),'coverage_complete':r['coverage_complete']},ensure_ascii=False)); return 1 if any(t['status']=='failed' for t in r['tasks']) else 0
+ print(json.dumps({'counts':r['counts'],'errors':len(r['errors']),'query_tasks_complete':r['query_tasks_complete'],'coverage_complete':r['coverage_complete']},ensure_ascii=False)); return 1 if any(t['status']=='failed' for t in r['tasks']) else 0
 if __name__=='__main__': raise SystemExit(main())
