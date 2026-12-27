@@ -57,7 +57,7 @@ def persist_task_checkpoint(task_file, task):
 
 def append_durable_jsonl(path, record):
     with Path(path).open('a',encoding='utf-8') as handle:
-        handle.write(json.dumps(record,ensure_ascii=False,default=str)+'\\n')
+        handle.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
         handle.flush(); os.fsync(handle.fileno())
 
 def write_durable(path, content, binary=False):
