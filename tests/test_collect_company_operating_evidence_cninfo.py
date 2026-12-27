@@ -90,7 +90,7 @@ def test_cninfo_market_routes_use_market_specific_column(monkeypatch):
     for market, column in expected.items():
         captured = {}
         def fake_request(url, data=None, **kwargs):
-            captured.update(parse_qs(data.decode('utf-8')))
+            captured.update(parse_qs(data.decode('utf-8'), keep_blank_values=True))
             return b'{"announcements":null,"totalRecordNum":0,"totalpages":0}'
         monkeypatch.setattr(mod, 'request_bytes', fake_request)
         result = mod.query('测试', market, '2026-12-01', '2026-12-02', 1, 20)
