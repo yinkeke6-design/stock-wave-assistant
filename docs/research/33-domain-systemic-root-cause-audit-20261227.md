@@ -160,3 +160,12 @@
 - Actions run `52111014038`：`47 passed`，测试运行绑定PR #184当前HEAD `4fa07910215ea65654d040e29a3f355d4d7aee15`。
 
 该修复只关闭“分级注册表漂移”这一共享门禁缺陷，不代表任何具体数据域已通过采集验收。
+
+
+## 九、最新CI复核与证据边界（2026-12-27 23:05 +08:00）
+
+- PR #184 最新HEAD：`991f03f9a17cbe74ca24c68041c2a8acbad40b48`。
+- Collector artifact contract tests run `52114647759`：成功；日志明确为 `49 passed in 0.17s`。此前3项夹具问题已在该提交后的测试中消除。
+- Historical A-share data audit run `52114647799`：workflow显示success，但本次PR事件只执行了 `BaoStock shard 0`，其日志是20个合成shard的合并器测试（`PASS: 20 synthetic shards merged`），并提示 `baostock-output/` 没有文件、没有上传artifact；`assemble`与通知步骤均skipped。因此该run不能作为任何真实历史采集、33域扫描或数据验收证据。
+- 这暴露一个新的证据展示问题：不能把历史行情审计workflow的PR单元测试成功误读为33域审计成功。后续看板必须把`workflow_test_pass`、`live_source_smoke`、`artifact_created`、`domain_contract_pass`分开显示；缺artifact时不得显示“采集成功”。
+- 本轮未改变main、未合并PR、未部署、未开启正式全市场采集。32个未完成域仍未获得逐域真实产物验收；49项共享测试通过只证明共享验收器回归，不替代域级验收。
