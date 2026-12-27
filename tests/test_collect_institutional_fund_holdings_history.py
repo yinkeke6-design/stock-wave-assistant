@@ -36,3 +36,32 @@ def test_quarter_ends_excludes_future_reporting_periods():
     assert quarter_ends(2026, 2026, as_of=date(2026, 12, 24)) == [
         "20260331", "20260630", "20260930"
     ]
+
+
+def test_completed_tasks_resume_without_requery_or_duplicate_rows(tmp_path):
+    calls = {"n": 0}
+    def provider(symbol, date):
+        calls["n"] += 1
+        return [{"股票代码": "600000", "股票简称": "浦发银行", "持股总数": 100}]
+    first = collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    second = collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    rows = [json.loads(x) for x in (tmp_path / "institutional_holdings.jsonl").read_text().splitlines()]
+    assert calls["n"] == 1
+    assert len(rows) == 1
+    assert second["counts"]["skipped_completed"] == 1
+    assert second["cumulative_rows"] == 1
+    assert rows[0]["normalized_record"]["security_code"] == "600000"
+
+
+def test_empty_provider_task_is_retryable(tmp_path):
+    calls = {"n": 0}
+    def provider(symbol, date):
+        calls["n"] += 1
+        return [] if calls["n"] == 1 else [{"股票代码": "600000", "持股总数": 100}]
+    first = collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    second = collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    rows = [json.loads(x) for x in (tmp_path / "institutional_holdings.jsonl").read_text().splitlines()]
+    assert first["counts"]["empty_unverified"] == 1
+    assert second["counts"]["new_rows"] == 1
+    assert calls["n"] == 2
+    assert len(rows) == 1
