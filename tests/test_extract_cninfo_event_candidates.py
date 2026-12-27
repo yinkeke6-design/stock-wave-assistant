@@ -49,7 +49,7 @@ def test_evidence_quote_collapses_pdf_whitespace():
     rows = extract_candidates(text)
     assert any(
         x["event_date"] == "2026-12-28"
-        and "\\n" not in x["evidence_quote"]
+        and "\n" not in x["evidence_quote"]
         and x["event_type"] == "suspension"
         for x in rows
     )
