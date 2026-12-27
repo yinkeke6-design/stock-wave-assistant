@@ -156,9 +156,56 @@ jobs:
               "normalized": {"path": normalized.name, "sha256": digest(normalized)},
           }
           manifest["pagination"]["checkpoint"] = {"path": checkpoint.name, "sha256": digest(checkpoint)}
+          # Bind CNINFO original-PDF evidence and issuer-context output into the
+          # same domain manifest, and verify every referenced byte hash here.
+          cninfo_root = root / "cninfo-source"
+          cninfo_manifest_path = cninfo_root / "manifest.json"
+          cninfo_manifest = json.loads(cninfo_manifest_path.read_text(encoding="utf-8"))
+          cninfo_pdf_evidence = []
+          for record in cninfo_manifest["records"]:
+              pdf_path = cninfo_root / record["pdf_path"]
+              actual = digest(pdf_path)
+              if actual != record["sha256"]:
+                  raise SystemExit(f"CNINFO PDF SHA256 mismatch: {pdf_path}")
+              cninfo_pdf_evidence.append({
+                  "path": str(pdf_path.relative_to(root)),
+                  "sha256": actual,
+                  "bytes": pdf_path.stat().st_size,
+                  "announcement_id": record["announcementId"],
+              })
+          link_root = root / "cninfo-link"
+          link_manifest_path = link_root / "link_manifest.json"
+          link_manifest = json.loads(link_manifest_path.read_text(encoding="utf-8"))
+          linked_path = link_root / link_manifest["output_file"]
+          if digest(linked_path) != link_manifest["output_sha256"]:
+              raise SystemExit("CNINFO issuer-link output SHA256 mismatch")
+          manifest["source_evidence"] = {
+              "cninfo": {
+                  "source": "CNINFO",
+                  "manifest_path": str(cninfo_manifest_path.relative_to(root)),
+                  "manifest_sha256": digest(cninfo_manifest_path),
+                  "query_date": cninfo_manifest["query_date"],
+                  "page_rows": cninfo_manifest["page_rows"],
+                  "total_record": cninfo_manifest["total_record"],
+                  "pdfs": cninfo_pdf_evidence,
+                  "coverage_complete": False,
+                  "strict_pit_ready": False,
+              },
+              "issuer_context_linker": {
+                  "manifest_path": str(link_manifest_path.relative_to(root)),
+                  "manifest_sha256": digest(link_manifest_path),
+                  "output_path": str(linked_path.relative_to(root)),
+                  "output_sha256": digest(linked_path),
+                  "records": link_manifest["records"],
+                  "strict_pit_ready": False,
+              },
+          }
           manifest["tests"] = {
               "unit_tests_passed": True,
               "live_api_passed": True,
+              "cninfo_live_api_passed": True,
+              "cninfo_original_pdf_passed": True,
+              "issuer_context_linker_passed": True,
               "forced_kill_resume_passed": True,
               "unit_test_run_id": run_id,
               "live_run_id": run_id,
