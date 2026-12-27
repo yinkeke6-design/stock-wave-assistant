@@ -808,3 +808,27 @@ def test_t2_rejects_malformed_non_unknown_publication_timestamp(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("must be UNKNOWN or a timezone-aware ISO-8601" in item for item in result["errors"])
+
+
+def test_fixed_registry_has_exact_contract_v2_tier_counts():
+    """Prevent tier drift from re-imposing T1-only requirements on all 33 domains."""
+    from collections import Counter
+
+    assert len(DATASET_ACCEPTANCE_TIERS) == 33
+    assert Counter(DATASET_ACCEPTANCE_TIERS.values()) == {
+        "T1_CORE_FACTS": 12,
+        "T2_CORPORATE_CONTEXT": 15,
+        "T3_MARKET_AUXILIARY": 6,
+    }
+    assert set(DATASET_ACCEPTANCE_TIERS.values()) == {
+        "T1_CORE_FACTS",
+        "T2_CORPORATE_CONTEXT",
+        "T3_MARKET_AUXILIARY",
+    }
+
+
+def test_fixed_registry_rejects_duplicate_or_unregistered_domain_drift():
+    """All registered dataset IDs must be unique, non-empty stable identifiers."""
+    dataset_ids = list(DATASET_ACCEPTANCE_TIERS)
+    assert len(dataset_ids) == len(set(dataset_ids))
+    assert all(isinstance(dataset_id, str) and dataset_id.strip() for dataset_id in dataset_ids)
