@@ -69,14 +69,14 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
       tasks.append(prior); continue
      completed=set(prior.get('completed_pages',[])) if prior else set()
      task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
-           'completed_pages':sorted(completed),'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior)}
+           'completed_pages':sorted(completed),'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior),'terminal_page_verified':False}
      try:
       meta=query(keyword,market,start,end,1,page_size)
       total=int(meta.get('totalpages') or 0)
       if total<=0 and not meta['announcements']:
        task['status']='empty_unverified'; task['total_pages']=0
       else:
-       task['total_pages']=total or max(completed or {1})
+       task['total_pages']=total
        # Always work a bounded next page window; page 1 may already be present in the metadata response.
        start_page=max(completed or {0})+1
        end_page=min(task['total_pages'],start_page+max_pages-1) if total else start_page+max_pages-1
@@ -113,10 +113,12 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
          checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
          checkpoint.flush()
          os.fsync(checkpoint.fileno())
-        if not rows or (total and page>=total): break
+        if (not rows and (not total or page>=total)) or (total and page>=total):
+         task['terminal_page_verified']=True
+         break
         time.sleep(.2)
        task['completed_pages']=sorted(set(task['completed_pages']))
-       task['status']='candidate_rows_acquired' if (task['total_pages'] and len([p for p in task['completed_pages'] if p<=task['total_pages']])>=task['total_pages']) else 'partial_pages_pending'
+       task['status']='candidate_rows_acquired' if (task['terminal_page_verified'] or (task['total_pages'] and len([p for p in task['completed_pages'] if p<=task['total_pages']])>=task['total_pages'])) else 'partial_pages_pending'
      except Exception as e:
       task.update(status='failed',error=f'{type(e).__name__}: {e}'); errors.append({'task':task})
      tasks.append(task)
@@ -127,5 +129,5 @@ def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/security-lifecycle'); p.add_argument('--max-pages',type=int,default=1); p.add_argument('--page-size',type=int,default=20); a=p.parse_args()
  try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),page_size=a.page_size,max_pages=a.max_pages)
  except Exception as e: print(f'collector failed: {type(e).__name__}: {e}',file=__import__('sys').stderr); return 1
- print(json.dumps({'counts':r['counts'],'errors':len(r['errors'])},ensure_ascii=False)); return 1 if any(t['status']=='failed' for t in r['tasks']) else 0
+ print(json.dumps({'counts':r['counts'],'errors':len(r['errors'])},ensure_ascii=False)); return 1 if any(t['status'] in ('failed','partial_pages_pending','running') for t in r['tasks']) else 0
 if __name__=='__main__': raise SystemExit(main())
