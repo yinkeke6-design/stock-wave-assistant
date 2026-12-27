@@ -1,7 +1,6 @@
 name: A-share historical industry snapshots
 on:
-  push:
-    branches: [main]
+  pull_request:
     paths:
       - "scripts/collect_baostock_industry_history.py"
       - "scripts/test_collect_baostock_industry_history.py"
@@ -11,12 +10,43 @@ on:
   workflow_dispatch:
 permissions:
   actions: read
-  contents: write
+  contents: read
 concurrency:
   group: a-share-historical-industry-snapshots
   cancel-in-progress: true
 jobs:
+  contract_gate:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require 33-of-33 contract acceptance before historical industry batch
+        env:
+          CONTRACT_STATUS: ${{ vars.LONGXING_33_DOMAIN_CONTRACT_STATUS }}
+        run: |
+          if [[ "$CONTRACT_STATUS" != "PASS_33_OF_33" ]]; then
+            echo "::error::Historical industry batch is blocked until all 33 domains pass CONTRACT-v2. Current approval: ${CONTRACT_STATUS:-unset}."
+            exit 1
+          fi
+          echo "33-domain contract gate passed."
+
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install BaoStock SDK
+        run: python -m pip install --disable-pip-version-check baostock
+      - name: Compile and test date partitioning and merger
+        run: |
+          python -m py_compile scripts/collect_baostock_industry_history.py scripts/test_collect_baostock_industry_history.py scripts/merge_industry_summaries.py scripts/test_merge_industry_summaries.py
+          python -m unittest -v scripts/test_collect_baostock_industry_history.py scripts/test_merge_industry_summaries.py
+
   collect:
+    needs: contract_gate
+    if: github.event_name == 'workflow_dispatch' && vars.LONGXING_33_DOMAIN_CONTRACT_STATUS == 'PASS_33_OF_33'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -76,20 +106,3 @@ jobs:
             industry-shards/industry-snapshots-*.csv.gz
             industry-output/industry-summary.json
           retention-days: 90
-      - name: Publish industry coverage summary
-        run: |
-          mkdir -p data
-          cp industry-output/industry-summary.json data/industry-history-summary.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp industry-output/industry-summary.json data/industry-history-summary.json
-            git add data/industry-history-summary.json
-            if git diff --cached --quiet; then echo "No summary changes."; exit 0; fi
-            git commit -m "Publish historical industry coverage summary"
-            if git push origin HEAD:main; then echo "Industry coverage summary published."; exit 0; fi
-            echo "Push raced with another main update; retrying ($attempt/5)."
-          done
-          exit 1
