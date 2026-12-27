@@ -10,6 +10,9 @@ def test_collects_lifecycle_domains(tmp_path,monkeypatch):
     assert len(rows)==sum(len(v) for v in mod.DOMAINS.values())
     assert set(x['dataset_id'] for x in rows)==set(mod.DOMAINS)
     assert all(x['first_public_at'] is None for x in rows)
+    raw_pages=[json.loads(line) for line in (tmp_path/'cninfo_raw_pages.jsonl').read_text().splitlines()]
+    assert len(raw_pages)==sum(len(v) for v in mod.DOMAINS.values())
+    assert all('payload' in page and page['source']=='CNINFO' for page in raw_pages)
     assert r['strict_pit_ready'] is False
     assert (tmp_path / 'manifest.json').read_text(encoding='utf-8').endswith('\n')
 
