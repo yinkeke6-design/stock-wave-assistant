@@ -214,7 +214,7 @@ def test_empty_payloads_complete_requests_but_never_verify_event_coverage(tmp_pa
     )
 
     assert annotated["coverage"]["request_execution_complete"] is True
-    assert annotated["coverage"]["complete"] is True
+    assert annotated["coverage"]["complete"] is False
     assert annotated["coverage"]["empty_response_acquired_dates"] == 2
     assert annotated["coverage"]["event_coverage_verified"] is False
     assert annotated["requested_range_requests_completed"] is True
