@@ -26,7 +26,7 @@ def _task_id(sec, quarter, kind):
 def _atomic_json(path, payload):
     path=Path(path); tmp=path.with_name(path.name+'.tmp')
     with tmp.open('w',encoding='utf-8') as stream:
-        stream.write(json.dumps(payload,ensure_ascii=False,indent=2)+'\\n')
+        stream.write(json.dumps(payload,ensure_ascii=False,indent=2)+'\n')
         stream.flush(); os.fsync(stream.fileno())
     os.replace(tmp,path)
     dir_fd=os.open(str(path.parent),os.O_RDONLY)
