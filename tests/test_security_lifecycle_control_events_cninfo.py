@@ -63,3 +63,18 @@ def test_page_windows_resume_until_all_pages_collected(tmp_path, monkeypatch):
     rows = [json.loads(x) for x in (tmp_path / 'security_lifecycle_control_candidates.jsonl').read_text().splitlines()]
     assert len(rows) == 3 * sum(len(v) for v in mod.DOMAINS.values())
     assert len({(x['dataset_id'], x['announcement_id']) for x in rows}) == len(rows)
+
+def test_cninfo_market_routes_use_market_specific_column(monkeypatch):
+    from urllib.parse import parse_qs
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    expected = {'sz': 'szse', 'sh': 'sse', 'bj': 'bjse'}
+    for market, column in expected.items():
+        captured = {}
+        def fake_request(url, data=None, **kwargs):
+            captured.update(parse_qs(data.decode('utf-8')))
+            return b'{"announcements":null,"totalRecordNum":0,"totalpages":0}'
+        monkeypatch.setattr(mod, 'request', fake_request)
+        result = mod.query('测试', market, '2026-12-01', '2026-12-02', 1, 20)
+        assert result['announcements'] == []
+        assert captured['column'] == [column]
+        assert captured['plate'] == ['']
