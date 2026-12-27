@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Bounded live CNINFO API/PDF smoke for suspension-domain evidence integration.
+"""Bounded live CNINFO suspension/resumption announcement and PDF smoke.
 
-This intentionally queries one date and one page only. It proves endpoint/PDF
-availability, not historical coverage or PIT semantics.
+Searches a bounded date range and a small number of pages for an actual
+suspension/resumption/delisting announcement title, then downloads its original
+PDF. This proves a real event-relevant source path, not full-history coverage.
 """
 from __future__ import annotations
 import argparse
 import hashlib
 import json
 import random
-import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -33,14 +33,17 @@ def fetch(url, data=None, timeout=45):
         return response.read()
 
 
-def run_smoke(day: str, output: Path):
-    parsed = date.fromisoformat(f"{day[:4]}-{day[4:6]}-{day[6:8]}")
+def is_candidate_title(title):
+    title = str(title or "")
+    return any(term in title for term in CANDIDATE_TERMS)
+
+
+def query_page(start, end, searchkey, page):
     fields = {
-        "column": "szse", "tabName": "fulltext", "pageNum": "1",
-        "pageSize": "100", "columnTitle": "历史公告查询", "plate": "",
-        "stock": "", "searchkey": "", "secid": "", "category": "", "trade": "",
-        "seDate": f"{parsed.isoformat()}~{parsed.isoformat()}",
-        "sortName": "公告时间", "sortType": "desc",
+        "column": "szse", "tabName": "fulltext", "pageNum": str(page),
+        "pageSize": "30", "columnTitle": "历史公告查询", "plate": "",
+        "stock": "", "searchkey": searchkey, "secid": "", "category": "", "trade": "",
+        "seDate": f"{start}~{end}", "sortName": "公告时间", "sortType": "desc",
     }
     payload = json.loads(fetch(
         API + "?" + urlencode({"random": str(random.random())}),
@@ -51,69 +54,90 @@ def run_smoke(day: str, output: Path):
         rows = []
     if not isinstance(rows, list):
         raise RuntimeError("CNINFO response missing announcements list")
+    return payload, rows
+
+
+def run_smoke(start: str, end: str, output: Path, max_pages: int = 5):
+    start_day, end_day = date.fromisoformat(start), date.fromisoformat(end)
+    if start_day > end_day or max_pages < 1:
+        raise ValueError("invalid date window or max_pages")
     output.mkdir(parents=True, exist_ok=True)
-    candidates = [row for row in rows if any(
-        term in str(row.get("announcementTitle") or "") for term in CANDIDATE_TERMS
-    )]
-    selected = candidates[:1] or rows[:1]
-    records = []
-    for row in selected:
-        aid = str(row.get("announcementId") or "")
-        relative = str(row.get("adjunctUrl") or "").lstrip("/")
-        if not aid or not relative:
-            raise RuntimeError("CNINFO selected row lacks announcementId or adjunctUrl")
-        pdf_url = PDF_BASE + relative
-        body = fetch(pdf_url, timeout=60)
-        if not body.startswith(b"%PDF"):
-            raise RuntimeError("CNINFO original announcement download is not a PDF")
-        digest = hashlib.sha256(body).hexdigest()
-        filename = f"{aid}_{digest[:12]}.pdf"
-        (output / filename).write_bytes(body)
-        published = row.get("announcementTime") or row.get("announcementTimeStr")
-        title = row.get("announcementTitle")
-        records.append({
-            "announcementId": aid, "secCode": row.get("secCode"),
-            "secName": row.get("secName"), "title": title,
-            "publish_time_raw": published, "first_public_at": None, "known_at": None,
-            "time_semantics_verified": False,
-            "captured_at": datetime.now(timezone.utc).isoformat(),
-            "pdf_path": filename, "pdf_url": pdf_url, "sha256": digest,
-            "bytes": len(body), "source": "CNINFO",
-            "title_candidate": any(term in str(title or "") for term in CANDIDATE_TERMS),
-        })
+    selected = None
+    selected_page = None
+    selected_term = None
+    pages_seen = 0
+    last_payload = {}
+    for term in ("停牌", "复牌"):
+        for page in range(1, max_pages + 1):
+            payload, rows = query_page(start, end, term, page)
+            pages_seen += 1
+            last_payload = payload
+            matches = [row for row in rows if is_candidate_title(row.get("announcementTitle"))]
+            if matches:
+                selected, selected_page, selected_term = matches[0], page, term
+                break
+            if not rows:
+                break
+        if selected:
+            break
+    if not selected:
+        raise RuntimeError(
+            f"CNINFO bounded search found no suspension/resumption title in {pages_seen} pages; "
+            "do not substitute unrelated announcements"
+        )
+    aid = str(selected.get("announcementId") or "")
+    relative = str(selected.get("adjunctUrl") or "").lstrip("/")
+    if not aid or not relative:
+        raise RuntimeError("CNINFO selected event announcement lacks announcementId or adjunctUrl")
+    pdf_url = PDF_BASE + relative
+    body = fetch(pdf_url, timeout=60)
+    if not body.startswith(b"%PDF"):
+        raise RuntimeError("CNINFO original announcement download is not a PDF")
+    digest = hashlib.sha256(body).hexdigest()
+    filename = f"{aid}_{digest[:12]}.pdf"
+    (output / filename).write_bytes(body)
+    published = selected.get("announcementTime") or selected.get("announcementTimeStr")
+    record = {
+        "announcementId": aid, "secCode": selected.get("secCode"),
+        "secName": selected.get("secName"), "title": selected.get("announcementTitle"),
+        "publish_time_raw": published, "first_public_at": None, "known_at": None,
+        "time_semantics_verified": False,
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "pdf_path": filename, "pdf_url": pdf_url, "sha256": digest,
+        "bytes": len(body), "source": "CNINFO", "title_candidate": True,
+    }
     manifest = {
-        "schema_version": 1, "source": "CNINFO",
-        "source_api": API, "query_date": parsed.isoformat(),
-        "market": "sz", "page": 1, "page_size": 100,
-        "total_record": payload.get("totalRecord"),
-        "total_pages": payload.get("totalpages"),
-        "page_rows": len(rows), "selected_pdf_count": len(records),
-        "candidate_title_count_in_page": len(candidates),
-        "records": records, "errors": [],
+        "schema_version": 2, "source": "CNINFO",
+        "source_api": API, "query_start": start_day.isoformat(),
+        "query_end": end_day.isoformat(), "market": "sz",
+        "searchkey": selected_term, "pages_seen": pages_seen,
+        "selected_page": selected_page,
+        "total_record": last_payload.get("totalRecord"),
+        "total_pages": last_payload.get("totalpages"),
+        "records": [record], "errors": [],
         "coverage_complete": False, "strict_pit_ready": False,
         "source_public_at": "UNKNOWN", "known_at": "UNKNOWN",
-        "limitation": "single-date single-page live smoke only; not historical coverage; source timestamp semantics unverified",
+        "limitation": "bounded keyword search over a limited page count; not full historical coverage; source timestamp semantics unverified",
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
     (output / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if not rows or not records:
-        raise RuntimeError("CNINFO live smoke returned no announcement/PDF evidence")
     print(json.dumps({
-        "status": "PASS", "query_date": manifest["query_date"],
-        "page_rows": len(rows), "total_record": manifest["total_record"],
-        "selected_pdf_count": len(records),
-        "candidate_title_count_in_page": len(candidates),
-        "pdf_sha256": records[0]["sha256"],
-        "strict_pit_ready": False, "coverage_complete": False,
+        "status": "PASS", "query_start": manifest["query_start"],
+        "query_end": manifest["query_end"], "searchkey": selected_term,
+        "pages_seen": pages_seen, "selected_page": selected_page,
+        "announcement_title": record["title"], "security_code": record["secCode"],
+        "pdf_sha256": digest, "strict_pit_ready": False, "coverage_complete": False,
     }, ensure_ascii=False))
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--date", default="20261225")
+    p.add_argument("--start-date", default="2020-01-01")
+    p.add_argument("--end-date", default="2026-12-25")
+    p.add_argument("--max-pages", type=int, default=5)
     p.add_argument("--output-dir", required=True, type=Path)
     a = p.parse_args()
-    run_smoke(a.date, a.output_dir)
+    run_smoke(a.start_date, a.end_date, a.output_dir, a.max_pages)
 
 
 if __name__ == "__main__":
