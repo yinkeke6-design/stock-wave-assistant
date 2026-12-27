@@ -181,3 +181,15 @@
 4. PR #171 股东质押/减持/解禁分页采集器：checkpoint加入feed、endpoint、完整查询参数的确定性fingerprint；旧版无指纹页安全忽略并重采；每页checkpoint、规范JSONL和manifest写入增加flush/fsync与manifest回读验证。新增page_size变更及fsync测试。最新HEAD `67d987d03587f2d97d98a699a94c95193e39bd42` 的collector tests Actions `52128831539` 已成功；该run未执行live source smoke（PR事件下按设计跳过）。
 
 这批修复只解决“分页参数变化时错误复用旧checkpoint”这一类恢复完整性缺陷，不代表上述域已完成全历史覆盖、事实核验或PIT验收。T1仍须原始公告证据和严格PIT；T2仍须明确覆盖限制与跨运行恢复证据。未合并main、未部署、未开启正式全市场采集。
+
+
+## 十一、季度股东持仓任务的断点与幂等性批量修复（2026-12-27）
+
+继续审查T2季度持仓域，发现两个采集器此前缺少真正的跨运行任务状态：
+
+- PR #158 `shareholder_top10_and_control_changes`：旧代码每次用`w`重建JSONL，重跑会覆盖既有采集结果；没有按证券×报告期×feed断点，且重跑会重复请求。现改为append-only、稳定source-record去重、成功任务checkpoint、empty/failed重试、数据先flush/fsync后提交checkpoint、checkpoint/manifest原子写入和回读验证；增加部分normalized holder字段并明确单位未核验。最新HEAD `ba6bd2dee3a06247f0a2ae0d76d09b3fbbbf28c3`，Actions `52129591792`测试成功。
+- PR #156 `institutional_fund_holdings`：旧代码虽append，但没有任务checkpoint或去重，重跑会重复追加；现在按报告期×持有人类别checkpoint，幂等去重，成功任务跳过，empty/failed重试，原始数据fsync后原子提交checkpoint，并增加部分normalized证券身份。早期CI发现checkpoint/JSONL写入换行符夹具缺陷，已修正；最新HEAD `52e10f9ee294e1789c8a11b008d6a2afdf059cab`测试正在运行，尚未计为通过。
+
+同时，PR #163新增page_size变更回归测试的bounded live smoke已在run `52129173088`成功；对应pytest run `52129173074`仍在运行，不能提前计为通过。
+
+这些修复让季度持仓任务具备可恢复、可去重的采集基础，但仍不等于完整报告期覆盖、股东控制关系核验或公告披露PIT通过。
