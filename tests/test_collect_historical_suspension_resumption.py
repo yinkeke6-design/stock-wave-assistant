@@ -122,6 +122,8 @@ def test_manifest_exposes_tiered_c2_c6_limitations_and_resume_state(tmp_path):
     assert first["coverage"]["complete"] is False
     assert first["coverage"]["limitations"]
     assert first["pagination"]["mode"] == "date_window"
+    assert first["source"]["pagination_supported"] is True
+    assert "provider_managed_page_loop" in first["source_endpoint_pagination"]
     assert first["pagination"]["resume_verified"] is False
     assert first["timestamp_limitations"]
     assert first["time_window"] == {"start": "20260102", "end": "20260102"}
