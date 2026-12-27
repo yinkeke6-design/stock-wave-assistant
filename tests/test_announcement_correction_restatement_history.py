@@ -97,3 +97,40 @@ def test_short_page_does_not_end_pagination_before_empty_page(tmp_path, monkeypa
     result = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), page_size=30)
     assert calls.count(2) == len(calls) // 2
     assert all(task["terminal_empty_page_seen"] for task in result["tasks"])
+
+
+def test_pdf_text_and_unlinked_version_provenance_are_preserved(tmp_path, monkeypatch):
+    import scripts.collect_announcement_correction_restatement_history as mod
+    monkeypatch.setattr(mod, 'query', lambda keyword,market,start,end,page,page_size: {'announcements':[{'announcementId':keyword+market,'adjunctUrl':'a.pdf','secCode':'600000','secName':'浦发银行','announcementTitle':keyword,'announcementTime':'2026-12-01'}] if page==1 else [],'totalpages':1})
+    monkeypatch.setattr(mod, 'request', lambda url,**kw:b'%PDF-1.4 test')
+    monkeypatch.setattr(mod, 'extract_pdf_text', lambda body:{'text':'[PAGE 1] 更正内容原文','pages':1,'status':'extracted'})
+    result=mod.collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
+    rows=[json.loads(line) for line in (tmp_path/'correction_restatement_candidates.jsonl').read_text().splitlines()]
+    assert len(rows)==sum(len(v) for v in mod.SEARCHES.values())
+    for row in rows:
+        assert row['text_extraction_status']=='extracted'
+        assert row['text_pages']==1
+        assert (tmp_path/row['text_path']).read_text()=='[PAGE 1] 更正内容原文'
+        assert row['version_link_status']=='unlinked_candidate'
+        assert row['corrects_announcement_id'] is None
+        assert row['supersedes_announcement_id'] is None
+        assert row['version_relation_evidence']==[]
+        assert row['first_public_at'] is None and row['known_at'] is None
+    assert result['strict_pit_ready'] is False
+
+
+def test_pdf_extraction_reports_no_text_and_failure_without_fabricating_text(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import scripts.collect_announcement_correction_restatement_history as mod
+    class EmptyPage:
+        def extract_text(self): return ''
+    class EmptyReader:
+        def __init__(self,*args,**kwargs): self.pages=[EmptyPage()]
+    monkeypatch.setitem(sys.modules,'pypdf',SimpleNamespace(PdfReader=EmptyReader))
+    assert mod.extract_pdf_text(b'%PDF-test')['status']=='no_text'
+    class BrokenReader:
+        def __init__(self,*args,**kwargs): raise RuntimeError('broken pdf')
+    monkeypatch.setitem(sys.modules,'pypdf',SimpleNamespace(PdfReader=BrokenReader))
+    result=mod.extract_pdf_text(b'%PDF-test')
+    assert result['status']=='failed' and result['text']==''
