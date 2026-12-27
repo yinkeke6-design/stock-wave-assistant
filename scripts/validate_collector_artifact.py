@@ -369,7 +369,7 @@ def validate_coverage_evidence(
 
 def verify_github_action_run(
     run_id: str, repository: str, token: str, label: str,
-    errors: list[str], urlopen_fn: Any = None,
+    errors: list[str], expected_head_sha: str, urlopen_fn: Any = None,
 ) -> None:
     opener = urlopen_fn or urlopen
     url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}"
@@ -400,6 +400,8 @@ def verify_github_action_run(
     head_sha = payload.get("head_sha")
     if not isinstance(head_sha, str) or len(head_sha) != 40 or any(ch not in "0123456789abcdef" for ch in head_sha.lower()):
         errors.append(f"{label} GitHub Actions run has invalid head_sha")
+    elif head_sha.lower() != expected_head_sha.lower():
+        errors.append(f"{label} GitHub Actions run head_sha does not match collector_commit_sha")
 
 
 def validate(
@@ -433,7 +435,7 @@ def validate(
     # C1 + C5: common provenance. Strict coverage/PIT fields are tier-specific below.
     required_fields = ["dataset_id", "run_id", "collector_entrypoint", "created_at",
                        "source", "parameters", "time_window", "tasks", "counts",
-                       "files", "tests", "acceptance_tier", "strict_pit_ready"]
+                       "files", "tests", "acceptance_tier", "strict_pit_ready", "collector_commit_sha"]
     if not auxiliary_tier:
         required_fields.extend(["coverage", "pagination"])
     else:
@@ -443,6 +445,10 @@ def validate(
             errors.append(f"missing required manifest field: {field}")
     if not isinstance(manifest.get("dataset_id"), str) or not manifest.get("dataset_id", "").strip():
         errors.append("dataset_id must be a non-empty string")
+    collector_commit_sha = manifest.get("collector_commit_sha")
+    if (not isinstance(collector_commit_sha, str) or len(collector_commit_sha) != 40
+            or any(ch not in "0123456789abcdef" for ch in collector_commit_sha.lower())):
+        errors.append("collector_commit_sha must be the 40-character source commit SHA used to build this artifact")
     entrypoint_path = contained_file(root, manifest.get("collector_entrypoint"), "collector_entrypoint", errors)
     if entrypoint_path is not None:
         if entrypoint_path.suffix != ".py":
@@ -677,7 +683,7 @@ def validate(
                 for key in required_run_ids:
                     value = tests.get(key)
                     if isinstance(value, str) and value.isdigit():
-                        verify_github_action_run(value, repository, token, f"tests.{key}", errors, urlopen_fn)
+                        verify_github_action_run(value, repository, token, f"tests.{key}", errors, collector_commit_sha, urlopen_fn)
         if not auxiliary_tier:
             resume_payload = load_json_evidence(
                 root, tests.get("forced_kill_resume_evidence"),
