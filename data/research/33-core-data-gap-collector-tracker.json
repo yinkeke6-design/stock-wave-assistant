@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24",
+  "generated_at": "2026-12-27",
   "ledger_not_implemented_count": 33,
   "items": [
     {
@@ -19,7 +19,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "company_products_technology_patents",
@@ -38,7 +39,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "customers_suppliers_orders_capacity_yield",
@@ -57,7 +59,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "industry_supply_demand_profit_chain",
@@ -76,13 +79,14 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "historical_suspension_resumption",
       "collector_pr": "PR #152",
-      "status": "partial — C7 verified with live forced-kill resume; C2 source capability limitation",
-      "limitation": "AkShare stock_tfp_em(date)无page/cursor。真实run 51393465005抽样2018/2020/2023/2026四日期、2,792只证券，raw/normalized各6,086行；0 empty、0 failed、重复主键0。跨run强杀恢复resumed=true、skipped_completed_count=1。抽样不证明连续全历史覆盖。",
+      "status": "T2 accepted — bounded acquisition, raw/normalized integrity and forced cross-run resume verified; full event history and strict PIT not claimed",
+      "limitation": "T2有限范围通过：不要求连续全历史或严格PIT；本次真实来源查询、raw/normalized、稳定主键去重、manifest/hash、空响应/失败状态区分、强制kill跨进程恢复均通过。事件历史覆盖仍不完整；PDF只产生候选，未逐条核实；source_public_at/known_at仍UNKNOWN，strict_pit_ready=false。",
       "contract": {
         "C1": true,
         "C2": false,
@@ -91,12 +95,31 @@
         "C5": true,
         "C6": false,
         "C7": true,
-        "contract_status": "partial",
-        "last_run_id": "51393465005",
-        "artifact": "suspension-resumption-contract-smoke-51393465005 / artifact 17689055365 / zip sha256:b76bbe55af4d2199ec72602401abebf1c0a318a76a3288e062fe29c7534d1e05",
+        "contract_status": "pass_t2_limited",
+        "last_run_id": "52097275418",
+        "artifact": "suspension-resumption-contract-smoke-52097275418 / artifact 17970897594",
         "coverage_model": "full_dump_per_symbol_or_window",
-        "blocker": "C2 blocked: source_capability / continuous_full_history_coverage_missing。AkShare stock_tfp_em(date)无page/cursor；真实抽样仅2018/2020/2023/2026四日期、2,792只证券，不证明1990年至今连续覆盖。C6不通过：source_public_at/known_at仍UNKNOWN，strict_pit_ready=false。C7通过：真实源run 51393465005，4个日期任务成功，raw/normalized各6,086行，0 empty、0 failed，raw/normalized主键重复均0；强制SIGKILL后跨进程--resume，resumed=true、skipped_completed_count=1。"
-      }
+        "blocker": "T2有限范围验收通过；完整停复牌事件历史未证明，PDF候选尚未逐条核实，source_public_at/known_at仍UNKNOWN。",
+        "tier_acceptance_status": "PASS_LIMITED_SCOPE",
+        "required_checks": [
+          "C1",
+          "C3",
+          "C4",
+          "C5",
+          "C7"
+        ],
+        "passed_checks": [
+          "C1",
+          "C3",
+          "C4",
+          "C5",
+          "C7"
+        ],
+        "full_history_verified": false,
+        "strict_pit_ready": false,
+        "coverage_complete": false
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "historical_price_limit_rules",
@@ -127,7 +150,8 @@
         "blocked_credentials": 17,
         "artifact": "17692117553",
         "zip_sha256": "0d15021720513f17a20bb93f555e86d92cf19fa39eb5d7ec72442791c44614bd"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "historical_st_board_rules",
@@ -153,7 +177,8 @@
         "securities": 3,
         "st_status_rows": 51,
         "artifact": "17692117553"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "announcement_fulltext_pdf_archive",
@@ -182,7 +207,8 @@
         "artifact": "17691259773",
         "artifact_bytes": 327563253,
         "zip_sha256": "64d33822bf5808965dff9feced45dc82e56511cccbe115c0d31d179bc891ecd5"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "announcement_correction_version_history",
@@ -201,7 +227,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "shareholder_top10_and_control_changes",
@@ -220,7 +247,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "institutional_fund_holdings",
@@ -239,7 +267,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "research_visits_history",
@@ -265,7 +294,8 @@
         "rows": 19,
         "artifact": "17692027628",
         "zip_sha256": "2d7f1a19c652404b3d3c4eaa653f282d1df972209ea8b5f9fe595549a5213e2d"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "pledge_reduction_unlocks_history",
@@ -284,7 +314,8 @@
         "last_run_id": "51398401163",
         "artifact": "reduction-unlocks-bounded-smoke-51398401163 / 17691210588",
         "blocker": "C2 blocked: bounded smoke only one page/feed, two feeds report partial_pages_pending=2. C4 normalized layer absent. C5 contract-complete manifest/field coverage not verified. C6 first-public/known-at unknown. C7 actual forced-kill cross-run recovery not demonstrated. Earlier run 51382066389 failed with KeyError partial_pages_pending; current branch fixes and bounded smoke passes."
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "lhb_institutional_trading_history",
@@ -309,7 +340,8 @@
         "rows": 75,
         "artifact": "17689259771",
         "sha": "abd34792dda9395a958c8158ca1785d3be57588014270abad71154d5c8622dee"
-      }
+      },
+      "acceptance_tier": "T3_MARKET_AUXILIARY"
     },
     {
       "dataset_id": "company_product_patent_certification_history",
@@ -328,7 +360,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "company_customer_supplier_order_history",
@@ -347,7 +380,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "production_capacity_mass_production_yield_history",
@@ -366,7 +400,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "industry_price_inventory_capacity_history",
@@ -385,7 +420,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "industry_supply_demand_profit_pool_history",
@@ -404,7 +440,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "policy_news_original_source_archive",
@@ -423,7 +460,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "financial_statement_restatement_versions",
@@ -442,7 +480,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "corporate_action_event_history",
@@ -461,7 +500,8 @@
         "last_run_id": null,
         "artifact": null,
         "blocker": "本轮未审计"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "issuer_legal_entity_control_asset_history",
@@ -480,7 +520,8 @@
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
         "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "security_listing_delisting_name_change_history",
@@ -499,7 +540,8 @@
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
         "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "security_identifier_crosswalk_history",
@@ -518,7 +560,8 @@
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
         "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
-      }
+      },
+      "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "security_board_st_risk_status_history",
@@ -537,7 +580,8 @@
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
         "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "macro_industry_market_time_series",
@@ -565,7 +609,8 @@
         "artifact": "17691793535",
         "zip_sha256": "95ba6636bcb9f0d6fb3e84674d59ecfd83457f24cdfe3e236a02ec0378c6f864"
       },
-      "next_run": "51402263712"
+      "next_run": "51402263712",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "historical_index_constituents_weights",
@@ -592,7 +637,8 @@
         "failed": 2,
         "artifact": "17692585877"
       },
-      "next_run": "51402523560"
+      "next_run": "51402523560",
+      "acceptance_tier": "T3_MARKET_AUXILIARY"
     },
     {
       "dataset_id": "margin_financing_short_selling_history",
@@ -618,7 +664,8 @@
         "empty": 2,
         "artifact": "17691061375",
         "sha": "67062397118963c5d8d737d9a2305244210b20784039f1275bffc518fe8cbfc7"
-      }
+      },
+      "acceptance_tier": "T3_MARKET_AUXILIARY"
     },
     {
       "dataset_id": "block_trade_history",
@@ -643,7 +690,8 @@
         "rows": 70,
         "artifact": "17692035421",
         "sha": "f625926f5339573df63ae5d4cdc7016d5ac1a77b95555186ef1b69ba0e54b905"
-      }
+      },
+      "acceptance_tier": "T3_MARKET_AUXILIARY"
     },
     {
       "dataset_id": "share_capital_free_float_history",
@@ -668,7 +716,8 @@
         "rows": 16,
         "artifact": "17691423015",
         "sha": "4a570dd988f4093c85243193604e562424130ab9a8c78880df83bd6e2e33d34c"
-      }
+      },
+      "acceptance_tier": "T3_MARKET_AUXILIARY"
     },
     {
       "dataset_id": "insider_management_share_trade_history",
@@ -693,7 +742,8 @@
         "rows": 270,
         "artifact": "17690508642",
         "sha": "63a6b11f551b65166bdf387cd01af3d3e8e92b573b203c6e97edd6e522f1d6a0"
-      }
+      },
+      "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "market_daily_breadth_turnover_sentiment_history",
@@ -921,7 +971,8 @@
         },
         "coverage_complete": false,
         "strict_pit_ready": false
-      }
+      },
+      "acceptance_tier": "T3_MARKET_AUXILIARY"
     }
   ],
   "global_gate": {
@@ -1072,10 +1123,13 @@
       "status": "in_progress",
       "purpose": "live query_stock_basic and one historical daily-bar row; measure BaoStock universe/exchange/status counts and whether daily response exposes official publication time"
     },
-    "validator_gate_status": "PASS"
+    "validator_gate_status": "PASS",
+    "contract_v2_t2_limited_passed_domains": 1,
+    "contract_v2_t1_passed_domains": 0,
+    "contract_v2_t3_passed_domains": 0
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-24",
+  "last_updated_at": "2026-12-27T10:55:00Z",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
@@ -1177,5 +1231,25 @@
       "run_id": 51573997073
     },
     "limitation": "This proves the validator regression suite and SSE homepage reachability only. It does not independently fetch every record URL or authenticate record identity/publication-time semantics; domain-specific historical universe and source reconciliation remain collector-owned. No dataset C1-C7 PASS is implied."
+  },
+  "audit_refresh": {
+    "refreshed_at": "2026-12-27T10:55:00Z",
+    "main_sha": "4a7d43e992685b8ee78d1c3021c081979eea6fa1",
+    "contract_registry_source": "PR #177 / CONTRACT-v2 fixed 33-domain registry",
+    "validator_head": "69056d8fa44a55486a1a9a33d21052b2e07b5cd7",
+    "validator_tests_run": 52097256319,
+    "validator_audit_run": 52097256210,
+    "tier_counts": {
+      "T1_CORE_FACTS": 12,
+      "T2_CORPORATE_CONTEXT": 15,
+      "T3_MARKET_AUXILIARY": 6
+    },
+    "tier_pass_counts": {
+      "T1_CORE_FACTS": 0,
+      "T2_CORPORATE_CONTEXT": 1,
+      "T3_MARKET_AUXILIARY": 0
+    },
+    "strict_pit_passed_domains": 0,
+    "note": "Counts describe evidence in this tracker/PR branches, not main-branch merged status. Main ledger still records 33 original not_implemented entries; no merge or deployment is implied."
   }
 }
