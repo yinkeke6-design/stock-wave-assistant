@@ -46,3 +46,8 @@ The CONTRACT-v1 C2 result above is retained as historical evidence and is not be
 - This T2 pass does not satisfy any other domain, does not authorize full-market backfill, merge to main, or production deployment.
 
 The earlier CONTRACT-v1 C2 blocker and the current CONTRACT-v2 T2 pass are different acceptance scopes, not contradictory results.
+
+
+## Source-pagination finding correction (2026-12-27)
+
+A review of the upstream AkShare implementation at commit `6772b8db175e81a6f9071624bb85eecf1ad7d4a4` found that the earlier statement “the endpoint has no page/cursor” was too broad. `akshare/stock/issue/stock_tfp_em.py` sets Eastmoney `pageSize=500`, reads `result.pages`, and loops through every `pageNumber` for each requested date. Therefore the provider response for a queried date is internally paginated by AkShare. The remaining C2 gap is not page traversal within one date; it is exhaustive historical date enumeration, proof of the endpoint's historical availability boundary, and coverage accounting for every date window. The smoke sample is being expanded to include 2010 and 2015, but remains a sample and does not pass full-history coverage by itself.
