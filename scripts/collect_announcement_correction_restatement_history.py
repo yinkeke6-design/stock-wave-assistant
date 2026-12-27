@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect CNINFO correction and financial-restatement announcement candidates."""
 from __future__ import annotations
-import argparse,hashlib,json,random,time
+import argparse,hashlib,json,random,time,io,os
 from datetime import date,datetime,timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -45,6 +45,18 @@ def persist_task(task_file, task):
     with task_file.open('a',encoding='utf-8') as checkpoint:
         checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
         checkpoint.flush()
+        os.fsync(checkpoint.fileno())
+def extract_pdf_text(body):
+    \"\"\"Extract searchable text while retaining page boundaries; no OCR inference.\"\"\"
+    try:
+        from pypdf import PdfReader
+        reader=PdfReader(io.BytesIO(body),strict=False)
+        pages=[(page.extract_text() or '') for page in reader.pages]
+        text='\\n'.join(f'[PAGE {i+1}]\\n{value}' for i,value in enumerate(pages))
+        return {'text':text,'pages':len(pages),'status':'extracted' if any(x.strip() for x in pages) else 'no_text'}
+    except Exception as exc:
+        return {'text':'','pages':0,'status':'failed','error':f'{type(exc).__name__}: {exc}'}
+
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100,delay=.2):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
@@ -88,6 +100,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                                  'page':page,'captured_at':captured,'source':'CNINFO','payload':x},
                                 ensure_ascii=False,default=str)+'\n')
            raw.flush()
+           os.fsync(raw.fileno())
           task['pages_ok']+=1; task['rows_seen']+=len(rows)
           page_failed=False
           for item in rows:
@@ -103,13 +116,26 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
            try:
             body=request(url,timeout=60)
             if not body.startswith(b'%PDF'): raise RuntimeError('download is not PDF')
-            digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
+            digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'
+            with (pdfdir/name).open('wb') as pdf_file:
+             pdf_file.write(body); pdf_file.flush(); os.fsync(pdf_file.fileno())
+            extracted=extract_pdf_text(body); text_name=None
+            if extracted['status']=='extracted':
+             text_name=f'{aid}_{digest[:12]}.txt'
+             with (pdfdir/text_name).open('w',encoding='utf-8') as text_file:
+              text_file.write(extracted['text']); text_file.flush(); os.fsync(text_file.fileno())
             row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,
                  'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),
                  'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),
                  'first_public_at':None,'known_at':None,'captured_at':captured,
-                 'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
-            out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush()
+                 'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO',
+                 'text_path':f'pdf/{text_name}' if text_name else None,
+                 'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,
+                 'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],
+                 'text_extraction_error':extracted.get('error'),
+                 'version_link_status':'unlinked_candidate','corrects_announcement_id':None,
+                 'supersedes_announcement_id':None,'version_relation_evidence':[]}
+            out.write(json.dumps(row,ensure_ascii=False)+'\\n'); out.flush(); os.fsync(out.fileno())
             seen.add((domain,aid)); counts[domain]+=1
            except Exception as e:
             page_failed=True
