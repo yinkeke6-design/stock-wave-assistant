@@ -16,7 +16,7 @@ on:
         default: "48123450347"
 permissions:
   actions: read
-  contents: write
+  contents: read
 concurrency:
   group: a-share-price-volume-discovery
   cancel-in-progress: true
@@ -60,21 +60,3 @@ jobs:
           name: price-volume-discovery-report
           path: discovery-output/price-volume-discovery.json
           retention-days: 90
-      - name: Publish discovery JSON
-        run: |
-          mkdir -p data
-          cp discovery-output/price-volume-discovery.json data/price-volume-discovery.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp discovery-output/price-volume-discovery.json data/price-volume-discovery.json
-            git add data/price-volume-discovery.json
-            if git diff --cached --quiet; then echo "No report changes."; exit 0; fi
-            git commit -m "Publish A-share price-volume discovery report"
-            if git push origin HEAD:main; then echo "Discovery report published."; exit 0; fi
-            echo "Push raced with another main update; retrying ($attempt/5)."
-          done
-          echo "Could not publish discovery report after five attempts."
-          exit 1
