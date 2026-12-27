@@ -108,3 +108,40 @@ def test_page_checkpoint_survives_mid_task_failure_and_resumes(tmp_path, monkeyp
     assert len({(r["dataset_id"], r["announcement_id"]) for r in rows}) == len(rows)
     assert calls[(keyword, "sh", 1)] == 2  # page 1 is only re-read for total-page metadata
     assert calls[(keyword, "sh", 2)] == 2  # failed page is retried; completed page is not downloaded twice
+
+
+def test_pdf_failure_does_not_mark_lifecycle_page_complete(tmp_path, monkeypatch):
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    failed = {'once': False}
+    def fake_query(keyword, market, start, end, page, page_size):
+        return {'announcements': [{'announcementId': keyword + market, 'adjunctUrl': 'x.pdf', 'secCode': '600000', 'announcementTitle': keyword}] if page == 1 else [], 'totalpages': 1}
+    def fake_request(url, **kwargs):
+        if not failed['once']:
+            failed['once'] = True
+            raise RuntimeError('temporary PDF failure')
+        return b'%PDF-1.4 recovered'
+    monkeypatch.setattr(mod, 'query', fake_query)
+    monkeypatch.setattr(mod, 'request', fake_request)
+    first = mod.collect('2026-12-01', '2026-12-02', tmp_path, markets=('sh',))
+    key = mod.DOMAINS[next(iter(mod.DOMAINS))][0]
+    broken = next(x for x in first['tasks'] if x['keyword'] == key)
+    assert broken['status'] == 'partial_pages_pending'
+    assert broken['completed_pages'] == []
+    second = mod.collect('2026-12-01', '2026-12-02', tmp_path, markets=('sh',))
+    rows = [json.loads(x) for x in (tmp_path / 'security_lifecycle_control_candidates.jsonl').read_text().splitlines()]
+    assert len(rows) == sum(len(v) for v in mod.DOMAINS.values())
+    assert all(x['status'] == 'candidate_rows_acquired' for x in second['tasks'])
+    assert second['coverage_complete'] is False
+
+
+def test_short_page_does_not_override_reported_total_pages(tmp_path, monkeypatch):
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    def fake_query(keyword, market, start, end, page, page_size):
+        rows = [] if page > 2 else [{'announcementId': f'{keyword}-{page}', 'adjunctUrl': 'x.pdf', 'secCode': '600000', 'announcementTitle': keyword}]
+        return {'announcements': rows, 'totalpages': 2}
+    monkeypatch.setattr(mod, 'query', fake_query)
+    monkeypatch.setattr(mod, 'request', lambda url, **kw: b'%PDF-1.4 test')
+    result = mod.collect('2026-12-01', '2026-12-02', tmp_path, markets=('sh',), max_pages=5, page_size=20)
+    assert all(x['status'] == 'candidate_rows_acquired' for x in result['tasks'])
+    assert all(x['completed_pages'] == [1, 2] for x in result['tasks'])
+    assert result['coverage_complete'] is False
