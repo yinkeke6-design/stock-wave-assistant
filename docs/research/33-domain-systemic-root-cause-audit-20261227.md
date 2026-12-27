@@ -169,3 +169,15 @@
 - Historical A-share data audit run `52114647799`：workflow显示success，但本次PR事件只执行了 `BaoStock shard 0`，其日志是20个合成shard的合并器测试（`PASS: 20 synthetic shards merged`），并提示 `baostock-output/` 没有文件、没有上传artifact；`assemble`与通知步骤均skipped。因此该run不能作为任何真实历史采集、33域扫描或数据验收证据。
 - 这暴露一个新的证据展示问题：不能把历史行情审计workflow的PR单元测试成功误读为33域审计成功。后续看板必须把`workflow_test_pass`、`live_source_smoke`、`artifact_created`、`domain_contract_pass`分开显示；缺artifact时不得显示“采集成功”。
 - 本轮未改变main、未合并PR、未部署、未开启正式全市场采集。32个未完成域仍未获得逐域真实产物验收；49项共享测试通过只证明共享验收器回归，不替代域级验收。
+
+
+## 十、跨运行分页检查点的同类缺陷批量修复（2026-12-27）
+
+本轮从真实采集器代码中发现一个可复用的共性缺陷：checkpoint身份只包含数据域/关键词/市场/日期窗口（或仅feed+页码），没有绑定分页参数。修改page_size后，旧页码可能被错误复用到新的结果分页顺序，导致漏页或覆盖。该问题不是理论审计，已落到以下4个采集器分支修复：
+
+1. PR #162 产品/客户/订单/产能CNINFO采集器：任务身份加入page_size，旧版无page_size checkpoint不会被复用。代码提交 `c68d22e86cbcf1f9facd326ab22155004a8d988a`；新增回归测试提交 `f5750ead9a9b75afddbae6b68e51cdb5f4a198f1`，对应测试Actions仍在运行。
+2. PR #163 公告更正/重述CNINFO采集器：同样把page_size纳入任务身份。代码提交 `724d52578701f62904fbfd4099b824d5e6a74c68`；新增回归测试提交 `39c288ee2090708bcaa5de80041ad1bd363fef3c`，新提交CI待确认。旧提交测试与bounded live smoke曾成功，但不能替代新提交CI。
+3. PR #166 法律主体/证券生命周期CNINFO采集器：同样把page_size纳入任务身份。代码提交 `04671ce6ae4c2b35a6ba0dc0ee0f906a2a4cdcde`；新增回归测试提交 `edcd4248027b17ed9c2a010c3849277784bdd827`，新提交CI待确认。
+4. PR #171 股东质押/减持/解禁分页采集器：checkpoint加入feed、endpoint、完整查询参数的确定性fingerprint；旧版无指纹页安全忽略并重采；每页checkpoint、规范JSONL和manifest写入增加flush/fsync与manifest回读验证。新增page_size变更及fsync测试。最新HEAD `67d987d03587f2d97d98a699a94c95193e39bd42` 的collector tests Actions `52128831539` 已成功；该run未执行live source smoke（PR事件下按设计跳过）。
+
+这批修复只解决“分页参数变化时错误复用旧checkpoint”这一类恢复完整性缺陷，不代表上述域已完成全历史覆盖、事实核验或PIT验收。T1仍须原始公告证据和严格PIT；T2仍须明确覆盖限制与跨运行恢复证据。未合并main、未部署、未开启正式全市场采集。
