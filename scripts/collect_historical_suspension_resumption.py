@@ -97,6 +97,34 @@ def write_json(path: Path, value: Any) -> None:
     tmp.replace(path)
 
 
+def load_raw_record_keys(path: Path) -> set[tuple[str, str]]:
+    """Load raw JSONL idempotency keys and recover a torn final append."""
+    if not path.exists():
+        return set()
+    content = path.read_text(encoding="utf-8")
+    if content and not content.endswith("\n"):
+        prefix, separator, tail = content.rpartition("\n")
+        try:
+            json.loads(tail)
+        except json.JSONDecodeError:
+            content = prefix + separator
+            tmp = path.with_suffix(path.suffix + ".tmp")
+            tmp.write_text(content, encoding="utf-8")
+            tmp.replace(path)
+    keys: set[tuple[str, str]] = set()
+    for line_number, line in enumerate(content.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"malformed complete raw JSONL line {line_number}: {exc}") from exc
+        query_date, row_hash = item.get("query_date"), item.get("source_record_sha256")
+        if query_date and row_hash:
+            keys.add((str(query_date), str(row_hash)))
+    return keys
+
+
 def collect(
     dates: list[str],
     output_dir: Path,
@@ -128,6 +156,8 @@ def collect(
     state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_existed and resume else {"tasks": {}}
     resumed = bool(checkpoint_existed and resume and state.get("tasks"))
     task_state = state.setdefault("tasks", {})
+    # Raw evidence may be appended before a crash prevents checkpoint persistence.
+    raw_keys = load_raw_record_keys(raw_path)
     counts = {"successful_dates": 0, "rows": 0, "duplicate_rows_suppressed": 0, "empty_unverified": 0, "empty_response_acquired": 0, "failed": 0, "skipped_completed": 0}
     tasks: list[dict[str, Any]] = []
     processed_this_run = 0
@@ -165,7 +195,7 @@ def collect(
         prior = task_state.get(query_date, {})
         if prior.get("status") in {"candidate_rows_acquired", "empty_response_acquired"}:
             counts["skipped_completed"] += 1
-            tasks.append({**prior, "query_date": query_date, "status": "skipped_completed"})
+            tasks.append({**prior, "query_date": query_date, "status": "skipped_completed", "completed_status": prior.get("status")})
             continue
         if max_tasks is not None and processed_this_run >= max_tasks:
             break
@@ -240,7 +270,12 @@ def collect(
 
             with raw_path.open("a", encoding="utf-8") as raw_out:
                 for line in raw_lines:
+                    raw_item = json.loads(line)
+                    raw_key = (raw_item["query_date"], raw_item["source_record_sha256"])
+                    if raw_key in raw_keys:
+                        continue
                     raw_out.write(line + "\n")
+                    raw_keys.add(raw_key)
                 raw_out.flush()
             # Atomically persist the globally deduplicated normalized view before checkpointing.
             normalized_tmp = normalized_path.with_suffix(normalized_path.suffix + ".tmp")
@@ -416,19 +451,18 @@ def annotate_requested_range_coverage(
     completed request, but it is not evidence that the source has zero events
     or that the event history is complete.
     """
-    counts = result.get("counts", {})
-    cumulative = result.get("cumulative_counts", {})
     requested_count = len(dates)
-    requests_complete = (
-        len(result.get("tasks", [])) == requested_count
-        and counts.get("failed", 0) == 0
-        and counts.get("empty_unverified", 0) == 0
-        and result.get("processed_this_run", 0) + result.get("skipped_completed_count", 0) == requested_count
-    )
+    task_rows = result.get("tasks", [])
+    def effective_status(task: dict[str, Any]) -> str | None:
+        return task.get("completed_status") if task.get("status") == "skipped_completed" else task.get("status")
+    completed_statuses = {"candidate_rows_acquired", "empty_response_acquired"}
+    completed_tasks = [task for task in task_rows if effective_status(task) in completed_statuses]
+    requests_complete = len(task_rows) == requested_count and len(completed_tasks) == requested_count
     coverage = result.setdefault("coverage", {})
     coverage["calendar_dates_enumerated"] = requested_count
-    coverage["date_requests_completed"] = cumulative.get("completed_date_tasks", 0)
-    coverage["empty_response_acquired_dates"] = cumulative.get("empty_response_acquired_dates", 0)
+    # Lifetime checkpoint totals may include dates outside this requested range.
+    coverage["date_requests_completed"] = len(completed_tasks)
+    coverage["empty_response_acquired_dates"] = sum(1 for task in task_rows if effective_status(task) == "empty_response_acquired")
     coverage["request_execution_complete"] = bool(requests_complete)
     # Keep the legacy key but define it narrowly as request execution only.
     coverage["complete"] = bool(requests_complete)
