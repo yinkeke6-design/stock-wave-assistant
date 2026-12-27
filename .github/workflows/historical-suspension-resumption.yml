@@ -92,7 +92,7 @@ jobs:
           checkpoint = Path("artifacts/suspension-resumption/checkpoint.json")
           if checkpoint.exists():
               tasks = json.loads(checkpoint.read_text()).get("tasks", {})
-              raise SystemExit(0 if tasks.get(os.environ["TARGET_DATE"], {}).get("status") == "candidate_rows_acquired" else 1)
+              raise SystemExit(0 if tasks.get(os.environ["TARGET_DATE"], {}).get("status") in {"candidate_rows_acquired", "empty_response_acquired"} else 1)
           raise SystemExit(1)
           PY
             then
