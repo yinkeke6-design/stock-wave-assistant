@@ -438,7 +438,11 @@ def main() -> int:
             result["coverage"]["limitations"] = [] if result["coverage"]["complete"] else [
                 "Range was enumerated from the provider trading calendar, but not every date task has a verified non-empty response; resume remaining tasks."
             ]
-            result["full_history_coverage_verified"] = bool(result["coverage"]["complete"])
+            # A complete requested interval is not automatically the entire
+            # listing history: keep the stronger full-history flag fail-closed.
+            result["requested_range_coverage_verified"] = bool(result["coverage"]["complete"])
+            result["full_history_coverage_verified"] = False
+            result["coverage"]["scope"] = "requested trading-date interval only; not whole-market full-history certification"
             write_json(args.output_dir / "manifest.json", result)
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
