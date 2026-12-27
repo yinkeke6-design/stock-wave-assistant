@@ -13,7 +13,7 @@ on:
     - cron: "0 1,15 * * *"
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: market-news-archive
   cancel-in-progress: false
@@ -39,22 +39,3 @@ jobs:
           name: market-news-snapshot-${{ github.run_id }}
           path: market-news-output/market-news-snapshot.json.gz
           retention-days: 90
-      - name: Commit daily snapshot to research archive
-        run: |
-          mkdir -p data/market-news-archive
-          cp market-news-output/market-news-snapshot.json.gz "data/market-news-archive/market-news-$GITHUB_RUN_ID.json.gz"
-          cp market-news-output/latest.json data/market-news-archive/latest.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            mkdir -p data/market-news-archive
-            cp market-news-output/market-news-snapshot.json.gz "data/market-news-archive/market-news-$GITHUB_RUN_ID.json.gz"
-            cp market-news-output/latest.json data/market-news-archive/latest.json
-            git add data/market-news-archive/
-            git commit -m "Archive market news and policy snapshot $GITHUB_RUN_ID"
-            if git push origin HEAD:main; then echo "Market information snapshot archived."; exit 0; fi
-            echo "Push raced with another main update; retrying ($attempt/5)."
-          done
-          exit 1
