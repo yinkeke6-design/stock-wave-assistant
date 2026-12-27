@@ -832,3 +832,66 @@ def test_fixed_registry_rejects_duplicate_or_unregistered_domain_drift():
     dataset_ids = list(DATASET_ACCEPTANCE_TIERS)
     assert len(dataset_ids) == len(set(dataset_ids))
     assert all(isinstance(dataset_id, str) and dataset_id.strip() for dataset_id in dataset_ids)
+
+
+def test_every_registered_t2_domain_accepts_declared_limited_coverage(tmp_path):
+    """The 15 T2 domains share the same bounded-coverage contract without T1 PIT."""
+    t2_domains = sorted(
+        dataset_id for dataset_id, tier in DATASET_ACCEPTANCE_TIERS.items()
+        if tier == "T2_CORPORATE_CONTEXT"
+    )
+    assert len(t2_domains) == 15
+    for dataset_id in t2_domains:
+        case_dir = tmp_path / dataset_id
+        case_dir.mkdir()
+        manifest = complete_manifest()
+        manifest["dataset_id"] = dataset_id
+        manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+        manifest["strict_pit_ready"] = False
+        manifest["coverage"] = {
+            "complete": False,
+            "limitations": ["Bounded provider history; not asserted as full history."],
+        }
+        manifest["pagination"]["mode"] = "date_window"
+        manifest["timestamp_limitations"] = [
+            "Provider does not guarantee first-publication or system-known timestamps."
+        ]
+        path = write_artifact(case_dir, manifest)
+        normalized = case_dir / "normalized.jsonl"
+        row = json.loads(normalized.read_text(encoding="utf-8"))
+        row["source_public_at"] = "UNKNOWN"
+        row["known_at"] = "UNKNOWN"
+        row.pop("source_public_at_evidence", None)
+        row.pop("known_at_evidence", None)
+        normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+        manifest["files"]["normalized"] = file_ref(normalized)
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = validate(path)
+        assert result["status"] == "PASS", f"{dataset_id}: {result['errors']}"
+
+
+def test_every_registered_t3_domain_accepts_lightweight_feed_contract(tmp_path):
+    """All six T3 domains must not inherit T1/T2 full-history or kill-resume gates."""
+    t3_domains = sorted(
+        dataset_id for dataset_id, tier in DATASET_ACCEPTANCE_TIERS.items()
+        if tier == "T3_MARKET_AUXILIARY"
+    )
+    assert len(t3_domains) == 6
+    for dataset_id in t3_domains:
+        case_dir = tmp_path / dataset_id
+        case_dir.mkdir()
+        manifest = complete_manifest()
+        manifest["dataset_id"] = dataset_id
+        manifest["acceptance_tier"] = "T3_MARKET_AUXILIARY"
+        manifest["strict_pit_ready"] = False
+        manifest["coverage"] = {
+            "complete": False,
+            "limitations": ["Available provider update window only; not full history."],
+        }
+        manifest.pop("pagination")
+        manifest["tests"].pop("forced_kill_resume_passed")
+        manifest["tests"].pop("forced_kill_resume_run_id")
+        manifest["tests"].pop("forced_kill_resume_evidence", None)
+        path = write_artifact(case_dir, manifest)
+        result = validate(path)
+        assert result["status"] == "PASS", f"{dataset_id}: {result['errors']}"
