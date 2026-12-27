@@ -24,7 +24,7 @@ exchange notices. Empty responses are `empty_unverified`. Strict PIT is false.
 therefore uses `coverage_model=full_dump_per_symbol_or_window`: one complete
 provider response per explicitly queried date window, checkpointed independently.
 This does **not** mean full historical coverage. The Actions smoke workflow samples
-one recent date and dates in 2023, 2020, and 2018; the exact sample list, per-window
+one recent date and dates in 2023, 2020, 2018, 2015, and 2010; the exact sample list, per-window
 states, row counts, and SHA-256 hashes are retained in the manifest. A sampled
 window returning no rows is `empty_unverified`, never a verified zero-event day.
 
