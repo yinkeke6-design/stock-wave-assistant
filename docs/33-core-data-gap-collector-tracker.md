@@ -1,6 +1,6 @@
 # 33 core data gaps — collector progress tracker
 
-Updated 2026-12-24 from the core-data ledger, inspected real artifacts and latest collector changes. This tracker maps every original `not_implemented` dataset ID to an implementation/evidence PR; it is not a completion certificate. This tracker maps every original `not_implemented` dataset ID to an implementation/evidence PR. It is not a completion certificate.
+Updated 2026-12-27 from the CONTRACT-v2 registry, current collector branches and verified Actions artifacts. This tracker maps every original `not_implemented` dataset ID to its implementation/evidence PR and tiered acceptance status; it is not a completion certificate.
 
 | # | Ledger dataset ID | Collector PR | Current evidence | Remaining boundary |
 |---:|---|---|---|---|
@@ -241,3 +241,36 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - 强杀恢复 smoke：确认持久 checkpoint 后 kill -9，再恢复成功；112 raw + 112 normalized，resumed=1，failed=0，empty_unverified=0，duplicate_primary_keys=0，恢复进程新增 81 行。
 - Artifact：`17767881643`，248,721 bytes，ZIP SHA256 `d13b449625456fb6e4043d7b6f8e8e47877f59551c838e45fd69cc71066a56c0`。raw SHA256 `29574add2a2eee324040215876ecc2eb7a045aaf922e40132fdad65a12c182ab`；normalized SHA256 `89cfc3114b133fef74e952dedec640fd477ab29a26f287f83725764252423ec7`；checkpoint SHA256 `7a44ed622d86030bb8e4272b814ef8dac7f5585b8ce33eb9f1d16b2963fc2798`。
 - 官方发布时间字段不存在于本次 BaoStock 日线字段；112 条情绪记录 source_public_at 均缺失，故 C6=false、strict_pit_ready=false。单日 smoke 不等于全历史覆盖，域合同仍 partial。
+
+## 2026-12-27 CONTRACT-v2 batch audit refresh
+
+### Fixed tier registry
+
+| Tier | Domains | Required gate |
+|---|---:|---|
+| T1_CORE_FACTS | 12 | Complete historical coverage, original-source provenance, version history and strict PIT |
+| T2_CORPORATE_CONTEXT | 15 | Real source, raw/normalized, stable keys/dedup, explicit status, manifest/hash and resume; incomplete coverage/time fields may be stated honestly |
+| T3_MARKET_AUXILIARY | 6 | Reliable identifiable source, stable fields/units, raw/normalized, dedup, capture time, manifest/hash; no unnecessary strict PIT or full-history reconciliation |
+
+### Latest domain-level result
+
+- `historical_suspension_resumption` is registered as T2. Actions run **52097275418** passed unit tests, live smoke, forced-kill/cross-process resume and CONTRACT-v2 validation; artifact **17970897594**.
+- This is a **T2 limited-scope pass**, not full event-history coverage. PDF text extraction yields candidates only; event-by-event confirmation remains incomplete. `source_public_at` and `known_at` remain UNKNOWN; strict PIT remains false.
+- The shared fixed-registry validator in PR #177 passed collector contract tests (run **52097256319**) and the historical data audit (run **52097256210**).
+- Current tiered pass count in this tracker: **T1 0/12, T2 1/15, T3 0/6**. Strict PIT passes: **0**. The main-branch source ledger remains unchanged; this audit refresh does not imply any merge, deployment, or authorization for formal full-market backfill.
+
+### Batch execution order
+
+1. T1 first: company products/technology/patents; customer/supplier/orders/capacity; CNINFO announcement originals and correction/version chains; financial restatements; issuer/legal-entity and security-identity histories.
+2. T2 second: company/industry context, institutional/shareholder events, research visits, pledge/unlock and corporate actions; use declared coverage limitations rather than forcing irrelevant full-history or PIT gates.
+3. T3 third: LHB, index weights, margin, block trades, share capital/free float and market breadth; use dependable third-party sources and keep them lightweight.
+
+### Batch-level systemic blockers to clear
+
+- Tracker snapshots must be refreshed from current PR artifacts; stale snapshots must not be treated as current acceptance state.
+- A domain's T1/T2/T3 tier must come from the fixed registry, never from the collector manifest.
+- The same validator version must be used by the shared contract tests and every domain branch; branch-local stale copies must be synchronized before acceptance.
+- A green unit-test workflow is not a data-domain pass. Domain acceptance must cite the live source run and its artifact, plus the tier-specific required checks.
+- Candidate announcements, PDF extraction hits and issuer-context matches must not be promoted to confirmed business facts without record-level evidence review.
+- T2/T3 UNKNOWN publication/known-at timestamps are acceptable only when explicit; they never become strict PIT evidence.
+
