@@ -56,6 +56,21 @@ jobs:
           DISPATCH_DATE: ${{ inputs.smoke_date || '20261223' }}
         run: |
           printf '%s\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" "20150105" "20100104" > smoke-dates.txt
+      - name: Live trading-calendar range enumeration probe
+        run: |
+          python scripts/collect_historical_suspension_resumption.py \\
+            --start-date 20261201 --end-date 20261210 \\
+            --output-dir artifacts/calendar-range-probe --max-tasks 1
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          m = json.loads(Path("artifacts/calendar-range-probe/manifest.json").read_text())
+          assert m["calendar_source"] == "AkShare.tool_trade_date_hist_sina"
+          assert m["coverage"]["calendar_dates_enumerated"] > 0
+          assert m["full_history_coverage_verified"] is False
+          assert m["coverage"]["scope"].startswith("requested trading-date interval only")
+          print("live trading-calendar enumeration:", m["coverage"]["calendar_dates_enumerated"])
+          PY
       - name: Kill collector after first durable checkpoint
         id: kill
         env:
