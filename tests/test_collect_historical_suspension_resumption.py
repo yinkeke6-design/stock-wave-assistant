@@ -293,3 +293,14 @@ def test_range_coverage_counters_exclude_checkpoint_history_outside_range(tmp_pa
     assert annotated["coverage"]["empty_response_acquired_dates"] == 0
     assert annotated["coverage"]["request_execution_complete"] is True
     assert annotated["coverage"]["event_coverage_verified"] is False
+
+
+def test_raw_jsonl_terminates_complete_unterminated_record_before_future_append(tmp_path):
+    from scripts.collect_historical_suspension_resumption import load_raw_record_keys
+
+    path = tmp_path / "raw_provider_rows.jsonl"
+    record = json.dumps({"query_date": "20260102", "source_record_sha256": "abc123"})
+    path.write_text(record, encoding="utf-8")
+
+    assert load_raw_record_keys(path) == {("20260102", "abc123")}
+    assert path.read_text(encoding="utf-8") == record + "\n"
