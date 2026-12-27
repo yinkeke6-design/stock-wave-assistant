@@ -470,12 +470,14 @@ def annotate_requested_range_coverage(
     coverage["date_requests_completed"] = len(completed_tasks)
     coverage["empty_response_acquired_dates"] = sum(1 for task in task_rows if effective_status(task) == "empty_response_acquired")
     coverage["request_execution_complete"] = bool(requests_complete)
-    # Keep the legacy key but define it narrowly as request execution only.
-    coverage["complete"] = bool(requests_complete)
+    # The shared validator reserves coverage.complete for verified data
+    # coverage. Request execution is reported separately and never promotes
+    # event-level coverage to complete.
+    coverage["complete"] = False
     coverage["event_coverage_verified"] = False
     coverage["semantics"] = (
-        "complete means every enumerated trading-date request returned a parseable provider payload; "
-        "it does not prove zero-event days, event-level completeness, or whole-market full-history coverage"
+        "coverage.complete remains false because event-level completeness is unverified; "
+        "request_execution_complete only means every enumerated date request returned a parseable payload"
     )
     limitations = [
         "Provider empty payloads are recorded as empty_response_acquired; they do not verify that the date had zero events.",
