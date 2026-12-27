@@ -586,7 +586,7 @@ def test_github_run_verification_accepts_verified_success_run():
         "head_sha": "a" * 40,
     }
     opener = lambda request, timeout: io.BytesIO(json.dumps(payload).encode("utf-8"))
-    verify_github_action_run("1001", "owner/repo", "token", "unit_test", errors, opener)
+    verify_github_action_run("1001", "owner/repo", "token", "unit_test", errors, "a" * 40, opener)
     assert errors == []
 
 
