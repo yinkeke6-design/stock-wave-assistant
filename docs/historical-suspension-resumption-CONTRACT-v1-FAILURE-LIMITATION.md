@@ -51,3 +51,12 @@ The earlier CONTRACT-v1 C2 blocker and the current CONTRACT-v2 T2 pass are diffe
 ## Source-pagination finding correction (2026-12-27)
 
 A review of the upstream AkShare implementation at commit `6772b8db175e81a6f9071624bb85eecf1ad7d4a4` found that the earlier statement “the endpoint has no page/cursor” was too broad. `akshare/stock/issue/stock_tfp_em.py` sets Eastmoney `pageSize=500`, reads `result.pages`, and loops through every `pageNumber` for each requested date. Therefore the provider response for a queried date is internally paginated by AkShare. The remaining C2 gap is not page traversal within one date; it is exhaustive historical date enumeration, proof of the endpoint's historical availability boundary, and coverage accounting for every date window. The smoke sample is being expanded to include 2010 and 2015, but remains a sample and does not pass full-history coverage by itself.
+
+
+## 2026-12-27 correction: trading-calendar interface and empty-window semantics
+
+- The initial range-enumeration live probe exposed an AkShare breaking rename: `tool_trade_date_hist_sina` was removed in AkShare 1.20.45 and replaced by `calendar_trade_date_hist_sina`. The collector now calls the current interface and fails explicitly if it is unavailable; the workflow asserts the current source name.
+- A live probe against the current AkShare package completed the requested 2026-12-01 through 2026-12-10 trading-date enumeration. This proves the calendar adapter is callable and the date field is parseable for that bounded interval; it does not prove historical event-source completeness.
+- Empty response handling is now three-way: a normally returned empty list/DataFrame is checkpointed as `empty_response_acquired` (request completed; zero-event meaning remains unverified); a `None` payload remains `empty_unverified` and is retried; thrown exceptions remain `failed` and are retried. Acquired-empty tasks are resumable and are not silently counted as event-free days.
+- Unit tests for these states passed in Actions run 52065484901.
+- The C2 limitation remains: enumerating every trading date is only the request schedule. It does not establish that Eastmoney/AkShare retains complete suspension-event records for every date since listing inception, nor that a successful empty payload proves no event existed. Full-history completeness therefore remains unverified and `full_history_coverage_verified=false`.
