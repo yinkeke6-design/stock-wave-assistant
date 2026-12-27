@@ -1,6 +1,5 @@
 import json
-from pathlib import Path
-from scripts.link_cninfo_suspension_events import classify_title, link_evidence
+from scripts.link_cninfo_suspension_events import classify_title, link_evidence, normalize_code
 
 
 def test_classifies_only_candidate_titles():
@@ -9,10 +8,18 @@ def test_classifies_only_candidate_titles():
     assert classify_title("年度报告摘要") == []
 
 
-def test_exact_code_link_preserves_unknown_pit_and_event_date(tmp_path):
+def test_security_code_parser_rejects_arbitrary_digit_strings():
+    assert normalize_code("600000") == "600000"
+    assert normalize_code("600000.SH") == "600000"
+    assert normalize_code("SZ000001") == "000001"
+    assert normalize_code("1.234") is None
+    assert normalize_code("公司600000公告") is None
+
+
+def test_exact_code_is_issuer_context_not_event_match(tmp_path):
     ak = tmp_path / "ak.jsonl"
     ak.write_text(json.dumps({
-        "query_date": "20260102", "event_date": "UNKNOWN",
+        "query_date": "20260102", "event_date": "2026-01-05",
         "source_record": {"证券代码": "600000", "停牌原因": "重大事项"},
         "row_sha256": "abc", "query_dates": ["20260102"]
     }, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -23,10 +30,11 @@ def test_exact_code_link_preserves_unknown_pit_and_event_date(tmp_path):
         "pdf_path": "pdf/a.pdf", "sha256": "pdfhash"
     }]}), encoding="utf-8")
     result = link_evidence(ak, cn, tmp_path / "out")
-    row = json.loads((tmp_path / "out/cninfo_linked_event_candidates.jsonl").read_text().splitlines()[0])
-    assert result["linked_to_akshare"] == 1
-    assert row["link_status"] == "exact_security_code_candidate_link"
+    row = json.loads((tmp_path / "out/cninfo_issuer_related_event_evidence.jsonl").read_text().splitlines()[0])
+    assert result["issuer_context_only"] == 1
+    assert row["link_status"] == "issuer_code_related_context_only_not_event_match"
     assert row["event_date"] == "UNKNOWN"
+    assert row["akshare_candidate_event_dates"] == ["2026-01-05"]
     assert row["first_public_at"] is None and row["known_at"] is None
     assert row["publish_time_raw"] == "2026-01-02 10:00:00"
     assert row["pdf_sha256"] == "pdfhash"
@@ -43,7 +51,7 @@ def test_no_fuzzy_code_link_and_no_title_false_positive(tmp_path):
         {"announcementId": "y", "secCode": "600000", "title": "年度报告摘要"}
     ]}), encoding="utf-8")
     result = link_evidence(ak, cn, tmp_path / "out")
-    rows = [json.loads(x) for x in (tmp_path / "out/cninfo_linked_event_candidates.jsonl").read_text().splitlines()]
+    rows = [json.loads(x) for x in (tmp_path / "out/cninfo_issuer_related_event_evidence.jsonl").read_text().splitlines()]
     assert len(rows) == 1
-    assert rows[0]["link_status"] == "cninfo_announcement_without_akshare_match"
-    assert result["linked_to_akshare"] == 0
+    assert rows[0]["link_status"] == "issuer_code_only_no_akshare_candidate"
+    assert result["issuer_context_only"] == 0
