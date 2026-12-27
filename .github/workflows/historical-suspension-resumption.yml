@@ -102,7 +102,7 @@ jobs:
           echo "post_resume_checkpoint_sha256=$post_hash" >> "$GITHUB_OUTPUT"
       - name: Query CNINFO and archive one original PDF (bounded live smoke)
         run: |
-          python scripts/cninfo_bounded_smoke.py --date 20261225 --output-dir artifacts/suspension-resumption/cninfo-source
+          python scripts/cninfo_bounded_smoke.py --start-date 2020-01-01 --end-date 2026-12-25 --max-pages 5 --output-dir artifacts/suspension-resumption/cninfo-source
       - name: Extract quote-backed event-date candidates from original PDF
         run: |
           python scripts/extract_cninfo_event_candidates.py \
