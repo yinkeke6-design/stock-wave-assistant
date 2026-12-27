@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect CNINFO candidate notices for security lifecycle and issuer control changes."""
 from __future__ import annotations
-import argparse,hashlib,json,random,time
+import argparse,hashlib,json,random,time,os
 from datetime import date,datetime,timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -86,9 +86,14 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
           if not body.startswith(b'%PDF'): raise RuntimeError('download is not PDF')
           digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
           row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
-          out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); seen.add((domain,aid)); counts[domain]+=1
+          out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno()); seen.add((domain,aid)); counts[domain]+=1
          except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'market':market,'error':str(e)})
         task['completed_pages'].append(page)
+        task['status']='partial_pages_pending'
+        with task_file.open('a',encoding='utf-8') as checkpoint:
+         checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
+         checkpoint.flush()
+         os.fsync(checkpoint.fileno())
         if not rows or len(rows)<page_size: break
         time.sleep(.2)
        task['completed_pages']=sorted(set(task['completed_pages']))
