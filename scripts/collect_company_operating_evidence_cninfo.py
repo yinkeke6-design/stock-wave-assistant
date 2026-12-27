@@ -11,6 +11,7 @@ from urllib.request import Request,urlopen
 API='https://www.cninfo.com.cn/new/hisAnnouncement/query'
 BASE='https://static.cninfo.com.cn/'
 MARKETS=('sz','sh','bj')
+MARKET_COLUMNS={'sz':'szse','sh':'sse','bj':'bjse'}
 DOMAIN_KEYWORDS={
  'company_product_patent_certification_history':['专利','新产品','技术突破','产品认证','资质认证'],
  'company_customer_supplier_order_history':['重大合同','中标','客户','供应商','订单'],
@@ -39,7 +40,8 @@ def extract_pdf_text(body):
     except Exception as exc:
         return {'text':'','pages':0,'status':'failed','error':f'{type(exc).__name__}: {exc}'}
 def query(keyword,market,start,end,page,page_size):
-    fields={'column':'szse','tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':market,'stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
+    if market not in MARKET_COLUMNS: raise ValueError(f'unsupported market: {market}')
+    fields={'column':MARKET_COLUMNS[market],'tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':'','stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
     raw=request_bytes(API+'?'+urlencode({'random':str(random.random())}),urlencode(fields).encode())
     x=json.loads(raw.decode('utf-8-sig'))
     if isinstance(x,dict) and x.get('announcements') is None and int(x.get('totalRecordNum') or 0)==0 and int(x.get('totalpages') or 0)==0:
@@ -73,7 +75,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
          prior=previous_tasks.get(task_key)
          if prior and prior.get('status')=='candidate_rows_acquired':
           tasks.append(prior); continue
-         page=1; seen_rows=0; task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior)}
+         page=1; seen_rows=0; task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior),'terminal_page_verified':False}
          try:
           while page<=max_pages:
            payload=query(keyword,market,start,end,page,page_size); rows=payload['announcements']; total=int(payload.get('totalpages') or 0); task['pages_ok']+=1; task['rows_seen']+=len(rows)
@@ -95,9 +97,21 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
              row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'text_path':f'pdf/{text_name}' if text_name else None,'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],'text_extraction_error':extracted.get('error'),'source':'CNINFO'}
              out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); counts[domain]+=1
             except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'error':str(e)})
-           if not rows or (total and page>=total) or len(rows)<page_size: break
+           if not rows:
+            task['terminal_page_verified']=True
+            break
+           if total and page>=total:
+            task['terminal_page_verified']=True
+            break
+           # A short page is not proof of end-of-stream; continue until the
+           # declared final page or an actual empty terminal page is observed.
            page+=1; time.sleep(delay)
-          task['status']='candidate_rows_acquired' if task['rows_seen'] else 'empty_unverified'
+          if task['rows_seen'] and task['terminal_page_verified']:
+           task['status']='candidate_rows_acquired'
+          elif not task['rows_seen'] and task['terminal_page_verified']:
+           task['status']='empty_unverified'
+          else:
+           task['status']='partial_pages_pending'
          except Exception as e: task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
          tasks.append(task)
          with task_file.open('a',encoding='utf-8') as checkpoint:
