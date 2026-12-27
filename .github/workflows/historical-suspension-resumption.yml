@@ -51,7 +51,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip akshare pypdf
-      - name: Create bounded multi-year date sample
+      - name: Create bounded two-date checkpoint-resume sample
         env:
           DISPATCH_DATE: ${{ inputs.smoke_date || '20261223' }}
         run: |
