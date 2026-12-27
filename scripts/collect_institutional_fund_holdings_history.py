@@ -5,7 +5,7 @@ Each report date and holder category is a separate task. Report period is not
 treated as publication date; original disclosure dates must be resolved.
 """
 from __future__ import annotations
-import argparse, hashlib, importlib, json, sys, time
+import argparse, hashlib, importlib, json, os, sys, time
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -48,6 +48,26 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as stream:
+        stream.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(tmp, path)
+    dir_fd = os.open(str(path.parent), os.O_RDONLY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+    json.loads(path.read_text(encoding="utf-8"))
+
+
+def _record_hash(record: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(record, ensure_ascii=False, sort_keys=True,
+        default=str, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
             provider: Callable[..., Any] | None = None, retries: int = 3,
             sleep_seconds: float = 1.0) -> dict[str, Any]:
@@ -59,14 +79,44 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
         raise ValueError("unsupported holder category")
     if retries < 1:
         raise ValueError("retries must be >= 1")
+    dates = sorted(set(dates))
+    categories = tuple(dict.fromkeys(categories))
     if provider is None:
         provider = getattr(importlib.import_module("akshare"), "stock_report_fund_hold")
     output_dir.mkdir(parents=True, exist_ok=True)
     data_path = output_dir / "institutional_holdings.jsonl"
-    tasks, counts = [], {"rows": 0, "empty_unverified": 0, "failed": 0}
+    checkpoint_path = output_dir / "collector_state.json"
+    completed: set[str] = set()
+    if checkpoint_path.exists():
+        saved = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if saved.get("schema_version") != 1 or not isinstance(saved.get("completed_tasks"), list):
+            raise ValueError("invalid collector checkpoint; refusing unsafe restart")
+        completed = set(saved["completed_tasks"])
+    existing_keys: set[tuple[str, str, str]] = set()
+    cumulative_rows = 0
+    if data_path.exists():
+        for line_no, line in enumerate(data_path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"invalid JSONL at line {line_no}: {exc}") from exc
+            digest = item.get("source_record_hash") or _record_hash(item.get("source_record", {}))
+            existing_keys.add((item.get("report_period"), item.get("holder_category"), digest))
+            cumulative_rows += 1
+    tasks: list[dict[str, Any]] = []
+    counts = {"rows": 0, "new_rows": 0, "duplicate_rows": 0,
+              "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
     with data_path.open("a", encoding="utf-8") as out:
-        for date in sorted(set(dates)):
+        for date in dates:
             for category in categories:
+                task_id = f"{date}|{category}"
+                if task_id in completed:
+                    tasks.append({"report_period": date, "holder_category": category,
+                                  "status": "skipped_completed"})
+                    counts["skipped_completed"] += 1
+                    continue
                 result, error, attempt = None, None, 0
                 for attempt in range(1, retries + 1):
                     try:
@@ -85,35 +135,77 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
                     task.update(status="empty_unverified", row_count=0)
                     counts["empty_unverified"] += 1
                 else:
+                    added = 0
+                    duplicates = 0
                     for row in result:
+                        digest = _record_hash(row)
+                        key = (date, category, digest)
+                        if key in existing_keys:
+                            duplicates += 1
+                            continue
+                        normalized = {
+                            "security_code": row.get("股票代码") or row.get("证券代码") or row.get("代码"),
+                            "security_name": row.get("股票简称") or row.get("证券简称") or row.get("股票名称"),
+                            "report_period": date,
+                            "holder_category": category,
+                            "source_record_hash": digest,
+                            "normalization_status": "partial_field_mapping",
+                        }
                         out.write(json.dumps({
-                            "report_period": date, "holder_category": category,
+                            "dataset_id": "institutional_fund_holdings",
+                            "report_period": date,
+                            "holder_category": category,
                             "captured_at": captured,
                             "source": "AkShare.stock_report_fund_hold",
-                            "source_record": row
-                        }, ensure_ascii=False, default=str) + "\n")
-                    task.update(status="candidate_rows_acquired", row_count=len(result))
+                            "source_record_hash": digest,
+                            "source_record": row,
+                            "normalized_record": normalized,
+                            "first_public_at": None,
+                            "known_at": None,
+                        }, ensure_ascii=False, default=str) + "\\n")
+                        existing_keys.add(key)
+                        added += 1
+                    out.flush()
+                    os.fsync(out.fileno())
+                    task.update(status="candidate_rows_acquired", row_count=len(result),
+                                new_rows=added, duplicate_rows=duplicates)
                     counts["rows"] += len(result)
+                    counts["new_rows"] += added
+                    counts["duplicate_rows"] += duplicates
+                    completed.add(task_id)
                 tasks.append(task)
-                out.flush()
+                _atomic_json(checkpoint_path, {
+                    "schema_version": 1,
+                    "completed_tasks": sorted(completed),
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                })
     manifest = {
         "dataset_id": "institutional_fund_holdings",
         "source": "AkShare.stock_report_fund_hold (Eastmoney data-center adapter)",
-        "requested_report_periods": sorted(set(dates)),
-        "holder_categories": list(categories), "tasks": tasks, "counts": counts,
-        "data_file": data_path.name, "data_sha256": sha256(data_path),
-        "strict_pit_ready": False, "first_public_at": None, "known_at": None,
+        "requested_report_periods": dates,
+        "holder_categories": list(categories),
+        "tasks": tasks,
+        "counts": counts,
+        "cumulative_rows": cumulative_rows + counts["new_rows"],
+        "completed_task_count": len(completed),
+        "pending_or_retryable_tasks": counts["empty_unverified"] + counts["failed"],
+        "data_file": data_path.name,
+        "data_sha256": sha256(data_path),
+        "checkpoint_file": checkpoint_path.name,
+        "strict_pit_ready": False,
+        "first_public_at": None,
+        "known_at": None,
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "limitations": [
             "Report period is not publication date; quarterly holdings become known only after filing/publication.",
             "The provider's available report-period range and category coverage require independent verification.",
             "This summary endpoint does not provide every underlying fund/security position detail.",
-            "Empty responses are unverified and are not interpreted as zero holdings.",
-            "Fund/QFII/social-security/brokerage/insurance/trust categories must be reconciled with source filings."
-        ]
+            "Empty responses are unverified and are not interpreted as zero holdings; empty and failed tasks remain retryable.",
+            "Fund/QFII/social-security/brokerage/insurance/trust categories must be reconciled with source filings.",
+            "Normalized fields are partial mappings; source-specific units and semantics still require verification.",
+        ],
     }
-    (output_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _atomic_json(output_dir / "manifest.json", manifest)
     return manifest
 
 
