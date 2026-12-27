@@ -25,7 +25,7 @@
     {
       "dataset_id": "company_products_technology_patents",
       "collector_pr": "PR #162",
-      "status": "partial candidate acquisition + resumable collector verified",
+      "status": "partial candidate acquisition + per-page checkpoint recovery test passed",
       "limitation": "PR #162真实采集173条候选/171 PDF；45任务中23项有候选、22项empty_unverified；文本172 extracted、1 no_text；PIT与事实核验未完成",
       "contract": {
         "C1": false,
@@ -38,17 +38,17 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. Per-page durable checkpoint fix verified in #162; 每页completed_pages追加快照；raw JSONL与checkpoint均flush+fsync；模拟页间中断恢复测试通过。非真实SIGKILL，仍未证明全历史/事实核验/PIT。",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099419522,
-        "latest_test_result": "PASS: 8 tests"
+        "latest_test_run_id": "52100077713",
+        "latest_test_result": "PASS: simulated mid-task interruption/restart regression; not literal SIGKILL"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "customers_suppliers_orders_capacity_yield",
       "collector_pr": "PR #162",
-      "status": "partial candidate acquisition + resumable collector verified",
+      "status": "partial candidate acquisition + per-page checkpoint recovery test passed",
       "limitation": "PR #162真实采集173条候选/171 PDF；23/45任务有候选、22项empty_unverified；需逐条结构化核验",
       "contract": {
         "C1": false,
@@ -61,10 +61,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. Per-page durable checkpoint fix verified in #162; 每页completed_pages追加快照；raw JSONL与checkpoint均flush+fsync；模拟页间中断恢复测试通过。非真实SIGKILL，仍未证明全历史/事实核验/PIT。",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099419522,
-        "latest_test_result": "PASS: 8 tests"
+        "latest_test_run_id": "52100077713",
+        "latest_test_result": "PASS: simulated mid-task interruption/restart regression; not literal SIGKILL"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -521,7 +521,7 @@
     {
       "dataset_id": "issuer_legal_entity_control_asset_history",
       "collector_pr": "PR #166",
-      "status": "partial bounded historical candidate acquisition",
+      "status": "partial candidate acquisition + per-page checkpoint recovery test passed",
       "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
       "contract": {
         "C1": true,
@@ -534,17 +534,17 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted. Per-page durable checkpoint fix verified in #166; 每页completed_pages追加快照；raw JSONL与checkpoint均flush+fsync；模拟页间中断恢复测试通过。非真实SIGKILL，仍未证明法律事实/全历史/PIT。",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099425699,
-        "latest_test_result": "PASS: 6 tests"
+        "latest_test_run_id": "52100167762",
+        "latest_test_result": "PASS: simulated mid-task interruption/restart regression; not literal SIGKILL"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "security_listing_delisting_name_change_history",
       "collector_pr": "PR #166",
-      "status": "partial bounded historical candidate acquisition",
+      "status": "partial candidate acquisition + per-page checkpoint recovery test passed",
       "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
       "contract": {
         "C1": true,
@@ -557,17 +557,17 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted. Per-page durable checkpoint fix verified in #166; 每页completed_pages追加快照；raw JSONL与checkpoint均flush+fsync；模拟页间中断恢复测试通过。非真实SIGKILL，仍未证明上市退市更名有效日期/全历史/PIT。",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099425699,
-        "latest_test_result": "PASS: 6 tests"
+        "latest_test_run_id": "52100167762",
+        "latest_test_result": "PASS: simulated mid-task interruption/restart regression; not literal SIGKILL"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "security_identifier_crosswalk_history",
       "collector_pr": "PR #166",
-      "status": "partial bounded historical candidate acquisition",
+      "status": "partial candidate acquisition + per-page checkpoint recovery test passed",
       "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
       "contract": {
         "C1": true,
@@ -580,17 +580,17 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted. Per-page durable checkpoint fix verified in #166; 每页completed_pages追加快照；raw JSONL与checkpoint均flush+fsync；模拟页间中断恢复测试通过。非真实SIGKILL，仍未证明连续证券身份映射/全历史/PIT。",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099425699,
-        "latest_test_result": "PASS: 6 tests"
+        "latest_test_run_id": "52100167762",
+        "latest_test_result": "PASS: simulated mid-task interruption/restart regression; not literal SIGKILL"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
     {
       "dataset_id": "security_board_st_risk_status_history",
       "collector_pr": "PR #166; PR #167",
-      "status": "partial bounded historical candidate acquisition",
+      "status": "partial candidate acquisition + per-page checkpoint recovery test passed",
       "limitation": "Run 51382200143 completed across all four CNINFO ledgers, max 3 pages per task: 2,159 candidate rows total (799/633/362/365), 0 transport/schema errors; artifact 17684638470 (632,601,745 bytes; ZIP SHA256 fb0eefe194061c3006c7f71a705c452a9cf6c7dbdc1513d5e18556e923d71525). Bounded page cap means no full-history coverage; candidates are not validated legal/security facts; no normalized contract layer, verified PIT or forced-kill resume.",
       "contract": {
         "C1": true,
@@ -603,10 +603,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted. Per-page durable checkpoint fix verified in #166; 每页completed_pages追加快照；raw JSONL与checkpoint均flush+fsync；模拟页间中断恢复测试通过。非真实SIGKILL，仍未证明ST有效区间/全历史/PIT。",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099425699,
-        "latest_test_result": "PASS: 6 tests"
+        "latest_test_run_id": "52100167762",
+        "latest_test_result": "PASS: simulated mid-task interruption/restart regression; not literal SIGKILL"
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
