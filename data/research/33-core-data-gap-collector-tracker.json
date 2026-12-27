@@ -219,7 +219,7 @@
     {
       "dataset_id": "announcement_correction_version_history",
       "collector_pr": "PR #163",
-      "status": "partial candidate acquisition + resumable collector verified",
+      "status": "partial candidate PDFs + page-separated text extraction + explicit unlinked-version provenance",
       "limitation": "PR #163真实采集209条候选/207 PDF；24任务中16项有候选、8项empty_unverified；原公告版本链未关联",
       "contract": {
         "C1": false,
@@ -232,7 +232,12 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "PR #163 now preserves original PDF/hash and page-separated text; text extraction states are explicit. Version relation remains unlinked_candidate; corrects_announcement_id/supersedes_announcement_id UNKNOWN; full text comparison, issuer/report-period resolution, restated-value extraction, historical coverage and first_public_at/known_at remain unverified. This is candidate evidence only; strict PIT=false.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": "52101487464",
+        "latest_live_smoke_run_id": "52101487468",
+        "latest_test_result": "PASS: mocked PDF extraction, no_text/failed extraction states, version-link fields",
+        "latest_live_smoke_result": "PASS: bounded CNINFO Shanghai 更正公告 query, 2026-12-26, page_size=1, one candidate"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -481,7 +486,7 @@
     {
       "dataset_id": "financial_statement_restatement_versions",
       "collector_pr": "PR #163",
-      "status": "partial candidate acquisition + resumable collector verified",
+      "status": "partial candidate PDFs + page-separated text extraction + explicit unlinked-version provenance",
       "limitation": "PR #163采集15条重述候选；原报告、报告期、重述数值和首次披露时点未关联",
       "contract": {
         "C1": false,
@@ -494,7 +499,12 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "PR #163 now preserves original PDF/hash and page-separated text; text extraction states are explicit. Version relation remains unlinked_candidate; corrects_announcement_id/supersedes_announcement_id UNKNOWN; full text comparison, issuer/report-period resolution, restated-value extraction, historical coverage and first_public_at/known_at remain unverified. This is candidate evidence only; strict PIT=false.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": "52101487464",
+        "latest_live_smoke_run_id": "52101487468",
+        "latest_test_result": "PASS: mocked PDF extraction, no_text/failed extraction states, version-link fields",
+        "latest_live_smoke_result": "PASS: bounded CNINFO Shanghai 更正公告 query, 2026-12-26, page_size=1, one candidate"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
