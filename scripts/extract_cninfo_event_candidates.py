@@ -27,24 +27,44 @@ def normalize_date_match(match):
         return None
 
 
-def extract_candidates(text, context_chars=100):
+def extract_candidates(text, context_chars=70, max_term_distance=30):
     candidates = []
-    for match in DATE_RE.finditer(text or ""):
+    text = text or ""
+    for match in DATE_RE.finditer(text):
         event_date = normalize_date_match(match)
         if not event_date:
             continue
-        lo, hi = max(0, match.start() - context_chars), min(len(text), match.end() + context_chars)
-        quote = re.sub(r"\s+", " ", text[lo:hi]).strip()
-        matched_types = [
-            event_type for event_type, terms in EVENT_TERMS.items()
-            if any(term in quote for term in terms)
-        ]
-        for event_type in matched_types:
+        lo = max(0, match.start() - context_chars)
+        hi = min(len(text), match.end() + context_chars)
+        quote = re.sub(r"\\s+", " ", text[lo:hi]).strip()
+
+        # Associate the date only with the nearest event term immediately before
+        # a labelled date or after an effective-date phrase. A wide paragraph
+        # window would incorrectly tag nearby court/report dates.
+        nearby = []
+        before = text[max(0, match.start() - max_term_distance):match.start()]
+        after = text[match.end():min(len(text), match.end() + max_term_distance)]
+        for event_type, terms in EVENT_TERMS.items():
+            for term in terms:
+                pos = before.rfind(term)
+                if pos >= 0:
+                    distance = len(before) - (pos + len(term))
+                    nearby.append((distance, event_type))
+                pos = after.find(term)
+                if pos >= 0:
+                    nearby.append((pos, event_type))
+        if not nearby:
+            continue
+        nearest_distance = min(item[0] for item in nearby)
+        if nearest_distance > max_term_distance:
+            continue
+        nearest_types = sorted({kind for distance, kind in nearby if distance == nearest_distance})
+        for event_type in nearest_types:
             candidates.append({
                 "event_date": event_date,
                 "event_type": event_type,
                 "evidence_quote": quote,
-                "extraction_method": "pypdf_text_keyword_date_proximity",
+                "extraction_method": "pypdf_text_nearest_event_term_date",
                 "event_date_verified": False,
             })
     unique = {}
@@ -52,7 +72,6 @@ def extract_candidates(text, context_chars=100):
         key = (item["event_date"], item["event_type"], item["evidence_quote"])
         unique[key] = item
     return list(unique.values())
-
 
 def extract_manifest(manifest_path: Path, pdf_root: Path, output_path: Path):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
