@@ -606,6 +606,10 @@ def validate(
                             value = row.get(field)
                             if not isinstance(value, str) or not value.strip():
                                 errors.append(f"T2 normalized row {line_no} must explicitly state {field} or UNKNOWN")
+                            elif value.strip().upper() not in {"UNKNOWN", "UNAVAILABLE", "NULL"} and parse_timestamp(value) is None:
+                                errors.append(
+                                    f"T2 normalized row {line_no} {field} must be UNKNOWN or a timezone-aware ISO-8601 timestamp"
+                                )
                         observed = row.get("observed_at", row.get("captured_at"))
                         if parse_timestamp(observed) is None:
                             errors.append(f"T2 normalized row {line_no} requires timezone-aware observed_at/captured_at")
