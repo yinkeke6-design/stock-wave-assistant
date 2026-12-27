@@ -179,3 +179,31 @@ def test_pdf_and_text_artifacts_are_fsynced(tmp_path, monkeypatch):
     })
     mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
     assert len(calls) >= 4 * sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
+
+    
+def test_pdf_failure_does_not_checkpoint_page_and_retry_recovers_candidate(tmp_path, monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    failed = {"once": False}
+    def fake_query(keyword, market, start, end, page, page_size):
+        return {"announcements": [{"announcementId": keyword + market, "adjunctUrl": "x.pdf",
+            "secCode": "600000", "announcementTitle": keyword}] if page == 1 else [],
+            "totalpages": 1}
+    def fake_download(url, **kwargs):
+        if not failed["once"]:
+            failed["once"] = True
+            raise RuntimeError("temporary PDF download failure")
+        return b"%PDF-1.4 recovered"
+    monkeypatch.setattr(mod, "query", fake_query)
+    monkeypatch.setattr(mod, "request_bytes", fake_download)
+    monkeypatch.setattr(mod, "extract_pdf_text", lambda body: {
+        "text": "[PAGE 1] recovered", "pages": 1, "status": "extracted"
+    })
+    first = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
+    failed_task = next(task for task in first["tasks"] if task["keyword"] == mod.DOMAIN_KEYWORDS[next(iter(mod.DOMAIN_KEYWORDS))][0])
+    assert failed_task["status"] == "partial_pages_pending"
+    assert failed_task["completed_pages"] == []
+    second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
+    rows = [json.loads(line) for line in (tmp_path / "company_operating_evidence.jsonl").read_text().splitlines()]
+    assert len(rows) == sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
+    assert all(task["status"] == "candidate_rows_acquired" for task in second["tasks"])
+    assert second["coverage_complete"] is False
