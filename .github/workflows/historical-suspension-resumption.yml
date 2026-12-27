@@ -5,7 +5,9 @@ on:
       - "feat/historical-suspension-resumption-collector-20261223"
     paths:
       - "scripts/collect_historical_suspension_resumption.py"
+      - "scripts/link_cninfo_suspension_events.py"
       - "tests/test_collect_historical_suspension_resumption.py"
+      - "tests/test_link_cninfo_suspension_events.py"
       - ".github/workflows/historical-suspension-resumption.yml"
   pull_request:
     paths:
@@ -27,7 +29,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest akshare
-      - run: python -m pytest -q tests/test_collect_historical_suspension_resumption.py
+      - run: python -m pytest -q tests/test_collect_historical_suspension_resumption.py tests/test_link_cninfo_suspension_events.py
   live_smoke:
     if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: test
