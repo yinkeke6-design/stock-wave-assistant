@@ -23,11 +23,26 @@ def test_raw_normalized_manifest_and_unknown_pit(tmp_path):
     assert result["raw_sha256"] and result["normalized_sha256"]
 
 
-def test_empty_response_is_unverified_and_retried_next_run(tmp_path):
+def test_normal_empty_payload_is_acquired_but_not_interpreted_as_zero_events(tmp_path):
     calls = []
     def empty(date):
         calls.append(date)
         return []
+    first = collect(["20260102"], tmp_path, provider=empty)
+    second = collect(["20260102"], tmp_path, provider=lambda **kw: (_ for _ in ()).throw(AssertionError("acquired empty response should checkpoint")))
+    assert first["counts"]["empty_response_acquired"] == 1
+    assert first["counts"]["empty_unverified"] == 0
+    assert first["cumulative_counts"]["empty_response_acquired_dates"] == 1
+    assert first["tasks"][0]["empty_semantics"].endswith("zero-event meaning is NOT verified")
+    assert second["counts"]["skipped_completed"] == 1
+    assert len(calls) == 1
+
+
+def test_none_payload_remains_unverified_and_retries_next_run(tmp_path):
+    calls = []
+    def empty(date):
+        calls.append(date)
+        return None
     first = collect(["20260102"], tmp_path, provider=empty)
     second = collect(["20260102"], tmp_path, provider=empty)
     assert first["counts"]["empty_unverified"] == 1
