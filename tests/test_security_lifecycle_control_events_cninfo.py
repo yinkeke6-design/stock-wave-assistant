@@ -148,3 +148,21 @@ def test_short_page_does_not_override_reported_total_pages(tmp_path, monkeypatch
     assert all(x['status'] == 'candidate_rows_acquired' for x in result['tasks'])
     assert all(x['completed_pages'] == [1, 2] for x in result['tasks'])
     assert result['coverage_complete'] is False
+
+
+def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monkeypatch):
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    calls=[]
+    def fake_query(keyword,market,start,end,page,page_size):
+        calls.append((keyword,page,page_size))
+        return {"announcements":[{"announcementId":keyword+market,"adjunctUrl":"x.pdf",
+            "secCode":"600000","announcementTitle":keyword,"announcementTime":"2026-12-01"}],
+            "totalpages":1}
+    monkeypatch.setattr(mod,"query",fake_query)
+    monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
+    mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=20)
+    first_count=len(calls)
+    mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=40)
+    assert first_count == sum(len(v) for v in mod.DOMAINS.values())
+    assert len(calls) == first_count * 2
+    assert all(page == 1 for _,page,_ in calls)
