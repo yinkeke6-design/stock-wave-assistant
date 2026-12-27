@@ -5,27 +5,20 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  # Weekday smoke checks validate provider connectivity without launching full-history backfill.
+  # Only a bounded weekday connectivity smoke is permitted before 33/33 CONTRACT-v2 acceptance.
   schedule:
-    - cron: "45 18 * * 1-5" # weekday smoke
-    - cron: "0 17 * * 0" # weekly 20-shard historical batch
+    - cron: "45 18 * * 1-5"
   pull_request:
     branches: [main]
   workflow_dispatch:
     inputs:
-      mode:
-        description: "smoke = small connection test; full = sharded all-stock collection"
-        required: true
-        type: choice
-        options: [smoke, full, bse_only]
-        default: smoke
       start_date:
-        description: "Start date (YYYY-MM-DD)"
+        description: "Smoke start date (YYYY-MM-DD)"
         required: true
-        default: "1990-12-19"
+        default: "2026-12-21"
         type: string
       end_date:
-        description: "End date (YYYY-MM-DD)"
+        description: "Smoke end date (YYYY-MM-DD)"
         required: true
         default: "2026-12-21"
         type: string
@@ -34,236 +27,74 @@ permissions:
   contents: read
 
 jobs:
-  collect:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'schedule'
-    name: BaoStock shard ${{ matrix.shard }}
+  validate:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        shard: ${{ (inputs.mode == 'full' || github.event.schedule == '0 17 * * 0') && fromJSON('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]') || fromJSON('[0]') }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        if: inputs.mode == 'full' || github.event.schedule == '0 17 * * 0' || matrix.shard == 0
       - uses: actions/setup-python@v5
-        if: inputs.mode == 'full' || github.event.schedule == '0 17 * * 0' || matrix.shard == 0
         with:
           python-version: "3.11"
-      - name: Compile research scripts
-        if: matrix.shard == 0
+      - name: Compile research scripts and test shard merger
         run: |
           python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py scripts/backtest_historical.py
           python scripts/test_merge_baostock_shards.py
-      - name: Restore same-run shard checkpoint
-        if: inputs.mode == 'full' || github.event.schedule == '0 17 * * 0'
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: baostock-checkpoint-shard-${{ matrix.shard }}
-          path: "baostock-output/shard-${{ matrix.shard }}"
-      - name: Install BaoStock SDK
-        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event.schedule == '0 17 * * 0' || matrix.shard == 0)
-        run: python -m pip install --upgrade pip baostock
-      - name: Collect historical data
-        if: github.event_name != 'pull_request' && inputs.mode != 'bse_only' && (inputs.mode == 'full' || github.event.schedule == '0 17 * * 0' || matrix.shard == 0)
-        env:
-          INPUT_MODE: ${{ (inputs.mode == 'full' || github.event.schedule == '0 17 * * 0') && 'full' || 'smoke' }}
-          INPUT_START_DATE: ${{ inputs.start_date }}
-          INPUT_END_DATE: ${{ inputs.end_date }}
-          MATRIX_SHARD: ${{ matrix.shard }}
-        run: |
-          START_DATE="$INPUT_START_DATE"
-          END_DATE="$INPUT_END_DATE"
-          if [[ -z "$START_DATE" ]]; then
-            START_DATE="1990-12-19"
-          fi
-          if [[ -z "$END_DATE" ]]; then
-            END_DATE="$(date -u +%F)"
-          fi
-          if [[ "$INPUT_MODE" == "full" ]]; then
-            timeout 330m python scripts/collect_baostock_history.py --mode full --start-date "$START_DATE" --end-date "$END_DATE" --shard-index "$MATRIX_SHARD" --shard-count 20 --output "baostock-output/shard-$MATRIX_SHARD"
-          else
-            timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "$START_DATE" --end-date "$END_DATE" --shard-index 0 --shard-count 20 --output "baostock-output/shard-0"
-          fi
-      - name: Restore same-run BSE checkpoints
-        if: matrix.shard == 0 && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event.schedule == '0 17 * * 0')
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: baostock-checkpoint-bse
-          path: baostock-output/bse-checkpoints
-      - name: Probe Beijing Stock Exchange coverage
-        if: matrix.shard == 0 && github.event_name != 'pull_request' && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event.schedule == '0 17 * * 0')
-        continue-on-error: true
-        run: timeout 30m python scripts/probe_bse_eastmoney.py --output "baostock-output/bse-probe"
-      - name: Upload resumable BSE checkpoints
-        if: always() && matrix.shard == 0 && github.event_name != 'pull_request' && (inputs.mode == 'bse_only' || inputs.mode == 'full' || github.event.schedule == '0 17 * * 0')
-        uses: actions/upload-artifact@v4
-        with:
-          name: baostock-checkpoint-bse
-          path: baostock-output/bse-checkpoints/
-          if-no-files-found: ignore
-          retention-days: 90
-          overwrite: true
-      - name: Upload resumable shard checkpoint
-        if: always() && (inputs.mode == 'full' || github.event.schedule == '0 17 * * 0')
-        uses: actions/upload-artifact@v4
-        with:
-          name: baostock-checkpoint-shard-${{ matrix.shard }}
-          path: |
-            baostock-output/shard-${{ matrix.shard }}/checkpoint.json
-            baostock-output/shard-${{ matrix.shard }}/stock-checkpoints/
-          if-no-files-found: ignore
-          retention-days: 90
-          overwrite: true
-      - name: Upload audit data
-        if: always() && (inputs.mode == 'full' || github.event.schedule == '0 17 * * 0' || matrix.shard == 0)
-        uses: actions/upload-artifact@v4
-        with:
-          name: baostock-audit-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: baostock-output/
-          if-no-files-found: warn
-          retention-days: 90
-          compression-level: 0
 
-  assemble:
-    if: inputs.mode == 'full' || github.event.schedule == '0 17 * * 0'
-    needs: collect
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Download all collection shards
-        uses: actions/download-artifact@v4
-        with:
-          pattern: baostock-audit-shard-*-attempt-${{ github.run_attempt }}
-          path: artifact-input
-          merge-multiple: false
-      - name: Merge and validate shards
-        run: python scripts/merge_baostock_shards.py --input artifact-input --output merged-dataset --expected-shards 20
-      - name: Upload verified dataset to Hugging Face
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_REPO_ID: yinkaka2024/longxing-stock-data
-          HF_PATH: market/baostock/runs/${{ github.run_id }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-          GITHUB_SHA: ${{ github.sha }}
+      - name: Compile research scripts and test shard merger
         run: |
-          python -m pip install --upgrade huggingface_hub
-          python - <<'PY'
-          import hashlib, json, os
-          from pathlib import Path
-          from huggingface_hub import HfApi
-
-          root = Path("merged-dataset")
-          token = os.environ.get("HF_TOKEN")
-          if not token:
-              raise RuntimeError("HF_TOKEN secret is missing; refusing to claim warehouse persistence")
-
-          files = sorted(p for p in root.rglob("*") if p.is_file())
-          if not (root / "manifest.json").is_file() or not (root / "daily_all.csv.gz").is_file():
-              raise RuntimeError("merged dataset is missing required manifest or daily bars")
-          inventory = []
-          for path in files:
-              digest = hashlib.sha256(path.read_bytes()).hexdigest()
-              inventory.append({
-                  "path": path.relative_to(root).as_posix(),
-                  "size_bytes": path.stat().st_size,
-                  "sha256": digest,
-              })
-          upload_manifest = {
-              "repository": os.environ["HF_REPO_ID"],
-              "path": os.environ["HF_PATH"],
-              "github_run_id": os.environ["GITHUB_RUN_ID"],
-              "github_sha": os.environ["GITHUB_SHA"],
-              "file_count": len(inventory),
-              "total_bytes": sum(item["size_bytes"] for item in inventory),
-              "files": inventory,
-          }
-          (root / "warehouse_upload_manifest.json").write_text(
-              json.dumps(upload_manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-          )
-
-          api = HfApi(token=token)
-          api.upload_folder(
-              folder_path=str(root),
-              repo_id=os.environ["HF_REPO_ID"],
-              repo_type="dataset",
-              path_in_repo=os.environ["HF_PATH"],
-              commit_message=f"Add verified BaoStock market dataset run {os.environ['GITHUB_RUN_ID']}",
-          )
-          remote_files = set(api.list_repo_files(
-              repo_id=os.environ["HF_REPO_ID"], repo_type="dataset"
-          ))
-          prefix = os.environ["HF_PATH"].rstrip("/")
-          required = {
-              f"{prefix}/manifest.json",
-              f"{prefix}/daily_all.csv.gz",
-              f"{prefix}/warehouse_upload_manifest.json",
-          }
-          missing = sorted(required - remote_files)
-          if missing:
-              raise RuntimeError(f"Hugging Face post-upload verification failed: {missing}")
-          print(json.dumps({
-              "status": "uploaded_and_verified",
-              "repo_id": os.environ["HF_REPO_ID"],
-              "path": prefix,
-              "file_count": len(inventory) + 1,
-              "total_bytes": upload_manifest["total_bytes"],
-              "required_files_verified": sorted(required),
-          }, ensure_ascii=False, indent=2))
-          PY
-      - name: Upload merged historical dataset
+          python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py scripts/backtest_historical.py
+          python scripts/test_merge_baostock_shards.py
+      - name: Install BaoStock SDK
+        run: python -m pip install --upgrade pip baostock
+      - name: Collect bounded smoke only
+        env:
+          INPUT_START_DATE: ${{ inputs.start_date }}
+          INPUT_END_DATE: ${{ inputs.end_date }}
+        run: |
+          START_DATE="${INPUT_START_DATE:-2026-12-21}"
+          END_DATE="${INPUT_END_DATE:-2026-12-21}"
+          timeout 15m python scripts/collect_baostock_history.py --mode smoke --start-date "$START_DATE" --end-date "$END_DATE" --shard-index 0 --shard-count 20 --output "baostock-output/smoke"
+      - name: Upload smoke evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: baostock-full-dataset
-          path: merged-dataset/
-          if-no-files-found: error
-          retention-days: 90
-          compression-level: 0
-
+          name: baostock-bounded-smoke-${{ github.run_id }}
+          path: baostock-output/smoke/
+          if-no-files-found: warn
+          retention-days: 30
 
   notify:
-    name: WeChat notification
-    if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '0 17 * * 0')
-    needs: [collect, assemble]
+    if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
+    needs: [smoke]
     runs-on: ubuntu-latest
     steps:
-      - name: Send result to personal WeChat via Server酱
+      - name: Send smoke result via Server酱
         env:
           SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
-          COLLECT_RESULT: ${{ needs.collect.result }}
-          ASSEMBLE_RESULT: ${{ needs.assemble.result }}
+          SMOKE_RESULT: ${{ needs.smoke.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RUN_MODE: ${{ inputs.mode || github.event_name }}
         run: |
           if [ -z "$SERVERCHAN_SENDKEY" ]; then
-            echo "::warning::SERVERCHAN_SENDKEY is not configured; skip WeChat notification."
+            echo "::warning::SERVERCHAN_SENDKEY is not configured; skip notification."
             exit 0
           fi
-          if [ "$COLLECT_RESULT" = "success" ] && [ "$ASSEMBLE_RESULT" = "success" ]; then
-            TITLE="龙行天下：历史数据采集与组装完成"
-          elif [ "$COLLECT_RESULT" = "success" ] && [ "$ASSEMBLE_RESULT" = "skipped" ]; then
-            case "$RUN_MODE" in
-              bse_only) TITLE="龙行天下：北交所补采任务已结束，请核对结果" ;;
-              smoke) TITLE="龙行天下：接口冒烟测试完成（非全量数据）" ;;
-              *) TITLE="龙行天下：任务结束，但未生成全量数据集" ;;
-            esac
+          if [ "$SMOKE_RESULT" = "success" ]; then
+            TITLE="龙行天下：接口冒烟测试完成（非全量数据）"
           else
-            TITLE="龙行天下：历史数据任务异常"
+            TITLE="龙行天下：接口冒烟测试异常"
           fi
-          BODY="模式：$RUN_MODE
-          采集任务：$COLLECT_RESULT
-          数据组装：$ASSEMBLE_RESULT
-          项目首页：https://stock-wave-assistant.pages.dev/
+          BODY="冒烟测试：$SMOKE_RESULT
           本次运行记录：$RUN_URL
 
-          说明：只有“数据组装=success”才代表全量数据集已生成；北交所补采结果请打开运行记录核对。"
-          curl --fail-with-body --silent --show-error \
-            -X POST "https://sctapi.ftqq.com/$SERVERCHAN_SENDKEY.send" \
-            --data-urlencode "title=$TITLE" \
-            --data-urlencode "desp=$BODY"
+          说明：此工作流仅运行单分片短时 smoke；全市场全历史采集、20分片批量采集、数据组装及Hugging Face上传均已锁定，待33个数据域全部通过CONTRACT-v2后另行授权。"
+          curl --fail-with-body --silent --show-error -X POST "https://sctapi.ftqq.com/$SERVERCHAN_SENDKEY.send" --data-urlencode "title=$TITLE" --data-urlencode "desp=$BODY"
