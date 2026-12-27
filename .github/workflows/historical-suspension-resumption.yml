@@ -43,7 +43,7 @@ jobs:
         env:
           DISPATCH_DATE: ${{ inputs.smoke_date || '20261223' }}
         run: |
-          printf '%s\\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" > smoke-dates.txt
+          printf '%s\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" > smoke-dates.txt
       - name: Kill collector after first durable checkpoint
         id: kill
         run: |
@@ -117,7 +117,7 @@ jobs:
               "post_resume_checkpoint_sha256": os.environ["POST_HASH"],
           }
           evidence_path = root / "forced_resume_evidence.json"
-          evidence_path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          evidence_path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           task_evidence_path = root / "task_evidence.json"
           task_evidence = {
               "dataset_id": manifest["dataset_id"],
@@ -126,7 +126,7 @@ jobs:
               "raw_sha256": digest(raw),
               "normalized_sha256": digest(normalized),
           }
-          task_evidence_path.write_text(json.dumps(task_evidence, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          task_evidence_path.write_text(json.dumps(task_evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           for task in manifest["tasks"]:
               task["evidence"] = {"path": task_evidence_path.name, "sha256": digest(task_evidence_path)}
           manifest["run_id"] = run_id
@@ -146,7 +146,7 @@ jobs:
               "forced_kill_resume_run_id": run_id,
               "forced_kill_resume_evidence": {"path": evidence_path.name, "sha256": digest(evidence_path)},
           }
-          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
           curl -fsSL https://raw.githubusercontent.com/yinkeke6-design/stock-wave-assistant/fix/validator-reject-unregistered-dataset-20261227/scripts/validate_collector_artifact.py -o /tmp/validate_collector_artifact.py
           python /tmp/validate_collector_artifact.py artifacts/suspension-resumption/manifest.json
