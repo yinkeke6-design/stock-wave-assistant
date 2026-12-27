@@ -298,3 +298,12 @@ Two CNINFO collector families were found to persist task state only after the ta
 | #166 | 法律主体/控制权/资产；上市/退市/更名；证券身份映射；ST/风险警示 | run 52100167762 PASS; simulated interruption after page 1, then restart without duplicate rows | Page 1 is queried again only for total-page metadata; no full-history, legal-event verification or strict PIT acceptance |
 
 This improves the shared collector reliability layer; it does not change any of the six T1 domains to contract PASS. No full-market backfill was started.
+
+
+## 2026-12-27 CNINFO correction/restatement PDF extraction
+
+- PR #163 now extracts page-separated text from original CNINFO PDFs and preserves the original PDF SHA-256, byte count, text SHA-256, page count, and extraction state (`extracted` / `no_text` / `failed`).
+- Candidate records explicitly remain `unlinked_candidate`; `corrects_announcement_id` and `supersedes_announcement_id` remain null until source evidence links the versions. Similar titles are not treated as proof.
+- Raw page payloads, candidate JSONL, PDF/text artifacts and task checkpoints are flushed and fsync'd before progress advances.
+- Unit tests: run 52101487464 PASS. Bounded live CNINFO smoke: run 52101487468 PASS; Shanghai 更正公告, 2026-12-26, page size 1 returned one candidate.
+- This does not pass either T1 domain. Original/corrected filing linkage, issuer/report-period resolution, full-text/value comparison, complete historical coverage and verified first_public_at/known_at remain outstanding; strict PIT remains false.
