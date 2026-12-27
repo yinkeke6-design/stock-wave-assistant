@@ -1,5 +1,5 @@
 import json
-from scripts.collect_historical_suspension_resumption import collect, normalize_date
+from scripts.collect_historical_suspension_resumption import collect, enumerate_trading_dates, normalize_date
 
 
 def test_normalize_date():
@@ -151,3 +151,33 @@ def test_manifest_date_bounds_are_chronological_not_input_order(tmp_path):
     assert result["requested_end"] == "20261223"
     assert result["time_window"] == {"start": "20100104", "end": "20261223"}
     assert result["coverage_model"] == "provider_response_per_explicit_query_date"
+
+
+
+def test_enumerates_every_provider_trading_date_in_closed_range():
+    class Calendar:
+        def to_dict(self, orient="records"):
+            assert orient == "records"
+            return [
+                {"trade_date": "2019-12-31"},
+                {"trade_date": "2020-01-02"},
+                {"trade_date": "2020-01-03"},
+                {"trade_date": "2020-01-06"},
+                {"trade_date": "2020-01-07"},
+            ]
+
+    assert enumerate_trading_dates("20200102", "20200106", Calendar()) == [
+        "20200102", "20200103", "20200106"
+    ]
+
+
+def test_calendar_enumerator_rejects_empty_or_reversed_range():
+    class EmptyCalendar:
+        def to_dict(self, orient="records"):
+            return []
+
+    import pytest
+    with pytest.raises(ValueError, match="no dates"):
+        enumerate_trading_dates("20200102", "20200106", EmptyCalendar())
+    with pytest.raises(ValueError, match="start_date"):
+        enumerate_trading_dates("20200106", "20200102", EmptyCalendar())
