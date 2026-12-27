@@ -27,7 +27,7 @@ def normalize_date_match(match):
         return None
 
 
-def extract_candidates(text, context_chars=70, max_term_distance=30):
+def extract_candidates(text, context_chars=70, max_term_distance=15):
     candidates = []
     text = text or ""
     for match in DATE_RE.finditer(text):
