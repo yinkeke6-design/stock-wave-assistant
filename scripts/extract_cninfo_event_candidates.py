@@ -105,7 +105,7 @@ def extract_manifest(manifest_path: Path, pdf_root: Path, output_path: Path):
         "output_sha256": hashlib.sha256(output_path.read_bytes()).hexdigest(),
     }
     summary_path = output_path.with_suffix(".manifest.json")
-    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return summary
 
 
