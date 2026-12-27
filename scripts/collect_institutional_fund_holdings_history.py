@@ -51,7 +51,7 @@ def sha256(path: Path) -> str:
 def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
     tmp = path.with_name(path.name + ".tmp")
     with tmp.open("w", encoding="utf-8") as stream:
-        stream.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n")
+        stream.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(tmp, path)
@@ -162,7 +162,7 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
                             "normalized_record": normalized,
                             "first_public_at": None,
                             "known_at": None,
-                        }, ensure_ascii=False, default=str) + "\\n")
+                        }, ensure_ascii=False, default=str) + "\n")
                         existing_keys.add(key)
                         added += 1
                     out.flush()
