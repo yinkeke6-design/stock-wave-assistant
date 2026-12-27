@@ -1,0 +1,117 @@
+# 33域系统性根因审计与批量攻关基线
+
+审计日期：2026-12-27  
+审计对象：`docs/33-core-data-gap-collector-tracker.md` 与 `data/research/33-core-data-gap-collector-tracker.json`（分支 `docs/33-core-data-gap-collector-tracker-20261223`，tracker generated_at=2026-12-27）。  
+性质：根因审计与修复顺序，不是验收证书；没有把候选数据、单日探针或单元测试计为域通过。
+
+## 一、总判定
+
+33域中只有1域达到 `pass_t2_limited`，仍有32域未完成其目标合同验收。按tracker逐域C1-C7布尔项统计：
+
+| 检查项 | 通过 | 未通过 | 系统性结论 |
+|---|---:|---:|---|
+| C1 | 13 | 20 | 仍有20域缺少完整采集器/接口执行证据 |
+| C2 | 0 | 33 | **全域共同阻塞：历史覆盖边界未被证明** |
+| C3 | 13 | 20 | 仍有20域缺少可靠断点/分页基础证据 |
+| C4 | 6 | 27 | **27域缺少合同化normalized层** |
+| C5 | 2 | 31 | **31域缺少完整manifest/字段覆盖证据** |
+| C6 | 0 | 33 | **全域共同阻塞：PIT可用时间证据不成立** |
+| C7 | 2 | 31 | **31域缺少真实强制中断后的跨运行恢复证明** |
+
+说明：这是tracker布尔项计数；`pass_t2_limited`是分级有限通过，不等于该域完整历史覆盖、严格PIT或T1事实通过。C2/C6全33未通过，说明不应把问题拆成32套互不相干的采集器重写。
+
+## 二、跨域共性根因（按批量修复优先级）
+
+### R1. 覆盖完成条件没有统一且可审计（C2，33/33未通过）
+
+表现：
+- 多数PR只跑有限日期、单日/单证券、每任务1-3页或离散年份抽样。
+- 有些源本身不提供分页/历史游标（如停复牌按日期查询），不能把抽样日期当连续历史。
+- 未统一证明证券宇宙、历史退市证券、交易日/报告期范围、分页终止、源端总数、缺失/停牌/无事件的区分。
+- 空结果、短页、任务完成容易被误判为域覆盖完成。
+
+批量修复：
+1. 建立统一coverage contract：`universe_id`、`universe_as_of`、`date_range`、`period_granularity`、`source_query_scope`、`expected_count`（仅源确实提供时）、`observed_count`、`page_count`、`terminal_evidence`、`unresolved_gaps`、`coverage_status`。
+2. 每个域声明覆盖策略：连续分页、逐日/逐期分区、全量快照，或源能力有限的明确降级；不得把不可分页源伪装成完整历史。
+3. 统一状态：`complete`、`partial`、`empty_unverified`、`failed`、`source_limited`；只有可证明终止且缺口清零才能完成。
+4. 对证券类域统一纳入已退市/更名/历史代码映射；对公告类域按市场、公告类型、时间窗口及分页分别记账。
+
+### R2. PIT时间字段普遍被混用或无来源证据（C6，33/33未通过）
+
+表现：
+- 源发布时间、业务生效时间、报告期、首次被系统观察时间、抓取时间未分开。
+- 采集时间/known_at不能替代源首次公开时间；公告页面日期、PDF落款日期也不能自动视作平台首次公开时间。
+- 多个域对first_public_at/known_at只能UNKNOWN/null；这是正确的保守行为，但意味着严格PIT尚未通过。
+
+批量修复：
+1. 统一时间字段：`effective_at`、`report_period`、`source_public_at`、`known_at`、`captured_at`，全部保留原始来源与时区/精度。
+2. 每个时间值必须携带 `time_evidence_type`、`time_evidence_ref`、`time_precision`；无法证明的时间保持null/UNKNOWN。
+3. `known_at`只表示本系统可证明的最早获知时点；如果无历史采集记录，不得倒推。
+4. T1公告事实优先使用CNINFO公告记录及其原文证据；其他来源只补充，不替代CNINFO主公告源。对没有官方发布时间字段的市场序列，不宣称严格PIT。
+
+### R3. Raw到normalized的通用合同层缺失（C4，27/33未通过）
+
+表现：
+- 有原始JSON/PDF或样本，但缺统一主键、字段类型、issuer/security关联、单位、来源追溯、重复/冲突处理。
+- 公告候选被当成业务事实的风险，尤其产品、专利、客户、供应商、订单、产能、量产、良率。
+
+批量修复：
+1. 先建设共享的`raw_record`、`normalized_record`、`evidence_link`三层数据结构和公共校验器。
+2. 每条normalized记录必须保留source_record_id、source_hash、issuer_id/security_id（未知可空但必须标注）、event_type、value/unit/currency、effective_at、source_public_at、known_at、captured_at。
+3. 公告事实拆成`fact_candidate`和`verified_fact`；候选默认`unverified_candidate`，必须有原文页码/段落/引文及人工或可复核规则验证记录才能升级。
+4. 原公告/更正/重述关系无明确公告编号或正文证据时保持`unlinked_candidate`，不做猜测关联。
+
+### R4. Manifest与字段级质量报告不完整（C5，31/33未通过）
+
+批量修复：
+- 每次采集生成不可覆盖manifest：dataset_id、run_id、source/provider、query参数、代码版本、开始/结束时间、raw/normalized文件路径、逐文件SHA256、行数、字段清单、空/失败/部分计数、分页终止证据、coverage_status、PIT状态、恢复来源run_id。
+- manifest落盘必须flush/fsync；写入后回读并重新计算hash；artifact只作为传输包，不替代仓库可追溯manifest。
+- 对每个字段输出缺失率、类型错误、唯一性、重复键、时间顺序、单位一致性及来源引用完整率。
+
+### R5. 强制中断后的跨运行恢复没有形成统一证据（C7，31/33未通过）
+
+批量修复：
+1. checkpoint按dataset_id + partition/query fingerprint + page/cursor + raw hash持久化；完成页与失败页分开记录。
+2. 设计统一故障注入：在raw写入、normalized写入、manifest写入、checkpoint提交前后分别强制终止进程。
+3. 新run必须从上次checkpoint恢复；验证不漏页、不重复主键、不覆盖raw、失败页可重试。
+4. 产出跨run对照报告：previous_run_id、resume_run_id、resumed_pages、skipped_completed_pages、retried_failed_pages、duplicate_keys、missing_pages、hash_match。
+5. 仅mock测试不算C7；必须有真实运行artifact和强杀/恢复日志。
+
+### R6. T1公司事实域缺少事实级核验，不是单纯“再多下载PDF”
+
+涉及：产品/技术/专利认证、客户供应商订单、产能/量产/良率、财报更正重述、法律主体/控制权/资产、上市退市及证券身份。
+批量修复：
+- 统一公告下载/文本抽取/页码定位/哈希/失败重试组件，避免各域重复造轮子。
+- CNINFO公告元数据作为公告主索引；原始PDF及逐页文本作为证据。
+- 建立事实候选抽取层，但关键词命中只产生候选；必须核对主体、时间、单位、数量、合同状态、客户是否具名、是否框架协议/意向、是否已交付/量产。
+- 负面证据、风险提示、终止/变更公告同等采集，避免只采正向关键词。
+- 客户名称未公开时不得推断客户；专利候选必须关联专利登记号/官方登记数据，不能用公司公告提及“专利”替代专利登记库。
+
+## 三、32个未完成域的分批映射
+
+| 批次 | 涉及域 | 首要共性修复 |
+|---|---|---|
+| A：公告与公司核心事实 | announcement_fulltext_pdf_archive；announcement_correction_version_history；company_products_technology_patents；customers_suppliers_orders_capacity_yield；company_product_patent_certification_history；company_customer_supplier_order_history；production_capacity_mass_production_yield_history；financial_statement_restatement_versions；policy_news_original_source_archive | R2/R3/R4/R6；公告主索引统一CNINFO |
+| B：法律主体与证券身份 | issuer_legal_entity_control_asset_history；security_listing_delisting_name_change_history；security_identifier_crosswalk_history；shareholder_top10_and_control_changes；shareholders_institutions_funds；institutional_fund_holdings | R1/R2/R3/R4/R5；先建issuer/security历史身份主键 |
+| C：公司行为与股东事件 | corporate_action_event_history；pledge_reduction_unlocks_history；insider_management_share_trade_history；share_capital_free_float_history；research_visits_history | R1/R2/R3/R4/R5 |
+| D：行业、宏观与政策链 | industry_supply_demand_profit_chain；industry_price_inventory_capacity_history；industry_supply_demand_profit_pool_history；macro_industry_market_time_series | R1/R2/R3/R4/R5；明确第三方源能力和历史起点 |
+| E：交易制度与市场辅助 | historical_suspension_resumption；historical_price_limit_rules；historical_st_board_rules；security_board_st_risk_status_history；lhb_institutional_trading_history；historical_index_constituents_weights；margin_financing_short_selling_history；block_trade_history；market_daily_breadth_turnover_sentiment_history | R1/R2/R4/R5；市场辅助域不得阻塞T1公司事实采集，但不得冒充完整 |
+
+注：批次映射按域主题归类；同一域可能同时依赖多个R项。停复牌域的T2有限范围通过仅保留原等级，不提升为全历史通过。
+
+## 四、批量实施顺序（禁止32域各自重复修补）
+
+1. **先修共享基础组件**：合同schema/validator、coverage ledger、manifest writer+hash、PIT evidence validator、checkpoint/resume harness、PDF/text extractor。
+2. **先拿两个已有强杀证据域做回归基准**：复用已通过的C7运行模式，扩展到分页、raw、normalized、manifest全链路故障注入；不复制业务数据。
+3. **再按数据源族批量接入**：CNINFO公告族、AkShare/第三方分页族、季度/报告期族、官方/行业时间序列族；每族只实现provider adapter，业务域声明配置和字段映射。
+4. **优先完成T1**：公司事实、公告版本、法律主体/证券身份；T2补上下文；T3市场辅助最后。
+5. 每批输出独立测试与真实源artifact；先小范围真实源验证，再按分区扩展历史。全域未通过前保持正式全市场批量开关关闭。
+
+## 五、不可放宽的验收规则
+
+- 代码存在、workflow成功、单元测试通过、单日探针成功、下载了PDF，均不等于域通过。
+- 不把空响应解释成零事件；不把短页解释成末页；不把任务完成解释成历史覆盖完成。
+- 不以captured_at/known_at伪造source_public_at；无证据时间保持UNKNOWN/null。
+- 不以候选公告代替已核实公司事实；不猜客户、订单、量产或更正关系。
+- 不以第三方行情/公告替代CNINFO主公告源；其他来源只能作为补充/交叉验证。
+- 本审计不授权合并main、生产部署或开启全市场全历史正式采集。
