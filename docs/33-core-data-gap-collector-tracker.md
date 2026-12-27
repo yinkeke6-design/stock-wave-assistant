@@ -273,4 +273,16 @@ Boolean columns mean the contract requirement has implementation plus evidence; 
 - A green unit-test workflow is not a data-domain pass. Domain acceptance must cite the live source run and its artifact, plus the tier-specific required checks.
 - Candidate announcements, PDF extraction hits and issuer-context matches must not be promoted to confirmed business facts without record-level evidence review.
 - T2/T3 UNKNOWN publication/known-at timestamps are acceptable only when explicit; they never become strict PIT evidence.
+## 2026-12-27 T1 CNINFO collector batch review
+
+Two shared source-layer defects were found and corrected across the existing T1 collector branches:
+
+- **Exchange routing:** the operating-evidence and security-lifecycle collectors had routed all three markets through the Shenzhen `column=szse` parameter and passed the market in `plate`. They now use the CNINFO exchange-specific columns `szse`, `sse`, and `bjse`, with an empty plate field.
+- **False pagination completion:** the operating-evidence collector treated a short page as end-of-history and could mark a task complete while CNINFO still reported later pages. It now requires the declared last page or an actual empty terminal page; hitting the per-run page cap leaves `partial_pages_pending`.
+
+Verification:
+- PR #162 operating-evidence tests: Actions run **52099419522**, **8 passed**.
+- PR #166 security-lifecycle tests: Actions run **52099425699**, **6 passed**.
+
+These are code/test fixes only. They do not turn candidate announcements into verified company facts and do not pass any T1 domain. Full-history reconciliation, normalized fact extraction, issuer/entity resolution, first-public/known-at timestamps, strict PIT and forced-kill cross-run evidence remain outstanding.
 
