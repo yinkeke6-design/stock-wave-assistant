@@ -888,10 +888,11 @@ def test_every_registered_t3_domain_accepts_lightweight_feed_contract(tmp_path):
             "complete": False,
             "limitations": ["Available provider update window only; not full history."],
         }
-        manifest.pop("pagination")
         manifest["tests"].pop("forced_kill_resume_passed")
         manifest["tests"].pop("forced_kill_resume_run_id", None)
         manifest["tests"].pop("forced_kill_resume_evidence", None)
         path = write_artifact(case_dir, manifest)
+        manifest.pop("pagination")
+        path.write_text(json.dumps(manifest), encoding="utf-8")
         result = validate(path)
         assert result["status"] == "PASS", f"{dataset_id}: {result['errors']}"
