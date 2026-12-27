@@ -307,3 +307,19 @@ This improves the shared collector reliability layer; it does not change any of 
 - Raw page payloads, candidate JSONL, PDF/text artifacts and task checkpoints are flushed and fsync'd before progress advances.
 - Unit tests: run 52101487464 PASS. Bounded live CNINFO smoke: run 52101487468 PASS; Shanghai 更正公告, 2026-12-26, page size 1 returned one candidate.
 - This does not pass either T1 domain. Original/corrected filing linkage, issuer/report-period resolution, full-text/value comparison, complete historical coverage and verified first_public_at/known_at remain outstanding; strict PIT remains false.
+
+
+## 2026-12-27 Cross-collector retry, raw-page and coverage hardening
+
+A second horizontal review found defects shared by the company-operating and security-lifecycle collectors:
+
+- A PDF download or malformed candidate row could fail while its page was still checkpointed as completed. The failed page is now left pending and retried; already persisted candidates are deduplicated.
+- Short pages are not terminal when CNINFO reports additional pages. The lifecycle collector now requires a declared page boundary or an actual empty terminal page; unknown totalpages cannot be inferred as a one-page result.
+- CLI execution now returns nonzero for failed, running or partial_pages_pending tasks; a green command exit can no longer conceal an incomplete page window.
+- Both collectors preserve each raw CNINFO page payload in a separate JSONL file, fsync each record, and publish a separate raw-page SHA-256 in the manifest. PDF/text artifacts and checkpoints are also durable.
+- Query-window completion is explicitly separated from domain coverage. coverage_complete remains false for keyword-discovery collectors.
+
+Latest verification:
+- PR #162 run **52103300702 PASS** after the raw-page JSONL newline serialization defect was found in CI and fixed. The test suite covers raw-page snapshots, durable writes, PDF retry, pagination and fail-closed coverage.
+- PR #166 run **52103308944 PASS**. The test suite covers raw-page snapshots, PDF failure retry, checkpoint resume and short-page/totalpages handling.
+- PR #162 and #166 remain Draft and unmerged. These are mocked regression tests, not full-history acquisition or factual verification. No T1 domain passes; strict PIT remains false; no formal full-market batch collection is authorized.
