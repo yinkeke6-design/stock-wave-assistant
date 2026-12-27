@@ -18,3 +18,16 @@ def test_handles_resumption_and_delisting_context():
     rows = extract_candidates(text)
     assert ("2026-12-29", "resumption") in {(x["event_date"], x["event_type"]) for x in rows}
     assert ("2027-01-05", "delisting") in {(x["event_date"], x["event_type"]) for x in rows}
+
+
+
+def test_nearest_event_phrase_prevents_neighboring_court_date_false_positive():
+    text = (
+        "公司股票将于2026年12月25日停牌一个交易日，并于2026年12月28日开市起复牌。"
+        "法院于2026年12月21日裁定批准重整计划。"
+    )
+    rows = extract_candidates(text)
+    pairs = {(x["event_date"], x["event_type"]) for x in rows}
+    assert ("2026-12-25", "suspension") in pairs
+    assert ("2026-12-28", "resumption") in pairs
+    assert not any(day == "2026-12-21" for day, _ in pairs)
