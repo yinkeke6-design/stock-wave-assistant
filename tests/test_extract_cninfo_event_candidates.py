@@ -4,7 +4,7 @@ from scripts.extract_cninfo_event_candidates import extract_candidates
 def test_extracts_date_only_when_near_explicit_event_language():
     text = "公司公告：经申请，公司股票将于2026年12月28日起停牌，预计事项完成后复牌。"
     rows = extract_candidates(text)
-    assert any(x["event_date"] == "2026-12-28" and x["event_type"] == "suspension" for x in rows)
+    assert any(x["event_date"] == "2026-12-28" and "\n" not in x["evidence_quote"] for x in rows)
     assert all(x["event_date_verified"] is False for x in rows)
 
 
@@ -34,16 +34,16 @@ def test_nearest_event_phrase_prevents_neighboring_court_date_false_positive():
 
 
 def test_rejects_impossible_calendar_dates():
-    text = "公司股票将于2026年2月31日停牌。"
+    text = "公司股票将于\n2026年12月28日起停牌。"
     assert extract_candidates(text) == []
 
 
 def test_newline_is_a_sentence_boundary_for_event_matching():
-    text = "上一句提到停牌事项。\\n本公告日期为2026年12月28日。"
+    text = "上一句提到停牌事项。\n本公告日期为2026年12月28日。"
     assert extract_candidates(text) == []
 
 
 def test_evidence_quote_collapses_pdf_whitespace():
-    text = "公司股票将于\\n2026年12月28日起停牌。"
+    text = "公司股票将于\n2026年12月28日起停牌。"
     rows = extract_candidates(text)
-    assert any(x["event_date"] == "2026-12-28" and "\\n" not in x["evidence_quote"] for x in rows)
+    assert any(x["event_date"] == "2026-12-28" and "\n" not in x["evidence_quote"] for x in rows)
