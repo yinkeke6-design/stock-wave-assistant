@@ -14,6 +14,9 @@ def test_collects_and_classifies_candidate_pdfs(tmp_path,monkeypatch):
     assert set(x['dataset_id'] for x in rows)==set(mod.DOMAIN_KEYWORDS)
     assert all(x['first_public_at'] is None and x['known_at'] is None for x in rows)
     assert all(x['text_extraction_status']=='extracted' and x['text_path'] for x in rows)
+    raw_pages=[json.loads(line) for line in (tmp_path/'cninfo_raw_pages.jsonl').read_text().splitlines()]
+    assert len(raw_pages)==sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
+    assert all('payload' in page and page['source']=='CNINFO' for page in raw_pages)
     assert all((tmp_path/x['text_path']).exists() for x in rows)
     assert r['strict_pit_ready'] is False
 
