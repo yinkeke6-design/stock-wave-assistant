@@ -286,3 +286,15 @@ Verification:
 
 These are code/test fixes only. They do not turn candidate announcements into verified company facts and do not pass any T1 domain. Full-history reconciliation, normalized fact extraction, issuer/entity resolution, first-public/known-at timestamps, strict PIT and forced-kill cross-run evidence remain outstanding.
 
+
+
+## 2026-12-27 T1 checkpoint batch hardening
+
+Two CNINFO collector families were found to persist task state only after the task ended. A runner interruption mid-task could therefore repeat earlier pages. Both families now persist an append-only page checkpoint with completed_pages after each page, flush and fsync candidate rows before the checkpoint, and resume from the first uncompleted page.
+
+| PR | Domains covered | Verification | Remaining boundary |
+|---|---|---|---|
+| #162 | 产品/技术/专利；客户/供应商/订单；产能/量产/良率 | run 52100077713 PASS; simulated interruption after page 1, then restart without duplicate rows | Not literal OS SIGKILL; no full-history, fact verification, issuer resolution or strict PIT acceptance |
+| #166 | 法律主体/控制权/资产；上市/退市/更名；证券身份映射；ST/风险警示 | run 52100167762 PASS; simulated interruption after page 1, then restart without duplicate rows | Page 1 is queried again only for total-page metadata; no full-history, legal-event verification or strict PIT acceptance |
+
+This improves the shared collector reliability layer; it does not change any of the six T1 domains to contract PASS. No full-market backfill was started.
