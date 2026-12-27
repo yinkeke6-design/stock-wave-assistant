@@ -33,3 +33,15 @@ checkpoint, then starts a second process with `--resume`. The second manifest
 must show `resumed=true` and `skipped_completed_count>=1`; normalized rows are
 deduplicated by (query_date, source_record_sha256). This is a process-restart
 checkpoint test, not a claim that the provider supports pagination.
+
+
+## 2026-12-27 full-span calendar-index probe (bounded)
+
+The live workflow now asks the provider trading calendar for the full A-share
+market-era interval (1990-12-19 through 2026-12-27), asserts that the returned
+calendar contains a substantial multi-decade date index with unique ascending
+dates, and deliberately caps event collection at one task. This validates the
+calendar index and range-expansion path without launching a historical event
+backfill. The probe must keep `requested_range_coverage_verified=false` and
+`full_history_coverage_verified=false`; a complete calendar index is not proof
+that the event endpoint has complete records for every date.
