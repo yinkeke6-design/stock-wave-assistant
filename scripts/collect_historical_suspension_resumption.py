@@ -282,6 +282,7 @@ def collect(
                     raw_out.write(line + "\n")
                     raw_keys.add(raw_key)
                 raw_out.flush()
+                os.fsync(raw_out.fileno())
             # Atomically persist the globally deduplicated normalized view before checkpointing.
             normalized_tmp = normalized_path.with_suffix(normalized_path.suffix + ".tmp")
             normalized_tmp.write_text(
