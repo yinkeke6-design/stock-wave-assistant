@@ -26,6 +26,29 @@ def normalize_date(value: str) -> str:
     return value
 
 
+def enumerate_trading_dates(start_date: str, end_date: str, calendar_frame: Any) -> list[str]:
+    """Expand a closed date range using the provider's trading calendar."""
+    start, end = normalize_date(start_date), normalize_date(end_date)
+    if start > end:
+        raise ValueError("start_date must be <= end_date")
+    values = rows(calendar_frame)
+    dates = set()
+    for item in values:
+        raw = item.get("trade_date") or item.get("trade_date_str") or item.get("日期")
+        if raw is None:
+            continue
+        try:
+            day = normalize_date(str(raw)[:10])
+        except ValueError:
+            continue
+        if start <= day <= end:
+            dates.add(day)
+    ordered = sorted(dates)
+    if not ordered:
+        raise ValueError("trading calendar returned no dates in requested range")
+    return ordered
+
+
 def rows(frame: Any) -> list[dict[str, Any]]:
     if frame is None or (hasattr(frame, "empty") and frame.empty):
         return []
@@ -368,7 +391,9 @@ def collect(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dates-file", required=True, type=Path)
+    parser.add_argument("--dates-file", type=Path, default=None)
+    parser.add_argument("--start-date", help="Enumerate every trading date in YYYYMMDD/YYYY-MM-DD range")
+    parser.add_argument("--end-date", help="Inclusive end date; requires --start-date")
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/suspension-resumption"))
     parser.add_argument("--retries", type=int, default=3)
     parser.add_argument("--sleep-seconds", type=float, default=1.0)
@@ -376,14 +401,45 @@ def main() -> int:
     parser.add_argument("--max-tasks", type=int, default=None)
     args = parser.parse_args()
     try:
-        dates = [
-            line.strip() for line in args.dates_file.read_text(encoding="utf-8").splitlines()
-            if line.strip() and not line.lstrip().startswith("#")
-        ]
+        if args.start_date or args.end_date:
+            if not (args.start_date and args.end_date) or args.dates_file:
+                raise ValueError("provide both --start-date and --end-date, without --dates-file")
+            akshare = importlib.import_module("akshare")
+            calendar = akshare.tool_trade_date_hist_sina()
+            dates = enumerate_trading_dates(args.start_date, args.end_date, calendar)
+            coverage_mode = "provider_trading_calendar_enumerated_range"
+            coverage_start, coverage_end = normalize_date(args.start_date), normalize_date(args.end_date)
+            calendar_source = "AkShare.tool_trade_date_hist_sina"
+        else:
+            if not args.dates_file:
+                raise ValueError("provide --dates-file or both --start-date and --end-date")
+            dates = [
+                line.strip() for line in args.dates_file.read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.lstrip().startswith("#")
+            ]
+            coverage_mode = "provider_response_per_explicit_query_date"
+            coverage_start = coverage_end = None
+            calendar_source = None
         result = collect(
             dates, args.output_dir, retries=args.retries, sleep_seconds=args.sleep_seconds,
             resume=args.resume, max_tasks=args.max_tasks,
         )
+        if coverage_start:
+            result["coverage_model"] = coverage_mode
+            result["calendar_source"] = calendar_source
+            result["time_window"] = {"start": coverage_start, "end": coverage_end}
+            result["coverage"]["calendar_dates_enumerated"] = len(dates)
+            result["coverage"]["complete"] = (
+                len(result["tasks"]) == len(dates)
+                and result["counts"]["failed"] == 0
+                and result["counts"]["empty_unverified"] == 0
+                and result["processed_this_run"] + result["skipped_completed_count"] == len(dates)
+            )
+            result["coverage"]["limitations"] = [] if result["coverage"]["complete"] else [
+                "Range was enumerated from the provider trading calendar, but not every date task has a verified non-empty response; resume remaining tasks."
+            ]
+            result["full_history_coverage_verified"] = bool(result["coverage"]["complete"])
+            write_json(args.output_dir / "manifest.json", result)
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
