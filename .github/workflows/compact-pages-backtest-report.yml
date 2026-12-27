@@ -6,14 +6,10 @@ on:
     paths:
       - "strategy.html"
       - ".github/workflows/compact-pages-backtest-report.yml"
-  workflow_run:
-    workflows: ["Historical strategy backtest"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: compact-pages-backtest-report
@@ -21,7 +17,6 @@ concurrency:
 
 jobs:
   compact:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,14 +68,9 @@ jobs:
           if size >= 20 * 1024 * 1024:
               raise SystemExit("Compacted report is still too large for safe Pages deployment.")
           PY
-      - name: Publish compact report
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/backtest-summary.json
-          if git diff --cached --quiet; then
-            echo "Report is already compact."
-            exit 0
-          fi
-          git commit -m "Compact public backtest report for Pages deployment"
-          git push origin HEAD:main
+      - name: Upload compact report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compact-backtest-report-${{ github.run_id }}
+          path: data/backtest-summary.json
+          retention-days: 90
