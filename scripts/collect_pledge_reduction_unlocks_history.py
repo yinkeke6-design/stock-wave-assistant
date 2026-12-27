@@ -72,12 +72,22 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
     else:
         raise ValueError("unsupported paged feed: "+feed)
     outdir = Path(outdir)
-    checkpoint = outdir / f"{feed}.pages.jsonl"
+    # Checkpoints are query-scoped: changing page size, filters, endpoint or feed
+    # must never reuse page numbers from a different result ordering.
+    query_fingerprint = hashlib.sha256(json.dumps(
+        {"feed": feed, "url": url, "params": base},
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    ).encode("utf-8")).hexdigest()[:16]
+    checkpoint = outdir / f"{feed}.pages.{query_fingerprint}.jsonl"
     completed = {}
     if checkpoint.exists():
         for line in checkpoint.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 item = json.loads(line)
+                # Legacy/unscoped or mismatched checkpoints are intentionally
+                # ignored rather than risking omissions or cross-query mixing.
+                if item.get("query_fingerprint") != query_fingerprint:
+                    continue
                 completed[int(item["page_number"])] = item.get("rows") or []
     def fetch_page(page):
         params = dict(base, pageNumber=str(page))
@@ -144,7 +154,7 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
     pending_pages = [page for page in range(1, total_pages + 1) if page not in completed]
     return all_rows, {"total_pages":total_pages,"completed_pages":sorted(completed),
                       "pending_pages":pending_pages,"coverage_complete":not pending_pages and not failed_pages,
-                      "failed_pages":failed_pages,"checkpoint_file":checkpoint.name}
+                      "failed_pages":failed_pages,"checkpoint_file":checkpoint.name,"query_fingerprint":query_fingerprint}
 
 def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.0,timeout_seconds=90,max_pages_per_feed=20):
     for d in (start_date,end_date):
@@ -209,7 +219,7 @@ def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.
                 counts['rows']+=written
                 if error: task['error']=error; counts['failed']+=1
                 elif pages_pending: counts['partial_pages_pending']+=1
-            tasks.append(task); out.flush()
+            tasks.append(task); out.flush(); os.fsync(out.fileno())
     manifest={'dataset_id':'pledge_reduction_unlocks_history','sources':['AkShare.stock_restricted_release_detail_em(start_date,end_date)','Eastmoney API RPTA_APP_ACCUMDETAILS (page checkpointed)','Eastmoney API RPT_SHARE_HOLDER_INCREASE (page checkpointed)'],'query_range':[start_date,end_date],'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'limitations':['Unlock feed is collected first so its acquired rows survive later feed failures. Pledge and reduction feeds are page-checkpointed and resumable.','Pledge detail feed is a current provider snapshot, not a verified point-in-time historical series.','Reduction period and announcement date are preserved raw, not normalized to verified first-public time.','Unlock date is an event date, not disclosure time.','Provider historical range and completeness require independent reconciliation.','Empty results are empty_unverified, not proof of no events.']}
     (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 
