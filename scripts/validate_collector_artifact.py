@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 from typing import Any
 
 GOOD_STATUSES = {"acquired", "completed"}
-CONTEXT_STATUSES = GOOD_STATUSES | {"candidate_rows_acquired", "acquired_unverified", "empty_unverified", "skipped_completed"}
+CONTEXT_STATUSES = GOOD_STATUSES | {"candidate_rows_acquired", "acquired_unverified", "empty_unverified", "empty_response_acquired", "skipped_completed"}
 PIT_FIELDS = ("report_period", "source_public_at", "known_at", "captured_at")
 TRUSTED_SOURCE_HOSTS = {"sse.com.cn", "szse.cn", "bse.cn", "cninfo.com.cn", "csrc.gov.cn", "pbc.gov.cn", "gov.cn"}
 ACCEPTANCE_TIERS = {"T1_CORE_FACTS", "T2_CORPORATE_CONTEXT", "T3_MARKET_AUXILIARY"}
@@ -609,6 +609,8 @@ def validate(
                         observed = row.get("observed_at", row.get("captured_at"))
                         if parse_timestamp(observed) is None:
                             errors.append(f"T2 normalized row {line_no} requires timezone-aware observed_at/captured_at")
+                        if parse_timestamp(row.get("captured_at")) is None:
+                            errors.append(f"T2 normalized row {line_no} requires timezone-aware captured_at")
                         public_at = parse_timestamp(row.get("source_public_at"))
                         known_at = parse_timestamp(row.get("known_at"))
                         captured_at = parse_timestamp(row.get("captured_at"))
@@ -621,7 +623,21 @@ def validate(
                         if parse_timestamp(observed) is None:
                             errors.append(f"T3 normalized row {line_no} requires timezone-aware observed_at/captured_at")
                 if row_count == 0:
-                    errors.append("normalized data contains no rows")
+                    # A genuinely empty T2/T3 acquisition is valid only when
+                    # every task explicitly records an acquired empty payload.
+                    # Empty files without that task-level evidence remain blocked.
+                    all_tasks_empty_acquired = bool(tasks) and all(
+                        task.get("status") == "empty_response_acquired"
+                        or (
+                            task.get("status") == "skipped_completed"
+                            and task.get("completed_status") == "empty_response_acquired"
+                        )
+                        for task in tasks if isinstance(task, dict)
+                    ) and all(isinstance(task, dict) for task in tasks)
+                    if strict_tier or not all_tasks_empty_acquired:
+                        errors.append(
+                            "normalized data contains no rows without fully acquired empty-response tasks"
+                        )
         except OSError as exc:
             errors.append(f"normalized file unreadable: {exc}")
 
