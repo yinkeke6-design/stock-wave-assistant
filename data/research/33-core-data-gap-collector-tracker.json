@@ -38,7 +38,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099419522,
+        "latest_test_result": "PASS: 8 tests"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -58,7 +61,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099419522,
+        "latest_test_result": "PASS: 8 tests"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -359,7 +365,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099419522,
+        "latest_test_result": "PASS: 8 tests"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -379,7 +388,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099419522,
+        "latest_test_result": "PASS: 8 tests"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -399,7 +411,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099419522,
+        "latest_test_result": "PASS: 8 tests"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -519,7 +534,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099425699,
+        "latest_test_result": "PASS: 6 tests"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -539,7 +557,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099425699,
+        "latest_test_result": "PASS: 6 tests"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -559,7 +580,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099425699,
+        "latest_test_result": "PASS: 6 tests"
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -579,7 +603,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "C2 blocked: max 3 pages per task per run; full pagination and full universe/date reconciliation not proven. C4 normalized layer absent. C5 contract-complete manifest not independently verified. C6 first_public_at/known_at not verified. C7 forced-kill cross-run resume not proven. Candidate announcement rows do not prove legal identity, listing/delisting, code crosswalk or effective ST intervals."
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse); unit tests pass. Still bounded candidate notices only: full historical pagination/reconciliation, normalized verified legal/security facts, first_public_at/known_at, strict PIT and forced-kill cross-run evidence remain unaccepted.",
+        "latest_code_review_at": "2026-12-27",
+        "latest_test_run_id": 52099425699,
+        "latest_test_result": "PASS: 6 tests"
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
@@ -1129,7 +1156,7 @@
     "contract_v2_t3_passed_domains": 0
   },
   "policy": "PR存在、测试通过或候选公告采集成功，均不等于完整数据集通过验收。",
-  "last_updated_at": "2026-12-27T10:55:00Z",
+  "last_updated_at": "2026-12-27T11:09:30Z",
   "calendar_dependency": {
     "dataset_id": "exchange_trading_calendar",
     "source_pr": 137,
@@ -1250,6 +1277,18 @@
       "T3_MARKET_AUXILIARY": 0
     },
     "strict_pit_passed_domains": 0,
-    "note": "Counts describe evidence in this tracker/PR branches, not main-branch merged status. Main ledger still records 33 original not_implemented entries; no merge or deployment is implied."
+    "note": "Counts describe evidence in this tracker/PR branches, not main-branch merged status. Main ledger still records 33 original not_implemented entries; no merge or deployment is implied.",
+    "latest_t1_collector_test_runs": {
+      "company_operating_evidence": {
+        "run_id": 52099419522,
+        "tests": "8 passed",
+        "status": "success"
+      },
+      "security_lifecycle_control": {
+        "run_id": 52099425699,
+        "tests": "6 passed",
+        "status": "success"
+      }
+    }
   }
 }
