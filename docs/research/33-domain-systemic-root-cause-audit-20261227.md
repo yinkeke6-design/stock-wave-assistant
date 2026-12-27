@@ -87,6 +87,17 @@
 - 负面证据、风险提示、终止/变更公告同等采集，避免只采正向关键词。
 - 客户名称未公开时不得推断客户；专利候选必须关联专利登记号/官方登记数据，不能用公司公告提及“专利”替代专利登记库。
 
+### R7. Actions成功记录未绑定采集器代码提交（C7证据真实性）
+
+复核共享验收器时发现：旧逻辑只核对GitHub Actions run ID、成功状态和仓库归属，并检查head_sha格式；没有要求该run的head_sha与生成采集artifact的代码提交一致。因此，同仓库其他旧提交的成功run ID可能被复制到manifest，冒充当前采集器的单测、真实接口或强制恢复证据。
+
+批量修复：
+1. manifest增加必填的`collector_commit_sha`，记录生成该artifact的精确40位Git提交SHA。
+2. validator对每个引用的Actions run核对仓库、run ID、completed/success，并要求API返回的`head_sha == collector_commit_sha`。
+3. 增加跨提交成功run冒用的回归测试；同仓库、同成功状态但提交不同也必须BLOCKED。
+4. 33域所有manifest生产器统一写入collector_commit_sha；旧run不能拿来证明新提交上的采集器。
+5. 共享实现已在Draft PR #184承接，run 52106152336对最新提交通过45项测试；PR未合并，仍需逐域接入并验证真实manifest。
+
 ## 三、32个未完成域的分批映射
 
 | 批次 | 涉及域 | 首要共性修复 |
