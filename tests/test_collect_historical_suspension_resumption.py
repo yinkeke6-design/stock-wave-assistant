@@ -268,10 +268,10 @@ def test_raw_jsonl_recovers_only_an_unterminated_torn_final_record(tmp_path):
         "query_date": "20260102",
         "source_record_sha256": "abc123",
     })
-    path.write_text(valid + "\\n" + '{"query_date":"20260105"', encoding="utf-8")
+    path.write_text(valid + "\n" + '{"query_date":"20260105"', encoding="utf-8")
 
     assert load_raw_record_keys(path) == {("20260102", "abc123")}
-    assert path.read_text(encoding="utf-8") == valid + "\\n"
+    assert path.read_text(encoding="utf-8") == valid + "\n"
 
 
 def test_range_coverage_counters_exclude_checkpoint_history_outside_range(tmp_path):
