@@ -150,7 +150,8 @@ jobs:
           }
           manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
-          curl -fsSL https://raw.githubusercontent.com/yinkeke6-design/stock-wave-assistant/fix/validator-reject-unregistered-dataset-20261227/scripts/validate_collector_artifact.py -o /tmp/validate_collector_artifact.py
+          curl --fail --show-error --location --silent --retry 8 --retry-all-errors --retry-delay 2 --retry-max-time 90 https://raw.githubusercontent.com/yinkeke6-design/stock-wave-assistant/fix/validator-reject-unregistered-dataset-20261227/scripts/validate_collector_artifact.py -o /tmp/validate_collector_artifact.py
+          test -s /tmp/validate_collector_artifact.py
           export PYTHONPATH="/tmp:$PYTHONPATH"
           python - <<'PY'
           import json
