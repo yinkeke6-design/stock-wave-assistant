@@ -113,7 +113,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
          checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
          checkpoint.flush()
          os.fsync(checkpoint.fileno())
-        if not rows or len(rows)<page_size: break
+        if not rows or (total and page>=total): break
         time.sleep(.2)
        task['completed_pages']=sorted(set(task['completed_pages']))
        task['status']='candidate_rows_acquired' if (task['total_pages'] and len([p for p in task['completed_pages'] if p<=task['total_pages']])>=task['total_pages']) else 'partial_pages_pending'
