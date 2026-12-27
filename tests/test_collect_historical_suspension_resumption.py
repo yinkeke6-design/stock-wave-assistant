@@ -243,3 +243,53 @@ def test_partial_date_range_is_not_marked_request_complete(tmp_path):
     assert annotated["requested_range_requests_completed"] is False
     assert annotated["requested_range_coverage_verified"] is False
     assert annotated["coverage"]["event_coverage_verified"] is False
+
+
+def test_raw_rows_are_idempotent_when_process_restarts_before_checkpoint(tmp_path):
+    def provider(date):
+        return [{"证券代码": "600000", "停牌时间": date, "停牌原因": "重大事项"}]
+
+    collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
+    # Simulate termination after raw/normalized persistence but before the
+    # checkpoint could be trusted: force the same date to be requested again.
+    (tmp_path / "checkpoint.json").unlink()
+    collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
+
+    raw_lines = (tmp_path / "raw_provider_rows.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(raw_lines) == 1
+    assert json.loads(raw_lines[0])["query_date"] == "20260102"
+
+
+def test_raw_jsonl_recovers_only_an_unterminated_torn_final_record(tmp_path):
+    from scripts.collect_historical_suspension_resumption import load_raw_record_keys
+
+    path = tmp_path / "raw_provider_rows.jsonl"
+    valid = json.dumps({
+        "query_date": "20260102",
+        "source_record_sha256": "abc123",
+    })
+    path.write_text(valid + "\\n" + '{"query_date":"20260105"', encoding="utf-8")
+
+    assert load_raw_record_keys(path) == {("20260102", "abc123")}
+    assert path.read_text(encoding="utf-8") == valid + "\\n"
+
+
+def test_range_coverage_counters_exclude_checkpoint_history_outside_range(tmp_path):
+    from scripts.collect_historical_suspension_resumption import annotate_requested_range_coverage
+
+    # A previous, unrelated date is an acquired empty response.
+    collect(["20260102"], tmp_path, provider=lambda date: [], sleep_seconds=0)
+    # The current range contains only a different date with a real candidate.
+    result = collect(
+        ["20260105"], tmp_path,
+        provider=lambda date: [{"证券代码": "600000", "停牌时间": date}],
+        sleep_seconds=0,
+    )
+    annotated = annotate_requested_range_coverage(
+        result, ["20260105"], "20260105", "20260105", "test-calendar"
+    )
+
+    assert annotated["coverage"]["date_requests_completed"] == 1
+    assert annotated["coverage"]["empty_response_acquired_dates"] == 0
+    assert annotated["coverage"]["request_execution_complete"] is True
+    assert annotated["coverage"]["event_coverage_verified"] is False
