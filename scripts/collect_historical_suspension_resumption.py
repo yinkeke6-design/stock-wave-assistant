@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Resumable AkShare suspension/resumption candidate collector.
 
-stock_tfp_em has no page/cursor argument. Each requested date is one independent
-provider-window task. This collector never equates a queried date with event_at
-or first_public_at and never treats an empty response as zero events.
+AkShare internally traverses all Eastmoney pages for each requested date. Each
+requested date is still an independent checkpointed provider-window task. This
+collector never equates a queried date with event_at or first_public_at and never
+treats an empty response as zero events.
 """
 from __future__ import annotations
 import argparse
