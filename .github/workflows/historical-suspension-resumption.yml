@@ -55,7 +55,9 @@ jobs:
         env:
           DISPATCH_DATE: ${{ inputs.smoke_date || '20261223' }}
         run: |
-          printf '%s\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" "20150105" "20100104" > smoke-dates.txt
+          # Two real requests are enough to prove checkpoint/resume; the separate
+          # calendar probe already checks the full historical date enumeration.
+          printf '%s\n' "$DISPATCH_DATE" "20230103" > smoke-dates.txt
       - name: Live trading-calendar range enumeration probe
         run: |
           python scripts/collect_historical_suspension_resumption.py \
