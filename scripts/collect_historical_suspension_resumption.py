@@ -106,11 +106,16 @@ def load_raw_record_keys(path: Path) -> set[tuple[str, str]]:
         prefix, separator, tail = content.rpartition("\n")
         try:
             json.loads(tail)
+            # A complete record without its line terminator is valid evidence,
+            # but terminate it before the next append.
+            content = content + "\n"
         except json.JSONDecodeError:
+            # Only discard an unterminated final fragment; complete malformed
+            # lines below are rejected.
             content = prefix + separator
-            tmp = path.with_suffix(path.suffix + ".tmp")
-            tmp.write_text(content, encoding="utf-8")
-            tmp.replace(path)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(content, encoding="utf-8")
+        tmp.replace(path)
     keys: set[tuple[str, str]] = set()
     for line_number, line in enumerate(content.splitlines(), start=1):
         if not line.strip():
