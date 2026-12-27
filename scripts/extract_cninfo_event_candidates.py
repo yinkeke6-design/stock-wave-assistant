@@ -46,6 +46,11 @@ def extract_candidates(text, context_chars=70, max_term_distance=15):
         nearby = []
         before = text[max(0, match.start() - max_term_distance):match.start()]
         after = text[match.end():min(len(text), match.end() + max_term_distance)]
+        # Never carry an event term across a sentence boundary: a nearby
+        # court/restructuring date must not inherit the previous stock-event
+        # phrase merely because both occur in one paragraph.
+        before = re.split(r"[。！？；;\\n]", before)[-1]
+        after = re.split(r"[。！？；;\\n]", after)[0]
         for event_type, terms in EVENT_TERMS.items():
             for term in terms:
                 pos = before.rfind(term)
