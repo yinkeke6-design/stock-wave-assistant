@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect CNINFO announcement candidates for products, orders and capacity evidence."""
 from __future__ import annotations
-import argparse,hashlib,json,random,time,io
+import argparse,hashlib,json,random,time,io,os
 from datetime import date,datetime,timezone
 from pathlib import Path
 from urllib.error import HTTPError,URLError
@@ -49,13 +49,18 @@ def query(keyword,market,start,end,page,page_size):
         x['announcements']=[]
     if not isinstance(x,dict) or not isinstance(x.get('announcements'),list): raise RuntimeError(f'unexpected CNINFO response {type(x).__name__}: keys={list(x) if isinstance(x,dict) else None}; preview={str(x)[:300]}')
     return x
+def persist_task_checkpoint(task_file, task):
+    with task_file.open('a', encoding='utf-8') as checkpoint:
+        checkpoint.write(json.dumps(task, ensure_ascii=False) + '\n')
+        checkpoint.flush()
+        os.fsync(checkpoint.fileno())
+
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200,delay=.2):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
     if not markets or any(m not in MARKETS for m in markets): raise ValueError('markets must be sz, sh or bj')
     root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
     data=root/'company_operating_evidence.jsonl'; task_file=root/'tasks.jsonl'; seen=set(); tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
-    # Existing rows and completed tasks are durable checkpoints. Failed tasks are retried.
     if data.exists():
         for line in data.read_text(encoding='utf-8').splitlines():
             if not line.strip(): continue
@@ -71,40 +76,46 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
       for domain,keywords in DOMAIN_KEYWORDS.items():
        for keyword in keywords:
         for market in markets:
-         task_key=(domain,keyword,market,start,end)
-         prior=previous_tasks.get(task_key)
+         task_key=(domain,keyword,market,start,end); prior=previous_tasks.get(task_key)
          if prior and prior.get('status')=='candidate_rows_acquired':
           tasks.append(prior); continue
-         page=1; seen_rows=0; task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior),'terminal_page_verified':False}
+         completed=set(prior.get('completed_pages',[])) if prior else set()
+         page=max(completed or {0})+1; pages_this_run=0
+         task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
+               'completed_pages':sorted(completed),'pages_ok':len(completed),
+               'rows_seen':int(prior.get('rows_seen',0)) if prior else 0,
+               'status':'running','resumed':bool(prior),'terminal_page_verified':False}
          try:
-          while page<=max_pages:
-           payload=query(keyword,market,start,end,page,page_size); rows=payload['announcements']; total=int(payload.get('totalpages') or 0); task['pages_ok']+=1; task['rows_seen']+=len(rows)
+          while pages_this_run<max_pages:
+           payload=query(keyword,market,start,end,page,page_size); rows=payload['announcements']; total=int(payload.get('totalpages') or 0)
+           task['pages_ok']+=1; task['rows_seen']+=len(rows); pages_this_run+=1
            for item in rows:
             aid=str(item.get('announcementId') or '').strip(); rel=str(item.get('adjunctUrl') or '').lstrip('/')
             if not aid or not rel: continue
             key=(domain,aid)
             if key in seen: continue
-            seen.add(key); pdf_url=BASE+rel
+            pdf_url=BASE+rel
             try:
-             body=request_bytes(pdf_url,timeout=60);
+             body=request_bytes(pdf_url,timeout=60)
              if not body.startswith(b'%PDF'): raise RuntimeError('not a PDF')
              digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; (pdfdir/name).write_bytes(body)
-             extracted=extract_pdf_text(body)
-             text_name=None
+             extracted=extract_pdf_text(body); text_name=None
              if extracted['status']=='extracted':
               text_name=f'{aid}_{digest[:12]}.txt'; (pdfdir/text_name).write_text(extracted['text'],encoding='utf-8')
              published=item.get('announcementTime') or item.get('announcementTimeStr')
              row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'text_path':f'pdf/{text_name}' if text_name else None,'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],'text_extraction_error':extracted.get('error'),'source':'CNINFO'}
-             out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); counts[domain]+=1
+             out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno())
+             seen.add(key); counts[domain]+=1
             except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'error':str(e)})
+           task['completed_pages']=sorted(set(task['completed_pages'])|{page})
+           task['status']='partial_pages_pending'
+           persist_task_checkpoint(task_file,task)
            if not rows:
             task['terminal_page_verified']=True
             break
            if total and page>=total:
             task['terminal_page_verified']=True
             break
-           # A short page is not proof of end-of-stream; continue until the
-           # declared final page or an actual empty terminal page is observed.
            page+=1; time.sleep(delay)
           if task['rows_seen'] and task['terminal_page_verified']:
            task['status']='candidate_rows_acquired'
@@ -112,10 +123,9 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
            task['status']='empty_unverified'
           else:
            task['status']='partial_pages_pending'
-         except Exception as e: task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
-         tasks.append(task)
-         with task_file.open('a',encoding='utf-8') as checkpoint:
-          checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
+         except Exception as e:
+          task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
+         tasks.append(task); persist_task_checkpoint(task_file,task)
     manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'coverage_complete':all(t['status']=='candidate_rows_acquired' for t in tasks) and not errors,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
     (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
