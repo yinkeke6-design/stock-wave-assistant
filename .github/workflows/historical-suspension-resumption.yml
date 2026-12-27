@@ -18,9 +18,11 @@ on:
       - "scripts/collect_historical_suspension_resumption.py"
       - "scripts/link_cninfo_suspension_events.py"
       - "scripts/cninfo_bounded_smoke.py"
+      - "scripts/extract_cninfo_event_candidates.py"
       - "tests/test_collect_historical_suspension_resumption.py"
       - "tests/test_link_cninfo_suspension_events.py"
       - "tests/test_cninfo_bounded_smoke.py"
+      - "tests/test_extract_cninfo_event_candidates.py"
       - ".github/workflows/historical-suspension-resumption.yml"
   workflow_dispatch:
     inputs:
@@ -181,6 +183,12 @@ jobs:
                   "bytes": pdf_path.stat().st_size,
                   "announcement_id": record["announcementId"],
               })
+          event_root = root / "cninfo-events"
+          event_path = event_root / "event_candidates.jsonl"
+          event_summary_path = event_root / "event_candidates.manifest.json"
+          event_summary = json.loads(event_summary_path.read_text(encoding="utf-8"))
+          if digest(event_path) != event_summary["output_sha256"]:
+              raise SystemExit("CNINFO event-candidate output SHA256 mismatch")
           link_root = root / "cninfo-link"
           link_manifest_path = link_root / "link_manifest.json"
           link_manifest = json.loads(link_manifest_path.read_text(encoding="utf-8"))
@@ -198,6 +206,15 @@ jobs:
                   "pdfs": cninfo_pdf_evidence,
                   "coverage_complete": False,
                   "strict_pit_ready": False,
+              },
+              "pdf_event_extraction": {
+                  "manifest_path": str(event_summary_path.relative_to(root)),
+                  "manifest_sha256": digest(event_summary_path),
+                  "output_path": str(event_path.relative_to(root)),
+                  "output_sha256": digest(event_path),
+                  "records": event_summary["records"],
+                  "records_with_event_date_candidates": event_summary["records_with_event_date_candidates"],
+                  "event_dates_verified": False,
               },
               "issuer_context_linker": {
                   "manifest_path": str(link_manifest_path.relative_to(root)),
