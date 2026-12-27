@@ -62,7 +62,8 @@ def test_failed_tasks_resume_without_recollecting_completed_tasks(tmp_path, monk
     assert len({(x["dataset_id"],x["announcement_id"]) for x in rows})==len(rows)
     # The 14 completed keyword-market tasks were skipped on the second run.
     assert sum(calls.values())==first_success_calls+1
-    assert second["coverage_complete"] is True
+    assert second["query_tasks_complete"] is True
+    assert second["coverage_complete"] is False
 
 
 def test_pdf_text_extraction_uses_real_page_separators(monkeypatch):
@@ -115,7 +116,8 @@ def test_short_page_does_not_claim_end_of_history(tmp_path, monkeypatch):
     assert all(task['status'] == 'candidate_rows_acquired' for task in result['tasks'])
     assert all(task['terminal_page_verified'] is True for task in result['tasks'])
     assert all(task['pages_ok'] == 2 for task in result['tasks'])
-    assert result['coverage_complete'] is True
+    assert result['query_tasks_complete'] is True
+    assert result['coverage_complete'] is False
 
 
 def test_page_checkpoint_survives_mid_task_failure_and_resumes_without_duplicate_rows(tmp_path, monkeypatch):
@@ -146,3 +148,34 @@ def test_page_checkpoint_survives_mid_task_failure_and_resumes_without_duplicate
     assert len({(r["dataset_id"], r["announcement_id"]) for r in rows}) == len(rows)
     assert calls[(interrupted["keyword"], "sh", 1)] == 1
     assert calls[(interrupted["keyword"], "sh", 2)] == 2
+
+    
+def test_manifest_separates_query_completion_from_domain_coverage(tmp_path, monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    monkeypatch.setattr(mod, "query", lambda *a, **k: {"announcements": [], "totalpages": 0})
+    result = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
+    assert result["query_tasks_complete"] is True
+    assert result["coverage_complete"] is False
+    assert result["strict_pit_ready"] is False
+
+
+def test_pdf_and_text_artifacts_are_fsynced(tmp_path, monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    import os
+    calls = []
+    real_fsync = os.fsync
+    def tracking_fsync(fd):
+        calls.append(fd)
+        return real_fsync(fd)
+    monkeypatch.setattr(mod.os, "fsync", tracking_fsync)
+    monkeypatch.setattr(mod, "query", lambda keyword, market, start, end, page, page_size: {
+        "announcements": [{"announcementId": keyword + market, "adjunctUrl": "x.pdf",
+            "secCode": "600000", "announcementTitle": keyword}] if page == 1 else [],
+        "totalpages": 1
+    })
+    monkeypatch.setattr(mod, "request_bytes", lambda *a, **k: b"%PDF-1.4 test")
+    monkeypatch.setattr(mod, "extract_pdf_text", lambda body: {
+        "text": "[PAGE 1] 原文", "pages": 1, "status": "extracted"
+    })
+    mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
+    assert len(calls) >= 4 * sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
