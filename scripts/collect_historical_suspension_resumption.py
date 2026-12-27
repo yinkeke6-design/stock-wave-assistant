@@ -171,7 +171,7 @@ def collect(
                 ).hexdigest()
                 raw_lines.append(json.dumps({
                     "query_date": query_date,
-                    "source": {"name": "AkShare.stock_tfp_em", "provider": "AkShare", "endpoint": "stock_tfp_em", "pagination_supported": False},
+                    "source": {"name": "AkShare.stock_tfp_em", "provider": "AkShare", "endpoint": "stock_tfp_em", "pagination_supported": True, "pagination_strategy": "AkShare internally loops pageNumber=1..result.pages with pageSize=500"},
                     "captured_at": captured,
                     "source_record": source_record,
                     "source_record_sha256": row_hash,
@@ -243,7 +243,7 @@ def collect(
         },
         "dataset_id": "historical_suspension_resumption",
         "source": "AkShare.stock_tfp_em",
-        "source_endpoint_pagination": "not_supported_by_endpoint; date tasks are independent windows",
+        "source_endpoint_pagination": "provider_managed_page_loop; AkShare loops pageNumber=1..result.pages with pageSize=500 for each requested date; historical date enumeration remains collector responsibility",
         "coverage_model": "full_dump_per_symbol_or_window",
         "coverage_scope": "full response for each explicitly queried date only; NOT complete historical coverage",
         "sampled_years": sorted({d[:4] for d in dates}),
@@ -256,7 +256,7 @@ def collect(
         "requested_end": dates[-1],
         "page_count": None,
         "retry_policy": {"max_attempts_per_run": retries, "backoff_seconds": "linear: sleep_seconds * attempt"},
-        "pagination_note": "No page/cursor parameter is exposed by stock_tfp_em; coverage is only the explicitly requested date windows.",
+        "pagination_note": "AkShare internally fetches every Eastmoney page for each requested date (pageSize=500, pageNumber=1..result.pages). The collector checkpoints by date window; full historical coverage still requires explicit date-range enumeration.",
         "tasks": tasks,
         "counts": counts,
         "run_counts": counts,
@@ -279,7 +279,7 @@ def collect(
         "strict_pit_ready": False,
         "limitations": [
             "Provider query date is not asserted to be the actual suspension/resumption event date.",
-            "The endpoint has no pagination; this is a per-date window dump, not a full-history guarantee.",
+            "Each date query is internally paginated by AkShare; only explicitly requested date windows are covered, not a full-history guarantee.",
             "Multi-year sampled dates are spot checks only and cannot establish continuous historical coverage.",
             "Empty responses remain empty_unverified and are retried on later runs.",
             "Original publication time and known_at remain UNKNOWN; observed_at is collection time, not first-publication time.",
@@ -294,7 +294,7 @@ def collect(
         "complete": False,
         "limitations": [
             "Only explicitly queried date windows are covered; continuous historical completeness is not established.",
-            "The provider endpoint has no page/cursor parameter or authoritative historical universe endpoint.",
+            "AkShare internally paginates each date query; the collector does not yet automatically enumerate every historical date.",
         ],
     }
     manifest["parameters"] = {
@@ -308,7 +308,8 @@ def collect(
         "name": "AkShare.stock_tfp_em",
         "provider": "AkShare",
         "endpoint": "stock_tfp_em",
-        "pagination_supported": False,
+        "pagination_supported": True,
+        "pagination_strategy": "AkShare internally loops pageNumber=1..result.pages with pageSize=500",
     }
     manifest["time_window"] = {"start": min(dates), "end": max(dates)}
     manifest["files"] = {
