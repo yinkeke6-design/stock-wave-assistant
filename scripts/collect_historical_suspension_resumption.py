@@ -232,6 +232,34 @@ def collect(
         "normalized_rows": persisted_normalized_rows,
         "completed_date_tasks": sum(1 for task in task_state.values() if task.get("status") == "candidate_rows_acquired"),
     }
+    # The Eastmoney DATETIME query key is not itself the suspension event date
+    # nor proof of an as-of snapshot. Preserve the observed relationship so that
+    # future/past event dates are visible instead of silently conflated.
+    query_event_date_relation = {"before_query": 0, "same_as_query": 0, "after_query": 0, "unknown": 0}
+    for row in normalized_by_hash.values():
+        event_value = row.get("event_date")
+        if not event_value or event_value == "UNKNOWN":
+            query_event_date_relation["unknown"] += 1
+            continue
+        try:
+            event_day = datetime.strptime(str(event_value), "%Y-%m-%d").date()
+        except ValueError:
+            query_event_date_relation["unknown"] += 1
+            continue
+        query_values = row.get("query_dates") or [row.get("query_date")]
+        for query_value in query_values:
+            try:
+                query_day = datetime.strptime(str(query_value), "%Y%m%d").date()
+            except (TypeError, ValueError):
+                query_event_date_relation["unknown"] += 1
+                continue
+            if event_day < query_day:
+                query_event_date_relation["before_query"] += 1
+            elif event_day == query_day:
+                query_event_date_relation["same_as_query"] += 1
+            else:
+                query_event_date_relation["after_query"] += 1
+
     manifest = {
         "contract_version": "CONTRACT-v1",
         "acceptance_tier": "T2_CORPORATE_CONTEXT",
@@ -245,6 +273,8 @@ def collect(
         "dataset_id": "historical_suspension_resumption",
         "source": "AkShare.stock_tfp_em",
         "source_endpoint_pagination": "provider_managed_page_loop; AkShare loops pageNumber=1..result.pages with pageSize=500 for each requested date; historical date enumeration remains collector responsibility",
+        "query_semantics": "The Eastmoney DATETIME filter is a query key, not a verified historical snapshot timestamp; event_date is read only from provider event fields.",
+        "query_event_date_relation": query_event_date_relation,
         "coverage_model": "full_dump_per_symbol_or_window",
         "coverage_scope": "full response for each explicitly queried date only; NOT complete historical coverage",
         "sampled_years": sorted({d[:4] for d in dates}),
@@ -279,7 +309,7 @@ def collect(
         "full_history_coverage_verified": False,
         "strict_pit_ready": False,
         "limitations": [
-            "Provider query date is not asserted to be the actual suspension/resumption event date.",
+            "Provider DATETIME query key is not a verified as-of snapshot; event dates may fall before or after the query key and are recorded separately.",
             "Each date query is internally paginated by AkShare; only explicitly requested date windows are covered, not a full-history guarantee.",
             "Multi-year sampled dates are spot checks only and cannot establish continuous historical coverage.",
             "Empty responses remain empty_unverified and are retried on later runs.",
