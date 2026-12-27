@@ -34,7 +34,8 @@ def enumerate_trading_dates(start_date: str, end_date: str, calendar_frame: Any)
     values = rows(calendar_frame)
     dates = set()
     for item in values:
-        raw = item.get("trade_date") or item.get("trade_date_str") or item.get("日期")
+        raw = (item.get("trade_date") or item.get("trade_date_str") or item.get("日期")
+               or item.get("交易日期") or item.get("tradeDate") or item.get("date"))
         if raw is None:
             continue
         try:
@@ -418,11 +419,14 @@ def main() -> int:
             if not (args.start_date and args.end_date) or args.dates_file:
                 raise ValueError("provide both --start-date and --end-date, without --dates-file")
             akshare = importlib.import_module("akshare")
-            calendar = akshare.tool_trade_date_hist_sina()
+            calendar_api = getattr(akshare, "calendar_trade_date_hist_sina", None)
+            if calendar_api is None:
+                raise RuntimeError("当前 AkShare 缺少 calendar_trade_date_hist_sina，不能可靠枚举交易日")
+            calendar = calendar_api()
             dates = enumerate_trading_dates(args.start_date, args.end_date, calendar)
             coverage_mode = "provider_trading_calendar_enumerated_range"
             coverage_start, coverage_end = normalize_date(args.start_date), normalize_date(args.end_date)
-            calendar_source = "AkShare.tool_trade_date_hist_sina"
+            calendar_source = "AkShare.calendar_trade_date_hist_sina"
         else:
             if not args.dates_file:
                 raise ValueError("provide --dates-file or both --start-date and --end-date")
