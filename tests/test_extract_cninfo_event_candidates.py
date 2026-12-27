@@ -31,3 +31,8 @@ def test_nearest_event_phrase_prevents_neighboring_court_date_false_positive():
     assert ("2026-12-25", "suspension") in pairs
     assert ("2026-12-28", "resumption") in pairs
     assert not any(day == "2026-12-21" for day, _ in pairs)
+
+
+def test_rejects_impossible_calendar_dates():
+    text = "公司股票将于2026年2月31日停牌。"
+    assert extract_candidates(text) == []
