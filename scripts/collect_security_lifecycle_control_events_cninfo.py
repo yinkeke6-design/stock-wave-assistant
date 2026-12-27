@@ -31,7 +31,7 @@ def request(url,data=None,timeout=45):
  raise RuntimeError(f'CNINFO request failed: {last}')
 def append_durable_jsonl(path, record):
     with Path(path).open('a',encoding='utf-8') as handle:
-        handle.write(json.dumps(record,ensure_ascii=False,default=str)+'\\n')
+        handle.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
         handle.flush(); os.fsync(handle.fileno())
 
 def write_durable(path, content, binary=False):
@@ -111,7 +111,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
          task['status']='partial_pages_pending'
          task['next_page']=page
          with task_file.open('a',encoding='utf-8') as checkpoint:
-          checkpoint.write(json.dumps(task,ensure_ascii=False)+'\\n'); checkpoint.flush(); os.fsync(checkpoint.fileno())
+          checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n'); checkpoint.flush(); os.fsync(checkpoint.fileno())
          break
         task['completed_pages'].append(page)
         task['status']='partial_pages_pending'
