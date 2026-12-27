@@ -134,3 +134,22 @@ def test_pdf_extraction_reports_no_text_and_failure_without_fabricating_text(mon
     monkeypatch.setitem(sys.modules,'pypdf',SimpleNamespace(PdfReader=BrokenReader))
     result=mod.extract_pdf_text(b'%PDF-test')
     assert result['status']=='failed' and result['text']==''
+
+
+def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monkeypatch):
+    import scripts.collect_announcement_correction_restatement_history as mod
+    calls=[]
+    def fake_query(keyword,market,start,end,page,page_size):
+        calls.append((keyword,page,page_size))
+        return {"announcements":[{"announcementId":keyword+market,"adjunctUrl":"a.pdf",
+            "secCode":"600000","announcementTitle":keyword,"announcementTime":"2026-12-01"}],
+            "totalpages":1}
+    monkeypatch.setattr(mod,"query",fake_query)
+    monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
+    monkeypatch.setattr(mod,"extract_pdf_text",lambda body:{"text":"[PAGE 1] correction","pages":1,"status":"extracted"})
+    mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=30)
+    first_count=len(calls)
+    mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=40)
+    assert first_count == sum(len(v) for v in mod.SEARCHES.values())
+    assert len(calls) == first_count * 2
+    assert all(page == 1 for _,page,_ in calls)
