@@ -98,9 +98,13 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
           while pages_this_run<max_pages:
            payload=query(keyword,market,start,end,page,page_size); rows=payload['announcements']; total=int(payload.get('totalpages') or 0)
            task['pages_ok']+=1; task['rows_seen']+=len(rows); pages_this_run+=1
+           page_failed=False
            for item in rows:
             aid=str(item.get('announcementId') or '').strip(); rel=str(item.get('adjunctUrl') or '').lstrip('/')
-            if not aid or not rel: continue
+            if not aid or not rel:
+             page_failed=True
+             errors.append({'dataset_id':domain,'announcement_id':aid or None,'keyword':keyword,'page':page,'error':'missing announcementId or adjunctUrl'})
+             continue
             key=(domain,aid)
             if key in seen: continue
             pdf_url=BASE+rel
@@ -115,7 +119,14 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
              row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'text_path':f'pdf/{text_name}' if text_name else None,'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],'text_extraction_error':extracted.get('error'),'source':'CNINFO'}
              out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno())
              seen.add(key); counts[domain]+=1
-            except Exception as e: errors.append({'announcement_id':aid,'keyword':keyword,'error':str(e)})
+            except Exception as e:
+             page_failed=True
+             errors.append({'dataset_id':domain,'announcement_id':aid,'keyword':keyword,'page':page,'error':str(e)})
+           if page_failed:
+            task['status']='partial_pages_pending'
+            task['next_page']=page
+            persist_task_checkpoint(task_file,task)
+            break
            task['completed_pages']=sorted(set(task['completed_pages'])|{page})
            task['status']='partial_pages_pending'
            persist_task_checkpoint(task_file,task)
