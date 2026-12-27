@@ -82,3 +82,37 @@ def test_pdf_text_extraction_uses_real_page_separators(monkeypatch):
     result = mod.extract_pdf_text(b"%PDF-test")
     assert result["status"] == "extracted"
     assert result["text"] == "[PAGE 1]\n第一页文本\n[PAGE 2]\n第二页文本"
+
+def test_cninfo_market_routes_use_market_specific_column(monkeypatch):
+    from urllib.parse import parse_qs
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    expected = {'sz': 'szse', 'sh': 'sse', 'bj': 'bjse'}
+    for market, column in expected.items():
+        captured = {}
+        def fake_request(url, data=None, **kwargs):
+            captured.update(parse_qs(data.decode('utf-8')))
+            return b'{"announcements":null,"totalRecordNum":0,"totalpages":0}'
+        monkeypatch.setattr(mod, 'request_bytes', fake_request)
+        result = mod.query('测试', market, '2026-12-01', '2026-12-02', 1, 20)
+        assert result['announcements'] == []
+        assert captured['column'] == [column]
+        assert captured['plate'] == ['']
+
+
+def test_short_page_does_not_claim_end_of_history(tmp_path, monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    calls = []
+    def fake_query(keyword, market, start, end, page, page_size):
+        calls.append((keyword, market, page))
+        return {'announcements': [{'announcementId': f'{keyword}-p{page}', 'adjunctUrl': 'x.pdf',
+            'secCode': '600000', 'secName': '浦发银行', 'announcementTitle': keyword,
+            'announcementTime': '2026-12-01'}], 'totalpages': 2}
+    monkeypatch.setattr(mod, 'query', fake_query)
+    monkeypatch.setattr(mod, 'request_bytes', lambda url, **kw: b'%PDF-1.4 test')
+    monkeypatch.setattr(mod, 'extract_pdf_text', lambda body: {'text': '公告文本', 'pages': 1, 'status': 'extracted'})
+    result = mod.collect('2026-12-01', '2026-12-02', tmp_path, markets=('sh',), page_size=2, max_pages=5)
+    assert len(calls) == 2 * sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
+    assert all(task['status'] == 'candidate_rows_acquired' for task in result['tasks'])
+    assert all(task['terminal_page_verified'] is True for task in result['tasks'])
+    assert all(task['pages_ok'] == 2 for task in result['tasks'])
+    assert result['coverage_complete'] is True
