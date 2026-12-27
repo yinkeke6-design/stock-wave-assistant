@@ -144,6 +144,7 @@ jobs:
           POST_HASH: ${{ steps.resume.outputs.post_resume_checkpoint_sha256 }}
           RUN_ID: ${{ github.run_id }}
           REPOSITORY: ${{ github.repository }}
+          COLLECTOR_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           python - <<'PY'
           import hashlib, json, os
@@ -157,6 +158,9 @@ jobs:
           normalized = root / manifest["normalized_file"]
           checkpoint = root / manifest["checkpoint_file"]
           run_id = os.environ["RUN_ID"]
+          collector_commit_sha = os.environ["COLLECTOR_COMMIT_SHA"]
+          if len(collector_commit_sha) != 40 or any(ch not in "0123456789abcdef" for ch in collector_commit_sha.lower()):
+              raise SystemExit("COLLECTOR_COMMIT_SHA is not a valid Git commit SHA")
           evidence = {
               "resume_schema": "longxing.forced-resume-evidence.v1",
               "run_id": run_id,
@@ -180,6 +184,7 @@ jobs:
           for task in manifest["tasks"]:
               task["evidence"] = {"path": task_evidence_path.name, "sha256": digest(task_evidence_path)}
           manifest["run_id"] = run_id
+          manifest["collector_commit_sha"] = collector_commit_sha
           manifest["created_at"] = datetime.now(timezone.utc).isoformat()
           manifest["strict_pit_ready"] = False
           entrypoint = root / "collector_entrypoint.py"
