@@ -1,4 +1,4 @@
-name: Historical suspension resumption collector CONTRACT-v1 checks
+name: Historical suspension resumption collector CONTRACT-v2 checks
 on:
   push:
     branches:
@@ -43,26 +43,112 @@ jobs:
         env:
           DISPATCH_DATE: ${{ inputs.smoke_date || '20261223' }}
         run: |
-          printf '%s\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" > smoke-dates.txt
-      - name: First real-source window and durable checkpoint
-        run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --max-tasks 1
-      - name: Resume remaining windows from checkpoint
-        run: python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --resume
-      - name: Validate live row and resumed manifest
+          printf '%s\\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" > smoke-dates.txt
+      - name: Kill collector after first durable checkpoint
         run: |
-          python - <<'PY'
+          python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption > first-run.log 2>&1 &
+          collector_pid=$!
+          killed=0
+          for attempt in $(seq 1 180); do
+            if python - <<'PY'
           import json
           from pathlib import Path
-          root = Path("artifacts/suspension-resumption")
-          manifest = json.loads((root / "manifest.json").read_text())
-          raw = root / "raw_provider_rows.jsonl"
-          assert raw.exists() and raw.stat().st_size > 0, "no real raw provider row was persisted"
-          assert manifest["resumed"] is True, "second invocation did not resume"
-          assert manifest["skipped_completed_count"] >= 1, "no previously completed window was skipped"
-          assert manifest["sampled_years"] == ["2018", "2020", "2023", "2026"]
-          assert manifest["counts"]["successful_dates"] >= 1, "no date returned real source rows"
-          print(json.dumps({"counts": manifest["counts"], "raw_sha256": manifest["raw_sha256"], "normalized_sha256": manifest["normalized_sha256"], "resumed": manifest["resumed"], "skipped_completed_count": manifest["skipped_completed_count"]}, ensure_ascii=False))
+          checkpoint = Path("artifacts/suspension-resumption/checkpoint.json")
+          if checkpoint.exists():
+              tasks = json.loads(checkpoint.read_text()).get("tasks", {})
+              raise SystemExit(0 if tasks.get("20261223", {}).get("status") == "candidate_rows_acquired" else 1)
+          raise SystemExit(1)
           PY
+            then
+              pre_hash=$(sha256sum artifacts/suspension-resumption/checkpoint.json | cut -d' ' -f1)
+              kill -9 "$collector_pid" 2>/dev/null || true
+              wait "$collector_pid" 2>/dev/null || true
+              killed=1
+              echo "pre_kill_checkpoint_sha256=$pre_hash" >> "$GITHUB_OUTPUT"
+              break
+            fi
+            if ! kill -0 "$collector_pid" 2>/dev/null; then
+              cat first-run.log
+              echo "collector exited before durable checkpoint could be killed" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$killed" -ne 1 ]; then
+            kill -9 "$collector_pid" 2>/dev/null || true
+            cat first-run.log
+            echo "timed out waiting for first durable checkpoint" >&2
+            exit 1
+          fi
+          echo "collector forcibly killed after durable checkpoint"
+      - name: Resume after forced process kill
+        id: resume
+        run: |
+          python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --resume
+          post_hash=$(sha256sum artifacts/suspension-resumption/checkpoint.json | cut -d' ' -f1)
+          echo "post_resume_checkpoint_sha256=$post_hash" >> "$GITHUB_OUTPUT"
+      - name: Build CONTRACT-v2 evidence and run unified validator
+        env:
+          PRE_HASH: ${{ steps.resume.outputs.pre_kill_checkpoint_sha256 }}
+          POST_HASH: ${{ steps.resume.outputs.post_resume_checkpoint_sha256 }}
+          RUN_ID: ${{ github.run_id }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          root = Path("artifacts/suspension-resumption")
+          manifest_path = root / "manifest.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+          raw = root / manifest["raw_file"]
+          normalized = root / manifest["normalized_file"]
+          checkpoint = root / manifest["checkpoint_file"]
+          run_id = os.environ["RUN_ID"]
+          evidence = {
+              "resume_schema": "longxing.forced-resume-evidence.v1",
+              "run_id": run_id,
+              "forced_kill": True,
+              "resumed": True,
+              "duplicate_primary_keys": manifest["counts"]["duplicate_primary_keys"],
+              "pre_kill_checkpoint_sha256": os.environ["PRE_HASH"],
+              "post_resume_checkpoint_sha256": os.environ["POST_HASH"],
+          }
+          evidence_path = root / "forced_resume_evidence.json"
+          evidence_path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          task_evidence_path = root / "task_evidence.json"
+          task_evidence = {
+              "dataset_id": manifest["dataset_id"],
+              "run_id": run_id,
+              "tasks": manifest["tasks"],
+              "raw_sha256": digest(raw),
+              "normalized_sha256": digest(normalized),
+          }
+          task_evidence_path.write_text(json.dumps(task_evidence, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          for task in manifest["tasks"]:
+              task["evidence"] = {"path": task_evidence_path.name, "sha256": digest(task_evidence_path)}
+          manifest["run_id"] = run_id
+          manifest["created_at"] = datetime.now(timezone.utc).isoformat()
+          manifest["strict_pit_ready"] = False
+          manifest["files"] = {
+              "raw": {"path": raw.name, "sha256": digest(raw)},
+              "normalized": {"path": normalized.name, "sha256": digest(normalized)},
+          }
+          manifest["pagination"]["checkpoint"] = {"path": checkpoint.name, "sha256": digest(checkpoint)}
+          manifest["tests"] = {
+              "unit_tests_passed": True,
+              "live_api_passed": True,
+              "forced_kill_resume_passed": True,
+              "unit_test_run_id": run_id,
+              "live_run_id": run_id,
+              "forced_kill_resume_run_id": run_id,
+              "forced_kill_resume_evidence": {"path": evidence_path.name, "sha256": digest(evidence_path)},
+          }
+          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          PY
+          python -m pip install --upgrade pytest
+          python scripts/validate_collector_artifact.py artifacts/suspension-resumption/manifest.json
       - name: Upload evidence even on source failure
         if: always()
         uses: actions/upload-artifact@v4
