@@ -9,6 +9,7 @@ from urllib.request import Request,urlopen
 from urllib.error import HTTPError,URLError
 
 API='https://www.cninfo.com.cn/new/hisAnnouncement/query'; BASE='https://static.cninfo.com.cn/'
+MARKET_COLUMNS={'sz':'szse','sh':'sse','bj':'bjse'}
 DOMAINS={
  'issuer_legal_entity_control_asset_history':['实际控制人变更','控制权变更','重大资产重组','资产购买','吸收合并'],
  'security_listing_delisting_name_change_history':['公司名称变更','证券简称变更','终止上市','重新上市','退市整理期'],
@@ -29,7 +30,8 @@ def request(url,data=None,timeout=45):
    if n<3: time.sleep(min(2**n+random.random(),10))
  raise RuntimeError(f'CNINFO request failed: {last}')
 def query(keyword,market,start,end,page,page_size):
- fields={'column':'szse','tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':market,'stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
+ if market not in MARKET_COLUMNS: raise ValueError(f'unsupported market: {market}')
+ fields={'column':MARKET_COLUMNS[market],'tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':'','stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
  x=json.loads(request(API+'?'+urlencode({'random':str(random.random())}),urlencode(fields).encode()).decode('utf-8-sig'))
  if isinstance(x,dict) and x.get('announcements') is None and int(x.get('totalRecordNum') or 0)==0 and int(x.get('totalpages') or 0)==0:
   # CNINFO returns null for valid zero-result searches; retain empty_unverified.
