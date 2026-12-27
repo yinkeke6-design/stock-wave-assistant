@@ -64,12 +64,12 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
  if task_file.exists():
   for line in task_file.read_text(encoding='utf-8').splitlines():
    if line.strip():
-    t=json.loads(line); prior_tasks[(t.get('dataset_id'),t.get('keyword'),t.get('market'),t.get('start'),t.get('end'))]=t
+    t=json.loads(line); prior_tasks[(t.get('dataset_id'),t.get('keyword'),t.get('market'),t.get('start'),t.get('end'),t.get('page_size'))]=t
  with data.open('a',encoding='utf-8') as out:
   for domain,keywords in DOMAINS.items():
    for keyword in keywords:
     for market in markets:
-     key=(domain,keyword,market,start,end); prior=prior_tasks.get(key)
+     key=(domain,keyword,market,start,end,page_size); prior=prior_tasks.get(key)
      if prior and prior.get('status')=='candidate_rows_acquired':
       tasks.append(prior); continue
      completed=set(prior.get('completed_pages',[])) if prior else set()
