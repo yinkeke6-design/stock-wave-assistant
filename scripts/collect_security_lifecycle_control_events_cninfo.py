@@ -73,7 +73,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
      if prior and prior.get('status')=='candidate_rows_acquired':
       tasks.append(prior); continue
      completed=set(prior.get('completed_pages',[])) if prior else set()
-     task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
+     task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,
            'completed_pages':sorted(completed),'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior),'terminal_page_verified':False}
      try:
       meta=query(keyword,market,start,end,1,page_size)
