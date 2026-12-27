@@ -763,3 +763,32 @@ def test_t2_captured_at_must_be_valid_even_when_observed_at_is_valid(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("requires timezone-aware captured_at" in item for item in result["errors"])
+
+
+def test_t2_rejects_malformed_non_unknown_publication_timestamp(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "historical_suspension_resumption"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": ["Sampled provider windows only."],
+    }
+    manifest["pagination"]["mode"] = "date_window"
+    manifest["tasks"][0]["status"] = "skipped_completed"
+    manifest["timestamp_limitations"] = ["Source publication and system-known timestamps are not guaranteed."]
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row["source_public_at"] = "published sometime in 2026"
+    row["known_at"] = "UNKNOWN"
+    row["observed_at"] = "2026-12-26T15:00:00+00:00"
+    row.pop("source_public_at_evidence", None)
+    row.pop("known_at_evidence", None)
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("must be UNKNOWN or a timezone-aware ISO-8601" in item for item in result["errors"])
