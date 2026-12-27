@@ -59,7 +59,7 @@ jobs:
       - name: Live trading-calendar range enumeration probe
         run: |
           python scripts/collect_historical_suspension_resumption.py \
-            --start-date 20261201 --end-date 20261210 \\
+            --start-date 20261201 --end-date 20261210 \
             --output-dir artifacts/calendar-range-probe --max-tasks 1
           python - <<'PY'
           import json
