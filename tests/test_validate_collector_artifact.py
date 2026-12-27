@@ -677,3 +677,89 @@ def test_unknown_dataset_id_is_blocked_even_if_manifest_selects_t3(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("not registered in the fixed 33-domain" in item for item in result["errors"])
+
+
+def test_t2_all_acquired_empty_responses_can_produce_empty_normalized_file(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "historical_suspension_resumption"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": ["Provider returned parseable empty payloads; zero-event meaning is not independently verified."],
+    }
+    manifest["pagination"]["mode"] = "date_window"
+    manifest["tasks"] = [{"status": "empty_response_acquired"}]
+    manifest["timestamp_limitations"] = ["Provider does not expose first-publication or known-at timestamps."]
+    path = write_artifact(tmp_path, manifest)
+
+    raw = tmp_path / "raw.jsonl"
+    normalized = tmp_path / "normalized.jsonl"
+    raw.write_text("", encoding="utf-8")
+    normalized.write_text("", encoding="utf-8")
+    manifest["files"]["raw"] = file_ref(raw)
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate(path)
+    assert result["status"] == "PASS", result["errors"]
+    assert result["normalized_file_verified"] is True
+    assert result["coverage_complete"] is False
+
+
+def test_t2_empty_normalized_file_with_unverified_task_remains_blocked(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "historical_suspension_resumption"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": ["Some provider responses could not be verified."],
+    }
+    manifest["pagination"]["mode"] = "date_window"
+    manifest["tasks"] = [{"status": "empty_unverified"}]
+    manifest["counts"]["empty_unverified"] = 1
+    manifest["timestamp_limitations"] = ["Provider does not expose first-publication or known-at timestamps."]
+    path = write_artifact(tmp_path, manifest)
+
+    raw = tmp_path / "raw.jsonl"
+    normalized = tmp_path / "normalized.jsonl"
+    raw.write_text("", encoding="utf-8")
+    normalized.write_text("", encoding="utf-8")
+    manifest["files"]["raw"] = file_ref(raw)
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("empty-response tasks" in item for item in result["errors"])
+
+
+def test_t2_captured_at_must_be_valid_even_when_observed_at_is_valid(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "historical_suspension_resumption"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    manifest["strict_pit_ready"] = False
+    manifest["coverage"] = {
+        "complete": False,
+        "limitations": ["Sampled windows only; not full history."],
+    }
+    manifest["pagination"]["mode"] = "date_window"
+    manifest["tasks"][0]["status"] = "skipped_completed"
+    manifest["timestamp_limitations"] = ["Provider does not expose first-publication or known-at timestamps."]
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row["source_public_at"] = "UNKNOWN"
+    row["known_at"] = "UNKNOWN"
+    row["observed_at"] = "2026-12-26T15:00:00+00:00"
+    row["captured_at"] = "UNKNOWN"
+    row.pop("source_public_at_evidence", None)
+    row.pop("known_at_evidence", None)
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate(path)
+    assert result["status"] == "BLOCKED"
+    assert any("requires timezone-aware captured_at" in item for item in result["errors"])
