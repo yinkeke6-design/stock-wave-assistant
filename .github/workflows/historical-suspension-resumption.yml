@@ -66,7 +66,11 @@ jobs:
           from pathlib import Path
           m = json.loads(Path("artifacts/calendar-range-probe/manifest.json").read_text())
           assert m["calendar_source"] == "AkShare.calendar_trade_date_hist_sina"
-          assert m["coverage"]["calendar_dates_enumerated"] > 5000\n          dates = m["requested_dates"]\n          assert dates == sorted(set(dates)), "calendar dates must be unique and ascending"\n          assert dates[0] >= "19901219" and dates[-1] <= "20261227"\n          assert m["requested_range_coverage_verified"] is False, "max-tasks=1 must not claim interval completion"
+          assert m["coverage"]["calendar_dates_enumerated"] > 5000
+          dates = m["requested_dates"]
+          assert dates == sorted(set(dates)), "calendar dates must be unique and ascending"
+          assert dates[0] >= "19901219" and dates[-1] <= "20261227"
+          assert m["requested_range_coverage_verified"] is False, "max-tasks=1 must not claim interval completion"
           assert m["full_history_coverage_verified"] is False
           assert m["coverage"]["scope"].startswith("requested trading-date interval only")
           print("live trading-calendar enumeration:", m["coverage"]["calendar_dates_enumerated"])
