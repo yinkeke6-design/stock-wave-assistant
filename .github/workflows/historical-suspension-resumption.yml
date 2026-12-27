@@ -45,6 +45,7 @@ jobs:
         run: |
           printf '%s\\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" > smoke-dates.txt
       - name: Kill collector after first durable checkpoint
+        id: kill
         run: |
           python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption > first-run.log 2>&1 &
           collector_pid=$!
@@ -89,7 +90,7 @@ jobs:
           echo "post_resume_checkpoint_sha256=$post_hash" >> "$GITHUB_OUTPUT"
       - name: Build CONTRACT-v2 evidence and run unified validator
         env:
-          PRE_HASH: ${{ steps.resume.outputs.pre_kill_checkpoint_sha256 }}
+          PRE_HASH: ${{ steps.kill.outputs.pre_kill_checkpoint_sha256 }}
           POST_HASH: ${{ steps.resume.outputs.post_resume_checkpoint_sha256 }}
           RUN_ID: ${{ github.run_id }}
           REPOSITORY: ${{ github.repository }}
@@ -147,8 +148,8 @@ jobs:
           }
           manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
           PY
-          python -m pip install --upgrade pytest
-          python scripts/validate_collector_artifact.py artifacts/suspension-resumption/manifest.json
+          curl -fsSL https://raw.githubusercontent.com/yinkeke6-design/stock-wave-assistant/fix/validator-reject-unregistered-dataset-20261227/scripts/validate_collector_artifact.py -o /tmp/validate_collector_artifact.py
+          python /tmp/validate_collector_artifact.py artifacts/suspension-resumption/manifest.json
       - name: Upload evidence even on source failure
         if: always()
         uses: actions/upload-artifact@v4
