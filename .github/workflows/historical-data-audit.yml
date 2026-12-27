@@ -39,9 +39,10 @@ jobs:
       - name: Require explicit 33-of-33 contract approval for full-history batch
         env:
           MODE: ${{ inputs.mode || 'smoke' }}
+          FULL_HISTORY_BATCH_ENABLED: "false"
           CONTRACT_STATUS: ${{ vars.LONGXING_33_DOMAIN_CONTRACT_STATUS }}
         run: |
-          if [[ "$MODE" == "full" && "$CONTRACT_STATUS" != "PASS_33_OF_33" ]]; then
+          if [[ "$MODE" == "full" && ( "$FULL_HISTORY_BATCH_ENABLED" != "true" || "$CONTRACT_STATUS" != "PASS_33_OF_33" ) ]]; then
             echo "::error::Full-market historical collection is blocked until all 33 domains pass CONTRACT-v2. Current approval: ${CONTRACT_STATUS:-unset}."
             exit 1
           fi
