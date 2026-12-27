@@ -121,3 +121,37 @@ def test_collect_appends_and_deduplicates_provider_rows_between_runs(tmp_path):
     assert first["counts"]["rows"]==1
     assert second["counts"]["rows"]==0
     assert len(rows)==1
+
+def test_query_fingerprint_prevents_cross_page_size_resume(tmp_path, monkeypatch):
+    from scripts import collect_pledge_reduction_unlocks_history as mod
+    class Response:
+        def __init__(self, page):
+            self.page=page
+        def raise_for_status(self): pass
+        def json(self):
+            return {"result":{"pages":2,"data":[{"page":self.page,"id":f"size-{self.page}"}]}}
+    calls=[]
+    import requests
+    monkeypatch.setattr(requests,"get",lambda url,params,timeout,headers:(calls.append((params["pageSize"],int(params["pageNumber"]))) or Response(int(params["pageNumber"]))))
+    first,_=mod.collect_eastmoney_pages("pledges",tmp_path,retries=1,timeout=(1,1),page_size=500,max_pages_per_run=1)
+    second,detail=mod.collect_eastmoney_pages("pledges",tmp_path,retries=1,timeout=(1,1),page_size=200,max_pages_per_run=1)
+    assert [x["id"] for x in first]==["size-1","size-2"][:len(first)]
+    assert [x["id"] for x in second]==["size-1","size-2"]
+    assert detail["query_fingerprint"]
+    assert (("500",1) in calls) and (("200",1) in calls)
+
+
+def test_page_checkpoint_is_fsynced(tmp_path, monkeypatch):
+    from scripts import collect_pledge_reduction_unlocks_history as mod
+    import requests
+    calls=[]
+    real_fsync=mod.os.fsync
+    monkeypatch.setattr(mod.os,"fsync",lambda fd:(calls.append(fd),real_fsync(fd))[1])
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return {"result":{"pages":1,"data":[{"id":1}]}}
+    monkeypatch.setattr(requests,"get",lambda *a,**k:Response())
+    mod.collect_eastmoney_pages("pledges",tmp_path,retries=1,timeout=(1,1))
+    assert calls, "page checkpoint must be fsync'd before it is treated as completed"
+
+
