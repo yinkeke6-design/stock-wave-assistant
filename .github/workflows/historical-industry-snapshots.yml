@@ -21,9 +21,10 @@ jobs:
     steps:
       - name: Require 33-of-33 contract acceptance before historical industry batch
         env:
+          FULL_HISTORY_BATCH_ENABLED: "false"
           CONTRACT_STATUS: ${{ vars.LONGXING_33_DOMAIN_CONTRACT_STATUS }}
         run: |
-          if [[ "$CONTRACT_STATUS" != "PASS_33_OF_33" ]]; then
+          if [[ "$FULL_HISTORY_BATCH_ENABLED" != "true" || "$CONTRACT_STATUS" != "PASS_33_OF_33" ]]; then
             echo "::error::Historical industry batch is blocked until all 33 domains pass CONTRACT-v2. Current approval: ${CONTRACT_STATUS:-unset}."
             exit 1
           fi
