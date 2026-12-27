@@ -135,7 +135,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                  'text_extraction_error':extracted.get('error'),
                  'version_link_status':'unlinked_candidate','corrects_announcement_id':None,
                  'supersedes_announcement_id':None,'version_relation_evidence':[]}
-            out.write(json.dumps(row,ensure_ascii=False)+'\\n'); out.flush(); os.fsync(out.fileno())
+            out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno())
             seen.add((domain,aid)); counts[domain]+=1
            except Exception as e:
             page_failed=True
