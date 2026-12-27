@@ -78,3 +78,33 @@ def test_cninfo_market_routes_use_market_specific_column(monkeypatch):
         assert result['announcements'] == []
         assert captured['column'] == [column]
         assert captured['plate'] == ['']
+
+
+def test_page_checkpoint_survives_mid_task_failure_and_resumes(tmp_path, monkeypatch):
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    calls = {}
+    failed = {"done": False}
+    def fake_query(keyword, market, start, end, page, page_size):
+        key = (keyword, market, page)
+        calls[key] = calls.get(key, 0) + 1
+        if page == 2 and not failed["done"]:
+            failed["done"] = True
+            raise RuntimeError("simulated interruption after durable page 1 checkpoint")
+        return {"announcements": [{
+            "announcementId": f"{keyword}-{market}-p{page}", "adjunctUrl": "x.pdf",
+            "secCode": "600000", "announcementTitle": f"{keyword} {page}",
+            "announcementTime": "2026-12-01"
+        }], "totalpages": 2}
+    monkeypatch.setattr(mod, "query", fake_query)
+    monkeypatch.setattr(mod, "request", lambda url, **kw: b"%PDF-1.4 test")
+    first = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), max_pages=5)
+    keyword = mod.DOMAINS[next(iter(mod.DOMAINS))][0]
+    interrupted = next(t for t in first["tasks"] if t["keyword"] == keyword)
+    assert interrupted["status"] == "failed"
+    assert interrupted["completed_pages"] == [1]
+    second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), max_pages=5)
+    rows = [json.loads(line) for line in (tmp_path / "security_lifecycle_control_candidates.jsonl").read_text().splitlines()]
+    assert all(t["status"] == "candidate_rows_acquired" for t in second["tasks"])
+    assert len({(r["dataset_id"], r["announcement_id"]) for r in rows}) == len(rows)
+    assert calls[(keyword, "sh", 1)] == 2  # page 1 is only re-read for total-page metadata
+    assert calls[(keyword, "sh", 2)] == 2  # failed page is retried; completed page is not downloaded twice
