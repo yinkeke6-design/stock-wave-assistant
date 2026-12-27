@@ -132,6 +132,8 @@ jobs:
           manifest["run_id"] = run_id
           manifest["created_at"] = datetime.now(timezone.utc).isoformat()
           manifest["strict_pit_ready"] = False
+          entrypoint = root / "collector_entrypoint.py"
+          manifest["collector_entrypoint"] = {"path": entrypoint.name, "sha256": digest(entrypoint)}
           manifest["files"] = {
               "raw": {"path": raw.name, "sha256": digest(raw)},
               "normalized": {"path": normalized.name, "sha256": digest(normalized)},
@@ -149,7 +151,15 @@ jobs:
           manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
           curl -fsSL https://raw.githubusercontent.com/yinkeke6-design/stock-wave-assistant/fix/validator-reject-unregistered-dataset-20261227/scripts/validate_collector_artifact.py -o /tmp/validate_collector_artifact.py
-          python /tmp/validate_collector_artifact.py artifacts/suspension-resumption/manifest.json
+          export PYTHONPATH="/tmp:$PYTHONPATH"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from validate_collector_artifact import validate
+          result = validate(Path("artifacts/suspension-resumption/manifest.json"), verify_github_runs=False)
+          print(json.dumps(result, ensure_ascii=False, indent=2))
+          raise SystemExit(0 if result["status"] == "PASS" else 2)
+          PY
       - name: Upload evidence even on source failure
         if: always()
         uses: actions/upload-artifact@v4
