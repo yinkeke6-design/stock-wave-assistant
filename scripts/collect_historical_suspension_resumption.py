@@ -162,7 +162,7 @@ def collect(
 
     for query_date in dates:
         prior = task_state.get(query_date, {})
-        if prior.get("status") == "candidate_rows_acquired":
+        if prior.get("status") in {"candidate_rows_acquired", "empty_response_acquired"}:
             counts["skipped_completed"] += 1
             tasks.append({**prior, "query_date": query_date, "status": "skipped_completed"})
             continue
@@ -260,13 +260,13 @@ def collect(
     persisted_raw_rows = sum(1 for line in raw_path.open("r", encoding="utf-8") if line.strip())
     persisted_normalized_rows = sum(1 for line in normalized_path.open("r", encoding="utf-8") if line.strip())
     cumulative_counts = {
-        "successful_dates": sum(1 for task in task_state.values() if task.get("status") == "candidate_rows_acquired"),
+        "successful_dates": sum(1 for task in task_state.values() if task.get("status") in {"candidate_rows_acquired", "empty_response_acquired"}),
         "empty_unverified_dates": sum(1 for task in task_state.values() if task.get("status") == "empty_unverified"),
         "empty_response_acquired_dates": sum(1 for task in task_state.values() if task.get("status") == "empty_response_acquired"),
         "failed_dates": sum(1 for task in task_state.values() if task.get("status") == "failed"),
         "raw_rows": persisted_raw_rows,
         "normalized_rows": persisted_normalized_rows,
-        "completed_date_tasks": sum(1 for task in task_state.values() if task.get("status") == "candidate_rows_acquired"),
+        "completed_date_tasks": sum(1 for task in task_state.values() if task.get("status") in {"candidate_rows_acquired", "empty_response_acquired"}),
     }
     # The Eastmoney DATETIME query key is not itself the suspension event date
     # nor proof of an as-of snapshot. Preserve the observed relationship so that
