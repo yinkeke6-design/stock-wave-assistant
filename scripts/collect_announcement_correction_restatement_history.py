@@ -171,7 +171,10 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
               'Keyword search and empty results do not establish complete correction history.',
               'Full-text comparison, version chains, restated-value extraction and PIT validation remain required.',
               'query_tasks_complete means every requested keyword-market window reached an empty terminal page; it does not prove complete historical correction/restatement coverage.']}
-    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    with (root/'manifest.json').open('w',encoding='utf-8') as manifest_file:
+        manifest_file.write(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+        manifest_file.flush()
+        os.fsync(manifest_file.fileno())
     return manifest
 
 def main():
