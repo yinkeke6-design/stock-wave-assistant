@@ -403,6 +403,61 @@ def collect(
     return manifest
 
 
+def annotate_requested_range_coverage(
+    result: dict[str, Any],
+    dates: list[str],
+    start_date: str,
+    end_date: str,
+    calendar_source: str,
+) -> dict[str, Any]:
+    """Separate successful date-query execution from verified event coverage.
+
+    A provider may return a parseable empty payload for a date. That is a
+    completed request, but it is not evidence that the source has zero events
+    or that the event history is complete.
+    """
+    counts = result.get("counts", {})
+    cumulative = result.get("cumulative_counts", {})
+    requested_count = len(dates)
+    requests_complete = (
+        len(result.get("tasks", [])) == requested_count
+        and counts.get("failed", 0) == 0
+        and counts.get("empty_unverified", 0) == 0
+        and result.get("processed_this_run", 0) + result.get("skipped_completed_count", 0) == requested_count
+    )
+    coverage = result.setdefault("coverage", {})
+    coverage["calendar_dates_enumerated"] = requested_count
+    coverage["date_requests_completed"] = cumulative.get("completed_date_tasks", 0)
+    coverage["empty_response_acquired_dates"] = cumulative.get("empty_response_acquired_dates", 0)
+    coverage["request_execution_complete"] = bool(requests_complete)
+    # Keep the legacy key but define it narrowly as request execution only.
+    coverage["complete"] = bool(requests_complete)
+    coverage["event_coverage_verified"] = False
+    coverage["semantics"] = (
+        "complete means every enumerated trading-date request returned a parseable provider payload; "
+        "it does not prove zero-event days, event-level completeness, or whole-market full-history coverage"
+    )
+    limitations = [
+        "Provider empty payloads are recorded as empty_response_acquired; they do not verify that the date had zero events.",
+        "Successful date requests do not establish event-level completeness or whole-market full-history coverage.",
+    ]
+    if not requests_complete:
+        limitations.append(
+            "The enumerated interval still has failed, unverifiable, or pending date requests; resume the checkpoint."
+        )
+    coverage["limitations"] = limitations
+    result["coverage_model"] = "provider_trading_calendar_enumerated_range"
+    result["calendar_source"] = calendar_source
+    result["time_window"] = {"start": normalize_date(start_date), "end": normalize_date(end_date)}
+    result["requested_range_requests_completed"] = bool(requests_complete)
+    # Never promote provider request completion into event-history verification.
+    result["requested_range_coverage_verified"] = False
+    result["event_coverage_verified"] = False
+    result["full_history_coverage_verified"] = False
+    coverage["scope"] = "enumerated trading-date requests only; not event-level or whole-market full-history certification"
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dates-file", type=Path, default=None)
@@ -442,24 +497,9 @@ def main() -> int:
             resume=args.resume, max_tasks=args.max_tasks,
         )
         if coverage_start:
-            result["coverage_model"] = coverage_mode
-            result["calendar_source"] = calendar_source
-            result["time_window"] = {"start": coverage_start, "end": coverage_end}
-            result["coverage"]["calendar_dates_enumerated"] = len(dates)
-            result["coverage"]["complete"] = (
-                len(result["tasks"]) == len(dates)
-                and result["counts"]["failed"] == 0
-                and result["counts"]["empty_unverified"] == 0
-                and result["processed_this_run"] + result["skipped_completed_count"] == len(dates)
+            result = annotate_requested_range_coverage(
+                result, dates, coverage_start, coverage_end, calendar_source
             )
-            result["coverage"]["limitations"] = [] if result["coverage"]["complete"] else [
-                "Range was enumerated from the provider trading calendar, but one or more date requests failed or returned an unverifiable payload; resume remaining tasks."
-            ]
-            # A complete requested interval is not automatically the entire
-            # listing history: keep the stronger full-history flag fail-closed.
-            result["requested_range_coverage_verified"] = bool(result["coverage"]["complete"])
-            result["full_history_coverage_verified"] = False
-            result["coverage"]["scope"] = "requested trading-date interval only; not whole-market full-history certification"
             write_json(args.output_dir / "manifest.json", result)
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
