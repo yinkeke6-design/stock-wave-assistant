@@ -116,3 +116,33 @@ def test_short_page_does_not_claim_end_of_history(tmp_path, monkeypatch):
     assert all(task['terminal_page_verified'] is True for task in result['tasks'])
     assert all(task['pages_ok'] == 2 for task in result['tasks'])
     assert result['coverage_complete'] is True
+
+
+def test_page_checkpoint_survives_mid_task_failure_and_resumes_without_duplicate_rows(tmp_path, monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    calls = {}
+    failed = {"done": False}
+    def fake_query(keyword, market, start, end, page, page_size):
+        key = (keyword, market, page)
+        calls[key] = calls.get(key, 0) + 1
+        if page == 2 and not failed["done"]:
+            failed["done"] = True
+            raise RuntimeError("simulated process interruption after page 1 checkpoint")
+        return {"announcements": [{
+            "announcementId": f"{keyword}-{market}-p{page}", "adjunctUrl": "x.pdf",
+            "secCode": "600000", "secName": "浦发银行", "announcementTitle": f"{keyword} {page}",
+            "announcementTime": "2026-12-01"
+        }], "totalpages": 2}
+    monkeypatch.setattr(mod, "query", fake_query)
+    monkeypatch.setattr(mod, "request_bytes", lambda url, **kw: b"%PDF-1.4 test")
+    monkeypatch.setattr(mod, "extract_pdf_text", lambda body: {"text": "公告", "pages": 1, "status": "extracted"})
+    first = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), max_pages=5)
+    interrupted = next(t for t in first["tasks"] if t["keyword"] == mod.DOMAIN_KEYWORDS[next(iter(mod.DOMAIN_KEYWORDS))][0])
+    assert interrupted["status"] == "failed"
+    assert interrupted["completed_pages"] == [1]
+    second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), max_pages=5)
+    rows = [json.loads(line) for line in (tmp_path / "company_operating_evidence.jsonl").read_text().splitlines()]
+    assert all(t["status"] == "candidate_rows_acquired" for t in second["tasks"])
+    assert len({(r["dataset_id"], r["announcement_id"]) for r in rows}) == len(rows)
+    assert calls[(interrupted["keyword"], "sh", 1)] == 1
+    assert calls[(interrupted["keyword"], "sh", 2)] == 2
