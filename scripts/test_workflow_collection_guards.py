@@ -24,6 +24,7 @@ class WorkflowGovernanceTests(unittest.TestCase):
         self.assertIn("needs: full-history-gate", source)
         self.assertIn("LONGXING_33_DOMAIN_CONTRACT_STATUS", source)
         self.assertIn("PASS_33_OF_33", source)
+        self.assertIn('FULL_HISTORY_BATCH_ENABLED: "false"', source)
         self.assertNotIn('cron: "0 17 * * 0"', source)
 
     def test_industry_history_batch_is_manual_and_gated(self):
@@ -31,6 +32,7 @@ class WorkflowGovernanceTests(unittest.TestCase):
         self.assertNotRegex(source, r"(?m)^\s*push:")
         self.assertIn("contract_gate:", source)
         self.assertIn("PASS_33_OF_33", source)
+        self.assertIn('FULL_HISTORY_BATCH_ENABLED: "false"', source)
         self.assertIn("if: github.event_name == 'workflow_dispatch'", source)
         self.assertNotIn("git push origin HEAD:main", source)
 
