@@ -95,7 +95,7 @@ def extract_manifest(manifest_path: Path, pdf_root: Path, output_path: Path):
     tmp = output_path.with_suffix(output_path.suffix + ".tmp")
     tmp.write_text("".join(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n" for x in output) or "", encoding="utf-8")
     tmp.replace(output_path)
-    return {
+    summary = {
         "records": len(output),
         "records_with_text": sum(x["pdf_text_status"] == "text_extracted" for x in output),
         "records_with_event_date_candidates": sum(bool(x["event_date_candidates"]) for x in output),
@@ -104,6 +104,9 @@ def extract_manifest(manifest_path: Path, pdf_root: Path, output_path: Path):
         "output_file": output_path.name,
         "output_sha256": hashlib.sha256(output_path.read_bytes()).hexdigest(),
     }
+    summary_path = output_path.with_suffix(".manifest.json")
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    return summary
 
 
 def main():
