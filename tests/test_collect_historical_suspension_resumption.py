@@ -141,3 +141,13 @@ def test_manifest_exposes_tiered_c2_c6_limitations_and_resume_state(tmp_path):
     second = collect(["20260102"], tmp_path, provider=lambda **kw: (_ for _ in ()).throw(AssertionError("completed task should resume")), sleep_seconds=0)
     assert second["pagination"]["resumed"] is True
     assert second["pagination"]["resume_verified"] is True
+
+
+def test_manifest_date_bounds_are_chronological_not_input_order(tmp_path):
+    def provider(date):
+        return [{"代码": "600000", "停牌时间": date}]
+    result = collect(["20261223", "20100104", "20230103"], tmp_path, provider=provider)
+    assert result["requested_start"] == "20100104"
+    assert result["requested_end"] == "20261223"
+    assert result["time_window"] == {"start": "20100104", "end": "20261223"}
+    assert result["coverage_model"] == "provider_response_per_explicit_query_date"
