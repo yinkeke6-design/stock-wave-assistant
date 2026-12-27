@@ -127,7 +127,7 @@ def collect(
     state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_existed and resume else {"tasks": {}}
     resumed = bool(checkpoint_existed and resume and state.get("tasks"))
     task_state = state.setdefault("tasks", {})
-    counts = {"successful_dates": 0, "rows": 0, "duplicate_rows_suppressed": 0, "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
+    counts = {"successful_dates": 0, "rows": 0, "duplicate_rows_suppressed": 0, "empty_unverified": 0, "empty_response_acquired": 0, "failed": 0, "skipped_completed": 0}
     tasks: list[dict[str, Any]] = []
     processed_this_run = 0
 
@@ -169,10 +169,12 @@ def collect(
         if max_tasks is not None and processed_this_run >= max_tasks:
             break
 
-        error, result, attempts = None, None, 0
+        error, result, response, response_received, attempts = None, None, None, False, 0
         for attempts in range(1, retries + 1):
             try:
-                result = rows(provider(date=query_date))
+                response = provider(date=query_date)
+                response_received = response is not None
+                result = rows(response)
                 break
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"
@@ -181,12 +183,22 @@ def collect(
 
         captured = datetime.now(timezone.utc).isoformat()
         task = {"query_date": query_date, "attempts": attempts, "captured_at": captured}
-        if result is None:
-            task.update(status="failed", error=error, row_count=0)
-            counts["failed"] += 1
+        if not response_received:
+            task.update(status="failed" if error else "empty_unverified", error=error, row_count=0,
+                        response_type=type(response).__name__ if response is not None else "None",
+                        empty_semantics="no verifiable provider payload")
+            if error:
+                counts["failed"] += 1
+            else:
+                counts["empty_unverified"] += 1
         elif not result:
-            task.update(status="empty_unverified", row_count=0)
-            counts["empty_unverified"] += 1
+            # The request completed and returned a parseable empty payload. Record
+            # acquisition success without claiming the provider proves zero events.
+            task.update(status="empty_response_acquired", row_count=0,
+                        response_type=type(response).__name__,
+                        response_columns=list(getattr(response, "columns", [])),
+                        empty_semantics="provider returned an empty payload; zero-event meaning is NOT verified")
+            counts["empty_response_acquired"] += 1
         else:
             raw_lines = []
             for source_record in result:
@@ -250,6 +262,7 @@ def collect(
     cumulative_counts = {
         "successful_dates": sum(1 for task in task_state.values() if task.get("status") == "candidate_rows_acquired"),
         "empty_unverified_dates": sum(1 for task in task_state.values() if task.get("status") == "empty_unverified"),
+        "empty_response_acquired_dates": sum(1 for task in task_state.values() if task.get("status") == "empty_response_acquired"),
         "failed_dates": sum(1 for task in task_state.values() if task.get("status") == "failed"),
         "raw_rows": persisted_raw_rows,
         "normalized_rows": persisted_normalized_rows,
@@ -335,7 +348,7 @@ def collect(
             "Provider DATETIME query key is not a verified as-of snapshot; event dates may fall before or after the query key and are recorded separately.",
             "Each date query is internally paginated by AkShare; only explicitly requested date windows are covered, not a full-history guarantee.",
             "Multi-year sampled dates are spot checks only and cannot establish continuous historical coverage.",
-            "Empty responses remain empty_unverified and are retried on later runs.",
+            "A normally returned empty payload is recorded as empty_response_acquired (request completed, zero-event semantics unverified); a None/unverifiable payload remains empty_unverified and is retried.",
             "Original publication time and known_at remain UNKNOWN; observed_at is collection time, not first-publication time.",
             "Rows without an explicit provider event-date field remain UNKNOWN and must not inherit query_date.",
             "Exchange-source reconciliation and normalized event-interval construction are incomplete; this supporting dataset is not strict-PIT evidence.",
@@ -436,7 +449,7 @@ def main() -> int:
                 and result["processed_this_run"] + result["skipped_completed_count"] == len(dates)
             )
             result["coverage"]["limitations"] = [] if result["coverage"]["complete"] else [
-                "Range was enumerated from the provider trading calendar, but not every date task has a verified non-empty response; resume remaining tasks."
+                "Range was enumerated from the provider trading calendar, but one or more date requests failed or returned an unverifiable payload; resume remaining tasks."
             ]
             # A complete requested interval is not automatically the entire
             # listing history: keep the stronger full-history flag fail-closed.
