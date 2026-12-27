@@ -43,7 +43,7 @@ jobs:
         env:
           DISPATCH_DATE: ${{ inputs.smoke_date || '20261223' }}
         run: |
-          printf '%s\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" > smoke-dates.txt
+          printf '%s\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" "20150105" "20100104" > smoke-dates.txt
       - name: Kill collector after first durable checkpoint
         id: kill
         run: |
