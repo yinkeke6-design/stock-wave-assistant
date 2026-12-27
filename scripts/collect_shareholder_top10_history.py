@@ -122,7 +122,7 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
                                 'captured_at':captured,'source':'AkShare.'+feed_names.get(kind,getattr(fn,'__name__',kind)),
                                 'source_record_hash':digest,'source_record':row,
                                 'normalized_record':_normalized(sec,q,kind,row,digest)}
-                            out.write(json.dumps(payload,ensure_ascii=False,default=str)+'\\n')
+                            out.write(json.dumps(payload,ensure_ascii=False,default=str)+'\n')
                             existing_keys.add(key); added+=1
                         out.flush(); os.fsync(out.fileno())
                         task.update(status='candidate_rows_acquired',row_count=len(rows),new_rows=added,duplicate_rows=duplicates)
