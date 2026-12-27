@@ -29,6 +29,11 @@ def request(url,data=None,timeout=45):
    last=e
    if n<3: time.sleep(min(2**n+random.random(),10))
  raise RuntimeError(f'CNINFO request failed: {last}')
+def append_durable_jsonl(path, record):
+    with Path(path).open('a',encoding='utf-8') as handle:
+        handle.write(json.dumps(record,ensure_ascii=False,default=str)+'\\n')
+        handle.flush(); os.fsync(handle.fileno())
+
 def write_durable(path, content, binary=False):
     mode='wb' if binary else 'w'
     kwargs={} if binary else {'encoding':'utf-8'}
@@ -49,7 +54,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
  if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
  if not markets or any(m not in ('sz','sh','bj') for m in markets): raise ValueError('invalid market')
  root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
- data=root/'security_lifecycle_control_candidates.jsonl'; task_file=root/'tasks.jsonl'
+ data=root/'security_lifecycle_control_candidates.jsonl'; raw_pages=root/'cninfo_raw_pages.jsonl'; task_file=root/'tasks.jsonl'
  tasks=[]; errors=[]; counts={k:0 for k in DOMAINS}; seen=set(); prior_tasks={}
  if data.exists():
   for line in data.read_text(encoding='utf-8').splitlines():
@@ -82,6 +87,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
        end_page=min(task['total_pages'],start_page+max_pages-1) if total else start_page+max_pages-1
        for page in range(start_page,end_page+1):
         x=meta if page==1 else query(keyword,market,start,end,page,page_size)
+        append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page':page,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'CNINFO','payload':x})
         rows=x['announcements']; task['pages_ok']+=1; task['rows_seen']+=len(rows)
         page_failed=False
         for item in rows:
@@ -123,7 +129,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
       task.update(status='failed',error=f'{type(e).__name__}: {e}'); errors.append({'task':task})
      tasks.append(task)
      with task_file.open('a',encoding='utf-8') as checkpoint: checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
- manifest={'datasets':list(DOMAINS),'date_range':{'start':start,'end':end},'markets':list(markets),'page_size':page_size,'max_pages_per_task_per_run':max_pages,'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'query_tasks_complete':bool(tasks) and all(t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'strict_pit_ready':False,'limitations':['Keyword hits are candidate notices, not validated issuer/legal events or effective security status intervals.','Issuer identity, predecessor/successor security codes, legal entity IDs, control-transfer completion and asset delivery require separate source-document verification.','Raw announcement timestamp is not promoted to verified first_public_at or known_at.','Search results are not exhaustive; empty results are empty_unverified.','query_tasks_complete only means requested keyword-market windows reached terminal pages; it does not prove complete domain coverage.','Each run collects at most max_pages_per_task_per_run pages per task; rerun to continue remaining pages.']}
+ manifest={'datasets':list(DOMAINS),'date_range':{'start':start,'end':end},'markets':list(markets),'page_size':page_size,'max_pages_per_task_per_run':max_pages,'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'raw_pages_file':raw_pages.name,'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'query_tasks_complete':bool(tasks) and all(t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'strict_pit_ready':False,'limitations':['Keyword hits are candidate notices, not validated issuer/legal events or effective security status intervals.','Issuer identity, predecessor/successor security codes, legal entity IDs, control-transfer completion and asset delivery require separate source-document verification.','Raw announcement timestamp is not promoted to verified first_public_at or known_at.','Search results are not exhaustive; empty results are empty_unverified.','query_tasks_complete only means requested keyword-market windows reached terminal pages; it does not prove complete domain coverage.','Each run collects at most max_pages_per_task_per_run pages per task; rerun to continue remaining pages.']}
  (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/security-lifecycle'); p.add_argument('--max-pages',type=int,default=1); p.add_argument('--page-size',type=int,default=20); a=p.parse_args()
