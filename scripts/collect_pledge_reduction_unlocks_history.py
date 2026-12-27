@@ -118,8 +118,11 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
         completed[1] = first_rows
         with checkpoint.open("a", encoding="utf-8") as out:
             out.write(json.dumps({"page_number":1,"rows":first_rows,
+                                  "query_fingerprint":query_fingerprint,
                                   "captured_at":datetime.now(timezone.utc).isoformat()},
                                  ensure_ascii=False,default=str)+"\n")
+            out.flush()
+            os.fsync(out.fileno())
     else:
         try:
             first_result, _ = fetch_page(1)
@@ -142,8 +145,11 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
             completed[page] = rows
             with checkpoint.open("a", encoding="utf-8") as out:
                 out.write(json.dumps({"page_number":page,"rows":rows,
+                                      "query_fingerprint":query_fingerprint,
                                       "captured_at":datetime.now(timezone.utc).isoformat()},
                                      ensure_ascii=False,default=str)+"\n")
+                out.flush()
+                os.fsync(out.fileno())
         except Exception as exc:
             failed_pages.append({"page_number":page,"error":str(exc)})
             # Stop at first gap; next run resumes from this page without losing prior pages.
@@ -219,9 +225,15 @@ def collect(start_date,end_date,outdir,providers=None,retries=1,sleep_seconds=1.
                 counts['rows']+=written
                 if error: task['error']=error; counts['failed']+=1
                 elif pages_pending: counts['partial_pages_pending']+=1
-            tasks.append(task); out.flush(); os.fsync(out.fileno())
+            tasks.append(task); out.flush(); os.fsync(out.fileno()); os.fsync(out.fileno())
     manifest={'dataset_id':'pledge_reduction_unlocks_history','sources':['AkShare.stock_restricted_release_detail_em(start_date,end_date)','Eastmoney API RPTA_APP_ACCUMDETAILS (page checkpointed)','Eastmoney API RPT_SHARE_HOLDER_INCREASE (page checkpointed)'],'query_range':[start_date,end_date],'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'strict_pit_ready':False,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'limitations':['Unlock feed is collected first so its acquired rows survive later feed failures. Pledge and reduction feeds are page-checkpointed and resumable.','Pledge detail feed is a current provider snapshot, not a verified point-in-time historical series.','Reduction period and announcement date are preserved raw, not normalized to verified first-public time.','Unlock date is an event date, not disclosure time.','Provider historical range and completeness require independent reconciliation.','Empty results are empty_unverified, not proof of no events.']}
-    (outdir/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); return manifest
+    manifest_path=outdir/'manifest.json'
+    with manifest_path.open('w',encoding='utf-8') as stream:
+        stream.write(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+        stream.flush()
+        os.fsync(stream.fileno())
+    json.loads(manifest_path.read_text(encoding='utf-8'))
+    return manifest
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--output-dir',default='artifacts/reduction-unlocks'); p.add_argument('--retries',type=int,default=1); p.add_argument('--timeout-seconds',type=int,default=90); p.add_argument('--max-pages-per-feed',type=int,default=20); a=p.parse_args()
