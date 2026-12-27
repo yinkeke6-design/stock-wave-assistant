@@ -47,12 +47,12 @@ def persist_task(task_file, task):
         checkpoint.flush()
         os.fsync(checkpoint.fileno())
 def extract_pdf_text(body):
-    \"\"\"Extract searchable text while retaining page boundaries; no OCR inference.\"\"\"
+    """Extract searchable text while retaining page boundaries; no OCR inference."""
     try:
         from pypdf import PdfReader
         reader=PdfReader(io.BytesIO(body),strict=False)
         pages=[(page.extract_text() or '') for page in reader.pages]
-        text='\\n'.join(f'[PAGE {i+1}]\\n{value}' for i,value in enumerate(pages))
+        text='\n'.join(f'[PAGE {i+1}]\n{value}' for i,value in enumerate(pages))
         return {'text':text,'pages':len(pages),'status':'extracted' if any(x.strip() for x in pages) else 'no_text'}
     except Exception as exc:
         return {'text':'','pages':0,'status':'failed','error':f'{type(exc).__name__}: {exc}'}
