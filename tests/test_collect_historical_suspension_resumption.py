@@ -83,6 +83,16 @@ def test_partial_stop_then_resume_records_skips_and_is_idempotent(tmp_path):
     assert len((tmp_path / "normalized_candidates.jsonl").read_text().splitlines()) == 2
 
 
+def test_manifest_distinguishes_query_key_from_event_date(tmp_path):
+    def provider(date):
+        return [{"证券代码": "600000", "停牌时间": "2026-01-05"}]
+
+    result = collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
+    assert result["query_semantics"].startswith("The Eastmoney DATETIME filter is a query key")
+    assert result["query_event_date_relation"]["after_query"] == 1
+    assert result["query_event_date_relation"]["same_as_query"] == 0
+
+
 def test_event_date_is_never_inferred_from_query_date(tmp_path):
     def provider(date):
         return [{"证券代码": "600000", "停牌原因": "重大事项"}]
