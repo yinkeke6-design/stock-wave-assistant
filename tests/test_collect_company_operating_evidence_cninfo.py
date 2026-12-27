@@ -210,3 +210,21 @@ def test_pdf_failure_does_not_checkpoint_page_and_retry_recovers_candidate(tmp_p
     assert len(rows) == sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
     assert all(task["status"] == "candidate_rows_acquired" for task in second["tasks"])
     assert second["coverage_complete"] is False
+
+
+def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    calls=[]
+    def fake_query(keyword, market, start, end, page, page_size):
+        calls.append((keyword, page, page_size))
+        return {"announcements":[{"announcementId":keyword+market,"adjunctUrl":"x.pdf",
+            "secCode":"600000","announcementTitle":keyword}],"totalpages":1}
+    monkeypatch.setattr(mod,"query",fake_query)
+    monkeypatch.setattr(mod,"request_bytes",lambda *a,**k:b"%PDF-1.4 test")
+    monkeypatch.setattr(mod,"extract_pdf_text",lambda body:{"text":"[PAGE 1] evidence","pages":1,"status":"extracted"})
+    mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=30)
+    first_count=len(calls)
+    mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=40)
+    assert first_count == sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
+    assert len(calls) == first_count * 2
+    assert all(page == 1 for _,page,_ in calls)
