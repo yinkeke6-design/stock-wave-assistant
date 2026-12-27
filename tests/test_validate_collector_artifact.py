@@ -863,7 +863,7 @@ def test_every_registered_t2_domain_accepts_declared_limited_coverage(tmp_path):
         row["known_at"] = "UNKNOWN"
         row.pop("source_public_at_evidence", None)
         row.pop("known_at_evidence", None)
-        normalized.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+        normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
         manifest["files"]["normalized"] = file_ref(normalized)
         path.write_text(json.dumps(manifest), encoding="utf-8")
         result = validate(path)
@@ -890,7 +890,7 @@ def test_every_registered_t3_domain_accepts_lightweight_feed_contract(tmp_path):
         }
         manifest.pop("pagination")
         manifest["tests"].pop("forced_kill_resume_passed")
-        manifest["tests"].pop("forced_kill_resume_run_id")
+        manifest["tests"].pop("forced_kill_resume_run_id", None)
         manifest["tests"].pop("forced_kill_resume_evidence", None)
         path = write_artifact(case_dir, manifest)
         result = validate(path)
