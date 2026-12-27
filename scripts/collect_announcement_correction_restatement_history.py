@@ -73,17 +73,17 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
         for line in task_file.read_text(encoding='utf-8').splitlines():
             if line.strip():
                 saved=json.loads(line)
-                key=(saved.get('dataset_id'),saved.get('keyword'),saved.get('market'),saved.get('start'),saved.get('end'))
+                key=(saved.get('dataset_id'),saved.get('keyword'),saved.get('market'),saved.get('start'),saved.get('end'),saved.get('page_size'))
                 previous_tasks[key]=saved
     with data.open('a',encoding='utf-8') as out:
       for domain,keywords in SEARCHES.items():
        for keyword in keywords:
         for market in markets:
-         task_key=(domain,keyword,market,start,end); prior=previous_tasks.get(task_key)
+         task_key=(domain,keyword,market,start,end,page_size); prior=previous_tasks.get(task_key)
          if prior and prior.get('status')=='candidate_rows_acquired' and prior.get('terminal_empty_page_seen') is True:
           tasks.append(prior); continue
          page=int(prior.get('next_page',1)) if prior else 1
-         task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
+         task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,
                'pages_ok':int(prior.get('pages_ok',0)) if prior else 0,
                'rows_seen':int(prior.get('rows_seen',0)) if prior else 0,
                'next_page':page,'status':'running','resumed':bool(prior),
