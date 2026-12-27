@@ -77,8 +77,16 @@ def test_eastmoney_pages_are_checkpointed_and_resume(tmp_path, monkeypatch):
 
 def test_saved_pages_survive_page_count_refresh_failure(tmp_path, monkeypatch):
     from scripts import collect_pledge_reduction_unlocks_history as mod
-    checkpoint = tmp_path / "pledges.pages.jsonl"
-    checkpoint.write_text(json.dumps({"page_number": 1, "rows": [{"id": "saved-page-1"}]}) + "\n")
+    import hashlib
+    base = {"sortColumns":"NOTICE_DATE","sortTypes":"-1","pageSize":"500",
+            "reportName":"RPTA_APP_ACCUMDETAILS","columns":"ALL","quoteColumns":"",
+            "source":"WEB","client":"WEB"}
+    fingerprint = hashlib.sha256(json.dumps(
+        {"feed":"pledges","url":"https://datacenter-web.eastmoney.com/api/data/v1/get","params":base},
+        ensure_ascii=False,sort_keys=True,separators=(",",":")).encode("utf-8")).hexdigest()[:16]
+    checkpoint = tmp_path / f"pledges.pages.{fingerprint}.jsonl"
+    checkpoint.write_text(json.dumps({"page_number": 1, "query_fingerprint": fingerprint,
+                                      "rows": [{"id": "saved-page-1"}]}) + "\n")
     import requests
     def always_fail(*args, **kwargs):
         raise TimeoutError("page-count metadata endpoint unavailable")
