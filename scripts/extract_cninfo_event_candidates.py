@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from datetime import date
 from pypdf import PdfReader
 
 DATE_RE = re.compile(r"(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日|(?<!\d)(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)")
@@ -22,8 +23,9 @@ def normalize_date_match(match):
     else:
         year, month, day = match.group(4), match.group(5), match.group(6)
     try:
-        return f"{int(year):04d}-{int(month):02d}-{int(day):02d}"
-    except ValueError:
+        # Reject impossible calendar dates instead of emitting malformed evidence.
+        return date(int(year), int(month), int(day)).isoformat()
+    except (TypeError, ValueError):
         return None
 
 
