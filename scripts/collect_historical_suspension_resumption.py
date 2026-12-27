@@ -454,7 +454,7 @@ def annotate_requested_range_coverage(
     result["requested_range_coverage_verified"] = False
     result["event_coverage_verified"] = False
     result["full_history_coverage_verified"] = False
-    coverage["scope"] = "enumerated trading-date requests only; not event-level or whole-market full-history certification"
+    coverage["scope"] = "requested trading-date interval only; request execution is not event-level or whole-market full-history certification"
     return result
 
 
