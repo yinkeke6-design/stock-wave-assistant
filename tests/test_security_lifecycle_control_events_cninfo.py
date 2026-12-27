@@ -97,12 +97,12 @@ def test_page_checkpoint_survives_mid_task_failure_and_resumes(tmp_path, monkeyp
         }], "totalpages": 2}
     monkeypatch.setattr(mod, "query", fake_query)
     monkeypatch.setattr(mod, "request", lambda url, **kw: b"%PDF-1.4 test")
-    first = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), max_pages=5)
+    first = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), max_pages=5, page_size=1)
     keyword = mod.DOMAINS[next(iter(mod.DOMAINS))][0]
     interrupted = next(t for t in first["tasks"] if t["keyword"] == keyword)
     assert interrupted["status"] == "failed"
     assert interrupted["completed_pages"] == [1]
-    second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), max_pages=5)
+    second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), max_pages=5, page_size=1)
     rows = [json.loads(line) for line in (tmp_path / "security_lifecycle_control_candidates.jsonl").read_text().splitlines()]
     assert all(t["status"] == "candidate_rows_acquired" for t in second["tasks"])
     assert len({(r["dataset_id"], r["announcement_id"]) for r in rows}) == len(rows)
