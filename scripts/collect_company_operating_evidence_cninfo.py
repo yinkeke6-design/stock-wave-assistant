@@ -84,18 +84,18 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
     if task_file.exists():
         for line in task_file.read_text(encoding='utf-8').splitlines():
             if line.strip():
-                saved=json.loads(line); key=(saved.get('dataset_id'),saved.get('keyword'),saved.get('market'),saved.get('start'),saved.get('end'))
+                saved=json.loads(line); key=(saved.get('dataset_id'),saved.get('keyword'),saved.get('market'),saved.get('start'),saved.get('end'),saved.get('page_size'))
                 previous_tasks[key]=saved
     with data.open('a',encoding='utf-8') as out:
       for domain,keywords in DOMAIN_KEYWORDS.items():
        for keyword in keywords:
         for market in markets:
-         task_key=(domain,keyword,market,start,end); prior=previous_tasks.get(task_key)
+         task_key=(domain,keyword,market,start,end,page_size); prior=previous_tasks.get(task_key)
          if prior and prior.get('status')=='candidate_rows_acquired':
           tasks.append(prior); continue
          completed=set(prior.get('completed_pages',[])) if prior else set()
          page=max(completed or {0})+1; pages_this_run=0
-         task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
+         task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,
                'completed_pages':sorted(completed),'pages_ok':len(completed),
                'rows_seen':int(prior.get('rows_seen',0)) if prior else 0,
                'status':'running','resumed':bool(prior),'terminal_page_verified':False}
