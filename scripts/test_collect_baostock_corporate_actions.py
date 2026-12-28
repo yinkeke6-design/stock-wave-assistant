@@ -1,5 +1,9 @@
-import unittest
-from scripts.collect_baostock_corporate_actions import build_code_year_tasks
+import gzip, hashlib, json, tempfile, unittest
+from pathlib import Path
+from scripts.collect_baostock_corporate_actions import (
+    atomic_bytes, atomic_json, build_code_year_tasks, migrate_legacy_archive,
+    rebuild_raw_archive, task_chunk_bytes, task_chunk_path, verify_task_chunks,
+)
 
 class CorporateActionCollectorTests(unittest.TestCase):
     def test_code_year_ranges_respect_ipo_year(self):
@@ -32,3 +36,71 @@ class CorporateActionCollectorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_immutable_chunks_rebuild_aggregate_after_interrupted_rewrite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payloads = [
+                {"task_id": "sh.600000:2024:report", "status": "records", "rows": [["a"]]},
+                {"task_id": "sh.600000:2025:report", "status": "queried_empty_unverified", "rows": []},
+            ]
+            chunks = {}
+            for payload in payloads:
+                encoded = task_chunk_bytes(payload)
+                path = task_chunk_path(root, payload["task_id"])
+                atomic_bytes(path, encoded)
+                chunks[payload["task_id"]] = {
+                    "file": str(path.relative_to(root)),
+                    "sha256": hashlib.sha256(encoded).hexdigest(),
+                    "status": payload["status"],
+                    "row_count": len(payload["rows"]),
+                }
+            state = {
+                "schema_version": 1, "shard_index": 0, "shard_count": 1,
+                "completed_tasks": sorted(chunks), "task_chunks": chunks,
+            }
+            atomic_json(root / "checkpoint.json", state)
+            raw_path = root / "corporate-actions-shard-0.jsonl.gz"
+            raw_path.write_bytes(b"interrupted partial gzip")
+            loaded = json.loads((root / "checkpoint.json").read_text(encoding="utf-8"))
+            verified_chunks, completed, invalid = verify_task_chunks(root, loaded)
+            self.assertEqual(completed, set(chunks))
+            self.assertEqual(invalid, [])
+            rebuild_raw_archive(root, raw_path, verified_chunks)
+            with gzip.open(raw_path, "rt", encoding="utf-8") as stream:
+                rebuilt = [json.loads(line) for line in stream]
+            self.assertEqual([x["task_id"] for x in rebuilt], sorted(chunks))
+
+    def test_corrupt_task_chunk_is_removed_from_completed_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            task_id = "sh.600000:2024:report"
+            encoded = task_chunk_bytes({"task_id": task_id, "rows": []})
+            path = task_chunk_path(root, task_id)
+            atomic_bytes(path, encoded)
+            state = {
+                "completed_tasks": [task_id],
+                "task_chunks": {task_id: {
+                    "file": str(path.relative_to(root)),
+                    "sha256": "0" * 64,
+                }},
+            }
+            chunks, completed, invalid = verify_task_chunks(root, state)
+            self.assertEqual(completed, set())
+            self.assertEqual(invalid, [task_id])
+            self.assertNotIn(task_id, chunks)
+
+    def test_legacy_archive_is_migrated_to_verified_task_chunks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw_path = root / "corporate-actions-shard-0.jsonl.gz"
+            payload = {"task_id": "sh.600000:2024:report", "status": "records", "rows": [["a"]]}
+            with gzip.open(raw_path, "wt", encoding="utf-8") as stream:
+                stream.write(json.dumps(payload) + "\n")
+            state = {"completed_tasks": [payload["task_id"]]}
+            migrate_legacy_archive(root, raw_path, state)
+            chunks, completed, invalid = verify_task_chunks(root, state)
+            self.assertEqual(completed, {payload["task_id"]})
+            self.assertEqual(invalid, [])
+            self.assertIn(payload["task_id"], chunks)
