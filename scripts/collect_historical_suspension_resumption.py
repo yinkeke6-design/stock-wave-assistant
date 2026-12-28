@@ -73,7 +73,7 @@ def query_for(day: date, page: int) -> dict[str, str]:
         "columns": "ALL",
         "source": "WEB",
         "client": "WEB",
-        "filter": f'(MARKET="全部")(DATETIME="{day.isoformat()}")',
+        "filter": f'(MARKET="全部")(DATETIME=\'{day.isoformat()}\')',
     }
 
 
