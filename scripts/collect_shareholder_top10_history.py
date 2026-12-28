@@ -76,6 +76,16 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
         if saved.get('schema_version')!=1 or not isinstance(saved.get('completed_tasks'),list):
             raise ValueError('invalid collector checkpoint; refusing unsafe restart')
         completed=set(saved['completed_tasks'])
+        saved_counts=saved.get('completed_task_row_counts')
+        # Legacy checkpoints did not bind completed tasks to durable row counts.
+        # Re-query them rather than risk silently skipping data lost after checkpoint.
+        if not isinstance(saved_counts,dict):
+            completed=set()
+            saved_counts={}
+        elif any(not isinstance(v,int) or v<1 for v in saved_counts.values()):
+            raise ValueError('invalid completed_task_row_counts; refusing unsafe restart')
+    else:
+        saved_counts={}
     existing_keys=set(); cumulative_rows=0
     if data.exists():
         for line_no,line in enumerate(data.read_text(encoding='utf-8').splitlines(),1):
@@ -85,6 +95,15 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
             record=item.get('source_record',{})
             existing_keys.add((item.get('security'),item.get('report_period'),item.get('feed'),_json_hash(record)))
             cumulative_rows+=1
+    # A completed checkpoint is trusted only when every expected task row is still present.
+    actual_task_counts={}
+    for sec,q,kind,_digest in existing_keys:
+        task_id=_task_id(sec,q,kind)
+        actual_task_counts[task_id]=actual_task_counts.get(task_id,0)+1
+    for task_id in list(completed):
+        if actual_task_counts.get(task_id,0)!=saved_counts.get(task_id):
+            completed.discard(task_id)
+            saved_counts.pop(task_id,None)
     tasks=[]; counts={'rows':0,'new_rows':0,'duplicate_rows':0,'empty_unverified':0,'failed':0,'skipped_completed':0}
     feed_names=dict(FEEDS)
     with data.open('a',encoding='utf-8') as out:
@@ -129,10 +148,12 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
                         counts['rows']+=len(rows); counts['new_rows']+=added; counts['duplicate_rows']+=duplicates
                         # Only a non-empty successful provider response is terminal.
                         completed.add(task_id)
+                        saved_counts[task_id]=len({_json_hash(row) for row in rows})
                     tasks.append(task)
-                    # Persist the completed-task set only after corresponding rows
-                    # have been flushed and fsync'd; empty/failed tasks stay retryable.
+                    # Persist task row counts with completion state. On restart, a missing
+                    # or truncated JSONL task is invalidated and fetched again.
                     _atomic_json(checkpoint,{'schema_version':1,'completed_tasks':sorted(completed),
+                        'completed_task_row_counts':saved_counts,
                         'updated_at':datetime.now(timezone.utc).isoformat()})
     manifest={'dataset_id':'shareholder_top10_and_control_changes',
         'sources':['AkShare.stock_gdfx_top_10_em','AkShare.stock_gdfx_free_top_10_em'],
