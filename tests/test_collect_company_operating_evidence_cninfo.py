@@ -252,7 +252,7 @@ def test_completed_task_requeries_when_jsonl_output_row_is_missing(tmp_path, mon
     missing = next(row for row in rows if row["dataset_id"] == target["dataset_id"]
                    and row["announcement_id"] == target["keyword"] + "sh")
     kept = [row for row in rows if row is not missing]
-    data.write_text("".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in kept),
+    data.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in kept),
                     encoding="utf-8")
     before = len(calls)
     second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
