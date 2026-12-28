@@ -61,3 +61,45 @@ def test_actions_evidence_accepts_run_bound_to_exact_collector_commit():
     )
 
     assert errors == []
+
+
+def test_actions_evidence_accepts_only_the_current_run_while_in_progress():
+    errors = []
+    expected_sha = "a" * 40
+    payload = _run_payload(expected_sha)
+    payload["status"] = "in_progress"
+    payload["conclusion"] = None
+
+    verify_github_action_run(
+        "12345",
+        "yinkeke6-design/stock-wave-assistant",
+        "test-token",
+        "tests.unit_test_run_id",
+        errors,
+        expected_sha,
+        lambda request, timeout: FakeResponse(payload),
+        current_run_id="12345",
+    )
+
+    assert errors == []
+
+
+def test_actions_evidence_rejects_another_in_progress_run():
+    errors = []
+    expected_sha = "a" * 40
+    payload = _run_payload(expected_sha)
+    payload["status"] = "in_progress"
+    payload["conclusion"] = None
+
+    verify_github_action_run(
+        "12345",
+        "yinkeke6-design/stock-wave-assistant",
+        "test-token",
+        "tests.unit_test_run_id",
+        errors,
+        expected_sha,
+        lambda request, timeout: FakeResponse(payload),
+        current_run_id="99999",
+    )
+
+    assert any("neither completed-success nor the current in-progress run" in error for error in errors)
