@@ -6,7 +6,7 @@ are retained byte-for-byte; parsed publication timestamps are preserved as
 source-provided strings and never replaced with fetch time.
 """
 from __future__ import annotations
-import argparse, hashlib, json, sys, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+import argparse, hashlib, json, os, sys, urllib.request, urllib.parse, xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -65,57 +65,141 @@ def fetch(url: str, timeout: int = 30, opener: Callable | None = None) -> bytes:
         return response.read()
 
 
+def atomic_write_bytes(path: Path, payload: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    with temp.open("wb") as stream:
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temp, path)
+    try:
+        directory_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except OSError:
+        pass
+
+
+def atomic_write_json(path: Path, payload: dict) -> None:
+    atomic_write_bytes(path, (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+
+
 def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = None) -> dict:
     if not feed_urls:
         raise ValueError("at least one official feed URL is required")
     output_dir.mkdir(parents=True, exist_ok=True)
     raw_dir = output_dir / "raw"
+    snapshots_dir = output_dir / "snapshots"
     raw_dir.mkdir(exist_ok=True)
+    snapshots_dir.mkdir(exist_ok=True)
     items_path = output_dir / "policy_feed_items.jsonl"
-    sources, counts = [], {"feeds_acquired": 0, "items": 0, "failed": 0}
-    with items_path.open("a", encoding="utf-8") as out:
-        for url in sorted(set(feed_urls)):
-            source = {"url": url, "captured_at": datetime.now(timezone.utc).isoformat()}
-            try:
-                payload = fetch(url, opener=opener)
-                parsed = parse_feed(payload)
-                raw_name = sha256_bytes(payload) + ".xml"
-                (raw_dir / raw_name).write_bytes(payload)
-                for item in parsed:
-                    out.write(json.dumps({
-                        "source_url": url,
-                        "raw_payload_sha256": raw_name[:-4],
+    checkpoint_path = output_dir / "checkpoint.json"
+    if checkpoint_path.exists():
+        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if checkpoint.get("schema_version") != 1 or not isinstance(checkpoint.get("snapshots"), list):
+            raise ValueError("invalid policy-feed checkpoint; refusing unsafe restart")
+    else:
+        checkpoint = {"schema_version": 1, "snapshots": []}
+    known = {x.get("snapshot_key"): x for x in checkpoint["snapshots"] if isinstance(x, dict)}
+    sources = []
+    counts = {"feeds_acquired": 0, "items": 0, "failed": 0, "unchanged": 0, "recovered": 0}
+
+    for url in sorted(set(feed_urls)):
+        source = {"url": url, "captured_at": datetime.now(timezone.utc).isoformat()}
+        try:
+            payload = fetch(url, opener=opener)
+            raw_hash = sha256_bytes(payload)
+            raw_name = raw_hash + ".xml"
+            raw_path = raw_dir / raw_name
+            snapshot_key = hashlib.sha256((url + "\0" + raw_hash).encode("utf-8")).hexdigest()
+            snapshot_path = snapshots_dir / (snapshot_key + ".jsonl")
+            prior = known.get(snapshot_key)
+
+            if snapshot_path.is_file() and raw_path.is_file() and sha256_bytes(raw_path.read_bytes()) == raw_hash:
+                if prior is None:
+                    recovered = {
+                        "snapshot_key": snapshot_key, "source_url": url,
+                        "raw_file": f"raw/{raw_name}", "raw_sha256": raw_hash,
+                        "items_file": f"snapshots/{snapshot_path.name}",
+                        "item_count": sum(1 for line in snapshot_path.read_text(encoding="utf-8").splitlines() if line.strip()),
                         "captured_at": source["captured_at"],
-                        "source_item": item,
-                    }, ensure_ascii=False) + "\n")
-                source.update(status="acquired", item_count=len(parsed),
-                              raw_file=f"raw/{raw_name}", raw_sha256=raw_name[:-4])
-                counts["feeds_acquired"] += 1
-                counts["items"] += len(parsed)
-            except Exception as exc:
-                source.update(status="failed", error=f"{type(exc).__name__}: {exc}")
-                counts["failed"] += 1
-            sources.append(source)
-            out.flush()
+                    }
+                    checkpoint["snapshots"].append(recovered)
+                    known[snapshot_key] = recovered
+                    atomic_write_json(checkpoint_path, checkpoint)
+                    source.update(status="recovered_snapshot", **recovered)
+                    counts["recovered"] += 1
+                else:
+                    source.update(status="unchanged", **prior)
+                    counts["unchanged"] += 1
+                sources.append(source)
+                continue
+
+            if not raw_path.is_file() or sha256_bytes(raw_path.read_bytes()) != raw_hash:
+                atomic_write_bytes(raw_path, payload)
+            parsed = parse_feed(payload)
+            captured_at = source["captured_at"]
+            snapshot_lines = []
+            for item in parsed:
+                snapshot_lines.append(json.dumps({
+                    "source_url": url,
+                    "raw_payload_sha256": raw_hash,
+                    "captured_at": captured_at,
+                    "source_item": item,
+                }, ensure_ascii=False) + "\n")
+            atomic_write_bytes(snapshot_path, "".join(snapshot_lines).encode("utf-8"))
+            snapshot = {
+                "snapshot_key": snapshot_key, "source_url": url,
+                "raw_file": f"raw/{raw_name}", "raw_sha256": raw_hash,
+                "items_file": f"snapshots/{snapshot_path.name}",
+                "item_count": len(parsed), "captured_at": captured_at,
+            }
+            if prior is None:
+                checkpoint["snapshots"].append(snapshot)
+            else:
+                checkpoint["snapshots"] = [
+                    snapshot if x.get("snapshot_key") == snapshot_key else x
+                    for x in checkpoint["snapshots"]
+                ]
+            known[snapshot_key] = snapshot
+            # Raw payload and immutable snapshot JSONL are durable before checkpoint commit.
+            atomic_write_json(checkpoint_path, checkpoint)
+            source.update(status="acquired", **snapshot)
+            counts["feeds_acquired"] += 1
+            counts["items"] += len(parsed)
+        except Exception as exc:
+            source.update(status="failed", error=f"{type(exc).__name__}: {exc}")
+            counts["failed"] += 1
+        sources.append(source)
+
+    # Rebuild the aggregate deterministically from immutable per-snapshot JSONL files.
+    aggregate = b"".join(path.read_bytes() for path in sorted(snapshots_dir.glob("*.jsonl")))
+    atomic_write_bytes(items_path, aggregate)
     manifest = {
         "dataset_id": "policy_news_original_source_archive",
         "source_policy": "HTTPS official-domain RSS/Atom feeds only",
         "sources": sources, "counts": counts,
+        "snapshots": checkpoint["snapshots"],
         "items_file": items_path.name,
         "items_sha256": sha256_bytes(items_path.read_bytes()),
+        "checkpoint_file": checkpoint_path.name,
+        "checkpoint_sha256": sha256_bytes(checkpoint_path.read_bytes()),
         "strict_pit_ready": False,
         "pit_note": "Source publication time is preserved verbatim when supplied; source semantics and completeness require validation.",
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "limitations": [
             "Only operator-configured feeds are covered; this is not a complete government policy corpus.",
             "Feeds may omit historical items or alter content; periodic snapshots are required.",
+            "Identical feed snapshots are idempotently skipped; changed payloads are retained as new immutable snapshots.",
             "A feed's published/updated field must be validated against the original notice page.",
             "Original page/PDF archival and stable document identifiers require a follow-on resolver."
         ]
     }
-    (output_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    atomic_write_json(output_dir / "manifest.json", manifest)
     return manifest
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
