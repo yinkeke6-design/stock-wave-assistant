@@ -167,8 +167,18 @@ def collect(start_date, output_dir, provider=None, retries=3, sleep_seconds=1.0,
     else:
         status = "empty_unverified"
     checkpoint_bytes = checkpoint_path.read_bytes()
+    if counts["failed"]:
+        overall_status = "failed"
+    elif counts["candidate_dates"]:
+        overall_status = "candidate_rows_acquired"
+    elif counts["skipped_completed"]:
+        overall_status = "skipped_completed"
+    else:
+        overall_status = "empty_unverified"
     manifest = {
         "dataset_id": "research_visits_history",
+        "status": overall_status,
+        "row_count": counts["rows"],
         "source": "AkShare.stock_jgdy_tj_em",
         "source_documentation": "https://akshare.akfamily.xyz/data/stock/stock_holder.html",
         "date_range": {"start": start_date, "end": end_date},
