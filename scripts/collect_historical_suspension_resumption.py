@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -165,6 +164,7 @@ def collect(
         pages = max(pages, 1) if result.get("data") else pages
         day_rows: list[dict[str, Any]] = []
         page_payloads: list[dict[str, Any]] = []
+        rows_acquired = 0
         for page in range(1, pages + 1):
             payload = first if page == 1 else fetcher(query_for(day, page))
             page_result = payload["result"]
@@ -172,6 +172,7 @@ def collect(
             if not isinstance(rows, list):
                 raise RuntimeError(f"{day_key} page {page}: data is not a list")
             page_payloads.append({"page": page, "pages": pages, "data": rows})
+            rows_acquired += len(rows)
             for index, row in enumerate(rows):
                 if not isinstance(row, dict):
                     raise RuntimeError(f"{day_key} page {page} row {index}: not an object")
@@ -195,9 +196,9 @@ def collect(
             "task_schema": "longxing.collector-task.v1",
             "dataset_id": "historical_suspension_resumption",
             "requested_date": day_key,
-            "status": "completed" if day_rows else "empty_response_acquired",
+            "status": "completed" if rows_acquired else "empty_response_acquired",
             "pages_fetched": pages,
-            "rows_acquired": sum(len(x["data"]) for x in page_payloads),
+            "rows_acquired": rows_acquired,
             "source_url": SOURCE_PAGE,
             "captured_at": captured_at,
             "page_evidence": page_payloads,
