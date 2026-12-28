@@ -1,0 +1,14 @@
+【基座已定 · 只采集禁止考古】
+
+1) 将用户提供的 longxing_foundation/ 放入仓库（如 scripts/../longxing_foundation 或 python 包路径），跑通 tests/test_foundation.py。
+2) 禁止再做：历史名册考古、PIT 哲学讨论、#161 翻案、新开研究类 PR、合并 main、全量回填。
+3) 采集任务（唯一允许的工作）：
+   - 使用仓库已有采集器；
+   - 参数必须带明确 start/end 或 trade_date 列表、可选 codes；
+   - 输出进入 raw/normalized，写 manifest（可调用 longxing_foundation）；
+   - empty 与 failed 分计；不得把 empty 写成 0 事件已证明。
+4) 每回合只跑一个小窗（例如 ≤20 个交易日或 ≤50 只证券），Actions 至终态后 8 行回执。
+5) 遇到源缺失：记 BLOCKED 一行，换下一个已有采集器小窗，禁止展开考古。
+
+回执 8 行：锁项采集器名 / SHA / PR或分支 / run终态 / 成功·空·失败计数 / artifact哈希 / 台账仅记窗口不记通过 / A继续小窗或B换采集器。
+静默执行。
