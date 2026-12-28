@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from validate_collector_artifact import DATASET_ACCEPTANCE_TIERS, validate
+try:  # support both direct script execution and package-style test imports\n    from .validate_collector_artifact import DATASET_ACCEPTANCE_TIERS, validate\nexcept ImportError:  # pragma: no cover - exercised by the CLI entrypoint\n    from validate_collector_artifact import DATASET_ACCEPTANCE_TIERS, validate
 
 
 def aggregate(root: Path, *, verify_github_runs: bool = True,
