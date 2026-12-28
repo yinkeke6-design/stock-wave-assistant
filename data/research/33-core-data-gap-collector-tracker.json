@@ -24,8 +24,8 @@
     },
     {
       "dataset_id": "company_products_technology_patents",
-      "collector_pr": "PR #162",
-      "status": "partial candidate acquisition + raw CNINFO page archive + retry/coverage guard tests passed",
+      "collector_pr": "PR #162; PR #188",
+      "status": "partial candidate acquisition + raw CNINFO page archive + retry/coverage guard tests passed; completed-task output integrity recovery hardened",
       "limitation": "PR #162真实采集173条候选/171 PDF；45任务中23项有候选、22项empty_unverified；文本172 extracted、1 no_text；PIT与事实核验未完成",
       "contract": {
         "C1": false,
@@ -38,7 +38,7 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 PR #162 latest CI 52103300702 PASS. Collector now persists raw CNINFO page payload JSONL with per-record flush/fsync and a separate manifest SHA-256; PDF/text artifacts are durable; failed PDF/malformed rows keep page pending for retry; short pages do not override declared totalpages; partial_pages_pending exits nonzero; query_tasks_complete is separated from domain coverage and coverage_complete remains false. Existing 173 candidate/171 PDF bounded sample remains candidate-only. Full historical reconciliation, structured fact verification, issuer/entity resolution, first_public_at/known_at, strict PIT and forced OS-level kill/restart evidence remain unproven.",
+        "blocker": "2026-12-27 PR #162 latest CI 52103300702 PASS. Collector now persists raw CNINFO page payload JSONL with per-record flush/fsync and a separate manifest SHA-256; PDF/text artifacts are durable; failed PDF/malformed rows keep page pending for retry; short pages do not override declared totalpages; partial_pages_pending exits nonzero; query_tasks_complete is separated from domain coverage and coverage_complete remains false. Existing 173 candidate/171 PDF bounded sample remains candidate-only. Full historical reconciliation, structured fact verification, issuer/entity resolution, first_public_at/known_at, strict PIT and forced OS-level kill/restart evidence remain unproven. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
         "latest_code_review_at": "2026-12-27",
         "latest_test_run_id": "52103300702",
         "latest_test_result": "PASS: 12 tests; raw CNINFO page snapshot, durable write, PDF retry, pagination and fail-closed coverage regressions. Mocked tests only; not a full-history/live completeness proof."
@@ -47,8 +47,8 @@
     },
     {
       "dataset_id": "customers_suppliers_orders_capacity_yield",
-      "collector_pr": "PR #162",
-      "status": "partial candidate acquisition + raw CNINFO page archive + retry/coverage guard tests passed",
+      "collector_pr": "PR #162; PR #188",
+      "status": "partial candidate acquisition + raw CNINFO page archive + retry/coverage guard tests passed; completed-task output integrity recovery hardened",
       "limitation": "PR #162真实采集173条候选/171 PDF；23/45任务有候选、22项empty_unverified；需逐条结构化核验",
       "contract": {
         "C1": false,
@@ -61,7 +61,7 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 PR #162 latest CI 52103300702 PASS. Collector now persists raw CNINFO page payload JSONL with per-record flush/fsync and a separate manifest SHA-256; PDF/text artifacts are durable; failed PDF/malformed rows keep page pending for retry; short pages do not override declared totalpages; partial_pages_pending exits nonzero; query_tasks_complete is separated from domain coverage and coverage_complete remains false. Existing 173 candidate/171 PDF bounded sample remains candidate-only. Full historical reconciliation, structured fact verification, issuer/entity resolution, first_public_at/known_at, strict PIT and forced OS-level kill/restart evidence remain unproven.",
+        "blocker": "2026-12-27 PR #162 latest CI 52103300702 PASS. Collector now persists raw CNINFO page payload JSONL with per-record flush/fsync and a separate manifest SHA-256; PDF/text artifacts are durable; failed PDF/malformed rows keep page pending for retry; short pages do not override declared totalpages; partial_pages_pending exits nonzero; query_tasks_complete is separated from domain coverage and coverage_complete remains false. Existing 173 candidate/171 PDF bounded sample remains candidate-only. Full historical reconciliation, structured fact verification, issuer/entity resolution, first_public_at/known_at, strict PIT and forced OS-level kill/restart evidence remain unproven. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
         "latest_code_review_at": "2026-12-27",
         "latest_test_run_id": "52103300702",
         "latest_test_result": "PASS: 12 tests; raw CNINFO page snapshot, durable write, PDF retry, pagination and fail-closed coverage regressions. Mocked tests only; not a full-history/live completeness proof."
@@ -390,8 +390,8 @@
     },
     {
       "dataset_id": "company_product_patent_certification_history",
-      "collector_pr": "PR #162",
-      "status": "partial candidate acquisition + resumable collector verified",
+      "collector_pr": "PR #162; PR #188",
+      "status": "partial candidate acquisition + resumable collector verified; completed-task output integrity recovery hardened",
       "limitation": "PR #162采集50条公告候选；172条PDF文本成功提取（全域），不等于专利登记/量产事实",
       "contract": {
         "C1": false,
@@ -404,7 +404,7 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
         "latest_code_review_at": "2026-12-27",
         "latest_test_run_id": 52099419522,
         "latest_test_result": "PASS: 8 tests"
@@ -413,8 +413,8 @@
     },
     {
       "dataset_id": "company_customer_supplier_order_history",
-      "collector_pr": "PR #162",
-      "status": "partial candidate acquisition + resumable collector verified",
+      "collector_pr": "PR #162; PR #188",
+      "status": "partial candidate acquisition + resumable collector verified; completed-task output integrity recovery hardened",
       "limitation": "PR #162采集92条公告候选；需全文结构化核验，不等于完整订单台账",
       "contract": {
         "C1": false,
@@ -427,7 +427,7 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
         "latest_code_review_at": "2026-12-27",
         "latest_test_run_id": 52099419522,
         "latest_test_result": "PASS: 8 tests"
@@ -436,8 +436,8 @@
     },
     {
       "dataset_id": "production_capacity_mass_production_yield_history",
-      "collector_pr": "PR #162",
-      "status": "partial candidate acquisition + resumable collector verified",
+      "collector_pr": "PR #162; PR #188",
+      "status": "partial candidate acquisition + resumable collector verified; completed-task output integrity recovery hardened",
       "limitation": "PR #162采集31条公告候选；需结构化产能、量产、良率数据",
       "contract": {
         "C1": false,
@@ -450,7 +450,7 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
         "latest_code_review_at": "2026-12-27",
         "latest_test_run_id": 52099419522,
         "latest_test_result": "PASS: 8 tests"
