@@ -193,3 +193,44 @@
 同时，PR #163新增page_size变更回归测试的bounded live smoke已在run `52129173088`成功；对应pytest run `52129173074`仍在运行，不能提前计为通过。
 
 这些修复让季度持仓任务具备可恢复、可去重的采集基础，但仍不等于完整报告期覆盖、股东控制关系核验或公告披露PIT通过。
+
+
+## 十二、2026-12-28批量攻关增量：C2/C7证据绑定与可恢复快照
+
+本节只记录已由最新提交对应Actions验证的增量，不将局部测试提升为域完整通过。
+
+### 已完成的共性修复
+
+1. **域#5 historical_suspension_resumption（PR #180）**
+   - 最新HEAD 90f565ca4e82cff38a7b90f80426a6c5895f7b12，Run 52212033743：37 tests PASS、live_smoke PASS、统一validator PASS。
+   - 真实交易日历枚举8,793个日期；两日期样本强制kill/resume通过，duplicate_primary_keys=0；CNINFO真实查询归档1份原始PDF并抽取1条事件日期候选。
+   - manifest.collector_commit_sha与Actions run.head_sha精确一致。T2适用项C1/C3/C4/C5/C7通过；完整事件历史、全页公告覆盖、事件日期核实和严格PIT仍未证明。
+
+2. **R7共享Actions证据真实性（PR #184，PR #180实接）**
+   - 共享validator原先只允许completed/success，导致当前workflow不能核验自己的run。现在仅当run_id等于GITHUB_RUN_ID时允许API返回in_progress；其他运行仍必须completed/success。
+   - 仍强制核对仓库、run ID、run URL、head_sha与collector_commit_sha。PR #184最新Run 52212378960：51 tests PASS；PR #180真实workflow Run 52212033743已证明该路径可用。
+   - 共享validator通过不等于33域已接入；各域仍须在自己的真实artifact中提供并验证collector_commit_sha。
+
+3. **CNINFO公告归档分页checkpoint（PR #147）**
+   - 原窗口checkpoint未绑定page_size，修改分页大小后可能从错误页继续。现记录page_size，变化或旧checkpoint缺字段时从第一页安全重扫，保留已见公告ID去重。
+   - Run 52212668429：12 tests PASS；Run 52212668409 bounded live smoke PASS。该次零结果按CNINFO精确零结果形态记录，不推断无事件。
+
+4. **官方政策RSS/Atom快照（PR #154）**
+   - 新增URL+原始payload hash快照身份；raw与每快照JSONL原子落盘/fsync后才提交checkpoint；相同快照跳过，内容变化保留版本，失败feed可重试。
+   - 最新Run 52213138054：6 tests PASS。只覆盖运营方配置feed，不代表完整政策语料。
+
+5. **调研活动日期分区（PR #157）**
+   - 新增闭区间日期查询、每日期分区、原子checkpoint、哈希校验、聚合重建；空/失败日期保持可重试。
+   - 最新Run 52213494358：5 tests PASS；AkShare有界真实查询返回123条候选，artifact 18016997069。不代表完整历史。
+
+6. **宏观序列快照（PR #164）**
+   - CPI/PPI/GDP/M2改为raw provider-record与normalized双层快照，内容hash版本化，checkpoint在两层持久化后提交；相同快照幂等，修订保留新版本。
+   - 最新Run 52213440467：6 tests PASS；真实四feed采集788行，empty=0、failed=0；artifact 18017800660。仅四个宏观feed，不代表完整宏观/行业序列。
+
+### 正在验证
+
+- **行业商品价格/仓单（PR #165）**：已实现按交易日+feed版本化raw/normalized快照、fsync、checkpoint和幂等恢复；新增测试已提交，真实source smoke步骤正在加入并等待Actions。未取得最新提交成功结果前不计通过。
+
+### 下一轮共性扫描
+
+优先扫描剩余T1/T2长周期采集器是否存在“无checkpoint、覆盖写、空结果被永久跳过、manifest未回读/哈希未绑定”的共性缺陷；T3轻量feed不强制套用长周期kill门槛。不得把以上局部修复当成32域整体通过，仍按固定T1=12/T2=15/T3=6分级逐域验收。
