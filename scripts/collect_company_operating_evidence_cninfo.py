@@ -154,7 +154,11 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
         for market in markets:
          task_key=(domain,keyword,market,start,end,page_size); prior=previous_tasks.get(task_key)
          if prior and prior.get('status')=='candidate_rows_acquired':
-          tasks.append(prior); continue
+          if _completed_task_output_is_intact(prior,raw_pages_by_task,seen):
+           tasks.append(prior); continue
+          # Completed status is no longer trusted when a raw page or output row is missing.
+          # Restart from page 1; seen suppresses valid rows already retained from other pages.
+          prior=None
          completed=set(prior.get('completed_pages',[])) if prior else set()
          page=max(completed or {0})+1; pages_this_run=0
          task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,
