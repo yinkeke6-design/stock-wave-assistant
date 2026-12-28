@@ -17,3 +17,38 @@ def test_failure_is_recorded(tmp_path):
     def fail(): raise RuntimeError('source unavailable')
     r=collect(tmp_path,providers={'ppi':fail})
     assert r['counts']['failed']==1 and r['tasks'][0]['status']=='failed'
+
+def test_identical_provider_snapshot_is_idempotent(tmp_path):
+    providers = {"cpi": lambda: [{"月份": "2026年11月份", "当月同比增长": 1.2}]}
+    first = collect(tmp_path, providers=providers)
+    second = collect(tmp_path, providers=providers)
+    rows = (tmp_path / "macro_economic_series.jsonl").read_text(encoding="utf-8").splitlines()
+    assert first["counts"]["new_rows"] == 1
+    assert second["counts"]["unchanged"] == 1
+    assert len(rows) == 1
+
+
+def test_changed_provider_snapshot_preserves_revision(tmp_path):
+    payloads = iter([
+        [{"月份": "2026年11月份", "当月同比增长": 1.2}],
+        [{"月份": "2026年11月份", "当月同比增长": 1.3}],
+    ])
+    first = collect(tmp_path, providers={"cpi": lambda: next(payloads)})
+    second = collect(tmp_path, providers={"cpi": lambda: next(payloads)})
+    rows = [json.loads(x) for x in (tmp_path / "macro_economic_series.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert first["counts"]["rows"] == 1
+    assert second["counts"]["rows"] == 2
+    assert {x["source_record"]["当月同比增长"] for x in rows} == {1.2, 1.3}
+    assert len(second["snapshots"]) == 2
+
+
+def test_empty_macro_feed_remains_retryable(tmp_path):
+    calls = []
+    def empty():
+        calls.append(1)
+        return []
+    collect(tmp_path, providers={"cpi": empty})
+    collect(tmp_path, providers={"cpi": empty})
+    assert len(calls) == 2
+    checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert checkpoint["snapshots"] == []
