@@ -1,0 +1,81 @@
+name: Verify completed suspension-resumption evidence
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Completed collector workflow run ID
+        required: true
+        type: string
+      source_commit_sha:
+        description: Collector source commit SHA
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact collector source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_commit_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Wait for the source run to be completed and verify its identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_COMMIT_SHA: ${{ inputs.source_commit_sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os, time
+          from urllib.request import Request, urlopen
+          repo = os.environ["REPOSITORY"]
+          run_id = os.environ["SOURCE_RUN_ID"]
+          expected_sha = os.environ["SOURCE_COMMIT_SHA"].lower()
+          if not run_id.isdigit() or len(expected_sha) != 40:
+              raise SystemExit("source run id or source commit SHA is invalid")
+          url = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}"
+          for attempt in range(36):
+              request = Request(url, headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              with urlopen(request, timeout=20) as response:
+                  payload = json.loads(response.read().decode("utf-8"))
+              if payload.get("id") != int(run_id):
+                  raise SystemExit("GitHub returned a different workflow run id")
+              actual_repo = payload.get("repository", {}).get("full_name", "")
+              if actual_repo.lower() != repo.lower():
+                  raise SystemExit("source workflow run belongs to a different repository")
+              actual_sha = str(payload.get("head_sha", "")).lower()
+              if actual_sha != expected_sha:
+                  raise SystemExit("source workflow run head_sha does not match requested collector commit")
+              if payload.get("status") == "completed":
+                  if payload.get("conclusion") != "success":
+                      raise SystemExit(f"source workflow run conclusion is {payload.get('conclusion')!r}")
+                  print(f"Verified completed source run {run_id} at {actual_sha}")
+                  break
+              time.sleep(10)
+          else:
+              raise SystemExit("timed out waiting for source workflow run completion")
+          PY
+      - name: Download the source run evidence artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: suspension-resumption-contract-smoke-${{ inputs.source_run_id }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+          path: artifacts
+      - name: Verify artifact, completed Actions runs, and collector commit binding
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python scripts/validate_collector_artifact.py artifacts/suspension-resumption/manifest.json
