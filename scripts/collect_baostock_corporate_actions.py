@@ -189,12 +189,14 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
         raise RuntimeError("checkpoint shard identity mismatch; refusing unsafe resume")
     migrate_legacy_archive(root, raw_path, state)
     task_chunks, done, invalid_chunks = verify_task_chunks(root, state)
-    if invalid_chunks or state.get("completed_tasks") != sorted(done):
-        atomic_json(checkpoint_path, {
-            "schema_version": 1, "shard_index": shard_index, "shard_count": shard_count,
-            "completed_tasks": sorted(done), "task_chunks": task_chunks,
-            "recovered_invalid_chunks": invalid_chunks, "updated_at": date.today().isoformat(),
-        })
+    state = {
+        "schema_version": 1, "shard_index": shard_index, "shard_count": shard_count,
+        "completed_tasks": sorted(done), "task_chunks": task_chunks,
+        "recovered_invalid_chunks": invalid_chunks,
+        "updated_at": state.get("updated_at", date.today().isoformat()),
+    }
+    # Always persist an initial checkpoint, including runs where every query fails.
+    atomic_json(checkpoint_path, state)
 
     login()
     errors = []
