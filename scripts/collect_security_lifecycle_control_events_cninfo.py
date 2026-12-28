@@ -49,18 +49,61 @@ def query(keyword,market,start,end,page,page_size):
   x['announcements']=[]
  if not isinstance(x,dict) or not isinstance(x.get('announcements'),list): raise RuntimeError(f'unexpected CNINFO response {type(x).__name__}: keys={list(x) if isinstance(x,dict) else None}; preview={str(x)[:300]}')
  return x
+
+def _load_verified_output(root, data_path):
+    valid_lines=[]; seen=set(); changed=False
+    if data_path.exists():
+        for line in data_path.read_text(encoding='utf-8').splitlines():
+            if not line.strip(): continue
+            row=json.loads(line); target=root/str(row.get('pdf_path') or '')
+            expected=row.get('sha256')
+            if not target.is_file() or not expected or hashlib.sha256(target.read_bytes()).hexdigest()!=expected:
+                changed=True; continue
+            valid_lines.append(line); seen.add((row.get('dataset_id'),str(row.get('announcement_id'))))
+    if changed:
+        temp=data_path.with_name(data_path.name+'.repair.tmp')
+        with temp.open('w',encoding='utf-8') as handle:
+            for line in valid_lines: handle.write(line+'\\n')
+            handle.flush(); os.fsync(handle.fileno())
+        os.replace(temp,data_path)
+        fd=os.open(str(data_path.parent),os.O_RDONLY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+    return seen
+
+def _completed_task_output_is_intact(task, raw_by_task, seen):
+    if task.get('status')!='candidate_rows_acquired': return False
+    key=(task.get('dataset_id'),task.get('keyword'),task.get('market'),task.get('start'),task.get('end'),task.get('page_size'))
+    pages=raw_by_task.get(key,{})
+    required=set(task.get('completed_pages') or [])
+    if not required or not required.issubset(pages): return False
+    for page in required:
+        for item in pages[page].get('announcements') or []:
+            aid=str(item.get('announcementId') or '').strip()
+            rel=str(item.get('adjunctUrl') or '').lstrip('/')
+            if not aid or not rel or (task.get('dataset_id'),aid) not in seen: return False
+    return True
+
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
  lo=date.fromisoformat(start); hi=date.fromisoformat(end)
  if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
  if not markets or any(m not in ('sz','sh','bj') for m in markets): raise ValueError('invalid market')
  root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
  data=root/'security_lifecycle_control_candidates.jsonl'; raw_pages=root/'cninfo_raw_pages.jsonl'; task_file=root/'tasks.jsonl'
- tasks=[]; errors=[]; counts={k:0 for k in DOMAINS}; seen=set(); prior_tasks={}
+ tasks=[]; errors=[]; counts={k:0 for k in DOMAINS}; seen=_load_verified_output(root,data); prior_tasks={}
  if data.exists():
   for line in data.read_text(encoding='utf-8').splitlines():
    if line.strip():
-    row=json.loads(line); seen.add((row.get('dataset_id'),str(row.get('announcement_id'))))
+    row=json.loads(line)
     if row.get('dataset_id') in counts: counts[row['dataset_id']]+=1
+ raw_by_task={}
+ if raw_pages.exists():
+  for line in raw_pages.read_text(encoding='utf-8').splitlines():
+   if not line.strip(): continue
+   saved=json.loads(line)
+   if saved.get('page_size') is None: continue
+   key=(saved.get('dataset_id'),saved.get('keyword'),saved.get('market'),saved.get('start'),saved.get('end'),saved.get('page_size'))
+   raw_by_task.setdefault(key,{})[int(saved.get('page') or 0)]=saved.get('payload') or {}
  if task_file.exists():
   for line in task_file.read_text(encoding='utf-8').splitlines():
    if line.strip():
@@ -70,8 +113,11 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
    for keyword in keywords:
     for market in markets:
      key=(domain,keyword,market,start,end,page_size); prior=prior_tasks.get(key)
-     if prior and prior.get('status')=='candidate_rows_acquired':
+     if prior and prior.get('status')=='candidate_rows_acquired' and _completed_task_output_is_intact(prior,raw_by_task,seen):
       tasks.append(prior); continue
+     # Rebuild an invalid completed task from page 1; retain and deduplicate valid durable rows.
+     if prior and prior.get('status')=='candidate_rows_acquired':
+      prior=None
      completed=set(prior.get('completed_pages',[])) if prior else set()
      task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,
            'completed_pages':sorted(completed),'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior),'terminal_page_verified':False}
@@ -87,7 +133,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1):
        end_page=min(task['total_pages'],start_page+max_pages-1) if total else start_page+max_pages-1
        for page in range(start_page,end_page+1):
         x=meta if page==1 else query(keyword,market,start,end,page,page_size)
-        append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page':page,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'CNINFO','payload':x})
+        append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,'page':page,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'CNINFO','payload':x})
         rows=x['announcements']; task['pages_ok']+=1; task['rows_seen']+=len(rows)
         page_failed=False
         for item in rows:
