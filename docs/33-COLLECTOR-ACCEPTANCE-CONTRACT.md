@@ -128,3 +128,13 @@ T3要求：来源可识别；字段和单位稳定；原始/规范化数据分�
 - 只有33个注册域全部各有唯一manifest且逐个validator PASS，汇总结果才允许`all_registered_domains_pass=true`。
 
 本汇总器只汇总传入目录中的产物，不会自动下载其他Actions运行的artifact，也不会触发采集。生产验收必须先由采集工作流将完整artifact bundle下载/汇集到同一目录，再运行汇总器；使用`--skip-github-run-verification`仅限离线开发诊断，不能作为正式验收依据。
+
+## historical_suspension_resumption 实测证据（2026-12-28）
+
+- 采集提交：`79168a94490ac16052b666fe035bc6ca09fcc079`；GitHub Actions run `52282906832`（push，SUCCESS）。
+- 实际接口：Eastmoney `RPT_CUSTOM_SUSPEND_DATA_INTERFACE`；窗口 `2024-01-01` 至 `2024-01-31`，31/31日完成，原始行 30,190，规范化新增 978，失败 0，重复主键 0。
+- artifact：`suspension-resumption-checkpoint`（ID `18045410998`）；ZIP SHA-256 `99f02c1e18e8a6b0bd52c2bf9e949171330937f9a64c059993a58aaaa6121c0b`。manifest SHA-256 `038f9a696103b40c3616ddcbb3b0ff7bc73f91fe93d7b62014adb52d67584e7e`；raw `872a7983225b6fe4eb26287c728d77ea4390e6d78ce38339a1dfb7058083cb24`；normalized `6893dd7d0ca13d413a483c7cde3c97c043e3e4bcac5e1477fa1ac9b4782409c3`；checkpoint `f1aad9442098d02434e3a6596a098a100eed56066e576ee7a392af9412833e0b`。
+- C7：PASS（真实接口已执行并成功返回数据；同一 run/commit 绑定，4项采集单测通过）。
+- C2：BLOCKED（本次恢复步骤未找到此前run的checkpoint，采集摘要明确 `resumed_from_checkpoint=false`；仅证明生成checkpoint，尚未证明跨运行恢复或强制中断恢复）。不得把本次31日首轮采集当作恢复验收。
+- 覆盖与PIT：`coverage.complete=false`；来源不是交易所公告档案，首次披露时间/known_at为UNKNOWN，`strict_pit_ready=false`。仅限第三方市场状态辅助数据，不得宣称全历史完整或严格PIT通过。
+- 当前结论：该域真实采集及artifact可复核；C2未通过，域验收未PASS，继续锁定本域。
