@@ -150,7 +150,7 @@ def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monke
     mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=30)
     first_count=len(calls)
     mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=40)
-    assert first_count == sum(len(v) for v in mod.SEARCHES.values())
+    assert first_count == 2 * sum(len(v) for v in mod.SEARCHES.values())
     assert len(calls) == first_count * 2
     assert all(page == 1 for _,page,_ in calls)
 
@@ -180,3 +180,21 @@ def test_completed_task_requeries_when_jsonl_row_is_missing(tmp_path, monkeypatc
     assert all((tmp_path/row["pdf_path"]).is_file() for row in restored)
     assert all((tmp_path/row["text_path"]).is_file() for row in restored if row["text_path"])
     assert all(task["status"]=="candidate_rows_acquired" for task in second["tasks"])
+
+
+def test_repair_rewrite_keeps_jsonl_records_separated(tmp_path):
+    import hashlib
+    from scripts.collect_announcement_correction_restatement_history import _load_verified_output
+    root = tmp_path
+    data = root / 'rows.jsonl'
+    rows = [
+        {'dataset_id': 'd', 'announcement_id': '1', 'pdf_path': 'missing.pdf', 'sha256': 'bad'},
+        {'dataset_id': 'd', 'announcement_id': '2', 'pdf_path': 'ok.pdf', 'sha256': hashlib.sha256(b'%PDF-ok').hexdigest()},
+    ]
+    (root / 'ok.pdf').write_bytes(b'%PDF-ok')
+    data.write_text(''.join(json.dumps(row) + '\n' for row in rows), encoding='utf-8')
+    seen = _load_verified_output(root, data)
+    lines = data.read_text(encoding='utf-8').splitlines()
+    assert seen == {('d', '2')}
+    assert len(lines) == 1
+    assert json.loads(lines[0])['announcement_id'] == '2'
