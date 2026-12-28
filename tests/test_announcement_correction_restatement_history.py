@@ -153,3 +153,30 @@ def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monke
     assert first_count == sum(len(v) for v in mod.SEARCHES.values())
     assert len(calls) == first_count * 2
     assert all(page == 1 for _,page,_ in calls)
+
+
+def test_completed_task_requeries_when_jsonl_row_is_missing(tmp_path, monkeypatch):
+    import scripts.collect_announcement_correction_restatement_history as mod
+    calls=[]
+    def fake_query(keyword, market, start, end, page, page_size):
+        calls.append((keyword, page))
+        rows=[{"announcementId":keyword+market,"adjunctUrl":"a.pdf","secCode":"600000","announcementTitle":keyword}] if page==1 else []
+        return {"announcements":rows,"totalpages":1}
+    monkeypatch.setattr(mod,"query",fake_query)
+    monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
+    monkeypatch.setattr(mod,"extract_pdf_text",lambda body:{"text":"[PAGE 1] corrected","pages":1,"status":"extracted"})
+    first=mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",))
+    data=tmp_path/"correction_restatement_candidates.jsonl"
+    rows=[json.loads(x) for x in data.read_text().splitlines()]
+    target=first["tasks"][0]
+    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\\n" for row in rows
+                            if not (row["dataset_id"]==target["dataset_id"] and row["announcement_id"]==target["keyword"]+"sh")),encoding="utf-8")
+    before=len(calls)
+    second=mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",))
+    restored=[json.loads(x) for x in data.read_text().splitlines()]
+    assert len(calls)==before+2
+    assert any(row["dataset_id"]==target["dataset_id"] and row["announcement_id"]==target["keyword"]+"sh" for row in restored)
+    assert len({(row["dataset_id"],row["announcement_id"]) for row in restored})==len(restored)
+    assert all((tmp_path/row["pdf_path"]).is_file() for row in restored)
+    assert all((tmp_path/row["text_path"]).is_file() for row in restored if row["text_path"])
+    assert all(task["status"]=="candidate_rows_acquired" for task in second["tasks"])
