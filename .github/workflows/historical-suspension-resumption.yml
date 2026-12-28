@@ -16,7 +16,6 @@ on:
       - "tests/test_cninfo_bounded_smoke.py"
       - "tests/test_extract_cninfo_event_candidates.py"
       - ".github/workflows/historical-suspension-resumption.yml"
-      - ".github/workflows/verify-suspension-resumption-evidence.yml"
   pull_request:
     paths:
       - "scripts/collect_historical_suspension_resumption.py"
