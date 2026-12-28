@@ -551,8 +551,8 @@
     {
       "dataset_id": "corporate_action_event_history",
       "collector_pr": "PR #145",
-      "status": "small sample",
-      "limitation": "3证券/2024–2026样本；不是全市场全历史",
+      "status": "partial bounded BaoStock live-source pass + immutable task-chunk checkpoint recovery verified",
+      "limitation": "3证券×3年有界真实烟测完成9个code-year任务，3条记录、6条queried_empty_unverified、0失败；每任务gzip chunk哈希校验、原子checkpoint、聚合重建和旧归档迁移已测试。不是全市场/全历史覆盖；公司行动提案/批准/实施/除权日语义与首次公开PIT未证明。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -561,12 +561,27 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "52214442930",
+        "artifact": "18018006103",
+        "blocker": "有界3证券×3年样本；完整证券宇宙（含退市）、完整年份覆盖、公司行动语义和严格PIT仍未证明。"
       },
-      "acceptance_tier": "T2_CORPORATE_CONTEXT"
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "latest_bounded_source_run": {
+        "run": "52214442930",
+        "securities": 3,
+        "years": [
+          2024,
+          2026
+        ],
+        "scheduled_code_year_tasks": 9,
+        "completed_tasks": 9,
+        "records": 3,
+        "queried_empty_unverified": 6,
+        "failed": 0,
+        "artifact": "18018006103",
+        "tests_passed": 6
+      }
     },
     {
       "dataset_id": "issuer_legal_entity_control_asset_history",
