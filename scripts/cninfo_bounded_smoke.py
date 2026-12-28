@@ -10,6 +10,8 @@ import argparse
 import hashlib
 import json
 import random
+import time
+from urllib.error import HTTPError, URLError
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -21,16 +23,29 @@ UA = "Mozilla/5.0 (compatible; LongXingResearch/1.0)"
 CANDIDATE_TERMS = ("停牌", "复牌", "暂停交易", "恢复交易", "暂停上市", "恢复上市", "退市", "终止上市")
 
 
-def fetch(url, data=None, timeout=45):
+def fetch(url, data=None, timeout=45, retries=3, sleep_seconds=1.0):
+    """Fetch CNINFO content with bounded retries for transient gateway/network errors."""
     headers = {"User-Agent": UA, "Accept": "application/json,application/pdf,*/*",
                "Referer": "https://www.cninfo.com.cn/"}
     if data is not None:
         headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
+    if retries < 1:
+        raise ValueError("retries must be >= 1")
     req = Request(url, data=data, headers=headers)
-    with urlopen(req, timeout=timeout) as response:
-        if response.status != 200:
-            raise RuntimeError(f"HTTP {response.status}")
-        return response.read()
+    for attempt in range(1, retries + 1):
+        try:
+            with urlopen(req, timeout=timeout) as response:
+                if response.status != 200:
+                    raise RuntimeError(f"HTTP {response.status}")
+                return response.read()
+        except HTTPError as exc:
+            if exc.code not in {408, 425, 429, 500, 502, 503, 504} or attempt == retries:
+                raise
+        except (URLError, TimeoutError, OSError):
+            if attempt == retries:
+                raise
+        time.sleep(sleep_seconds * attempt)
+    raise RuntimeError("CNINFO fetch exhausted retries")
 
 
 def is_candidate_title(title):
