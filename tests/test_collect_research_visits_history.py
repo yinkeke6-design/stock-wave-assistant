@@ -26,7 +26,8 @@ def test_date_range_checkpoint_resume_and_empty_retry(tmp_path):
         calls.append(date)
         if date == "19900102":
             return []
-        return [{"代码": "600000", "接待日期": "1990-01-01", "公告日期": "1990-01-02", "机构": "机构A"}]
+        visit_date = f"{date[:4]}-{date[4:6]}-{date[6:]}"
+        return [{"代码": "600000", "接待日期": visit_date, "公告日期": "1990-01-02", "机构": "机构A"}]
     first = collect("19900101", tmp_path, provider=provider, end_date="19900103", sleep_seconds=0)
     assert first["counts"]["candidate_dates"] == 2
     assert first["counts"]["empty_unverified"] == 1
