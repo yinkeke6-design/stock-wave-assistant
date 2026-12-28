@@ -7,7 +7,7 @@ corporate-action adjustment series.
 """
 from __future__ import annotations
 import argparse, gzip, hashlib, io, json, os, socket, sys, time
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 import baostock as bs
