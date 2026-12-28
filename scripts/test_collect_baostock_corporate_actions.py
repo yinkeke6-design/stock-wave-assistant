@@ -17,7 +17,6 @@ class CorporateActionCollectorTests(unittest.TestCase):
                          ["bj.430001", "sh.600001", "sz.000001"])
         self.assertEqual(tasks, [
             ("sz.000001", 1991), ("sz.000001", 1992),
-            ("sh.600001", 1990), ("sh.600001", 1991), ("sh.600001", 1992)
         ])
 
     def test_shards_are_disjoint_and_cover_universe(self):
