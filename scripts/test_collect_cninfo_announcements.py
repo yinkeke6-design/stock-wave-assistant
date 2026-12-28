@@ -68,3 +68,52 @@ def test_cninfo_unexpected_null_response_remains_error(monkeypatch):
     monkeypatch.setattr(m, "request_bytes", fake_request)
     with pytest.raises(RuntimeError, match="unexpected CNINFO announcements field"):
         m.query_page("sz", date(2024, 1, 1), date(2024, 1, 31), 1, 30)
+
+
+def test_checkpoint_resets_when_page_size_changes():
+    checkpoint = {
+        "page_size": 30,
+        "next_page": 8,
+        "pages_ok": 7,
+        "records_seen": 210,
+        "unique_announcement_ids": ["a1", "a2"],
+        "complete": False,
+    }
+    reset = m.prepare_window_checkpoint(checkpoint, 50)
+    assert reset is True
+    assert checkpoint["next_page"] == 1
+    assert checkpoint["pages_ok"] == 0
+    assert checkpoint["records_seen"] == 0
+    assert checkpoint["unique_announcement_ids"] == ["a1", "a2"]
+    assert checkpoint["page_size"] == 50
+    assert checkpoint["checkpoint_reset_reason"] == "page_size_changed"
+
+
+def test_checkpoint_keeps_page_when_page_size_is_unchanged():
+    checkpoint = {
+        "page_size": 30,
+        "next_page": 8,
+        "pages_ok": 7,
+        "records_seen": 210,
+        "unique_announcement_ids": ["a1"],
+        "complete": False,
+    }
+    reset = m.prepare_window_checkpoint(checkpoint, 30)
+    assert reset is False
+    assert checkpoint["next_page"] == 8
+    assert checkpoint["pages_ok"] == 7
+
+
+def test_legacy_checkpoint_without_page_size_restarts_from_first_page():
+    checkpoint = {
+        "next_page": 4,
+        "pages_ok": 3,
+        "records_seen": 90,
+        "unique_announcement_ids": ["a1"],
+        "complete": False,
+    }
+    reset = m.prepare_window_checkpoint(checkpoint, 30)
+    assert reset is True
+    assert checkpoint["next_page"] == 1
+    assert checkpoint["page_size"] == 30
+    assert checkpoint["checkpoint_reset_reason"] == "legacy_checkpoint_missing_page_size"
