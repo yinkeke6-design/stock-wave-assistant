@@ -19,3 +19,38 @@ def test_failures_are_recorded(tmp_path):
     def fail(date): raise RuntimeError('provider unavailable')
     result=collect('19900101',tmp_path,provider=fail,retries=2,sleep_seconds=0)
     assert result['status']=='failed' and result['attempts']==2
+
+def test_date_range_checkpoint_resume_and_empty_retry(tmp_path):
+    calls = []
+    def provider(date):
+        calls.append(date)
+        if date == "19900102":
+            return []
+        return [{"代码": "600000", "接待日期": "1990-01-01", "公告日期": "1990-01-02", "机构": "机构A"}]
+    first = collect("19900101", tmp_path, provider=provider, end_date="19900103", sleep_seconds=0)
+    assert first["counts"]["candidate_dates"] == 2
+    assert first["counts"]["empty_unverified"] == 1
+    assert first["counts"]["rows"] == 2
+    assert set(calls) == {"19900101", "19900102", "19900103"}
+
+    calls.clear()
+    second = collect("19900101", tmp_path, provider=provider, end_date="19900103", sleep_seconds=0)
+    assert second["counts"]["skipped_completed"] == 2
+    assert second["counts"]["empty_unverified"] == 1
+    assert calls == ["19900102"]
+    assert len((tmp_path / "research_visits.jsonl").read_text(encoding="utf-8").splitlines()) == 2
+
+
+def test_completed_partition_hash_mismatch_is_recollected(tmp_path):
+    calls = []
+    def provider(date):
+        calls.append(date)
+        return [{"代码": "600000", "接待日期": "1990-01-01", "公告日期": "1990-01-02"}]
+    collect("19900101", tmp_path, provider=provider)
+    partition = tmp_path / "by-date" / "19900101.jsonl"
+    partition.write_text("corrupted\n", encoding="utf-8")
+    calls.clear()
+    result = collect("19900101", tmp_path, provider=provider)
+    assert calls == ["19900101"]
+    assert result["counts"]["candidate_dates"] == 1
+    assert result["counts"]["rows"] == 1
