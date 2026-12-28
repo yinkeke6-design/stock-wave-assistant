@@ -304,3 +304,54 @@ def test_raw_jsonl_terminates_complete_unterminated_record_before_future_append(
 
     assert load_raw_record_keys(path) == {("20260102", "abc123")}
     assert path.read_text(encoding="utf-8") == record + "\n"
+
+
+
+def test_calendar_empty_event_window_is_never_coverage_complete(tmp_path):
+    from scripts.collect_historical_suspension_resumption import annotate_requested_range_coverage
+
+    dates = ["20260102", "20260105"]
+    result = collect(
+        dates,
+        tmp_path,
+        provider=lambda date: [],
+        sleep_seconds=0,
+    )
+    checked = annotate_requested_range_coverage(
+        result, dates, "20260102", "20260105", "test-trading-calendar"
+    )
+
+    assert checked["coverage"]["calendar_dates_enumerated"] == 2
+    assert checked["coverage"]["date_requests_completed"] == 2
+    assert checked["coverage"]["request_execution_complete"] is True
+    assert checked["requested_range_requests_completed"] is True
+    assert checked["coverage"]["empty_response_acquired_dates"] == 2
+    assert checked["coverage"]["complete"] is False
+    assert checked["coverage"]["event_coverage_verified"] is False
+    assert checked["requested_range_coverage_verified"] is False
+    assert checked["full_history_coverage_verified"] is False
+
+
+def test_calendar_mixed_event_and_empty_window_is_never_coverage_complete(tmp_path):
+    from scripts.collect_historical_suspension_resumption import annotate_requested_range_coverage
+
+    dates = ["20260102", "20260105"]
+    def provider(date):
+        if date == "20260102":
+            return [{"证券代码": "600000", "停牌时间": date}]
+        return []
+
+    result = collect(dates, tmp_path, provider=provider, sleep_seconds=0)
+    checked = annotate_requested_range_coverage(
+        result, dates, "20260102", "20260105", "test-trading-calendar"
+    )
+
+    assert checked["coverage"]["calendar_dates_enumerated"] == 2
+    assert checked["coverage"]["date_requests_completed"] == 2
+    assert checked["coverage"]["request_execution_complete"] is True
+    assert checked["coverage"]["empty_response_acquired_dates"] == 1
+    assert checked["counts"]["successful_dates"] == 1
+    assert checked["coverage"]["complete"] is False
+    assert checked["coverage"]["event_coverage_verified"] is False
+    assert checked["requested_range_coverage_verified"] is False
+    assert checked["full_history_coverage_verified"] is False
