@@ -10,6 +10,8 @@ on:
       - "tests/test_aggregate_collector_acceptance.py"
       - "scripts/collect_historical_suspension_resumption.py"
       - "tests/test_collect_historical_suspension_resumption.py"
+      - "scripts/build_suspension_acceptance_manifest.py"
+      - "tests/test_build_suspension_acceptance_manifest.py"
       - ".github/workflows/historical-suspension-resumption.yml"
       - "docs/33-COLLECTOR-ACCEPTANCE-CONTRACT.md"
       - ".github/workflows/collector-artifact-contract-tests.yml"
@@ -27,4 +29,4 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip pytest
-      - run: python -m pytest -q tests/test_validate_collector_artifact.py tests/test_collector_contract_registry.py tests/test_aggregate_collector_acceptance.py tests/test_collect_historical_suspension_resumption.py
+      - run: python -m pytest -q tests/test_validate_collector_artifact.py tests/test_collector_contract_registry.py tests/test_aggregate_collector_acceptance.py tests/test_collect_historical_suspension_resumption.py tests/test_build_suspension_acceptance_manifest.py
