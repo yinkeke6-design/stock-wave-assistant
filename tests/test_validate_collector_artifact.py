@@ -896,3 +896,39 @@ def test_every_registered_t3_domain_accepts_lightweight_feed_contract(tmp_path):
         path.write_text(json.dumps(manifest), encoding="utf-8")
         result = validate(path)
         assert result["status"] == "PASS", f"{dataset_id}: {result['errors']}"
+
+
+def test_github_run_verification_accepts_current_in_progress_run_only():
+    errors = []
+    payload = {
+        "id": 1001,
+        "status": "in_progress",
+        "conclusion": None,
+        "html_url": "https://github.com/owner/repo/actions/runs/1001",
+        "repository": {"full_name": "owner/repo"},
+        "head_sha": "a" * 40,
+    }
+    opener = lambda request, timeout: io.BytesIO(json.dumps(payload).encode("utf-8"))
+    verify_github_action_run(
+        "1001", "owner/repo", "token", "unit_test", errors, "a" * 40,
+        opener, current_run_id="1001",
+    )
+    assert errors == []
+
+
+def test_github_run_verification_rejects_other_in_progress_run():
+    errors = []
+    payload = {
+        "id": 1001,
+        "status": "in_progress",
+        "conclusion": None,
+        "html_url": "https://github.com/owner/repo/actions/runs/1001",
+        "repository": {"full_name": "owner/repo"},
+        "head_sha": "a" * 40,
+    }
+    opener = lambda request, timeout: io.BytesIO(json.dumps(payload).encode("utf-8"))
+    verify_github_action_run(
+        "1001", "owner/repo", "token", "unit_test", errors, "a" * 40,
+        opener, current_run_id="2002",
+    )
+    assert any("neither completed-success nor the current in-progress run" in item for item in errors)
