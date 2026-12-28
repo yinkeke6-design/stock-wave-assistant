@@ -92,6 +92,16 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
         if saved.get("schema_version") != 1 or not isinstance(saved.get("completed_tasks"), list):
             raise ValueError("invalid collector checkpoint; refusing unsafe restart")
         completed = set(saved["completed_tasks"])
+        saved_counts = saved.get("completed_task_row_counts")
+        # Legacy checkpoints did not bind completed tasks to durable row counts.
+        # Re-query them rather than risk silently skipping data lost after checkpoint.
+        if not isinstance(saved_counts, dict):
+            completed = set()
+            saved_counts = {}
+        elif any(not isinstance(v, int) or v < 1 for v in saved_counts.values()):
+            raise ValueError("invalid completed_task_row_counts; refusing unsafe restart")
+    else:
+        saved_counts = {}
     existing_keys: set[tuple[str, str, str]] = set()
     cumulative_rows = 0
     if data_path.exists():
@@ -105,6 +115,15 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
             digest = item.get("source_record_hash") or _record_hash(item.get("source_record", {}))
             existing_keys.add((item.get("report_period"), item.get("holder_category"), digest))
             cumulative_rows += 1
+    # Trust a completed task only if every expected source row is still durable.
+    actual_task_counts: dict[str, int] = {}
+    for report_period, holder_category, _digest in existing_keys:
+        task_id = f"{report_period}|{holder_category}"
+        actual_task_counts[task_id] = actual_task_counts.get(task_id, 0) + 1
+    for task_id in list(completed):
+        if actual_task_counts.get(task_id, 0) != saved_counts.get(task_id):
+            completed.discard(task_id)
+            saved_counts.pop(task_id, None)
     tasks: list[dict[str, Any]] = []
     counts = {"rows": 0, "new_rows": 0, "duplicate_rows": 0,
               "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
@@ -173,10 +192,12 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
                     counts["new_rows"] += added
                     counts["duplicate_rows"] += duplicates
                     completed.add(task_id)
+                    saved_counts[task_id] = len({_record_hash(row) for row in result})
                 tasks.append(task)
                 _atomic_json(checkpoint_path, {
                     "schema_version": 1,
                     "completed_tasks": sorted(completed),
+                    "completed_task_row_counts": saved_counts,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 })
     manifest = {
