@@ -60,3 +60,35 @@ def test_corrupt_checkpoint_fails_closed(tmp_path):
         pass
     else:
         assert False, "corrupt checkpoint must not silently reset completed-task state"
+
+
+def test_resume_requeries_when_completed_task_rows_are_truncated(tmp_path):
+    calls={"n":0}
+    def provider(symbol,date):
+        calls["n"]+=1
+        return [{"名次":1,"股东名称":"A"},{"名次":2,"股东名称":"B"}]
+    providers=(("top10",provider),)
+    collect(["sh600000"],["20241231"],tmp_path,providers=providers)
+    data=tmp_path/"shareholder_top10.jsonl"
+    original=data.read_text(encoding="utf-8").splitlines()
+    assert len(original)==2
+    data.write_text(original[0]+"\n",encoding="utf-8")
+    resumed=collect(["sh600000"],["20241231"],tmp_path,providers=providers)
+    rows=[json.loads(x) for x in data.read_text(encoding="utf-8").splitlines()]
+    assert calls["n"]==2
+    assert len(rows)==2
+    assert resumed["counts"]["skipped_completed"]==0
+    state=json.loads((tmp_path/"collector_state.json").read_text(encoding="utf-8"))
+    assert state["completed_task_row_counts"]["sh600000|20241231|top10"]==2
+
+
+def test_legacy_checkpoint_without_row_counts_is_requeried(tmp_path):
+    (tmp_path/"collector_state.json").write_text(json.dumps({
+        "schema_version":1,"completed_tasks":["sh600000|20241231|top10"]
+    }),encoding="utf-8")
+    calls={"n":0}
+    def provider(symbol,date):
+        calls["n"]+=1
+        return [{"名次":1,"股东名称":"A"}]
+    collect(["sh600000"],["20241231"],tmp_path,providers=(("top10",provider),))
+    assert calls["n"]==1
