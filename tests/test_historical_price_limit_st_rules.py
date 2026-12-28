@@ -58,7 +58,7 @@ def test_collector_retries_empty_task_and_preserves_prior_rows(tmp_path,monkeypa
     class OneBao:
         def query_history_k_data_plus(self,symbol,fields,**kwargs):
             return FakeRows([['2026-12-23',symbol,'1','1']])
-    def fake_limits(token,api,params,fields):
+    def fake_limits(token,api,params,fields,**kwargs):
         calls['limit']+=1
         return [] if calls['limit']==1 else [{'trade_date':params['trade_date'],'ts_code':'sh.600000','up_limit':11,'down_limit':9}]
     monkeypatch.setattr(mod,'post_all',fake_limits)
