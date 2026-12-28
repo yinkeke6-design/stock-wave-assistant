@@ -37,6 +37,9 @@ def post(token,api_name,params,fields,timeout=45):
     data=payload.get('data')
     if not isinstance(data,dict) or not isinstance(data.get('fields'),list) or not isinstance(data.get('items'),list): raise RuntimeError('invalid Tushare data envelope')
     return [dict(zip(data['fields'],item)) for item in data['items'] if isinstance(item,list) and len(item)==len(data['fields'])]
+def price_limit_task_id(trade_date,page_size=TUSHARE_STK_LIMIT_PAGE_SIZE):
+    return f'tushare:stk_limit:{trade_date}:page_size={page_size}:fields=trade_date,ts_code,up_limit,down_limit'
+
 def post_all(token,api_name,params,fields,page_size=TUSHARE_STK_LIMIT_PAGE_SIZE):
     rows=[]; offset=0
     while True:
@@ -114,7 +117,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None):
         else: counts['failed']+=1
         atomic_json(state_path,{'schema_version':1,'completed_tasks':sorted(completed),'updated_at':datetime.now(timezone.utc).isoformat()})
     for d in dates:
-        task_id=f'tushare:stk_limit:{d}:page_size={TUSHARE_STK_LIMIT_PAGE_SIZE}:fields=trade_date,ts_code,up_limit,down_limit'
+        task_id=price_limit_task_id(d)
         if task_id in completed:
             counts['skipped_completed_tasks']+=1; continue
         if not token:
