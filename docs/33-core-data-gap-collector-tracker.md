@@ -25,7 +25,7 @@ Updated 2026-12-27 from the CONTRACT-v2 registry, current collector branches and
 | 19 | `industry_supply_demand_profit_pool_history` | PR #165 | Run 52213753389 PASS：单日真实源624行，快照幂等与修订保留通过 | 部分价格和仓单样本；供需平衡与利润池尚未建立 |
 | 20 | `policy_news_original_source_archive` | PR #154 | Run 52213138054 PASS：6 tests；URL+payload hash不可变快照、fsync、幂等恢复与失败重试通过 | 本轮为mock测试，尚无最新真实官方feed烟测；全政策来源覆盖未验收 |
 | 21 | `financial_statement_restatement_versions` | PR #163 | partial candidate acquisition + resumable collector verified | 已采集15条重述候选；原报告、报告期、更正值和首次披露时点未关联 |
-| 22 | `corporate_action_event_history` | PR #145 | small sample | 3证券/2024–2026样本；不是全市场全历史 |
+| 22 | `corporate_action_event_history` | PR #145 | Run 52214442930 PASS：6 tests；3证券×3年共9任务，3条记录、6条queried_empty_unverified、0失败；9个不可变gzip任务chunk与聚合重建通过；artifact 18018006103 | 有界样本，不是全市场/全历史；退市证券、公司行动语义归一和严格PIT仍未证明 |
 | 23 | `issuer_legal_entity_control_asset_history` | PR #166 | bounded broad-window candidate run 51382200143; 799 rows | run 51382200143：该域799条候选；四域合计2,159条，最多3页/任务；artifact 17684638470（632,601,745 bytes）。候选不等于法律事实；全历史、normalized、PIT、强杀续采未验收。 |
 | 24 | `security_listing_delisting_name_change_history` | PR #166 | bounded broad-window candidate run 51382200143; 633 rows | run 51382200143：该域633条候选；最多3页/任务；artifact 17684638470。上市/退市/更名有效日期仍需交易所对账；全历史、normalized、PIT、强杀续采未验收。 |
 | 25 | `security_identifier_crosswalk_history` | PR #166 | bounded broad-window candidate run 51382200143; 362 rows | run 51382200143：该域362条候选；最多3页/任务；artifact 17684638470。代码映射和法律主体连续性未确认；全历史、normalized、PIT、强杀续采未验收。 |
