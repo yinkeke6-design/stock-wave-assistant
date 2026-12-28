@@ -90,9 +90,9 @@
     },
     {
       "dataset_id": "historical_suspension_resumption",
-      "collector_pr": "PR #152",
-      "status": "T2 accepted — bounded acquisition, raw/normalized integrity and forced cross-run resume verified; full event history and strict PIT not claimed",
-      "limitation": "T2有限范围通过：不要求连续全历史或严格PIT；本次真实来源查询、raw/normalized、稳定主键去重、manifest/hash、空响应/失败状态区分、强制kill跨进程恢复均通过。事件历史覆盖仍不完整；PDF只产生候选，未逐条核实；source_public_at/known_at仍UNKNOWN，strict_pit_ready=false。",
+      "collector_pr": "PR #152; PR #180",
+      "status": "T2 accepted — C1/C3/C4/C5/C7 verified on latest source-bound run; full event history and strict PIT not claimed",
+      "limitation": "T2有限范围通过：C2强制中断/恢复、C7 AkShare/CNINFO真实接口烟测及Actions run与collector_commit_sha绑定均通过。真实交易日历枚举8,793个日期；两日期样本恢复后duplicate_primary_keys=0。CNINFO归档1份原始PDF并产生1条事件日期候选，但event_dates_verified=false；source_public_at/known_at保持UNKNOWN。完整停复牌事件历史、全页公告覆盖和strict PIT均未证明。",
       "contract": {
         "C1": true,
         "C2": false,
@@ -102,10 +102,10 @@
         "C6": false,
         "C7": true,
         "contract_status": "pass_t2_limited",
-        "last_run_id": "52097275418",
-        "artifact": "suspension-resumption-contract-smoke-52097275418 / artifact 17970897594",
+        "last_run_id": "52212033743",
+        "artifact": "suspension-resumption-contract-smoke-52212033743 / artifact 18015828730",
         "coverage_model": "full_dump_per_symbol_or_window",
-        "blocker": "T2有限范围验收通过；完整停复牌事件历史未证明，PDF候选尚未逐条核实，source_public_at/known_at仍UNKNOWN。",
+        "blocker": "T2有限范围验收通过；C2全历史覆盖未证明（T2不强制全历史），CNINFO全页覆盖未证明，PDF事件日期仅候选，source_public_at/known_at仍UNKNOWN；strict_pit_ready=false。",
         "tier_acceptance_status": "PASS_LIMITED_SCOPE",
         "required_checks": [
           "C1",
@@ -123,7 +123,20 @@
         ],
         "full_history_verified": false,
         "strict_pit_ready": false,
-        "coverage_complete": false
+        "coverage_complete": false,
+        "evidence": {
+          "collector_commit_sha": "90f565ca4e82cff38a7b90f80426a6c5895f7b12",
+          "actions_run_head_sha": "90f565ca4e82cff38a7b90f80426a6c5895f7b12",
+          "artifact_id": 18015828730,
+          "artifact_sha256": "bec4536343275b018430972e731da64d39b08badc979798bdf282286abfd84ae",
+          "test_run": "52212033743",
+          "tests_passed": 37,
+          "live_smoke": "PASS",
+          "forced_kill_resume": "PASS",
+          "trading_calendar_dates_enumerated": 8793,
+          "cninfo_pdf_records": 1,
+          "event_dates_verified": false
+        }
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
