@@ -153,7 +153,7 @@
       "dataset_id": "historical_price_limit_rules",
       "collector_pr": "PR #167; PR #170",
       "status": "partial bounded BaoStock source pass; Tushare limit feed blocked",
-      "limitation": "BaoStock sample: 17 trade dates x 3 securities, 51 ST status rows, 0 price-limit rows; 17 price-limit tasks blocked by missing TUSHARE_TOKEN. End-date available universe only; no delisted coverage.",
+      "limitation": "BaoStock sample: 17 trade dates x 3 securities, 51 ST status rows, 0 price-limit rows; 17 price-limit tasks blocked by missing TUSHARE_TOKEN. End-date available universe only; no delisted coverage. 2026-12-28 checkpoint regression suite 6 tests PASS; Tushare real source remains blocked_credentials without TUSHARE_TOKEN.",
       "contract": {
         "C1": true,
         "C2": false,
@@ -179,13 +179,19 @@
         "artifact": "17692117553",
         "zip_sha256": "0d15021720513f17a20bb93f555e86d92cf19fa39eb5d7ec72442791c44614bd"
       },
-      "acceptance_tier": "T2_CORPORATE_CONTEXT"
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "checkpoint_test_run": {
+        "run": "52214354646",
+        "tests_passed": 6,
+        "head_sha": "8ca4ade5fda5c5097adb01466833b35147c2449a",
+        "note": "Tushare stk_limit checkpoint identity includes endpoint/date/page_size/fields; atomic checkpoint writes. No new Tushare live query because token unavailable."
+      }
     },
     {
       "dataset_id": "historical_st_board_rules",
       "collector_pr": "PR #167; PR #170",
       "status": "partial bounded BaoStock ST source pass",
-      "limitation": "51 daily ST status sample rows; not official rulebook/effective interval history, no full universe or PIT.",
+      "limitation": "51 daily ST status sample rows; not official rulebook/effective interval history, no full universe or PIT. 2026-12-28 checkpoint regression suite 6 tests PASS; Tushare real source remains blocked_credentials without TUSHARE_TOKEN.",
       "contract": {
         "C1": false,
         "C2": false,
@@ -206,7 +212,13 @@
         "st_status_rows": 51,
         "artifact": "17692117553"
       },
-      "acceptance_tier": "T2_CORPORATE_CONTEXT"
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "checkpoint_test_run": {
+        "run": "52214354646",
+        "tests_passed": 6,
+        "head_sha": "8ca4ade5fda5c5097adb01466833b35147c2449a",
+        "note": "Tushare stk_limit checkpoint identity includes endpoint/date/page_size/fields; atomic checkpoint writes. No new Tushare live query because token unavailable."
+      }
     },
     {
       "dataset_id": "announcement_fulltext_pdf_archive",
