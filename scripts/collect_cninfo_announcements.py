@@ -53,6 +53,23 @@ def has_more_pages(rows, total_pages=None, page=None, page_size=None):
     return bool(rows)
 
 
+def prepare_window_checkpoint(window_record, page_size):
+    """Never resume a page number under a different pagination size."""
+    previous_page_size = window_record.get("page_size")
+    next_page = int(window_record.get("next_page", 1))
+    changed = previous_page_size != page_size
+    legacy_unbound = previous_page_size is None and next_page > 1
+    if window_record.get("complete") is not True and (changed or legacy_unbound):
+        window_record["next_page"] = 1
+        window_record["pages_ok"] = 0
+        window_record["records_seen"] = 0
+        window_record["checkpoint_reset_reason"] = (
+            "page_size_changed" if previous_page_size is not None else "legacy_checkpoint_missing_page_size"
+        )
+    window_record["page_size"] = page_size
+    return changed or legacy_unbound
+
+
 def pit_fields(source_timestamp):
     return {
         "source_publish_timestamp": source_timestamp,
@@ -120,10 +137,12 @@ def main():
                 continue
             if window_record is None:
                 window_record = {"market": market, "start": window[1], "end": window[2],
-                                 "pages_ok": 0, "records_seen": 0, "next_page": 1, "unique_announcement_ids": [], "complete": False}
+                                 "page_size": a.page_size, "pages_ok": 0, "records_seen": 0,
+                                 "next_page": 1, "unique_announcement_ids": [], "complete": False}
                 manifest["queried_windows"].append(window_record)
                 windows_by_key[window] = window_record
             try:
+                prepare_window_checkpoint(window_record, a.page_size)
                 page = int(window_record.get("next_page", 1))
                 while page <= a.max_pages:
                     payload = query_page(market, lo, hi, page, a.page_size)
