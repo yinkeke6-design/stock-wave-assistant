@@ -227,9 +227,22 @@
    - CPI/PPI/GDP/M2改为raw provider-record与normalized双层快照，内容hash版本化，checkpoint在两层持久化后提交；相同快照幂等，修订保留新版本。
    - 最新Run 52213440467：6 tests PASS；真实四feed采集788行，empty=0、failed=0；artifact 18017800660。仅四个宏观feed，不代表完整宏观/行业序列。
 
-### 正在验证
+### 继续完成的批量修复
 
-- **行业商品价格/仓单（PR #165）**：已实现按交易日+feed版本化raw/normalized快照、fsync、checkpoint和幂等恢复；新增测试已提交，真实source smoke步骤正在加入并等待Actions。未取得最新提交成功结果前不计通过。
+7. **公司行动历史（PR #145）**
+   - 原gzip总文件在每次运行时被覆盖写；中断可能截断旧总文件而checkpoint仍认为任务完成。
+   - 现每个code×year任务独立写不可变gzip chunk，fsync后提交原子checkpoint；启动时校验chunk hash，损坏/缺失任务重新查询；总gzip从验证通过的chunks确定性重建。兼容旧checkpoint/旧gzip迁移。
+   - Run 52214442930：6 tests PASS；3证券×3年共9任务，3条记录、6条queried_empty_unverified、0失败；artifact 18018006103。
+
+8. **涨跌停/ST规则（PR #167）**
+   - Tushare stk_limit分页原先只按日期checkpoint；现任务身份绑定endpoint、date、page_size和字段，checkpoint原子写入/fsync。
+   - Run 52214354646：6 tests PASS。没有TUSHARE_TOKEN，本轮未做真实Tushare查询；仍保留blocked_credentials，不计来源通过。
+
+9. **行业商品价格/仓单（PR #165）**
+   - 按交易日+feed版本化raw/normalized快照，fsync、checkpoint、幂等恢复与修订保留。
+   - Run 52213753389：6 tests PASS；单日真实采集624行，empty=0、failed=0；artifact 18016803771。
+
+以上仍是各域局部组件和有限源样本证据，不代表对应T2/T1域合同完整通过。
 
 ### 下一轮共性扫描
 
