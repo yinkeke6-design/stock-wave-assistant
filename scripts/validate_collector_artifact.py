@@ -370,6 +370,7 @@ def validate_coverage_evidence(
 def verify_github_action_run(
     run_id: str, repository: str, token: str, label: str,
     errors: list[str], expected_head_sha: str, urlopen_fn: Any = None,
+    current_run_id: str | None = None,
 ) -> None:
     opener = urlopen_fn or urlopen
     url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}"
@@ -390,8 +391,13 @@ def verify_github_action_run(
         return
     if payload.get("id") != int(run_id):
         errors.append(f"{label} GitHub Actions API returned a different run id")
-    if payload.get("status") != "completed" or payload.get("conclusion") != "success":
-        errors.append(f"{label} GitHub Actions run is not completed with success conclusion")
+    status = payload.get("status")
+    is_current_run = current_run_id is not None and str(current_run_id) == str(run_id)
+    if status == "completed":
+        if payload.get("conclusion") != "success":
+            errors.append(f"{label} GitHub Actions run is not completed with success conclusion")
+    elif not (status == "in_progress" and is_current_run):
+        errors.append(f"{label} GitHub Actions run is neither completed-success nor the current in-progress run")
     if payload.get("html_url") != f"https://github.com/{repository}/actions/runs/{run_id}":
         errors.append(f"{label} GitHub Actions run URL does not match repository and run id")
     repo_data = payload.get("repository")
@@ -683,7 +689,11 @@ def validate(
                 for key in required_run_ids:
                     value = tests.get(key)
                     if isinstance(value, str) and value.isdigit():
-                        verify_github_action_run(value, repository, token, f"tests.{key}", errors, collector_commit_sha, urlopen_fn)
+                        verify_github_action_run(
+                            value, repository, token, f"tests.{key}", errors,
+                            collector_commit_sha, urlopen_fn,
+                            current_run_id=os.environ.get("GITHUB_RUN_ID"),
+                        )
         if not auxiliary_tier:
             resume_payload = load_json_evidence(
                 root, tests.get("forced_kill_resume_evidence"),
