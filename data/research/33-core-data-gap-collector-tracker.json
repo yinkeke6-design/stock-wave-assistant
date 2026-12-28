@@ -71,8 +71,8 @@
     {
       "dataset_id": "industry_supply_demand_profit_chain",
       "collector_pr": "PR #165",
-      "status": "partial real data",
-      "limitation": "624条现货基差/仓单/商品现货样本；利润池与完整供需未覆盖",
+      "status": "partial bounded real-source pass + raw/normalized snapshot checkpoint verified",
+      "limitation": "2026-12-23有界AkShare真实采集624行，涵盖部分现货价格/基差/上期所仓单；raw/normalized快照版本化、checkpoint、同快照幂等和修订保留已测试。全行业供需平衡、产能利用率、利润池仍未覆盖。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -81,12 +81,21 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "52213753389",
+        "artifact": "18016803771",
+        "blocker": "单日部分商品/仓单样本，不代表全行业供需、产能、库存、利润池或严格PIT；其他行业品类与历史日期待补。"
       },
-      "acceptance_tier": "T2_CORPORATE_CONTEXT"
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "latest_bounded_source_run": {
+        "run": "52213753389",
+        "trade_date": "20261223",
+        "rows": 624,
+        "empty_unverified": 0,
+        "failed": 0,
+        "artifact": "18016803771",
+        "tests_passed": 6
+      }
     },
     {
       "dataset_id": "historical_suspension_resumption",
@@ -297,8 +306,8 @@
     {
       "dataset_id": "research_visits_history",
       "collector_pr": "PR #157",
-      "status": "partial bounded real acquisition completed",
-      "limitation": "单日2026-12-23真实接口返回19条候选；AkShare测试及采集成功。仍非全历史覆盖，first_public_at/known_at未确认，PIT未通过。",
+      "status": "partial bounded real acquisition + date-partition checkpoint/resume verified",
+      "limitation": "2026-12-23有界AkShare真实查询返回123条候选；闭区间日期查询、逐日分区、分区哈希恢复和空/失败日期重试已测试。完整历史未回补；first_public_at/known_at未确认，PIT未通过。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -308,16 +317,16 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51402018678",
-        "artifact": "17692027628",
-        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+        "last_run_id": "52213494358",
+        "artifact": "18016997069",
+        "blocker": "当前仅有单日真实源样本；完整日期范围、raw/normalized严格合同、首次公开时间和严格PIT未证明。"
       },
       "latest_bounded_source_run": {
-        "run": "51402018678",
+        "run": "52213494358",
         "status": "candidate_rows_acquired",
-        "rows": 19,
-        "artifact": "17692027628",
-        "zip_sha256": "2d7f1a19c652404b3d3c4eaa653f282d1df972209ea8b5f9fe595549a5213e2d"
+        "rows": 123,
+        "artifact": "18016997069",
+        "tests_passed": 5
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
@@ -439,8 +448,8 @@
     {
       "dataset_id": "industry_price_inventory_capacity_history",
       "collector_pr": "PR #165",
-      "status": "partial real data",
-      "limitation": "现货价格/基差/上期所仓单；产能利用率与行业全覆盖缺失",
+      "status": "partial bounded real-source pass + raw/normalized snapshot checkpoint verified",
+      "limitation": "2026-12-23有界AkShare真实采集624行，涵盖部分现货价格/基差/上期所仓单；raw/normalized快照版本化、checkpoint、同快照幂等和修订保留已测试。全行业供需平衡、产能利用率、利润池仍未覆盖。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -449,18 +458,27 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "52213753389",
+        "artifact": "18016803771",
+        "blocker": "单日部分商品/仓单样本，不代表全行业供需、产能、库存、利润池或严格PIT；其他行业品类与历史日期待补。"
       },
-      "acceptance_tier": "T2_CORPORATE_CONTEXT"
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "latest_bounded_source_run": {
+        "run": "52213753389",
+        "trade_date": "20261223",
+        "rows": 624,
+        "empty_unverified": 0,
+        "failed": 0,
+        "artifact": "18016803771",
+        "tests_passed": 6
+      }
     },
     {
       "dataset_id": "industry_supply_demand_profit_pool_history",
       "collector_pr": "PR #165",
-      "status": "partial real data",
-      "limitation": "部分价格和仓单样本；供需平衡与利润池尚未建立",
+      "status": "partial bounded real-source pass + raw/normalized snapshot checkpoint verified",
+      "limitation": "2026-12-23有界AkShare真实采集624行，涵盖部分现货价格/基差/上期所仓单；raw/normalized快照版本化、checkpoint、同快照幂等和修订保留已测试。全行业供需平衡、产能利用率、利润池仍未覆盖。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -469,12 +487,21 @@
         "C5": false,
         "C6": false,
         "C7": false,
-        "contract_status": "not_started",
-        "last_run_id": null,
-        "artifact": null,
-        "blocker": "本轮未审计"
+        "contract_status": "partial",
+        "last_run_id": "52213753389",
+        "artifact": "18016803771",
+        "blocker": "单日部分商品/仓单样本，不代表全行业供需、产能、库存、利润池或严格PIT；其他行业品类与历史日期待补。"
       },
-      "acceptance_tier": "T2_CORPORATE_CONTEXT"
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "latest_bounded_source_run": {
+        "run": "52213753389",
+        "trade_date": "20261223",
+        "rows": 624,
+        "empty_unverified": 0,
+        "failed": 0,
+        "artifact": "18016803771",
+        "tests_passed": 6
+      }
     },
     {
       "dataset_id": "policy_news_original_source_archive",
@@ -636,8 +663,8 @@
     {
       "dataset_id": "macro_industry_market_time_series",
       "collector_pr": "PR #164; PR #165",
-      "status": "partial bounded live-source pass",
-      "limitation": "Four macro feeds yielded 788 rows; national macro only, not full industry/market series; no revision history or PIT.",
+      "status": "partial bounded real-source pass + raw/normalized snapshot checkpoint verified",
+      "limitation": "CPI/PPI/GDP/M2四个AkShare feed真实采集788行；原始provider-record与normalized版本快照、内容hash、checkpoint和幂等恢复已测试。行业价格/库存/产能/利润池及宏观修订首发PIT仍未覆盖。",
       "contract": {
         "C1": false,
         "C2": false,
@@ -647,17 +674,17 @@
         "C6": false,
         "C7": false,
         "contract_status": "partial",
-        "last_run_id": "51402263712",
-        "artifact": "17691793535",
-        "blocker": "Bounded source sample only; full history, raw+normalized CONTRACT layer, complete manifest, strict PIT and forced-kill cross-run recovery not all proven."
+        "last_run_id": "52213440467",
+        "artifact": "18017800660",
+        "blocker": "仅四个宏观feed的有限采集；完整行业/市场序列、发布日历、修订历史和strict PIT未证明。"
       },
       "latest_bounded_source_run": {
-        "run": "51402263712",
+        "run": "52213440467",
         "rows": 788,
         "empty_unverified": 0,
         "failed": 0,
-        "artifact": "17691793535",
-        "zip_sha256": "95ba6636bcb9f0d6fb3e84674d59ecfd83457f24cdfe3e236a02ec0378c6f864"
+        "artifact": "18017800660",
+        "tests_passed": 6
       },
       "next_run": "51402263712",
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
