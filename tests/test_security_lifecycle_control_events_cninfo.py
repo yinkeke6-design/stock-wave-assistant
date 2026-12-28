@@ -180,7 +180,7 @@ def test_completed_task_requeries_when_lifecycle_jsonl_row_is_missing(tmp_path, 
     data=tmp_path/"security_lifecycle_control_candidates.jsonl"
     rows=[json.loads(x) for x in data.read_text().splitlines()]
     target=first["tasks"][0]
-    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\\n" for row in rows
+    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in rows
                             if not (row["dataset_id"]==target["dataset_id"] and row["announcement_id"]==target["keyword"]+"-sh")),encoding="utf-8")
     before=len(calls)
     second=mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),max_pages=2)
