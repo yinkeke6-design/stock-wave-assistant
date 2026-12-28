@@ -56,6 +56,11 @@ jobs:
           python scripts/collect_historical_suspension_resumption.py \
             --start-date "$START_DATE" --end-date "$END_DATE" \
             --output suspension-output
+      - name: Build fail-closed CONTRACT-v1 artifact manifest
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python scripts/build_suspension_acceptance_manifest.py --output suspension-output
+
       - name: Upload cross-run checkpoint
         if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
@@ -67,6 +72,7 @@ jobs:
             suspension-output/normalized.jsonl
             suspension-output/tasks/
             suspension-output/run_summary.json
+            suspension-output/manifest.json
           if-no-files-found: warn
           retention-days: 90
           overwrite: true
