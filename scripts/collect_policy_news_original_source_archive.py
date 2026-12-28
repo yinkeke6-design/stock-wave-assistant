@@ -103,6 +103,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
             raise ValueError("invalid policy-feed checkpoint; refusing unsafe restart")
     else:
         checkpoint = {"schema_version": 1, "snapshots": []}
+        atomic_write_json(checkpoint_path, checkpoint)
     known = {x.get("snapshot_key"): x for x in checkpoint["snapshots"] if isinstance(x, dict)}
     sources = []
     counts = {"feeds_acquired": 0, "items": 0, "failed": 0, "unchanged": 0, "recovered": 0}
