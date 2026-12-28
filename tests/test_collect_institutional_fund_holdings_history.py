@@ -79,7 +79,7 @@ def test_resume_requeries_when_completed_task_rows_are_truncated(tmp_path):
     data = tmp_path / "institutional_holdings.jsonl"
     original = data.read_text(encoding="utf-8").splitlines()
     assert len(original) == 2
-    data.write_text(original[0] + "\\n", encoding="utf-8")
+    data.write_text(original[0] + "\n", encoding="utf-8")
     resumed = collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
     rows = [json.loads(x) for x in data.read_text(encoding="utf-8").splitlines()]
     assert calls["n"] == 2
