@@ -311,7 +311,7 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "PR #156 now has per-period/category append-only deduplication, retryable empty/failed tasks and atomic checkpoint. PR #187 adds per-task unique source-row counts and safe re-query for truncated output/legacy checkpoints; initial regression exposed a fixture newline bug, corrected in commit 2f14db2a00ea409199a81a9b007c31225615fad4; latest Actions run pending. Full historical quarterly coverage, filing-level facts, source-bound contract artifact and strict PIT remain unproven."
+        "blocker": "PR #156 has per-period/category append-only deduplication, retryable empty/failed tasks and atomic checkpoint. PR #187 adds per-task unique source-row counts and safe re-query for truncated output/legacy checkpoints; latest run 52224670671 PASS: 9 tests. Full historical quarterly coverage, filing-level facts, source-bound domain contract artifact and strict PIT remain unproven."
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
