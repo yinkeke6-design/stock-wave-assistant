@@ -104,3 +104,26 @@ T3要求：来源可识别；字段和单位稳定；原始/规范化数据分�
 - 未经用户明确授权，不合并main、不生产部署。
 - 未经用户明确调整采集阶段门禁，不启动正式全市场全历史批量回补。
 - 策略实盘批准仍由独立回测、PIT、成本、滑点、退市、涨跌停和样本外门禁决定；任何采集器PASS都不能替代策略审批。
+\n## 33域统一汇总器与产物目录约定
+
+统一汇总器入口：`python scripts/aggregate_collector_acceptance.py <artifact-root>`。
+
+每个域的真实采集运行应将自己的验收产物放在独立目录，目录内包含 `manifest.json` 及manifest引用的raw、normalized和证据文件；推荐目录结构为：
+
+```text
+<artifact-root>/
+  <dataset_id>/
+    manifest.json
+    raw.jsonl
+    normalized.jsonl
+    evidence/
+```
+
+汇总器按manifest中的dataset_id归入固定33域注册表，并逐域调用现有只读validator。规则为：
+- 找不到manifest：`NOT_RUN`，绝不视为PASS。
+- 单个manifest校验失败：`BLOCKED`。
+- 同一dataset_id出现多个manifest：`BLOCKED`，不擅自挑选“最好”的一次运行。
+- 未注册或无法读取的manifest：额外列为`BLOCKED`。
+- 只有33个注册域全部各有唯一manifest且逐个validator PASS，汇总结果才允许`all_registered_domains_pass=true`。
+
+本汇总器只汇总传入目录中的产物，不会自动下载其他Actions运行的artifact，也不会触发采集。生产验收必须先由采集工作流将完整artifact bundle下载/汇集到同一目录，再运行汇总器；使用`--skip-github-run-verification`仅限离线开发诊断，不能作为正式验收依据。
