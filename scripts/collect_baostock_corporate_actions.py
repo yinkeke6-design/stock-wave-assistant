@@ -179,13 +179,25 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
     if shard_count < 1 or not 0 <= shard_index < shard_count:
         raise ValueError("Invalid shard index/count")
     socket.setdefaulttimeout(30)
-    root = Path(output); root.mkdir(parents=True, exist_ok=True)
-    checkpoint_dir = root / "checkpoints"; checkpoint_dir.mkdir(exist_ok=True)
+    root = Path(output)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "chunks").mkdir(exist_ok=True)
     checkpoint_path = root / "checkpoint.json"
+    raw_path = root / f"corporate-actions-shard-{shard_index}.jsonl.gz"
     state = safe_read(checkpoint_path)
-    done = set(state.get("completed_tasks", []))
+    if state and (state.get("shard_index") != shard_index or state.get("shard_count") != shard_count):
+        raise RuntimeError("checkpoint shard identity mismatch; refusing unsafe resume")
+    migrate_legacy_archive(root, raw_path, state)
+    task_chunks, done, invalid_chunks = verify_task_chunks(root, state)
+    if invalid_chunks or state.get("completed_tasks") != sorted(done):
+        atomic_json(checkpoint_path, {
+            "schema_version": 1, "shard_index": shard_index, "shard_count": shard_count,
+            "completed_tasks": sorted(done), "task_chunks": task_chunks,
+            "recovered_invalid_chunks": invalid_chunks, "updated_at": date.today().isoformat(),
+        })
+
     login()
-    errors, observations = [], []
+    errors = []
     try:
         fields, rows = read_result(bs.query_stock_basic())
         universe = []
@@ -193,71 +205,87 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
         for row in rows:
             item = dict(zip(fields, row))
             if item.get("type") == "1" and item.get("code") and item["code"] not in seen:
-                seen.add(item["code"]); universe.append(item)
+                seen.add(item["code"])
+                universe.append(item)
         universe, tasks = build_code_year_tasks(universe, start_year, end_year, shard_index, shard_count)
         if max_securities:
             universe = universe[:max_securities]
-            allowed = {x["code"] for x in universe}
-            tasks = [t for t in tasks if t[0] in allowed]
-        raw_path = root / f"corporate-actions-shard-{shard_index}.jsonl.gz"
-        existing = {}
-        if raw_path.exists():
-            with gzip.open(raw_path, "rt", encoding="utf-8") as f:
-                for line in f:
-                    obj = json.loads(line)
-                    existing[obj["task_id"]] = obj
+            allowed = {item["code"] for item in universe}
+            tasks = [task for task in tasks if task[0] in allowed]
+
         queried = empty = failed = record_count = 0
-        with gzip.open(raw_path, "wt", encoding="utf-8") as out:
-            for obj in existing.values():
-                out.write(json.dumps(obj, ensure_ascii=False) + "\n")
-            for n, (code, year) in enumerate(tasks, 1):
-                task_id = f"{code}:{year}:report"
-                if task_id in done and task_id in existing:
-                    continue
-                print(f"[DIVIDEND] shard={shard_index}/{shard_count} {n}/{len(tasks)} {task_id}", flush=True)
-                last = None
-                for attempt in range(1, 5):
-                    try:
-                        flds, data = read_result(bs.query_dividend_data(code=code, year=year, yearType="report"))
-                        last = None
-                        break
-                    except Exception as exc:
-                        last = str(exc)
-                        if attempt < 4:
-                            try: bs.logout()
-                            except Exception: pass
-                            time.sleep(min(3 * attempt, 15))
-                            login()
-                if last:
-                    failed += 1
-                    errors.append({"task_id": task_id, "error": last})
-                    continue
-                captured_at = date.today().isoformat()
-                payload = {
-                    "task_id": task_id, "code": code, "year": year,
-                    "query_type": "report", "source": "BaoStock query_dividend_data",
-                    "queried_at": captured_at,
-                    "status": "records" if data else "queried_empty_unverified",
-                    "fields": flds, "rows": data,
-                }
-                line = json.dumps(payload, ensure_ascii=False)
-                out.write(line + "\n"); out.flush()
-                existing[task_id] = payload
-                done.add(task_id); queried += 1; record_count += len(data)
-                if not data: empty += 1
-                atomic_json(checkpoint_path, {
-                    "schema_version": 1, "shard_index": shard_index, "shard_count": shard_count,
-                    "completed_tasks": sorted(done), "updated_at": captured_at
-                })
-                if delay: time.sleep(delay)
+        for n, (code, year) in enumerate(tasks, 1):
+            task_id = f"{code}:{year}:report"
+            if task_id in done:
+                continue
+            print(f"[DIVIDEND] shard={shard_index}/{shard_count} {n}/{len(tasks)} {task_id}", flush=True)
+            last = None
+            for attempt in range(1, 5):
+                try:
+                    result_fields, data = read_result(bs.query_dividend_data(code=code, year=year, yearType="report"))
+                    last = None
+                    break
+                except Exception as exc:
+                    last = str(exc)
+                    if attempt < 4:
+                        try:
+                            bs.logout()
+                        except Exception:
+                            pass
+                        time.sleep(min(3 * attempt, 15))
+                        login()
+            if last:
+                failed += 1
+                errors.append({"task_id": task_id, "error": last})
+                continue
+
+            captured_at = datetime.now().astimezone().isoformat()
+            payload = {
+                "task_id": task_id, "code": code, "year": year,
+                "query_type": "report", "source": "BaoStock query_dividend_data",
+                "queried_at": captured_at,
+                "status": "records" if data else "queried_empty_unverified",
+                "fields": result_fields, "rows": data,
+            }
+            encoded = task_chunk_bytes(payload)
+            chunk_path = task_chunk_path(root, task_id)
+            atomic_bytes(chunk_path, encoded)
+            task_chunks[task_id] = {
+                "file": str(chunk_path.relative_to(root)),
+                "sha256": hashlib.sha256(encoded).hexdigest(),
+                "status": payload["status"],
+                "row_count": len(data),
+                "captured_at": captured_at,
+            }
+            done.add(task_id)
+            queried += 1
+            record_count += len(data)
+            if not data:
+                empty += 1
+            # The immutable per-task chunk is durable before checkpoint completion.
+            atomic_json(checkpoint_path, {
+                "schema_version": 1, "shard_index": shard_index, "shard_count": shard_count,
+                "completed_tasks": sorted(done), "task_chunks": task_chunks,
+                "updated_at": captured_at,
+            })
+            if delay:
+                time.sleep(delay)
     finally:
-        try: bs.logout()
-        except Exception: pass
+        try:
+            bs.logout()
+        except Exception:
+            pass
+
+    # Rebuild the compressed aggregate from verified immutable task chunks.
+    rebuild_raw_archive(root, raw_path, task_chunks)
     inventory = []
-    for p in sorted(root.glob("*")):
-        if p.is_file():
-            inventory.append({"path": p.name, "bytes": p.stat().st_size,
-                              "sha256": hashlib.sha256(p.read_bytes()).hexdigest()})
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and not path.name.endswith(".tmp"):
+            inventory.append({
+                "path": str(path.relative_to(root)),
+                "bytes": path.stat().st_size,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            })
     manifest = {
         "schema_version": 1, "domain": "corporate_action_event_history",
         "source": "BaoStock query_dividend_data(code, year, yearType=report)",
@@ -267,15 +295,18 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
         "completed_tasks": len(done), "queried_this_run": queried,
         "queried_empty_unverified": empty, "failed_tasks_this_run": failed,
         "records_this_run": record_count, "errors": errors,
+        "checkpoint_file": checkpoint_path.name,
+        "checkpoint_sha256": hashlib.sha256(checkpoint_path.read_bytes()).hexdigest(),
         "strict_pit_ready": False,
         "limitations": [
             "BaoStock report-year query is not a complete exchange-original corporate-action archive.",
             "Empty responses are unverified, not proof of no corporate action.",
             "The provider does not supply a verified first-public timestamp for every row; strict PIT is false.",
             "Dividend proposal, approval, implementation and ex-date semantics must be normalized separately.",
-            "Universe completeness including delisted securities requires independent exchange reconciliation."
+            "Universe completeness including delisted securities requires independent exchange reconciliation.",
+            "Each task is stored as an immutable gzip chunk; the aggregate archive is rebuilt from hash-verified chunks after resume.",
         ],
-        "file_inventory": inventory
+        "file_inventory": inventory,
     }
     atomic_json(root / "manifest.json", manifest)
     print(json.dumps(manifest, ensure_ascii=False, indent=2), flush=True)
