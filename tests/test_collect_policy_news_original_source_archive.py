@@ -34,3 +34,52 @@ def test_collect_archives_raw_and_parsed(tmp_path):
     assert result["counts"]["items"] == 1
     assert (tmp_path / result["sources"][0]["raw_file"]).read_bytes() == RSS
     assert result["strict_pit_ready"] is False
+
+
+def test_identical_feed_snapshot_is_idempotent_across_runs(tmp_path):
+    class Response(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *args): self.close()
+    def opener(request, timeout):
+        return Response(RSS)
+    first = collect(["https://www.gov.cn/rss.xml"], tmp_path, opener=opener)
+    second = collect(["https://www.gov.cn/rss.xml"], tmp_path, opener=opener)
+    rows = (tmp_path / "policy_feed_items.jsonl").read_text(encoding="utf-8").splitlines()
+    checkpoint = __import__("json").loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert first["counts"]["items"] == 1
+    assert second["counts"]["unchanged"] == 1
+    assert len(rows) == 1
+    assert len(checkpoint["snapshots"]) == 1
+
+
+def test_changed_feed_payload_is_archived_as_a_new_snapshot(tmp_path):
+    class Response(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *args): self.close()
+    changed = RSS.replace(b"Policy A", b"Policy B")
+    payloads = iter([RSS, changed])
+    def opener(request, timeout):
+        return Response(next(payloads))
+    collect(["https://www.gov.cn/rss.xml"], tmp_path, opener=opener)
+    second = collect(["https://www.gov.cn/rss.xml"], tmp_path, opener=opener)
+    rows = [__import__("json").loads(x) for x in (tmp_path / "policy_feed_items.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert second["counts"]["feeds_acquired"] == 1
+    assert len(rows) == 2
+    assert {x["source_item"]["title"] for x in rows} == {"Policy A", "Policy B"}
+
+
+def test_failed_feed_is_not_checkpointed_and_can_retry(tmp_path):
+    class Response(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *args): self.close()
+    def fail(request, timeout):
+        raise OSError("temporary feed outage")
+    failed = collect(["https://www.gov.cn/rss.xml"], tmp_path, opener=fail)
+    checkpoint = __import__("json").loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert failed["counts"]["failed"] == 1
+    assert checkpoint["snapshots"] == []
+    def succeed(request, timeout):
+        return Response(RSS)
+    recovered = collect(["https://www.gov.cn/rss.xml"], tmp_path, opener=succeed)
+    assert recovered["counts"]["feeds_acquired"] == 1
+    assert recovered["counts"]["failed"] == 0
