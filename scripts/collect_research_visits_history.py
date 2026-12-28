@@ -191,10 +191,9 @@ def collect(start_date, output_dir, provider=None, retries=3, sleep_seconds=1.0,
             "This feed may omit filings, private visits and historical revisions.",
         ],
     }
-    atomic_write(output_dir / "manifest.json", (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     if len(dates) == 1:
         manifest["row_count"] = counts["rows"]
-        manifest["attempts"] = total_attempts
+    atomic_write(output_dir / "manifest.json", (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     return manifest
 
 
