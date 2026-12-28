@@ -61,7 +61,7 @@ def build(output: Path, source: Path) -> dict:
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     commit_sha = os.environ.get("GITHUB_SHA", "")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
-    live_executed = bool(run_id and commit_sha and summary.get("dates_acquired_this_run") is not None)
+    live_executed = bool(run_id and commit_sha and isinstance(summary.get("dates_acquired_this_run"), int) and summary["dates_acquired_this_run"] > 0)
     resume_verified = os.environ.get("LONGXING_RESUME_VERIFIED", "").lower() == "true"
     normalized_rows = [
         json.loads(line) for line in normalized_path.read_text(encoding="utf-8").splitlines()
