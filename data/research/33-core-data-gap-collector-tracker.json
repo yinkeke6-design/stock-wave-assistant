@@ -277,8 +277,8 @@
     },
     {
       "dataset_id": "shareholder_top10_and_control_changes",
-      "collector_pr": "PR #158; PR #166",
-      "status": "partial candidate",
+      "collector_pr": "PR #158; PR #166; PR #186",
+      "status": "collector + bounded sample; checkpoint truncation recovery hardening added",
       "limitation": "单证券单季度前十大股东样本；控制权变更候选公告",
       "contract": {
         "C1": false,
@@ -291,14 +291,14 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "PR #158 collector previously trusted completed task IDs without checking durable JSONL row counts. PR #186 adds per-task unique source-row counts and re-query on truncation/legacy checkpoint; latest run 52223985348 passed 8 tests. Still no full-market/quarterly historical coverage, issuer/control relationship verification, first_public_at/known_at, strict PIT, or source-bound domain contract artifact."
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
     {
       "dataset_id": "institutional_fund_holdings",
-      "collector_pr": "PR #156",
-      "status": "collector + tests",
+      "collector_pr": "PR #156; PR #187",
+      "status": "collector + tests; checkpoint truncation recovery hardening in CI",
       "limitation": "季度机构持仓接口；全市场季度历史真实采集待核验",
       "contract": {
         "C1": false,
@@ -311,7 +311,7 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "本轮未审计"
+        "blocker": "PR #156 now has per-period/category append-only deduplication, retryable empty/failed tasks and atomic checkpoint. PR #187 adds per-task unique source-row counts and safe re-query for truncated output/legacy checkpoints; initial regression exposed a fixture newline bug, corrected in commit 2f14db2a00ea409199a81a9b007c31225615fad4; latest Actions run pending. Full historical quarterly coverage, filing-level facts, source-bound contract artifact and strict PIT remain unproven."
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
