@@ -18,3 +18,15 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip pytest
       - run: python -m pytest -q tests/test_collect_industry_commodity_price_inventory.py
+      - name: Install AkShare for bounded source smoke
+        run: python -m pip install akshare
+      - name: Collect one bounded commodity observation date
+        run: python scripts/collect_industry_commodity_price_inventory.py --trade-date 20261223 --output-dir artifacts/industry-commodity-source-smoke
+      - name: Upload bounded source evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: industry-commodity-source-smoke
+          path: artifacts/industry-commodity-source-smoke/
+          if-no-files-found: warn
+          retention-days: 14
