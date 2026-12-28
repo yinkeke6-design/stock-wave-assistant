@@ -17,3 +17,37 @@ def test_bad_date_rejected(tmp_path):
     try: collect('2026-12-23',tmp_path,providers={})
     except ValueError: pass
     else: assert False
+
+def test_identical_daily_provider_snapshots_are_idempotent(tmp_path):
+    providers = {"daily_spot_basis": lambda: [{"symbol": "CU", "spot_price": 80000, "date": "20261223"}]}
+    first = collect("20261223", tmp_path, providers=providers)
+    second = collect("20261223", tmp_path, providers=providers)
+    rows = (tmp_path / "industry_commodity_observations.jsonl").read_text(encoding="utf-8").splitlines()
+    assert first["counts"]["new_rows"] == 1
+    assert second["counts"]["unchanged"] == 1
+    assert len(rows) == 1
+
+
+def test_changed_daily_provider_snapshot_preserves_revision(tmp_path):
+    payloads = iter([
+        [{"symbol": "CU", "spot_price": 80000, "date": "20261223"}],
+        [{"symbol": "CU", "spot_price": 80100, "date": "20261223"}],
+    ])
+    first = collect("20261223", tmp_path, providers={"daily_spot_basis": lambda: next(payloads)})
+    second = collect("20261223", tmp_path, providers={"daily_spot_basis": lambda: next(payloads)})
+    rows = [json.loads(x) for x in (tmp_path / "industry_commodity_observations.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert first["counts"]["rows"] == 1
+    assert second["counts"]["rows"] == 2
+    assert {x["source_record"]["spot_price"] for x in rows} == {80000, 80100}
+
+
+def test_empty_commodity_feed_is_retryable(tmp_path):
+    calls = []
+    def empty():
+        calls.append(1)
+        return []
+    collect("20261223", tmp_path, providers={"daily_spot_basis": empty})
+    collect("20261223", tmp_path, providers={"daily_spot_basis": empty})
+    assert len(calls) == 2
+    checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert checkpoint["snapshots"] == []
