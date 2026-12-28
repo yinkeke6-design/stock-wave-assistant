@@ -69,17 +69,79 @@ def write_durable(path, content, binary=False):
         handle.flush()
         os.fsync(handle.fileno())
 
+def _load_verified_output(root, data_path):
+    """Load only rows whose referenced immutable PDF still exists and matches its hash."""
+    valid_lines = []
+    seen = set()
+    changed = False
+    if data_path.exists():
+        for line_no, line in enumerate(data_path.read_text(encoding='utf-8').splitlines(), 1):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            pdf_path = root / str(row.get('pdf_path') or '')
+            expected_hash = row.get('sha256')
+            if not pdf_path.is_file() or not expected_hash or hashlib.sha256(pdf_path.read_bytes()).hexdigest() != expected_hash:
+                changed = True
+                continue
+            valid_lines.append(line)
+            seen.add((row.get('dataset_id'), str(row.get('announcement_id'))))
+    if changed:
+        temp = data_path.with_name(data_path.name + '.repair.tmp')
+        with temp.open('w', encoding='utf-8') as handle:
+            for line in valid_lines:
+                handle.write(line + '\\n')
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp, data_path)
+        dir_fd = os.open(str(data_path.parent), os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    return seen
+
+
+def _completed_task_output_is_intact(task, raw_pages_by_task, seen):
+    """A completed task is skippable only when every saved page and PDF-backed row exists."""
+    if task.get('terminal_page_verified') is not True:
+        return False
+    key = (task.get('dataset_id'), task.get('keyword'), task.get('market'),
+           task.get('start'), task.get('end'), task.get('page_size'))
+    pages = raw_pages_by_task.get(key, {})
+    completed_pages = set(task.get('completed_pages') or [])
+    if not completed_pages or not completed_pages.issubset(pages):
+        return False
+    for page in completed_pages:
+        payload = pages[page]
+        for item in payload.get('announcements') or []:
+            aid = str(item.get('announcementId') or '').strip()
+            rel = str(item.get('adjunctUrl') or '').lstrip('/')
+            if not aid or not rel or (task.get('dataset_id'), aid) not in seen:
+                return False
+    return True
+
+
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200,delay=.2):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
     if not markets or any(m not in MARKETS for m in markets): raise ValueError('markets must be sz, sh or bj')
     root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
-    data=root/'company_operating_evidence.jsonl'; raw_pages=root/'cninfo_raw_pages.jsonl'; task_file=root/'tasks.jsonl'; seen=set(); tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
-    if data.exists():
-        for line in data.read_text(encoding='utf-8').splitlines():
-            if not line.strip(): continue
-            saved=json.loads(line); seen.add((saved.get('dataset_id'),str(saved.get('announcement_id'))))
+    data=root/'company_operating_evidence.jsonl'; raw_pages=root/'cninfo_raw_pages.jsonl'; task_file=root/'tasks.jsonl'; tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
+    seen=_load_verified_output(root,data)
+    for line in data.read_text(encoding='utf-8').splitlines() if data.exists() else []:
+        if line.strip():
+            saved=json.loads(line)
             if saved.get('dataset_id') in counts: counts[saved['dataset_id']]+=1
+    raw_pages_by_task={}
+    if raw_pages.exists():
+        for line_no,line in enumerate(raw_pages.read_text(encoding='utf-8').splitlines(),1):
+            if not line.strip(): continue
+            saved=json.loads(line)
+            if saved.get('page_size') is None:
+                continue
+            key=(saved.get('dataset_id'),saved.get('keyword'),saved.get('market'),saved.get('start'),saved.get('end'),saved.get('page_size'))
+            raw_pages_by_task.setdefault(key,{})[int(saved.get('page') or 0)]=saved.get('payload') or {}
     previous_tasks={}
     if task_file.exists():
         for line in task_file.read_text(encoding='utf-8').splitlines():
@@ -101,7 +163,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                'status':'running','resumed':bool(prior),'terminal_page_verified':False}
          try:
           while pages_this_run<max_pages:
-           payload=query(keyword,market,start,end,page,page_size); append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page':page,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'CNINFO','payload':payload}); rows=payload['announcements']; total=int(payload.get('totalpages') or 0)
+           payload=query(keyword,market,start,end,page,page_size); append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,'page':page,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'CNINFO','payload':payload}); rows=payload['announcements']; total=int(payload.get('totalpages') or 0)
            task['pages_ok']+=1; task['rows_seen']+=len(rows); pages_this_run+=1
            page_failed=False
            for item in rows:
