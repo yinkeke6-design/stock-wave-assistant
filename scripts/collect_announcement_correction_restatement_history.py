@@ -57,18 +57,71 @@ def extract_pdf_text(body):
     except Exception as exc:
         return {'text':'','pages':0,'status':'failed','error':f'{type(exc).__name__}: {exc}'}
 
+
+def _load_verified_output(root, data_path):
+    """Discard JSONL rows whose PDF or extracted text artifact is missing or corrupt."""
+    valid_lines=[]; seen=set(); changed=False
+    if data_path.exists():
+        for line in data_path.read_text(encoding='utf-8').splitlines():
+            if not line.strip(): continue
+            row=json.loads(line)
+            pdf_path=root/str(row.get('pdf_path') or '')
+            expected=row.get('sha256')
+            valid=pdf_path.is_file() and expected and hashlib.sha256(pdf_path.read_bytes()).hexdigest()==expected
+            text_path=row.get('text_path')
+            if valid and row.get('text_extraction_status')=='extracted':
+                target=root/str(text_path or '')
+                text_hash=row.get('text_sha256')
+                valid=target.is_file() and text_hash and hashlib.sha256(target.read_bytes()).hexdigest()==text_hash
+            if not valid:
+                changed=True
+                continue
+            valid_lines.append(line)
+            seen.add((row.get('dataset_id'),str(row.get('announcement_id'))))
+    if changed:
+        temp=data_path.with_name(data_path.name+'.repair.tmp')
+        with temp.open('w',encoding='utf-8') as handle:
+            for line in valid_lines: handle.write(line+'\\n')
+            handle.flush(); os.fsync(handle.fileno())
+        os.replace(temp,data_path)
+        fd=os.open(str(data_path.parent),os.O_RDONLY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+    return seen
+
+def _completed_task_output_is_intact(task, raw_by_task, seen):
+    if task.get('terminal_empty_page_seen') is not True: return False
+    key=(task.get('dataset_id'),task.get('keyword'),task.get('market'),task.get('start'),task.get('end'),task.get('page_size'))
+    pages=raw_by_task.get(key,{})
+    required=set(range(1,int(task.get('pages_ok') or 0)+1))
+    if not required or not required.issubset(pages): return False
+    for page in required:
+        for item in pages[page].get('announcements') or []:
+            aid=str(item.get('announcementId') or '').strip()
+            rel=str(item.get('adjunctUrl') or '').lstrip('/')
+            if not aid or not rel or (task.get('dataset_id'),aid) not in seen: return False
+    return True
+
 def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100,delay=.2):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
     if not markets or any(x not in ('sz','sh','bj') for x in markets): raise ValueError('invalid market')
     root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
     data=root/'correction_restatement_candidates.jsonl'; task_file=root/'tasks.jsonl'; raw_pages=root/'raw_pages.jsonl'
-    tasks=[]; errors=[]; counts={k:0 for k in SEARCHES}; seen=set(); previous_tasks={}
+    tasks=[]; errors=[]; counts={k:0 for k in SEARCHES}; seen=_load_verified_output(root,data); previous_tasks={}
     if data.exists():
         for line in data.read_text(encoding='utf-8').splitlines():
+            if line.strip():
+                saved=json.loads(line)
+                if saved.get('dataset_id') in counts: counts[saved['dataset_id']]+=1
+    raw_by_task={}
+    if raw_pages.exists():
+        for line in raw_pages.read_text(encoding='utf-8').splitlines():
             if not line.strip(): continue
-            saved=json.loads(line); seen.add((saved.get('dataset_id'),str(saved.get('announcement_id'))))
-            if saved.get('dataset_id') in counts: counts[saved['dataset_id']]+=1
+            saved=json.loads(line)
+            if saved.get('page_size') is None: continue
+            key=(saved.get('dataset_id'),saved.get('keyword'),saved.get('market'),saved.get('start'),saved.get('end'),saved.get('page_size'))
+            raw_by_task.setdefault(key,{})[int(saved.get('page') or 0)]=saved.get('payload') or {}
     if task_file.exists():
         for line in task_file.read_text(encoding='utf-8').splitlines():
             if line.strip():
@@ -80,8 +133,11 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
        for keyword in keywords:
         for market in markets:
          task_key=(domain,keyword,market,start,end,page_size); prior=previous_tasks.get(task_key)
-         if prior and prior.get('status')=='candidate_rows_acquired' and prior.get('terminal_empty_page_seen') is True:
+         if prior and prior.get('status')=='candidate_rows_acquired' and _completed_task_output_is_intact(prior,raw_by_task,seen):
           tasks.append(prior); continue
+         # Never trust an old completion marker when its raw pages or durable rows are missing.
+         if prior and prior.get('status')=='candidate_rows_acquired':
+          prior=None
          page=int(prior.get('next_page',1)) if prior else 1
          task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,
                'pages_ok':int(prior.get('pages_ok',0)) if prior else 0,
@@ -97,7 +153,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
           rows=x['announcements']; captured=datetime.now(timezone.utc).isoformat()
           with raw_pages.open('a',encoding='utf-8') as raw:
            raw.write(json.dumps({'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
-                                 'page':page,'captured_at':captured,'source':'CNINFO','payload':x},
+                                 'page_size':page_size,'page':page,'captured_at':captured,'source':'CNINFO','payload':x},
                                 ensure_ascii=False,default=str)+'\n')
            raw.flush()
            os.fsync(raw.fileno())
