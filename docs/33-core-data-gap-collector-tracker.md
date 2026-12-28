@@ -323,3 +323,15 @@ Latest verification:
 - PR #162 run **52103300702 PASS** after the raw-page JSONL newline serialization defect was found in CI and fixed. The test suite covers raw-page snapshots, durable writes, PDF retry, pagination and fail-closed coverage.
 - PR #166 run **52103308944 PASS**. The test suite covers raw-page snapshots, PDF failure retry, checkpoint resume and short-page/totalpages handling.
 - PR #162 and #166 remain Draft and unmerged. These are mocked regression tests, not full-history acquisition or factual verification. No T1 domain passes; strict PIT remains false; no formal full-market batch collection is authorized.
+
+
+## 2026-12-28 CNINFO完成任务产物完整性批量修复（续）
+
+将PR #188发现的“完成checkpoint未绑定全部持久化产物”问题继续横向扩展：
+
+- **PR #190（更正公告/财报重述候选）**：raw页快照新增page_size；完成任务必须逐页匹配raw快照，并确保每个公告ID对应JSONL记录；恢复时核验PDF SHA-256及已抽取文本SHA-256。无效记录原子剔除，失效完成任务从第一页重采。新增删除已完成JSONL行的恢复回归测试。
+- **PR #191（法律主体/证券生命周期/控制权候选）**：raw页快照新增page_size；完成任务逐页核验raw快照和公告JSONL行；恢复时校验PDF SHA-256，失效记录原子剔除，失效完成任务从第一页重采。新增删除已完成JSONL行的恢复回归测试。
+
+截至本次记录，PR #190 pytest与PR #191 pytest均处于GitHub Actions运行中；PR #190 bounded CNINFO live smoke已成功。测试未完成前不计入通过。PR #190/#191均为Draft、未合并。
+
+此修复只覆盖CNINFO候选采集产物的可恢复性；更正版本链、主体法律事件事实、全历史覆盖、首次公开时间和严格PIT仍未证明。T1合同通过数不变，禁止以这两个PR的局部测试宣称域通过。
