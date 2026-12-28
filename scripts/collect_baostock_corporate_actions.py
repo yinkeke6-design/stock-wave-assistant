@@ -6,7 +6,7 @@ proof that no corporate action existed. This is an event-source collector, not a
 corporate-action adjustment series.
 """
 from __future__ import annotations
-import argparse, gzip, hashlib, json, socket, sys, time
+import argparse, gzip, hashlib, io, json, os, socket, sys, time
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -35,10 +35,123 @@ def login(attempts=8):
         if attempt < attempts: time.sleep(min(5 * attempt, 30))
     raise RuntimeError(f"BaoStock login failed: {last}")
 
+def atomic_bytes(path: Path, payload: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("wb") as stream:
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(tmp, path)
+    try:
+        directory_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except OSError:
+        pass
+
+
 def atomic_json(path: Path, obj):
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    atomic_bytes(path, (json.dumps(obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+
+
+def task_chunk_bytes(payload):
+    line = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+    buffer = io.BytesIO()
+    with gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0) as stream:
+        stream.write(line)
+    return buffer.getvalue()
+
+
+def task_chunk_path(root: Path, task_id: str) -> Path:
+    key = hashlib.sha256(task_id.encode("utf-8")).hexdigest()
+    return root / "chunks" / f"{key}.jsonl.gz"
+
+
+def verify_task_chunks(root: Path, state: dict):
+    chunks = state.get("task_chunks", {})
+    if not isinstance(chunks, dict):
+        chunks = {}
+    completed = set()
+    invalid = []
+    for task_id, item in list(chunks.items()):
+        if not isinstance(item, dict) or not isinstance(item.get("file"), str):
+            invalid.append(task_id)
+            continue
+        path = root / item["file"]
+        if not path.is_file():
+            invalid.append(task_id)
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest != item.get("sha256"):
+            invalid.append(task_id)
+            continue
+        completed.add(task_id)
+    for task_id in invalid:
+        chunks.pop(task_id, None)
+    state["task_chunks"] = chunks
+    state["completed_tasks"] = sorted(completed)
+    return chunks, completed, invalid
+
+
+def migrate_legacy_archive(root: Path, raw_path: Path, state: dict):
+    """Recover legacy completed tasks only when their old gzip artifact is readable."""
+    if state.get("task_chunks") or not state.get("completed_tasks"):
+        return
+    if not raw_path.is_file():
+        state["completed_tasks"] = []
+        return
+    chunks = {}
+    try:
+        with gzip.open(raw_path, "rt", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                payload = json.loads(line)
+                task_id = payload.get("task_id")
+                if not isinstance(task_id, str) or task_id not in set(state.get("completed_tasks", [])):
+                    continue
+                encoded = task_chunk_bytes(payload)
+                path = task_chunk_path(root, task_id)
+                atomic_bytes(path, encoded)
+                chunks[task_id] = {
+                    "file": str(path.relative_to(root)),
+                    "sha256": hashlib.sha256(encoded).hexdigest(),
+                    "status": payload.get("status"),
+                    "row_count": len(payload.get("rows", [])),
+                }
+    except Exception:
+        state["completed_tasks"] = []
+        state["task_chunks"] = {}
+        return
+    state["task_chunks"] = chunks
+    state["completed_tasks"] = sorted(chunks)
+
+
+def rebuild_raw_archive(root: Path, raw_path: Path, task_chunks: dict):
+    tmp = raw_path.with_name(raw_path.name + ".tmp")
+    with tmp.open("wb") as raw_stream:
+        with gzip.GzipFile(fileobj=raw_stream, mode="wb", mtime=0) as archive:
+            for task_id in sorted(task_chunks):
+                entry = task_chunks[task_id]
+                chunk_path = root / entry["file"]
+                if hashlib.sha256(chunk_path.read_bytes()).hexdigest() != entry["sha256"]:
+                    raise RuntimeError(f"task chunk hash mismatch: {task_id}")
+                with gzip.open(chunk_path, "rt", encoding="utf-8") as chunk:
+                    archive.write(chunk.read().encode("utf-8"))
+        raw_stream.flush()
+        os.fsync(raw_stream.fileno())
+    os.replace(tmp, raw_path)
+    try:
+        directory_fd = os.open(raw_path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except OSError:
+        pass
 
 def safe_read(path: Path):
     if not path.exists(): return {}
