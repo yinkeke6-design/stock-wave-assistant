@@ -34,10 +34,6 @@ class CorporateActionCollectorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_code_year_tasks([], 2000, 2001, 4, 4)
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_immutable_chunks_rebuild_aggregate_after_interrupted_rewrite(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -104,3 +100,6 @@ if __name__ == "__main__":
             self.assertEqual(completed, {payload["task_id"]})
             self.assertEqual(invalid, [])
             self.assertIn(payload["task_id"], chunks)
+
+if __name__ == "__main__":
+    unittest.main()
