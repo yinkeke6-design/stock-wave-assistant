@@ -163,3 +163,19 @@ def test_page_checkpoint_is_fsynced(tmp_path, monkeypatch):
     assert calls, "page checkpoint must be fsync'd before it is treated as completed"
 
 
+
+ 
+def test_aggregate_page_checkpoint_is_durable_and_pauseable(monkeypatch, tmp_path):
+    import scripts.collect_pledge_reduction_unlocks_history as module
+
+    checkpoint = tmp_path / "pledges.pages.test.jsonl"
+    checkpoint.write_text(json.dumps({"page_number": 1, "rows": [{"代码": "600000"}]}) + "\\n", encoding="utf-8")
+    monkeypatch.setenv("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0.25")
+    pauses = []
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: pauses.append(seconds))
+
+    module._record_page_checkpoint(tmp_path, "pledges", checkpoint, [1])
+    state = json.loads((tmp_path / "collector_state.json").read_text(encoding="utf-8"))
+    assert state["completed_tasks"] == ["pledges:1"]
+    assert state["feeds"]["pledges"]["checkpoint_sha256"]
+    assert pauses == [0.25]
