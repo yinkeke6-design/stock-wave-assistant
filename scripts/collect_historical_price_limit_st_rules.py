@@ -263,14 +263,31 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
         for domain in ('historical_price_limit_rules','historical_st_board_rules'):
             domain_root=contract_root/domain
             (domain_root/'task-evidence').mkdir(parents=True,exist_ok=True)
+            row_evidence_dir=domain_root/'row-evidence'
+            row_evidence_dir.mkdir(parents=True,exist_ok=True)
             domain_rows=[row for row in all_rows if row.get('dataset_id')==domain]
             domain_tasks=[task for task in tasks if task.get('dataset_id')==domain]
             raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'
             domain_checkpoint=domain_root/'checkpoint.json'
-            raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows)
-            for path in (raw_path,normalized_path):
+            raw_lines=[]; normalized_lines=[]
+            for row in domain_rows:
+                raw_line=json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n'
+                raw_lines.append(raw_line)
+                raw_record_hash=hashlib.sha256(raw_line.encode('utf-8')).hexdigest()
+                normalized=dict(row)
+                evidence_name='known-at-'+hashlib.sha256(str(row.get('source_record_id')).encode('utf-8')).hexdigest()[:20]+'.json'
+                evidence_path=row_evidence_dir/evidence_name
+                _atomic_json(evidence_path,{'source_url':'https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API,
+                    'source_record_id':row.get('source_record_id'),'known_at':row.get('known_at'),
+                    'raw_record_sha256':raw_record_hash})
+                normalized['known_at_evidence']={'path':f'row-evidence/{evidence_name}',
+                    'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()}
+                normalized['source_record_hash']=raw_record_hash
+                normalized_lines.append(json.dumps(normalized,ensure_ascii=False,separators=(',',':'))+'\n')
+            raw_text=''.join(raw_lines); normalized_text=''.join(normalized_lines)
+            for path,value in ((raw_path,raw_text),(normalized_path,normalized_text)):
                 with path.open('w',encoding='utf-8') as handle:
-                    handle.write(raw_text); handle.flush(); os.fsync(handle.fileno())
+                    handle.write(value); handle.flush(); os.fsync(handle.fileno())
             checkpoint_payload={'dataset_id':domain,'state':checkpoint,'tasks':domain_tasks}
             _atomic_json(domain_checkpoint,checkpoint_payload)
             task_manifest=[]
@@ -289,14 +306,23 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             shutil.copyfile(Path(__file__),domain_root/'collector.py')
             source_url='https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API
             coverage_path=domain_root/'coverage-evidence.json'
-            with coverage_path.open('w',encoding='utf-8') as handle:
-                handle.write(json.dumps({'dataset_id':domain,'source_url':source_url,
-                    'requested_dates':dates,'requested_securities':securities,
-                    'tasks':domain_tasks,'coverage_complete':False,
-                    'limitations':['Bounded smoke sample; full historical issuer universe and complete rule-version coverage are not proven.',
-                                   'Historical first-public timestamps are unavailable in this provider response.']},
-                    ensure_ascii=False,indent=2)+'\n')
-                handle.flush(); os.fsync(handle.fileno())
+            expected_units=securities if domain=='historical_st_board_rules' else dates
+            observed_units=sorted({
+                task.get('symbol') if domain=='historical_st_board_rules' else task.get('date')
+                for task in domain_tasks if task.get('status') in ('candidate_rows_acquired','acquired')
+            })
+            coverage_payload={
+                'coverage_schema':'longxing.coverage-reconciliation.v1',
+                'method':'baostock_security_task_inventory' if domain=='historical_st_board_rules' else 'tushare_trade_date_task_inventory',
+                'requested_start':datetime.strptime(min(dates),'%Y%m%d').date().isoformat(),
+                'requested_end':datetime.strptime(max(dates),'%Y%m%d').date().isoformat(),
+                'expected_units':sorted(expected_units),
+                'observed_units':observed_units,
+                'missing_units':sorted(set(expected_units)-set(observed_units)),
+                'source_manifest_sha256':hashlib.sha256((root/'manifest.json').read_bytes()).hexdigest(),
+                'scope':'bounded supplied security/date sample only; not full historical market coverage',
+            }
+            _atomic_json(coverage_path,coverage_payload)
             package_manifest={
                 'schema':'longxing.collector-contract.v2','contract_version':'v2',
                 'dataset_id':domain,'acceptance_tier':'T2_CORPORATE_CONTEXT','run_id':os.environ.get('GITHUB_RUN_ID'),
@@ -319,7 +345,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                                            'BaoStock end-date available universe is not delisted-security complete.',
                                            'Tushare stk_limit remains blocked without credentials.',
                                            'No official rulebook-version or historical first-public timestamp chain.']},
-                'pagination':{'mode':'cursor','pages_fetched':0,'resumed':checkpoint.get('resume_count',0)>0,
+                'pagination':{'mode':'date_window','pages_fetched':len(domain_tasks),'resumed':checkpoint.get('resume_count',0)>0,
                               'resume_verified':False,
                               'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(domain_checkpoint.read_bytes()).hexdigest()}},
                 'files':{'raw':{'path':'raw.jsonl','sha256':hashlib.sha256(raw_path.read_bytes()).hexdigest()},
