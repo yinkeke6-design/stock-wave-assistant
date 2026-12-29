@@ -16,8 +16,8 @@ DOMAIN_KEYWORDS={
  'company_product_patent_certification_history':['专利','新产品','技术突破','产品认证','资质认证'],
  'company_customer_supplier_order_history':['重大合同','中标','客户','供应商','订单'],
  'production_capacity_mass_production_yield_history':['投产','产能','量产','良率','产线'],
- 'company_products_technology_patents':['主营产品','核心技术','技术路线','研发项目','产品迭代','技术平台','专利'],
- 'customers_suppliers_orders_capacity_yield':['客户','供应商','订单','中标','产能','量产','良率','投产'],
+ 'company_products_technology_patents':['主营产品','核心技术路线','研发平台','技术迭代','产品系列','关键工艺','专利布局','自主研发'],
+ 'customers_suppliers_orders_capacity_yield':['核心客户名单','供应链保障','框架采购协议','新增产线','产能爬坡','良率提升','交付周期','批量供货'],
 }
 def request_bytes(url,data=None,timeout=45,retries=4):
     last=None
