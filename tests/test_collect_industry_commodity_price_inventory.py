@@ -62,3 +62,65 @@ def test_checkpoint_marks_feed_before_provider_call(tmp_path):
     checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
     assert checkpoint["in_progress_feed"] is None
     assert checkpoint["last_attempt"]["status"] == "candidate_rows_acquired"
+
+
+def test_parse_nbs_annual_profit_pool_preserves_classification_break():
+    from scripts.collect_industry_commodity_price_inventory import (
+        NBS_OLD_PROFIT_COLUMNS, NBS_NEW_PROFIT_COLUMNS, parse_nbs_profit_response
+    )
+    old_id = next(key for key, value in NBS_OLD_PROFIT_COLUMNS.items() if value == "利润总额")
+    new_id = next(key for key, value in NBS_NEW_PROFIT_COLUMNS.items() if value == "制造业")
+    old_rows = parse_nbs_profit_response(
+        {"success": True, "data": [{"code": "2022YY", "name": "2022年",
+          "values": [{"_id": old_id, "value": "84000.5"}]}]},
+        NBS_OLD_PROFIT_COLUMNS, "registration_type_through_2022"
+    )
+    new_rows = parse_nbs_profit_response(
+        {"success": True, "data": [{"code": "2023YY", "name": "2023年",
+          "values": [{"_id": new_id, "value": "76000.2"}]}]},
+        NBS_NEW_PROFIT_COLUMNS, "statistical_category_from_2023"
+    )
+    assert old_rows[0]["利润总额"] == 84000.5
+    assert old_rows[0]["classification_version"] == "registration_type_through_2022"
+    assert new_rows[0]["制造业"] == 76000.2
+    assert new_rows[0]["classification_version"] == "statistical_category_from_2023"
+
+
+def test_nbs_profit_pool_checkpoint_before_fetch_and_resume(tmp_path, monkeypatch):
+    import json
+    import scripts.collect_industry_commodity_price_inventory as mod
+    out = tmp_path / "out"
+    artifacts = tmp_path / "artifacts"
+    calls = []
+    def fake_fetch(start, end, classification):
+        checkpoint = json.loads((out / "profit-pool-history" / "checkpoint.json").read_text(encoding="utf-8"))
+        assert checkpoint["in_progress_task"]["dataset_id"] == "industry_supply_demand_profit_pool_history"
+        assert checkpoint["in_progress_task"]["task_id"].startswith(classification)
+        calls.append(classification)
+        column_map = mod.NBS_OLD_PROFIT_COLUMNS if classification == "registration_type_through_2022" else mod.NBS_NEW_PROFIT_COLUMNS
+        field_id = next(iter(column_map))
+        year = start
+        payload = {"success": True, "data": [{
+            "code": f"{year}YY", "name": f"{year}年",
+            "values": [{"_id": field_id, "value": "123.4"}]
+        }]}
+        rows = mod.parse_nbs_profit_response(payload, column_map, classification)
+        return payload, rows, "a" * 64
+    monkeypatch.setattr(mod, "fetch_nbs_profit_segment", fake_fetch)
+    first = mod.collect_profit_pool_history(out, artifacts, "2022", "2023")
+    assert len(calls) == 2
+    assert len(first["tasks"]) == 2
+    assert first["coverage"]["complete"] is False
+    package = artifacts / "industry_supply_demand_profit_pool_history"
+    normalized = [json.loads(line) for line in (package / "normalized.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert {row["year"] for row in normalized} == {"2022", "2023"}
+    assert all(row["source_public_at"] == "UNKNOWN" and row["known_at"] == "UNKNOWN" for row in normalized)
+
+    def must_not_fetch(*args, **kwargs):
+        raise AssertionError("completed NBS segments must resume from durable checkpoint")
+    monkeypatch.setattr(mod, "fetch_nbs_profit_segment", must_not_fetch)
+    second = mod.collect_profit_pool_history(out, artifacts, "2022", "2023")
+    assert len(second["tasks"]) == 2
+    assert all(task.get("source_status") == "skipped_completed" for task in second["tasks"])
+    checkpoint = json.loads((out / "profit-pool-history" / "checkpoint.json").read_text(encoding="utf-8"))
+    assert checkpoint["resume_count"] >= 1
