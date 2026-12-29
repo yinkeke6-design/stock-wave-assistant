@@ -158,65 +158,118 @@ def fetch_baostock_st(symbols,start,end,trade_dates,session=None,checkpoint_path
 
 def collect(dates,securities,outdir,token=None,baostock_session=None,contract_artifact_root=None):
     if not dates or not securities: raise ValueError('dates and securities required')
-    root=Path(outdir); root.mkdir(parents=True,exist_ok=True); data=root/'price_limit_st_status.jsonl'
+    root=Path(outdir); root.mkdir(parents=True,exist_ok=True)
+    data=root/'price_limit_st_status.jsonl'; checkpoint_path=root/'checkpoint.json'
     token=token if token is not None else os.environ.get('TUSHARE_TOKEN','')
-    tasks=[]; counts={'price_limit_rows':0,'st_status_rows':0,'empty_unverified':0,'failed':0,'blocked_credentials':0}
-    st_start=datetime.strptime(min(dates),'%Y%m%d').date().isoformat(); st_end=datetime.strptime(max(dates),'%Y%m%d').date().isoformat()
-    st_rows,st_tasks=fetch_baostock_st(securities,st_start,st_end,dates,session=baostock_session)
-    for row in st_rows: counts['st_status_rows']+=1
-    for task in st_tasks:
-        tasks.append(task)
-        if task['status']=='failed': counts['failed']+=1
-        elif task['status']=='empty_unverified': counts['empty_unverified']+=1
-    with data.open('w',encoding='utf-8') as f:
-      for row in st_rows: f.write(json.dumps(row,ensure_ascii=False)+'\n')
-      for d in dates:
+    checkpoint_existed=checkpoint_path.is_file()
+    if checkpoint_existed:
+        try: checkpoint=json.loads(checkpoint_path.read_text(encoding='utf-8'))
+        except (OSError,json.JSONDecodeError) as exc: raise ValueError(f'invalid collector checkpoint: {exc}')
+        if checkpoint.get('schema_version')!=1: raise ValueError('unsupported collector checkpoint schema')
+    else:
+        checkpoint={'schema_version':1,'completed_st_symbols':[],'completed_price_limit_dates':[],
+                    'in_progress_task':None,'created_at':datetime.now(timezone.utc).isoformat()}
+    checkpoint.setdefault('completed_st_symbols',[])
+    checkpoint.setdefault('completed_price_limit_dates',[])
+    completed_st=set(checkpoint['completed_st_symbols'])
+    completed_price=set(checkpoint['completed_price_limit_dates'])
+    checkpoint['resume_count']=int(checkpoint.get('resume_count',0))+(1 if checkpoint_existed else 0)
+    checkpoint['updated_at']=datetime.now(timezone.utc).isoformat()
+    _atomic_json(checkpoint_path,checkpoint)
+    st_start=datetime.strptime(min(dates),'%Y%m%d').date().isoformat()
+    st_end=datetime.strptime(max(dates),'%Y%m%d').date().isoformat()
+    st_rows,st_tasks=fetch_baostock_st(
+        securities,st_start,st_end,dates,session=baostock_session,
+        checkpoint_path=checkpoint_path,data_path=data,completed_symbols=completed_st
+    )
+    tasks=list(st_tasks)
+    for day in dates:
+        if day in completed_price:
+            tasks.append({'date':day,'dataset_id':'historical_price_limit_rules','status':'skipped_completed'})
+            continue
         if not token:
-            tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'blocked_credentials','reason':'TUSHARE_TOKEN is not configured'}); counts['blocked_credentials']+=1; continue
+            task={'date':day,'dataset_id':'historical_price_limit_rules','status':'blocked_credentials','reason':'TUSHARE_TOKEN is not configured'}
+            tasks.append(task)
+            checkpoint.update({'in_progress_task':None,'last_attempt':task,'updated_at':datetime.now(timezone.utc).isoformat()})
+            _atomic_json(checkpoint_path,checkpoint)
+            continue
+        task_id=f'historical_price_limit_rules:{day}'
+        checkpoint.update({'in_progress_task':{'dataset_id':'historical_price_limit_rules','date':day},
+                           'completed_price_limit_dates':sorted(completed_price),
+                           'updated_at':datetime.now(timezone.utc).isoformat()})
+        _atomic_json(checkpoint_path,checkpoint)
+        pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
+        if pause>0: time.sleep(min(pause,30))
         try:
-            rows=post_all(token,'stk_limit',{'trade_date':d},'trade_date,ts_code,up_limit,down_limit')
-            if not rows: tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'empty_unverified','row_count':0}); counts['empty_unverified']+=1
-            else:
-                for row in rows: f.write(json.dumps({'dataset_id':'historical_price_limit_rules','source_record_id':f'historical_price_limit_rules:{row.get("ts_code")}:{d}','report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':d,'symbol':row.get('ts_code'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'Tushare Pro.stk_limit','source_record':row},ensure_ascii=False)+'\n')
-                counts['price_limit_rows']+=len(rows); tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'candidate_rows_acquired','row_count':len(rows)})
-        except Exception as e: tasks.append({'date':d,'dataset_id':'historical_price_limit_rules','status':'failed','error':f'{type(e).__name__}: {e}'}); counts['failed']+=1
-    manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),'date_range':[min(dates),max(dates)],'security_count':len(securities),'tasks':tasks,'counts':counts,'data_file':data.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,'limitations':['BaoStock ST status is collected per supplied security; full-market coverage requires the complete historical securities universe, including delisted securities and historical code aliases.','A missing BaoStock row is not interpreted as normal status.','Tushare stk_limit requires TUSHARE_TOKEN; missing credentials are blocked_credentials, not empty data.','The first workflow probes one date and a small security sample; full history requires all trading dates and full-universe pagination.','Daily price-limit observations do not replace official rulebook versions, IPO no-limit windows or board-rule effective-date evidence.','Provider dates are not verified first-public timestamps.']}
-    (root/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+            rows=post_all(token,'stk_limit',{'trade_date':day},'trade_date,ts_code,up_limit,down_limit')
+            for row in rows:
+                record={'dataset_id':'historical_price_limit_rules','source_record_id':f'historical_price_limit_rules:{row.get("ts_code")}:{day}',
+                        'report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':day,'symbol':row.get('ts_code'),
+                        'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),
+                        'source':'Tushare Pro.stk_limit','source_record':row}
+                if record['source_record_id'] not in {str(x.get('source_record_id')) for x in _read_jsonl(data)}:
+                    _append_jsonl(data,record)
+            task={'date':day,'dataset_id':'historical_price_limit_rules',
+                  'status':'candidate_rows_acquired' if rows else 'empty_unverified','row_count':len(rows)}
+            tasks.append(task)
+            if rows: completed_price.add(day)
+            checkpoint.update({'in_progress_task':None,'completed_price_limit_dates':sorted(completed_price),
+                               'last_attempt':task,'updated_at':datetime.now(timezone.utc).isoformat()})
+            _atomic_json(checkpoint_path,checkpoint)
+        except Exception as e:
+            task={'date':day,'dataset_id':'historical_price_limit_rules','status':'failed','error':f'{type(e).__name__}: {e}'}
+            tasks.append(task)
+            checkpoint.update({'in_progress_task':None,'last_attempt':task,'updated_at':datetime.now(timezone.utc).isoformat()})
+            _atomic_json(checkpoint_path,checkpoint)
+    all_rows=_read_jsonl(data)
+    counts={'price_limit_rows':sum(x.get('dataset_id')=='historical_price_limit_rules' for x in all_rows),
+            'st_status_rows':sum(x.get('dataset_id')=='historical_st_board_rules' for x in all_rows),
+            'empty_unverified':sum(t.get('status')=='empty_unverified' for t in tasks),
+            'failed':sum(t.get('status')=='failed' for t in tasks),
+            'blocked_credentials':sum(t.get('status')=='blocked_credentials' for t in tasks)}
+    manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],
+              'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),
+              'date_range':[min(dates),max(dates)],'security_count':len(securities),
+              'tasks':tasks,'counts':counts,'data_file':data.name,
+              'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest() if data.exists() else hashlib.sha256(b'').hexdigest(),
+              'checkpoint_file':checkpoint_path.name,'checkpoint_sha256':hashlib.sha256(checkpoint_path.read_bytes()).hexdigest(),
+              'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,
+              'limitations':['BaoStock ST status is collected per supplied security; full-market coverage requires the complete historical securities universe, including delisted securities and historical code aliases.',
+                             'A missing BaoStock row is not interpreted as normal status.',
+                             'Tushare stk_limit requires TUSHARE_TOKEN; missing credentials are blocked_credentials, not empty data.',
+                             'The first workflow probes one date and a small security sample; full history requires all trading dates and full-universe pagination.',
+                             'Daily price-limit observations do not replace official rulebook versions, IPO no-limit windows or board-rule effective-date evidence.',
+                             'Provider dates are not verified first-public timestamps.']}
+    _atomic_json(root/'manifest.json',manifest)
     if contract_artifact_root is not None:
-        contract_root=Path(contract_artifact_root)
-        contract_root.mkdir(parents=True,exist_ok=True)
-        rows=[json.loads(line) for line in data.read_text(encoding='utf-8').splitlines() if line.strip()]
-        run_id=os.environ.get('GITHUB_RUN_ID')
+        contract_root=Path(contract_artifact_root); contract_root.mkdir(parents=True,exist_ok=True)
         for domain in ('historical_price_limit_rules','historical_st_board_rules'):
             domain_root=contract_root/domain
             (domain_root/'task-evidence').mkdir(parents=True,exist_ok=True)
-            domain_rows=[row for row in rows if row.get('dataset_id')==domain]
+            domain_rows=[row for row in all_rows if row.get('dataset_id')==domain]
             domain_tasks=[task for task in tasks if task.get('dataset_id')==domain]
             raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'
-            checkpoint_path=domain_root/'checkpoint.json'
+            domain_checkpoint=domain_root/'checkpoint.json'
             raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows)
-            normalized_text=raw_text
-            for path,value in ((raw_path,raw_text),(normalized_path,normalized_text)):
+            for path in (raw_path,normalized_path):
                 with path.open('w',encoding='utf-8') as handle:
-                    handle.write(value); handle.flush(); os.fsync(handle.fileno())
-            checkpoint_payload={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
-            with checkpoint_path.open('w',encoding='utf-8') as handle:
-                handle.write(json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\n'); handle.flush(); os.fsync(handle.fileno())
+                    handle.write(raw_text); handle.flush(); os.fsync(handle.fileno())
+            checkpoint_payload={'dataset_id':domain,'state':checkpoint,'tasks':domain_tasks}
+            _atomic_json(domain_checkpoint,checkpoint_payload)
             task_manifest=[]
             for index,task in enumerate(domain_tasks,1):
                 evidence_path=domain_root/'task-evidence'/f'task-{index:04d}.json'
                 source_url='https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API
                 evidence={'source_url':source_url,'dataset_id':domain,'task':task,
                           'collector_manifest_sha256':hashlib.sha256((root/'manifest.json').read_bytes()).hexdigest()}
-                with evidence_path.open('w',encoding='utf-8') as handle:
-                    handle.write(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n'); handle.flush(); os.fsync(handle.fileno())
+                _atomic_json(evidence_path,evidence)
                 task_manifest.append({**task,'evidence':{'path':f'task-evidence/{evidence_path.name}',
                     'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
             shutil.copyfile(Path(__file__),domain_root/'collector.py')
             source_url='https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API
             package_manifest={
                 'schema':'longxing.collector-contract.v2','contract_version':'v2',
-                'dataset_id':domain,'acceptance_tier':'T2_CORPORATE_CONTEXT','run_id':run_id,
+                'dataset_id':domain,'acceptance_tier':'T2_CORPORATE_CONTEXT','run_id':os.environ.get('GITHUB_RUN_ID'),
                 'collector_entrypoint':{'path':'collector.py','sha256':hashlib.sha256((domain_root/'collector.py').read_bytes()).hexdigest()},
                 'created_at':manifest['captured_at'],
                 'source':{'name':'BaoStock' if domain=='historical_st_board_rules' else 'Tushare Pro',
@@ -235,19 +288,21 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                                            'BaoStock end-date available universe is not delisted-security complete.',
                                            'Tushare stk_limit remains blocked without credentials.',
                                            'No official rulebook-version or historical first-public timestamp chain.']},
-                'pagination':{'mode':'cursor','pages_fetched':0,'resumed':False,'resume_verified':False,
-                              'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()}},
+                'pagination':{'mode':'cursor','pages_fetched':0,'resumed':checkpoint.get('resume_count',0)>0,
+                              'resume_verified':False,
+                              'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(domain_checkpoint.read_bytes()).hexdigest()}},
                 'files':{'raw':{'path':'raw.jsonl','sha256':hashlib.sha256(raw_path.read_bytes()).hexdigest()},
                          'normalized':{'path':'normalized.jsonl','sha256':hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
                 'tests':{'unit_tests_passed':os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1',
-                         'unit_test_run_id':run_id if os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1' else None,
-                         'live_api_passed':bool(domain_rows),'live_run_id':run_id if domain_rows else None,
+                         'unit_test_run_id':os.environ.get('GITHUB_RUN_ID') if os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1' else None,
+                         'live_api_passed':bool(domain_rows),'live_run_id':os.environ.get('GITHUB_RUN_ID') if domain_rows else None,
                          'forced_kill_resume_passed':False},
-                'primary_key_fields':['dataset_id','source_record_id'],'strict_pit_ready':False
+                'primary_key_fields':['dataset_id','source_record_id'],'strict_pit_ready':False,
+                'timestamp_limitations':['BaoStock/Tushare source publication and system-known times are not independently evidenced.']
             }
-            with (domain_root/'manifest.json').open('w',encoding='utf-8') as handle:
-                handle.write(json.dumps(package_manifest,ensure_ascii=False,indent=2)+'\n'); handle.flush(); os.fsync(handle.fileno())
+            _atomic_json(domain_root/'manifest.json',package_manifest)
     return manifest
+
 def main():
  p=argparse.ArgumentParser(description=__doc__)
  p.add_argument('--trade-dates-file'); p.add_argument('--securities-file')
