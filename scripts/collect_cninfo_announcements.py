@@ -248,12 +248,15 @@ def main():
                             name = f"{aid}_{digest[:12]}.pdf"
                             (pdf_dir / name).write_bytes(body)
                             published = item.get("announcementTime") or item.get("announcementTimeStr")
+                            captured_at = datetime.now(timezone.utc).isoformat()
+                            pit = pit_fields(published)
                             manifest["records"].append({
                                 "announcementId": aid, "secCode": item.get("secCode"),
                                 "secName": item.get("secName"), "title": item.get("announcementTitle"),
                                 "publish_time_raw": published,
-                                **pit_fields(published),
-                                "captured_at": datetime.now(timezone.utc).isoformat(),
+                                **pit,
+                                "known_at": captured_at,
+                                "captured_at": captured_at,
                                 "pdf_path": f"pdf/{name}", "pdf_url": pdf_url,
                                 "sha256": digest, "bytes": len(body), "source": "CNINFO"})
                             known.add(aid)
@@ -318,9 +321,10 @@ def main():
                 "source_record_id":f"announcement_fulltext_pdf_archive:{aid}",
                 "announcement_id":aid,
                 "report_period":"UNKNOWN",
-                "source_public_at":"UNKNOWN",
-                "first_public_at":None,
-                "known_at":None,
+                "source_public_at":source_record.get("source_public_at") or "UNKNOWN",
+                "first_public_at":source_record.get("first_public_at"),
+                "known_at":source_record.get("known_at") or source_record.get("captured_at"),
+                "observed_at":source_record.get("captured_at"),
             })
             source_pdf=root/str(source_record.get("pdf_path") or "")
             if source_pdf.is_file():
@@ -332,8 +336,9 @@ def main():
                 "dataset_id":"announcement_fulltext_pdf_archive",
                 "source_record_id":row["source_record_id"],
                 "source_record":source_record,
-                "source_url":source_record.get("pdf_url"),
+                "source_url":API,
                 "source_publish_timestamp":source_record.get("source_publish_timestamp"),
+                "source_public_at_normalized":source_record.get("source_public_at"),
             })
         raw_path=contract_root/"raw.jsonl"
         normalized_path=contract_root/"normalized.jsonl"
