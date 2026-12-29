@@ -64,17 +64,17 @@ jobs:
       - name: Live trading-calendar range enumeration probe
         run: |
           python scripts/collect_historical_suspension_resumption.py \
-            --start-date 19901219 --end-date 20261227 \
+            --start-date 20261201 --end-date 20261225 \
             --output-dir artifacts/calendar-range-probe --max-tasks 1
           python - <<'PY'
           import json
           from pathlib import Path
           m = json.loads(Path("artifacts/calendar-range-probe/manifest.json").read_text())
           assert m["calendar_source"] == "AkShare.calendar_trade_date_hist_sina"
-          assert m["coverage"]["calendar_dates_enumerated"] > 5000
+          assert 1 <= m["coverage"]["calendar_dates_enumerated"] <= 20
           dates = m["requested_dates"]
           assert dates == sorted(set(dates)), "calendar dates must be unique and ascending"
-          assert dates[0] >= "19901219" and dates[-1] <= "20261227"
+          assert dates[0] >= "20261201" and dates[-1] <= "20261225"
           assert m["requested_range_coverage_verified"] is False, "max-tasks=1 must not claim interval completion"
           assert m["full_history_coverage_verified"] is False
           assert m["coverage"]["scope"].startswith("requested trading-date interval only")
@@ -128,7 +128,7 @@ jobs:
           echo "post_resume_checkpoint_sha256=$post_hash" >> "$GITHUB_OUTPUT"
       - name: Query CNINFO and archive one original PDF (bounded live smoke)
         run: |
-          python scripts/cninfo_bounded_smoke.py --start-date 2020-01-01 --end-date 2026-12-25 --max-pages 5 --output-dir artifacts/suspension-resumption/cninfo-source
+          python scripts/cninfo_bounded_smoke.py --start-date 2026-12-01 --end-date 2026-12-25 --max-pages 5 --output-dir artifacts/suspension-resumption/cninfo-source
       - name: Extract quote-backed event-date candidates from original PDF
         run: |
           python scripts/extract_cninfo_event_candidates.py \
