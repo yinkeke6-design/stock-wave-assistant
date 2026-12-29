@@ -251,6 +251,15 @@ def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
         ).hexdigest()
         assert raw and normalized
         assert all(row["source_record_id"].startswith(dataset_id + ":") for row in raw + normalized)
-        assert all(row["source_public_at"] == "UNKNOWN" and row["known_at"] is None for row in normalized)
+        assert all(row["source_public_at"] == "2026-12-23T09:46:09+00:00" for row in normalized)
+        assert all(row["known_at"] and row.get("known_at_evidence") for row in normalized)
+        assert all(row.get("source_public_at_evidence") for row in normalized)
+        for row in normalized:
+            for field in ("known_at_evidence","source_public_at_evidence"):
+                ref=row[field]
+                evidence=package/ref["path"]
+                assert evidence.is_file()
+                assert ref["sha256"]==hashlib.sha256(evidence.read_bytes()).hexdigest()
+        assert all(raw_row["announcementTime_normalized"]=="2026-12-23T09:46:09+00:00" for raw_row in raw)
         assert manifest["tests"]["unit_tests_passed"] is True
         assert manifest["tests"]["live_api_passed"] is True
