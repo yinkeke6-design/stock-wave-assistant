@@ -225,7 +225,7 @@ def main():
                     checkpoint_state["in_progress_task"]={"task_id":page_task_id,"market":market,
                         "start":lo.isoformat(),"end":hi.isoformat(),"page":page}
                     checkpoint_state["updated_at"]=datetime.now(timezone.utc).isoformat()
-                    checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+"\\n","utf-8")
+                    checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+"\n","utf-8")
                     with checkpoint_path.open("rb") as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
                     pause=float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS","0") or 0)
                     if pause>0: time.sleep(min(pause,30))
@@ -288,7 +288,7 @@ def main():
                     checkpoint_state["in_progress_task"]=None
                     checkpoint_state["last_attempt"]={"task_id":page_task_id,"status":"partial" if page_failed else "acquired"}
                     checkpoint_state["updated_at"]=datetime.now(timezone.utc).isoformat()
-                    checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+"\\n","utf-8")
+                    checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+"\n","utf-8")
                     with checkpoint_path.open("rb") as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
                     if not has_more_pages(rows, total_pages, page, a.page_size):
                         total_record_raw = payload.get("totalRecord", payload.get("totalRecordNum"))
