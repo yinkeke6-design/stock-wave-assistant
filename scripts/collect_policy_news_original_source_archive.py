@@ -349,7 +349,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
     atomic_write_bytes(items_path, aggregate)
     article_index_path = output_dir / "policy_original_articles.jsonl"
     article_lines = [
-        json.dumps(article, ensure_ascii=False) + "\\n"
+        json.dumps(article, ensure_ascii=False) + "\n"
         for article in sorted(checkpoint.get("articles", []), key=lambda x: str(x.get("link", "")))
         if isinstance(article, dict)
     ]
