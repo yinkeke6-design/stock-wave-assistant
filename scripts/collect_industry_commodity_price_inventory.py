@@ -328,7 +328,7 @@ def fetch_nbs_profit_segment(start_year, end_year, classification, opener=urlope
 
 def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_year=None):
     """Acquire NBS annual industrial-enterprise profit pools with explicit 2023 classification break."""
-    end_year = str(end_year or datetime.now().year)
+    end_year = str(end_year or (datetime.now().year - 1))
     start_year, end_year = str(start_year), str(end_year)
     if len(start_year) != 4 or len(end_year) != 4 or not start_year.isdigit() or not end_year.isdigit() or start_year > end_year:
         raise ValueError("profit-pool years must be ordered YYYY values")
@@ -368,6 +368,9 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
             "updated_at": datetime.now(timezone.utc).isoformat(),
         })
         atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0") or 0)
+        if pause > 0:
+            time.sleep(min(pause, 30))
         try:
             payload, rows, raw_hash = fetch_nbs_profit_segment(segment_start, segment_end, classification)
             captured_at = datetime.now(timezone.utc).isoformat()
