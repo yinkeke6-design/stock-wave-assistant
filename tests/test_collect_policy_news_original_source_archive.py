@@ -125,3 +125,25 @@ def test_parse_official_policy_json_index_preserves_publication_time():
     assert rows[0]["link"] == "https://www.gov.cn/zhengce/2026-12/29/content_7000002.htm"
     assert rows[0]["guid"] == "7000002"
     assert rows[0]["source_published_at"] == "2026-12-29 09:30:00"
+
+
+def test_collect_archives_original_notice_page_with_checkpoint(tmp_path):
+    index_url = "https://www.gov.cn/zhengce/zuixin/ZUIXINZHENGCE.json"
+    index = b"""[{"TITLE":"Policy notice","URL":"/zhengce/2026-12/content_7000003.htm","DOCRELPUBTIME":"2026-12-29"}]"""
+    article = b"<!doctype html><html><body><h1>Policy notice original text</h1></body></html>"
+    payloads = iter([index, article])
+    class Response(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *args): self.close()
+    def opener(request, timeout):
+        return Response(next(payloads))
+    result = collect([index_url], tmp_path, opener=opener, archive_articles=True, max_articles=1)
+    checkpoint = __import__("json").loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert result["counts"]["article_pages_archived"] == 1
+    assert len(checkpoint["articles"]) == 1
+    article_record = checkpoint["articles"][0]
+    archived = tmp_path / article_record["raw_file"]
+    assert archived.read_bytes() == article
+    index_rows = (tmp_path / "policy_original_articles.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(index_rows) == 1
+    assert __import__("json").loads(index_rows[0])["status"] == "acquired"
