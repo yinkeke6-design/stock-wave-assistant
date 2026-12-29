@@ -509,6 +509,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
                 "ex_dividend_date": record.get("除权除息日"),
                 "plan_status": record.get("方案进度"),
                 "source_public_at": "UNKNOWN",
+                "first_public_at": None,
                 "known_at": captured_at,
                 "captured_at": captured_at,
                 "source": "AkShare.stock_fhps_em",
