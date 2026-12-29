@@ -17,6 +17,21 @@ def read_dates(path):
         if len(x)!=8 or not x.isdigit(): raise ValueError('dates must be YYYYMMDD')
         datetime.strptime(x,'%Y%m%d')
     return xs
+def is_equity_security_code(code):
+    """Exclude BaoStock index series from the equity universe."""
+    if not isinstance(code,str) or '.' not in code:
+        return False
+    market,symbol=code.lower().split('.',1)
+    if len(symbol)!=6 or not symbol.isdigit():
+        return False
+    if market=='sh':
+        return symbol.startswith(('600','601','603','605','688','689'))
+    if market=='sz':
+        return symbol.startswith(('000','001','002','003','300','301'))
+    if market=='bj':
+        return symbol.startswith(('4','8','9'))
+    return False
+
 def fetch_baostock_inputs(start,end,session=None):
     """Build trading dates and the provider's available end-date universe.
 
@@ -42,7 +57,7 @@ def fetch_baostock_inputs(start,end,session=None):
         row=universe.get_row_data()
         if len(row)<1 or not row[0]: raise RuntimeError('malformed BaoStock security-universe row')
         securities.append(row[0])
-    dates=sorted(set(dates)); securities=sorted(set(securities))
+    dates=sorted(set(dates)); securities=sorted(code for code in set(securities) if is_equity_security_code(code))
     if not dates: raise RuntimeError('BaoStock returned no trading dates for requested range')
     if not securities: raise RuntimeError('BaoStock returned no securities for requested end date')
     return dates,securities
