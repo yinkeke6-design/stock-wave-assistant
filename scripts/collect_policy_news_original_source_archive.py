@@ -117,7 +117,39 @@ def _date_from_text(value: str) -> str | None:
 
 
 def parse_official_source(payload: bytes, source_url: str) -> list[dict[str, str | None]]:
-    """Parse RSS/Atom or an official HTML listing page; never invent publication time."""
+    """Parse RSS/Atom, official JSON index data, or HTML listings; never invent publication time."""
+    try:
+        decoded = json.loads(payload.decode("utf-8-sig"))
+        if isinstance(decoded, list):
+            items = []
+            for entry in decoded:
+                if not isinstance(entry, dict):
+                    continue
+                title = str(entry.get("TITLE") or entry.get("title") or "").strip()
+                raw_link = entry.get("URL") or entry.get("url") or entry.get("link")
+                if not title or not isinstance(raw_link, str) or not raw_link.strip():
+                    continue
+                link = urljoin(source_url, raw_link.strip())
+                try:
+                    validate_url(link)
+                except ValueError:
+                    continue
+                items.append({
+                    "title": title,
+                    "link": link,
+                    "guid": str(entry.get("DOCID") or entry.get("guid") or link),
+                    "source_published_at": str(
+                        entry.get("DOCRELPUBTIME") or entry.get("published") or entry.get("pubDate") or ""
+                    ).strip() or None,
+                    "description": str(entry.get("DESCRIPTION") or entry.get("description") or "").strip() or None,
+                })
+            if items:
+                unique = {}
+                for item in items:
+                    unique.setdefault(item["link"], item)
+                return list(unique.values())
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        pass
     try:
         root = ET.fromstring(payload)
         if any(local_name(node.tag) in ("item", "entry") for node in root.iter()):
@@ -189,8 +221,14 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
         try:
             payload = fetch(url, opener=opener)
             raw_hash = sha256_bytes(payload)
-            is_html = b"<html" in payload[:1000].lower() or b"<!doctype html" in payload[:1000].lower()
-            raw_name = raw_hash + (".html" if is_html else ".xml")
+            prefix = payload.lstrip()[:1000].lower()
+            if prefix.startswith((b"{", b"[")):
+                extension = ".json"
+            elif b"<html" in prefix or b"<!doctype html" in prefix:
+                extension = ".html"
+            else:
+                extension = ".xml"
+            raw_name = raw_hash + extension
             raw_path = raw_dir / raw_name
             snapshot_key = hashlib.sha256((url + "\0" + raw_hash).encode("utf-8")).hexdigest()
             snapshot_path = snapshots_dir / (snapshot_key + ".jsonl")
@@ -258,7 +296,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
     atomic_write_bytes(items_path, aggregate)
     manifest = {
         "dataset_id": "policy_news_original_source_archive",
-        "source_policy": "HTTPS official-domain RSS/Atom feeds only",
+        "source_policy": "HTTPS official-domain RSS/Atom, JSON index, and HTML listing sources",
         "sources": sources, "counts": counts,
         "snapshots": checkpoint["snapshots"],
         "items_file": items_path.name,
