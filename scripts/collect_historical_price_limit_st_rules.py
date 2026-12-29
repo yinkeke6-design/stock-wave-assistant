@@ -109,7 +109,7 @@ def fetch_baostock_st(symbols,start,end,trade_dates,session=None,checkpoint_path
         bs=importlib.import_module('baostock'); login=bs.login()
         if getattr(login,'error_code','0')!='0': raise RuntimeError('BaoStock login failed: '+str(getattr(login,'error_msg','unknown')))
         session=bs
-    out=[]; tasks=[]; target=set(trade_dates)
+    out=[]; tasks=[]; target={str(value).replace('-','').strip() for value in trade_dates}
     completed_symbols = completed_symbols if completed_symbols is not None else set()
     existing_ids={str(row.get('source_record_id')) for row in _read_jsonl(data_path)} if data_path else set()
     checkpoint={}
@@ -134,6 +134,7 @@ def fetch_baostock_st(symbols,start,end,trade_dates,session=None,checkpoint_path
                 row=rs.get_row_data()
                 if len(row)!=4: raise RuntimeError('malformed BaoStock ST row')
                 day,code,tradestatus,is_st=row
+                day=str(day).strip()
                 if day.replace('-','') not in target: continue
                 if tradestatus not in ('0','1') or is_st not in ('0','1'): raise RuntimeError('unknown BaoStock tradestatus/isST value')
                 record={'dataset_id':'historical_st_board_rules','source_record_id':f'historical_st_board_rules:{code}:{day}','report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':day,'symbol':code,'risk_warning':is_st=='1','is_trading':tradestatus=='1','status':'suspended' if tradestatus=='0' else ('st' if is_st=='1' else 'normal'),'first_public_at':None,'known_at':datetime.now(timezone.utc).isoformat(),'captured_at':datetime.now(timezone.utc).isoformat(),'source':'BaoStock.isST','source_record':{'date':day,'code':code,'tradestatus':tradestatus,'isST':is_st}}
