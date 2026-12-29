@@ -156,7 +156,7 @@ def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monke
     def fake_query(keyword,market,start,end,page,page_size):
         calls.append((keyword,page,page_size))
         return {"announcements":[{"announcementId":keyword+market,"adjunctUrl":"x.pdf",
-            "secCode":"600000","announcementTitle":keyword,"announcementTime":"2026-12-01"}],
+            "secCode":"600000","announcementTitle":keyword,"announcementTime":"2026-12-01 10:30:00"}],
             "totalpages":1}
     monkeypatch.setattr(mod,"query",fake_query)
     monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
@@ -215,3 +215,10 @@ def test_contract_packages_include_hash_verified_coverage_evidence(tmp_path, mon
         assert ref["sha256"]==hashlib.sha256(evidence.read_bytes()).hexdigest()
         assert manifest["coverage"]["complete"] is False
         assert manifest["strict_pit_ready"] is False
+        normalized_rows=[json.loads(line) for line in (root/"normalized.jsonl").read_text(encoding="utf-8").splitlines()]
+        assert normalized_rows
+        assert normalized_rows[0]["source_public_at"]=="2026-12-01T10:30:00+08:00"
+        assert normalized_rows[0]["known_at"] and normalized_rows[0]["known_at_evidence"]
+        public_ref=normalized_rows[0]["source_public_at_evidence"]
+        public_file=root/public_ref["path"]
+        assert public_ref["sha256"]==hashlib.sha256(public_file.read_bytes()).hexdigest()
