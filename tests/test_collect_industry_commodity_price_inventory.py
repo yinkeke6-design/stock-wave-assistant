@@ -134,3 +134,30 @@ def test_nbs_profit_pool_checkpoint_before_fetch_and_resume(tmp_path, monkeypatc
     assert all(task.get("source_status") == "skipped_completed" for task in second["tasks"])
     checkpoint = json.loads((out / "profit-pool-history" / "checkpoint.json").read_text(encoding="utf-8"))
     assert checkpoint["resume_count"] >= 1
+
+
+def test_price_inventory_contract_package_is_separate_and_hash_verified(tmp_path, monkeypatch):
+    import hashlib
+    from scripts.collect_industry_commodity_price_inventory import emit_price_inventory_contract
+    monkeypatch.setenv("GITHUB_RUN_ID","987654323")
+    monkeypatch.setenv("COLLECTOR_UNIT_TESTS_PASSED","1")
+    providers={
+        "daily_spot_basis":lambda:[{"symbol":"CU","spot_price":80000,"date":"20261223"}],
+        "shfe_warehouse_receipt":lambda:{"铜仓库":[{"WRTWGHTS":100,"WRTCHANGE":5}]},
+        "spot_history":lambda:{"铜":[{"日期":"2026-12-23","现货价格":80000}]},
+    }
+    result=collect("20261223",tmp_path/"source",providers=providers)
+    package_root=tmp_path/"contract"
+    manifest=emit_price_inventory_contract(tmp_path/"source",package_root,result)
+    domain=package_root/"industry_price_inventory_capacity_history"
+    assert manifest["dataset_id"]=="industry_price_inventory_capacity_history"
+    assert manifest["coverage"]["complete"] is False
+    assert manifest["strict_pit_ready"] is False
+    assert len([json.loads(x) for x in (domain/"normalized.jsonl").read_text().splitlines()])==3
+    for label in ("raw","normalized"):
+        ref=manifest["files"][label]
+        assert ref["sha256"]==hashlib.sha256((domain/ref["path"]).read_bytes()).hexdigest()
+    row=json.loads((domain/"normalized.jsonl").read_text().splitlines()[0])
+    assert row["dataset_id"]=="industry_price_inventory_capacity_history"
+    assert row["source_public_at"]=="UNKNOWN"
+    assert row["known_at"]=="UNKNOWN"
