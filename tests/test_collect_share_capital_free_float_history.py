@@ -79,3 +79,21 @@ def test_default_provider_falls_back_to_raw_cninfo_records_when_announcement_dat
     row = json.loads((tmp_path / "share_capital_change_candidates.jsonl").read_text().splitlines()[0])
     assert row["source_record"]["SECCODE"] == "600000"
     assert row["source_record"]["F003N"] == 100
+
+def test_checkpoint_pause_hook_runs_after_durable_security_task(monkeypatch, tmp_path):
+    import scripts.collect_share_capital_free_float_history as module
+
+    monkeypatch.setenv("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0.25")
+    pauses = []
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: pauses.append(seconds))
+    result = collect(
+        ["600000", "000001"],
+        "20200101",
+        "20261223",
+        tmp_path,
+        provider=lambda **kwargs: [{"变更日期": "20240101", "总股本": "100", "流通股": "80"}],
+    )
+    assert result["counts"]["new_rows"] == 2
+    assert pauses == [0.25, 0.25]
+    state = json.loads((tmp_path / "collector_state.json").read_text(encoding="utf-8"))
+    assert len(state["completed_tasks"]) == 2
