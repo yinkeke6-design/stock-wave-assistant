@@ -201,3 +201,56 @@ def test_repair_rewrite_keeps_jsonl_records_separated(tmp_path):
     assert seen == {('d', '2')}
     assert len(lines) == 1
     assert json.loads(lines[0])['announcement_id'] == '2'
+
+
+def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
+    import hashlib
+    import scripts.collect_announcement_correction_restatement_history as mod
+    monkeypatch.setenv("GITHUB_RUN_ID", "987654321")
+    monkeypatch.setenv("COLLECTOR_UNIT_TESTS_PASSED", "1")
+
+    def fake_query(keyword, market, start, end, page, page_size):
+        return {"announcements": [{
+            "announcementId": keyword + market,
+            "adjunctUrl": "sample.pdf",
+            "secCode": "600000",
+            "secName": "浦发银行",
+            "announcementTitle": keyword,
+            "announcementTime": 1798019169000,
+        }], "totalpages": 1}
+
+    monkeypatch.setattr(mod, "query", fake_query)
+    monkeypatch.setattr(mod, "request", lambda url, **kwargs: b"%PDF-1.4 test")
+    monkeypatch.setattr(mod, "extract_pdf_text", lambda body: {
+        "text": "[PAGE 1] candidate text", "pages": 1, "status": "extracted"
+    })
+    contract_root = tmp_path / "collectors"
+    mod.collect("2026-12-01", "2026-12-02", tmp_path / "smoke",
+                markets=("sh",), page_size=1, max_pages=1,
+                contract_artifact_root=contract_root)
+
+    for dataset_id in (
+        "announcement_correction_version_history",
+        "financial_statement_restatement_versions",
+    ):
+        package = contract_root / dataset_id
+        manifest = json.loads((package / "manifest.json").read_text(encoding="utf-8"))
+        raw = [json.loads(line) for line in (package / "raw.jsonl").read_text(encoding="utf-8").splitlines()]
+        normalized = [json.loads(line) for line in (package / "normalized.jsonl").read_text(encoding="utf-8").splitlines()]
+        assert manifest["contract_version"] == "v2"
+        assert manifest["strict_pit_ready"] is False
+        assert manifest["coverage"]["complete"] is False
+        assert manifest["collector_entrypoint"]["sha256"] == hashlib.sha256(
+            (package / "collector.py").read_bytes()
+        ).hexdigest()
+        assert manifest["files"]["raw"]["sha256"] == hashlib.sha256(
+            (package / "raw.jsonl").read_bytes()
+        ).hexdigest()
+        assert manifest["files"]["normalized"]["sha256"] == hashlib.sha256(
+            (package / "normalized.jsonl").read_bytes()
+        ).hexdigest()
+        assert raw and normalized
+        assert all(row["source_record_id"].startswith(dataset_id + ":") for row in raw + normalized)
+        assert all(row["source_public_at"] == "UNKNOWN" and row["known_at"] is None for row in normalized)
+        assert manifest["tests"]["unit_tests_passed"] is True
+        assert manifest["tests"]["live_api_passed"] is True
