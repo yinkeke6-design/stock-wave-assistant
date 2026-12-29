@@ -141,15 +141,63 @@ def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monke
     calls=[]
     def fake_query(keyword,market,start,end,page,page_size):
         calls.append((keyword,page,page_size))
-        return {"announcements":[{"announcementId":keyword+market,"adjunctUrl":"a.pdf",
-            "secCode":"600000","announcementTitle":keyword,"announcementTime":"2026-12-01"}],
-            "totalpages":1}
+        rows = [{"announcementId":keyword+market,"adjunctUrl":"a.pdf",
+            "secCode":"600000","announcementTitle":keyword,"announcementTime":"2026-12-01"}] if page == 1 else []
+        return {"announcements":rows,"totalpages":1}
     monkeypatch.setattr(mod,"query",fake_query)
     monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
     monkeypatch.setattr(mod,"extract_pdf_text",lambda body:{"text":"[PAGE 1] correction","pages":1,"status":"extracted"})
     mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=30)
     first_count=len(calls)
     mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=40)
-    assert first_count == sum(len(v) for v in mod.SEARCHES.values())
+    assert first_count == 2 * sum(len(v) for v in mod.SEARCHES.values())
     assert len(calls) == first_count * 2
-    assert all(page == 1 for _,page,_ in calls)
+    task_count = sum(len(v) for v in mod.SEARCHES.values())
+    assert all(page in (1, 2) for _,page,_ in calls)
+    assert sum(page == 1 for _,page,_ in calls) == task_count * 2
+    assert sum(page == 2 for _,page,_ in calls) == task_count * 2
+
+
+def test_completed_task_requeries_when_jsonl_row_is_missing(tmp_path, monkeypatch):
+    import scripts.collect_announcement_correction_restatement_history as mod
+    calls=[]
+    def fake_query(keyword, market, start, end, page, page_size):
+        calls.append((keyword, page))
+        rows=[{"announcementId":keyword+market,"adjunctUrl":"a.pdf","secCode":"600000","announcementTitle":keyword}] if page==1 else []
+        return {"announcements":rows,"totalpages":1}
+    monkeypatch.setattr(mod,"query",fake_query)
+    monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
+    monkeypatch.setattr(mod,"extract_pdf_text",lambda body:{"text":"[PAGE 1] corrected","pages":1,"status":"extracted"})
+    first=mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",))
+    data=tmp_path/"correction_restatement_candidates.jsonl"
+    rows=[json.loads(x) for x in data.read_text().splitlines()]
+    target=first["tasks"][0]
+    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in rows
+                            if not (row["dataset_id"]==target["dataset_id"] and row["announcement_id"]==target["keyword"]+"sh")),encoding="utf-8")
+    before=len(calls)
+    second=mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",))
+    restored=[json.loads(x) for x in data.read_text().splitlines()]
+    assert len(calls)==before+2
+    assert any(row["dataset_id"]==target["dataset_id"] and row["announcement_id"]==target["keyword"]+"sh" for row in restored)
+    assert len({(row["dataset_id"],row["announcement_id"]) for row in restored})==len(restored)
+    assert all((tmp_path/row["pdf_path"]).is_file() for row in restored)
+    assert all((tmp_path/row["text_path"]).is_file() for row in restored if row["text_path"])
+    assert all(task["status"]=="candidate_rows_acquired" for task in second["tasks"])
+
+
+def test_repair_rewrite_keeps_jsonl_records_separated(tmp_path):
+    import hashlib
+    from scripts.collect_announcement_correction_restatement_history import _load_verified_output
+    root = tmp_path
+    data = root / 'rows.jsonl'
+    rows = [
+        {'dataset_id': 'd', 'announcement_id': '1', 'pdf_path': 'missing.pdf', 'sha256': 'bad'},
+        {'dataset_id': 'd', 'announcement_id': '2', 'pdf_path': 'ok.pdf', 'sha256': hashlib.sha256(b'%PDF-ok').hexdigest()},
+    ]
+    (root / 'ok.pdf').write_bytes(b'%PDF-ok')
+    data.write_text(''.join(json.dumps(row) + '\n' for row in rows), encoding='utf-8')
+    seen = _load_verified_output(root, data)
+    lines = data.read_text(encoding='utf-8').splitlines()
+    assert seen == {('d', '2')}
+    assert len(lines) == 1
+    assert json.loads(lines[0])['announcement_id'] == '2'
