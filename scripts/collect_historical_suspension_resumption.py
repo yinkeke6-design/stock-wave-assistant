@@ -296,6 +296,9 @@ def collect(
 
         task_state[query_date] = task
         write_json(checkpoint_path, state)
+        pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+        if pause > 0:
+            time.sleep(pause)
         tasks.append(task)
         processed_this_run += 1
 
@@ -437,6 +440,25 @@ def collect(
         "resume_verified": resumed,
         "checkpoint": {"path": checkpoint_path.name, "sha256": digest(checkpoint_path)},
         "resume_scope": "cross-run completed date tasks are skipped; failed/empty tasks are retried",
+    }
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    forced_kill_resume = (
+        os.environ.get("COLLECTOR_FORCED_KILL_RESUME_CONFIRMED") == "1"
+        and resumed and counts["skipped_completed"] > 0
+    )
+    manifest["run_id"] = run_id or "UNKNOWN"
+    manifest["created_at"] = manifest["captured_at"]
+    manifest["tests"] = {
+        "unit_tests_passed": os.environ.get("COLLECTOR_UNIT_TESTS_PASSED") == "1",
+        "unit_test_run_id": run_id if os.environ.get("COLLECTOR_UNIT_TESTS_PASSED") == "1" else None,
+        "live_api_passed": (
+            cumulative_counts["successful_dates"] > 0
+            and cumulative_counts["failed_dates"] == 0
+            and cumulative_counts["empty_unverified_dates"] == 0
+        ),
+        "live_run_id": run_id if cumulative_counts["successful_dates"] > 0 else None,
+        "forced_kill_resume_passed": forced_kill_resume,
+        "forced_kill_resume_run_id": run_id if forced_kill_resume else None,
     }
     entrypoint_copy = output_dir / "collector_entrypoint.py"
     entrypoint_copy.write_text(Path(__file__).read_text(encoding="utf-8"), encoding="utf-8")
