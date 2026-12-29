@@ -52,7 +52,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True)
     raw=outdir/'raw.jsonl'; normalized=outdir/'normalized.jsonl'; checkpoint=outdir/'checkpoint.json'; payload_dir=outdir/'source-payloads'; payload_dir.mkdir(exist_ok=True)
     state=json.loads(checkpoint.read_text(encoding='utf-8')) if checkpoint.exists() else {'completed':[]}
-    completed=set(state.get('completed',[])); tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0,'resumed':0,'duplicate_primary_keys':0}
+    completed=set(state.get('completed',[])); tasks=[]; counts={'rows':0,'empty_unverified':0,'failed':0,'resumed':0,'duplicate_primary_keys':0,'duplicate_rows_suppressed':0}
     seen_keys=set()
     if raw.exists():
         with raw.open(encoding='utf-8') as existing:
@@ -87,7 +87,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                         key_record={'dataset_id':DATASET,'trade_date':date,'feed':kind,'source_record':row}
                         pk=primary_key(key_record)
                         if pk in seen_keys:
-                            counts['duplicate_primary_keys']+=1
+                            counts['duplicate_rows_suppressed']+=1
                             continue
                         seen_keys.add(pk)
                         known_at=captured
