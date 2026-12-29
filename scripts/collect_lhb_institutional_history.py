@@ -106,6 +106,9 @@ def collect(start_date: str, end_date: str, output_dir: Path,
                 json.dumps({"completed_ranges": sorted(completed)}, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
             )
+            pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+            if pause > 0:
+                time.sleep(pause)
     captured = datetime.now(timezone.utc).isoformat()
     manifest = {
         "dataset_id": "lhb_institutional_trading_history",
