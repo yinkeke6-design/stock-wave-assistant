@@ -115,7 +115,9 @@ def test_pdf_text_and_unlinked_version_provenance_are_preserved(tmp_path, monkey
         assert row['corrects_announcement_id'] is None
         assert row['supersedes_announcement_id'] is None
         assert row['version_relation_evidence']==[]
-        assert row['first_public_at'] is None and row['known_at'] is None
+        assert row['first_public_at'] is None
+        assert row['source_public_at'] == 'UNKNOWN'
+        assert row['known_at'] and __import__('datetime').datetime.fromisoformat(row['known_at']).tzinfo is not None
     assert result['strict_pit_ready'] is False
 
 
