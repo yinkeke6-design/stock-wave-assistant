@@ -354,6 +354,9 @@ def collect(
         elif normalized_task.get("status") == "skipped_completed" and normalized_task.get("completed_status") == "candidate_rows_acquired":
             normalized_task["source_status"] = "skipped_completed"
             normalized_task["status"] = "acquired"
+        elif normalized_task.get("status") == "skipped_completed" and normalized_task.get("completed_status") == "empty_response_acquired":
+            normalized_task["source_status"] = "skipped_completed"
+            normalized_task["status"] = "empty_response_acquired"
         contract_tasks.append(normalized_task)
 
     manifest = {
