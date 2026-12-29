@@ -206,7 +206,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
            checkpoint_state['in_progress_task']={'task_id':page_task_id,'dataset_id':domain,
                'keyword':keyword,'market':market,'page':page}
            checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
-           write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n')
+           write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
            pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
            if pause>0: time.sleep(min(pause,30))
            payload=query(keyword,market,start,end,page,page_size)
@@ -279,7 +279,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
            checkpoint_state['in_progress_task']=None
            checkpoint_state['last_attempt']={'task_id':page_task_id,'status':'partial' if page_failed else 'acquired'}
            checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
-           write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n')
+           write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
            if page_failed:
             task['status']='partial_pages_pending'
             task['next_page']=page
@@ -306,7 +306,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
           checkpoint_state['in_progress_task']=None
           checkpoint_state['last_attempt']={'task_id':checkpoint_state.get('in_progress_task'),'status':'failed'}
           checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
-          write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n')
+          write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
          tasks.append(task); persist_task_checkpoint(task_file,task)
     manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'raw_pages_file':raw_pages.name,'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),'raw_announcements_file':raw_announcements.name,'raw_announcements_sha256':hashlib.sha256(raw_announcements.read_bytes()).hexdigest() if raw_announcements.exists() else hashlib.sha256(b'').hexdigest(),'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'query_tasks_complete':bool(tasks) and all(t.get('terminal_page_verified') is True and t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO announcementTime epoch milliseconds are promoted only with hashed raw-record evidence; date-only or missing values remain UNKNOWN.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','query_tasks_complete only means the requested keyword-market windows reached terminal pages; coverage_complete remains false until domain-level historical coverage is independently demonstrated.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
     write_durable(root/'manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
