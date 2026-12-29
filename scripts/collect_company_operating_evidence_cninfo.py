@@ -303,8 +303,9 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
            task['status']='partial_pages_pending'
          except Exception as e:
           task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
+          failed_task=checkpoint_state.get('in_progress_task') or {}
           checkpoint_state['in_progress_task']=None
-          checkpoint_state['last_attempt']={'task_id':checkpoint_state.get('in_progress_task'),'status':'failed'}
+          checkpoint_state['last_attempt']={'task_id':failed_task.get('task_id'),'status':'failed'}
           checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
           write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
          tasks.append(task); persist_task_checkpoint(task_file,task)
@@ -345,9 +346,8 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                         if source_evidence.resolve()!=target.resolve():
                             shutil.copyfile(source_evidence,target)
                         evidence_seen.add(target.name)
-            checkpoint_payload={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
-            checkpoint_path=domain_root/'checkpoint.json'
-            write_durable(checkpoint_path,json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\n')
+            package_checkpoint_path=domain_root/'checkpoint.json'
+            write_durable(package_checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
             task_manifest=[]
             for index,task in enumerate(domain_tasks):
                 task_evidence_path=domain_root/'task-evidence'/f'task-{index+1:04d}.json'
@@ -403,7 +403,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                 'pagination':{'mode':'cursor','pages_fetched':sum(int(task.get('pages_ok',0)) for task in domain_tasks),
                               'resumed':any(task.get('resumed') is True for task in domain_tasks),
                               'resume_verified':False,
-                              'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()}},
+                              'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(package_checkpoint_path.read_bytes()).hexdigest()}},
                 'files':{
                     'raw':{'path':'raw.jsonl','sha256':hashlib.sha256(raw_path.read_bytes()).hexdigest()},
                     'normalized':{'path':'normalized.jsonl','sha256':hashlib.sha256(normalized_path.read_bytes()).hexdigest()}
