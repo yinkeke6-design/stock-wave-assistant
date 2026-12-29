@@ -233,6 +233,40 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
                       'captured_at':page_row.get('captured_at')})
    raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'; checkpoint_path=domain_root/'checkpoint.json'
    write_durable(raw_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in raw_rows))
+   raw_hashes={}; raw_by_id={}
+   for raw_line in raw_path.read_bytes().splitlines(keepends=True):
+    if not raw_line.strip(): continue
+    raw_record=json.loads(raw_line)
+    record_id=raw_record.get('source_record_id')
+    if isinstance(record_id,str):
+     raw_hashes[record_id]=hashlib.sha256(raw_line).hexdigest()
+     raw_by_id[record_id]=raw_record
+   row_evidence_dir=domain_root/'row-evidence'
+   row_evidence_dir.mkdir(parents=True,exist_ok=True)
+   for row in domain_rows:
+    record_id=row.get('source_record_id')
+    raw_record=raw_by_id.get(record_id,{})
+    raw_record_hash=raw_hashes.get(record_id)
+    captured_at=row.get('captured_at') or manifest['captured_at']
+    row['known_at']=row.get('known_at') or captured_at
+    row['observed_at']=row.get('observed_at') or captured_at
+    known_name='known-at-'+hashlib.sha256(str(record_id).encode()).hexdigest()[:20]+'.json'
+    known_path=row_evidence_dir/known_name
+    write_durable(known_path,json.dumps({'source_url':API,'source_record_id':record_id,
+       'known_at':row['known_at'],'raw_record_sha256':raw_record_hash},
+       ensure_ascii=False,indent=2)+'\n')
+    row['known_at_evidence']={'path':f'row-evidence/{known_name}',
+       'sha256':hashlib.sha256(known_path.read_bytes()).hexdigest()}
+    source_public_at=row.get('source_public_at')
+    raw_timestamp_field='announcementTime' if raw_record.get('announcementTime') else 'announcementTimeStr'
+    if source_public_at not in (None,'','UNKNOWN') and raw_record.get(raw_timestamp_field):
+     public_name='source-public-'+hashlib.sha256(str(record_id).encode()).hexdigest()[:20]+'.json'
+     public_path=row_evidence_dir/public_name
+     write_durable(public_path,json.dumps({'source_url':API,'source_record_id':record_id,
+        'source_public_at':source_public_at,'raw_timestamp_field':raw_timestamp_field,
+        'raw_record_sha256':raw_record_hash},ensure_ascii=False,indent=2)+'\n')
+     row['source_public_at_evidence']={'path':f'row-evidence/{public_name}',
+        'sha256':hashlib.sha256(public_path.read_bytes()).hexdigest()}
    write_durable(normalized_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows))
    checkpoint={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
    write_durable(checkpoint_path,json.dumps(checkpoint,ensure_ascii=False,indent=2)+'\n')
