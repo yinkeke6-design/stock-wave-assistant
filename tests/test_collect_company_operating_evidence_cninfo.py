@@ -188,6 +188,9 @@ def test_pdf_failure_does_not_checkpoint_page_and_retry_recovers_candidate(tmp_p
     import scripts.collect_company_operating_evidence_cninfo as mod
     failed = {"once": False}
     def fake_query(keyword, market, start, end, page, page_size):
+        checkpoint=json.loads((tmp_path/"smoke"/"checkpoint.json").read_text(encoding="utf-8"))
+        assert checkpoint["in_progress_task"]["task_id"]
+        assert checkpoint["updated_at"]
         return {"announcements": [{"announcementId": keyword + market, "adjunctUrl": "x.pdf",
             "secCode": "600000", "announcementTitle": keyword}] if page == 1 else [],
             "totalpages": 1}
@@ -314,6 +317,9 @@ def test_contract_artifacts_keep_pit_provenance_but_block_incomplete_coverage(tm
     mod.collect("2026-12-01", "2026-12-02", tmp_path / "smoke",
                 markets=("sh",), page_size=30, max_pages=1,
                 contract_artifact_root=contract_root)
+    final_checkpoint=json.loads((tmp_path/"smoke"/"checkpoint.json").read_text(encoding="utf-8"))
+    assert final_checkpoint["in_progress_task"] is None
+    assert final_checkpoint["completed_pages"]
     manifest_path = contract_root / "company_product_patent_certification_history" / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["contract_version"] == "v2"
