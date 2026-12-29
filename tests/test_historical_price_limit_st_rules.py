@@ -66,3 +66,43 @@ def test_baostock_input_builder_rejects_empty_calendar():
     import pytest
     with pytest.raises(RuntimeError, match="no trading dates"):
         fetch_baostock_inputs("2026-12-22", "2026-12-23", session=EmptyCalendarBao())
+
+
+def test_contract_artifacts_separate_price_limit_credentials_from_st_evidence(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import scripts.collect_historical_price_limit_st_rules as mod
+    monkeypatch.setenv("GITHUB_RUN_ID", "987654321")
+    monkeypatch.setenv("COLLECTOR_UNIT_TESTS_PASSED", "1")
+    monkeypatch.delenv("TUSHARE_TOKEN", raising=False)
+    monkeypatch.setattr(mod, "fetch_baostock_st", lambda securities, start, end, dates, session=None: (
+        [{
+            "dataset_id": "historical_st_board_rules",
+            "source_record_id": "historical_st_board_rules:sh.600000:2026-12-23",
+            "report_period": "UNKNOWN", "source_public_at": "UNKNOWN",
+            "trade_date": "2026-12-23", "symbol": "sh.600000",
+            "risk_warning": True, "is_trading": True,
+            "first_public_at": None, "known_at": None,
+            "captured_at": "2026-12-23T08:00:00+00:00",
+            "source": "BaoStock.isST", "source_record": {
+                "date": "2026-12-23", "code": "sh.600000",
+                "tradestatus": "1", "isST": "1"
+            }
+        }],
+        [{"symbol": "sh.600000", "dataset_id": "historical_st_board_rules",
+          "status": "candidate_rows_acquired", "row_count": 1}]
+    ))
+    root = tmp_path / "collectors"
+    mod.collect(["20261223"], ["sh.600000"], tmp_path / "smoke",
+                token="", contract_artifact_root=root)
+    st = root / "historical_st_board_rules"
+    price = root / "historical_price_limit_rules"
+    st_manifest = json.loads((st / "manifest.json").read_text(encoding="utf-8"))
+    price_manifest = json.loads((price / "manifest.json").read_text(encoding="utf-8"))
+    assert st_manifest["strict_pit_ready"] is False
+    assert st_manifest["coverage"]["complete"] is False
+    assert st_manifest["tests"]["unit_tests_passed"] is True
+    assert st_manifest["files"]["raw"]["sha256"] == hashlib.sha256((st / "raw.jsonl").read_bytes()).hexdigest()
+    assert price_manifest["counts"]["blocked_credentials"] == 1
+    assert price_manifest["tests"]["live_api_passed"] is False
+    assert price_manifest["coverage"]["complete"] is False
