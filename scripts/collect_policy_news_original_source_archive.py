@@ -195,7 +195,7 @@ def atomic_write_json(path: Path, payload: dict) -> None:
     atomic_write_bytes(path, (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 
-def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = None) -> dict:
+def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = None, *, archive_articles: bool = False, max_articles: int = 0, article_opener: Callable | None = None) -> dict:
     if not feed_urls:
         raise ValueError("at least one official feed URL is required")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -210,11 +210,14 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
         if checkpoint.get("schema_version") != 1 or not isinstance(checkpoint.get("snapshots"), list):
             raise ValueError("invalid policy-feed checkpoint; refusing unsafe restart")
     else:
-        checkpoint = {"schema_version": 1, "snapshots": []}
+        checkpoint = {"schema_version": 1, "snapshots": [], "articles": []}
         atomic_write_json(checkpoint_path, checkpoint)
+    checkpoint.setdefault("articles", [])
     known = {x.get("snapshot_key"): x for x in checkpoint["snapshots"] if isinstance(x, dict)}
+    known_articles = {x.get("link"): x for x in checkpoint["articles"] if isinstance(x, dict)}
     sources = []
-    counts = {"feeds_acquired": 0, "items": 0, "failed": 0, "unchanged": 0, "recovered": 0}
+    counts = {"feeds_acquired": 0, "items": 0, "failed": 0, "unchanged": 0, "recovered": 0,
+              "article_pages_archived": 0, "article_pages_unchanged": 0, "article_fetch_failed": 0}
 
     for url in sorted(set(feed_urls)):
         source = {"url": url, "captured_at": datetime.now(timezone.utc).isoformat()}
@@ -258,6 +261,56 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
                 atomic_write_bytes(raw_path, payload)
             parsed = parse_official_source(payload, url)
             captured_at = source["captured_at"]
+            if archive_articles:
+                selected_items = parsed[:max_articles] if max_articles > 0 else parsed
+                for item in selected_items:
+                    link = item.get("link")
+                    if not isinstance(link, str) or not link:
+                        continue
+                    prior_article = known_articles.get(link)
+                    if prior_article:
+                        prior_path = output_dir / prior_article.get("raw_file", "")
+                        if prior_path.is_file() and sha256_bytes(prior_path.read_bytes()) == prior_article.get("raw_sha256"):
+                            counts["article_pages_unchanged"] += 1
+                            continue
+                    try:
+                        article_payload = fetch(link, opener=article_opener or opener)
+                        article_hash = sha256_bytes(article_payload)
+                        prefix_article = article_payload.lstrip()[:32].lower()
+                        extension_article = ".pdf" if prefix_article.startswith(b"%pdf") else ".html"
+                        article_name = article_hash + extension_article
+                        article_path = raw_dir / "articles" / article_name
+                        atomic_write_bytes(article_path, article_payload)
+                        article_record = {
+                            "link": link, "title": item.get("title"),
+                            "source_published_at": item.get("source_published_at"),
+                            "raw_file": f"raw/articles/{article_name}",
+                            "raw_sha256": article_hash,
+                            "captured_at": datetime.now(timezone.utc).isoformat(),
+                            "status": "acquired",
+                        }
+                        checkpoint["articles"] = [
+                            x for x in checkpoint["articles"]
+                            if not isinstance(x, dict) or x.get("link") != link
+                        ] + [article_record]
+                        known_articles[link] = article_record
+                        atomic_write_json(checkpoint_path, checkpoint)
+                        counts["article_pages_archived"] += 1
+                    except Exception as article_exc:
+                        counts["article_fetch_failed"] += 1
+                        counts["failed"] += 1
+                        article_record = {
+                            "link": link, "title": item.get("title"),
+                            "source_published_at": item.get("source_published_at"),
+                            "status": "failed",
+                            "error": f"{type(article_exc).__name__}: {article_exc}",
+                        }
+                        checkpoint["articles"] = [
+                            x for x in checkpoint["articles"]
+                            if not isinstance(x, dict) or x.get("link") != link
+                        ] + [article_record]
+                        known_articles[link] = article_record
+                        atomic_write_json(checkpoint_path, checkpoint)
             snapshot_lines = []
             for item in parsed:
                 snapshot_lines.append(json.dumps({
@@ -291,9 +344,16 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
             counts["failed"] += 1
         sources.append(source)
 
-    # Rebuild the aggregate deterministically from immutable per-snapshot JSONL files.
+    # Rebuild feed-item and original-article indexes deterministically from durable snapshots.
     aggregate = b"".join(path.read_bytes() for path in sorted(snapshots_dir.glob("*.jsonl")))
     atomic_write_bytes(items_path, aggregate)
+    article_index_path = output_dir / "policy_original_articles.jsonl"
+    article_lines = [
+        json.dumps(article, ensure_ascii=False) + "\\n"
+        for article in sorted(checkpoint.get("articles", []), key=lambda x: str(x.get("link", "")))
+        if isinstance(article, dict)
+    ]
+    atomic_write_bytes(article_index_path, "".join(article_lines).encode("utf-8"))
     manifest = {
         "dataset_id": "policy_news_original_source_archive",
         "source_policy": "HTTPS official-domain RSS/Atom, JSON index, and HTML listing sources",
@@ -301,6 +361,11 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
         "snapshots": checkpoint["snapshots"],
         "items_file": items_path.name,
         "items_sha256": sha256_bytes(items_path.read_bytes()),
+        "original_articles_file": article_index_path.name,
+        "original_articles_sha256": sha256_bytes(article_index_path.read_bytes()),
+        "original_articles": len(checkpoint.get("articles", [])),
+        "article_archive_mode": "bounded" if max_articles > 0 else ("all_items" if archive_articles else "disabled"),
+        "article_limit": max_articles if max_articles > 0 else None,
         "checkpoint_file": checkpoint_path.name,
         "checkpoint_sha256": sha256_bytes(checkpoint_path.read_bytes()),
         "strict_pit_ready": False,
@@ -311,7 +376,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
             "Feeds may omit historical items or alter content; periodic snapshots are required.",
             "Identical feed snapshots are idempotently skipped; changed payloads are retained as new immutable snapshots.",
             "A feed's published/updated field must be validated against the original notice page.",
-            "Original page/PDF archival and stable document identifiers require a follow-on resolver."
+            "Original page/PDF archival is optional and checkpointed per document; source timestamps still require PIT validation."
         ]
     }
     atomic_write_json(output_dir / "manifest.json", manifest)
@@ -322,11 +387,15 @@ def main() -> int:
     parser.add_argument("--feeds-file", required=True, type=Path,
                         help="one official HTTPS RSS/Atom URL per line")
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/policy-news"))
+    parser.add_argument("--archive-articles", action="store_true", help="fetch and preserve original official notice pages/PDFs")
+    parser.add_argument("--max-articles", type=int, default=0, help="bounded article cap; 0 means all selected feed items")
     args = parser.parse_args()
+    if args.max_articles < 0:
+        parser.error("--max-articles must be nonnegative")
     try:
         urls = [x.strip() for x in args.feeds_file.read_text(encoding="utf-8").splitlines()
                 if x.strip() and not x.lstrip().startswith("#")]
-        result = collect(urls, args.output_dir)
+        result = collect(urls, args.output_dir, archive_articles=args.archive_articles, max_articles=args.max_articles)
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
