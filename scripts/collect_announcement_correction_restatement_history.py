@@ -46,6 +46,17 @@ def persist_task(task_file, task):
         checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
         checkpoint.flush()
         os.fsync(checkpoint.fileno())
+
+
+def write_durable_text(path, value):
+    path=Path(path)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.open('w',encoding='utf-8') as handle:
+        handle.write(value)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
 def extract_pdf_text(body):
     """Extract searchable text while retaining page boundaries; no OCR inference."""
     try:
@@ -267,7 +278,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
             checkpoint_path=domain_root/'checkpoint.json'
             raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_raw)
             normalized_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows)
-            raw_path.write_text(raw_text,encoding='utf-8'); normalized_path.write_text(normalized_text,encoding='utf-8')
+            write_durable_text(raw_path,raw_text); write_durable_text(normalized_path,normalized_text)
             checkpoint_payload={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
             checkpoint_path.write_text(json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
             task_manifest=[]
@@ -282,7 +293,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                 }})
             shutil.copyfile(Path(__file__),domain_root/'collector.py')
             coverage_note=domain_root/'coverage-limitations.json'
-            coverage_note.write_text(json.dumps({
+            write_durable_text(coverage_note,json.dumps({
                 'dataset_id':domain,'scope':'bounded_keyword_search_only',
                 'requested_start':start,'requested_end':end,'markets':list(markets),
                 'limitations':['No official issuer-wide correction/restatement universe snapshot was acquired.',
