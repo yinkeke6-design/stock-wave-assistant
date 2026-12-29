@@ -147,3 +147,24 @@ def test_collect_archives_original_notice_page_with_checkpoint(tmp_path):
     index_rows = (tmp_path / "policy_original_articles.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(index_rows) == 1
     assert __import__("json").loads(index_rows[0])["status"] == "acquired"
+
+
+def test_checkpoint_pause_hook_runs_after_snapshot_commit(monkeypatch, tmp_path):
+    import scripts.collect_policy_news_original_source_archive as module
+
+    monkeypatch.setenv("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0.25")
+    pauses = []
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: pauses.append(seconds))
+
+    class Response(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *args): self.close()
+
+    result = collect(
+        ["https://www.gov.cn/rss.xml"], tmp_path,
+        opener=lambda request, timeout: Response(RSS),
+    )
+    checkpoint = __import__("json").loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert result["counts"]["feeds_acquired"] == 1
+    assert checkpoint["snapshots"]
+    assert pauses
