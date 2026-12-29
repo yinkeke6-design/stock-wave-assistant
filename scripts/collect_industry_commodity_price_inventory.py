@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect commodity spot/basis and warehouse-receipt snapshots with checkpoints."""
 from __future__ import annotations
-import argparse, hashlib, importlib, json, os, sys
+import argparse, hashlib, importlib, json, os, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -161,6 +161,9 @@ def collect(trade_date, outdir, commodities=None, providers=None):
             ]
         known[snapshot_key] = snapshot
         atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+        if pause > 0:
+            time.sleep(pause)
         tasks.append({"feed": feed, "status": "candidate_rows_acquired", "row_count": len(flattened), "snapshot_key": snapshot_key})
         counts["new_rows"] += len(flattened)
 
