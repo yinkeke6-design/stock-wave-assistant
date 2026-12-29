@@ -206,7 +206,7 @@ def test_pdf_failure_does_not_checkpoint_page_and_retry_recovers_candidate(tmp_p
     })
     first = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
     failed_task = next(task for task in first["tasks"] if task["keyword"] == mod.DOMAIN_KEYWORDS[next(iter(mod.DOMAIN_KEYWORDS))][0])
-    assert failed_task["status"] == "partial_pages_pending"
+    assert failed_task["status"] == "partial_pages_pending", failed_task.get("error")
     assert failed_task["completed_pages"] == []
     second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
     rows = [json.loads(line) for line in (tmp_path / "company_operating_evidence.jsonl").read_text().splitlines()]
