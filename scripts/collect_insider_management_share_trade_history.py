@@ -127,6 +127,9 @@ def collect(codes: list[str], output_dir: Path,
                         json.dumps({"completed_tasks": sorted(completed)}, ensure_ascii=False, indent=2) + "\n",
                         encoding="utf-8",
                     )
+                    pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+                    if pause > 0:
+                        time.sleep(pause)
                     task.update(status="candidate_rows_acquired", row_count=len(result),
                                 new_rows=new_rows, duplicate_rows=duplicates)
                     counts["rows"] += len(result)
