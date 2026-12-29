@@ -293,3 +293,34 @@ def test_cninfo_epoch_publication_time_has_hashed_raw_record_evidence(tmp_path, 
         (next(line for line in raw_lines if json.loads(line)["source_record_id"] == row["source_record_id"]) + "\n").encode()
     ).hexdigest()
     assert row["known_at"] == evidence["known_at"]
+
+
+def test_contract_artifacts_keep_pit_provenance_but_block_incomplete_coverage(tmp_path, monkeypatch):
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    from scripts.validate_collector_artifact import validate
+    monkeypatch.setenv("GITHUB_RUN_ID", "123456789")
+    def fake_query(keyword, market, start, end, page, page_size):
+        return {"announcements": [{
+            "announcementId": keyword + market, "adjunctUrl": "x.pdf",
+            "secCode": "600000", "secName": "浦发银行", "announcementTitle": keyword,
+            "announcementTime": 1798019169000
+        }], "totalpages": 1}
+    monkeypatch.setattr(mod, "query", fake_query)
+    monkeypatch.setattr(mod, "request_bytes", lambda url, **kw: b"%PDF-1.4 test")
+    monkeypatch.setattr(mod, "extract_pdf_text", lambda body: {
+        "text": "[PAGE 1] source evidence", "pages": 1, "status": "extracted"
+    })
+    contract_root = tmp_path / "collectors"
+    mod.collect("2026-12-01", "2026-12-02", tmp_path / "smoke",
+                markets=("sh",), page_size=30, max_pages=1,
+                contract_artifact_root=contract_root)
+    manifest_path = contract_root / "company_product_patent_certification_history" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["contract_version"] == "v2"
+    assert manifest["strict_pit_ready"] is True
+    assert manifest["coverage"]["complete"] is False
+    result = validate(manifest_path, verify_github_runs=False, contract_version="v2")
+    assert result["status"] == "BLOCKED"
+    assert any("coverage.complete is not true" in error for error in result["errors"])
+    assert not any("source_public_at_evidence" in error for error in result["errors"])
+    assert not any("known_at_evidence" in error for error in result["errors"])
