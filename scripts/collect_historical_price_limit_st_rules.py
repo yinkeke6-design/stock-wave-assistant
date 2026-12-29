@@ -280,7 +280,11 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                 evidence={'source_url':source_url,'dataset_id':domain,'task':task,
                           'collector_manifest_sha256':hashlib.sha256((root/'manifest.json').read_bytes()).hexdigest()}
                 _atomic_json(evidence_path,evidence)
-                task_manifest.append({**task,'evidence':{'path':f'task-evidence/{evidence_path.name}',
+                normalized_task = dict(task)
+                if normalized_task.get('status') == 'candidate_rows_acquired':
+                    normalized_task['source_status'] = 'candidate_rows_acquired'
+                    normalized_task['status'] = 'acquired'
+                task_manifest.append({**normalized_task,'evidence':{'path':f'task-evidence/{evidence_path.name}',
                     'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
             shutil.copyfile(Path(__file__),domain_root/'collector.py')
             source_url='https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API
