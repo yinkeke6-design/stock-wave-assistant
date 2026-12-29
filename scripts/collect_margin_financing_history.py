@@ -147,7 +147,6 @@ def collect(
                         data_file.write(json.dumps(payload,ensure_ascii=False,default=str)+"\n")
                         existing_keys.add(key); added+=1
                     data_file.flush()
-                    import os
                     os.fsync(data_file.fileno())
                     counts["acquired"] += len(records)
                     counts["new_rows"] += added
