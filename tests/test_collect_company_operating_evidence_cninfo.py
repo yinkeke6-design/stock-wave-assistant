@@ -12,7 +12,7 @@ def test_collects_and_classifies_candidate_pdfs(tmp_path,monkeypatch):
     rows=[json.loads(x) for x in (tmp_path/'company_operating_evidence.jsonl').read_text().splitlines()]
     assert len(rows)==sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
     assert set(x['dataset_id'] for x in rows)==set(mod.DOMAIN_KEYWORDS)
-    assert all(x['first_public_at'] is None and x['known_at'] is None for x in rows)
+    assert all(x['first_public_at'] is None and x['source_public_at'] == 'UNKNOWN' and x['known_at'] for x in rows)
     assert all(x['text_extraction_status']=='extracted' and x['text_path'] for x in rows)
     raw_pages=[json.loads(line) for line in (tmp_path/'cninfo_raw_pages.jsonl').read_text().splitlines()]
     assert len(raw_pages)==sum(len(v) for v in mod.DOMAIN_KEYWORDS.values())
@@ -263,3 +263,33 @@ def test_completed_task_requeries_when_jsonl_output_row_is_missing(tmp_path, mon
     assert len({(row["dataset_id"], row["announcement_id"]) for row in restored}) == len(restored)
     assert all((tmp_path / row["pdf_path"]).is_file() for row in restored)
     assert all(task["status"] == "candidate_rows_acquired" for task in second["tasks"])
+
+
+def test_cninfo_epoch_publication_time_has_hashed_raw_record_evidence(tmp_path, monkeypatch):
+    import hashlib
+    import scripts.collect_company_operating_evidence_cninfo as mod
+    source_ms = 1798019169000
+    def fake_query(keyword, market, start, end, page, page_size):
+        return {"announcements": [{
+            "announcementId": keyword + market, "adjunctUrl": "x.pdf",
+            "secCode": "600000", "secName": "浦发银行", "announcementTitle": keyword,
+            "announcementTime": source_ms
+        }], "totalpages": 1}
+    monkeypatch.setattr(mod, "query", fake_query)
+    monkeypatch.setattr(mod, "request_bytes", lambda url, **kw: b"%PDF-1.4 test")
+    monkeypatch.setattr(mod, "extract_pdf_text", lambda body: {
+        "text": "[PAGE 1] source evidence", "pages": 1, "status": "extracted"
+    })
+    mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), page_size=30)
+    rows = [json.loads(line) for line in (tmp_path / "company_operating_evidence.jsonl").read_text().splitlines()]
+    row = next(item for item in rows if item["source_public_at"] != "UNKNOWN")
+    raw_lines = (tmp_path / "cninfo_raw_announcements.jsonl").read_text().splitlines()
+    raw = next(json.loads(line) for line in raw_lines if json.loads(line)["source_record_id"] == row["source_record_id"])
+    evidence = json.loads((tmp_path / row["source_public_at_evidence"]["path"]).read_text())
+    assert raw["announcementTime"] == source_ms
+    assert row["source_public_at"] == row["first_public_at"]
+    assert evidence["raw_timestamp_field"] == "announcementTime"
+    assert evidence["raw_record_sha256"] == hashlib.sha256(
+        (next(line for line in raw_lines if json.loads(line)["source_record_id"] == row["source_record_id"]) + "\\n").encode()
+    ).hexdigest()
+    assert row["known_at"] == evidence["known_at"]
