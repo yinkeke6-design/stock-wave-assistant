@@ -343,7 +343,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             coverage_path=domain_root/'coverage-evidence.json'
             expected_units=securities if domain=='historical_st_board_rules' else dates
             observed_units=sorted({
-                task.get('symbol') if domain=='historical_st_board_rules' else task.get('date')
+                task.get('symbol') if domain=='historical_st_board_rules' else (task.get('trade_date') or task.get('date'))
                 for task in domain_tasks if task.get('status') in ('candidate_rows_acquired','acquired')
             })
             coverage_payload={
