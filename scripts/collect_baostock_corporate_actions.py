@@ -609,8 +609,10 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
             if normalized_file.is_file() and hashlib.sha256(normalized_file.read_bytes()).hexdigest()==snapshot.get("normalized_sha256"):
                 normalized_rows.extend(json.loads(line) for line in normalized_file.read_text(encoding="utf-8").splitlines() if line.strip())
             task=next((item for item in tasks if item.get("task_id")==period),{"task_id":period,"status":"failed"})
-            if task.get("status") == "skipped_completed" and task.get("completed_status") == "candidate_rows_acquired":
-                task = {**task, "source_status": "skipped_completed", "status": "candidate_rows_acquired"}
+            if task.get("status") == "candidate_rows_acquired":
+                task = {**task, "source_status": "candidate_rows_acquired", "status": "acquired"}
+            elif task.get("status") == "skipped_completed" and task.get("completed_status") == "candidate_rows_acquired":
+                task = {**task, "source_status": "skipped_completed", "status": "acquired"}
             evidence_path=package_root/"task-evidence"/f"{period}.json"
             evidence={"source_url":"https://akshare.akfamily.xyz/data/stock/stock.html#id","dataset_id":"corporate_action_event_history",
                       "report_period":period,"status":task.get("status"),"snapshot":snapshot}
