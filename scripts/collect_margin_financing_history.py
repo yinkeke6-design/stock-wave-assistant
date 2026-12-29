@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-import os
 """Collect daily SSE/SZSE margin-financing detail from AkShare.
 
 The caller must supply an exchange-verified trading-date list. Empty responses
 are recorded as empty_unverified, never converted into zero balances.
 """
 from __future__ import annotations
+
+import os
 
 import argparse
 import csv
