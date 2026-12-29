@@ -135,6 +135,12 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
     if not markets or any(x not in ('sz','sh','bj') for x in markets): raise ValueError('invalid market')
     root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
     data=root/'correction_restatement_candidates.jsonl'; task_file=root/'tasks.jsonl'; raw_pages=root/'raw_pages.jsonl'
+    checkpoint_path=root/'checkpoint.json'
+    checkpoint_state=json.loads(checkpoint_path.read_text(encoding='utf-8')) if checkpoint_path.is_file() else {
+        'schema_version':1,'completed_pages':[],'attempted_task_ids':[],
+        'in_progress_task':None,'updated_at':datetime.now(timezone.utc).isoformat()
+    }
+    checkpoint_state.setdefault('completed_pages',[]); checkpoint_state.setdefault('attempted_task_ids',[])
     tasks=[]; errors=[]; counts={k:0 for k in SEARCHES}; seen=_load_verified_output(root,data); previous_tasks={}
     if data.exists():
         for line in data.read_text(encoding='utf-8').splitlines():
@@ -172,11 +178,25 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                'next_page':page,'status':'running','resumed':bool(prior),
                'terminal_empty_page_seen':False,'errors':[]}
          while page<=max_pages:
+          page_task_id='|'.join((domain,keyword,market,start,end,str(page_size),str(page)))
+          checkpoint_state['in_progress_task']={'task_id':page_task_id,'dataset_id':domain,
+              'keyword':keyword,'market':market,'page':page}
+          checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
+          checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          with checkpoint_path.open('rb') as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
+          pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
+          if pause>0: time.sleep(min(pause,30))
           try:
            x=query(keyword,market,start,end,page,page_size)
           except Exception as e:
            task.update(status='failed',next_page=page,error=f'{type(e).__name__}: {e}')
-           errors.append({'task':task.copy()}); persist_task(task_file,task); break
+           errors.append({'task':task.copy()}); persist_task(task_file,task)
+           checkpoint_state['in_progress_task']=None
+           checkpoint_state['last_attempt']={'task_id':page_task_id,'status':'failed'}
+           checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
+           checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+           with checkpoint_path.open('rb') as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
+           break
           rows=x['announcements']; captured=datetime.now(timezone.utc).isoformat()
           with raw_pages.open('a',encoding='utf-8') as raw:
            raw.write(json.dumps({'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,
@@ -229,6 +249,14 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
             page_failed=True
             err={'dataset_id':domain,'announcement_id':aid,'keyword':keyword,'market':market,'page':page,'error':str(e)}
             task['errors'].append(err); errors.append(err)
+          checkpoint_state['attempted_task_ids']=sorted(set(checkpoint_state.get('attempted_task_ids',[]))|{page_task_id})
+          if not page_failed:
+           checkpoint_state['completed_pages']=sorted(set(checkpoint_state.get('completed_pages',[]))|{page_task_id})
+          checkpoint_state['in_progress_task']=None
+          checkpoint_state['last_attempt']={'task_id':page_task_id,'status':'partial' if page_failed else 'acquired'}
+          checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
+          checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          with checkpoint_path.open('rb') as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
           if not rows:
            task.update(terminal_empty_page_seen=True,next_page=page,
                        status='partial_pages_pending' if task['errors'] else ('candidate_rows_acquired' if task['rows_seen'] else 'empty_unverified'))
