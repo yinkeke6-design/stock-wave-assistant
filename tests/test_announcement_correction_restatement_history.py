@@ -265,3 +265,29 @@ def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
         assert all(raw_row["announcementTime_normalized"]=="2026-12-23T09:46:09+00:00" for raw_row in raw)
         assert manifest["tests"]["unit_tests_passed"] is True
         assert manifest["tests"]["live_api_passed"] is True
+
+
+def test_cninfo_publication_time_uses_announcement_time_str_fallback(tmp_path, monkeypatch):
+    import scripts.collect_announcement_correction_restatement_history as mod
+    monkeypatch.setattr(
+        mod, "query",
+        lambda keyword, market, start, end, page, page_size: {
+            "announcements": [{
+                "announcementId": keyword + market,
+                "adjunctUrl": "a.pdf",
+                "secCode": "600000",
+                "announcementTitle": keyword,
+                "announcementTimeStr": "2026-12-01 18:30:00",
+            }] if page == 1 else [],
+            "totalpages": 1,
+        },
+    )
+    monkeypatch.setattr(mod, "request", lambda url, **kw: b"%PDF-1.4 test")
+    result = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
+    rows = [json.loads(line) for line in (tmp_path / "correction_restatement_candidates.jsonl").read_text().splitlines()]
+    assert rows
+    for row in rows:
+        assert row["source_published_at_raw"] == "2026-12-01 18:30:00"
+        assert row["source_public_at"] == "2026-12-01T18:30:00+08:00"
+        assert row["first_public_at"] == "2026-12-01T18:30:00+08:00"
+    assert result["strict_pit_ready"] is False
