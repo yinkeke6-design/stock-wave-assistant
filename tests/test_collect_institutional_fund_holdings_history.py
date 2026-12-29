@@ -117,3 +117,19 @@ def test_same_count_source_row_corruption_fails_closed(tmp_path):
                     encoding="utf-8")
     with pytest.raises(ValueError, match="source_record_hash mismatch"):
         collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+
+def test_max_tasks_bounds_live_smoke_without_changing_full_default(tmp_path):
+    calls = []
+    def provider(symbol, date):
+        calls.append((date, symbol))
+        return [{"股票代码": "600000", "持股总数": 100}]
+    result = collect(
+        ["20241231", "20250331"], ("基金持仓", "QFII持仓"),
+        tmp_path, provider=provider, max_tasks=1,
+    )
+    assert len(calls) == 1
+    assert result["scheduled_task_count"] == 1
+    assert result["task_limit"] == 1
+    assert result["counts"]["rows"] == 1
+    assert result["strict_pit_ready"] is False
+
