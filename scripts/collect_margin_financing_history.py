@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 """Collect daily SSE/SZSE margin-financing detail from AkShare.
 
 The caller must supply an exchange-verified trading-date list. Empty responses
