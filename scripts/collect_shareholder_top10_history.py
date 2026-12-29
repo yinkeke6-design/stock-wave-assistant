@@ -130,6 +130,14 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
                         tasks.append({'security':sec,'report_period':q,'feed':kind,'status':'skipped_completed'})
                         counts['skipped_completed']+=1
                         continue
+                    # Persist an attempt boundary before the provider call. This makes
+                    # forced termination recoverable even when the upstream API stalls
+                    # or returns an empty/failed response before the post-attempt write.
+                    _atomic_json(checkpoint,{'schema_version':1,'completed_tasks':sorted(completed),
+                        'completed_task_row_counts':saved_counts,
+                        'completed_task_row_hashes':saved_hashes,
+                        'in_progress_task':task_id,
+                        'updated_at':datetime.now(timezone.utc).isoformat()})
                     rows=None; err=None; attempts=0
                     for attempts in range(1,retries+1):
                         try:
