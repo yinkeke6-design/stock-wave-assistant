@@ -182,6 +182,10 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
         securities,st_start,st_end,dates,session=baostock_session,
         checkpoint_path=checkpoint_path,data_path=data,completed_symbols=completed_st
     )
+    persisted_ids={str(row.get('source_record_id')) for row in _read_jsonl(data)}
+    for row in st_rows:
+        if str(row.get('source_record_id')) not in persisted_ids:
+            _append_jsonl(data,row); persisted_ids.add(str(row.get('source_record_id')))
     tasks=list(st_tasks)
     for day in dates:
         if day in completed_price:
