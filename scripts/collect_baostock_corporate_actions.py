@@ -492,10 +492,12 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
                 continue
             seen.add(record_id)
             raw_lines.append(json.dumps({
+                "dataset_id": "corporate_action_event_history",
                 "source_record_id": record_id, "report_period": period,
                 "source": "AkShare.stock_fhps_em", "source_record": record,
             }, ensure_ascii=False, sort_keys=True, default=str) + "\n")
             normalized_lines.append(json.dumps({
+                "dataset_id": "corporate_action_event_history",
                 "source_record_id": record_id,
                 "report_period": period,
                 "security_code": str(record.get("代码") or record.get("股票代码") or ""),
