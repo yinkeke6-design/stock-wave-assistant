@@ -197,16 +197,24 @@ def test_contract_packages_include_hash_verified_coverage_evidence(tmp_path, mon
     import scripts.collect_security_lifecycle_control_events_cninfo as mod
     monkeypatch.setenv("GITHUB_RUN_ID","987654322")
     monkeypatch.setenv("COLLECTOR_UNIT_TESTS_PASSED","1")
-    monkeypatch.setattr(mod,"query",lambda keyword,market,start,end,page,page_size:{
-        "announcements":[{"announcementId":keyword+"-sh","adjunctUrl":"x.pdf",
-                          "secCode":"600000","secName":"浦发银行",
-                          "announcementTitle":keyword,"announcementTime":"2026-12-01"}],
-        "totalpages":1
-    })
+    def fake_query(keyword,market,start,end,page,page_size):
+        checkpoint=json.loads((tmp_path/"source"/"checkpoint.json").read_text(encoding="utf-8"))
+        assert checkpoint["in_progress_task"]["task_id"]
+        assert checkpoint["updated_at"]
+        return {
+            "announcements":[{"announcementId":keyword+"-sh","adjunctUrl":"x.pdf",
+                              "secCode":"600000","secName":"浦发银行",
+                              "announcementTitle":keyword,"announcementTime":"2026-12-01 10:30:00"}],
+            "totalpages":1
+        }
+    monkeypatch.setattr(mod,"query",fake_query)
     monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
     package_root=tmp_path/"contract"
     mod.collect("2026-12-01","2026-12-02",tmp_path/"source",markets=("sh",),
                 page_size=20,max_pages=1,contract_artifact_root=package_root)
+    final_checkpoint=json.loads((tmp_path/"source"/"checkpoint.json").read_text(encoding="utf-8"))
+    assert final_checkpoint["in_progress_task"] is None
+    assert final_checkpoint["attempted_task_ids"]
     for domain in mod.DOMAINS:
         root=package_root/domain
         manifest=json.loads((root/"manifest.json").read_text(encoding="utf-8"))
