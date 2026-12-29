@@ -478,6 +478,25 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
     entrypoint = package_root / "collector.py"
     shutil.copy2(Path(__file__), entrypoint)
     normalized_rows = _read_jsonl(normalized_path)
+    coverage_path = package_root / "coverage-evidence.json"
+    expected_units = [task.get("task_id") for task in tasks]
+    observed_units = [
+        task.get("task_id") for task in tasks
+        if task.get("status") == "candidate_rows_acquired"
+    ]
+    coverage_payload = {
+        "coverage_schema": "longxing.coverage-reconciliation.v1",
+        "method": "nbs_annual_profit_pool_segment_inventory",
+        "requested_start": start_year,
+        "requested_end": end_year,
+        "expected_units": expected_units,
+        "observed_units": observed_units,
+        "missing_units": [unit for unit in expected_units if unit not in set(observed_units)],
+        "source_manifest_sha256": hashlib.sha256((Path(outdir) / "manifest.json").read_bytes()).hexdigest()
+            if (Path(outdir) / "manifest.json").is_file() else hashlib.sha256(checkpoint_path.read_bytes()).hexdigest(),
+        "scope": "NBS annual segment endpoints only; not detailed 41-industry or company-level coverage",
+    }
+    atomic_write(coverage_path, (json.dumps(coverage_payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     package_manifest = {
         "schema": "longxing.collector-contract.v2",
         "contract_version": "v2",
@@ -498,6 +517,7 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
         "coverage": {
             "complete": False,
             "universe": "NBS national above-designated-size industrial enterprise annual profit totals and broad sector/ownership/size categories",
+            "evidence": [{"path": "coverage-evidence.json", "sha256": hashlib.sha256(coverage_path.read_bytes()).hexdigest()}],
             "limitations": [
                 "This is annual aggregate profit-pool context, not a complete 41-industry or company-level profit pool.",
                 "NBS classification changes in 2023; pre-2023 registration-type categories and post-2023 statistical categories are not directly interchangeable.",
