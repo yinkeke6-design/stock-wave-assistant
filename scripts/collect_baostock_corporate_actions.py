@@ -592,8 +592,8 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
             task_manifest.append({**task,"evidence":{"path":f"task-evidence/{evidence_path.name}",
                 "sha256":hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
         raw_path=package_root/"raw.jsonl"; normalized_path=package_root/"normalized.jsonl"
-        atomic_bytes(raw_path,("".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":" ))+"\\n" for row in raw_rows)).encode("utf-8"))
-        atomic_bytes(normalized_path,("".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":" ))+"\\n" for row in normalized_rows)).encode("utf-8"))
+        atomic_bytes(raw_path,("".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":" ))+"\n" for row in raw_rows)).encode("utf-8"))
+        atomic_bytes(normalized_path,("".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":" ))+"\n" for row in normalized_rows)).encode("utf-8"))
         checkpoint=package_root/"checkpoint.json"; shutil.copyfile(checkpoint_path,checkpoint)
         shutil.copyfile(Path(__file__),package_root/"collector.py")
         run_id=os.environ.get("GITHUB_RUN_ID")
