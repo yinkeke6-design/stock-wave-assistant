@@ -392,7 +392,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None) -> 
         raw_lines, normalized_lines, seen = [], [], set()
         for record in records:
             canonical = json.dumps(record, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":"))
-            record_id = hashlib.sha256((period + "\\0" + canonical).encode("utf-8")).hexdigest()
+            record_id = hashlib.sha256((period + "\0" + canonical).encode("utf-8")).hexdigest()
             if record_id in seen:
                 counts["duplicate_primary_keys"] += 1
                 continue
@@ -400,7 +400,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None) -> 
             raw_lines.append(json.dumps({
                 "source_record_id": record_id, "report_period": period,
                 "source": "AkShare.stock_fhps_em", "source_record": record,
-            }, ensure_ascii=False, sort_keys=True, default=str) + "\\n")
+            }, ensure_ascii=False, sort_keys=True, default=str) + "\n")
             normalized_lines.append(json.dumps({
                 "source_record_id": record_id,
                 "report_period": period,
@@ -417,7 +417,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None) -> 
                 "captured_at": captured_at,
                 "source": "AkShare.stock_fhps_em",
                 "source_record": record,
-            }, ensure_ascii=False, sort_keys=True, default=str) + "\\n")
+            }, ensure_ascii=False, sort_keys=True, default=str) + "\n")
         raw_payload = "".join(raw_lines).encode("utf-8")
         normalized_payload = "".join(normalized_lines).encode("utf-8")
         raw_name, normalized_name = f"{period}.jsonl", f"{period}.jsonl"
@@ -450,7 +450,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None) -> 
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == snapshots[period]["normalized_sha256"]:
             all_normalized.extend(line for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
     aggregate = root / "corporate-actions-eastmoney-normalized.jsonl"
-    atomic_bytes(aggregate, ("\\n".join(all_normalized) + ("\\n" if all_normalized else "")).encode("utf-8"))
+    atomic_bytes(aggregate, ("\n".join(all_normalized) + ("\n" if all_normalized else "")).encode("utf-8"))
     counts["rows"] = len(all_normalized)
     inventory = []
     for path in sorted(root.rglob("*")):
