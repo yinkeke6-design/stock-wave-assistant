@@ -324,6 +324,17 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
     return 1 if errors else 0
 
 
+
+def build_eastmoney_report_periods(start_year: int, end_year: int) -> list[str]:
+    if start_year < 1990 or end_year < start_year or end_year > datetime.now().year:
+        raise ValueError("invalid Eastmoney report-period year range")
+    return [
+        f"{year}{month_day}"
+        for year in range(start_year, end_year + 1)
+        for month_day in ("0331", "0630", "0930", "1231")
+    ]
+
+
 def collect_eastmoney(output: str, report_periods: list[str], provider=None) -> int:
     """Bounded/all-period Eastmoney dividend feed collector with durable period checkpoints.
 
@@ -497,7 +508,8 @@ def main():
     if a.delay < 0: p.error("--delay must be nonnegative")
     if a.source == "eastmoney":
         periods = [x.strip() for x in a.report_periods.split(",") if x.strip()]
-        if not periods: p.error("--source eastmoney requires --report-periods")
+        if not periods:
+            periods = build_eastmoney_report_periods(a.start_year, a.end_year)
         return collect_eastmoney(a.output, periods)
     return collect(a.output, a.start_year, a.end_year, a.shard_index, a.shard_count, a.delay, a.max_securities)
 
