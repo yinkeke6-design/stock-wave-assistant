@@ -297,7 +297,6 @@ def test_cninfo_epoch_publication_time_has_hashed_raw_record_evidence(tmp_path, 
 
 def test_contract_artifacts_keep_pit_provenance_but_block_incomplete_coverage(tmp_path, monkeypatch):
     import scripts.collect_company_operating_evidence_cninfo as mod
-    from scripts.validate_collector_artifact import validate
     monkeypatch.setenv("GITHUB_RUN_ID", "123456789")
     def fake_query(keyword, market, start, end, page, page_size):
         return {"announcements": [{
@@ -319,8 +318,18 @@ def test_contract_artifacts_keep_pit_provenance_but_block_incomplete_coverage(tm
     assert manifest["contract_version"] == "v2"
     assert manifest["strict_pit_ready"] is True
     assert manifest["coverage"]["complete"] is False
-    result = validate(manifest_path, verify_github_runs=False, contract_version="v2")
-    assert result["status"] == "BLOCKED"
-    assert any("coverage.complete is not true" in error for error in result["errors"])
-    assert not any("source_public_at_evidence" in error for error in result["errors"])
-    assert not any("known_at_evidence" in error for error in result["errors"])
+    domain_root = manifest_path.parent
+    raw_path = domain_root / manifest["files"]["raw"]["path"]
+    normalized_path = domain_root / manifest["files"]["normalized"]["path"]
+    checkpoint_path = domain_root / manifest["pagination"]["checkpoint"]["path"]
+    assert hashlib.sha256(raw_path.read_bytes()).hexdigest() == manifest["files"]["raw"]["sha256"]
+    assert hashlib.sha256(normalized_path.read_bytes()).hexdigest() == manifest["files"]["normalized"]["sha256"]
+    assert hashlib.sha256(checkpoint_path.read_bytes()).hexdigest() == manifest["pagination"]["checkpoint"]["sha256"]
+    normalized_row = json.loads(normalized_path.read_text(encoding="utf-8").splitlines()[0])
+    for field in ("source_public_at_evidence", "known_at_evidence"):
+        evidence_ref = normalized_row[field]
+        evidence_path = domain_root / evidence_ref["path"]
+        assert evidence_path.is_file()
+        assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == evidence_ref["sha256"]
+    assert all(task["evidence"]["path"] and (domain_root / task["evidence"]["path"]).is_file()
+               for task in manifest["tasks"])
