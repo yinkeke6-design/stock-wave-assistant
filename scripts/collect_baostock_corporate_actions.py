@@ -458,7 +458,8 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None) -> 
             inventory.append({"path": str(path.relative_to(root)), "bytes": path.stat().st_size,
                               "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
     manifest = {
-        "schema_version": 1, "domain": "corporate_action_event_history",
+        "schema_version": 1, "dataset_id": "corporate_action_event_history",
+        "domain": "corporate_action_event_history",
         "source": "AkShare.stock_fhps_em (Eastmoney RPT_SHAREBONUS_DET)",
         "requested_report_periods": sorted(set(report_periods)),
         "tasks": tasks, "counts": counts, "errors": errors,
