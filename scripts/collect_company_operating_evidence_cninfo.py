@@ -149,7 +149,13 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
     evidence_dir=root/'evidence'; evidence_dir.mkdir(parents=True,exist_ok=True)
     data=root/'company_operating_evidence.jsonl'; raw_pages=root/'cninfo_raw_pages.jsonl'
     raw_announcements=root/'cninfo_raw_announcements.jsonl'
-    task_file=root/'tasks.jsonl'; tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
+    task_file=root/'tasks.jsonl'; checkpoint_path=root/'checkpoint.json'
+    checkpoint_state=json.loads(checkpoint_path.read_text(encoding='utf-8')) if checkpoint_path.is_file() else {
+        'schema_version':1,'completed_pages':[],'attempted_task_ids':[],
+        'in_progress_task':None,'updated_at':datetime.now(timezone.utc).isoformat()
+    }
+    checkpoint_state.setdefault('completed_pages',[]); checkpoint_state.setdefault('attempted_task_ids',[])
+    tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
     seen=_load_verified_output(root,data)
     raw_record_hashes={}
     if raw_announcements.exists():
@@ -196,6 +202,13 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                'status':'running','resumed':bool(prior),'terminal_page_verified':False}
          try:
           while pages_this_run<max_pages:
+           page_task_id='|'.join((domain,keyword,market,start,end,str(page_size),str(page)))
+           checkpoint_state['in_progress_task']={'task_id':page_task_id,'dataset_id':domain,
+               'keyword':keyword,'market':market,'page':page}
+           checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
+           write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n')
+           pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
+           if pause>0: time.sleep(min(pause,30))
            payload=query(keyword,market,start,end,page,page_size)
            page_captured_at=datetime.now(timezone.utc).isoformat()
            append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,'page':page,'captured_at':page_captured_at,'source':'CNINFO','payload':payload})
