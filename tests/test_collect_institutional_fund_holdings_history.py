@@ -89,9 +89,11 @@ def test_resume_requeries_when_completed_task_rows_are_truncated(tmp_path):
     assert state["completed_task_row_counts"]["20241231|基金持仓"] == 2
 
 
-def test_legacy_checkpoint_without_row_counts_is_requeried(tmp_path):
+def test_legacy_checkpoint_without_row_hashes_is_requeried(tmp_path):
     (tmp_path / "collector_state.json").write_text(json.dumps({
-        "schema_version": 1, "completed_tasks": ["20241231|基金持仓"]
+        "schema_version": 1,
+        "completed_tasks": ["20241231|基金持仓"],
+        "completed_task_row_counts": {"20241231|基金持仓": 1}
     }), encoding="utf-8")
     calls = {"n": 0}
     def provider(symbol, date):
@@ -99,3 +101,19 @@ def test_legacy_checkpoint_without_row_counts_is_requeried(tmp_path):
         return [{"股票代码": "600000", "持股总数": 100}]
     collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
     assert calls["n"] == 1
+
+
+def test_same_count_source_row_corruption_fails_closed(tmp_path):
+    def provider(symbol, date):
+        return [
+            {"股票代码": "600000", "持股总数": 100},
+            {"股票代码": "000001", "持股总数": 200},
+        ]
+    collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    data = tmp_path / "institutional_holdings.jsonl"
+    rows = [json.loads(line) for line in data.read_text(encoding="utf-8").splitlines()]
+    rows[0]["source_record"]["持股总数"] = 999
+    data.write_text("".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="source_record_hash mismatch"):
+        collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
