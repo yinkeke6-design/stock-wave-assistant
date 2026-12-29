@@ -70,7 +70,7 @@ def _record_hash(record: dict[str, Any]) -> str:
 
 def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
             provider: Callable[..., Any] | None = None, retries: int = 3,
-            sleep_seconds: float = 1.0) -> dict[str, Any]:
+            sleep_seconds: float = 1.0, max_tasks: int | None = None) -> dict[str, Any]:
     if not dates or not categories:
         raise ValueError("dates and categories must not be empty")
     if any(len(d) != 8 or not d.isdigit() for d in dates):
@@ -79,8 +79,13 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
         raise ValueError("unsupported holder category")
     if retries < 1:
         raise ValueError("retries must be >= 1")
+    if max_tasks is not None and max_tasks < 1:
+        raise ValueError("max_tasks must be >= 1")
     dates = sorted(set(dates))
     categories = tuple(dict.fromkeys(categories))
+    scheduled_tasks = [(date, category) for date in dates for category in categories]
+    if max_tasks is not None:
+        scheduled_tasks = scheduled_tasks[:max_tasks]
     if provider is None:
         provider = getattr(importlib.import_module("akshare"), "stock_report_fund_hold")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -92,6 +97,23 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
         if saved.get("schema_version") != 1 or not isinstance(saved.get("completed_tasks"), list):
             raise ValueError("invalid collector checkpoint; refusing unsafe restart")
         completed = set(saved["completed_tasks"])
+        saved_counts = saved.get("completed_task_row_counts")
+        saved_hashes = saved.get("completed_task_row_hashes")
+        # Legacy checkpoints did not bind completed tasks to durable row identities.
+        # Re-query them rather than risk silently skipping data lost after checkpoint.
+        if not isinstance(saved_counts, dict) or not isinstance(saved_hashes, dict):
+            completed = set()
+            saved_counts = {}
+            saved_hashes = {}
+        elif (any(not isinstance(v, int) or v < 1 for v in saved_counts.values())
+              or any(not isinstance(v, list) or not v
+                     or any(not isinstance(h, str) or len(h) != 64
+                            or any(ch not in "0123456789abcdef" for ch in h)
+                            for h in v) for v in saved_hashes.values())):
+            raise ValueError("invalid completed task integrity evidence; refusing unsafe restart")
+    else:
+        saved_counts = {}
+        saved_hashes = {}
     existing_keys: set[tuple[str, str, str]] = set()
     cumulative_rows = 0
     if data_path.exists():
@@ -102,88 +124,114 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
                 item = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"invalid JSONL at line {line_no}: {exc}") from exc
-            digest = item.get("source_record_hash") or _record_hash(item.get("source_record", {}))
+            digest = _record_hash(item.get("source_record", {}))
+            stored_hash = item.get("source_record_hash")
+            if stored_hash and stored_hash != digest:
+                raise ValueError(f"source_record_hash mismatch at line {line_no}")
             existing_keys.add((item.get("report_period"), item.get("holder_category"), digest))
             cumulative_rows += 1
+    # Trust a completed task only when its exact source-row hashes remain durable.
+    actual_task_hashes: dict[str, set[str]] = {}
+    for report_period, holder_category, digest in existing_keys:
+        task_id = f"{report_period}|{holder_category}"
+        actual_task_hashes.setdefault(task_id, set()).add(digest)
+    for task_id in list(completed):
+        actual = actual_task_hashes.get(task_id, set())
+        expected = set(saved_hashes.get(task_id, []))
+        if len(actual) != saved_counts.get(task_id) or actual != expected:
+            if not actual.issubset(expected):
+                raise ValueError(f"durable rows differ from checkpoint for {task_id}; refusing unsafe resume")
+            completed.discard(task_id)
+            saved_counts.pop(task_id, None)
+            saved_hashes.pop(task_id, None)
     tasks: list[dict[str, Any]] = []
     counts = {"rows": 0, "new_rows": 0, "duplicate_rows": 0,
               "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
     with data_path.open("a", encoding="utf-8") as out:
-        for date in dates:
-            for category in categories:
-                task_id = f"{date}|{category}"
-                if task_id in completed:
-                    tasks.append({"report_period": date, "holder_category": category,
-                                  "status": "skipped_completed"})
-                    counts["skipped_completed"] += 1
-                    continue
-                result, error, attempt = None, None, 0
-                for attempt in range(1, retries + 1):
-                    try:
-                        result = to_records(provider(symbol=category, date=date))
-                        break
-                    except Exception as exc:
-                        error = f"{type(exc).__name__}: {exc}"
-                        if attempt < retries:
-                            time.sleep(sleep_seconds * attempt)
-                captured = datetime.now(timezone.utc).isoformat()
-                task = {"report_period": date, "holder_category": category, "attempts": attempt}
-                if result is None:
-                    task.update(status="failed", error=error)
-                    counts["failed"] += 1
-                elif not result:
-                    task.update(status="empty_unverified", row_count=0)
-                    counts["empty_unverified"] += 1
-                else:
-                    added = 0
-                    duplicates = 0
-                    for row in result:
-                        digest = _record_hash(row)
-                        key = (date, category, digest)
-                        if key in existing_keys:
-                            duplicates += 1
-                            continue
-                        normalized = {
-                            "security_code": row.get("股票代码") or row.get("证券代码") or row.get("代码"),
-                            "security_name": row.get("股票简称") or row.get("证券简称") or row.get("股票名称"),
-                            "report_period": date,
-                            "holder_category": category,
-                            "source_record_hash": digest,
-                            "normalization_status": "partial_field_mapping",
-                        }
-                        out.write(json.dumps({
-                            "dataset_id": "institutional_fund_holdings",
-                            "report_period": date,
-                            "holder_category": category,
-                            "captured_at": captured,
-                            "source": "AkShare.stock_report_fund_hold",
-                            "source_record_hash": digest,
-                            "source_record": row,
-                            "normalized_record": normalized,
-                            "first_public_at": None,
-                            "known_at": None,
-                        }, ensure_ascii=False, default=str) + "\n")
-                        existing_keys.add(key)
-                        added += 1
-                    out.flush()
-                    os.fsync(out.fileno())
-                    task.update(status="candidate_rows_acquired", row_count=len(result),
-                                new_rows=added, duplicate_rows=duplicates)
-                    counts["rows"] += len(result)
-                    counts["new_rows"] += added
-                    counts["duplicate_rows"] += duplicates
-                    completed.add(task_id)
-                tasks.append(task)
-                _atomic_json(checkpoint_path, {
-                    "schema_version": 1,
-                    "completed_tasks": sorted(completed),
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                })
+        for date, category in scheduled_tasks:
+            task_id = f"{date}|{category}"
+            if task_id in completed:
+                tasks.append({"report_period": date, "holder_category": category,
+                              "status": "skipped_completed"})
+                counts["skipped_completed"] += 1
+                continue
+            result, error, attempt = None, None, 0
+            for attempt in range(1, retries + 1):
+                try:
+                    result = to_records(provider(symbol=category, date=date))
+                    break
+                except Exception as exc:
+                    error = f"{type(exc).__name__}: {exc}"
+                    if attempt < retries:
+                        time.sleep(sleep_seconds * attempt)
+            captured = datetime.now(timezone.utc).isoformat()
+            task = {"report_period": date, "holder_category": category, "attempts": attempt}
+            if result is None:
+                task.update(status="failed", error=error)
+                counts["failed"] += 1
+            elif not result:
+                task.update(status="empty_unverified", row_count=0)
+                counts["empty_unverified"] += 1
+            else:
+                added = 0
+                duplicates = 0
+                for row in result:
+                    digest = _record_hash(row)
+                    key = (date, category, digest)
+                    if key in existing_keys:
+                        duplicates += 1
+                        continue
+                    normalized = {
+                        "security_code": row.get("股票代码") or row.get("证券代码") or row.get("代码"),
+                        "security_name": row.get("股票简称") or row.get("证券简称") or row.get("股票名称"),
+                        "report_period": date,
+                        "holder_category": category,
+                        "source_record_hash": digest,
+                        "normalization_status": "partial_field_mapping",
+                    }
+                    out.write(json.dumps({
+                        "dataset_id": "institutional_fund_holdings",
+                        "report_period": date,
+                        "holder_category": category,
+                        "captured_at": captured,
+                        "source": "AkShare.stock_report_fund_hold",
+                        "source_record_hash": digest,
+                        "source_record": row,
+                        "normalized_record": normalized,
+                        "first_public_at": None,
+                        "known_at": None,
+                    }, ensure_ascii=False, default=str) + "\n")
+                    existing_keys.add(key)
+                    added += 1
+                out.flush()
+                os.fsync(out.fileno())
+                task.update(status="candidate_rows_acquired", row_count=len(result),
+                            new_rows=added, duplicate_rows=duplicates)
+                counts["rows"] += len(result)
+                counts["new_rows"] += added
+                counts["duplicate_rows"] += duplicates
+                completed.add(task_id)
+                row_hashes = sorted({_record_hash(row) for row in result})
+                saved_counts[task_id] = len(row_hashes)
+                saved_hashes[task_id] = row_hashes
+            tasks.append(task)
+            _atomic_json(checkpoint_path, {
+                "schema_version": 1,
+                "completed_tasks": sorted(completed),
+                "completed_task_row_counts": saved_counts,
+                "completed_task_row_hashes": saved_hashes,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            })
+            pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+            if pause > 0:
+                time.sleep(pause)
     manifest = {
         "dataset_id": "institutional_fund_holdings",
         "source": "AkShare.stock_report_fund_hold (Eastmoney data-center adapter)",
         "requested_report_periods": dates,
         "holder_categories": list(categories),
+        "scheduled_task_count": len(scheduled_tasks),
+        "task_limit": max_tasks,
         "tasks": tasks,
         "counts": counts,
         "cumulative_rows": cumulative_rows + counts["new_rows"],
@@ -216,10 +264,12 @@ def main() -> int:
     p.add_argument("--output-dir", type=Path, default=Path("artifacts/institutional-holdings"))
     p.add_argument("--retries", type=int, default=3)
     p.add_argument("--sleep-seconds", type=float, default=1.0)
+    p.add_argument("--max-tasks", type=int, default=None,
+                   help="optional bounded task limit for smoke tests; omit for full collection")
     a = p.parse_args()
     try:
         result = collect(quarter_ends(a.start_year, a.end_year), CATEGORIES, a.output_dir,
-                         retries=a.retries, sleep_seconds=a.sleep_seconds)
+                         retries=a.retries, sleep_seconds=a.sleep_seconds, max_tasks=a.max_tasks)
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

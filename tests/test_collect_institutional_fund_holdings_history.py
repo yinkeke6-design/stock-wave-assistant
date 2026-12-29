@@ -65,3 +65,71 @@ def test_empty_provider_task_is_retryable(tmp_path):
     assert second["counts"]["new_rows"] == 1
     assert calls["n"] == 2
     assert len(rows) == 1
+
+
+def test_resume_requeries_when_completed_task_rows_are_truncated(tmp_path):
+    calls = {"n": 0}
+    def provider(symbol, date):
+        calls["n"] += 1
+        return [
+            {"股票代码": "600000", "股票简称": "浦发银行", "持股总数": 100},
+            {"股票代码": "000001", "股票简称": "平安银行", "持股总数": 200},
+        ]
+    first = collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    data = tmp_path / "institutional_holdings.jsonl"
+    original = data.read_text(encoding="utf-8").splitlines()
+    assert len(original) == 2
+    data.write_text(original[0] + "\n", encoding="utf-8")
+    resumed = collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    rows = [json.loads(x) for x in data.read_text(encoding="utf-8").splitlines()]
+    assert calls["n"] == 2
+    assert len(rows) == 2
+    assert resumed["counts"]["skipped_completed"] == 0
+    state = json.loads((tmp_path / "collector_state.json").read_text(encoding="utf-8"))
+    assert state["completed_task_row_counts"]["20241231|基金持仓"] == 2
+
+
+def test_legacy_checkpoint_without_row_hashes_is_requeried(tmp_path):
+    (tmp_path / "collector_state.json").write_text(json.dumps({
+        "schema_version": 1,
+        "completed_tasks": ["20241231|基金持仓"],
+        "completed_task_row_counts": {"20241231|基金持仓": 1}
+    }), encoding="utf-8")
+    calls = {"n": 0}
+    def provider(symbol, date):
+        calls["n"] += 1
+        return [{"股票代码": "600000", "持股总数": 100}]
+    collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    assert calls["n"] == 1
+
+
+def test_same_count_source_row_corruption_fails_closed(tmp_path):
+    def provider(symbol, date):
+        return [
+            {"股票代码": "600000", "持股总数": 100},
+            {"股票代码": "000001", "持股总数": 200},
+        ]
+    collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+    data = tmp_path / "institutional_holdings.jsonl"
+    rows = [json.loads(line) for line in data.read_text(encoding="utf-8").splitlines()]
+    rows[0]["source_record"]["持股总数"] = 999
+    data.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="source_record_hash mismatch"):
+        collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
+
+def test_max_tasks_bounds_live_smoke_without_changing_full_default(tmp_path):
+    calls = []
+    def provider(symbol, date):
+        calls.append((date, symbol))
+        return [{"股票代码": "600000", "持股总数": 100}]
+    result = collect(
+        ["20241231", "20250331"], ("基金持仓", "QFII持仓"),
+        tmp_path, provider=provider, max_tasks=1,
+    )
+    assert len(calls) == 1
+    assert result["scheduled_task_count"] == 1
+    assert result["task_limit"] == 1
+    assert result["counts"]["rows"] == 1
+    assert result["strict_pit_ready"] is False
+
