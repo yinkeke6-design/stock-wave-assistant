@@ -86,6 +86,36 @@ class CorporateActionCollectorTests(unittest.TestCase):
             self.assertEqual(invalid, [task_id])
             self.assertNotIn(task_id, chunks)
 
+
+
+    def test_checkpoint_chunk_path_escape_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "archive"
+            root.mkdir()
+            outside = Path(directory) / "outside.gz"
+            outside.write_bytes(task_chunk_bytes({"task_id": "outside", "rows": []}))
+            task_id = "sh.600000:2024:report"
+            state = {"completed_tasks": [task_id], "task_chunks": {task_id: {
+                "file": "../outside.gz",
+                "sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
+            }}}
+            chunks, completed, invalid = verify_task_chunks(root, state)
+            self.assertEqual(completed, set())
+            self.assertEqual(invalid, [task_id])
+            self.assertNotIn(task_id, chunks)
+
+    def test_rebuild_refuses_chunk_path_escape(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "archive"
+            root.mkdir()
+            outside = Path(directory) / "outside.gz"
+            outside.write_bytes(task_chunk_bytes({"task_id": "outside", "rows": []}))
+            raw_path = root / "aggregate.jsonl.gz"
+            with self.assertRaisesRegex(RuntimeError, "outside archive root"):
+                rebuild_raw_archive(root, raw_path, {"task": {
+                    "file": "../outside.gz",
+                    "sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
+                }})
     def test_legacy_archive_is_migrated_to_verified_task_chunks(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
