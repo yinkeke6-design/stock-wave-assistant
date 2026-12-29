@@ -56,9 +56,26 @@ def persist_task_checkpoint(task_file, task):
         os.fsync(checkpoint.fileno())
 
 def append_durable_jsonl(path, record):
-    with Path(path).open('a',encoding='utf-8') as handle:
-        handle.write(json.dumps(record,ensure_ascii=False,default=str)+'\n')
+    encoded = (json.dumps(record, ensure_ascii=False, default=str, separators=(',', ':')) + '\n').encode('utf-8')
+    with Path(path).open('ab') as handle:
+        handle.write(encoded)
         handle.flush(); os.fsync(handle.fileno())
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def cninfo_publication_timestamp(value):
+    """CNINFO announcementTime is Unix milliseconds; date-only fallbacks stay UNKNOWN."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        try:
+            return datetime.fromtimestamp(value / 1000, tz=timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError):
+            return None
+    if isinstance(value, str) and value.strip().isdigit() and len(value.strip()) == 13:
+        try:
+            return datetime.fromtimestamp(int(value.strip()) / 1000, tz=timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError):
+            return None
+    return None
 
 def write_durable(path, content, binary=False):
     """Write an artifact and force its bytes to disk before checkpointing it."""
@@ -127,8 +144,18 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
     if not markets or any(m not in MARKETS for m in markets): raise ValueError('markets must be sz, sh or bj')
     root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
-    data=root/'company_operating_evidence.jsonl'; raw_pages=root/'cninfo_raw_pages.jsonl'; task_file=root/'tasks.jsonl'; tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
+    evidence_dir=root/'evidence'; evidence_dir.mkdir(parents=True,exist_ok=True)
+    data=root/'company_operating_evidence.jsonl'; raw_pages=root/'cninfo_raw_pages.jsonl'
+    raw_announcements=root/'cninfo_raw_announcements.jsonl'
+    task_file=root/'tasks.jsonl'; tasks=[]; errors=[]; counts={k:0 for k in DOMAIN_KEYWORDS}
     seen=_load_verified_output(root,data)
+    raw_record_hashes={}
+    if raw_announcements.exists():
+        for line in raw_announcements.read_text(encoding='utf-8').splitlines():
+            if line.strip():
+                raw_row=json.loads(line)
+                if isinstance(raw_row.get('source_record_id'),str):
+                    raw_record_hashes[raw_row['source_record_id']]=hashlib.sha256((line+'\n').encode('utf-8')).hexdigest()
     for line in data.read_text(encoding='utf-8').splitlines() if data.exists() else []:
         if line.strip():
             saved=json.loads(line)
@@ -167,7 +194,10 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                'status':'running','resumed':bool(prior),'terminal_page_verified':False}
          try:
           while pages_this_run<max_pages:
-           payload=query(keyword,market,start,end,page,page_size); append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,'page':page,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'CNINFO','payload':payload}); rows=payload['announcements']; total=int(payload.get('totalpages') or 0)
+           payload=query(keyword,market,start,end,page,page_size)
+           page_captured_at=datetime.now(timezone.utc).isoformat()
+           append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,'page':page,'captured_at':page_captured_at,'source':'CNINFO','payload':payload})
+           rows=payload['announcements']; total=int(payload.get('totalpages') or 0)
            task['pages_ok']+=1; task['rows_seen']+=len(rows); pages_this_run+=1
            page_failed=False
            for item in rows:
@@ -177,8 +207,17 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
              errors.append({'dataset_id':domain,'announcement_id':aid or None,'keyword':keyword,'page':page,'error':'missing announcementId or adjunctUrl'})
              continue
             key=(domain,aid)
-            if key in seen: continue
+            source_record_id=f'{domain}:{aid}'
             pdf_url=BASE+rel
+            raw_record={'source_record_id':source_record_id,'dataset_id':domain,
+                        'announcementTime':item.get('announcementTime'),
+                        'captured_at':page_captured_at,'source_url':pdf_url,
+                        'source_record':item}
+            raw_record_hash=raw_record_hashes.get(source_record_id)
+            if raw_record_hash is None:
+             raw_record_hash=append_durable_jsonl(raw_announcements,raw_record)
+             raw_record_hashes[source_record_id]=raw_record_hash
+            if key in seen: continue
             try:
              body=request_bytes(pdf_url,timeout=60)
              if not body.startswith(b'%PDF'): raise RuntimeError('not a PDF')
@@ -187,7 +226,33 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
              if extracted['status']=='extracted':
               text_name=f'{aid}_{digest[:12]}.txt'; write_durable(pdfdir/text_name, extracted['text'])
              published=item.get('announcementTime') or item.get('announcementTimeStr')
-             row={'dataset_id':domain,'matched_keyword':keyword,'market':market,'announcement_id':aid,'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':published,'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'text_path':f'pdf/{text_name}' if text_name else None,'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],'text_extraction_error':extracted.get('error'),'source':'CNINFO'}
+             source_public_at=cninfo_publication_timestamp(item.get('announcementTime'))
+             known_at=page_captured_at
+             captured_at=datetime.now(timezone.utc).isoformat()
+             evidence_name=hashlib.sha256(source_record_id.encode('utf-8')).hexdigest()+'.json'
+             evidence_path=evidence_dir/evidence_name
+             evidence_payload={'source_url':pdf_url,'source_record_id':source_record_id,
+                               'raw_record_sha256':raw_record_hash,'known_at':known_at}
+             if source_public_at:
+              evidence_payload.update({'source_public_at':source_public_at,'raw_timestamp_field':'announcementTime'})
+             write_durable(evidence_path,json.dumps(evidence_payload,ensure_ascii=False,indent=2)+'\n')
+             evidence_ref={'path':f'evidence/{evidence_name}',
+                           'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest(),
+                           'source_url':pdf_url,'source_record_id':source_record_id}
+             row={'dataset_id':domain,'matched_keyword':keyword,'market':market,
+                  'announcement_id':aid,'source_record_id':source_record_id,
+                  'security_code':item.get('secCode'),'security_name':item.get('secName'),
+                  'title':item.get('announcementTitle'),'source_published_at_raw':published,
+                  'report_period':source_public_at[:10] if source_public_at else 'UNKNOWN',
+                  'source_public_at':source_public_at or 'UNKNOWN','first_public_at':source_public_at,
+                  'known_at':known_at,'captured_at':captured_at,
+                  'source_public_at_evidence':evidence_ref if source_public_at else None,
+                  'known_at_evidence':evidence_ref,
+                  'pdf_url':pdf_url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),
+                  'text_path':f'pdf/{text_name}' if text_name else None,
+                  'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,
+                  'text_pages':extracted['pages'],'text_extraction_status':extracted['status'],
+                  'text_extraction_error':extracted.get('error'),'source':'CNINFO'}
              out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno())
              seen.add(key); counts[domain]+=1
             except Exception as e:
@@ -217,7 +282,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
          except Exception as e:
           task['status']='failed'; task['error']=str(e); errors.append({'task':task,'error':str(e)})
          tasks.append(task); persist_task_checkpoint(task_file,task)
-    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'raw_pages_file':raw_pages.name,'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'query_tasks_complete':bool(tasks) and all(t.get('terminal_page_verified') is True and t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO source announcement time is retained raw but not promoted to first_public_at or known_at.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','query_tasks_complete only means the requested keyword-market windows reached terminal pages; coverage_complete remains false until domain-level historical coverage is independently demonstrated.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
+    manifest={'datasets':list(DOMAIN_KEYWORDS),'sources':['CNINFO historical announcement query','CNINFO static PDF archive'],'date_range':{'start':start,'end':end},'markets':list(markets),'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'raw_pages_file':raw_pages.name,'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),'raw_announcements_file':raw_announcements.name,'raw_announcements_sha256':hashlib.sha256(raw_announcements.read_bytes()).hexdigest() if raw_announcements.exists() else hashlib.sha256(b'').hexdigest(),'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'text_extraction_status_counts':{s:sum(1 for line in data.read_text(encoding='utf-8').splitlines() if json.loads(line).get('text_extraction_status')==s) for s in ('extracted','no_text','failed')},'strict_pit_ready':False,'query_tasks_complete':bool(tasks) and all(t.get('terminal_page_verified') is True and t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'limitations':['Keyword hits are candidate announcements, not verified product launches, patents, certifications, customers, orders, production capacity or yield facts.','CNINFO announcementTime epoch milliseconds are promoted only with hashed raw-record evidence; date-only or missing values remain UNKNOWN.','Keyword search is not exhaustive; absence of a hit does not mean the event did not occur.','query_tasks_complete only means the requested keyword-market windows reached terminal pages; coverage_complete remains false until domain-level historical coverage is independently demonstrated.','Full PDF text extraction, entity resolution, correction/version linkage and original disclosure-time verification remain required.']}
     write_durable(root/'manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2)+'\n'); return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/company-operating-evidence'); p.add_argument('--page-size',type=int,default=30); p.add_argument('--max-pages',type=int,default=200); a=p.parse_args()
