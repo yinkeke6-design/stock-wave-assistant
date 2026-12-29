@@ -160,3 +160,28 @@ def test_st_attempt_checkpoint_is_durable_before_provider_call_and_resume_skips_
     assert second["counts"]["st_status_rows"] == 1
     assert any(t["status"] == "skipped_completed" for t in second["tasks"])
     assert json.loads(checkpoint.read_text(encoding="utf-8"))["resume_count"] >= 1
+
+
+def test_baostock_blacklist_is_persisted_as_blocked_provider(tmp_path, monkeypatch):
+    import json
+    import scripts.collect_historical_price_limit_st_rules as mod
+    class LoginResult:
+        error_code = "1"
+        error_msg = "黑名单用户，请与管理员联系"
+    class BlockedBaoStock:
+        @staticmethod
+        def login():
+            return LoginResult()
+    monkeypatch.setattr(mod.importlib, "import_module", lambda name: BlockedBaoStock)
+    checkpoint = tmp_path / "checkpoint.json"
+    rows, tasks = mod.fetch_baostock_st(
+        ["sh.600000"], "2026-12-23", "2026-12-23", ["20261223"],
+        checkpoint_path=checkpoint, data_path=tmp_path / "rows.jsonl",
+        completed_symbols=set()
+    )
+    assert rows == []
+    assert tasks[0]["status"] == "blocked_provider"
+    state = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert state["in_progress_task"] is None
+    assert state["last_attempt"]["status"] == "blocked_provider"
+    assert state["last_attempt"]["symbol"] == "sh.600000"
