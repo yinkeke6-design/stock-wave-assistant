@@ -433,7 +433,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                          ),'live_run_id':run_id if domain_raw else None,
                          'forced_kill_resume_passed':False},
                 'primary_key_fields':['dataset_id','announcement_id'],
-                'strict_pit_ready':False
+                'strict_pit_ready':bool(domain_rows) and all(row.get('source_public_at') not in (None,'','UNKNOWN') and row.get('source_public_at_evidence') and row.get('known_at_evidence') for row in domain_rows)
             }
             write_durable_text(domain_root/'manifest.json',json.dumps(domain_manifest,ensure_ascii=False,indent=2)+'\n')
     return manifest
