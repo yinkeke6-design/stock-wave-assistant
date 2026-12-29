@@ -47,18 +47,21 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install --upgrade pip baostock
-      - name: Build trading calendar and available end-date universe, then collect bounded ST sample
+      - name: Seed bounded smoke date and security inputs
         env:
-          START_DATE: ${{ inputs.start_date || '2026-12-01' }}
           END_DATE: ${{ inputs.end_date || '2026-12-23' }}
-          MAX_SECURITIES: ${{ inputs.max_securities || '3' }}
+        run: |
+          mkdir -p artifacts/price-limit-st-rules-source-smoke
+          SMOKE_DATE="${END_DATE//-/}"
+          printf '%s\\n' "$SMOKE_DATE" > artifacts/price-limit-st-rules-source-smoke/trade_dates.txt
+          printf 'sh.600000\\nsz.000001\\n' > artifacts/price-limit-st-rules-source-smoke/securities.txt
+      - name: Run bounded provider probe and record explicit source blocks
         run: >-
           python scripts/collect_historical_price_limit_st_rules.py
-          --build-inputs-from-baostock
-          --start-date "$START_DATE"
-          --end-date "$END_DATE"
-          --max-securities "$MAX_SECURITIES"
+          --trade-dates-file artifacts/price-limit-st-rules-source-smoke/trade_dates.txt
+          --securities-file artifacts/price-limit-st-rules-source-smoke/securities.txt
           --output-dir artifacts/price-limit-st-rules-source-smoke
+          --contract-artifact-root artifacts/price-limit-st-rules-source-smoke/collectors
       - name: Upload source-smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
