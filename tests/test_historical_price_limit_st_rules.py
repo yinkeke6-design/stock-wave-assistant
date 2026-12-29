@@ -101,6 +101,9 @@ def test_contract_artifacts_separate_price_limit_credentials_from_st_evidence(tm
     price_manifest = json.loads((price / "manifest.json").read_text(encoding="utf-8"))
     assert st_manifest["strict_pit_ready"] is False
     assert st_manifest["coverage"]["complete"] is False
+    coverage_ref = st_manifest["coverage"]["evidence"][0]
+    coverage_file = st / coverage_ref["path"]
+    assert coverage_ref["sha256"] == hashlib.sha256(coverage_file.read_bytes()).hexdigest()
     assert st_manifest["tests"]["unit_tests_passed"] is True
     assert st_manifest["files"]["raw"]["sha256"] == hashlib.sha256((st / "raw.jsonl").read_bytes()).hexdigest()
     assert price_manifest["counts"]["blocked_credentials"] == 1
