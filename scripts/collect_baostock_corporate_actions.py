@@ -364,8 +364,8 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
                             "sha256":hashlib.sha256(evidence_path.read_bytes()).hexdigest()}
             })
         raw_path=package_root/"raw.jsonl"; normalized_path=package_root/"normalized.jsonl"
-        atomic_bytes(raw_path,("".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in raw_rows)).encode("utf-8"))
-        atomic_bytes(normalized_path,("".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in normalized_rows)).encode("utf-8"))
+        atomic_bytes(raw_path,b"".join(json.dumps(row,ensure_ascii=False,separators=(",",":")).encode("utf-8")+bytes([10]) for row in raw_rows))
+        atomic_bytes(normalized_path,b"".join(json.dumps(row,ensure_ascii=False,separators=(",",":")).encode("utf-8")+bytes([10]) for row in normalized_rows))
         package_checkpoint=package_root/"checkpoint.json"
         shutil.copyfile(checkpoint_path,package_checkpoint)
         shutil.copyfile(Path(__file__),package_root/"collector.py")
