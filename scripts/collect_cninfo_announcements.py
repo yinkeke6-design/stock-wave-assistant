@@ -113,6 +113,9 @@ def validate_archived_pdf_records(root: Path, records):
         if not isinstance(record, dict):
             invalid.append({"record": record, "reason": "record is not an object"})
             continue
+        if record.get("announcementId") in (None, ""):
+            invalid.append({"record": record, "reason": "announcementId missing"})
+            continue
         relative = record.get("pdf_path")
         target = (root / relative).resolve() if isinstance(relative, str) and relative else None
         if target is None or root not in target.parents:
