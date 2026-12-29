@@ -70,7 +70,7 @@ def _record_hash(record: dict[str, Any]) -> str:
 
 def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
             provider: Callable[..., Any] | None = None, retries: int = 3,
-            sleep_seconds: float = 1.0) -> dict[str, Any]:
+            sleep_seconds: float = 1.0, max_tasks: int | None = None) -> dict[str, Any]:
     if not dates or not categories:
         raise ValueError("dates and categories must not be empty")
     if any(len(d) != 8 or not d.isdigit() for d in dates):
@@ -79,8 +79,13 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
         raise ValueError("unsupported holder category")
     if retries < 1:
         raise ValueError("retries must be >= 1")
+    if max_tasks is not None and max_tasks < 1:
+        raise ValueError("max_tasks must be >= 1")
     dates = sorted(set(dates))
     categories = tuple(dict.fromkeys(categories))
+    scheduled_tasks = [(date, category) for date in dates for category in categories]
+    if max_tasks is not None:
+        scheduled_tasks = scheduled_tasks[:max_tasks]
     if provider is None:
         provider = getattr(importlib.import_module("akshare"), "stock_report_fund_hold")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -143,8 +148,7 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
     counts = {"rows": 0, "new_rows": 0, "duplicate_rows": 0,
               "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
     with data_path.open("a", encoding="utf-8") as out:
-        for date in dates:
-            for category in categories:
+        for date, category in scheduled_tasks:
                 task_id = f"{date}|{category}"
                 if task_id in completed:
                     tasks.append({"report_period": date, "holder_category": category,
@@ -226,6 +230,8 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
         "source": "AkShare.stock_report_fund_hold (Eastmoney data-center adapter)",
         "requested_report_periods": dates,
         "holder_categories": list(categories),
+        "scheduled_task_count": len(scheduled_tasks),
+        "task_limit": max_tasks,
         "tasks": tasks,
         "counts": counts,
         "cumulative_rows": cumulative_rows + counts["new_rows"],
@@ -258,10 +264,12 @@ def main() -> int:
     p.add_argument("--output-dir", type=Path, default=Path("artifacts/institutional-holdings"))
     p.add_argument("--retries", type=int, default=3)
     p.add_argument("--sleep-seconds", type=float, default=1.0)
+    p.add_argument("--max-tasks", type=int, default=None,
+                   help="optional bounded task limit for smoke tests; omit for full collection")
     a = p.parse_args()
     try:
         result = collect(quarter_ends(a.start_year, a.end_year), CATEGORIES, a.output_dir,
-                         retries=a.retries, sleep_seconds=a.sleep_seconds)
+                         retries=a.retries, sleep_seconds=a.sleep_seconds, max_tasks=a.max_tasks)
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
