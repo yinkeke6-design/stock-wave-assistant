@@ -2,6 +2,7 @@
 """Collect commodity spot/basis and warehouse-receipt snapshots with checkpoints."""
 from __future__ import annotations
 import argparse, hashlib, importlib, json, os, sys, time
+from urllib.request import Request, urlopen
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -225,14 +226,291 @@ def collect(trade_date, outdir, commodities=None, providers=None):
     return manifest
 
 
+
+NBS_PROFIT_URL = "https://data.stats.gov.cn/dg/website/publicrelease/web/external/stream/esData"
+NBS_YEAR_ROOT_ID = "884c062607104a91967b22742537f44f"
+NBS_OLD_PROFIT_CID = "b0b7f07636a04bd9a7522ccd106580da"
+NBS_NEW_PROFIT_CID = "1a164a4246d64c4f897bd1d29a05fb4c"
+NBS_OLD_PROFIT_COLUMNS = {
+    "e501a095df184398ae7655b79355fb67": "利润总额",
+    "b2e2d7b1ee784d9698501960d740adf6": "大型",
+    "186ea7be919f408aab356648f3a453f4": "中型",
+    "9f423e878cd847b689a6f0fedc3a8d07": "小型",
+    "b97f0d6f26f14c58a3b75c2a1ec1aa88": "内资",
+    "3acb13c457b043269141616ce38da344": "国有",
+    "55142720239947ee9e670534dc76be20": "私营",
+    "309502ec8fd1473f9bd871c472138d6c": "有限责任公司",
+    "f9f6ef54ca8049a59e07230ace2907a9": "股份有限公司",
+    "734f81a46250456f9f6dca09f68d41a9": "港澳台投资",
+    "a7e1e5be4d7d4fbba5ef3930001b919d": "外商投资",
+}
+NBS_NEW_PROFIT_COLUMNS = {
+    "19c5ad18fbf543758fb9d0f72721d3a4": "利润总额",
+    "ea296e2e8cb7418899e2130e9c35e46d": "采矿业",
+    "06b74956930043eaacae77c95515caa3": "制造业",
+    "5d96dd9f63694904b0912f2961bbc0e5": "电力热力燃气及水生产和供应业",
+    "7f54fcaa2ed84d73a8d3e4c2d6ade115": "大型",
+    "deebe3cd10c94d519cfd2e1f49e9b823": "中型",
+    "3c17b32adb4f4ba5bd46199006a7f38a": "小型",
+    "329a17114f994d9e831cc71314ca0351": "内资",
+    "85274735a47445c4823822219ef28e59": "有限责任公司",
+    "8e42a9a6324d4c90a33ad3e740c0452d": "股份有限公司",
+    "d063da815dc34d65a45015856b688a41": "港澳台投资",
+    "cb85bc84c13a409dab3e5161361f3af5": "外商投资",
+}
+
+
+def parse_nbs_profit_response(payload, column_map, classification):
+    if not isinstance(payload, dict) or payload.get("success") is not True:
+        raise ValueError("NBS annual industrial-profit response is not successful")
+    output = []
+    for item in payload.get("data") or []:
+        if not isinstance(item, dict):
+            continue
+        code = str(item.get("code") or "")
+        name = str(item.get("name") or "")
+        year = code[:4] if code.endswith("YY") and len(code) >= 6 else name.split("年")[0]
+        if len(year) != 4 or not year.isdigit():
+            continue
+        row = {"year": year, "year_name": name, "classification_version": classification, "unit": "亿元"}
+        for value_item in item.get("values") or []:
+            if not isinstance(value_item, dict):
+                continue
+            field = column_map.get(value_item.get("_id"))
+            if not field:
+                continue
+            raw = value_item.get("value")
+            try:
+                row[field] = None if raw in (None, "") else float(raw)
+            except (TypeError, ValueError):
+                row[field] = None
+        output.append(row)
+    return sorted(output, key=lambda row: row["year"])
+
+
+def fetch_nbs_profit_segment(start_year, end_year, classification, opener=urlopen):
+    column_map = NBS_OLD_PROFIT_COLUMNS if classification == "registration_type_through_2022" else NBS_NEW_PROFIT_COLUMNS
+    cid = NBS_OLD_PROFIT_CID if classification == "registration_type_through_2022" else NBS_NEW_PROFIT_CID
+    payload = {
+        "cid": cid,
+        "indicatorIds": list(column_map),
+        "daCatalogId": "",
+        "das": [{"text": "全国", "value": "000000000000"}],
+        "dts": [f"{start_year}YY-{end_year}YY"],
+        "showType": "1",
+        "rootId": NBS_YEAR_ROOT_ID,
+    }
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    request = Request(
+        NBS_PROFIT_URL,
+        data=body,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; LongXingResearch/1.0)",
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/plain, */*",
+            "Origin": "https://data.stats.gov.cn",
+            "Referer": "https://data.stats.gov.cn/dg/website/page.html",
+        },
+    )
+    with opener(request, timeout=45) as response:
+        raw_bytes = response.read()
+    payload_json = json.loads(raw_bytes.decode("utf-8-sig"))
+    rows = parse_nbs_profit_response(payload_json, column_map, classification)
+    return payload_json, rows, hashlib.sha256(raw_bytes).hexdigest()
+
+
+def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_year=None):
+    """Acquire NBS annual industrial-enterprise profit pools with explicit 2023 classification break."""
+    end_year = str(end_year or datetime.now().year)
+    start_year, end_year = str(start_year), str(end_year)
+    if len(start_year) != 4 or len(end_year) != 4 or not start_year.isdigit() or not end_year.isdigit() or start_year > end_year:
+        raise ValueError("profit-pool years must be ordered YYYY values")
+    root = Path(outdir) / "profit-pool-history"
+    root.mkdir(parents=True, exist_ok=True)
+    raw_path, normalized_path = root / "raw.jsonl", root / "normalized.jsonl"
+    checkpoint_path = root / "checkpoint.json"
+    manifest_path = root / "manifest.json"
+    checkpoint_exists = checkpoint_path.is_file()
+    if checkpoint_exists:
+        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if checkpoint.get("schema_version") != 1:
+            raise ValueError("unsupported NBS profit-pool checkpoint")
+    else:
+        checkpoint = {"schema_version": 1, "completed_tasks": [], "in_progress_task": None}
+    checkpoint["resume_count"] = int(checkpoint.get("resume_count", 0)) + (1 if checkpoint_exists else 0)
+    completed = set(checkpoint.get("completed_tasks") or [])
+    raw_ids = {row.get("source_record_id") for row in _read_jsonl(raw_path)}
+    normalized_ids = {row.get("source_record_id") for row in _read_jsonl(normalized_path)}
+    tasks = []
+    errors = []
+    segments = []
+    if start_year <= "2022":
+        segments.append(("registration_type_through_2022", start_year, min(end_year, "2022")))
+    if end_year >= "2023":
+        segments.append(("statistical_category_from_2023", max(start_year, "2023"), end_year))
+    for classification, segment_start, segment_end in segments:
+        task_id = f"{classification}:{segment_start}:{segment_end}"
+        if task_id in completed:
+            tasks.append({"task_id": task_id, "classification": classification, "status": "candidate_rows_acquired", "source_status": "skipped_completed"})
+            continue
+        task = {"task_id": task_id, "classification": classification, "start_year": segment_start, "end_year": segment_end, "status": "running"}
+        checkpoint.update({
+            "in_progress_task": {"dataset_id": "industry_supply_demand_profit_pool_history", "task_id": task_id},
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        })
+        atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        try:
+            payload, rows, raw_hash = fetch_nbs_profit_segment(segment_start, segment_end, classification)
+            captured_at = datetime.now(timezone.utc).isoformat()
+            for item in (payload.get("data") or []):
+                code = str(item.get("code") or "")
+                name = str(item.get("name") or "")
+                year = code[:4] if code.endswith("YY") and len(code) >= 6 else name.split("年")[0]
+                if len(year) != 4 or not year.isdigit():
+                    continue
+                source_record_id = f"industry_supply_demand_profit_pool_history:{year}"
+                raw_record = {
+                    "dataset_id": "industry_supply_demand_profit_pool_history",
+                    "source_record_id": source_record_id,
+                    "source_url": NBS_PROFIT_URL,
+                    "classification_version": classification,
+                    "source_record": item,
+                    "raw_payload_sha256": raw_hash,
+                    "captured_at": captured_at,
+                }
+                if source_record_id not in raw_ids:
+                    with raw_path.open("a", encoding="utf-8") as stream:
+                        stream.write(json.dumps(raw_record, ensure_ascii=False, separators=(",", ":")) + "\n")
+                        stream.flush(); os.fsync(stream.fileno())
+                    raw_ids.add(source_record_id)
+            for row in rows:
+                source_record_id = f"industry_supply_demand_profit_pool_history:{row['year']}"
+                normalized = {
+                    **row,
+                    "dataset_id": "industry_supply_demand_profit_pool_history",
+                    "source_record_id": source_record_id,
+                    "report_period": row["year"],
+                    "source_public_at": "UNKNOWN",
+                    "known_at": "UNKNOWN",
+                    "first_public_at": None,
+                    "captured_at": captured_at,
+                    "source": "National Bureau of Statistics of China",
+                    "source_record_hash": raw_hash,
+                }
+                if source_record_id not in normalized_ids:
+                    with normalized_path.open("a", encoding="utf-8") as stream:
+                        stream.write(json.dumps(normalized, ensure_ascii=False, separators=(",", ":")) + "\n")
+                        stream.flush(); os.fsync(stream.fileno())
+                    normalized_ids.add(source_record_id)
+            task.update({"status": "candidate_rows_acquired" if rows else "empty_unverified", "row_count": len(rows), "raw_payload_sha256": raw_hash})
+            if rows:
+                completed.add(task_id)
+                checkpoint["completed_tasks"] = sorted(completed)
+        except Exception as exc:
+            task.update({"status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+            errors.append({"task_id": task_id, "error": task["error"]})
+        tasks.append(task)
+        checkpoint.update({"in_progress_task": None, "last_attempt": task, "updated_at": datetime.now(timezone.utc).isoformat()})
+        atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+
+    raw_bytes = raw_path.read_bytes() if raw_path.exists() else b""
+    normalized_bytes = normalized_path.read_bytes() if normalized_path.exists() else b""
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    package_root = Path(artifact_root) / "industry_supply_demand_profit_pool_history"
+    evidence_dir = package_root / "task-evidence"
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_copy = package_root / "checkpoint.json"
+    shutil.copy2(checkpoint_path, checkpoint_copy)
+    package_tasks = []
+    for index, task in enumerate(tasks, 1):
+        evidence_path = evidence_dir / f"task-{index:03d}.json"
+        evidence_payload = {
+            "source_url": NBS_PROFIT_URL,
+            "dataset_id": "industry_supply_demand_profit_pool_history",
+            "task": task,
+            "checkpoint_sha256": hashlib.sha256(checkpoint_path.read_bytes()).hexdigest(),
+        }
+        atomic_write(evidence_path, (json.dumps(evidence_payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        package_tasks.append({**task, "evidence": {"path": f"task-evidence/{evidence_path.name}", "sha256": hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
+    entrypoint = package_root / "collector.py"
+    shutil.copy2(Path(__file__), entrypoint)
+    normalized_rows = _read_jsonl(normalized_path)
+    package_manifest = {
+        "schema": "longxing.collector-contract.v2",
+        "contract_version": "v2",
+        "dataset_id": "industry_supply_demand_profit_pool_history",
+        "acceptance_tier": "T2_CORPORATE_CONTEXT",
+        "run_id": run_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "collector_entrypoint": {"path": "collector.py", "sha256": hashlib.sha256(entrypoint.read_bytes()).hexdigest()},
+        "source": {"name": "National Bureau of Statistics of China", "url": NBS_PROFIT_URL, "version": "annual industrial-enterprise profits, classification break at 2023"},
+        "parameters": {"start_year": start_year, "end_year": end_year, "unit": "亿元"},
+        "time_window": {"start": start_year, "end": end_year},
+        "tasks": package_tasks,
+        "counts": {
+            "failed": sum(t.get("status") == "failed" for t in tasks),
+            "empty_unverified": sum(t.get("status") == "empty_unverified" for t in tasks),
+            "duplicate_primary_keys": 0,
+        },
+        "coverage": {
+            "complete": False,
+            "universe": "NBS national above-designated-size industrial enterprise annual profit totals and broad sector/ownership/size categories",
+            "limitations": [
+                "This is annual aggregate profit-pool context, not a complete 41-industry or company-level profit pool.",
+                "NBS classification changes in 2023; pre-2023 registration-type categories and post-2023 statistical categories are not directly interchangeable.",
+                "Annual data do not replace monthly price, inventory, capacity, utilization, production-cost or product-margin series.",
+                "No source-publication timestamp or system-known timestamp is verified; PIT fields remain UNKNOWN.",
+            ],
+        },
+        "pagination": {
+            "mode": "full_dump",
+            "pages_fetched": len(tasks),
+            "resumed": checkpoint.get("resume_count", 0) > 0,
+            "resume_verified": False,
+            "checkpoint": {"path": "checkpoint.json", "sha256": hashlib.sha256(checkpoint_copy.read_bytes()).hexdigest()},
+        },
+        "files": {
+            "raw": {"path": "raw.jsonl", "sha256": hashlib.sha256(raw_bytes).hexdigest()},
+            "normalized": {"path": "normalized.jsonl", "sha256": hashlib.sha256(normalized_bytes).hexdigest()},
+        },
+        "primary_key_fields": ["dataset_id", "source_record_id"],
+        "strict_pit_ready": False,
+        "tests": {
+            "unit_tests_passed": os.environ.get("COLLECTOR_UNIT_TESTS_PASSED") == "1",
+            "unit_test_run_id": run_id if os.environ.get("COLLECTOR_UNIT_TESTS_PASSED") == "1" else None,
+            "live_api_passed": bool(normalized_rows),
+            "live_run_id": run_id if normalized_rows else None,
+            "forced_kill_resume_passed": False,
+        },
+        "timestamp_limitations": [
+            "NBS annual observation period is not first-public time.",
+            "The collector's captured_at is retrieval time; no historical system-known timestamp is reconstructed.",
+        ],
+    }
+    package_root.mkdir(parents=True, exist_ok=True)
+    atomic_write(package_root / "raw.jsonl", raw_bytes)
+    atomic_write(package_root / "normalized.jsonl", normalized_bytes)
+    atomic_write(package_root / "manifest.json", (json.dumps(package_manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    return package_manifest
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trade-date", required=True)
     parser.add_argument("--output-dir", default="artifacts/industry-commodity")
     parser.add_argument("--commodities", default="铜,铝,螺纹钢")
+    parser.add_argument("--profit-pool-start-year", default="1990")
+    parser.add_argument("--profit-pool-end-year", default=str(datetime.now().year))
+    parser.add_argument("--profit-pool-artifact-root", default=None)
     args = parser.parse_args()
     try:
         result = collect(args.trade_date, args.output_dir, [x.strip() for x in args.commodities.split(",") if x.strip()])
+        profit_pool_manifest = None
+        if args.profit_pool_artifact_root:
+            profit_pool_manifest = collect_profit_pool_history(
+                args.output_dir, args.profit_pool_artifact_root,
+                args.profit_pool_start_year, args.profit_pool_end_year
+            )
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
