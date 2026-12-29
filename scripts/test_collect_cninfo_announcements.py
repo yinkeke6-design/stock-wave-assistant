@@ -146,3 +146,12 @@ def test_archived_pdf_integrity_rejects_path_escape(tmp_path):
     assert valid == []
     assert len(invalid) == 1
     assert "escapes archive root" in invalid[0]["reason"]
+
+def test_archived_pdf_integrity_rejects_missing_announcement_id(tmp_path):
+    good = tmp_path / "good.pdf"
+    good.write_bytes(b"%PDF-1.4\\nvalid")
+    valid, invalid = m.validate_archived_pdf_records(tmp_path, [
+        {"pdf_path": "good.pdf", "sha256": hashlib.sha256(good.read_bytes()).hexdigest()}
+    ])
+    assert valid == []
+    assert invalid[0]["reason"] == "announcementId missing"
