@@ -6,7 +6,7 @@ proof that no corporate action existed. This is an event-source collector, not a
 corporate-action adjustment series.
 """
 from __future__ import annotations
-import argparse, gzip, hashlib, io, json, os, socket, sys, time
+import argparse, gzip, hashlib, io, json, os, socket, sys, time, shutil
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -182,7 +182,7 @@ def build_code_year_tasks(universe, start_year, end_year, shard_index, shard_cou
     return selected, tasks
 
 def collect(output: str, start_year: int, end_year: int, shard_index: int, shard_count: int,
-            delay: float, max_securities: int = 0):
+            delay: float, max_securities: int = 0, contract_artifact_root: str | None = None):
     if not (1900 <= start_year <= end_year <= date.today().year):
         raise ValueError("Invalid year range")
     if shard_count < 1 or not 0 <= shard_index < shard_count:
@@ -320,6 +320,89 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
         "file_inventory": inventory,
     }
     atomic_json(root / "manifest.json", manifest)
+    if contract_artifact_root is not None:
+        package_root=Path(contract_artifact_root)/"corporate_action_event_history"
+        (package_root/"task-evidence").mkdir(parents=True,exist_ok=True)
+        raw_rows=[]; normalized_rows=[]; task_manifest=[]
+        for task_id,entry in sorted(task_chunks.items()):
+            chunk_path=contained_task_chunk_path(root,entry.get("file"))
+            if chunk_path is None or not chunk_path.is_file():
+                continue
+            with gzip.open(chunk_path,"rt",encoding="utf-8") as stream:
+                payload=json.loads(stream.read())
+            task_code=str(payload.get("code") or "")
+            task_year=int(payload.get("year") or 0)
+            captured_at=payload.get("queried_at")
+            records=payload.get("rows") or []
+            for index,record in enumerate(records):
+                source_record=dict(zip(payload.get("fields") or [],record)) if isinstance(record,list) else record
+                canonical=json.dumps(source_record,ensure_ascii=False,sort_keys=True,default=str,separators=(",",":"))
+                source_record_id=hashlib.sha256((task_id+"\0"+canonical).encode("utf-8")).hexdigest()
+                raw_rows.append({
+                    "dataset_id":"corporate_action_event_history","source_record_id":source_record_id,
+                    "task_id":task_id,"code":task_code,"year":task_year,
+                    "captured_at":captured_at,"source_record":source_record
+                })
+                normalized_rows.append({
+                    "dataset_id":"corporate_action_event_history","source_record_id":source_record_id,
+                    "security_code":task_code,"report_period":str(task_year),
+                    "event_type":"dividend_allotment","source_public_at":"UNKNOWN",
+                    "first_public_at":None,"known_at":None,"captured_at":captured_at,
+                    "source":"BaoStock.query_dividend_data","source_record":source_record
+                })
+            evidence_path=package_root/"task-evidence"/(hashlib.sha256(task_id.encode("utf-8")).hexdigest()+".json")
+            evidence_payload={"source_url":"https://www.baostock.com/baostock/index.php/DocIndex",
+                              "dataset_id":"corporate_action_event_history","task_id":task_id,
+                              "chunk_file":entry.get("file"),"chunk_sha256":entry.get("sha256"),
+                              "status":entry.get("status"),"row_count":entry.get("row_count")}
+            atomic_json(evidence_path,evidence_payload)
+            task_manifest.append({
+                "task_id":task_id,"code":task_code,"year":task_year,
+                "status":"candidate_rows_acquired" if entry.get("status")=="records" else "empty_unverified",
+                "row_count":entry.get("row_count",0),
+                "evidence":{"path":f"task-evidence/{evidence_path.name}",
+                            "sha256":hashlib.sha256(evidence_path.read_bytes()).hexdigest()}
+            })
+        raw_path=package_root/"raw.jsonl"; normalized_path=package_root/"normalized.jsonl"
+        atomic_bytes(raw_path,("".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in raw_rows)).encode("utf-8"))
+        atomic_bytes(normalized_path,("".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in normalized_rows)).encode("utf-8"))
+        package_checkpoint=package_root/"checkpoint.json"
+        shutil.copyfile(checkpoint_path,package_checkpoint)
+        shutil.copyfile(Path(__file__),package_root/"collector.py")
+        run_id=os.environ.get("GITHUB_RUN_ID")
+        package_manifest={
+            "schema":"longxing.collector-contract.v2","contract_version":"v2",
+            "dataset_id":"corporate_action_event_history","acceptance_tier":"T1_CORE_FACTS",
+            "run_id":run_id,
+            "collector_entrypoint":{"path":"collector.py","sha256":hashlib.sha256((package_root/"collector.py").read_bytes()).hexdigest()},
+            "created_at":manifest.get("captured_at") or manifest.get("updated_at"),
+            "source":{"name":"BaoStock","version":"query_dividend_data(code, year, yearType=report)"},
+            "parameters":{"start_year":start_year,"end_year":end_year,"shard_index":shard_index,
+                          "shard_count":shard_count,"selected_securities":len(universe),
+                          "scheduled_code_year_tasks":len(tasks)},
+            "time_window":{"start":f"{start_year}-01-01","end":f"{end_year}-12-31"},
+            "tasks":task_manifest,
+            "counts":{"failed":manifest.get("failed_tasks_this_run",0),
+                      "empty_unverified":manifest.get("queried_empty_unverified",0),
+                      "duplicate_primary_keys":counts.get("duplicate_primary_keys",0)},
+            "coverage":{"complete":False,
+                        "universe":"BaoStock query_stock_basic securities and requested code-year report tasks; delisted issuer completeness not proven",
+                        "limitations":["Bounded smoke shard only; not a complete exchange-original corporate-action archive.",
+                                       "Empty provider responses remain empty_unverified.",
+                                       "First-public timestamps and proposal/approval/effective-event semantics are not verified.",
+                                       "Delisted-security coverage and full historical code continuity are not reconciled."]},
+            "pagination":{"mode":"full_dump","pages_fetched":len(task_chunks),
+                          "resumed":bool(state.get("completed_tasks")),"resume_verified":False,
+                          "checkpoint":{"path":"checkpoint.json","sha256":hashlib.sha256(package_checkpoint.read_bytes()).hexdigest()}},
+            "files":{"raw":{"path":"raw.jsonl","sha256":hashlib.sha256(raw_path.read_bytes()).hexdigest()},
+                     "normalized":{"path":"normalized.jsonl","sha256":hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
+            "tests":{"unit_tests_passed":os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1",
+                     "unit_test_run_id":run_id if os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1" else None,
+                     "live_api_passed":bool(task_chunks),"live_run_id":run_id if task_chunks else None,
+                     "forced_kill_resume_passed":False},
+            "primary_key_fields":["dataset_id","source_record_id"],"strict_pit_ready":False
+        }
+        atomic_json(package_root/"manifest.json",package_manifest)
     print(json.dumps(manifest, ensure_ascii=False, indent=2), flush=True)
     return 1 if errors else 0
 
@@ -503,6 +586,7 @@ def main():
     p.add_argument("--delay", type=float, default=0.15)
     p.add_argument("--max-securities", type=int, default=0, help="Optional smoke-test cap; 0 means all shard securities")
     p.add_argument("--source", choices=["baostock", "eastmoney"], default="baostock")
+    p.add_argument("--contract-artifact-root", default=None)
     p.add_argument("--report-periods", default="", help="Comma-separated YYYYMMDD periods for --source eastmoney")
     a = p.parse_args()
     if a.delay < 0: p.error("--delay must be nonnegative")
@@ -511,7 +595,7 @@ def main():
         if not periods:
             periods = build_eastmoney_report_periods(a.start_year, a.end_year)
         return collect_eastmoney(a.output, periods)
-    return collect(a.output, a.start_year, a.end_year, a.shard_index, a.shard_count, a.delay, a.max_securities)
+    return collect(a.output, a.start_year, a.end_year, a.shard_index, a.shard_count, a.delay, a.max_securities, a.contract_artifact_root)
 
 if __name__ == "__main__":
     sys.exit(main())
