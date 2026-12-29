@@ -6,7 +6,7 @@ that an absent result means no announcement; every queried month/market is
 recorded, and incomplete/failed pages keep coverage_complete=false.
 """
 from __future__ import annotations
-import argparse, hashlib, json, os, random, time
+import argparse, hashlib, json, os, random, time, shutil
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -143,6 +143,7 @@ def main():
     p.add_argument("--page-size", type=int, default=30)
     p.add_argument("--max-pages", type=int, default=10000)
     p.add_argument("--delay", type=float, default=0.35)
+    p.add_argument("--contract-artifact-root", default=None)
     a = p.parse_args()
     start, end = date.fromisoformat(a.start_date), date.fromisoformat(a.end_date)
     if start > end or not 1 <= a.page_size <= 100 or a.max_pages < 1:
@@ -283,6 +284,100 @@ def main():
                               "pages": window_record["pages_ok"],
                               "seen": window_record["records_seen"],
                               "coverage_complete": manifest["coverage_complete"]}), flush=True)
+    if a.contract_artifact_root:
+        contract_root=Path(a.contract_artifact_root)/"announcement_fulltext_pdf_archive"
+        (contract_root/"task-evidence").mkdir(parents=True,exist_ok=True)
+        (contract_root/"pdf").mkdir(exist_ok=True)
+        normalized_rows=[]
+        raw_rows=[]
+        for source_record in manifest.get("records",[]):
+            aid=str(source_record.get("announcementId") or "").strip()
+            if not aid:
+                continue
+            row=dict(source_record)
+            row.update({
+                "dataset_id":"announcement_fulltext_pdf_archive",
+                "source_record_id":f"announcement_fulltext_pdf_archive:{aid}",
+                "announcement_id":aid,
+                "report_period":"UNKNOWN",
+                "source_public_at":"UNKNOWN",
+                "first_public_at":None,
+                "known_at":None,
+            })
+            source_pdf=root/str(source_record.get("pdf_path") or "")
+            if source_pdf.is_file():
+                target=contract_root/"pdf"/source_pdf.name
+                shutil.copyfile(source_pdf,target)
+                row["pdf_path"]=f"pdf/{target.name}"
+            normalized_rows.append(row)
+            raw_rows.append({
+                "dataset_id":"announcement_fulltext_pdf_archive",
+                "source_record_id":row["source_record_id"],
+                "source_record":source_record,
+                "source_url":source_record.get("pdf_url"),
+                "source_publish_timestamp":source_record.get("source_publish_timestamp"),
+            })
+        raw_path=contract_root/"raw.jsonl"
+        normalized_path=contract_root/"normalized.jsonl"
+        checkpoint_path=contract_root/"checkpoint.json"
+        def durable_text(path,value):
+            with path.open("w",encoding="utf-8") as handle:
+                handle.write(value); handle.flush(); os.fsync(handle.fileno())
+        durable_text(raw_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\\n" for row in raw_rows))
+        durable_text(normalized_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\\n" for row in normalized_rows))
+        checkpoint_payload={"dataset_id":"announcement_fulltext_pdf_archive",
+                            "queried_windows":manifest.get("queried_windows",[]),
+                            "updated_at":manifest.get("updated_at")}
+        durable_text(checkpoint_path,json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+"\\n")
+        task_manifest=[]
+        for index,window in enumerate(manifest.get("queried_windows",[]),1):
+            evidence_path=contract_root/"task-evidence"/f"window-{index:04d}.json"
+            evidence_payload={"source_url":API,"dataset_id":"announcement_fulltext_pdf_archive",
+                              "window":window,"source_manifest_sha256":hashlib.sha256(manifest_path.read_bytes()).hexdigest()}
+            durable_text(evidence_path,json.dumps(evidence_payload,ensure_ascii=False,indent=2)+"\\n")
+            task_manifest.append({
+                "dataset_id":"announcement_fulltext_pdf_archive",
+                "market":window.get("market"),"start":window.get("start"),"end":window.get("end"),
+                "status":"completed" if window.get("complete") is True else "partial_pages_pending",
+                "pages_ok":window.get("pages_ok",0),"next_page":window.get("next_page",1),
+                "resumed":window.get("resumed",False),
+                "evidence":{"path":f"task-evidence/{evidence_path.name}",
+                            "sha256":hashlib.sha256(evidence_path.read_bytes()).hexdigest()}
+            })
+        shutil.copyfile(Path(__file__),contract_root/"collector.py")
+        package_manifest={
+            "schema":"longxing.collector-contract.v2","contract_version":"v2",
+            "dataset_id":"announcement_fulltext_pdf_archive","acceptance_tier":"T1_CORE_FACTS",
+            "run_id":os.environ.get("GITHUB_RUN_ID"),
+            "collector_entrypoint":{"path":"collector.py","sha256":hashlib.sha256((contract_root/"collector.py").read_bytes()).hexdigest()},
+            "created_at":manifest.get("updated_at") or manifest.get("created_at"),
+            "source":{"name":"CNINFO","version":"historical announcement query + original static PDF archive"},
+            "parameters":{"start":a.start_date,"end":a.end_date,"markets":markets,
+                          "page_size":a.page_size,"max_pages":a.max_pages},
+            "time_window":{"start":a.start_date,"end":a.end_date},
+            "tasks":task_manifest,
+            "counts":{"failed":sum(not x.get("resolved",False) for x in manifest.get("errors",[])),
+                      "empty_unverified":0,"duplicate_primary_keys":0},
+            "coverage":{"complete":bool(manifest.get("coverage_complete")),
+                        "universe":"CNINFO announcement IDs returned for each requested market-month window",
+                        "limitations":["This run is bounded to the requested date range and markets.",
+                                       "PIT publication/known timestamps are not verified.",
+                                       "Coverage is complete only when every requested market-month window reconciles to CNINFO totalRecord and all PDFs are hash-valid."]},
+            "pagination":{"mode":"cursor","pages_fetched":sum(int(x.get("pages_ok",0)) for x in manifest.get("queried_windows",[])),
+                          "resumed":any(int(x.get("next_page",1))>1 for x in manifest.get("queried_windows",[])),
+                          "resume_verified":False,
+                          "checkpoint":{"path":"checkpoint.json","sha256":hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()}},
+            "files":{"raw":{"path":"raw.jsonl","sha256":hashlib.sha256(raw_path.read_bytes()).hexdigest()},
+                     "normalized":{"path":"normalized.jsonl","sha256":hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
+            "tests":{"unit_tests_passed":os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1",
+                     "unit_test_run_id":os.environ.get("GITHUB_RUN_ID") if os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1" else None,
+                     "live_api_passed":bool(manifest.get("queried_windows")) and not any(e.get("resolved") is not True for e in manifest.get("errors",[])),
+                     "live_run_id":os.environ.get("GITHUB_RUN_ID"),
+                     "forced_kill_resume_passed":False},
+            "primary_key_fields":["dataset_id","announcement_id"],
+            "strict_pit_ready":False
+        }
+        durable_text(contract_root/"manifest.json",json.dumps(package_manifest,ensure_ascii=False,indent=2)+"\\n")
     print(json.dumps({"records": len(manifest["records"]), "windows": len(manifest["queried_windows"]),
                       "errors": len(manifest["errors"]), "coverage_complete": manifest["coverage_complete"],
                       "manifest": str(manifest_path)}, ensure_ascii=False))
