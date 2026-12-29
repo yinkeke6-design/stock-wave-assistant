@@ -200,3 +200,17 @@ def test_eastmoney_contract_v2_package_is_hash_verified_and_fail_closed(tmp_path
     assert row["source_public_at"]=="UNKNOWN"
     assert row["first_public_at"] is None
     assert row["known_at"] and row["captured_at"]
+
+
+def test_eastmoney_attempt_checkpoint_is_durable_before_provider_call(tmp_path):
+    checkpoint=tmp_path/"source"/"checkpoint.json"
+    def provider(period):
+        state=json.loads(checkpoint.read_text(encoding="utf-8"))
+        assert state["in_progress_period"]==period
+        assert state["updated_at"]
+        return [{"代码":"600000","名称":"浦发银行","预案公告日":"2026-10-28"}]
+    result=collect_eastmoney(str(tmp_path/"source"),["20260930"],provider=provider)
+    state=json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert result==0
+    assert state["in_progress_period"] is None
+    assert state["completed_periods"]==["20260930"]
