@@ -260,18 +260,17 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
             (domain_root/'task-evidence').mkdir(parents=True,exist_ok=True)
             raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'
             checkpoint_path=domain_root/'checkpoint.json'
-            write_text=lambda path,value: (path.write_text(value,encoding='utf-8'), os.fsync(os.open(str(path),os.O_RDONLY)))
-            raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\\n' for row in domain_raw)
-            normalized_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\\n' for row in domain_rows)
+            raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_raw)
+            normalized_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows)
             raw_path.write_text(raw_text,encoding='utf-8'); normalized_path.write_text(normalized_text,encoding='utf-8')
             checkpoint_payload={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
-            checkpoint_path.write_text(json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+            checkpoint_path.write_text(json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
             task_manifest=[]
             for index,task in enumerate(domain_tasks):
                 evidence_path=domain_root/'task-evidence'/f'task-{index+1:04d}.json'
                 evidence_payload={'source_url':API,'dataset_id':domain,'task':task,
                                   'raw_pages_sha256':manifest['raw_pages_sha256']}
-                evidence_path.write_text(json.dumps(evidence_payload,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+                evidence_path.write_text(json.dumps(evidence_payload,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
                 task_manifest.append({**task,'evidence':{
                     'path':f'task-evidence/{evidence_path.name}',
                     'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()
@@ -284,7 +283,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                 'limitations':['No official issuer-wide correction/restatement universe snapshot was acquired.',
                                'No original-to-correction announcement version links were verified.',
                                'No full-history coverage claim is made.']
-            },ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+            },ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
             domain_manifest={
                 'schema':'longxing.collector-contract.v2','contract_version':'v2',
                 'dataset_id':domain,'acceptance_tier':'T1_CORE_FACTS','run_id':run_id,
@@ -313,7 +312,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                 'primary_key_fields':['dataset_id','announcement_id'],
                 'strict_pit_ready':False
             }
-            (domain_root/'manifest.json').write_text(json.dumps(domain_manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+            (domain_root/'manifest.json').write_text(json.dumps(domain_manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     return manifest
 
 def main():
