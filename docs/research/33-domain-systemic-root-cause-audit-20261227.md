@@ -300,4 +300,4 @@ PR #188之后继续扫描两个同构长任务采集器，确认它们同样存�
 - 该逻辑还允许有候选行时把域 manifest 的 `strict_pit_ready` 计算为 true，即使 `coverage.complete=false`、版本关系未核实。此处属于时间语义误判，不是缺少更多历史逐条核对。
 - PR #190 已修复：保留 `source_published_at_raw` 原始值；`source_public_at=UNKNOWN`、`first_public_at=null`；不生成source-public证据；`strict_pit_ready=false`。新增回归测试。
 - 修复提交：`49e79ac1f402b41ab9059b03f1c39d10699ceae7`；测试提交：`81d97ec7f7cd2cf9ab1b862df60d52ee85d2a793`。
-- 当前 HEAD 的测试 Run 52551707394 尚在运行；真实 CNINFO 有界烟测 Run 52551707367 已成功，返回1条记录、totalRecord=4、totalpages=4（只证明接口可用，不证明全页/全历史覆盖）。因此本次不提升任何域的合同通过数。
+- 当前 HEAD `81d97ec7f7cd2cf9ab1b862df60d52ee85d2a793` 的测试 Run 52551707394 SUCCESS（14 passed）；真实 CNINFO 有界烟测 Run 52551707367 SUCCESS，返回1条记录、totalRecord=4、totalpages=4（只查询第1页，不证明全页/全历史覆盖）。因此本次不提升任何域的合同通过数。
