@@ -54,3 +54,28 @@ def test_empty_security_task_is_retryable(tmp_path):
     assert first["counts"]["empty_unverified"] == 1
     assert second["counts"]["new_rows"] == 1
     assert calls["n"] == 2
+
+
+
+def test_default_provider_falls_back_to_raw_cninfo_records_when_announcement_date_column_is_missing(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+    import scripts.collect_share_capital_free_float_history as collector
+
+    def stale_akshare_mapper(**kwargs):
+        raise KeyError("公告日期")
+
+    fake_akshare = SimpleNamespace(stock_share_change_cninfo=stale_akshare_mapper)
+    monkeypatch.setitem(sys.modules, "akshare", fake_akshare)
+    monkeypatch.setattr(
+        collector,
+        "raw_cninfo_share_change_records",
+        lambda symbol, start_date, end_date: [
+            {"SECCODE": symbol, "VARYDATE": "2024-01-01", "F003N": 100, "F021N": 80}
+        ],
+    )
+    result = collect(["600000"], "20200101", "20261223", tmp_path)
+    assert result["counts"]["new_rows"] == 1
+    row = json.loads((tmp_path / "share_capital_change_candidates.jsonl").read_text().splitlines()[0])
+    assert row["source_record"]["SECCODE"] == "600000"
+    assert row["source_record"]["F003N"] == 100
