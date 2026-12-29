@@ -469,6 +469,14 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
                           "completed_status": snapshots.get(period, {}).get("status", "candidate_rows_acquired")})
             continue
         captured_at = datetime.now().astimezone().isoformat()
+        # Persist the attempted report period before the provider call so a
+        # forced stop can safely retry this period on the next invocation.
+        state["in_progress_period"] = period
+        state["updated_at"] = captured_at
+        atomic_json(checkpoint_path, state)
+        pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0") or 0)
+        if pause > 0:
+            time.sleep(min(pause, 30))
         try:
             frame = fetch_period(period)
             if hasattr(frame, "to_dict"):
@@ -481,6 +489,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
             counts["failed"] += 1
             errors.append({"report_period": period, "error": f"{type(exc).__name__}: {exc}"})
             tasks.append({"task_id": period, "status": "failed", "error": str(exc)})
+            state["in_progress_period"] = None
             state["last_attempt"] = {"report_period": period, "status": "failed", "captured_at": captured_at}
             state["updated_at"] = captured_at
             atomic_json(checkpoint_path, state)
@@ -488,6 +497,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
         if not records:
             counts["empty_unverified"] += 1
             tasks.append({"task_id": period, "status": "empty_unverified", "row_count": 0})
+            state["in_progress_period"] = None
             state["last_attempt"] = {"report_period": period, "status": "empty_unverified", "captured_at": captured_at}
             state["updated_at"] = captured_at
             atomic_json(checkpoint_path, state)
@@ -543,6 +553,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
         }
         snapshots[period] = snapshot
         completed.add(period)
+        state["in_progress_period"] = None
         state["completed_periods"] = sorted(completed)
         state["snapshots"] = [snapshots[key] for key in sorted(snapshots)]
         state["last_attempt"] = {"report_period": period, "status": snapshot["status"], "captured_at": captured_at}
