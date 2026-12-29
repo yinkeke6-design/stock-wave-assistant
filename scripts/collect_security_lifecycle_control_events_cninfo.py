@@ -12,10 +12,18 @@ from urllib.error import HTTPError,URLError
 CNINFO_TZ = timezone(timedelta(hours=8))
 
 def parse_cninfo_publication_timestamp(value):
-    """Accept only source values that include a clock time; date-only values stay unknown."""
-    if value in (None, "", "UNKNOWN"):
-        return None
-    raw=str(value).strip()
+    """Accept CNINFO epoch milliseconds or clock timestamps; date-only values stay unknown."""
+    if isinstance(value,int) and not isinstance(value,bool):
+        try:
+            return datetime.fromtimestamp(value/1000,tz=timezone.utc).isoformat()
+        except (OverflowError,OSError,ValueError):
+            return None
+    raw=str(value or "").strip()
+    if raw.isdigit() and len(raw)==13:
+        try:
+            return datetime.fromtimestamp(int(raw)/1000,tz=timezone.utc).isoformat()
+        except (OverflowError,OSError,ValueError):
+            return None
     if ":" not in raw:
         return None
     try:
