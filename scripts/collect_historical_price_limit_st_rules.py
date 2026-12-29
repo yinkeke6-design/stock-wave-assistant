@@ -291,7 +291,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                     'tasks':domain_tasks,'coverage_complete':False,
                     'limitations':['Bounded smoke sample; full historical issuer universe and complete rule-version coverage are not proven.',
                                    'Historical first-public timestamps are unavailable in this provider response.']},
-                    ensure_ascii=False,indent=2)+'\\n')
+                    ensure_ascii=False,indent=2)+'\n')
                 handle.flush(); os.fsync(handle.fileno())
             package_manifest={
                 'schema':'longxing.collector-contract.v2','contract_version':'v2',
