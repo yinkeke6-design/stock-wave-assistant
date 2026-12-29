@@ -173,6 +173,8 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
                         'completed_task_row_counts':saved_counts,
                         'completed_task_row_hashes':saved_hashes,
                         'updated_at':datetime.now(timezone.utc).isoformat()})
+                    pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0'))
+                    if pause>0: time.sleep(pause)
     manifest={'dataset_id':'shareholder_top10_and_control_changes',
         'sources':['AkShare.stock_gdfx_top_10_em','AkShare.stock_gdfx_free_top_10_em'],
         'securities':securities,'quarters':quarters,'tasks':tasks,'counts':counts,
