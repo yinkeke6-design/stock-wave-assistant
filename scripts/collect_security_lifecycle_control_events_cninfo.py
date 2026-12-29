@@ -122,6 +122,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
  }
  if checkpoint_state.get('schema_version')!=1: raise RuntimeError('unsupported lifecycle checkpoint schema')
  checkpoint_state.setdefault('completed_tasks',[])
+ checkpoint_state.setdefault('attempted_task_ids',[])
  tasks=[]; errors=[]; counts={k:0 for k in DOMAINS}; seen=_load_verified_output(root,data); prior_tasks={}
  if data.exists():
   for line in data.read_text(encoding='utf-8').splitlines():
@@ -224,6 +225,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
      tasks.append(task)
      if task.get('status')=='candidate_rows_acquired':
       checkpoint_state['completed_tasks']=sorted(set(checkpoint_state.get('completed_tasks',[]))|{task_id})
+     checkpoint_state['attempted_task_ids']=sorted(set(checkpoint_state.get('attempted_task_ids',[]))|{task_id})
      checkpoint_state['in_progress_task']=None
      checkpoint_state['last_attempt']={'task_id':task_id,'status':task.get('status'),
          'pages_ok':task.get('pages_ok',0),'rows_seen':task.get('rows_seen',0)}
