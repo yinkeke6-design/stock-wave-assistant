@@ -2,11 +2,29 @@
 """Collect CNINFO candidate notices for security lifecycle and issuer control changes."""
 from __future__ import annotations
 import argparse,hashlib,json,random,time,os,shutil
-from datetime import date,datetime,timezone
+from datetime import date,datetime,timezone,timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError,URLError
+
+
+CNINFO_TZ = timezone(timedelta(hours=8))
+
+def parse_cninfo_publication_timestamp(value):
+    """Accept only source values that include a clock time; date-only values stay unknown."""
+    if value in (None, "", "UNKNOWN"):
+        return None
+    raw=str(value).strip()
+    if ":" not in raw:
+        return None
+    try:
+        parsed=datetime.fromisoformat(raw.replace("Z","+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed=parsed.replace(tzinfo=CNINFO_TZ)
+    return parsed.astimezone(CNINFO_TZ).isoformat()
 
 API='https://www.cninfo.com.cn/new/hisAnnouncement/query'; BASE='https://static.cninfo.com.cn/'
 MARKET_COLUMNS={'sz':'szse','sh':'sse','bj':'bjse'}
@@ -148,7 +166,17 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
           body=request(url,timeout=60)
           if not body.startswith(b'%PDF'): raise RuntimeError('download is not PDF')
           digest=hashlib.sha256(body).hexdigest(); name=f'{aid}_{digest[:12]}.pdf'; write_durable(pdfdir/name,body,binary=True)
-          row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,'source_record_id':f'{domain}:{aid}','report_period':'UNKNOWN','source_public_at':'UNKNOWN','security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO'}
+          source_time_raw=item.get('announcementTime') or item.get('announcementTimeStr')
+          source_public_at=parse_cninfo_publication_timestamp(source_time_raw)
+          captured_at=datetime.now(timezone.utc).isoformat()
+          row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,
+               'source_record_id':f'{domain}:{aid}','report_period':'UNKNOWN',
+               'source_public_at':source_public_at or 'UNKNOWN',
+               'security_code':item.get('secCode'),'security_name':item.get('secName'),
+               'title':item.get('announcementTitle'),'source_published_at_raw':source_time_raw,
+               'first_public_at':source_public_at,'known_at':captured_at,'captured_at':captured_at,
+               'observed_at':captured_at,'pdf_url':url,'pdf_path':f'pdf/{name}',
+               'sha256':digest,'bytes':len(body),'source':'CNINFO'}
           out.write(json.dumps(row,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno()); seen.add((domain,aid)); counts[domain]+=1
          except Exception as e:
           page_failed=True
@@ -200,8 +228,9 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
      raw_ids.add(source_id)
      raw_rows.append({'dataset_id':domain,'source_record_id':source_id,
                       'announcementTime':item.get('announcementTime'),
-                      'source_url':BASE+str(item.get('adjunctUrl') or '').lstrip('/'),
-                      'source_record':item,'captured_at':page_row.get('captured_at')})
+                      'announcementTimeStr':item.get('announcementTimeStr'),
+                      'source_url':API,'source_record':item,
+                      'captured_at':page_row.get('captured_at')})
    raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'; checkpoint_path=domain_root/'checkpoint.json'
    write_durable(raw_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in raw_rows))
    write_durable(normalized_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows))
