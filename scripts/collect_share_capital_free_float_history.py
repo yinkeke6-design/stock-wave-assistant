@@ -44,6 +44,57 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def raw_cninfo_share_change_records(symbol: str, start_date: str, end_date: str) -> list[dict[str, Any]]:
+    """Read CNINFO p_stock2215 raw records when AkShare's column mapper is stale.
+
+    AkShare 1.21.x assumes every response contains DECLAREDATE. CNINFO can
+    return a non-empty record set with a changed/partial column set; preserve
+    those original records rather than dropping the source response on a
+    KeyError. No publication timestamp is inferred from the query dates.
+    """
+    module = importlib.import_module("akshare.stock.finance.stock_share_changes_cninfo")
+    js_code = module.py_mini_racer.MiniRacer()
+    js_code.eval(module._get_file_content_cninfo("cninfo.js"))
+    mcode = js_code.call("getResCode1")
+    url = "https://webapi.cninfo.com.cn/api/stock/p_stock2215"
+    params = {
+        "scode": symbol,
+        "sdate": "-".join([start_date[:4], start_date[4:6], start_date[6:]]),
+        "edate": "-".join([end_date[:4], end_date[4:6], end_date[6:]]),
+    }
+    headers = {
+        "Accept": "*/*",
+        "Accept-Enckey": mcode,
+        "Accept-Encoding": "gzip, deflate",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Host": "webapi.cninfo.com.cn",
+        "Origin": "https://webapi.cninfo.com.cn",
+        "Pragma": "no-cache",
+        "Proxy-Connection": "keep-alive",
+        "Referer": "https://webapi.cninfo.com.cn/",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "X-Requested-With": "XMLHttpRequest",
+    }
+    response = module.http.post(url, params=params, headers=headers)
+    payload = response.json()
+    records = payload.get("records") if isinstance(payload, dict) else None
+    if isinstance(records, list):
+        return [dict(row) for row in records if isinstance(row, dict)]
+    raise RuntimeError("CNINFO p_stock2215 response has no records array")
+
+
+def default_provider(symbol: str, start_date: str, end_date: str) -> Any:
+    ak = importlib.import_module("akshare")
+    try:
+        return ak.stock_share_change_cninfo(symbol=symbol, start_date=start_date, end_date=end_date)
+    except KeyError as exc:
+        if exc.args and str(exc.args[0]) == "公告日期":
+            return raw_cninfo_share_change_records(symbol, start_date, end_date)
+        raise
+
+
 def collect(codes: list[str], start_date: str, end_date: str, output_dir: Path,
             provider: Callable[..., Any] | None = None, retries: int = 3,
             sleep_seconds: float = 1.0) -> dict[str, Any]:
@@ -56,7 +107,7 @@ def collect(codes: list[str], start_date: str, end_date: str, output_dir: Path,
     if retries < 1:
         raise ValueError("retries must be >= 1")
     if provider is None:
-        provider = getattr(importlib.import_module("akshare"), "stock_share_change_cninfo")
+        provider = default_provider
     output_dir.mkdir(parents=True, exist_ok=True)
     data_path = output_dir / "share_capital_change_candidates.jsonl"
     checkpoint_path = output_dir / "collector_state.json"
