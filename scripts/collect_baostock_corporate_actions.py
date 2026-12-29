@@ -187,7 +187,7 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
         raise ValueError("Invalid year range")
     if shard_count < 1 or not 0 <= shard_index < shard_count:
         raise ValueError("Invalid shard index/count")
-    socket.setdefaulttimeout(30)
+    socket.setdefaulttimeout(float(os.environ.get("BAOSTOCK_SOCKET_TIMEOUT_SECONDS", "30")))
     root = Path(output)
     root.mkdir(parents=True, exist_ok=True)
     (root / "chunks").mkdir(exist_ok=True)
@@ -207,7 +207,7 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
     # Always persist an initial checkpoint, including runs where every query fails.
     atomic_json(checkpoint_path, state)
 
-    login()
+    login(attempts=int(os.environ.get("BAOSTOCK_LOGIN_ATTEMPTS", "8")))
     errors = []
     try:
         fields, rows = read_result(bs.query_stock_basic())
