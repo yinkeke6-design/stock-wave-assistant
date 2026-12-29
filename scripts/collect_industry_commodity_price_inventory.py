@@ -350,6 +350,19 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
     completed = set(checkpoint.get("completed_tasks") or [])
     raw_ids = {row.get("source_record_id") for row in _read_jsonl(raw_path)}
     normalized_ids = {row.get("source_record_id") for row in _read_jsonl(normalized_path)}
+    raw_line_hashes = {}
+    if raw_path.is_file():
+        for raw_line in raw_path.read_bytes().splitlines(keepends=True):
+            if not raw_line.strip():
+                continue
+            try:
+                raw_record = json.loads(raw_line)
+            except json.JSONDecodeError:
+                continue
+            if raw_record.get("source_record_id"):
+                raw_line_hashes[raw_record["source_record_id"]] = hashlib.sha256(raw_line).hexdigest()
+    row_evidence_dir = root / "row-evidence"
+    row_evidence_dir.mkdir(parents=True, exist_ok=True)
     tasks = []
     errors = []
     segments = []
@@ -391,23 +404,40 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
                     "captured_at": captured_at,
                 }
                 if source_record_id not in raw_ids:
-                    with raw_path.open("a", encoding="utf-8") as stream:
-                        stream.write(json.dumps(raw_record, ensure_ascii=False, separators=(",", ":")) + "\n")
+                    raw_line = (json.dumps(raw_record, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+                    with raw_path.open("ab") as stream:
+                        stream.write(raw_line)
                         stream.flush(); os.fsync(stream.fileno())
                     raw_ids.add(source_record_id)
+                    raw_line_hashes[source_record_id] = hashlib.sha256(raw_line).hexdigest()
             for row in rows:
                 source_record_id = f"industry_supply_demand_profit_pool_history:{row['year']}"
+                raw_record_hash = raw_line_hashes.get(source_record_id)
+                known_at = captured_at
+                evidence_name = "known-at-" + hashlib.sha256(source_record_id.encode("utf-8")).hexdigest()[:20] + ".json"
+                evidence_path = row_evidence_dir / evidence_name
+                evidence_payload = {
+                    "source_url": NBS_PROFIT_URL,
+                    "source_record_id": source_record_id,
+                    "known_at": known_at,
+                    "raw_record_sha256": raw_record_hash,
+                }
+                atomic_write(evidence_path, (json.dumps(evidence_payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
                 normalized = {
                     **row,
                     "dataset_id": "industry_supply_demand_profit_pool_history",
                     "source_record_id": source_record_id,
                     "report_period": row["year"],
                     "source_public_at": "UNKNOWN",
-                    "known_at": "UNKNOWN",
+                    "known_at": known_at,
+                    "known_at_evidence": {
+                        "path": f"row-evidence/{evidence_name}",
+                        "sha256": hashlib.sha256(evidence_path.read_bytes()).hexdigest(),
+                    },
                     "first_public_at": None,
                     "captured_at": captured_at,
                     "source": "National Bureau of Statistics of China",
-                    "source_record_hash": raw_hash,
+                    "source_record_hash": raw_record_hash,
                 }
                 if source_record_id not in normalized_ids:
                     with normalized_path.open("a", encoding="utf-8") as stream:
@@ -433,6 +463,7 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
     evidence_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_copy = package_root / "checkpoint.json"
     shutil.copy2(checkpoint_path, checkpoint_copy)
+    shutil.copytree(row_evidence_dir, package_root / "row-evidence", dirs_exist_ok=True)
     package_tasks = []
     for index, task in enumerate(tasks, 1):
         evidence_path = evidence_dir / f"task-{index:03d}.json"
