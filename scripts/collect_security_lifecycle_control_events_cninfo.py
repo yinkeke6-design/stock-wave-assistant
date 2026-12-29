@@ -156,7 +156,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
            'completed_pages':sorted(completed),'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior),'terminal_page_verified':False}
      checkpoint_state['in_progress_task']={'task_id':task_id,'dataset_id':domain,'keyword':keyword,'market':market}
      checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
-     write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n')
+     write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
      pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
      if pause>0: time.sleep(min(pause,30))
      try:
@@ -228,7 +228,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
      checkpoint_state['last_attempt']={'task_id':task_id,'status':task.get('status'),
          'pages_ok':task.get('pages_ok',0),'rows_seen':task.get('rows_seen',0)}
      checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
-     write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n')
+     write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
      with task_file.open('a',encoding='utf-8') as task_stream:
       task_stream.write(json.dumps(task,ensure_ascii=False)+'\n')
       task_stream.flush()
