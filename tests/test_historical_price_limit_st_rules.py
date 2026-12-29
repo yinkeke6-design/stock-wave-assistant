@@ -202,8 +202,9 @@ def test_baostock_login_failure_still_emits_blocked_domain_packages(tmp_path, mo
     assert st["tests"]["live_api_passed"] is False
     checkpoint=json.loads((tmp_path/"smoke"/"checkpoint.json").read_text(encoding="utf-8"))
     assert checkpoint["in_progress_task"] is None
-    assert checkpoint["last_attempt"]["status"]=="blocked_provider"
-    assert checkpoint["last_attempt"]["symbol"]=="sh.600000"
+    assert checkpoint["last_attempt"]["status"]=="blocked_credentials"
+    assert checkpoint["last_attempt"]["dataset_id"]=="historical_price_limit_rules"
+    assert any(task.get("status")=="failed" for task in st["tasks"])
     assert price["counts"]["blocked_credentials"]==1
     assert st["coverage"]["complete"] is False
     assert price["coverage"]["complete"] is False
