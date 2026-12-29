@@ -212,6 +212,9 @@ def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
     monkeypatch.setenv("COLLECTOR_UNIT_TESTS_PASSED", "1")
 
     def fake_query(keyword, market, start, end, page, page_size):
+        checkpoint=json.loads((tmp_path/"smoke"/"checkpoint.json").read_text(encoding="utf-8"))
+        assert checkpoint["in_progress_task"]["task_id"]
+        assert checkpoint["updated_at"]
         return {"announcements": [{
             "announcementId": keyword + market,
             "adjunctUrl": "sample.pdf",
@@ -230,6 +233,9 @@ def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
     mod.collect("2026-12-01", "2026-12-02", tmp_path / "smoke",
                 markets=("sh",), page_size=1, max_pages=1,
                 contract_artifact_root=contract_root)
+    final_checkpoint=json.loads((tmp_path/"smoke"/"checkpoint.json").read_text(encoding="utf-8"))
+    assert final_checkpoint["in_progress_task"] is None
+    assert final_checkpoint["completed_pages"]
 
     for dataset_id in (
         "announcement_correction_version_history",
