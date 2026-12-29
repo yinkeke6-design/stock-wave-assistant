@@ -110,9 +110,14 @@ def collect(trade_date, outdir, commodities=None, providers=None):
             counts["empty_unverified"] += 1
             continue
 
+        identified_rows = []
+        for item in flattened:
+            canonical = json.dumps(item, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":"))
+            record_id = hashlib.sha256((trade_date + "\0" + feed + "\0" + canonical).encode("utf-8")).hexdigest()
+            identified_rows.append({**item, "source_record_id": record_id})
         raw_lines = [
             json.dumps(row, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":")) + "\n"
-            for row in flattened
+            for row in identified_rows
         ]
         raw_payload = "".join(raw_lines).encode("utf-8")
         raw_hash = hashlib.sha256(raw_payload).hexdigest()
@@ -145,8 +150,7 @@ def collect(trade_date, outdir, commodities=None, providers=None):
         for item in flattened:
             source_row = item["source_record"]
             period = source_row.get("日期") or source_row.get("date")
-            canonical = json.dumps(item, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":"))
-            record_id = hashlib.sha256((trade_date + "\0" + feed + "\0" + canonical).encode("utf-8")).hexdigest()
+            record_id = item["source_record_id"]
             normalized_rows.append({
                 "source_record_id": record_id,
                 "dataset_id": "industry_supply_demand_profit_chain",
