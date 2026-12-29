@@ -113,3 +113,15 @@ def test_collect_archives_official_html_as_html(tmp_path):
     raw_file = tmp_path / result["sources"][0]["raw_file"]
     assert raw_file.suffix == ".html"
     assert raw_file.read_bytes() == html
+
+
+def test_parse_official_policy_json_index_preserves_publication_time():
+    payload = b"""[
+      {"TITLE":"Official policy notice","URL":"/zhengce/2026-12/29/content_7000002.htm","DOCRELPUBTIME":"2026-12-29 09:30:00","DOCID":"7000002"}
+    ]"""
+    rows = parse_official_source(payload, "https://www.gov.cn/zhengce/zuixin/ZUIXINZHENGCE.json")
+    assert len(rows) == 1
+    assert rows[0]["title"] == "Official policy notice"
+    assert rows[0]["link"] == "https://www.gov.cn/zhengce/2026-12/29/content_7000002.htm"
+    assert rows[0]["guid"] == "7000002"
+    assert rows[0]["source_published_at"] == "2026-12-29 09:30:00"
