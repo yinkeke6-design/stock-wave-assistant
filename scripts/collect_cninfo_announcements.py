@@ -347,6 +347,31 @@ def main():
             with path.open("w",encoding="utf-8") as handle:
                 handle.write(value); handle.flush(); os.fsync(handle.fileno())
         durable_text(raw_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in raw_rows))
+        raw_hashes={}
+        for raw_line in raw_path.read_bytes().splitlines(keepends=True):
+            if not raw_line.strip(): continue
+            raw_record=json.loads(raw_line)
+            raw_hashes[raw_record["source_record_id"]]=hashlib.sha256(raw_line).hexdigest()
+        row_evidence_dir=contract_root/"row-evidence"
+        row_evidence_dir.mkdir(parents=True,exist_ok=True)
+        for row in normalized_rows:
+            record_id=row["source_record_id"]
+            raw_hash=raw_hashes[record_id]
+            known_name="known-at-"+hashlib.sha256(record_id.encode()).hexdigest()[:20]+".json"
+            known_path=row_evidence_dir/known_name
+            durable_text(known_path,json.dumps({"source_url":API,"source_record_id":record_id,
+                "known_at":row["known_at"],"raw_record_sha256":raw_hash},ensure_ascii=False,indent=2)+"\n")
+            row["known_at_evidence"]={"path":f"row-evidence/{known_name}",
+                "sha256":hashlib.sha256(known_path.read_bytes()).hexdigest()}
+            if row.get("source_public_at") not in (None,"","UNKNOWN"):
+                public_name="source-public-"+hashlib.sha256(record_id.encode()).hexdigest()[:20]+".json"
+                public_path=row_evidence_dir/public_name
+                durable_text(public_path,json.dumps({"source_url":API,"source_record_id":record_id,
+                    "source_public_at":row["source_public_at"],
+                    "raw_timestamp_field":"source_public_at_normalized",
+                    "raw_record_sha256":raw_hash},ensure_ascii=False,indent=2)+"\n")
+                row["source_public_at_evidence"]={"path":f"row-evidence/{public_name}",
+                    "sha256":hashlib.sha256(public_path.read_bytes()).hexdigest()}
         durable_text(normalized_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in normalized_rows))
         checkpoint_payload={"dataset_id":"announcement_fulltext_pdf_archive",
                             "queried_windows":manifest.get("queried_windows",[]),
@@ -398,7 +423,11 @@ def main():
                      "live_run_id":os.environ.get("GITHUB_RUN_ID"),
                      "forced_kill_resume_passed":False},
             "primary_key_fields":["dataset_id","announcement_id"],
-            "strict_pit_ready":False
+            "strict_pit_ready":bool(normalized_rows) and all(
+                row.get("source_public_at") not in (None,"","UNKNOWN")
+                and row.get("source_public_at_evidence")
+                and row.get("known_at_evidence") for row in normalized_rows
+            )
         }
         durable_text(contract_root/"manifest.json",json.dumps(package_manifest,ensure_ascii=False,indent=2)+"\n")
     print(json.dumps({"records": len(manifest["records"]), "windows": len(manifest["queried_windows"]),
