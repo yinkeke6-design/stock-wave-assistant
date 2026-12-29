@@ -78,13 +78,26 @@ def collect(trade_date, outdir, commodities=None, providers=None):
 
     for feed, provider in sorted(providers.items()):
         captured = datetime.now(timezone.utc).isoformat()
+        # Persist an attempt boundary before the remote call so forced termination
+        # can recover even when the provider stalls before returning any rows.
+        checkpoint["in_progress_feed"] = feed
+        checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
+        atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         try:
             flattened = flatten_result(provider())
         except Exception as exc:
+            checkpoint["in_progress_feed"] = None
+            checkpoint["last_attempt"] = {"feed": feed, "status": "failed", "attempted_at": captured}
+            checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
+            atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
             tasks.append({"feed": feed, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
             counts["failed"] += 1
             continue
         if not flattened:
+            checkpoint["in_progress_feed"] = None
+            checkpoint["last_attempt"] = {"feed": feed, "status": "empty_unverified", "attempted_at": captured}
+            checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
+            atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
             tasks.append({"feed": feed, "status": "empty_unverified", "row_count": 0})
             counts["empty_unverified"] += 1
             continue
