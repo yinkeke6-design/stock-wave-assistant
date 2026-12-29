@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect CNINFO correction and financial-restatement announcement candidates."""
 from __future__ import annotations
-import argparse,hashlib,json,random,time,io,os
+import argparse,hashlib,json,random,time,io,os,shutil
 from datetime import date,datetime,timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -102,7 +102,7 @@ def _completed_task_output_is_intact(task, raw_by_task, seen):
             if not aid or not rel or (task.get('dataset_id'),aid) not in seen: return False
     return True
 
-def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100,delay=.2):
+def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100,delay=.2,contract_artifact_root=None):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
     if not markets or any(x not in ('sz','sh','bj') for x in markets): raise ValueError('invalid market')
@@ -181,7 +181,9 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
              with (pdfdir/text_name).open('w',encoding='utf-8') as text_file:
               text_file.write(extracted['text']); text_file.flush(); os.fsync(text_file.fileno())
             row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,
+                 'source_record_id':f'{domain}:{aid}',
                  'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),
+                 'report_period':'UNKNOWN','source_public_at':'UNKNOWN',
                  'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),
                  'first_public_at':None,'known_at':None,'captured_at':captured,
                  'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO',
@@ -231,11 +233,92 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
         manifest_file.write(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
         manifest_file.flush()
         os.fsync(manifest_file.fileno())
+    if contract_artifact_root is not None:
+        contract_root=Path(contract_artifact_root)
+        contract_root.mkdir(parents=True,exist_ok=True)
+        raw_pages_rows=[json.loads(line) for line in raw_pages.read_text(encoding='utf-8').splitlines() if line.strip()] if raw_pages.exists() else []
+        normalized_rows=[json.loads(line) for line in data.read_text(encoding='utf-8').splitlines() if line.strip()]
+        run_id=os.environ.get('GITHUB_RUN_ID')
+        for domain in SEARCHES:
+            domain_rows=[row for row in normalized_rows if row.get('dataset_id')==domain]
+            domain_raw=[]
+            for page_row in raw_pages_rows:
+                if page_row.get('dataset_id')!=domain:
+                    continue
+                for item in (page_row.get('payload') or {}).get('announcements') or []:
+                    aid=str(item.get('announcementId') or '').strip()
+                    if not aid:
+                        continue
+                    domain_raw.append({
+                        'source_record_id':f'{domain}:{aid}','dataset_id':domain,
+                        'announcementTime':item.get('announcementTime'),
+                        'source_url':BASE+str(item.get('adjunctUrl') or '').lstrip('/'),
+                        'captured_at':page_row.get('captured_at'),'source_record':item
+                    })
+            domain_tasks=[task for task in tasks if task.get('dataset_id')==domain]
+            domain_root=contract_root/domain
+            (domain_root/'task-evidence').mkdir(parents=True,exist_ok=True)
+            raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'
+            checkpoint_path=domain_root/'checkpoint.json'
+            write_text=lambda path,value: (path.write_text(value,encoding='utf-8'), os.fsync(os.open(str(path),os.O_RDONLY)))
+            raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\\n' for row in domain_raw)
+            normalized_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\\n' for row in domain_rows)
+            raw_path.write_text(raw_text,encoding='utf-8'); normalized_path.write_text(normalized_text,encoding='utf-8')
+            checkpoint_payload={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
+            checkpoint_path.write_text(json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+            task_manifest=[]
+            for index,task in enumerate(domain_tasks):
+                evidence_path=domain_root/'task-evidence'/f'task-{index+1:04d}.json'
+                evidence_payload={'source_url':API,'dataset_id':domain,'task':task,
+                                  'raw_pages_sha256':manifest['raw_pages_sha256']}
+                evidence_path.write_text(json.dumps(evidence_payload,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+                task_manifest.append({**task,'evidence':{
+                    'path':f'task-evidence/{evidence_path.name}',
+                    'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+                }})
+            shutil.copyfile(Path(__file__),domain_root/'collector.py')
+            coverage_note=domain_root/'coverage-limitations.json'
+            coverage_note.write_text(json.dumps({
+                'dataset_id':domain,'scope':'bounded_keyword_search_only',
+                'requested_start':start,'requested_end':end,'markets':list(markets),
+                'limitations':['No official issuer-wide correction/restatement universe snapshot was acquired.',
+                               'No original-to-correction announcement version links were verified.',
+                               'No full-history coverage claim is made.']
+            },ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+            domain_manifest={
+                'schema':'longxing.collector-contract.v2','contract_version':'v2',
+                'dataset_id':domain,'acceptance_tier':'T1_CORE_FACTS','run_id':run_id,
+                'collector_entrypoint':{'path':'collector.py','sha256':hashlib.sha256((domain_root/'collector.py').read_bytes()).hexdigest()},
+                'created_at':manifest['captured_at'],
+                'source':{'name':'CNINFO','version':'historical announcement query + static PDF archive'},
+                'parameters':{'start':start,'end':end,'markets':list(markets),'page_size':page_size,'max_pages':max_pages,'keywords':SEARCHES[domain]},
+                'time_window':{'start':start,'end':end},'tasks':task_manifest,
+                'counts':{'failed':sum(t.get('status')=='failed' for t in domain_tasks),
+                          'empty_unverified':sum(t.get('status')=='empty_unverified' for t in domain_tasks),
+                          'duplicate_primary_keys':0},
+                'coverage':{'complete':False,'universe':f'CNINFO keyword-matched correction/restatement candidates for {domain}',
+                            'limitations':['Bounded keyword/date/market smoke only; not a complete correction/restatement universe.',
+                                           'No verified original-to-correction version chain.',
+                                           'No full-market/full-history reconciliation.']},
+                'pagination':{'mode':'cursor','pages_fetched':sum(int(t.get('pages_ok',0)) for t in domain_tasks),
+                              'resumed':any(t.get('resumed') is True for t in domain_tasks),
+                              'resume_verified':False,
+                              'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()}},
+                'files':{'raw':{'path':'raw.jsonl','sha256':hashlib.sha256(raw_path.read_bytes()).hexdigest()},
+                         'normalized':{'path':'normalized.jsonl','sha256':hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
+                'tests':{'unit_tests_passed':os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1',
+                         'unit_test_run_id':run_id if os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1' else None,
+                         'live_api_passed':bool(domain_raw),'live_run_id':run_id if domain_raw else None,
+                         'forced_kill_resume_passed':False},
+                'primary_key_fields':['dataset_id','announcement_id'],
+                'strict_pit_ready':False
+            }
+            (domain_root/'manifest.json').write_text(json.dumps(domain_manifest,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
     return manifest
 
 def main():
- p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/correction-restatement'); p.add_argument('--max-pages',type=int,default=100); p.add_argument('--page-size',type=int,default=30); a=p.parse_args()
- try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),page_size=a.page_size,max_pages=a.max_pages)
+ p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/correction-restatement'); p.add_argument('--max-pages',type=int,default=100); p.add_argument('--page-size',type=int,default=30); p.add_argument('--contract-artifact-root',default=None); a=p.parse_args()
+ try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),page_size=a.page_size,max_pages=a.max_pages,contract_artifact_root=a.contract_artifact_root)
  except Exception as e: print(f'collector failed: {e}',file=__import__('sys').stderr); return 1
  print(json.dumps({'counts':r['counts'],'errors':len(r['errors']),'query_tasks_complete':r['query_tasks_complete'],'coverage_complete':r['coverage_complete']},ensure_ascii=False)); return 1 if any(t['status'] in ('failed','partial_pages_pending') for t in r['tasks']) else 0
 if __name__=='__main__': raise SystemExit(main())
