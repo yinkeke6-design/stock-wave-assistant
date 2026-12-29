@@ -418,7 +418,7 @@ def build_eastmoney_report_periods(start_year: int, end_year: int) -> list[str]:
     ]
 
 
-def collect_eastmoney(output: str, report_periods: list[str], provider=None) -> int:
+def collect_eastmoney(output: str, report_periods: list[str], provider=None, contract_artifact_root=None) -> int:
     """Bounded/all-period Eastmoney dividend feed collector with durable period checkpoints.
 
     stock_fhps_em is an all-securities-by-report-period interface. Source date fields
@@ -572,6 +572,61 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None) -> 
         "file_inventory": inventory,
     }
     atomic_json(root / "manifest.json", manifest)
+    if contract_artifact_root is not None:
+        package_root=Path(contract_artifact_root)/"corporate_action_event_history"
+        (package_root/"task-evidence").mkdir(parents=True,exist_ok=True)
+        raw_rows=[]; normalized_rows=[]; task_manifest=[]
+        for period in sorted(set(report_periods)):
+            snapshot=snapshots.get(period,{})
+            raw_file=root/snapshot.get("raw_file","__missing__")
+            normalized_file=root/snapshot.get("normalized_file","__missing__")
+            if raw_file.is_file() and hashlib.sha256(raw_file.read_bytes()).hexdigest()==snapshot.get("raw_sha256"):
+                raw_rows.extend(json.loads(line) for line in raw_file.read_text(encoding="utf-8").splitlines() if line.strip())
+            if normalized_file.is_file() and hashlib.sha256(normalized_file.read_bytes()).hexdigest()==snapshot.get("normalized_sha256"):
+                normalized_rows.extend(json.loads(line) for line in normalized_file.read_text(encoding="utf-8").splitlines() if line.strip())
+            task=next((item for item in tasks if item.get("task_id")==period),{"task_id":period,"status":"failed"})
+            evidence_path=package_root/"task-evidence"/f"{period}.json"
+            evidence={"source_url":"https://akshare.akfamily.xyz/data/stock/stock.html#id","dataset_id":"corporate_action_event_history",
+                      "report_period":period,"status":task.get("status"),"snapshot":snapshot}
+            atomic_json(evidence_path,evidence)
+            task_manifest.append({**task,"evidence":{"path":f"task-evidence/{evidence_path.name}",
+                "sha256":hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
+        raw_path=package_root/"raw.jsonl"; normalized_path=package_root/"normalized.jsonl"
+        atomic_bytes(raw_path,("".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":" ))+"\\n" for row in raw_rows)).encode("utf-8"))
+        atomic_bytes(normalized_path,("".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":" ))+"\\n" for row in normalized_rows)).encode("utf-8"))
+        checkpoint=package_root/"checkpoint.json"; shutil.copyfile(checkpoint_path,checkpoint)
+        shutil.copyfile(Path(__file__),package_root/"collector.py")
+        run_id=os.environ.get("GITHUB_RUN_ID")
+        package_manifest={
+            "schema":"longxing.collector-contract.v2","contract_version":"v2",
+            "dataset_id":"corporate_action_event_history","acceptance_tier":"T2_CORPORATE_CONTEXT",
+            "run_id":run_id,"collector_entrypoint":{"path":"collector.py","sha256":hashlib.sha256((package_root/"collector.py").read_bytes()).hexdigest()},
+            "created_at":datetime.now().astimezone().isoformat(),
+            "source":{"name":"AkShare/Eastmoney","version":"stock_fhps_em RPT_SHAREBONUS_DET"},
+            "parameters":{"report_periods":sorted(set(report_periods))},
+            "time_window":{"start":min(report_periods),"end":max(report_periods)},
+            "tasks":task_manifest,
+            "counts":{"failed":sum(t.get("status")=="failed" for t in tasks),
+                      "empty_unverified":sum(t.get("status")=="empty_unverified" for t in tasks),
+                      "duplicate_primary_keys":counts["duplicate_primary_keys"]},
+            "coverage":{"complete":False,"universe":"Eastmoney dividend/allotment rows returned for requested report periods; not all corporate-action types or delisted history",
+                        "limitations":["Bounded report-period smoke only; full-history and complete corporate-action type coverage are not claimed.",
+                                       "Date-only announcement fields do not establish precise first-public timestamps.",
+                                       "Empty responses remain unverified and retryable.",
+                                       "Delisted-security coverage and proposal/approval/effective-event version lineage are not reconciled."]},
+            "pagination":{"mode":"report_period_checkpoint","pages_fetched":len(snapshots),
+                          "resumed":bool(state.get("completed_periods")),"resume_verified":False,
+                          "checkpoint":{"path":"checkpoint.json","sha256":hashlib.sha256(checkpoint.read_bytes()).hexdigest()}},
+            "files":{"raw":{"path":"raw.jsonl","sha256":hashlib.sha256(raw_path.read_bytes()).hexdigest()},
+                     "normalized":{"path":"normalized.jsonl","sha256":hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
+            "tests":{"unit_tests_passed":os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1",
+                     "unit_test_run_id":run_id if os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1" else None,
+                     "live_api_passed":any(t.get("status")=="candidate_rows_acquired" for t in tasks),
+                     "live_run_id":run_id if any(t.get("status")=="candidate_rows_acquired" for t in tasks) else None,
+                     "forced_kill_resume_passed":False},
+            "primary_key_fields":["dataset_id","source_record_id"],"strict_pit_ready":False
+        }
+        atomic_json(package_root/"manifest.json",package_manifest)
     print(json.dumps({"source": "AkShare.stock_fhps_em", "counts": counts,
                       "completed_periods": len(completed)}, ensure_ascii=False), flush=True)
     return 1 if counts["failed"] else 0
@@ -594,7 +649,7 @@ def main():
         periods = [x.strip() for x in a.report_periods.split(",") if x.strip()]
         if not periods:
             periods = build_eastmoney_report_periods(a.start_year, a.end_year)
-        return collect_eastmoney(a.output, periods)
+        return collect_eastmoney(a.output, periods, contract_artifact_root=a.contract_artifact_root)
     return collect(a.output, a.start_year, a.end_year, a.shard_index, a.shard_count, a.delay, a.max_securities, a.contract_artifact_root)
 
 if __name__ == "__main__":
