@@ -1242,6 +1242,24 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
             "limitations":["Bounded report-period sample; not all corporate action types or full issuer history.",
                            "Date-only source announcement fields do not establish first-public timestamp.",
                            "Empty responses are unverified and retryable."]})
+        coverage_path=package_root/"coverage-evidence.json"
+        expected_periods=sorted(set(report_periods))
+        observed_periods=sorted(
+            t.get("task_id") for t in tasks
+            if t.get("status") in ("candidate_rows_acquired","skipped_completed")
+        )
+        coverage_payload={
+            "coverage_schema":"longxing.coverage-reconciliation.v1",
+            "method":"eastmoney_report_period_task_inventory",
+            "requested_start":min(expected_periods),
+            "requested_end":max(expected_periods),
+            "expected_units":expected_periods,
+            "observed_units":observed_periods,
+            "missing_units":sorted(set(expected_periods)-set(observed_periods)),
+            "source_manifest_sha256":hashlib.sha256((root/"manifest.json").read_bytes()).hexdigest(),
+            "scope":"requested report periods only; not full corporate-action history",
+        }
+        atomic_json(coverage_path,coverage_payload)
         package_manifest={
             "schema":"longxing.collector-contract.v2","contract_version":"v2",
             "dataset_id":"corporate_action_event_history","acceptance_tier":"T2_CORPORATE_CONTEXT",
