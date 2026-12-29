@@ -246,7 +246,7 @@ def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
         raw = [json.loads(line) for line in (package / "raw.jsonl").read_text(encoding="utf-8").splitlines()]
         normalized = [json.loads(line) for line in (package / "normalized.jsonl").read_text(encoding="utf-8").splitlines()]
         assert manifest["contract_version"] == "v2"
-        assert manifest["strict_pit_ready"] is True
+        assert manifest["strict_pit_ready"] is False
         assert manifest["coverage"]["complete"] is False
         assert manifest["collector_entrypoint"]["sha256"] == hashlib.sha256(
             (package / "collector.py").read_bytes()
@@ -259,11 +259,12 @@ def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
         ).hexdigest()
         assert raw and normalized
         assert all(row["source_record_id"].startswith(dataset_id + ":") for row in raw + normalized)
-        assert all(row["source_public_at"] == "2026-12-23T09:46:09+00:00" for row in normalized)
+        assert all(row["source_public_at"] == "UNKNOWN" for row in normalized)
+        assert all(row["first_public_at"] is None for row in normalized)
         assert all(row["known_at"] and row.get("known_at_evidence") for row in normalized)
-        assert all(row.get("source_public_at_evidence") for row in normalized)
+        assert all(not row.get("source_public_at_evidence") for row in normalized)
         for row in normalized:
-            for field in ("known_at_evidence","source_public_at_evidence"):
+            for field in ("known_at_evidence",):
                 ref=row[field]
                 evidence=package/ref["path"]
                 assert evidence.is_file()
@@ -273,7 +274,7 @@ def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
         assert manifest["tests"]["live_api_passed"] is True
 
 
-def test_cninfo_publication_time_uses_announcement_time_str_fallback(tmp_path, monkeypatch):
+def test_cninfo_announcement_time_is_preserved_but_not_promoted_to_first_public(tmp_path, monkeypatch):
     import scripts.collect_announcement_correction_restatement_history as mod
     monkeypatch.setattr(
         mod, "query",
@@ -294,6 +295,6 @@ def test_cninfo_publication_time_uses_announcement_time_str_fallback(tmp_path, m
     assert rows
     for row in rows:
         assert row["source_published_at_raw"] == "2026-12-01 18:30:00"
-        assert row["source_public_at"] == "2026-12-01T18:30:00+08:00"
-        assert row["first_public_at"] == "2026-12-01T18:30:00+08:00"
+        assert row["source_public_at"] == "UNKNOWN"
+        assert row["first_public_at"] is None
     assert result["strict_pit_ready"] is False
