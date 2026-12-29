@@ -186,6 +186,9 @@ def test_eastmoney_contract_v2_package_is_hash_verified_and_fail_closed(tmp_path
     normalized=(domain/"normalized.jsonl").read_bytes()
     assert manifest["schema"]=="longxing.collector-contract.v2"
     assert manifest["coverage"]["complete"] is False
+    coverage_ref=manifest["coverage"]["evidence"][0]
+    coverage_file=domain/coverage_ref["path"]
+    assert coverage_ref["sha256"]==hashlib.sha256(coverage_file.read_bytes()).hexdigest()
     assert manifest["strict_pit_ready"] is False
     assert manifest["tests"]["unit_tests_passed"] is True
     assert manifest["files"]["raw"]["sha256"]==hashlib.sha256(raw).hexdigest()
