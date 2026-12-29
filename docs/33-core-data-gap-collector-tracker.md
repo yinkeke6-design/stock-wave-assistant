@@ -335,3 +335,14 @@ Latest verification:
 截至本次记录，PR #190 pytest与PR #191 pytest均处于GitHub Actions运行中；PR #190 bounded CNINFO live smoke已成功。测试未完成前不计入通过。PR #190/#191均为Draft、未合并。
 
 此修复只覆盖CNINFO候选采集产物的可恢复性；更正版本链、主体法律事件事实、全历史覆盖、首次公开时间和严格PIT仍未证明。T1合同通过数不变，禁止以这两个PR的局部测试宣称域通过。
+
+## 2026-12-29 批量可靠性修复刷新（非域验收）
+
+本轮在既有采集器分支中修复并验证了两类共性问题，证据同步到配套 JSON tracker：
+
+- PR #188（产品/技术/专利、客户/供应商/订单/产能等5个关联数据域）：修复损坏 PDF 对应行被清理后，JSONL 修复写入使用字面量 `\\n` 而非真实换行的问题。最新 HEAD `f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d`，Actions Run `52447106264` PASS。
+- PR #191（法律主体、上市退市更名、证券代码映射、ST风险状态4个关联数据域）：修复同类 JSONL 换行问题。最新 HEAD `04f6ae229aab184edf366e53a19dd354a04bcbf4`，Actions Run `52447112007` PASS。
+- PR #190/#189（公告更正与财报重述2个数据域）：修复 page_size 变更回归测试错误地排除了用于证明分页结束的 terminal-page 查询。最新 HEAD `d635060c797772b8d2b4d41c1ee4242dc5295ed9`，Actions Run `52447187825` PASS；同提交 bounded CNINFO live smoke Run `52447187774` PASS。
+- PR #186 前十大股东：Run `52445792068` PASS；PR #187 机构基金持仓：Run `52445799546` PASS。两者新增源记录哈希与任务输出哈希绑定，阻止同样本行数但内容损坏被 checkpoint 误判为完成。
+
+上述均为采集器可靠性/回归测试修复，不提升任何数据域的合同状态；候选数据仍不是核实后的公司事实。全历史覆盖、事实核验、PIT、真实跨运行强制中断恢复及各域合同验收仍按原边界处理。PR 均保持未合并，main 与生产环境未改动。
