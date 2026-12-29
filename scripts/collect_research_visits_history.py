@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
 """Collect resumable, date-partitioned institutional research-visit candidates."""
 from __future__ import annotations
+
+import os
+import time
 import argparse, hashlib, importlib, json, os, sys, time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+
+
+def _test_pause_after_checkpoint() -> None:
+    pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+    if pause > 0:
+        time.sleep(pause)
 
 def rows_of(frame):
     if frame is None or (hasattr(frame, "empty") and frame.empty):
@@ -65,6 +74,7 @@ def collect(start_date, output_dir, provider=None, retries=3, sleep_seconds=1.0,
     else:
         checkpoint = {"schema_version": 1, "completed_dates": {}}
         atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        _test_pause_after_checkpoint()
 
     tasks = []
     total_attempts = 0
@@ -81,6 +91,7 @@ def collect(start_date, output_dir, provider=None, retries=3, sleep_seconds=1.0,
                 continue
             checkpoint["completed_dates"].pop(query_date, None)
             atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+            _test_pause_after_checkpoint()
 
         result = None
         error = None
@@ -132,6 +143,7 @@ def collect(start_date, output_dir, provider=None, retries=3, sleep_seconds=1.0,
         }
         # Commit the checkpoint only after the partition is durable.
         atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        _test_pause_after_checkpoint()
         tasks.append({"query_date": query_date, "status": "candidate_rows_acquired", "attempts": attempts, "row_count": len(rows)})
         new_rows += len(rows)
 
