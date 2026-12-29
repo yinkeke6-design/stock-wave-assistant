@@ -370,6 +370,16 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
         shutil.copyfile(checkpoint_path,package_checkpoint)
         shutil.copyfile(Path(__file__),package_root/"collector.py")
         run_id=os.environ.get("GITHUB_RUN_ID")
+        coverage_path=package_root/"coverage-evidence.json"
+        atomic_json(coverage_path,{"dataset_id":"corporate_action_event_history",
+            "source":"AkShare.stock_fhps_em (Eastmoney RPT_SHAREBONUS_DET)",
+            "requested_report_periods":sorted(set(report_periods)),
+            "queried_periods":sorted(snapshots),
+            "queried_task_statuses":[{"report_period":t.get("task_id"),"status":t.get("status")} for t in tasks],
+            "coverage_complete":False,
+            "limitations":["Bounded report-period sample; not all corporate action types or full issuer history.",
+                           "Date-only source announcement fields do not establish first-public timestamp.",
+                           "Empty responses are unverified and retryable."]})
         package_manifest={
             "schema":"longxing.collector-contract.v2","contract_version":"v2",
             "dataset_id":"corporate_action_event_history","acceptance_tier":"T2_CORPORATE_CONTEXT",
@@ -613,6 +623,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
                       "empty_unverified":sum(t.get("status")=="empty_unverified" for t in tasks),
                       "duplicate_primary_keys":counts["duplicate_primary_keys"]},
             "coverage":{"complete":False,"universe":"Eastmoney dividend/allotment rows returned for requested report periods; not all corporate-action types or delisted history",
+                        "evidence":[{"path":"coverage-evidence.json","sha256":hashlib.sha256(coverage_path.read_bytes()).hexdigest()}],
                         "limitations":["Bounded report-period smoke only; full-history and complete corporate-action type coverage are not claimed.",
                                        "Date-only announcement fields do not establish precise first-public timestamps.",
                                        "Empty responses remain unverified and retryable.",
