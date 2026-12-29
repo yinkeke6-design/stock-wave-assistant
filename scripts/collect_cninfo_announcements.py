@@ -412,6 +412,42 @@ def main():
                 "evidence":{"path":f"task-evidence/{evidence_path.name}",
                             "sha256":hashlib.sha256(evidence_path.read_bytes()).hexdigest()}
             })
+        expected_rows=[]
+        for record in manifest.get("records",[]):
+            aid=str(record.get("announcementId") or "").strip()
+            if not aid: continue
+            published=record.get("source_public_at")
+            year=int(str(published)[:4]) if published and str(published)[:4].isdigit() else int(str(a.start_date)[:4])
+            expected_rows.append({"unit_id":aid,"year":year,"entity_id":str(record.get("secCode") or "UNKNOWN")})
+        for error in manifest.get("errors",[]):
+            aid=str(error.get("announcementId") or "").strip()
+            if aid and not any(row["unit_id"]==aid for row in expected_rows):
+                expected_rows.append({"unit_id":aid,"year":int(str(a.start_date)[:4]),"entity_id":"UNKNOWN"})
+        observed_ids={str(record.get("announcementId")) for record in manifest.get("records",[])}
+        observed_rows=[row for row in expected_rows if row["unit_id"] in observed_ids]
+        expected_units_path=contract_root/"expected-units.jsonl"
+        observed_units_path=contract_root/"observed-units.jsonl"
+        durable_text(expected_units_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in expected_rows))
+        durable_text(observed_units_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in observed_rows))
+        universe_snapshot_path=contract_root/"universe-source-snapshot.json"
+        durable_text(universe_snapshot_path,json.dumps({
+            "snapshot_schema":"longxing.official-universe-snapshot.v1",
+            "source_url":API,"captured_at":datetime.now(timezone.utc).isoformat(),
+            "scope":"bounded CNINFO query result set only; not a full historical announcement universe",
+            "units":expected_rows,
+        },ensure_ascii=False,indent=2)+"\n")
+        coverage_evidence_path=contract_root/"coverage-evidence.json"
+        durable_text(coverage_evidence_path,json.dumps({
+            "coverage_schema":"longxing.coverage-reconciliation.v1","method":"cursor",
+            "requested_start":a.start_date,"requested_end":a.end_date,
+            "expected_units":len(expected_rows),"observed_units":len(observed_rows),
+            "missing_units":len(expected_rows)-len(observed_rows),
+            "expected_units_file":"expected-units.jsonl","observed_units_file":"observed-units.jsonl",
+            "universe_source_snapshot":"universe-source-snapshot.json","source_url":API,
+            "limitations":["Reconciliation is limited to returned CNINFO pages within the requested date range.",
+                           "A bounded date range does not establish full-history coverage.",
+                           "At least two years and two distinct issuers are required for full acceptance."]
+        },ensure_ascii=False,indent=2)+"\n")
         shutil.copyfile(Path(__file__),contract_root/"collector.py")
         package_manifest={
             "schema":"longxing.collector-contract.v2","contract_version":"v2",
@@ -428,8 +464,9 @@ def main():
                       "empty_unverified":0,"duplicate_primary_keys":0},
             "coverage":{"complete":False,"requested_window_complete":bool(manifest.get("coverage_complete")),
                         "universe":"CNINFO announcement IDs returned for each requested market-month window",
+                        "evidence":[{"path":"coverage-evidence.json","sha256":hashlib.sha256(coverage_evidence_path.read_bytes()).hexdigest()}],
                         "limitations":["This run is bounded to the requested date range and markets.",
-                                       "PIT publication/known timestamps are not verified.",
+                                       "Full historical announcement universe coverage is not established.",
                                        "Coverage is complete only when every requested market-month window reconciles to CNINFO totalRecord and all PDFs are hash-valid."]},
             "pagination":{"mode":"cursor","pages_fetched":sum(int(x.get("pages_ok",0)) for x in manifest.get("queried_windows",[])),
                           "resumed":any(int(x.get("next_page",1))>1 for x in manifest.get("queried_windows",[])),
