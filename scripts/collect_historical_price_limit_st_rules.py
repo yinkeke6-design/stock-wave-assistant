@@ -105,10 +105,6 @@ def _append_jsonl(path, row):
         handle.flush(); os.fsync(handle.fileno())
 
 def fetch_baostock_st(symbols,start,end,trade_dates,session=None,checkpoint_path=None,data_path=None,completed_symbols=None):
-    if session is None:
-        bs=importlib.import_module('baostock'); login=bs.login()
-        if getattr(login,'error_code','0')!='0': raise RuntimeError('BaoStock login failed: '+str(getattr(login,'error_msg','unknown')))
-        session=bs
     out=[]; tasks=[]; target={str(value).replace('-','').strip() for value in trade_dates}
     completed_symbols = completed_symbols if completed_symbols is not None else set()
     existing_ids={str(row.get('source_record_id')) for row in _read_jsonl(data_path)} if data_path else set()
@@ -116,6 +112,32 @@ def fetch_baostock_st(symbols,start,end,trade_dates,session=None,checkpoint_path
     if checkpoint_path and Path(checkpoint_path).is_file():
         try: checkpoint=json.loads(Path(checkpoint_path).read_text(encoding='utf-8'))
         except (OSError,json.JSONDecodeError): checkpoint={}
+    remaining_symbols=[symbol for symbol in symbols if symbol not in completed_symbols]
+    if session is None and remaining_symbols:
+        first_symbol=remaining_symbols[0]
+        checkpoint.update({'schema_version':1,'in_progress_task':{'dataset_id':'historical_st_board_rules','symbol':first_symbol},
+                           'completed_st_symbols':sorted(completed_symbols),
+                           'updated_at':datetime.now(timezone.utc).isoformat()})
+        if checkpoint_path: _atomic_json(checkpoint_path,checkpoint)
+        pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
+        if pause>0: time.sleep(min(pause,30))
+        try:
+            bs=importlib.import_module('baostock')
+            login=bs.login()
+            if getattr(login,'error_code','0')!='0':
+                raise RuntimeError(str(getattr(login,'error_msg','BaoStock login failed')))
+            session=bs
+        except Exception as exc:
+            error=f'{type(exc).__name__}: {exc}'
+            for symbol in remaining_symbols:
+                task={'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'blocked_provider','reason':error}
+                tasks.append(task)
+            checkpoint.update({'in_progress_task':None,'last_attempt':{'dataset_id':'historical_st_board_rules',
+                               'symbol':first_symbol,'status':'blocked_provider','reason':error},
+                               'completed_st_symbols':sorted(completed_symbols),
+                               'updated_at':datetime.now(timezone.utc).isoformat()})
+            if checkpoint_path: _atomic_json(checkpoint_path,checkpoint)
+            return out,tasks
     for symbol in symbols:
         if symbol in completed_symbols:
             tasks.append({'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'skipped_completed','row_count':0})
