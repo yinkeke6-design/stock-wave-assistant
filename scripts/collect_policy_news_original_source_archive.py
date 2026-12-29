@@ -6,10 +6,12 @@ are retained byte-for-byte; parsed publication timestamps are preserved as
 source-provided strings and never replaced with fetch time.
 """
 from __future__ import annotations
-import argparse, hashlib, json, os, sys, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+import argparse, hashlib, json, os, re, sys, urllib.request, urllib.parse, xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urljoin
 from urllib.error import URLError
 
 
@@ -56,6 +58,80 @@ def parse_feed(payload: bytes) -> list[dict[str, str | None]]:
         })
     return entries
 
+
+
+
+class OfficialIndexParser(HTMLParser):
+    """Extract official policy/news links from an HTML index while retaining its raw bytes."""
+    def __init__(self, base_url: str):
+        super().__init__(convert_charrefs=True)
+        self.base_url = base_url
+        self.items: list[dict[str, str | None]] = []
+        self._href: str | None = None
+        self._title: list[str] = []
+        self._in_time = False
+        self._time_value: str | None = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag.lower() == "a" and attrs.get("href"):
+            self._href = attrs["href"]
+            self._title = []
+            self._time_value = None
+        elif tag.lower() == "time":
+            self._in_time = True
+            self._time_value = attrs.get("datetime")
+
+    def handle_data(self, data):
+        if self._href is not None:
+            self._title.append(data)
+        if self._in_time and not self._time_value:
+            self._time_value = data.strip() or None
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "time":
+            self._in_time = False
+        if tag.lower() == "a" and self._href is not None:
+            link = urljoin(self.base_url, self._href)
+            title = " ".join(" ".join(self._title).split())
+            host = urllib.parse.urlparse(link).hostname or ""
+            if title and urllib.parse.urlparse(link).scheme == "https" and any(
+                host.lower() == suffix.lstrip(".") or host.lower().endswith(suffix)
+                for suffix in ALLOWED_SUFFIXES
+            ):
+                self.items.append({
+                    "title": title,
+                    "link": link,
+                    "guid": link,
+                    "source_published_at": self._time_value or _date_from_text(title),
+                    "description": None,
+                })
+            self._href = None
+            self._title = []
+            self._time_value = None
+
+
+def _date_from_text(value: str) -> str | None:
+    match = re.search(r"20\\d{2}[-年/.]\\d{1,2}[-月/.]\\d{1,2}日?", value)
+    return match.group(0) if match else None
+
+
+def parse_official_source(payload: bytes, source_url: str) -> list[dict[str, str | None]]:
+    """Parse RSS/Atom or an official HTML listing page; never invent publication time."""
+    try:
+        root = ET.fromstring(payload)
+        if any(local_name(node.tag) in ("item", "entry") for node in root.iter()):
+            return parse_feed(payload)
+    except ET.ParseError:
+        pass
+    parser = OfficialIndexParser(source_url)
+    parser.feed(payload.decode("utf-8", errors="replace"))
+    parser.close()
+    # Deduplicate repeated navigation links while preserving source order.
+    unique = {}
+    for item in parser.items:
+        unique.setdefault(item["link"], item)
+    return list(unique.values())
 
 def fetch(url: str, timeout: int = 30, opener: Callable | None = None) -> bytes:
     validate_url(url)
@@ -113,7 +189,8 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
         try:
             payload = fetch(url, opener=opener)
             raw_hash = sha256_bytes(payload)
-            raw_name = raw_hash + ".xml"
+            is_html = b"<html" in payload[:1000].lower() or b"<!doctype html" in payload[:1000].lower()
+            raw_name = raw_hash + (".html" if is_html else ".xml")
             raw_path = raw_dir / raw_name
             snapshot_key = hashlib.sha256((url + "\0" + raw_hash).encode("utf-8")).hexdigest()
             snapshot_path = snapshots_dir / (snapshot_key + ".jsonl")
@@ -141,7 +218,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
 
             if not raw_path.is_file() or sha256_bytes(raw_path.read_bytes()) != raw_hash:
                 atomic_write_bytes(raw_path, payload)
-            parsed = parse_feed(payload)
+            parsed = parse_official_source(payload, url)
             captured_at = source["captured_at"]
             snapshot_lines = []
             for item in parsed:
