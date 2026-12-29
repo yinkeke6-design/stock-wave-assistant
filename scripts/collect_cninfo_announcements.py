@@ -7,7 +7,7 @@ recorded, and incomplete/failed pages keep coverage_complete=false.
 """
 from __future__ import annotations
 import argparse, hashlib, json, os, random, time, shutil
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -70,12 +70,30 @@ def prepare_window_checkpoint(window_record, page_size):
     return changed or legacy_unbound
 
 
+CNINFO_TZ = timezone(timedelta(hours=8))
+
+def parse_cninfo_publication_timestamp(value):
+    if isinstance(value, int) and not isinstance(value, bool):
+        try: return datetime.fromtimestamp(value / 1000, tz=timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError): return None
+    raw=str(value or "").strip()
+    if raw.isdigit() and len(raw)==13:
+        try: return datetime.fromtimestamp(int(raw)/1000, tz=timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError): return None
+    if ":" not in raw: return None
+    try: parsed=datetime.fromisoformat(raw.replace("Z","+00:00"))
+    except ValueError: return None
+    if parsed.tzinfo is None: parsed=parsed.replace(tzinfo=CNINFO_TZ)
+    return parsed.astimezone(CNINFO_TZ).isoformat()
+
 def pit_fields(source_timestamp):
+    source_public_at=parse_cninfo_publication_timestamp(source_timestamp)
     return {
         "source_publish_timestamp": source_timestamp,
-        "first_public_at": None,
+        "source_public_at": source_public_at or "UNKNOWN",
+        "first_public_at": source_public_at,
         "known_at": None,
-        "time_semantics_verified": False,
+        "time_semantics_verified": bool(source_public_at),
     }
 
 
