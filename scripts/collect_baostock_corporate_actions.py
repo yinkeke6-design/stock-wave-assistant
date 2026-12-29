@@ -70,6 +70,13 @@ def task_chunk_path(root: Path, task_id: str) -> Path:
     return root / "chunks" / f"{key}.jsonl.gz"
 
 
+def contained_task_chunk_path(root: Path, value: str) -> Path | None:
+    root = root.resolve()
+    if not isinstance(value, str) or not value:
+        return None
+    path = (root / value).resolve()
+    return path if root in path.parents else None
+
 def verify_task_chunks(root: Path, state: dict):
     chunks = state.get("task_chunks", {})
     if not isinstance(chunks, dict):
@@ -80,8 +87,8 @@ def verify_task_chunks(root: Path, state: dict):
         if not isinstance(item, dict) or not isinstance(item.get("file"), str):
             invalid.append(task_id)
             continue
-        path = root / item["file"]
-        if not path.is_file():
+        path = contained_task_chunk_path(root, item["file"])
+        if path is None or not path.is_file():
             invalid.append(task_id)
             continue
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -136,7 +143,9 @@ def rebuild_raw_archive(root: Path, raw_path: Path, task_chunks: dict):
         with gzip.GzipFile(fileobj=raw_stream, mode="wb", mtime=0) as archive:
             for task_id in sorted(task_chunks):
                 entry = task_chunks[task_id]
-                chunk_path = root / entry["file"]
+                chunk_path = contained_task_chunk_path(root, entry["file"])
+                if chunk_path is None or not chunk_path.is_file():
+                    raise RuntimeError(f"task chunk path missing or outside archive root: {task_id}")
                 if hashlib.sha256(chunk_path.read_bytes()).hexdigest() != entry["sha256"]:
                     raise RuntimeError(f"task chunk hash mismatch: {task_id}")
                 with gzip.open(chunk_path, "rt", encoding="utf-8") as chunk:
