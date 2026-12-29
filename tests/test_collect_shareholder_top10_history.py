@@ -110,3 +110,13 @@ def test_same_count_source_row_corruption_fails_closed(tmp_path):
         assert "source_record_hash mismatch" in str(exc)
     else:
         assert False, "same-count source corruption must not be trusted"
+
+def test_attempt_checkpoint_is_durable_before_provider_call(tmp_path):
+    def provider(symbol,date):
+        state=json.loads((tmp_path/"collector_state.json").read_text(encoding="utf-8"))
+        assert state["completed_tasks"]==[]
+        assert state["in_progress_task"]=="sh600000|20241231|top10"
+        assert state["updated_at"]
+        return []
+    result=collect(["sh600000"],["20241231"],tmp_path,providers=(("top10",provider),))
+    assert result["counts"]["empty_unverified"]==1
