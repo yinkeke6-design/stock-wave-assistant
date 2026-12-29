@@ -2,13 +2,29 @@
 """Collect CNINFO correction and financial-restatement announcement candidates."""
 from __future__ import annotations
 import argparse,hashlib,json,random,time,io,os,shutil
-from datetime import date,datetime,timezone
+from datetime import date,datetime,timezone,timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError,URLError
 
 API='https://www.cninfo.com.cn/new/hisAnnouncement/query'; BASE='https://static.cninfo.com.cn/'
+CNINFO_TZ=timezone(timedelta(hours=8))
+
+def cninfo_publication_timestamp(value):
+    if isinstance(value,int) and not isinstance(value,bool):
+        try: return datetime.fromtimestamp(value/1000,tz=timezone.utc).isoformat()
+        except (OverflowError,OSError,ValueError): return None
+    raw=str(value or '').strip()
+    if raw.isdigit() and len(raw)==13:
+        try: return datetime.fromtimestamp(int(raw)/1000,tz=timezone.utc).isoformat()
+        except (OverflowError,OSError,ValueError): return None
+    if ':' not in raw: return None
+    try: parsed=datetime.fromisoformat(raw.replace('Z','+00:00'))
+    except ValueError: return None
+    if parsed.tzinfo is None: parsed=parsed.replace(tzinfo=CNINFO_TZ)
+    return parsed.astimezone(CNINFO_TZ).isoformat()
+
 MARKET_COLUMNS={'sz':'szse','sh':'sse','bj':'bjse'}
 SEARCHES={
  'announcement_correction_version_history':['更正公告','补充公告','修订公告','更新后公告'],
@@ -191,12 +207,15 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
              text_name=f'{aid}_{digest[:12]}.txt'
              with (pdfdir/text_name).open('w',encoding='utf-8') as text_file:
               text_file.write(extracted['text']); text_file.flush(); os.fsync(text_file.fileno())
+            published_raw=item.get('announcementTime') or item.get('announcementTimeStr')
+            source_public_at=cninfo_publication_timestamp(item.get('announcementTime'))
             row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,
                  'source_record_id':f'{domain}:{aid}',
                  'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),
-                 'report_period':'UNKNOWN','source_public_at':'UNKNOWN',
-                 'source_published_at_raw':item.get('announcementTime') or item.get('announcementTimeStr'),
-                 'first_public_at':None,'known_at':None,'captured_at':captured,
+                 'report_period':'UNKNOWN','source_public_at':source_public_at or 'UNKNOWN',
+                 'source_published_at_raw':published_raw,
+                 'first_public_at':source_public_at,'known_at':captured,'captured_at':captured,
+                 'observed_at':captured,
                  'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO',
                  'text_path':f'pdf/{text_name}' if text_name else None,
                  'text_sha256':hashlib.sha256(extracted['text'].encode('utf-8')).hexdigest() if extracted['status']=='extracted' else None,
