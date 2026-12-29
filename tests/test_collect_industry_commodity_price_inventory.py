@@ -51,3 +51,14 @@ def test_empty_commodity_feed_is_retryable(tmp_path):
     assert len(calls) == 2
     checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
     assert checkpoint["snapshots"] == []
+
+def test_checkpoint_marks_feed_before_provider_call(tmp_path):
+    def provider():
+        checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+        assert checkpoint["in_progress_feed"] == "daily_spot_basis"
+        assert checkpoint["updated_at"]
+        return [{"symbol": "CU", "spot_price": 80000, "date": "20261223"}]
+    collect("20261223", tmp_path, providers={"daily_spot_basis": provider})
+    checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert checkpoint["in_progress_feed"] is None
+    assert checkpoint["last_attempt"]["status"] == "candidate_rows_acquired"
