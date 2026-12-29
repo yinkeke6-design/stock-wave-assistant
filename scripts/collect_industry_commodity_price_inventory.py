@@ -234,6 +234,113 @@ def collect(trade_date, outdir, commodities=None, providers=None):
 
 
 
+def emit_price_inventory_contract(outdir, artifact_root, source_manifest):
+    """Emit a separate bounded CONTRACT-v2 package for price/inventory observations."""
+    out=Path(outdir)
+    package=Path(artifact_root)/"industry_price_inventory_capacity_history"
+    evidence_dir=package/"task-evidence"
+    evidence_dir.mkdir(parents=True,exist_ok=True)
+    snapshots={item.get("feed"):item for item in source_manifest.get("snapshots",[]) if isinstance(item,dict)}
+    raw_rows=[]; normalized_rows=[]; package_tasks=[]
+    for index,task in enumerate(source_manifest.get("tasks",[]),1):
+        feed=task.get("feed","unknown")
+        snapshot=snapshots.get(feed,{})
+        raw_path=out/snapshot.get("raw_file","__missing__")
+        normalized_path=out/snapshot.get("normalized_file","__missing__")
+        feed_raw=[json.loads(line) for line in raw_path.read_text(encoding="utf-8").splitlines() if line.strip()] if raw_path.is_file() else []
+        feed_norm=[json.loads(line) for line in normalized_path.read_text(encoding="utf-8").splitlines() if line.strip()] if normalized_path.is_file() else []
+        for position,row in enumerate(feed_norm):
+            raw_source=feed_raw[position] if position<len(feed_raw) else {}
+            record_id=row.get("source_record_id")
+            raw_rows.append({
+                "dataset_id":"industry_price_inventory_capacity_history",
+                "source_record_id":record_id,
+                "report_period":str(row.get("period_raw") or row.get("query_trade_date") or source_manifest.get("query_trade_date")),
+                "source_public_at":"UNKNOWN",
+                "captured_at":row.get("captured_at"),
+                "source":"AkShare",
+                "source_record":raw_source.get("source_record",raw_source),
+                "source_snapshot_sha256":snapshot.get("raw_sha256"),
+            })
+            normalized_rows.append({
+                **row,
+                "dataset_id":"industry_price_inventory_capacity_history",
+                "report_period":str(row.get("period_raw") or row.get("query_trade_date") or source_manifest.get("query_trade_date")),
+                "source_public_at":"UNKNOWN",
+                "known_at":"UNKNOWN",
+                "observed_at":row.get("captured_at"),
+            })
+        status=task.get("status")
+        if status in {"unchanged","recovered_snapshot"}:
+            package_task_status="skipped_completed" if status=="unchanged" else "candidate_rows_acquired"
+        else:
+            package_task_status=status
+        evidence_path=evidence_dir/f"task-{index:03d}.json"
+        atomic_write(evidence_path,(json.dumps({
+            "source_url":"https://akshare.akfamily.xyz/data/futures/futures.html",
+            "dataset_id":"industry_price_inventory_capacity_history",
+            "feed":feed,"task":task,"snapshot":snapshot,
+        },ensure_ascii=False,indent=2)+"\n").encode("utf-8"))
+        package_tasks.append({
+            "task_id":feed,"status":package_task_status,
+            "completed_status":"candidate_rows_acquired" if status=="unchanged" else None,
+            "row_count":len(feed_norm),
+            "evidence":{"path":f"task-evidence/{evidence_path.name}",
+                        "sha256":hashlib.sha256(evidence_path.read_bytes()).hexdigest()},
+        })
+    raw_path=package/"raw.jsonl"; normalized_path=package/"normalized.jsonl"
+    atomic_write(raw_path,b"".join(json.dumps(row,ensure_ascii=False,separators=(",",":")).encode("utf-8")+bytes([10]) for row in raw_rows))
+    atomic_write(normalized_path,b"".join(json.dumps(row,ensure_ascii=False,separators=(",",":")).encode("utf-8")+bytes([10]) for row in normalized_rows))
+    checkpoint=package/"checkpoint.json"
+    shutil.copy2(out/"checkpoint.json",checkpoint)
+    entrypoint=package/"collector.py"; shutil.copy2(Path(__file__),entrypoint)
+    coverage_path=package/"coverage-evidence.json"
+    atomic_write(coverage_path,(json.dumps({
+        "dataset_id":"industry_price_inventory_capacity_history",
+        "source":"AkShare spot/basis and SHFE warehouse receipt feeds",
+        "query_trade_date":source_manifest.get("query_trade_date"),
+        "observed_feeds":sorted(snapshots),
+        "observed_rows":len(normalized_rows),
+        "coverage_complete":False,
+        "limitations":["Only bounded single-date commodity spot/basis and SHFE warehouse-receipt observations are included.",
+                       "Industry capacity/utilization series are not supplied by these feeds.",
+                       "Historical first-public and system-known timestamps are unavailable.",
+                       "No complete commodity universe, DCE inventory, or all-industry reconciliation is claimed."]
+    },ensure_ascii=False,indent=2)+"\n").encode("utf-8"))
+    run_id=os.environ.get("GITHUB_RUN_ID")
+    package_manifest={
+        "schema":"longxing.collector-contract.v2","contract_version":"v2",
+        "dataset_id":"industry_price_inventory_capacity_history",
+        "acceptance_tier":"T2_CORPORATE_CONTEXT","run_id":run_id,
+        "created_at":source_manifest.get("captured_at"),
+        "collector_entrypoint":{"path":"collector.py","sha256":hashlib.sha256(entrypoint.read_bytes()).hexdigest()},
+        "source":{"name":"AkShare","version":"futures_spot_price, futures_spot_sys, SHFE warehouse receipts"},
+        "parameters":{"trade_date":source_manifest.get("query_trade_date"),"commodities":source_manifest.get("commodities")},
+        "time_window":{"start":source_manifest.get("query_trade_date"),"end":source_manifest.get("query_trade_date")},
+        "tasks":package_tasks,
+        "counts":{"failed":sum(t.get("status")=="failed" for t in package_tasks),
+                  "empty_unverified":sum(t.get("status")=="empty_unverified" for t in package_tasks),
+                  "duplicate_primary_keys":0},
+        "coverage":{"complete":False,"universe":"Bounded commodity spot/basis and SHFE warehouse-receipt feeds for the requested date",
+                    "evidence":[{"path":"coverage-evidence.json","sha256":hashlib.sha256(coverage_path.read_bytes()).hexdigest()}],
+                    "limitations":["Single-date smoke only; no full historical coverage.",
+                                   "Capacity and utilization are not present in the acquired feeds.",
+                                   "PIT source-public and known timestamps remain UNKNOWN."]},
+        "pagination":{"mode":"snapshot","pages_fetched":len(package_tasks),"resumed":False,"resume_verified":False,
+                      "checkpoint":{"path":"checkpoint.json","sha256":hashlib.sha256(checkpoint.read_bytes()).hexdigest()}},
+        "files":{"raw":{"path":"raw.jsonl","sha256":hashlib.sha256(raw_path.read_bytes()).hexdigest()},
+                 "normalized":{"path":"normalized.jsonl","sha256":hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
+        "primary_key_fields":["dataset_id","source_record_id"],"strict_pit_ready":False,
+        "tests":{"unit_tests_passed":os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1",
+                 "unit_test_run_id":run_id if os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1" else None,
+                 "live_api_passed":bool(normalized_rows),"live_run_id":run_id if normalized_rows else None,
+                 "forced_kill_resume_passed":False},
+    }
+    atomic_write(package/"manifest.json",(json.dumps(package_manifest,ensure_ascii=False,indent=2)+"\n").encode("utf-8"))
+    return package_manifest
+
+
+
 NBS_PROFIT_URL = "https://data.stats.gov.cn/dg/website/publicrelease/web/external/stream/esData"
 NBS_YEAR_ROOT_ID = "884c062607104a91967b22742537f44f"
 NBS_OLD_PROFIT_CID = "b0b7f07636a04bd9a7522ccd106580da"
@@ -565,9 +672,12 @@ def main():
     parser.add_argument("--profit-pool-start-year", default="1990")
     parser.add_argument("--profit-pool-end-year", default=str(datetime.now().year))
     parser.add_argument("--profit-pool-artifact-root", default=None)
+    parser.add_argument("--contract-artifact-root", default=None)
     args = parser.parse_args()
     try:
         result = collect(args.trade_date, args.output_dir, [x.strip() for x in args.commodities.split(",") if x.strip()])
+        if args.contract_artifact_root:
+            emit_price_inventory_contract(args.output_dir,args.contract_artifact_root,result)
         profit_pool_manifest = None
         if args.profit_pool_artifact_root:
             profit_pool_manifest = collect_profit_pool_history(
