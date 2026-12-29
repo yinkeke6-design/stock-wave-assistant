@@ -324,7 +324,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
             domain_root=contract_root/domain
             (domain_root/'task-evidence').mkdir(parents=True,exist_ok=True)
             raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'
-            checkpoint_path=domain_root/'checkpoint.json'
+            package_checkpoint_path=domain_root/'checkpoint.json'
             raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_raw)
             write_durable_text(raw_path,raw_text)
             raw_hashes={}
@@ -355,8 +355,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                         'sha256':hashlib.sha256(public_path.read_bytes()).hexdigest()}
             normalized_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows)
             write_durable_text(normalized_path,normalized_text)
-            checkpoint_payload={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
-            write_durable_text(checkpoint_path,json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\n')
+            write_durable_text(package_checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
             task_manifest=[]
             for index,task in enumerate(domain_tasks):
                 evidence_path=domain_root/'task-evidence'/f'task-{index+1:04d}.json'
@@ -394,7 +393,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                 'pagination':{'mode':'cursor','pages_fetched':sum(int(t.get('pages_ok',0)) for t in domain_tasks),
                               'resumed':any(t.get('resumed') is True for t in domain_tasks),
                               'resume_verified':False,
-                              'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()}},
+                              'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(package_checkpoint_path.read_bytes()).hexdigest()}},
                 'files':{'raw':{'path':'raw.jsonl','sha256':hashlib.sha256(raw_path.read_bytes()).hexdigest()},
                          'normalized':{'path':'normalized.jsonl','sha256':hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
                 'tests':{'unit_tests_passed':os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1',
