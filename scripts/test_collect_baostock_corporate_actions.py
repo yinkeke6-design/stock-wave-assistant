@@ -164,3 +164,33 @@ if __name__ == "__main__":
         self.assertEqual(len(periods), 8)
         with self.assertRaises(ValueError):
             build_eastmoney_report_periods(2026, 2025)
+
+
+def test_eastmoney_contract_v2_package_is_hash_verified_and_fail_closed(tmp_path, monkeypatch):
+    import hashlib
+    monkeypatch.setenv("GITHUB_RUN_ID", "987654321")
+    monkeypatch.setenv("COLLECTOR_UNIT_TESTS_PASSED", "1")
+    def provider(period):
+        return [{
+            "代码": "600000", "名称": "浦发银行", "预案公告日": "2026-10-28",
+            "最新公告日期": "2026-10-28", "股权登记日": "2026-11-05",
+            "除权除息日": "2026-11-06", "方案进度": "实施",
+        }]
+    package_root=tmp_path/"contract"
+    result=collect_eastmoney(str(tmp_path/"source"),["20260930"],provider=provider,
+                             contract_artifact_root=str(package_root))
+    assert result==0
+    domain=package_root/"corporate_action_event_history"
+    manifest=json.loads((domain/"manifest.json").read_text(encoding="utf-8"))
+    raw=(domain/"raw.jsonl").read_bytes()
+    normalized=(domain/"normalized.jsonl").read_bytes()
+    assert manifest["schema"]=="longxing.collector-contract.v2"
+    assert manifest["coverage"]["complete"] is False
+    assert manifest["strict_pit_ready"] is False
+    assert manifest["tests"]["unit_tests_passed"] is True
+    assert manifest["files"]["raw"]["sha256"]==hashlib.sha256(raw).hexdigest()
+    assert manifest["files"]["normalized"]["sha256"]==hashlib.sha256(normalized).hexdigest()
+    row=json.loads(normalized.decode("utf-8").splitlines()[0])
+    assert row["source_public_at"]=="UNKNOWN"
+    assert row["first_public_at"] is None
+    assert row["known_at"] and row["captured_at"]
