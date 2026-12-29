@@ -113,7 +113,7 @@ def test_same_count_source_row_corruption_fails_closed(tmp_path):
     data = tmp_path / "institutional_holdings.jsonl"
     rows = [json.loads(line) for line in data.read_text(encoding="utf-8").splitlines()]
     rows[0]["source_record"]["持股总数"] = 999
-    data.write_text("".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in rows),
+    data.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
                     encoding="utf-8")
     with pytest.raises(ValueError, match="source_record_hash mismatch"):
         collect(["20241231"], ("基金持仓",), tmp_path, provider=provider)
