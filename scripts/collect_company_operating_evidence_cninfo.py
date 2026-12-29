@@ -339,10 +339,25 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                 for row in domain_rows
             )
             run_id=os.environ.get('GITHUB_RUN_ID')
+            coverage_evidence_path=domain_root/'coverage-evidence.json'
+            coverage_evidence={
+                'dataset_id':domain,'scope':'bounded_keyword_date_market_smoke',
+                'requested_start':start,'requested_end':end,'markets':list(markets),
+                'keywords':DOMAIN_KEYWORDS[domain],
+                'query_task_count':len(domain_tasks),
+                'query_tasks_terminal':all(task.get('terminal_page_verified') is True for task in domain_tasks),
+                'coverage_complete':False,
+                'reason':'This bounded keyword sample is not a complete issuer-wide, full-history CNINFO announcement reconciliation.'
+            }
+            write_durable(coverage_evidence_path,json.dumps(coverage_evidence,ensure_ascii=False,indent=2)+'\\n')
+            coverage_evidence_ref={'path':'coverage-evidence.json',
+                                    'sha256':hashlib.sha256(coverage_evidence_path.read_bytes()).hexdigest()}
+            collector_source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+            unit_tests_passed=os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1'
             domain_manifest={
                 'schema':'longxing.collector-contract.v2','contract_version':'v2',
                 'dataset_id':domain,'acceptance_tier':'T1_CORE_FACTS',
-                'run_id':run_id,'collector_entrypoint':'collector.py',
+                'run_id':run_id,'collector_entrypoint':{'path':'collector.py','sha256':collector_source_sha256},
                 'created_at':manifest['captured_at'],
                 'source':{'name':'CNINFO','version':'historical announcement query + static PDF archive'},
                 'parameters':{'start':start,'end':end,'markets':list(markets),'page_size':page_size,'max_pages':max_pages,
@@ -355,6 +370,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                     'duplicate_primary_keys':0
                 },
                 'coverage':{'complete':False,'universe':f'CNINFO candidate announcements matching configured keywords for {domain}',
+                            'evidence':[coverage_evidence_ref],
                             'limitations':['Bounded keyword/date/market smoke only; not the complete historical announcement universe.',
                                            'Candidate announcement text is not a verified business fact.',
                                            'No full-market/full-history coverage reconciliation is claimed.']},
@@ -367,8 +383,8 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                     'normalized':{'path':'normalized.jsonl','sha256':hashlib.sha256(normalized_path.read_bytes()).hexdigest()}
                 },
                 'tests':{
-                    'unit_tests_passed':bool(run_id),'unit_test_run_id':run_id,
-                    'live_api_passed':not bool(errors),'live_run_id':run_id,
+                    'unit_tests_passed':unit_tests_passed,'unit_test_run_id':run_id if unit_tests_passed else None,
+                    'live_api_passed':bool(domain_rows) and not bool(errors),'live_run_id':run_id if domain_rows else None,
                     'forced_kill_resume_passed':False
                 },
                 'primary_key_fields':['dataset_id','announcement_id'],
