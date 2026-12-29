@@ -134,6 +134,9 @@ def collect(dates: list[str], output_dir: Path, provider: Callable[..., Any] | N
                     json.dumps({"completed_dates": sorted(completed)}, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8",
                 )
+                pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+                if pause > 0:
+                    time.sleep(pause)
                 task.update(status="acquired_unverified", row_count=len(result),
                             new_rows=written, duplicate_rows=duplicates)
                 counts["acquired_rows"] += len(result)
