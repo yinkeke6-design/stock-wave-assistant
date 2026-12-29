@@ -1,4 +1,5 @@
 name: CNINFO collector regression tests
+# Includes archived-PDF integrity and checkpoint recovery regressions.
 
 on:
   push:
