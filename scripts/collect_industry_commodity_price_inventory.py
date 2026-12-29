@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect commodity spot/basis and warehouse-receipt snapshots with checkpoints."""
 from __future__ import annotations
-import argparse, hashlib, importlib, json, os, sys, time
+import argparse, hashlib, importlib, json, os, sys, time, shutil
 from urllib.request import Request, urlopen
 from datetime import datetime, timezone
 from pathlib import Path
