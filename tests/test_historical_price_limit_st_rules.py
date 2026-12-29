@@ -10,20 +10,20 @@ class FakeRows:
     def get_row_data(self): return self.current
 class FakeBao:
     def query_history_k_data_plus(self,symbol,fields,**kwargs):
-        return FakeRows([['2026-12-23',symbol,'1','1'],['2026-12-23',symbol,'1','0']])
+        return FakeRows([['2026-12-23',symbol,'1','1']])
 
 def test_collects_baostock_st_and_tushare_limits(tmp_path,monkeypatch):
     import scripts.collect_historical_price_limit_st_rules as mod
     monkeypatch.setattr(mod,'post_all',lambda token,api,params,fields:[{'trade_date':params['trade_date'],'ts_code':'sh.600000','up_limit':11,'down_limit':9}])
     r=collect(['20261223'],['sh.600000'],tmp_path,token='test-token',baostock_session=FakeBao())
     rows=[json.loads(x) for x in (tmp_path/'price_limit_st_status.jsonl').read_text().splitlines()]
-    assert r['counts']['price_limit_rows']==1 and r['counts']['st_status_rows']==2
+    assert r['counts']['price_limit_rows']==1 and r['counts']['st_status_rows']==1
     assert {x['dataset_id'] for x in rows}=={'historical_price_limit_rules','historical_st_board_rules'}
     assert r['strict_pit_ready'] is False
 
 def test_missing_tushare_token_does_not_block_baostock_st(tmp_path):
     r=collect(['20261223'],['sh.600000'],tmp_path,token='',baostock_session=FakeBao())
-    assert r['counts']['st_status_rows']==2 and r['counts']['blocked_credentials']==1
+    assert r['counts']['st_status_rows']==1 and r['counts']['blocked_credentials']==1
 
 def test_empty_baostock_is_unverified(tmp_path):
     class EmptyBao:
@@ -75,7 +75,7 @@ def test_contract_artifacts_separate_price_limit_credentials_from_st_evidence(tm
     monkeypatch.setenv("GITHUB_RUN_ID", "987654321")
     monkeypatch.setenv("COLLECTOR_UNIT_TESTS_PASSED", "1")
     monkeypatch.delenv("TUSHARE_TOKEN", raising=False)
-    monkeypatch.setattr(mod, "fetch_baostock_st", lambda securities, start, end, dates, session=None: (
+    monkeypatch.setattr(mod, "fetch_baostock_st", lambda securities, start, end, dates, session=None, **kwargs: (
         [{
             "dataset_id": "historical_st_board_rules",
             "source_record_id": "historical_st_board_rules:sh.600000:2026-12-23",
@@ -125,3 +125,30 @@ def test_baostock_universe_excludes_shanghai_index_series():
     dates, securities = mod.fetch_baostock_inputs("2026-12-23", "2026-12-23", session=Session())
     assert dates == ["20261223"]
     assert securities == ["sh.600000", "sz.000001", "sz.300750"]
+
+
+def test_st_attempt_checkpoint_is_durable_before_provider_call_and_resume_skips_completed(tmp_path):
+    import json
+    from scripts.collect_historical_price_limit_st_rules import collect
+    checkpoint = tmp_path / "checkpoint.json"
+    class InspectBao:
+        def query_history_k_data_plus(self, symbol, fields, **kwargs):
+            state = json.loads(checkpoint.read_text(encoding="utf-8"))
+            assert state["in_progress_task"] == {
+                "dataset_id": "historical_st_board_rules", "symbol": symbol
+            }
+            return FakeRows([["2026-12-23", symbol, "1", "1"]])
+    first = collect(["20261223"], ["sh.600000"], tmp_path, token="",
+                    baostock_session=InspectBao())
+    state = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert state["completed_st_symbols"] == ["sh.600000"]
+    assert first["counts"]["st_status_rows"] == 1
+
+    class MustNotFetch:
+        def query_history_k_data_plus(self, *args, **kwargs):
+            raise AssertionError("completed ST task must resume from durable checkpoint")
+    second = collect(["20261223"], ["sh.600000"], tmp_path, token="",
+                     baostock_session=MustNotFetch())
+    assert second["counts"]["st_status_rows"] == 1
+    assert any(t["status"] == "skipped_completed" for t in second["tasks"])
+    assert json.loads(checkpoint.read_text(encoding="utf-8"))["resume_count"] >= 1
