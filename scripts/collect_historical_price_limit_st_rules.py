@@ -284,6 +284,15 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                     'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
             shutil.copyfile(Path(__file__),domain_root/'collector.py')
             source_url='https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API
+            coverage_path=domain_root/'coverage-evidence.json'
+            with coverage_path.open('w',encoding='utf-8') as handle:
+                handle.write(json.dumps({'dataset_id':domain,'source_url':source_url,
+                    'requested_dates':dates,'requested_securities':securities,
+                    'tasks':domain_tasks,'coverage_complete':False,
+                    'limitations':['Bounded smoke sample; full historical issuer universe and complete rule-version coverage are not proven.',
+                                   'Historical first-public timestamps are unavailable in this provider response.']},
+                    ensure_ascii=False,indent=2)+'\\n')
+                handle.flush(); os.fsync(handle.fileno())
             package_manifest={
                 'schema':'longxing.collector-contract.v2','contract_version':'v2',
                 'dataset_id':domain,'acceptance_tier':'T2_CORPORATE_CONTEXT','run_id':os.environ.get('GITHUB_RUN_ID'),
@@ -301,6 +310,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                           'duplicate_primary_keys':0},
                 'coverage':{'complete':False,
                             'universe':'BaoStock end-date available universe or Tushare stk_limit daily rows; delisted/historical universe not proven',
+                            'evidence':[{'path':'coverage-evidence.json','sha256':hashlib.sha256(coverage_path.read_bytes()).hexdigest()}],
                             'limitations':['Bounded smoke sample; no complete full-history reconciliation.',
                                            'BaoStock end-date available universe is not delisted-security complete.',
                                            'Tushare stk_limit remains blocked without credentials.',
