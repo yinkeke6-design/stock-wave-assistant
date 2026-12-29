@@ -349,7 +349,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                 'coverage_complete':False,
                 'reason':'This bounded keyword sample is not a complete issuer-wide, full-history CNINFO announcement reconciliation.'
             }
-            write_durable(coverage_evidence_path,json.dumps(coverage_evidence,ensure_ascii=False,indent=2)+'\\n')
+            write_durable(coverage_evidence_path,json.dumps(coverage_evidence,ensure_ascii=False,indent=2)+'\n')
             coverage_evidence_ref={'path':'coverage-evidence.json',
                                     'sha256':hashlib.sha256(coverage_evidence_path.read_bytes()).hexdigest()}
             collector_source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
