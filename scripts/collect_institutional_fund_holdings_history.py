@@ -218,6 +218,9 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
                     "completed_task_row_hashes": saved_hashes,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 })
+                pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+                if pause > 0:
+                    time.sleep(pause)
     manifest = {
         "dataset_id": "institutional_fund_holdings",
         "source": "AkShare.stock_report_fund_hold (Eastmoney data-center adapter)",
