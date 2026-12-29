@@ -201,10 +201,21 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
     _atomic_json(checkpoint_path,checkpoint)
     st_start=datetime.strptime(min(dates),'%Y%m%d').date().isoformat()
     st_end=datetime.strptime(max(dates),'%Y%m%d').date().isoformat()
-    st_rows,st_tasks=fetch_baostock_st(
-        securities,st_start,st_end,dates,session=baostock_session,
-        checkpoint_path=checkpoint_path,data_path=data,completed_symbols=completed_st
-    )
+    try:
+        st_rows,st_tasks=fetch_baostock_st(
+            securities,st_start,st_end,dates,session=baostock_session,
+            checkpoint_path=checkpoint_path,data_path=data,completed_symbols=completed_st
+        )
+    except Exception as exc:
+        # Preserve a machine-readable blocked task and still emit both domain
+        # packages; provider login/network failures must never erase the domain.
+        st_rows=[]
+        st_tasks=[{'dataset_id':'historical_st_board_rules','status':'failed',
+                   'symbol':'*','row_count':0,
+                   'error':f'{type(exc).__name__}: {exc}'}]
+        checkpoint.update({'in_progress_task':None,'last_attempt':st_tasks[0],
+                           'updated_at':datetime.now(timezone.utc).isoformat()})
+        _atomic_json(checkpoint_path,checkpoint)
     persisted_ids={str(row.get('source_record_id')) for row in _read_jsonl(data)}
     for row in st_rows:
         if str(row.get('source_record_id')) not in persisted_ids:
