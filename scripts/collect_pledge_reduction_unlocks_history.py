@@ -55,6 +55,41 @@ def call_retry(fn,kwargs,retries,delay,timeout_seconds):
     return None,retries,err
 
 
+def _atomic_json(path, payload):
+    path = Path(path)
+    temp = path.with_name(path.name + ".tmp")
+    encoded = (json.dumps(payload, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+    with temp.open("wb") as stream:
+        stream.write(encoded)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temp, path)
+
+
+def _record_page_checkpoint(outdir, feed, checkpoint_path, completed_pages):
+    outdir = Path(outdir)
+    state_path = outdir / "collector_state.json"
+    state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {
+        "schema_version": 1, "feeds": {}, "completed_tasks": []
+    }
+    checkpoint_path = Path(checkpoint_path)
+    state.setdefault("feeds", {})[feed] = {
+        "checkpoint_file": checkpoint_path.name,
+        "checkpoint_sha256": hashlib.sha256(checkpoint_path.read_bytes()).hexdigest(),
+        "completed_pages": sorted(int(page) for page in completed_pages),
+    }
+    state["completed_tasks"] = sorted(
+        f"{feed_name}:{page}"
+        for feed_name, details in state["feeds"].items()
+        for page in details.get("completed_pages", [])
+    )
+    state["updated_at"] = datetime.now(timezone.utc).isoformat()
+    _atomic_json(state_path, state)
+    pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+    if pause > 0:
+        time.sleep(pause)
+
+
 def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size=500, max_pages_per_run=20):
     """Fetch Eastmoney pages independently; completed pages are durable checkpoints."""
     import requests
@@ -123,6 +158,7 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
                                  ensure_ascii=False,default=str)+"\n")
             out.flush()
             os.fsync(out.fileno())
+        _record_page_checkpoint(outdir, feed, checkpoint, completed)
     else:
         try:
             first_result, _ = fetch_page(1)
@@ -150,6 +186,7 @@ def collect_eastmoney_pages(feed, outdir, retries=2, timeout=(10, 35), page_size
                                      ensure_ascii=False,default=str)+"\n")
                 out.flush()
                 os.fsync(out.fileno())
+            _record_page_checkpoint(outdir, feed, checkpoint, completed)
         except Exception as exc:
             failed_pages.append({"page_number":page,"error":str(exc)})
             # Stop at first gap; next run resumes from this page without losing prior pages.
