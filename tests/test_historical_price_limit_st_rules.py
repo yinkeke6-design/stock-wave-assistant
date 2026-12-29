@@ -82,7 +82,7 @@ def test_contract_artifacts_separate_price_limit_credentials_from_st_evidence(tm
             "report_period": "UNKNOWN", "source_public_at": "UNKNOWN",
             "trade_date": "2026-12-23", "symbol": "sh.600000",
             "risk_warning": True, "is_trading": True,
-            "first_public_at": None, "known_at": None,
+            "first_public_at": None, "known_at": "2026-12-23T08:00:00+00:00",
             "captured_at": "2026-12-23T08:00:00+00:00",
             "source": "BaoStock.isST", "source_record": {
                 "date": "2026-12-23", "code": "sh.600000",
@@ -105,6 +105,11 @@ def test_contract_artifacts_separate_price_limit_credentials_from_st_evidence(tm
     coverage_file = st / coverage_ref["path"]
     assert coverage_ref["sha256"] == hashlib.sha256(coverage_file.read_bytes()).hexdigest()
     assert st_manifest["tests"]["unit_tests_passed"] is True
+    st_rows = [json.loads(line) for line in (st / "normalized.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert st_rows[0]["known_at"] == st_rows[0]["captured_at"]
+    known_evidence = st / st_rows[0]["known_at_evidence"]["path"]
+    assert known_evidence.is_file()
+    assert hashlib.sha256(known_evidence.read_bytes()).hexdigest() == st_rows[0]["known_at_evidence"]["sha256"]
     assert st_manifest["files"]["raw"]["sha256"] == hashlib.sha256((st / "raw.jsonl").read_bytes()).hexdigest()
     assert price_manifest["counts"]["blocked_credentials"] == 1
     assert price_manifest["tests"]["live_api_passed"] is False
