@@ -191,6 +191,9 @@ def test_eastmoney_contract_v2_package_is_hash_verified_and_fail_closed(tmp_path
     assert manifest["files"]["raw"]["sha256"]==hashlib.sha256(raw).hexdigest()
     assert manifest["files"]["normalized"]["sha256"]==hashlib.sha256(normalized).hexdigest()
     row=json.loads(normalized.decode("utf-8").splitlines()[0])
+    raw_row=json.loads(raw.decode("utf-8").splitlines()[0])
+    assert row["dataset_id"]=="corporate_action_event_history"
+    assert raw_row["dataset_id"]=="corporate_action_event_history"
     assert row["source_public_at"]=="UNKNOWN"
     assert row["first_public_at"] is None
     assert row["known_at"] and row["captured_at"]
