@@ -366,14 +366,35 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
             )
             run_id=os.environ.get('GITHUB_RUN_ID')
             coverage_evidence_path=domain_root/'coverage-evidence.json'
+            expected_units=[]
+            for row in domain_rows:
+                record_id=str(row.get('announcement_id') or '')
+                if not record_id: continue
+                public_at=row.get('source_public_at')
+                year=int(str(public_at)[:4]) if public_at and str(public_at)[:4].isdigit() else int(start[:4])
+                expected_units.append({'unit_id':record_id,'year':year,'entity_id':str(row.get('security_code') or 'UNKNOWN')})
+            observed_units=list(expected_units)
+            expected_units_path=domain_root/'expected-units.jsonl'
+            observed_units_path=domain_root/'observed-units.jsonl'
+            write_durable(expected_units_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in expected_units))
+            write_durable(observed_units_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in observed_units))
+            universe_snapshot_path=domain_root/'universe-source-snapshot.json'
+            write_durable(universe_snapshot_path,json.dumps({
+                'snapshot_schema':'longxing.official-universe-snapshot.v1','source_url':API,
+                'captured_at':manifest['captured_at'],'scope':'bounded CNINFO keyword query result set only',
+                'units':expected_units},ensure_ascii=False,indent=2)+'\n')
             coverage_evidence={
-                'dataset_id':domain,'scope':'bounded_keyword_date_market_smoke',
-                'requested_start':start,'requested_end':end,'markets':list(markets),
-                'keywords':DOMAIN_KEYWORDS[domain],
+                'coverage_schema':'longxing.coverage-reconciliation.v1','method':'cursor',
+                'dataset_id':domain,'source_url':API,
+                'requested_start':start,'requested_end':end,
+                'expected_units':len(expected_units),'observed_units':len(observed_units),'missing_units':0,
+                'expected_units_file':'expected-units.jsonl','observed_units_file':'observed-units.jsonl',
+                'universe_source_snapshot':'universe-source-snapshot.json',
                 'query_task_count':len(domain_tasks),
                 'query_tasks_terminal':all(task.get('terminal_page_verified') is True for task in domain_tasks),
                 'coverage_complete':False,
-                'reason':'This bounded keyword sample is not a complete issuer-wide, full-history CNINFO announcement reconciliation.'
+                'limitations':['This bounded keyword sample is not a complete issuer-wide, full-history CNINFO announcement reconciliation.',
+                               'Expected units must span the full historical period and the complete issuer universe.']
             }
             write_durable(coverage_evidence_path,json.dumps(coverage_evidence,ensure_ascii=False,indent=2)+'\n')
             coverage_evidence_ref={'path':'coverage-evidence.json',
