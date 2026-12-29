@@ -480,7 +480,7 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
     for classification, segment_start, segment_end in segments:
         task_id = f"{classification}:{segment_start}:{segment_end}"
         if task_id in completed:
-            tasks.append({"task_id": task_id, "classification": classification, "status": "candidate_rows_acquired", "source_status": "skipped_completed"})
+            tasks.append({"task_id": task_id, "classification": classification, "status": "acquired", "source_status": "skipped_completed"})
             continue
         task = {"task_id": task_id, "classification": classification, "start_year": segment_start, "end_year": segment_end, "status": "running"}
         checkpoint.update({
@@ -551,7 +551,9 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
                         stream.write(json.dumps(normalized, ensure_ascii=False, separators=(",", ":")) + "\n")
                         stream.flush(); os.fsync(stream.fileno())
                     normalized_ids.add(source_record_id)
-            task.update({"status": "candidate_rows_acquired" if rows else "empty_unverified", "row_count": len(rows), "raw_payload_sha256": raw_hash})
+            task.update({"status": "acquired" if rows else "empty_unverified",
+                          "source_status": "candidate_rows_acquired" if rows else "empty_unverified",
+                          "row_count": len(rows), "raw_payload_sha256": raw_hash})
             if rows:
                 completed.add(task_id)
                 checkpoint["completed_tasks"] = sorted(completed)
@@ -589,7 +591,7 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
     expected_units = [task.get("task_id") for task in tasks]
     observed_units = [
         task.get("task_id") for task in tasks
-        if task.get("status") == "candidate_rows_acquired"
+        if task.get("status") == "acquired"
     ]
     coverage_payload = {
         "coverage_schema": "longxing.coverage-reconciliation.v1",
