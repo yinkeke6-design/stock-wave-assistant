@@ -38,10 +38,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 PR #162 latest CI 52103300702 PASS. Collector now persists raw CNINFO page payload JSONL with per-record flush/fsync and a separate manifest SHA-256; PDF/text artifacts are durable; failed PDF/malformed rows keep page pending for retry; short pages do not override declared totalpages; partial_pages_pending exits nonzero; query_tasks_complete is separated from domain coverage and coverage_complete remains false. Existing 173 candidate/171 PDF bounded sample remains candidate-only. Full historical reconciliation, structured fact verification, issuer/entity resolution, first_public_at/known_at, strict PIT and forced OS-level kill/restart evidence remain unproven. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
+        "blocker": "2026-12-27 PR #162 latest CI 52103300702 PASS. Collector now persists raw CNINFO page payload JSONL with per-record flush/fsync and a separate manifest SHA-256; PDF/text artifacts are durable; failed PDF/malformed rows keep page pending for retry; short pages do not override declared totalpages; partial_pages_pending exits nonzero; query_tasks_complete is separated from domain coverage and coverage_complete remains false. Existing 173 candidate/171 PDF bounded sample remains candidate-only. Full historical reconciliation, structured fact verification, issuer/entity resolution, first_public_at/known_at, strict PIT and forced OS-level kill/restart evidence remain unproven. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": "52103300702",
-        "latest_test_result": "PASS: 12 tests; raw CNINFO page snapshot, durable write, PDF retry, pagination and fail-closed coverage regressions. Mocked tests only; not a full-history/live completeness proof."
+        "latest_test_run_id": "52447106264",
+        "latest_test_result": "PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade."
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -61,10 +61,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 PR #162 latest CI 52103300702 PASS. Collector now persists raw CNINFO page payload JSONL with per-record flush/fsync and a separate manifest SHA-256; PDF/text artifacts are durable; failed PDF/malformed rows keep page pending for retry; short pages do not override declared totalpages; partial_pages_pending exits nonzero; query_tasks_complete is separated from domain coverage and coverage_complete remains false. Existing 173 candidate/171 PDF bounded sample remains candidate-only. Full historical reconciliation, structured fact verification, issuer/entity resolution, first_public_at/known_at, strict PIT and forced OS-level kill/restart evidence remain unproven. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
+        "blocker": "2026-12-27 PR #162 latest CI 52103300702 PASS. Collector now persists raw CNINFO page payload JSONL with per-record flush/fsync and a separate manifest SHA-256; PDF/text artifacts are durable; failed PDF/malformed rows keep page pending for retry; short pages do not override declared totalpages; partial_pages_pending exits nonzero; query_tasks_complete is separated from domain coverage and coverage_complete remains false. Existing 173 candidate/171 PDF bounded sample remains candidate-only. Full historical reconciliation, structured fact verification, issuer/entity resolution, first_public_at/known_at, strict PIT and forced OS-level kill/restart evidence remain unproven. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": "52103300702",
-        "latest_test_result": "PASS: 12 tests; raw CNINFO page snapshot, durable write, PDF retry, pagination and fail-closed coverage regressions. Mocked tests only; not a full-history/live completeness proof."
+        "latest_test_run_id": "52447106264",
+        "latest_test_result": "PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade."
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -266,11 +266,11 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "PR #163 now preserves original PDF/hash and page-separated text; text extraction states are explicit. Version relation remains unlinked_candidate; corrects_announcement_id/supersedes_announcement_id UNKNOWN; full text comparison, issuer/report-period resolution, restated-value extraction, historical coverage and first_public_at/known_at remain unverified. This is candidate evidence only; strict PIT=false.",
+        "blocker": "PR #163 now preserves original PDF/hash and page-separated text; text extraction states are explicit. Version relation remains unlinked_candidate; corrects_announcement_id/supersedes_announcement_id UNKNOWN; full text comparison, issuer/report-period resolution, restated-value extraction, historical coverage and first_public_at/known_at remain unverified. This is candidate evidence only; strict PIT=false.\n\n2026-12-29 reliability refresh: PASS: PR #190/#189 shared latest HEAD d635060c797772b8d2b4d41c1ee4242dc5295ed9; correction/restatement collector test suite passed after correcting page-size checkpoint test to include terminal-page probes. Bounded live smoke run 52447187774 also passed; no full-history/version-chain/PIT acceptance.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": "52101487464",
+        "latest_test_run_id": "52447187825",
         "latest_live_smoke_run_id": "52101487468",
-        "latest_test_result": "PASS: mocked PDF extraction, no_text/failed extraction states, version-link fields",
+        "latest_test_result": "PASS: PR #190/#189 shared latest HEAD d635060c797772b8d2b4d41c1ee4242dc5295ed9; correction/restatement collector test suite passed after correcting page-size checkpoint test to include terminal-page probes. Bounded live smoke run 52447187774 also passed; no full-history/version-chain/PIT acceptance.",
         "latest_live_smoke_result": "PASS: bounded CNINFO Shanghai 更正公告 query, 2026-12-26, page_size=1, one candidate"
       },
       "acceptance_tier": "T1_CORE_FACTS"
@@ -291,7 +291,9 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "PR #158 collector previously trusted completed task IDs without checking durable JSONL row counts. PR #186 adds per-task unique source-row counts and re-query on truncation/legacy checkpoint; latest run 52223985348 passed 8 tests. Still no full-market/quarterly historical coverage, issuer/control relationship verification, first_public_at/known_at, strict PIT, or source-bound domain contract artifact."
+        "blocker": "PR #158 collector previously trusted completed task IDs without checking durable JSONL row counts. PR #186 adds per-task unique source-row counts and re-query on truncation/legacy checkpoint; latest run 52223985348 passed 8 tests. Still no full-market/quarterly historical coverage, issuer/control relationship verification, first_public_at/known_at, strict PIT, or source-bound domain contract artifact.\n\n2026-12-29 reliability refresh: PASS: PR #186 latest HEAD 9814f576bd2bd9c827811ad1f1c167f8c65d7490; hash-bound checkpoint integrity and same-count corruption regression tests passed.",
+        "latest_test_run_id": "52445792068",
+        "latest_test_result": "PASS: PR #186 latest HEAD 9814f576bd2bd9c827811ad1f1c167f8c65d7490; hash-bound checkpoint integrity and same-count corruption regression tests passed."
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
@@ -311,7 +313,9 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "PR #156 has per-period/category append-only deduplication, retryable empty/failed tasks and atomic checkpoint. PR #187 adds per-task unique source-row counts and safe re-query for truncated output/legacy checkpoints; latest run 52224670671 PASS: 9 tests. Full historical quarterly coverage, filing-level facts, source-bound domain contract artifact and strict PIT remain unproven."
+        "blocker": "PR #156 has per-period/category append-only deduplication, retryable empty/failed tasks and atomic checkpoint. PR #187 adds per-task unique source-row counts and safe re-query for truncated output/legacy checkpoints; latest run 52224670671 PASS: 9 tests. Full historical quarterly coverage, filing-level facts, source-bound domain contract artifact and strict PIT remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #187 latest HEAD c2efc288afccfbf967a5570cf97fa9e09dc7291a; hash-bound checkpoint integrity and same-count corruption regression tests passed.",
+        "latest_test_run_id": "52445799546",
+        "latest_test_result": "PASS: PR #187 latest HEAD c2efc288afccfbf967a5570cf97fa9e09dc7291a; hash-bound checkpoint integrity and same-count corruption regression tests passed."
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
@@ -404,10 +408,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099419522,
-        "latest_test_result": "PASS: 8 tests"
+        "latest_test_run_id": "52447106264",
+        "latest_test_result": "PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade."
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -427,10 +431,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099419522,
-        "latest_test_result": "PASS: 8 tests"
+        "latest_test_run_id": "52447106264",
+        "latest_test_result": "PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade."
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -450,10 +454,10 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.",
+        "blocker": "2026-12-27 fixed CNINFO market-specific routing (szse/sse/bjse) and short-page pagination false-completion; unit tests pass. Still candidate-only: no complete historical reconciliation, no normalized business facts/entity resolution, first_public_at/known_at unverified, strict PIT false, and no forced-kill cross-run evidence. PR #188 adds raw-page/announcement/PDF SHA integrity checks; missing or invalid output invalidates candidate completion and restarts from page 1. Run 52225028547: 14 tests PASS. Still candidate-only; full historical coverage, verified company facts, entity linkage and strict PIT remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": 52099419522,
-        "latest_test_result": "PASS: 8 tests"
+        "latest_test_run_id": "52447106264",
+        "latest_test_result": "PASS: PR #188 latest HEAD f54acd62dfecd3facadb5f5c45cd58cd3feb9d6d; CNINFO company-operating evidence test suite passed after correcting JSONL repair newline serialization. Candidate-only; no domain acceptance upgrade."
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -551,11 +555,11 @@
         "contract_status": "not_started",
         "last_run_id": null,
         "artifact": null,
-        "blocker": "PR #163 now preserves original PDF/hash and page-separated text; text extraction states are explicit. Version relation remains unlinked_candidate; corrects_announcement_id/supersedes_announcement_id UNKNOWN; full text comparison, issuer/report-period resolution, restated-value extraction, historical coverage and first_public_at/known_at remain unverified. This is candidate evidence only; strict PIT=false.",
+        "blocker": "PR #163 now preserves original PDF/hash and page-separated text; text extraction states are explicit. Version relation remains unlinked_candidate; corrects_announcement_id/supersedes_announcement_id UNKNOWN; full text comparison, issuer/report-period resolution, restated-value extraction, historical coverage and first_public_at/known_at remain unverified. This is candidate evidence only; strict PIT=false.\n\n2026-12-29 reliability refresh: PASS: PR #190/#189 shared latest HEAD d635060c797772b8d2b4d41c1ee4242dc5295ed9; correction/restatement collector test suite passed after correcting page-size checkpoint test to include terminal-page probes. Bounded live smoke run 52447187774 also passed; no full-history/version-chain/PIT acceptance.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": "52101487464",
+        "latest_test_run_id": "52447187825",
         "latest_live_smoke_run_id": "52101487468",
-        "latest_test_result": "PASS: mocked PDF extraction, no_text/failed extraction states, version-link fields",
+        "latest_test_result": "PASS: PR #190/#189 shared latest HEAD d635060c797772b8d2b4d41c1ee4242dc5295ed9; correction/restatement collector test suite passed after correcting page-size checkpoint test to include terminal-page probes. Bounded live smoke run 52447187774 also passed; no full-history/version-chain/PIT acceptance.",
         "latest_live_smoke_result": "PASS: bounded CNINFO Shanghai 更正公告 query, 2026-12-26, page_size=1, one candidate"
       },
       "acceptance_tier": "T1_CORE_FACTS"
@@ -611,10 +615,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "2026-12-27 PR #166 latest CI 52103308944 PASS. Collector now retains raw CNINFO page payload JSONL with per-record flush/fsync and manifest SHA-256; PDF files and task checkpoints are durable; malformed rows/PDF failures keep pages pending for retry; short pages do not override positive totalpages; unknown totalpages requires terminal-page evidence; partial_pages_pending exits nonzero. Existing bounded 2,159 candidate sample remains candidate-only. Full historical coverage, issuer/security identity resolution, legal/effective-date verification, first_public_at/known_at, strict PIT and forced OS-level kill/restart remain unproven.",
+        "blocker": "2026-12-27 PR #166 latest CI 52103308944 PASS. Collector now retains raw CNINFO page payload JSONL with per-record flush/fsync and manifest SHA-256; PDF files and task checkpoints are durable; malformed rows/PDF failures keep pages pending for retry; short pages do not override positive totalpages; unknown totalpages requires terminal-page evidence; partial_pages_pending exits nonzero. Existing bounded 2,159 candidate sample remains candidate-only. Full historical coverage, issuer/security identity resolution, legal/effective-date verification, first_public_at/known_at, strict PIT and forced OS-level kill/restart remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #191 latest HEAD 04f6ae229aab184edf366e53a19dd354a04bcbf4; security lifecycle collector test suite passed after correcting JSONL repair newline serialization. Candidate-only; legal identity/effective dates/full coverage/PIT remain unverified.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": "52103308944",
-        "latest_test_result": "PASS: 9 tests; raw-page snapshot, PDF failure retry, checkpoint resume and short-page/totalpages pagination regressions. Mocked tests only; not a full-history/legal-fact/PIT proof."
+        "latest_test_run_id": "52447112007",
+        "latest_test_result": "PASS: PR #191 latest HEAD 04f6ae229aab184edf366e53a19dd354a04bcbf4; security lifecycle collector test suite passed after correcting JSONL repair newline serialization. Candidate-only; legal identity/effective dates/full coverage/PIT remain unverified."
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -634,10 +638,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "2026-12-27 PR #166 latest CI 52103308944 PASS. Collector now retains raw CNINFO page payload JSONL with per-record flush/fsync and manifest SHA-256; PDF files and task checkpoints are durable; malformed rows/PDF failures keep pages pending for retry; short pages do not override positive totalpages; unknown totalpages requires terminal-page evidence; partial_pages_pending exits nonzero. Existing bounded 2,159 candidate sample remains candidate-only. Full historical coverage, issuer/security identity resolution, legal/effective-date verification, first_public_at/known_at, strict PIT and forced OS-level kill/restart remain unproven.",
+        "blocker": "2026-12-27 PR #166 latest CI 52103308944 PASS. Collector now retains raw CNINFO page payload JSONL with per-record flush/fsync and manifest SHA-256; PDF files and task checkpoints are durable; malformed rows/PDF failures keep pages pending for retry; short pages do not override positive totalpages; unknown totalpages requires terminal-page evidence; partial_pages_pending exits nonzero. Existing bounded 2,159 candidate sample remains candidate-only. Full historical coverage, issuer/security identity resolution, legal/effective-date verification, first_public_at/known_at, strict PIT and forced OS-level kill/restart remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #191 latest HEAD 04f6ae229aab184edf366e53a19dd354a04bcbf4; security lifecycle collector test suite passed after correcting JSONL repair newline serialization. Candidate-only; legal identity/effective dates/full coverage/PIT remain unverified.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": "52103308944",
-        "latest_test_result": "PASS: 9 tests; raw-page snapshot, PDF failure retry, checkpoint resume and short-page/totalpages pagination regressions. Mocked tests only; not a full-history/legal-fact/PIT proof."
+        "latest_test_run_id": "52447112007",
+        "latest_test_result": "PASS: PR #191 latest HEAD 04f6ae229aab184edf366e53a19dd354a04bcbf4; security lifecycle collector test suite passed after correcting JSONL repair newline serialization. Candidate-only; legal identity/effective dates/full coverage/PIT remain unverified."
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -657,10 +661,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "2026-12-27 PR #166 latest CI 52103308944 PASS. Collector now retains raw CNINFO page payload JSONL with per-record flush/fsync and manifest SHA-256; PDF files and task checkpoints are durable; malformed rows/PDF failures keep pages pending for retry; short pages do not override positive totalpages; unknown totalpages requires terminal-page evidence; partial_pages_pending exits nonzero. Existing bounded 2,159 candidate sample remains candidate-only. Full historical coverage, issuer/security identity resolution, legal/effective-date verification, first_public_at/known_at, strict PIT and forced OS-level kill/restart remain unproven.",
+        "blocker": "2026-12-27 PR #166 latest CI 52103308944 PASS. Collector now retains raw CNINFO page payload JSONL with per-record flush/fsync and manifest SHA-256; PDF files and task checkpoints are durable; malformed rows/PDF failures keep pages pending for retry; short pages do not override positive totalpages; unknown totalpages requires terminal-page evidence; partial_pages_pending exits nonzero. Existing bounded 2,159 candidate sample remains candidate-only. Full historical coverage, issuer/security identity resolution, legal/effective-date verification, first_public_at/known_at, strict PIT and forced OS-level kill/restart remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #191 latest HEAD 04f6ae229aab184edf366e53a19dd354a04bcbf4; security lifecycle collector test suite passed after correcting JSONL repair newline serialization. Candidate-only; legal identity/effective dates/full coverage/PIT remain unverified.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": "52103308944",
-        "latest_test_result": "PASS: 9 tests; raw-page snapshot, PDF failure retry, checkpoint resume and short-page/totalpages pagination regressions. Mocked tests only; not a full-history/legal-fact/PIT proof."
+        "latest_test_run_id": "52447112007",
+        "latest_test_result": "PASS: PR #191 latest HEAD 04f6ae229aab184edf366e53a19dd354a04bcbf4; security lifecycle collector test suite passed after correcting JSONL repair newline serialization. Candidate-only; legal identity/effective dates/full coverage/PIT remain unverified."
       },
       "acceptance_tier": "T1_CORE_FACTS"
     },
@@ -680,10 +684,10 @@
         "contract_status": "partial",
         "last_run_id": "51382200143",
         "artifact": "security-lifecycle-control-candidates / 17684638470",
-        "blocker": "2026-12-27 PR #166 latest CI 52103308944 PASS. Collector now retains raw CNINFO page payload JSONL with per-record flush/fsync and manifest SHA-256; PDF files and task checkpoints are durable; malformed rows/PDF failures keep pages pending for retry; short pages do not override positive totalpages; unknown totalpages requires terminal-page evidence; partial_pages_pending exits nonzero. Existing bounded 2,159 candidate sample remains candidate-only. Full historical coverage, issuer/security identity resolution, legal/effective-date verification, first_public_at/known_at, strict PIT and forced OS-level kill/restart remain unproven.",
+        "blocker": "2026-12-27 PR #166 latest CI 52103308944 PASS. Collector now retains raw CNINFO page payload JSONL with per-record flush/fsync and manifest SHA-256; PDF files and task checkpoints are durable; malformed rows/PDF failures keep pages pending for retry; short pages do not override positive totalpages; unknown totalpages requires terminal-page evidence; partial_pages_pending exits nonzero. Existing bounded 2,159 candidate sample remains candidate-only. Full historical coverage, issuer/security identity resolution, legal/effective-date verification, first_public_at/known_at, strict PIT and forced OS-level kill/restart remain unproven.\n\n2026-12-29 reliability refresh: PASS: PR #191 latest HEAD 04f6ae229aab184edf366e53a19dd354a04bcbf4; security lifecycle collector test suite passed after correcting JSONL repair newline serialization. Candidate-only; legal identity/effective dates/full coverage/PIT remain unverified.",
         "latest_code_review_at": "2026-12-27",
-        "latest_test_run_id": "52103308944",
-        "latest_test_result": "PASS: 9 tests; raw-page snapshot, PDF failure retry, checkpoint resume and short-page/totalpages pagination regressions. Mocked tests only; not a full-history/legal-fact/PIT proof."
+        "latest_test_run_id": "52447112007",
+        "latest_test_result": "PASS: PR #191 latest HEAD 04f6ae229aab184edf366e53a19dd354a04bcbf4; security lifecycle collector test suite passed after correcting JSONL repair newline serialization. Candidate-only; legal identity/effective dates/full coverage/PIT remain unverified."
       },
       "acceptance_tier": "T2_CORPORATE_CONTEXT"
     },
