@@ -182,7 +182,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
           checkpoint_state['in_progress_task']={'task_id':page_task_id,'dataset_id':domain,
               'keyword':keyword,'market':market,'page':page}
           checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
-          checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           with checkpoint_path.open('rb') as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
           pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
           if pause>0: time.sleep(min(pause,30))
@@ -194,7 +194,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
            checkpoint_state['in_progress_task']=None
            checkpoint_state['last_attempt']={'task_id':page_task_id,'status':'failed'}
            checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
-           checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+           checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
            with checkpoint_path.open('rb') as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
            break
           rows=x['announcements']; captured=datetime.now(timezone.utc).isoformat()
@@ -255,7 +255,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
           checkpoint_state['in_progress_task']=None
           checkpoint_state['last_attempt']={'task_id':page_task_id,'status':'partial' if page_failed else 'acquired'}
           checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
-          checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           with checkpoint_path.open('rb') as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
           if not rows:
            task.update(terminal_empty_page_seen=True,next_page=page,
