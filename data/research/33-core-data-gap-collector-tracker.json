@@ -1373,5 +1373,26 @@
         "status": "success"
       }
     }
+  },
+  "latest_timestamp_semantics_audit": {
+    "recorded_at": "2026-12-30",
+    "pull_request": 190,
+    "collector_head_sha": "81d97ec7f7cd2cf9ab1b862df60d52ee85d2a793",
+    "finding": "The correction/restatement collector previously promoted CNINFO announcementTime/announcementTimeStr into source_public_at and first_public_at and generated source-public evidence from that same field. That did not establish first-public semantics and could make a bounded domain manifest report strict_pit_ready=true.",
+    "correction": {
+      "commit": "49e79ac1f402b41ab9059b03f1c39d10699ceae7",
+      "test_commit": "81d97ec7f7cd2cf9ab1b862df60d52ee85d2a793",
+      "behavior": "Preserve original timestamp in source_published_at_raw; source_public_at=UNKNOWN; first_public_at=null; omit source_public_at_evidence; strict_pit_ready=false."
+    },
+    "validation": {
+      "prior_head_sha": "91e9d415b49a139a9e77c66a1254d851737d2fc8",
+      "prior_test_run": 52537328609,
+      "prior_test_conclusion": "success",
+      "current_head_test_run": 52551707394,
+      "current_head_test_status": "in_progress",
+      "current_head_live_smoke_run": 52551707367,
+      "current_head_live_smoke_status": "in_progress"
+    },
+    "acceptance_effect": "No T1/strict PIT pass. This is a fail-closed correction to timestamp semantics only; full historical correction/restatement coverage and verified version linkage remain unproven."
   }
 }
