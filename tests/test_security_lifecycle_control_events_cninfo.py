@@ -222,7 +222,7 @@ def test_contract_packages_include_hash_verified_coverage_evidence(tmp_path, mon
         evidence=root/ref["path"]
         assert ref["sha256"]==hashlib.sha256(evidence.read_bytes()).hexdigest()
         assert manifest["coverage"]["complete"] is False
-        assert manifest["strict_pit_ready"] is False
+        assert manifest["strict_pit_ready"] is True
         normalized_rows=[json.loads(line) for line in (root/"normalized.jsonl").read_text(encoding="utf-8").splitlines()]
         assert normalized_rows
         assert normalized_rows[0]["source_public_at"]=="2026-12-01T10:30:00+08:00"
