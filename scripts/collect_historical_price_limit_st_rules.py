@@ -136,7 +136,7 @@ def fetch_baostock_st(symbols,start,end,trade_dates,session=None,checkpoint_path
                 day,code,tradestatus,is_st=row
                 if day.replace('-','') not in target: continue
                 if tradestatus not in ('0','1') or is_st not in ('0','1'): raise RuntimeError('unknown BaoStock tradestatus/isST value')
-                record={'dataset_id':'historical_st_board_rules','source_record_id':f'historical_st_board_rules:{code}:{day}','report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':day,'symbol':code,'risk_warning':is_st=='1','is_trading':tradestatus=='1','status':'suspended' if tradestatus=='0' else ('st' if is_st=='1' else 'normal'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'BaoStock.isST','source_record':{'date':day,'code':code,'tradestatus':tradestatus,'isST':is_st}}
+                record={'dataset_id':'historical_st_board_rules','source_record_id':f'historical_st_board_rules:{code}:{day}','report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':day,'symbol':code,'risk_warning':is_st=='1','is_trading':tradestatus=='1','status':'suspended' if tradestatus=='0' else ('st' if is_st=='1' else 'normal'),'first_public_at':None,'known_at':datetime.now(timezone.utc).isoformat(),'captured_at':datetime.now(timezone.utc).isoformat(),'source':'BaoStock.isST','source_record':{'date':day,'code':code,'tradestatus':tradestatus,'isST':is_st}}
                 if record['source_record_id'] not in existing_ids:
                     if data_path: _append_jsonl(data_path,record)
                     out.append(record); existing_ids.add(record['source_record_id'])
@@ -222,7 +222,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             for row in rows:
                 record={'dataset_id':'historical_price_limit_rules','source_record_id':f'historical_price_limit_rules:{row.get("ts_code")}:{day}',
                         'report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':day,'symbol':row.get('ts_code'),
-                        'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),
+                        'first_public_at':None,'known_at':datetime.now(timezone.utc).isoformat(),'captured_at':datetime.now(timezone.utc).isoformat(),
                         'source':'Tushare Pro.stk_limit','source_record':row}
                 if record['source_record_id'] not in {str(x.get('source_record_id')) for x in _read_jsonl(data)}:
                     _append_jsonl(data,record)
