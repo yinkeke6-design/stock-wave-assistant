@@ -82,9 +82,11 @@ def test_resume_requeries_when_completed_task_rows_are_truncated(tmp_path):
     assert state["completed_task_row_counts"]["sh600000|20241231|top10"]==2
 
 
-def test_legacy_checkpoint_without_row_counts_is_requeried(tmp_path):
+def test_legacy_checkpoint_without_row_hashes_is_requeried(tmp_path):
     (tmp_path/"collector_state.json").write_text(json.dumps({
-        "schema_version":1,"completed_tasks":["sh600000|20241231|top10"]
+        "schema_version":1,
+        "completed_tasks":["sh600000|20241231|top10"],
+        "completed_task_row_counts":{"sh600000|20241231|top10":1}
     }),encoding="utf-8")
     calls={"n":0}
     def provider(symbol,date):
@@ -92,3 +94,19 @@ def test_legacy_checkpoint_without_row_counts_is_requeried(tmp_path):
         return [{"名次":1,"股东名称":"A"}]
     collect(["sh600000"],["20241231"],tmp_path,providers=(("top10",provider),))
     assert calls["n"]==1
+
+
+def test_same_count_source_row_corruption_fails_closed(tmp_path):
+    def provider(symbol,date):
+        return [{"名次":1,"股东名称":"A"},{"名次":2,"股东名称":"B"}]
+    collect(["sh600000"],["20241231"],tmp_path,providers=(("top10",provider),))
+    data=tmp_path/"shareholder_top10.jsonl"
+    rows=[json.loads(line) for line in data.read_text(encoding="utf-8").splitlines()]
+    rows[0]["source_record"]["股东名称"]="CORRUPTED"
+    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\\n" for row in rows),encoding="utf-8")
+    try:
+        collect(["sh600000"],["20241231"],tmp_path,providers=(("top10",provider),))
+    except ValueError as exc:
+        assert "source_record_hash mismatch" in str(exc)
+    else:
+        assert False, "same-count source corruption must not be trusted"
