@@ -152,7 +152,10 @@ def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monke
     mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=40)
     assert first_count == 2 * sum(len(v) for v in mod.SEARCHES.values())
     assert len(calls) == first_count * 2
-    assert all(page == 1 for _,page,_ in calls)
+    task_count = sum(len(v) for v in mod.SEARCHES.values())
+    assert all(page in (1, 2) for _,page,_ in calls)
+    assert sum(page == 1 for _,page,_ in calls) == task_count * 2
+    assert sum(page == 2 for _,page,_ in calls) == task_count * 2
 
 
 def test_completed_task_requeries_when_jsonl_row_is_missing(tmp_path, monkeypatch):
