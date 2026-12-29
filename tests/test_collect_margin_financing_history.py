@@ -90,3 +90,20 @@ def test_collect_retries_empty_unverified_task_on_next_run(tmp_path):
     assert second["counts"]["new_rows"] == 1
     assert calls["n"] == 2
     assert len(rows) == 1
+
+def test_checkpoint_pause_hook_runs_after_durable_task(monkeypatch, tmp_path):
+    import scripts.collect_margin_financing_history as module
+
+    monkeypatch.setenv("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0.25")
+    pauses = []
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: pauses.append(seconds))
+
+    def sse(date):
+        return Frame([{"证券代码": "600000", "融资余额": 123}])
+
+    sse.__name__ = "stock_margin_detail_sse"
+    result = collect(["20260105"], tmp_path, providers=(("SSE", sse),), retries=1, sleep_seconds=0)
+    assert result["counts"]["acquired"] == 1
+    assert pauses == [0.25]
+    state = json.loads((tmp_path / "collector_state.json").read_text(encoding="utf-8"))
+    assert len(state["completed_tasks"]) == 1
