@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 from datetime import date
 from pathlib import Path
