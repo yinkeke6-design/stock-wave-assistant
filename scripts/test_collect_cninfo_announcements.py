@@ -117,3 +117,32 @@ def test_legacy_checkpoint_without_page_size_restarts_from_first_page():
     assert checkpoint["next_page"] == 1
     assert checkpoint["page_size"] == 30
     assert checkpoint["checkpoint_reset_reason"] == "legacy_checkpoint_missing_page_size"
+
+
+def test_archived_pdf_integrity_detects_missing_and_corrupt_files(tmp_path):
+    import hashlib
+    good_bytes = b"%PDF-1.4\\nvalid"
+    good = tmp_path / "good.pdf"
+    good.write_bytes(good_bytes)
+    corrupt = tmp_path / "corrupt.pdf"
+    corrupt.write_bytes(b"%PDF-1.4\\nchanged")
+    records = [
+        {"announcementId": "good", "pdf_path": "good.pdf", "sha256": hashlib.sha256(good_bytes).hexdigest()},
+        {"announcementId": "missing", "pdf_path": "missing.pdf", "sha256": hashlib.sha256(good_bytes).hexdigest()},
+        {"announcementId": "corrupt", "pdf_path": "corrupt.pdf", "sha256": hashlib.sha256(good_bytes).hexdigest()},
+    ]
+    valid, invalid = m.validate_archived_pdf_records(tmp_path, records)
+    assert [row["announcementId"] for row in valid] == ["good"]
+    assert {row["record"]["announcementId"] for row in invalid} == {"missing", "corrupt"}
+
+
+def test_archived_pdf_integrity_rejects_path_escape(tmp_path):
+    import hashlib
+    outside = tmp_path.parent / "outside.pdf"
+    outside.write_bytes(b"%PDF-1.4\\noutside")
+    record = {"announcementId": "escape", "pdf_path": "../outside.pdf",
+              "sha256": hashlib.sha256(outside.read_bytes()).hexdigest()}
+    valid, invalid = m.validate_archived_pdf_records(tmp_path, [record])
+    assert valid == []
+    assert len(invalid) == 1
+    assert "escapes archive root" in invalid[0]["reason"]
