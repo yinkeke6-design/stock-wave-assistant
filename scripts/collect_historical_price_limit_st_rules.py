@@ -187,7 +187,17 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
         if str(row.get('source_record_id')) not in persisted_ids:
             _append_jsonl(data,row); persisted_ids.add(str(row.get('source_record_id')))
     checkpoint=json.loads(checkpoint_path.read_text(encoding='utf-8'))
+    # Reconcile the in-memory task outcomes with the durable checkpoint. Only
+    # acquired rows are complete; empty_unverified remains retryable.
     completed_st=set(checkpoint.get('completed_st_symbols',[]))
+    completed_st.update(
+        str(task.get('symbol')) for task in st_tasks
+        if task.get('status') == 'candidate_rows_acquired' and int(task.get('row_count',0)) > 0
+    )
+    checkpoint['completed_st_symbols']=sorted(completed_st)
+    checkpoint['in_progress_task']=None
+    checkpoint['updated_at']=datetime.now(timezone.utc).isoformat()
+    _atomic_json(checkpoint_path,checkpoint)
     completed_price=set(checkpoint.get('completed_price_limit_dates',[]))
     tasks=list(st_tasks)
     for day in dates:
