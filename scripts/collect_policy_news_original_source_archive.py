@@ -6,6 +6,9 @@ are retained byte-for-byte; parsed publication timestamps are preserved as
 source-provided strings and never replaced with fetch time.
 """
 from __future__ import annotations
+
+import os
+import time
 import argparse, hashlib, json, os, re, sys, urllib.request, urllib.parse, xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -17,6 +20,12 @@ from urllib.error import URLError
 
 ALLOWED_SUFFIXES = (".gov.cn", ".gov", ".gov.hk", ".gov.mo")
 
+
+
+def _test_pause_after_checkpoint() -> None:
+    pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+    if pause > 0:
+        time.sleep(pause)
 
 def validate_url(url: str) -> None:
     parsed = urllib.parse.urlparse(url)
@@ -212,6 +221,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
     else:
         checkpoint = {"schema_version": 1, "snapshots": [], "articles": []}
         atomic_write_json(checkpoint_path, checkpoint)
+        _test_pause_after_checkpoint()
     checkpoint.setdefault("articles", [])
     known = {x.get("snapshot_key"): x for x in checkpoint["snapshots"] if isinstance(x, dict)}
     known_articles = {x.get("link"): x for x in checkpoint["articles"] if isinstance(x, dict)}
@@ -249,6 +259,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
                     checkpoint["snapshots"].append(recovered)
                     known[snapshot_key] = recovered
                     atomic_write_json(checkpoint_path, checkpoint)
+                    _test_pause_after_checkpoint()
                     source.update(status="recovered_snapshot", **recovered)
                     counts["recovered"] += 1
                 else:
@@ -295,6 +306,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
                         ] + [article_record]
                         known_articles[link] = article_record
                         atomic_write_json(checkpoint_path, checkpoint)
+                        _test_pause_after_checkpoint()
                         counts["article_pages_archived"] += 1
                     except Exception as article_exc:
                         counts["article_fetch_failed"] += 1
@@ -311,6 +323,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
                         ] + [article_record]
                         known_articles[link] = article_record
                         atomic_write_json(checkpoint_path, checkpoint)
+                        _test_pause_after_checkpoint()
             snapshot_lines = []
             for item in parsed:
                 snapshot_lines.append(json.dumps({
@@ -336,6 +349,7 @@ def collect(feed_urls: list[str], output_dir: Path, opener: Callable | None = No
             known[snapshot_key] = snapshot
             # Raw payload and immutable snapshot JSONL are durable before checkpoint commit.
             atomic_write_json(checkpoint_path, checkpoint)
+            _test_pause_after_checkpoint()
             source.update(status="acquired", **snapshot)
             counts["feeds_acquired"] += 1
             counts["items"] += len(parsed)
