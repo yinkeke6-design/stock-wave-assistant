@@ -54,3 +54,23 @@ def test_empty_range_is_retryable(tmp_path):
     assert first["status"] == "empty_unverified"
     assert second["status"] == "acquired_unverified"
     assert calls["n"] == 2
+
+
+def test_test_pause_hook_runs_only_after_durable_checkpoint(monkeypatch, tmp_path):
+    import scripts.collect_lhb_institutional_history as module
+
+    monkeypatch.setenv("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0.25")
+    pauses = []
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: pauses.append(seconds))
+
+    result = collect(
+        "20260101",
+        "20260131",
+        tmp_path,
+        provider=lambda **kwargs: [{"代码": "600000", "上榜原因": "测试"}],
+    )
+
+    assert result["status"] == "acquired_unverified"
+    assert pauses == [0.25]
+    checkpoint = json.loads((tmp_path / "collector_state.json").read_text(encoding="utf-8"))
+    assert checkpoint["completed_ranges"] == ["20260101:20260131"]
