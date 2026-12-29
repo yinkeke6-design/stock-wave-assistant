@@ -62,7 +62,8 @@ def test_duplicate_primary_keys_are_counted_and_not_written_twice(tmp_path):
     result=collect(['20261223'],tmp_path,providers={'limit_up':lambda date:[row,dict(row,涨跌幅=1.3)]})
     raw=[json.loads(x) for x in (tmp_path/'raw.jsonl').read_text().splitlines()]
     norm=[json.loads(x) for x in (tmp_path/'normalized.jsonl').read_text().splitlines()]
-    assert result['counts']['duplicate_primary_keys']==1
+    assert result['counts']['duplicate_rows_suppressed']==1
+    assert result['counts']['duplicate_primary_keys']==0
     assert len(raw)==len(norm)==1
     assert raw[0]['primary_key']==norm[0]['primary_key']
 
