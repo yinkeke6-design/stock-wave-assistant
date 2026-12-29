@@ -76,6 +76,23 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
         if saved.get('schema_version')!=1 or not isinstance(saved.get('completed_tasks'),list):
             raise ValueError('invalid collector checkpoint; refusing unsafe restart')
         completed=set(saved['completed_tasks'])
+        saved_counts=saved.get('completed_task_row_counts')
+        saved_hashes=saved.get('completed_task_row_hashes')
+        # Legacy checkpoints did not bind completed tasks to durable row identities.
+        # Re-query them rather than risk silently skipping data lost after checkpoint.
+        if not isinstance(saved_counts,dict) or not isinstance(saved_hashes,dict):
+            completed=set()
+            saved_counts={}
+            saved_hashes={}
+        elif (any(not isinstance(v,int) or v<1 for v in saved_counts.values())
+              or any(not isinstance(v,list) or not v
+                     or any(not isinstance(h,str) or len(h)!=64
+                            or any(ch not in '0123456789abcdef' for ch in h)
+                            for h in v) for v in saved_hashes.values())):
+            raise ValueError('invalid completed task integrity evidence; refusing unsafe restart')
+    else:
+        saved_counts={}
+        saved_hashes={}
     existing_keys=set(); cumulative_rows=0
     if data.exists():
         for line_no,line in enumerate(data.read_text(encoding='utf-8').splitlines(),1):
@@ -83,8 +100,25 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
             try: item=json.loads(line)
             except json.JSONDecodeError as exc: raise ValueError(f'invalid JSONL at line {line_no}: {exc}') from exc
             record=item.get('source_record',{})
-            existing_keys.add((item.get('security'),item.get('report_period'),item.get('feed'),_json_hash(record)))
+            digest=_json_hash(record)
+            stored_hash=item.get('source_record_hash')
+            if stored_hash and stored_hash!=digest:
+                raise ValueError(f'source_record_hash mismatch at line {line_no}')
+            existing_keys.add((item.get('security'),item.get('report_period'),item.get('feed'),digest))
             cumulative_rows+=1
+    # A completed checkpoint is trusted only when its exact source-row hashes remain durable.
+    actual_task_hashes={}
+    for sec,q,kind,digest in existing_keys:
+        actual_task_hashes.setdefault(_task_id(sec,q,kind),set()).add(digest)
+    for task_id in list(completed):
+        actual=actual_task_hashes.get(task_id,set())
+        expected=set(saved_hashes.get(task_id,[]))
+        if len(actual)!=saved_counts.get(task_id) or actual!=expected:
+            if not actual.issubset(expected):
+                raise ValueError(f'durable rows differ from checkpoint for {task_id}; refusing unsafe resume')
+            completed.discard(task_id)
+            saved_counts.pop(task_id,None)
+            saved_hashes.pop(task_id,None)
     tasks=[]; counts={'rows':0,'new_rows':0,'duplicate_rows':0,'empty_unverified':0,'failed':0,'skipped_completed':0}
     feed_names=dict(FEEDS)
     with data.open('a',encoding='utf-8') as out:
@@ -96,6 +130,14 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
                         tasks.append({'security':sec,'report_period':q,'feed':kind,'status':'skipped_completed'})
                         counts['skipped_completed']+=1
                         continue
+                    # Persist an attempt boundary before the provider call. This makes
+                    # forced termination recoverable even when the upstream API stalls
+                    # or returns an empty/failed response before the post-attempt write.
+                    _atomic_json(checkpoint,{'schema_version':1,'completed_tasks':sorted(completed),
+                        'completed_task_row_counts':saved_counts,
+                        'completed_task_row_hashes':saved_hashes,
+                        'in_progress_task':task_id,
+                        'updated_at':datetime.now(timezone.utc).isoformat()})
                     rows=None; err=None; attempts=0
                     for attempts in range(1,retries+1):
                         try:
@@ -129,11 +171,18 @@ def collect(securities,quarters,outdir,providers=None,retries=3,sleep_seconds=1.
                         counts['rows']+=len(rows); counts['new_rows']+=added; counts['duplicate_rows']+=duplicates
                         # Only a non-empty successful provider response is terminal.
                         completed.add(task_id)
+                        row_hashes=sorted({_json_hash(row) for row in rows})
+                        saved_counts[task_id]=len(row_hashes)
+                        saved_hashes[task_id]=row_hashes
                     tasks.append(task)
-                    # Persist the completed-task set only after corresponding rows
-                    # have been flushed and fsync'd; empty/failed tasks stay retryable.
+                    # Persist task row counts with completion state. On restart, a missing
+                    # or truncated JSONL task is invalidated and fetched again.
                     _atomic_json(checkpoint,{'schema_version':1,'completed_tasks':sorted(completed),
+                        'completed_task_row_counts':saved_counts,
+                        'completed_task_row_hashes':saved_hashes,
                         'updated_at':datetime.now(timezone.utc).isoformat()})
+                    pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0'))
+                    if pause>0: time.sleep(pause)
     manifest={'dataset_id':'shareholder_top10_and_control_changes',
         'sources':['AkShare.stock_gdfx_top_10_em','AkShare.stock_gdfx_free_top_10_em'],
         'securities':securities,'quarters':quarters,'tasks':tasks,'counts':counts,
