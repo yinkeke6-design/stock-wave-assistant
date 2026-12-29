@@ -58,7 +58,7 @@ def call_retry(fn,kwargs,retries,delay,timeout_seconds):
 def _atomic_json(path, payload):
     path = Path(path)
     temp = path.with_name(path.name + ".tmp")
-    encoded = (json.dumps(payload, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+    encoded = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     with temp.open("wb") as stream:
         stream.write(encoded)
         stream.flush()
