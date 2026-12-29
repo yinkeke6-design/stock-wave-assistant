@@ -173,6 +173,9 @@ def collect(trade_date, outdir, commodities=None, providers=None):
                 for item in checkpoint["snapshots"]
             ]
         known[snapshot_key] = snapshot
+        checkpoint["in_progress_feed"] = None
+        checkpoint["last_attempt"] = {"feed": feed, "status": "candidate_rows_acquired", "attempted_at": captured}
+        checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
         atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
         if pause > 0:
