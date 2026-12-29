@@ -40,11 +40,19 @@ def test_nonempty_short_page_continues_even_when_totalpages_says_stop():
     assert m.has_more_pages([], total_pages=1, page=2, page_size=30) is False
 
 
-def test_source_publication_timestamp_is_not_promoted_to_pit():
+def test_timezone_aware_source_publication_timestamp_is_preserved_as_pit():
     fields = m.pit_fields("2024-03-20T16:00:00+00:00")
     assert fields["source_publish_timestamp"] == "2024-03-20T16:00:00+00:00"
-    assert fields["first_public_at"] is None
+    assert fields["source_public_at"] == "2024-03-21T00:00:00+08:00"
+    assert fields["first_public_at"] == "2024-03-21T00:00:00+08:00"
     assert fields["known_at"] is None
+    assert fields["time_semantics_verified"] is True
+
+
+def test_date_only_source_publication_stays_unknown():
+    fields = m.pit_fields("2024-03-20")
+    assert fields["source_public_at"] == "UNKNOWN"
+    assert fields["first_public_at"] is None
     assert fields["time_semantics_verified"] is False
 
 
