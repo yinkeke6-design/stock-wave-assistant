@@ -93,15 +93,22 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
             raise ValueError("invalid collector checkpoint; refusing unsafe restart")
         completed = set(saved["completed_tasks"])
         saved_counts = saved.get("completed_task_row_counts")
-        # Legacy checkpoints did not bind completed tasks to durable row counts.
+        saved_hashes = saved.get("completed_task_row_hashes")
+        # Legacy checkpoints did not bind completed tasks to durable row identities.
         # Re-query them rather than risk silently skipping data lost after checkpoint.
-        if not isinstance(saved_counts, dict):
+        if not isinstance(saved_counts, dict) or not isinstance(saved_hashes, dict):
             completed = set()
             saved_counts = {}
-        elif any(not isinstance(v, int) or v < 1 for v in saved_counts.values()):
-            raise ValueError("invalid completed_task_row_counts; refusing unsafe restart")
+            saved_hashes = {}
+        elif (any(not isinstance(v, int) or v < 1 for v in saved_counts.values())
+              or any(not isinstance(v, list) or not v
+                     or any(not isinstance(h, str) or len(h) != 64
+                            or any(ch not in "0123456789abcdef" for ch in h)
+                            for h in v) for v in saved_hashes.values())):
+            raise ValueError("invalid completed task integrity evidence; refusing unsafe restart")
     else:
         saved_counts = {}
+        saved_hashes = {}
     existing_keys: set[tuple[str, str, str]] = set()
     cumulative_rows = 0
     if data_path.exists():
@@ -112,18 +119,26 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
                 item = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"invalid JSONL at line {line_no}: {exc}") from exc
-            digest = item.get("source_record_hash") or _record_hash(item.get("source_record", {}))
+            digest = _record_hash(item.get("source_record", {}))
+            stored_hash = item.get("source_record_hash")
+            if stored_hash and stored_hash != digest:
+                raise ValueError(f"source_record_hash mismatch at line {line_no}")
             existing_keys.add((item.get("report_period"), item.get("holder_category"), digest))
             cumulative_rows += 1
-    # Trust a completed task only if every expected source row is still durable.
-    actual_task_counts: dict[str, int] = {}
-    for report_period, holder_category, _digest in existing_keys:
+    # Trust a completed task only when its exact source-row hashes remain durable.
+    actual_task_hashes: dict[str, set[str]] = {}
+    for report_period, holder_category, digest in existing_keys:
         task_id = f"{report_period}|{holder_category}"
-        actual_task_counts[task_id] = actual_task_counts.get(task_id, 0) + 1
+        actual_task_hashes.setdefault(task_id, set()).add(digest)
     for task_id in list(completed):
-        if actual_task_counts.get(task_id, 0) != saved_counts.get(task_id):
+        actual = actual_task_hashes.get(task_id, set())
+        expected = set(saved_hashes.get(task_id, []))
+        if len(actual) != saved_counts.get(task_id) or actual != expected:
+            if not actual.issubset(expected):
+                raise ValueError(f"durable rows differ from checkpoint for {task_id}; refusing unsafe resume")
             completed.discard(task_id)
             saved_counts.pop(task_id, None)
+            saved_hashes.pop(task_id, None)
     tasks: list[dict[str, Any]] = []
     counts = {"rows": 0, "new_rows": 0, "duplicate_rows": 0,
               "empty_unverified": 0, "failed": 0, "skipped_completed": 0}
@@ -192,12 +207,15 @@ def collect(dates: list[str], categories: tuple[str, ...], output_dir: Path,
                     counts["new_rows"] += added
                     counts["duplicate_rows"] += duplicates
                     completed.add(task_id)
-                    saved_counts[task_id] = len({_record_hash(row) for row in result})
+                    row_hashes = sorted({_record_hash(row) for row in result})
+                    saved_counts[task_id] = len(row_hashes)
+                    saved_hashes[task_id] = row_hashes
                 tasks.append(task)
                 _atomic_json(checkpoint_path, {
                     "schema_version": 1,
                     "completed_tasks": sorted(completed),
                     "completed_task_row_counts": saved_counts,
+                    "completed_task_row_hashes": saved_hashes,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 })
     manifest = {
