@@ -242,6 +242,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
         for domain in SEARCHES:
             domain_rows=[row for row in normalized_rows if row.get('dataset_id')==domain]
             domain_raw=[]
+            domain_raw_ids=set()
             for page_row in raw_pages_rows:
                 if page_row.get('dataset_id')!=domain:
                     continue
@@ -249,8 +250,12 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                     aid=str(item.get('announcementId') or '').strip()
                     if not aid:
                         continue
+                    source_record_id=f'{domain}:{aid}'
+                    if source_record_id in domain_raw_ids:
+                        continue
+                    domain_raw_ids.add(source_record_id)
                     domain_raw.append({
-                        'source_record_id':f'{domain}:{aid}','dataset_id':domain,
+                        'source_record_id':source_record_id,'dataset_id':domain,
                         'announcementTime':item.get('announcementTime'),
                         'source_url':BASE+str(item.get('adjunctUrl') or '').lstrip('/'),
                         'captured_at':page_row.get('captured_at'),'source_record':item
@@ -307,7 +312,11 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                          'normalized':{'path':'normalized.jsonl','sha256':hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
                 'tests':{'unit_tests_passed':os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1',
                          'unit_test_run_id':run_id if os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1' else None,
-                         'live_api_passed':bool(domain_raw),'live_run_id':run_id if domain_raw else None,
+                         'live_api_passed':bool(domain_raw) and not any(
+                             error.get('dataset_id')==domain
+                             or (isinstance(error.get('task'),dict) and error['task'].get('dataset_id')==domain)
+                             for error in errors
+                         ),'live_run_id':run_id if domain_raw else None,
                          'forced_kill_resume_passed':False},
                 'primary_key_fields':['dataset_id','announcement_id'],
                 'strict_pit_ready':False
