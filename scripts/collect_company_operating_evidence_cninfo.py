@@ -90,7 +90,7 @@ def _load_verified_output(root, data_path):
         temp = data_path.with_name(data_path.name + '.repair.tmp')
         with temp.open('w', encoding='utf-8') as handle:
             for line in valid_lines:
-                handle.write(line + '\\n')
+                handle.write(line + '\n')
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temp, data_path)
