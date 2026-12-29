@@ -293,3 +293,11 @@ PR #188之后继续扫描两个同构长任务采集器，确认它们同样存�
 2. PR #191（法律主体/证券生命周期/控制权候选）：新增raw页page_size身份、raw页→公告JSONL行完整性核验、PDF SHA-256校验、无效记录原子剔除及失效完成任务第一页重取；新增删除已完成JSONL行的故障注入测试。当前HEAD c21fdaab7a37574f409e741fdf928566697bea85；pytest run 52230864775仍在运行。尚未计测试通过。
 
 这两项仍为Draft PR。PR #190/#191测试未完成，不计入任何域合同通过数。修复不证明公告版本关系、法律事件事实、全历史覆盖或严格PIT。此前PR #188的Cloudflare Pages预览build failure仍未查明，不能视为通过；无生产部署。
+
+
+## 2026-12-30 新发现：CNINFO公告时间字段被错误提升为严格PIT证据
+- 在 PR #190（`announcement_correction_version_history` / `financial_statement_restatement_versions`）复核实际采集代码时发现：`announcementTime` / `announcementTimeStr` 曾被直接转换为 `source_public_at` 和 `first_public_at`，并用同一字段生成 `source_public_at_evidence`。这只能证明接口返回了一个公告时间字段，不能证明它等于首次公开时间。
+- 该逻辑还允许有候选行时把域 manifest 的 `strict_pit_ready` 计算为 true，即使 `coverage.complete=false`、版本关系未核实。此处属于时间语义误判，不是缺少更多历史逐条核对。
+- PR #190 已修复：保留 `source_published_at_raw` 原始值；`source_public_at=UNKNOWN`、`first_public_at=null`；不生成source-public证据；`strict_pit_ready=false`。新增回归测试。
+- 修复提交：`49e79ac1f402b41ab9059b03f1c39d10699ceae7`；测试提交：`81d97ec7f7cd2cf9ab1b862df60d52ee85d2a793`。
+- 当前 HEAD 的测试 Run 52551707394 尚在运行；真实 CNINFO 有界烟测 Run 52551707367 已成功，返回1条记录、totalRecord=4、totalpages=4（只证明接口可用，不证明全页/全历史覆盖）。因此本次不提升任何域的合同通过数。
