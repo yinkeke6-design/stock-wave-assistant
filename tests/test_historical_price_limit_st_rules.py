@@ -106,3 +106,22 @@ def test_contract_artifacts_separate_price_limit_credentials_from_st_evidence(tm
     assert price_manifest["counts"]["blocked_credentials"] == 1
     assert price_manifest["tests"]["live_api_passed"] is False
     assert price_manifest["coverage"]["complete"] is False
+
+
+def test_baostock_universe_excludes_shanghai_index_series():
+    import scripts.collect_historical_price_limit_st_rules as mod
+    class Result:
+        error_code = "0"
+        def __init__(self, rows): self.rows, self.index = rows, -1
+        def next(self):
+            self.index += 1
+            return self.index < len(self.rows)
+        def get_row_data(self): return self.rows[self.index]
+    class Session:
+        def query_trade_dates(self, **kwargs): return Result([["2026-12-23", "1"]])
+        def query_all_stock(self, **kwargs):
+            return Result([["sh.000001"], ["sh.000002"], ["sh.600000"],
+                           ["sz.000001"], ["sz.399001"], ["sz.300750"]])
+    dates, securities = mod.fetch_baostock_inputs("2026-12-23", "2026-12-23", session=Session())
+    assert dates == ["20261223"]
+    assert securities == ["sh.600000", "sz.000001", "sz.300750"]
