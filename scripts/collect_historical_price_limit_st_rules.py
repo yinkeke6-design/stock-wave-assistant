@@ -121,14 +121,14 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             domain_tasks=[task for task in tasks if task.get('dataset_id')==domain]
             raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'
             checkpoint_path=domain_root/'checkpoint.json'
-            raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\\n' for row in domain_rows)
+            raw_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows)
             normalized_text=raw_text
             for path,value in ((raw_path,raw_text),(normalized_path,normalized_text)):
                 with path.open('w',encoding='utf-8') as handle:
                     handle.write(value); handle.flush(); os.fsync(handle.fileno())
             checkpoint_payload={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
             with checkpoint_path.open('w',encoding='utf-8') as handle:
-                handle.write(json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\\n'); handle.flush(); os.fsync(handle.fileno())
+                handle.write(json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\n'); handle.flush(); os.fsync(handle.fileno())
             task_manifest=[]
             for index,task in enumerate(domain_tasks,1):
                 evidence_path=domain_root/'task-evidence'/f'task-{index:04d}.json'
@@ -136,7 +136,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                 evidence={'source_url':source_url,'dataset_id':domain,'task':task,
                           'collector_manifest_sha256':hashlib.sha256((root/'manifest.json').read_bytes()).hexdigest()}
                 with evidence_path.open('w',encoding='utf-8') as handle:
-                    handle.write(json.dumps(evidence,ensure_ascii=False,indent=2)+'\\n'); handle.flush(); os.fsync(handle.fileno())
+                    handle.write(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n'); handle.flush(); os.fsync(handle.fileno())
                 task_manifest.append({**task,'evidence':{'path':f'task-evidence/{evidence_path.name}',
                     'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
             shutil.copyfile(Path(__file__),domain_root/'collector.py')
@@ -173,7 +173,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                 'primary_key_fields':['dataset_id','source_record_id'],'strict_pit_ready':False
             }
             with (domain_root/'manifest.json').open('w',encoding='utf-8') as handle:
-                handle.write(json.dumps(package_manifest,ensure_ascii=False,indent=2)+'\\n'); handle.flush(); os.fsync(handle.fileno())
+                handle.write(json.dumps(package_manifest,ensure_ascii=False,indent=2)+'\n'); handle.flush(); os.fsync(handle.fileno())
     return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__)
@@ -191,8 +191,8 @@ def main():
    dates,securities=fetch_baostock_inputs(a.start_date,a.end_date)
    if a.max_securities>0: securities=securities[:a.max_securities]
    root=Path(a.output_dir); root.mkdir(parents=True,exist_ok=True)
-   (root/'trade_dates.txt').write_text('\\n'.join(dates)+'\\n',encoding='utf-8')
-   (root/'securities.txt').write_text('\\n'.join(securities)+'\\n',encoding='utf-8')
+   (root/'trade_dates.txt').write_text('\\n'.join(dates)+'\n',encoding='utf-8')
+   (root/'securities.txt').write_text('\\n'.join(securities)+'\n',encoding='utf-8')
   else:
    if not a.trade_dates_file or not a.securities_file: raise ValueError('provide input files or --build-inputs-from-baostock')
    dates=read_dates(a.trade_dates_file); securities=read_lines(a.securities_file)
