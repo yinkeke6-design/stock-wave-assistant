@@ -105,6 +105,31 @@ def query_page(market, lo, hi, page, page_size):
     payload["announcements"] = announcements
     return payload
 
+def validate_archived_pdf_records(root: Path, records):
+    """Return durable, hash-valid PDF records and records requiring source re-fetch."""
+    root = root.resolve()
+    valid, invalid = [], []
+    for record in records:
+        if not isinstance(record, dict):
+            invalid.append({"record": record, "reason": "record is not an object"})
+            continue
+        relative = record.get("pdf_path")
+        target = (root / relative).resolve() if isinstance(relative, str) and relative else None
+        if target is None or root not in target.parents:
+            invalid.append({"record": record, "reason": "PDF path missing or escapes archive root"})
+            continue
+        try:
+            body = target.read_bytes()
+        except OSError:
+            invalid.append({"record": record, "reason": "PDF file missing or unreadable"})
+            continue
+        actual = hashlib.sha256(body).hexdigest()
+        if not body.startswith(b"%PDF") or actual != record.get("sha256"):
+            invalid.append({"record": record, "reason": "PDF signature or SHA-256 mismatch"})
+            continue
+        valid.append(record)
+    return valid, invalid
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--start-date", required=True)
@@ -127,6 +152,27 @@ def main():
         "schema_version": 1, "source": "CNINFO", "source_api": API,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "queried_windows": [], "records": [], "errors": [], "strict_pit_ready": False}
+    valid_records, invalid_records = validate_archived_pdf_records(root, manifest["records"])
+    if invalid_records:
+        manifest["records"] = valid_records
+        # Completed pages cannot be trusted if any archived PDF is missing or altered.
+        # Re-scan recorded windows; valid PDFs remain and are skipped by announcement ID.
+        for window_record in manifest["queried_windows"]:
+            window_record["complete"] = False
+            window_record["next_page"] = 1
+            window_record["pages_ok"] = 0
+            window_record["records_seen"] = 0
+        for invalid in invalid_records:
+            record = invalid["record"]
+            announcement_id = record.get("announcementId") if isinstance(record, dict) else None
+            if announcement_id not in (None, ""):
+                error_key = f"pdf:{announcement_id}"
+                if not any(e.get("error_key") == error_key and e.get("resolved") is not True for e in manifest["errors"]):
+                    manifest["errors"].append({
+                        "error_key": error_key, "resolved": False,
+                        "announcementId": str(announcement_id),
+                        "error": f"archived PDF integrity check failed: {invalid['reason']}",
+                    })
     known = {str(x["announcementId"]) for x in manifest["records"]}
     windows_by_key = {(x["market"], x["start"], x["end"]): x for x in manifest["queried_windows"]}
     for market in markets:
