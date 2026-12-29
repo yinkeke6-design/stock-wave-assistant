@@ -77,13 +77,55 @@ def post_all(token,api_name,params,fields,page_size=5000):
         if len(batch)<page_size: break
         offset+=page_size
     return rows
-def fetch_baostock_st(symbols,start,end,trade_dates,session=None):
+def _atomic_json(path, payload):
+    path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
+    temp=path.with_name(path.name+'.tmp')
+    with temp.open('w',encoding='utf-8') as handle:
+        json.dump(payload,handle,ensure_ascii=False,indent=2); handle.write('\n')
+        handle.flush(); os.fsync(handle.fileno())
+    os.replace(temp,path)
+    try:
+        fd=os.open(str(path.parent),os.O_RDONLY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+    except OSError: pass
+
+def _read_jsonl(path):
+    path=Path(path)
+    if not path.is_file(): return []
+    rows=[]
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.strip(): rows.append(json.loads(line))
+    return rows
+
+def _append_jsonl(path, row):
+    path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
+    with path.open('a',encoding='utf-8') as handle:
+        handle.write(json.dumps(row,ensure_ascii=False)+'\n')
+        handle.flush(); os.fsync(handle.fileno())
+
+def fetch_baostock_st(symbols,start,end,trade_dates,session=None,checkpoint_path=None,data_path=None,completed_symbols=None):
     if session is None:
         bs=importlib.import_module('baostock'); login=bs.login()
         if getattr(login,'error_code','0')!='0': raise RuntimeError('BaoStock login failed: '+str(getattr(login,'error_msg','unknown')))
         session=bs
     out=[]; tasks=[]; target=set(trade_dates)
+    completed_symbols = completed_symbols if completed_symbols is not None else set()
+    existing_ids={str(row.get('source_record_id')) for row in _read_jsonl(data_path)} if data_path else set()
+    checkpoint={}
+    if checkpoint_path and Path(checkpoint_path).is_file():
+        try: checkpoint=json.loads(Path(checkpoint_path).read_text(encoding='utf-8'))
+        except (OSError,json.JSONDecodeError): checkpoint={}
     for symbol in symbols:
+        if symbol in completed_symbols:
+            tasks.append({'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'skipped_completed','row_count':0})
+            continue
+        checkpoint.update({'schema_version':1,'in_progress_task':{'dataset_id':'historical_st_board_rules','symbol':symbol},
+                           'completed_st_symbols':sorted(completed_symbols),
+                           'updated_at':datetime.now(timezone.utc).isoformat()})
+        if checkpoint_path: _atomic_json(checkpoint_path,checkpoint)
+        pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
+        if pause>0: time.sleep(min(pause,30))
         try:
             rs=session.query_history_k_data_plus(symbol,ST_FIELDS,start_date=start,end_date=end,frequency='d',adjustflag='3')
             if getattr(rs,'error_code','0')!='0': raise RuntimeError(str(getattr(rs,'error_msg','BaoStock query failed')))
@@ -94,10 +136,26 @@ def fetch_baostock_st(symbols,start,end,trade_dates,session=None):
                 day,code,tradestatus,is_st=row
                 if day.replace('-','') not in target: continue
                 if tradestatus not in ('0','1') or is_st not in ('0','1'): raise RuntimeError('unknown BaoStock tradestatus/isST value')
-                out.append({'dataset_id':'historical_st_board_rules','source_record_id':f'historical_st_board_rules:{code}:{day}','report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':day,'symbol':code,'risk_warning':is_st=='1','is_trading':tradestatus=='1','status':'suspended' if tradestatus=='0' else ('st' if is_st=='1' else 'normal'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'BaoStock.isST','source_record':{'date':day,'code':code,'tradestatus':tradestatus,'isST':is_st}}); n+=1
-            tasks.append({'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'candidate_rows_acquired' if n else 'empty_unverified','row_count':n})
-        except Exception as e: tasks.append({'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'failed','error':f'{type(e).__name__}: {e}'})
+                record={'dataset_id':'historical_st_board_rules','source_record_id':f'historical_st_board_rules:{code}:{day}','report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':day,'symbol':code,'risk_warning':is_st=='1','is_trading':tradestatus=='1','status':'suspended' if tradestatus=='0' else ('st' if is_st=='1' else 'normal'),'first_public_at':None,'known_at':None,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'BaoStock.isST','source_record':{'date':day,'code':code,'tradestatus':tradestatus,'isST':is_st}}
+                if record['source_record_id'] not in existing_ids:
+                    if data_path: _append_jsonl(data_path,record)
+                    out.append(record); existing_ids.add(record['source_record_id'])
+                n+=1
+            task={'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'candidate_rows_acquired' if n else 'empty_unverified','row_count':n}
+            tasks.append(task)
+            if n: completed_symbols.add(symbol)
+            checkpoint.update({'in_progress_task':None,'completed_st_symbols':sorted(completed_symbols),
+                               'last_attempt':task,'updated_at':datetime.now(timezone.utc).isoformat()})
+            if checkpoint_path: _atomic_json(checkpoint_path,checkpoint)
+        except Exception as e:
+            task={'symbol':symbol,'dataset_id':'historical_st_board_rules','status':'failed','error':f'{type(e).__name__}: {e}'}
+            tasks.append(task)
+            checkpoint.update({'in_progress_task':None,'last_attempt':task,
+                               'completed_st_symbols':sorted(completed_symbols),
+                               'updated_at':datetime.now(timezone.utc).isoformat()})
+            if checkpoint_path: _atomic_json(checkpoint_path,checkpoint)
     return out,tasks
+
 def collect(dates,securities,outdir,token=None,baostock_session=None,contract_artifact_root=None):
     if not dates or not securities: raise ValueError('dates and securities required')
     root=Path(outdir); root.mkdir(parents=True,exist_ok=True); data=root/'price_limit_st_status.jsonl'
