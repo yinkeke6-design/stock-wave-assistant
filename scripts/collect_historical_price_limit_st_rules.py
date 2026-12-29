@@ -266,7 +266,8 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             'st_status_rows':sum(x.get('dataset_id')=='historical_st_board_rules' for x in all_rows),
             'empty_unverified':sum(t.get('status')=='empty_unverified' for t in tasks),
             'failed':sum(t.get('status')=='failed' for t in tasks),
-            'blocked_credentials':sum(t.get('status')=='blocked_credentials' for t in tasks)}
+            'blocked_credentials':sum(t.get('status')=='blocked_credentials' for t in tasks),
+            'blocked_provider':sum(t.get('status')=='blocked_provider' for t in tasks)}
     manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],
               'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),
               'date_range':[min(dates),max(dates)],'security_count':len(securities),
@@ -360,6 +361,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                 'counts':{'failed':sum(t.get('status')=='failed' for t in domain_tasks),
                           'empty_unverified':sum(t.get('status')=='empty_unverified' for t in domain_tasks),
                           'blocked_credentials':sum(t.get('status')=='blocked_credentials' for t in domain_tasks),
+                          'blocked_provider':sum(t.get('status')=='blocked_provider' for t in domain_tasks),
                           'duplicate_primary_keys':0},
                 'coverage':{'complete':False,
                             'universe':'BaoStock end-date available universe or Tushare stk_limit daily rows; delisted/historical universe not proven',
