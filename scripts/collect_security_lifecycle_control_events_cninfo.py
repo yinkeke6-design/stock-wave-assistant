@@ -229,6 +229,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
      raw_rows.append({'dataset_id':domain,'source_record_id':source_id,
                       'announcementTime':item.get('announcementTime'),
                       'announcementTimeStr':item.get('announcementTimeStr'),
+                      'announcementTime_normalized':parse_cninfo_publication_timestamp(item.get('announcementTime') or item.get('announcementTimeStr')),
                       'source_url':API,'source_record':item,
                       'captured_at':page_row.get('captured_at')})
    raw_path=domain_root/'raw.jsonl'; normalized_path=domain_root/'normalized.jsonl'; checkpoint_path=domain_root/'checkpoint.json'
@@ -258,12 +259,14 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
     row['known_at_evidence']={'path':f'row-evidence/{known_name}',
        'sha256':hashlib.sha256(known_path.read_bytes()).hexdigest()}
     source_public_at=row.get('source_public_at')
-    raw_timestamp_field='announcementTime' if raw_record.get('announcementTime') else 'announcementTimeStr'
+    raw_timestamp_field='announcementTime_normalized'
     if source_public_at not in (None,'','UNKNOWN') and raw_record.get(raw_timestamp_field):
      public_name='source-public-'+hashlib.sha256(str(record_id).encode()).hexdigest()[:20]+'.json'
      public_path=row_evidence_dir/public_name
      write_durable(public_path,json.dumps({'source_url':API,'source_record_id':record_id,
         'source_public_at':source_public_at,'raw_timestamp_field':raw_timestamp_field,
+        'source_timestamp_raw_field':'announcementTime' if raw_record.get('announcementTime') else 'announcementTimeStr',
+        'timezone_assumption':'Asia/Shanghai for naive CNINFO local timestamps',
         'raw_record_sha256':raw_record_hash},ensure_ascii=False,indent=2)+'\n')
      row['source_public_at_evidence']={'path':f'row-evidence/{public_name}',
         'sha256':hashlib.sha256(public_path.read_bytes()).hexdigest()}
