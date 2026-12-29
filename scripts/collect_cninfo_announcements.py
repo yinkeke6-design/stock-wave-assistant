@@ -171,6 +171,13 @@ def main():
         raise SystemExit("markets must be a comma-separated subset of sz,sh,bj")
     root = Path(a.output); pdf_dir = root / "pdf"; pdf_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = root / "manifest.json"
+    checkpoint_path = root / "checkpoint.json"
+    checkpoint_state = json.loads(checkpoint_path.read_text("utf-8")) if checkpoint_path.exists() else {
+        "schema_version": 1, "completed_pages": [], "attempted_task_ids": [],
+        "in_progress_task": None, "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    checkpoint_state.setdefault("completed_pages", [])
+    checkpoint_state.setdefault("attempted_task_ids", [])
     manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {
         "schema_version": 1, "source": "CNINFO", "source_api": API,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -214,6 +221,14 @@ def main():
                 prepare_window_checkpoint(window_record, a.page_size)
                 page = int(window_record.get("next_page", 1))
                 while page <= a.max_pages:
+                    page_task_id=f"{market}|{lo.isoformat()}|{hi.isoformat()}|{page}|{a.page_size}"
+                    checkpoint_state["in_progress_task"]={"task_id":page_task_id,"market":market,
+                        "start":lo.isoformat(),"end":hi.isoformat(),"page":page}
+                    checkpoint_state["updated_at"]=datetime.now(timezone.utc).isoformat()
+                    checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+"\\n","utf-8")
+                    with checkpoint_path.open("rb") as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
+                    pause=float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS","0") or 0)
+                    if pause>0: time.sleep(min(pause,30))
                     payload = query_page(market, lo, hi, page, a.page_size)
                     query_error_key = f"query:{market}:{lo}:{hi}:{page}"
                     for old_error in manifest["errors"]:
@@ -267,6 +282,14 @@ def main():
                             page_failed = True
                             manifest["errors"].append({"error_key": f"pdf:{aid}", "resolved": False, "announcementId": aid, "url": pdf_url, "window": window, "page": page, "error": str(exc)})
                     window_record["unique_announcement_ids"] = sorted(window_ids)
+                    checkpoint_state["attempted_task_ids"]=sorted(set(checkpoint_state.get("attempted_task_ids",[]))|{page_task_id})
+                    if not page_failed:
+                        checkpoint_state["completed_pages"]=sorted(set(checkpoint_state.get("completed_pages",[]))|{page_task_id})
+                    checkpoint_state["in_progress_task"]=None
+                    checkpoint_state["last_attempt"]={"task_id":page_task_id,"status":"partial" if page_failed else "acquired"}
+                    checkpoint_state["updated_at"]=datetime.now(timezone.utc).isoformat()
+                    checkpoint_path.write_text(json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+"\\n","utf-8")
+                    with checkpoint_path.open("rb") as checkpoint_handle: os.fsync(checkpoint_handle.fileno())
                     if not has_more_pages(rows, total_pages, page, a.page_size):
                         total_record_raw = payload.get("totalRecord", payload.get("totalRecordNum"))
                         total_record = int(total_record_raw) if total_record_raw is not None else -1
