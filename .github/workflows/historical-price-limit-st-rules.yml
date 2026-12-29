@@ -53,8 +53,8 @@ jobs:
         run: |
           mkdir -p artifacts/price-limit-st-rules-source-smoke
           SMOKE_DATE="${END_DATE//-/}"
-          printf '%s\\n' "$SMOKE_DATE" > artifacts/price-limit-st-rules-source-smoke/trade_dates.txt
-          printf 'sh.600000\\nsz.000001\\n' > artifacts/price-limit-st-rules-source-smoke/securities.txt
+          printf '%s\n' "$SMOKE_DATE" > artifacts/price-limit-st-rules-source-smoke/trade_dates.txt
+          printf 'sh.600000\nsz.000001\n' > artifacts/price-limit-st-rules-source-smoke/securities.txt
       - name: Run bounded provider probe and record explicit source blocks
         run: >-
           python scripts/collect_historical_price_limit_st_rules.py
