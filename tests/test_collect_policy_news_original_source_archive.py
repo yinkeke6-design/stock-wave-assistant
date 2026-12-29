@@ -2,7 +2,7 @@ from pathlib import Path
 import io
 import pytest
 from scripts.collect_policy_news_original_source_archive import (
-    collect, parse_feed, validate_url
+    collect, parse_feed, parse_official_source, validate_url
 )
 
 RSS = b"""<?xml version='1.0'?><rss><channel><item><title>Policy A</title><link>https://www.gov.cn/a</link><pubDate>Tue, 22 Dec 2026 08:00:00 GMT</pubDate></item></channel></rss>"""
@@ -83,3 +83,33 @@ def test_failed_feed_is_not_checkpointed_and_can_retry(tmp_path):
     recovered = collect(["https://www.gov.cn/rss.xml"], tmp_path, opener=succeed)
     assert recovered["counts"]["feeds_acquired"] == 1
     assert recovered["counts"]["failed"] == 0
+
+
+def test_parse_official_html_index_preserves_official_links_and_source_time():
+    html = b"""<!doctype html><html><body>
+    <a href="/zhengce/2026-12/29/content_7000001.htm">
+      <span>2026-12-29</span> State Council policy notice
+    </a>
+    <a href="https://example.com/not-official">Ignore external link</a>
+    </body></html>"""
+    rows = parse_official_source(html, "https://www.gov.cn/zhengce/zuixin/")
+    assert len(rows) == 1
+    assert rows[0]["link"] == "https://www.gov.cn/zhengce/2026-12/29/content_7000001.htm"
+    assert "State Council policy notice" in rows[0]["title"]
+
+
+def test_collect_archives_official_html_as_html(tmp_path):
+    html = b"""<!doctype html><html><body>
+    <a href="/notice/1.htm">Policy notice</a>
+    </body></html>"""
+    class Response(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *args): self.close()
+    def opener(request, timeout):
+        return Response(html)
+    result = collect(["https://www.gov.cn/zhengce/zuixin/"], tmp_path, opener=opener)
+    assert result["counts"]["feeds_acquired"] == 1
+    assert result["counts"]["items"] == 1
+    raw_file = tmp_path / result["sources"][0]["raw_file"]
+    assert raw_file.suffix == ".html"
+    assert raw_file.read_bytes() == html
