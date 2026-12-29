@@ -55,3 +55,20 @@ def test_completed_partition_hash_mismatch_is_recollected(tmp_path):
     assert calls == ["19900101"]
     assert result["counts"]["candidate_dates"] == 1
     assert result["counts"]["rows"] == 1
+
+ 
+def test_checkpoint_pause_hook_runs_after_date_commit(monkeypatch, tmp_path):
+    import json
+    import scripts.collect_research_visits_history as module
+
+    monkeypatch.setenv("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0.25")
+    pauses = []
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: pauses.append(seconds))
+    result = collect(
+        "20261223", tmp_path,
+        provider=lambda date: [{"代码": "600000", "接待日期": "2026-12-23", "公告日期": "2026-12-23"}],
+    )
+    checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert result["row_count"] == 1
+    assert "20261223" in checkpoint["completed_dates"]
+    assert pauses[-1] == 0.25
