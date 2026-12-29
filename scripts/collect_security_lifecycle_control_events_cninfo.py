@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect CNINFO candidate notices for security lifecycle and issuer control changes."""
 from __future__ import annotations
-import argparse,hashlib,json,random,time,os
+import argparse,hashlib,json,random,time,os,shutil
 from datetime import date,datetime,timezone
 from pathlib import Path
 from urllib.parse import urlencode
