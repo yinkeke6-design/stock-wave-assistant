@@ -290,6 +290,6 @@ def test_cninfo_epoch_publication_time_has_hashed_raw_record_evidence(tmp_path, 
     assert row["source_public_at"] == row["first_public_at"]
     assert evidence["raw_timestamp_field"] == "announcementTime"
     assert evidence["raw_record_sha256"] == hashlib.sha256(
-        (next(line for line in raw_lines if json.loads(line)["source_record_id"] == row["source_record_id"]) + "\\n").encode()
+        (next(line for line in raw_lines if json.loads(line)["source_record_id"] == row["source_record_id"]) + "\n").encode()
     ).hexdigest()
     assert row["known_at"] == evidence["known_at"]
