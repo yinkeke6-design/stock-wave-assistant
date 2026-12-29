@@ -213,7 +213,10 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
         st_tasks=[{'dataset_id':'historical_st_board_rules','status':'failed',
                    'symbol':'*','row_count':0,
                    'error':f'{type(exc).__name__}: {exc}'}]
-        checkpoint.update({'in_progress_task':None,'last_attempt':st_tasks[0],
+        blocked_symbol=(checkpoint.get('in_progress_task') or {}).get('symbol') or (securities[0] if securities else '*')
+        checkpoint.update({'in_progress_task':None,
+                           'last_attempt':{'symbol':blocked_symbol,'status':'blocked_provider',
+                                           'error':f'{type(exc).__name__}: {exc}'},
                            'updated_at':datetime.now(timezone.utc).isoformat()})
         _atomic_json(checkpoint_path,checkpoint)
     persisted_ids={str(row.get('source_record_id')) for row in _read_jsonl(data)}
