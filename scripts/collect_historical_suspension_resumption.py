@@ -263,7 +263,7 @@ def collect(
                     "source": "AkShare.stock_tfp_em",
                     "source_record": source_record,
                     "row_sha256": row_hash,
-                    "report_period": "UNKNOWN",
+                    "report_period": None,
                     "source_public_at": "UNKNOWN",
                     "known_at": captured,
                     "observed_at": captured,
