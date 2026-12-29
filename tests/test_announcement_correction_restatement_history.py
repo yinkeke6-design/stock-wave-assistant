@@ -141,15 +141,18 @@ def test_resume_checkpoint_is_invalidated_when_page_size_changes(tmp_path, monke
     calls=[]
     def fake_query(keyword,market,start,end,page,page_size):
         calls.append((keyword,page,page_size))
-        return {"announcements":[{"announcementId":keyword+market,"adjunctUrl":"a.pdf",
-            "secCode":"600000","announcementTitle":keyword,"announcementTime":"2026-12-01"}],
-            "totalpages":1}
+        rows = [{"announcementId":keyword+market,"adjunctUrl":"a.pdf",
+            "secCode":"600000","announcementTitle":keyword,"announcementTime":"2026-12-01"}] if page == 1 else []
+        return {"announcements":rows,"totalpages":1}
     monkeypatch.setattr(mod,"query",fake_query)
     monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
     monkeypatch.setattr(mod,"extract_pdf_text",lambda body:{"text":"[PAGE 1] correction","pages":1,"status":"extracted"})
     mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=30)
     first_count=len(calls)
     mod.collect("2026-12-01","2026-12-02",tmp_path,markets=("sh",),page_size=40)
-    assert first_count == sum(len(v) for v in mod.SEARCHES.values())
+    task_count = sum(len(v) for v in mod.SEARCHES.values())
+    assert first_count == task_count * 2
     assert len(calls) == first_count * 2
-    assert all(page == 1 for _,page,_ in calls)
+    assert all(page in (1, 2) for _,page,_ in calls)
+    assert sum(page == 1 for _,page,_ in calls) == task_count * 2
+    assert sum(page == 2 for _,page,_ in calls) == task_count * 2
