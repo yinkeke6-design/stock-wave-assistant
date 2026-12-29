@@ -365,7 +365,7 @@ def main():
             })
         raw_path=contract_root/"raw.jsonl"
         normalized_path=contract_root/"normalized.jsonl"
-        checkpoint_path=contract_root/"checkpoint.json"
+        package_checkpoint_path=contract_root/"checkpoint.json"
         def durable_text(path,value):
             with path.open("w",encoding="utf-8") as handle:
                 handle.write(value); handle.flush(); os.fsync(handle.fileno())
@@ -396,10 +396,7 @@ def main():
                 row["source_public_at_evidence"]={"path":f"row-evidence/{public_name}",
                     "sha256":hashlib.sha256(public_path.read_bytes()).hexdigest()}
         durable_text(normalized_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in normalized_rows))
-        checkpoint_payload={"dataset_id":"announcement_fulltext_pdf_archive",
-                            "queried_windows":manifest.get("queried_windows",[]),
-                            "updated_at":manifest.get("updated_at")}
-        durable_text(checkpoint_path,json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+"\n")
+        durable_text(package_checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+"\n")
         task_manifest=[]
         for index,window in enumerate(manifest.get("queried_windows",[]),1):
             evidence_path=contract_root/"task-evidence"/f"window-{index:04d}.json"
@@ -429,7 +426,7 @@ def main():
             "tasks":task_manifest,
             "counts":{"failed":sum(not x.get("resolved",False) for x in manifest.get("errors",[])),
                       "empty_unverified":0,"duplicate_primary_keys":0},
-            "coverage":{"complete":bool(manifest.get("coverage_complete")),
+            "coverage":{"complete":False,"requested_window_complete":bool(manifest.get("coverage_complete")),
                         "universe":"CNINFO announcement IDs returned for each requested market-month window",
                         "limitations":["This run is bounded to the requested date range and markets.",
                                        "PIT publication/known timestamps are not verified.",
@@ -437,7 +434,7 @@ def main():
             "pagination":{"mode":"cursor","pages_fetched":sum(int(x.get("pages_ok",0)) for x in manifest.get("queried_windows",[])),
                           "resumed":any(int(x.get("next_page",1))>1 for x in manifest.get("queried_windows",[])),
                           "resume_verified":False,
-                          "checkpoint":{"path":"checkpoint.json","sha256":hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()}},
+                          "checkpoint":{"path":"checkpoint.json","sha256":hashlib.sha256(package_checkpoint_path.read_bytes()).hexdigest()}},
             "files":{"raw":{"path":"raw.jsonl","sha256":hashlib.sha256(raw_path.read_bytes()).hexdigest()},
                      "normalized":{"path":"normalized.jsonl","sha256":hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
             "tests":{"unit_tests_passed":os.environ.get("COLLECTOR_UNIT_TESTS_PASSED")=="1",
