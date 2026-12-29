@@ -2,7 +2,7 @@ import gzip, hashlib, json, tempfile, unittest
 from pathlib import Path
 from scripts.collect_baostock_corporate_actions import (
     atomic_bytes, atomic_json, build_code_year_tasks, migrate_legacy_archive,
-    rebuild_raw_archive, task_chunk_bytes, task_chunk_path, verify_task_chunks,
+    rebuild_raw_archive, task_chunk_bytes, task_chunk_path, verify_task_chunks, collect_eastmoney,
 )
 
 class CorporateActionCollectorTests(unittest.TestCase):
@@ -132,3 +132,27 @@ class CorporateActionCollectorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_eastmoney_period_collector_archives_raw_and_normalized_rows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            def provider(period):
+                calls.append(period)
+                return [{
+                    "代码": "600000", "名称": "浦发银行", "预案公告日": "2026-10-28",
+                    "最新公告日期": "2026-10-28", "股权登记日": "2026-11-05",
+                    "除权除息日": "2026-11-06", "方案进度": "实施",
+                }]
+            result = collect_eastmoney(directory, ["20260930"], provider=provider)
+            root = Path(directory)
+            manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+            rows = [json.loads(line) for line in (root / "corporate-actions-eastmoney-normalized.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(calls, ["20260930"])
+            self.assertEqual(result, 0)
+            self.assertEqual(manifest["counts"]["rows"], 1)
+            self.assertEqual(rows[0]["security_code"], "600000")
+            self.assertEqual(rows[0]["source_public_at"], "UNKNOWN")
+            self.assertEqual(rows[0]["report_period"], "20260930")
+            self.assertTrue((root / "raw" / "20260930.jsonl").is_file())
+            self.assertTrue((root / "normalized" / "20260930.jsonl").is_file())
+            self.assertFalse(manifest["strict_pit_ready"])
