@@ -296,6 +296,7 @@ def test_cninfo_epoch_publication_time_has_hashed_raw_record_evidence(tmp_path, 
 
 
 def test_contract_artifacts_keep_pit_provenance_but_block_incomplete_coverage(tmp_path, monkeypatch):
+    import hashlib
     import scripts.collect_company_operating_evidence_cninfo as mod
     monkeypatch.setenv("GITHUB_RUN_ID", "123456789")
     def fake_query(keyword, market, start, end, page, page_size):
