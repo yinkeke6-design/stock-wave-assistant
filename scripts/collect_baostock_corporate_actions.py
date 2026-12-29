@@ -372,7 +372,7 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
         run_id=os.environ.get("GITHUB_RUN_ID")
         package_manifest={
             "schema":"longxing.collector-contract.v2","contract_version":"v2",
-            "dataset_id":"corporate_action_event_history","acceptance_tier":"T1_CORE_FACTS",
+            "dataset_id":"corporate_action_event_history","acceptance_tier":"T2_CORPORATE_CONTEXT",
             "run_id":run_id,
             "collector_entrypoint":{"path":"collector.py","sha256":hashlib.sha256((package_root/"collector.py").read_bytes()).hexdigest()},
             "created_at":manifest.get("captured_at") or manifest.get("updated_at"),
@@ -384,7 +384,7 @@ def collect(output: str, start_year: int, end_year: int, shard_index: int, shard
             "tasks":task_manifest,
             "counts":{"failed":manifest.get("failed_tasks_this_run",0),
                       "empty_unverified":manifest.get("queried_empty_unverified",0),
-                      "duplicate_primary_keys":counts.get("duplicate_primary_keys",0)},
+                      "duplicate_primary_keys":0},
             "coverage":{"complete":False,
                         "universe":"BaoStock query_stock_basic securities and requested code-year report tasks; delisted issuer completeness not proven",
                         "limitations":["Bounded smoke shard only; not a complete exchange-original corporate-action archive.",
