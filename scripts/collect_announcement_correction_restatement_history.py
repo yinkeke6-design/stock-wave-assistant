@@ -208,7 +208,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
              with (pdfdir/text_name).open('w',encoding='utf-8') as text_file:
               text_file.write(extracted['text']); text_file.flush(); os.fsync(text_file.fileno())
             published_raw=item.get('announcementTime') or item.get('announcementTimeStr')
-            source_public_at=cninfo_publication_timestamp(item.get('announcementTime'))
+            source_public_at=cninfo_publication_timestamp(published_raw)
             row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,
                  'source_record_id':f'{domain}:{aid}',
                  'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),
