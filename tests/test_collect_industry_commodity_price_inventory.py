@@ -7,6 +7,15 @@ def test_collects_price_basis_and_inventory(tmp_path):
     rows=[json.loads(x) for x in (tmp_path/'industry_commodity_observations.jsonl').read_text().splitlines()]
     assert r['counts']['rows']==3 and len(rows)==3
     assert {x['feed'] for x in rows}==set(providers)
+    raw_rows = [
+        json.loads(line)
+        for path in (tmp_path / "raw").glob("*.jsonl")
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    normalized_ids = {row["source_record_id"] for row in rows}
+    assert all(row["source_record_id"] in normalized_ids for row in raw_rows)
+    assert len({row["source_record_id"] for row in raw_rows}) == len(raw_rows)
     assert r['strict_pit_ready'] is False
 
 def test_empty_is_unverified(tmp_path):
