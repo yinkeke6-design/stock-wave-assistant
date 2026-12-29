@@ -243,7 +243,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                   'announcement_id':aid,'source_record_id':source_record_id,
                   'security_code':item.get('secCode'),'security_name':item.get('secName'),
                   'title':item.get('announcementTitle'),'source_published_at_raw':published,
-                  'report_period':source_public_at[:10] if source_public_at else 'UNKNOWN',
+                  'report_period':'UNKNOWN',
                   'source_public_at':source_public_at or 'UNKNOWN','first_public_at':source_public_at,
                   'known_at':known_at,'captured_at':captured_at,
                   'source_public_at_evidence':evidence_ref if source_public_at else None,
