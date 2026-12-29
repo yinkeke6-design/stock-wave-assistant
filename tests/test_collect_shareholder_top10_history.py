@@ -103,7 +103,7 @@ def test_same_count_source_row_corruption_fails_closed(tmp_path):
     data=tmp_path/"shareholder_top10.jsonl"
     rows=[json.loads(line) for line in data.read_text(encoding="utf-8").splitlines()]
     rows[0]["source_record"]["股东名称"]="CORRUPTED"
-    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\\n" for row in rows),encoding="utf-8")
+    data.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in rows),encoding="utf-8")
     try:
         collect(["sh600000"],["20241231"],tmp_path,providers=(("top10",provider),))
     except ValueError as exc:
