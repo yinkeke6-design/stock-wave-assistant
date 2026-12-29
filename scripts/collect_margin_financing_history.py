@@ -154,6 +154,9 @@ def collect(
                     completed.add(task_id)
                 tasks.append(task)
                 state_path.write_text(json.dumps({"completed_tasks":sorted(completed)},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+                pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+                if pause > 0:
+                    time.sleep(pause)
 
     manifest = {
         "dataset_id": "margin_financing_short_selling_history",
