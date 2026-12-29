@@ -1220,7 +1220,18 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
         atomic_bytes(normalized_path,("".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":" ))+"\n" for row in normalized_rows)).encode("utf-8"))
         checkpoint=package_root/"checkpoint.json"; shutil.copyfile(checkpoint_path,checkpoint)
         shutil.copyfile(Path(__file__),package_root/"collector.py")
-
+        run_id=os.environ.get("GITHUB_RUN_ID")
+        coverage_path=package_root/"coverage-evidence.json"
+        atomic_json(coverage_path,{"dataset_id":"corporate_action_event_history",
+            "source":"AkShare.stock_fhps_em (Eastmoney RPT_SHAREBONUS_DET)",
+            "requested_report_periods":sorted(set(report_periods)),
+            "queried_periods":sorted(snapshots),
+            "queried_task_statuses":[{"report_period":t.get("task_id"),"status":t.get("status")} for t in tasks],
+            "coverage_complete":False,
+            "limitations":["Bounded report-period sample; not all corporate action types or full issuer history.",
+                           "Date-only source announcement fields do not establish first-public timestamp.",
+                           "Empty responses are unverified and retryable."]})
+        package_manifest={
             "schema":"longxing.collector-contract.v2","contract_version":"v2",
             "dataset_id":"corporate_action_event_history","acceptance_tier":"T2_CORPORATE_CONTEXT",
             "run_id":run_id,"collector_entrypoint":{"path":"collector.py","sha256":hashlib.sha256((package_root/"collector.py").read_bytes()).hexdigest()},
