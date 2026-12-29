@@ -139,7 +139,7 @@ def _completed_task_output_is_intact(task, raw_pages_by_task, seen):
     return True
 
 
-def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200,delay=.2):
+def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200,delay=.2,contract_artifact_root=None):
     lo=date.fromisoformat(start); hi=date.fromisoformat(end)
     if lo>hi or not 1<=page_size<=100 or max_pages<1: raise ValueError('invalid date/page settings')
     if not markets or any(m not in MARKETS for m in markets): raise ValueError('markets must be sz, sh or bj')
@@ -379,7 +379,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
     return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/company-operating-evidence'); p.add_argument('--page-size',type=int,default=30); p.add_argument('--max-pages',type=int,default=200); p.add_argument('--contract-artifact-root',default=None); a=p.parse_args()
- try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),a.page_size,a.max_pages,a.contract_artifact_root)
+ try: r=collect(a.start_date,a.end_date,a.output_dir,tuple(x.strip() for x in a.markets.split(',') if x.strip()),a.page_size,a.max_pages,contract_artifact_root=a.contract_artifact_root)
  except Exception as e: print(f'collector failed: {type(e).__name__}: {e}',file=__import__('sys').stderr); return 1
  print(json.dumps({'counts':r['counts'],'errors':len(r['errors']),'query_tasks_complete':r['query_tasks_complete'],'coverage_complete':r['coverage_complete']},ensure_ascii=False)); return 1 if any(t['status'] in ('failed','partial_pages_pending','running') for t in r['tasks']) else 0
 if __name__=='__main__': raise SystemExit(main())
