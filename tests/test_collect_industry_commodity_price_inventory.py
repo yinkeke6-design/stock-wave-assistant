@@ -88,6 +88,7 @@ def test_parse_nbs_annual_profit_pool_preserves_classification_break():
 
 def test_nbs_profit_pool_checkpoint_before_fetch_and_resume(tmp_path, monkeypatch):
     import json
+    import hashlib
     import scripts.collect_industry_commodity_price_inventory as mod
     out = tmp_path / "out"
     artifacts = tmp_path / "artifacts"
