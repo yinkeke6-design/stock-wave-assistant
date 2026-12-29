@@ -345,6 +345,8 @@ def collect_profit_pool_history(outdir, artifact_root, start_year="1990", end_ye
     else:
         checkpoint = {"schema_version": 1, "completed_tasks": [], "in_progress_task": None}
     checkpoint["resume_count"] = int(checkpoint.get("resume_count", 0)) + (1 if checkpoint_exists else 0)
+    checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
+    atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     completed = set(checkpoint.get("completed_tasks") or [])
     raw_ids = {row.get("source_record_id") for row in _read_jsonl(raw_path)}
     normalized_ids = {row.get("source_record_id") for row in _read_jsonl(normalized_path)}
