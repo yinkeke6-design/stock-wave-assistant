@@ -185,3 +185,21 @@ def test_baostock_blacklist_is_persisted_as_blocked_provider(tmp_path, monkeypat
     assert state["in_progress_task"] is None
     assert state["last_attempt"]["status"] == "blocked_provider"
     assert state["last_attempt"]["symbol"] == "sh.600000"
+
+
+def test_baostock_login_failure_still_emits_blocked_domain_packages(tmp_path, monkeypatch):
+    import json
+    import scripts.collect_historical_price_limit_st_rules as mod
+    monkeypatch.delenv("TUSHARE_TOKEN",raising=False)
+    monkeypatch.setattr(mod,"fetch_baostock_st",lambda *a,**k: (_ for _ in ()).throw(RuntimeError("blacklisted")))
+    artifact_root=tmp_path/"collectors"
+    result=mod.collect(["20261223"],["sh.600000"],tmp_path/"smoke",
+                       token="",contract_artifact_root=artifact_root)
+    assert result["counts"]["failed"]==1
+    st=json.loads((artifact_root/"historical_st_board_rules"/"manifest.json").read_text())
+    price=json.loads((artifact_root/"historical_price_limit_rules"/"manifest.json").read_text())
+    assert st["counts"]["failed"]==1
+    assert st["tests"]["live_api_passed"] is False
+    assert price["counts"]["blocked_credentials"]==1
+    assert st["coverage"]["complete"] is False
+    assert price["coverage"]["complete"] is False
