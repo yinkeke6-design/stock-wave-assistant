@@ -2,7 +2,7 @@ import gzip, hashlib, json, tempfile, unittest
 from pathlib import Path
 from scripts.collect_baostock_corporate_actions import (
     atomic_bytes, atomic_json, build_code_year_tasks, migrate_legacy_archive,
-    rebuild_raw_archive, task_chunk_bytes, task_chunk_path, verify_task_chunks, collect_eastmoney,
+    rebuild_raw_archive, task_chunk_bytes, task_chunk_path, verify_task_chunks, collect_eastmoney, build_eastmoney_report_periods,
 )
 
 class CorporateActionCollectorTests(unittest.TestCase):
@@ -156,3 +156,11 @@ if __name__ == "__main__":
             self.assertTrue((root / "raw" / "20260930.jsonl").is_file())
             self.assertTrue((root / "normalized" / "20260930.jsonl").is_file())
             self.assertFalse(manifest["strict_pit_ready"])
+
+    def test_eastmoney_full_history_period_window_is_quarterly_and_bounded(self):
+        periods = build_eastmoney_report_periods(2024, 2025)
+        self.assertEqual(periods[0], "20240331")
+        self.assertEqual(periods[-1], "20251231")
+        self.assertEqual(len(periods), 8)
+        with self.assertRaises(ValueError):
+            build_eastmoney_report_periods(2026, 2025)
