@@ -215,6 +215,13 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
     task_manifest.append({**task,'evidence':{'path':f'task-evidence/{evidence_path.name}',
        'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
    shutil.copyfile(Path(__file__),domain_root/'collector.py')
+   coverage_path=domain_root/'coverage-evidence.json'
+   write_durable(coverage_path,json.dumps({'dataset_id':domain,'source_url':API,
+       'requested_window':{'start':start,'end':end},'markets':list(markets),
+       'keywords':DOMAINS[domain],'tasks':domain_tasks,'coverage_complete':False,
+       'limitations':['Bounded CNINFO keyword/date/market sample only; full historical lifecycle coverage is not claimed.',
+                      'Candidate announcements are not verified issuer events or effective intervals.']},
+       ensure_ascii=False,indent=2)+'\\n')
    package_manifest={
     'schema':'longxing.collector-contract.v2','contract_version':'v2',
     'dataset_id':domain,'acceptance_tier':'T1_CORE_FACTS' if domain!='security_board_st_risk_status_history' else 'T2_CORPORATE_CONTEXT',
@@ -226,6 +233,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
               'empty_unverified':sum(t.get('status')=='empty_unverified' for t in domain_tasks),
               'duplicate_primary_keys':0},
     'coverage':{'complete':False,'universe':f'CNINFO keyword-matched lifecycle candidate notices for {domain}',
+                'evidence':[{'path':'coverage-evidence.json','sha256':hashlib.sha256(coverage_path.read_bytes()).hexdigest()}],
                 'limitations':['Bounded keyword/date/market smoke only; not complete historical lifecycle coverage.',
                                'Candidate notices are not verified issuer/legal events or effective intervals.',
                                'No complete official security universe reconciliation is claimed.']},
