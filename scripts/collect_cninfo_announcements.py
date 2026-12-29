@@ -323,18 +323,18 @@ def main():
         def durable_text(path,value):
             with path.open("w",encoding="utf-8") as handle:
                 handle.write(value); handle.flush(); os.fsync(handle.fileno())
-        durable_text(raw_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\\n" for row in raw_rows))
-        durable_text(normalized_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\\n" for row in normalized_rows))
+        durable_text(raw_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in raw_rows))
+        durable_text(normalized_path,"".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in normalized_rows))
         checkpoint_payload={"dataset_id":"announcement_fulltext_pdf_archive",
                             "queried_windows":manifest.get("queried_windows",[]),
                             "updated_at":manifest.get("updated_at")}
-        durable_text(checkpoint_path,json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+"\\n")
+        durable_text(checkpoint_path,json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+"\n")
         task_manifest=[]
         for index,window in enumerate(manifest.get("queried_windows",[]),1):
             evidence_path=contract_root/"task-evidence"/f"window-{index:04d}.json"
             evidence_payload={"source_url":API,"dataset_id":"announcement_fulltext_pdf_archive",
                               "window":window,"source_manifest_sha256":hashlib.sha256(manifest_path.read_bytes()).hexdigest()}
-            durable_text(evidence_path,json.dumps(evidence_payload,ensure_ascii=False,indent=2)+"\\n")
+            durable_text(evidence_path,json.dumps(evidence_payload,ensure_ascii=False,indent=2)+"\n")
             task_manifest.append({
                 "dataset_id":"announcement_fulltext_pdf_archive",
                 "market":window.get("market"),"start":window.get("start"),"end":window.get("end"),
@@ -377,7 +377,7 @@ def main():
             "primary_key_fields":["dataset_id","announcement_id"],
             "strict_pit_ready":False
         }
-        durable_text(contract_root/"manifest.json",json.dumps(package_manifest,ensure_ascii=False,indent=2)+"\\n")
+        durable_text(contract_root/"manifest.json",json.dumps(package_manifest,ensure_ascii=False,indent=2)+"\n")
     print(json.dumps({"records": len(manifest["records"]), "windows": len(manifest["queried_windows"]),
                       "errors": len(manifest["errors"]), "coverage_complete": manifest["coverage_complete"],
                       "manifest": str(manifest_path)}, ensure_ascii=False))
