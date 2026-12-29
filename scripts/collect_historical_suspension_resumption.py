@@ -241,7 +241,10 @@ def collect(
                 row_hash = hashlib.sha256(
                     json.dumps(source_record, ensure_ascii=False, sort_keys=True, default=str).encode()
                 ).hexdigest()
+                source_record_id = f"historical_suspension_resumption:{row_hash}"
                 raw_lines.append(json.dumps({
+                    "dataset_id": "historical_suspension_resumption",
+                    "source_record_id": source_record_id,
                     "query_date": query_date,
                     "source": {"name": "AkShare.stock_tfp_em", "provider": "AkShare", "endpoint": "stock_tfp_em", "pagination_supported": True, "pagination_strategy": "AkShare internally loops pageNumber=1..result.pages with pageSize=500"},
                     "captured_at": captured,
@@ -251,7 +254,8 @@ def collect(
                 event_date, event_date_field = extract_event_date(source_record)
                 normalized_item = {
                     "dataset_id": "historical_suspension_resumption",
-        "query_date": query_date,
+                    "source_record_id": source_record_id,
+                    "query_date": query_date,
                     "query_dates": [query_date],
                     "event_date": event_date,
                     "event_date_basis": event_date_field,
@@ -259,9 +263,9 @@ def collect(
                     "source": "AkShare.stock_tfp_em",
                     "source_record": source_record,
                     "row_sha256": row_hash,
-                    "report_period": None,
+                    "report_period": "UNKNOWN",
                     "source_public_at": "UNKNOWN",
-                    "known_at": "UNKNOWN",
+                    "known_at": captured,
                     "observed_at": captured,
                     "captured_at": captured,
                 }
