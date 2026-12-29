@@ -221,7 +221,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
        'keywords':DOMAINS[domain],'tasks':domain_tasks,'coverage_complete':False,
        'limitations':['Bounded CNINFO keyword/date/market sample only; full historical lifecycle coverage is not claimed.',
                       'Candidate announcements are not verified issuer events or effective intervals.']},
-       ensure_ascii=False,indent=2)+'\\n')
+       ensure_ascii=False,indent=2)+'\n')
    package_manifest={
     'schema':'longxing.collector-contract.v2','contract_version':'v2',
     'dataset_id':domain,'acceptance_tier':'T1_CORE_FACTS' if domain!='security_board_st_risk_status_history' else 'T2_CORPORATE_CONTEXT',
