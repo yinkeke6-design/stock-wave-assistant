@@ -298,14 +298,14 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                     continue
                 raw_row=json.loads(line)
                 if raw_row.get('source_record_id') in domain_ids:
-                    domain_raw_lines.append(line+'\\n')
+                    domain_raw_lines.append(line+'\n')
             domain_tasks=[task for task in tasks if task.get('dataset_id')==domain]
             domain_root=contract_root/domain
             (domain_root/'evidence').mkdir(parents=True,exist_ok=True)
             (domain_root/'task-evidence').mkdir(parents=True,exist_ok=True)
             normalized_path=domain_root/'normalized.jsonl'
             raw_path=domain_root/'raw.jsonl'
-            write_durable(normalized_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\\n' for row in domain_rows))
+            write_durable(normalized_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows))
             write_durable(raw_path,''.join(domain_raw_lines))
             evidence_seen=set()
             for row in domain_rows:
@@ -321,13 +321,13 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                         evidence_seen.add(target.name)
             checkpoint_payload={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
             checkpoint_path=domain_root/'checkpoint.json'
-            write_durable(checkpoint_path,json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\\n')
+            write_durable(checkpoint_path,json.dumps(checkpoint_payload,ensure_ascii=False,indent=2)+'\n')
             task_manifest=[]
             for index,task in enumerate(domain_tasks):
                 task_evidence_path=domain_root/'task-evidence'/f'task-{index+1:04d}.json'
                 task_evidence={'source_url':API,'dataset_id':domain,'task':task,
                                'raw_pages_sha256':manifest['raw_pages_sha256']}
-                write_durable(task_evidence_path,json.dumps(task_evidence,ensure_ascii=False,indent=2)+'\\n')
+                write_durable(task_evidence_path,json.dumps(task_evidence,ensure_ascii=False,indent=2)+'\n')
                 task_manifest.append({**task,'evidence':{
                     'path':str(task_evidence_path.relative_to(domain_root)),
                     'sha256':hashlib.sha256(task_evidence_path.read_bytes()).hexdigest()
@@ -375,7 +375,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
                 'strict_pit_ready':pit_ready
             }
             shutil.copyfile(Path(__file__),domain_root/'collector.py')
-            write_durable(domain_root/'manifest.json',json.dumps(domain_manifest,ensure_ascii=False,indent=2)+'\\n')
+            write_durable(domain_root/'manifest.json',json.dumps(domain_manifest,ensure_ascii=False,indent=2)+'\n')
     return manifest
 def main():
  p=argparse.ArgumentParser(description=__doc__); p.add_argument('--start-date',required=True); p.add_argument('--end-date',required=True); p.add_argument('--markets',default='sz,sh,bj'); p.add_argument('--output-dir',default='artifacts/company-operating-evidence'); p.add_argument('--page-size',type=int,default=30); p.add_argument('--max-pages',type=int,default=200); p.add_argument('--contract-artifact-root',default=None); a=p.parse_args()
