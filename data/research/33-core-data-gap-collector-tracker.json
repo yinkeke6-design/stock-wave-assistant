@@ -236,7 +236,9 @@
         "contract_status": "partial",
         "last_run_id": "51401501289",
         "artifact": "17691259773",
-        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven."
+        "blocker": "Bounded source acquisition only; full historical coverage, raw+normalized contract, complete manifest, PIT and forced-kill cross-run recovery have not all been proven.\n\n2026-12-29: PR #147 added fail-closed validation of every previously archived PDF before trusting completed announcement IDs. Missing/corrupted/path-escaping artifacts are removed from trusted records, affected windows are reopened from page 1, and source rows are retried. Regression run 52453515904 PASS: 15 tests. Functional code commit: 75e08c93c7813fb8a43c7f9803b57e7e90f25a2e.",
+        "latest_test_run_id": "52453515904",
+        "latest_test_result": "PASS: PR #147 collector regression tests 15 passed on functional code commit 75e08c93c7813fb8a43c7f9803b57e7e90f25a2e. Added startup revalidation of archived PDF presence, %PDF signature, path containment and SHA-256; invalid/missing files invalidate completed windows and are scheduled for source re-fetch. This is integrity/recovery hardening only; no full-history, PIT or domain contract upgrade."
       },
       "latest_bounded_source_run": {
         "run": "51401501289",
