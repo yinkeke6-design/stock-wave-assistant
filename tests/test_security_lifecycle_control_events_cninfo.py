@@ -190,3 +190,28 @@ def test_completed_task_requeries_when_lifecycle_jsonl_row_is_missing(tmp_path, 
     assert len({(row["dataset_id"],row["announcement_id"]) for row in restored})==len(restored)
     assert all((tmp_path/row["pdf_path"]).is_file() for row in restored)
     assert all(task["status"]=="candidate_rows_acquired" for task in second["tasks"])
+
+
+def test_contract_packages_include_hash_verified_coverage_evidence(tmp_path, monkeypatch):
+    import hashlib, json
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    monkeypatch.setenv("GITHUB_RUN_ID","987654322")
+    monkeypatch.setenv("COLLECTOR_UNIT_TESTS_PASSED","1")
+    monkeypatch.setattr(mod,"query",lambda keyword,market,start,end,page,page_size:{
+        "announcements":[{"announcementId":keyword+"-sh","adjunctUrl":"x.pdf",
+                          "secCode":"600000","secName":"浦发银行",
+                          "announcementTitle":keyword,"announcementTime":"2026-12-01"}],
+        "totalpages":1
+    })
+    monkeypatch.setattr(mod,"request",lambda *a,**k:b"%PDF-1.4 test")
+    package_root=tmp_path/"contract"
+    mod.collect("2026-12-01","2026-12-02",tmp_path/"source",markets=("sh",),
+                page_size=20,max_pages=1,contract_artifact_root=package_root)
+    for domain in mod.DOMAINS:
+        root=package_root/domain
+        manifest=json.loads((root/"manifest.json").read_text(encoding="utf-8"))
+        ref=manifest["coverage"]["evidence"][0]
+        evidence=root/ref["path"]
+        assert ref["sha256"]==hashlib.sha256(evidence.read_bytes()).hexdigest()
+        assert manifest["coverage"]["complete"] is False
+        assert manifest["strict_pit_ready"] is False
