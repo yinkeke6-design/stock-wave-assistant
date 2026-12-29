@@ -609,6 +609,8 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
             if normalized_file.is_file() and hashlib.sha256(normalized_file.read_bytes()).hexdigest()==snapshot.get("normalized_sha256"):
                 normalized_rows.extend(json.loads(line) for line in normalized_file.read_text(encoding="utf-8").splitlines() if line.strip())
             task=next((item for item in tasks if item.get("task_id")==period),{"task_id":period,"status":"failed"})
+            if task.get("status") == "skipped_completed" and task.get("completed_status") == "candidate_rows_acquired":
+                task = {**task, "source_status": "skipped_completed", "status": "candidate_rows_acquired"}
             evidence_path=package_root/"task-evidence"/f"{period}.json"
             evidence={"source_url":"https://akshare.akfamily.xyz/data/stock/stock.html#id","dataset_id":"corporate_action_event_history",
                       "report_period":period,"status":task.get("status"),"snapshot":snapshot}
@@ -1278,7 +1280,7 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
                                        "Date-only announcement fields do not establish precise first-public timestamps.",
                                        "Empty responses remain unverified and retryable.",
                                        "Delisted-security coverage and proposal/approval/effective-event version lineage are not reconciled."]},
-            "pagination":{"mode":"report_period_checkpoint","pages_fetched":len(snapshots),
+            "pagination":{"mode":"date_window","pages_fetched":len(snapshots),
                           "resumed":bool(state.get("completed_periods")),"resume_verified":False,
                           "checkpoint":{"path":"checkpoint.json","sha256":hashlib.sha256(checkpoint.read_bytes()).hexdigest()}},
             "files":{"raw":{"path":"raw.jsonl","sha256":hashlib.sha256(raw_path.read_bytes()).hexdigest()},
