@@ -147,7 +147,7 @@ def collect(trade_date, outdir, commodities=None, providers=None):
 
         atomic_write(raw_path, raw_payload)
         normalized_rows = []
-        for item in flattened:
+        for item in identified_rows:
             source_row = item["source_record"]
             period = source_row.get("日期") or source_row.get("date")
             record_id = item["source_record_id"]
