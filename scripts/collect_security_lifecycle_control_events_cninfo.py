@@ -362,7 +362,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
              'unit_test_run_id':run_id if os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1' else None,
              'live_api_passed':bool(domain_tasks) and not any(t.get('status')=='failed' for t in domain_tasks),
              'live_run_id':run_id if domain_tasks else None,'forced_kill_resume_passed':False},
-    'primary_key_fields':['dataset_id','announcement_id'],'strict_pit_ready':False
+    'primary_key_fields':['dataset_id','announcement_id'],'strict_pit_ready':bool(domain_rows) and all(row.get('source_public_at') not in (None,'','UNKNOWN') and row.get('source_public_at_evidence') and row.get('known_at_evidence') for row in domain_rows)
    }
    write_durable(domain_root/'manifest.json',json.dumps(package_manifest,ensure_ascii=False,indent=2)+'\n')
  return manifest
