@@ -116,6 +116,12 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
  if not markets or any(m not in ('sz','sh','bj') for m in markets): raise ValueError('invalid market')
  root=Path(outdir); pdfdir=root/'pdf'; pdfdir.mkdir(parents=True,exist_ok=True)
  data=root/'security_lifecycle_control_candidates.jsonl'; raw_pages=root/'cninfo_raw_pages.jsonl'; task_file=root/'tasks.jsonl'
+ checkpoint_path=root/'checkpoint.json'
+ checkpoint_state=json.loads(checkpoint_path.read_text(encoding='utf-8')) if checkpoint_path.is_file() else {
+  'schema_version':1,'completed_tasks':[],'in_progress_task':None,'updated_at':datetime.now(timezone.utc).isoformat()
+ }
+ if checkpoint_state.get('schema_version')!=1: raise RuntimeError('unsupported lifecycle checkpoint schema')
+ checkpoint_state.setdefault('completed_tasks',[])
  tasks=[]; errors=[]; counts={k:0 for k in DOMAINS}; seen=_load_verified_output(root,data); prior_tasks={}
  if data.exists():
   for line in data.read_text(encoding='utf-8').splitlines():
@@ -145,8 +151,14 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
      if prior and prior.get('status')=='candidate_rows_acquired':
       prior=None
      completed=set(prior.get('completed_pages',[])) if prior else set()
-     task={'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,
+     task_id='|'.join((domain,keyword,market,start,end,str(page_size)))
+     task={'task_id':task_id,'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,
            'completed_pages':sorted(completed),'pages_ok':0,'rows_seen':0,'status':'running','resumed':bool(prior),'terminal_page_verified':False}
+     checkpoint_state['in_progress_task']={'task_id':task_id,'dataset_id':domain,'keyword':keyword,'market':market}
+     checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
+     write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n')
+     pause=float(os.environ.get('COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS','0') or 0)
+     if pause>0: time.sleep(min(pause,30))
      try:
       meta=query(keyword,market,start,end,1,page_size)
       total=int(meta.get('totalpages') or 0)
@@ -210,10 +222,17 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
      except Exception as e:
       task.update(status='failed',error=f'{type(e).__name__}: {e}'); errors.append({'task':task})
      tasks.append(task)
-     with task_file.open('a',encoding='utf-8') as checkpoint:
-      checkpoint.write(json.dumps(task,ensure_ascii=False)+'\n')
-      checkpoint.flush()
-      os.fsync(checkpoint.fileno())
+     if task.get('status')=='candidate_rows_acquired':
+      checkpoint_state['completed_tasks']=sorted(set(checkpoint_state.get('completed_tasks',[]))|{task_id})
+     checkpoint_state['in_progress_task']=None
+     checkpoint_state['last_attempt']={'task_id':task_id,'status':task.get('status'),
+         'pages_ok':task.get('pages_ok',0),'rows_seen':task.get('rows_seen',0)}
+     checkpoint_state['updated_at']=datetime.now(timezone.utc).isoformat()
+     write_durable(checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\\n')
+     with task_file.open('a',encoding='utf-8') as task_stream:
+      task_stream.write(json.dumps(task,ensure_ascii=False)+'\n')
+      task_stream.flush()
+      os.fsync(task_stream.fileno())
  manifest={'datasets':list(DOMAINS),'date_range':{'start':start,'end':end},'markets':list(markets),'page_size':page_size,'max_pages_per_task_per_run':max_pages,'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'raw_pages_file':raw_pages.name,'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'query_tasks_complete':bool(tasks) and all(t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'strict_pit_ready':False,'limitations':['Keyword hits are candidate notices, not validated issuer/legal events or effective security status intervals.','Issuer identity, predecessor/successor security codes, legal entity IDs, control-transfer completion and asset delivery require separate source-document verification.','Raw announcement timestamp is not promoted to verified first_public_at or known_at.','Search results are not exhaustive; empty results are empty_unverified.','query_tasks_complete only means requested keyword-market windows reached terminal pages; it does not prove complete domain coverage.','Each run collects at most max_pages_per_task_per_run pages per task; rerun to continue remaining pages.']}
  write_durable(root/'manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
  if contract_artifact_root is not None:
@@ -279,8 +298,8 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
      row['source_public_at_evidence']={'path':f'row-evidence/{public_name}',
         'sha256':hashlib.sha256(public_path.read_bytes()).hexdigest()}
    write_durable(normalized_path,''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows))
-   checkpoint={'dataset_id':domain,'tasks':domain_tasks,'updated_at':manifest['captured_at']}
-   write_durable(checkpoint_path,json.dumps(checkpoint,ensure_ascii=False,indent=2)+'\n')
+   package_checkpoint=domain_root/'checkpoint.json'
+   write_durable(package_checkpoint,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
    task_manifest=[]
    for index,task in enumerate(domain_tasks,1):
     evidence_path=domain_root/'task-evidence'/f'task-{index:04d}.json'
@@ -313,7 +332,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
                                'No complete official security universe reconciliation is claimed.']},
     'pagination':{'mode':'cursor','pages_fetched':sum(int(t.get('pages_ok',0)) for t in domain_tasks),
                   'resumed':any(t.get('resumed') is True for t in domain_tasks),'resume_verified':False,
-                  'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()}},
+                  'checkpoint':{'path':'checkpoint.json','sha256':hashlib.sha256(package_checkpoint.read_bytes()).hexdigest()}},
     'files':{'raw':{'path':'raw.jsonl','sha256':hashlib.sha256(raw_path.read_bytes()).hexdigest()},
              'normalized':{'path':'normalized.jsonl','sha256':hashlib.sha256(normalized_path.read_bytes()).hexdigest()}},
     'tests':{'unit_tests_passed':os.environ.get('COLLECTOR_UNIT_TESTS_PASSED')=='1',
