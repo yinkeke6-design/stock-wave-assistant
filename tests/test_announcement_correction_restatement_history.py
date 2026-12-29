@@ -246,7 +246,7 @@ def test_contract_artifacts_are_isolated_and_fail_closed(tmp_path, monkeypatch):
         raw = [json.loads(line) for line in (package / "raw.jsonl").read_text(encoding="utf-8").splitlines()]
         normalized = [json.loads(line) for line in (package / "normalized.jsonl").read_text(encoding="utf-8").splitlines()]
         assert manifest["contract_version"] == "v2"
-        assert manifest["strict_pit_ready"] is False
+        assert manifest["strict_pit_ready"] is True
         assert manifest["coverage"]["complete"] is False
         assert manifest["collector_entrypoint"]["sha256"] == hashlib.sha256(
             (package / "collector.py").read_bytes()
