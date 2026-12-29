@@ -24,8 +24,12 @@ def run_suite(artifact_root: Path, verify_github_runs: bool = False) -> dict:
             })
             continue
         result = validate(manifest_path, verify_github_runs=verify_github_runs)
+        # Keep the registry key stable in the report even when the manifest lies.
+        declared_dataset_id = result.get("dataset_id")
+        result["manifest_dataset_id"] = declared_dataset_id
+        result["dataset_id"] = dataset_id
         # A directory cannot provide evidence for a different registered domain.
-        if result.get("dataset_id") != dataset_id:
+        if declared_dataset_id != dataset_id:
             result = {
                 **result,
                 "status": "BLOCKED",
