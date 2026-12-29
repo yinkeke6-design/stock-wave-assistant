@@ -345,6 +345,17 @@ def collect(
             else:
                 query_event_date_relation["after_query"] += 1
 
+    contract_tasks = []
+    for task in tasks:
+        normalized_task = dict(task)
+        if normalized_task.get("status") == "candidate_rows_acquired":
+            normalized_task["source_status"] = "candidate_rows_acquired"
+            normalized_task["status"] = "acquired"
+        elif normalized_task.get("status") == "skipped_completed" and normalized_task.get("completed_status") == "candidate_rows_acquired":
+            normalized_task["source_status"] = "skipped_completed"
+            normalized_task["status"] = "acquired"
+        contract_tasks.append(normalized_task)
+
     manifest = {
         "contract_version": "CONTRACT-v1",
         "acceptance_tier": "T2_CORPORATE_CONTEXT",
@@ -450,16 +461,6 @@ def collect(
         os.environ.get("COLLECTOR_FORCED_KILL_RESUME_CONFIRMED") == "1"
         and resumed and counts["skipped_completed"] > 0
     )
-    contract_tasks = []
-    for task in tasks:
-        normalized_task = dict(task)
-        if normalized_task.get("status") == "candidate_rows_acquired":
-            normalized_task["source_status"] = "candidate_rows_acquired"
-            normalized_task["status"] = "acquired"
-        elif normalized_task.get("status") == "skipped_completed" and normalized_task.get("completed_status") == "candidate_rows_acquired":
-            normalized_task["source_status"] = "skipped_completed"
-            normalized_task["status"] = "acquired"
-        contract_tasks.append(normalized_task)
     manifest["run_id"] = run_id or "UNKNOWN"
     manifest["created_at"] = manifest["captured_at"]
     manifest["tests"] = {
