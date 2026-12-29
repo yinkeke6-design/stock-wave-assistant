@@ -117,6 +117,10 @@ def test_nbs_profit_pool_checkpoint_before_fetch_and_resume(tmp_path, monkeypatc
     assert {row["year"] for row in normalized} == {"2022", "2023"}
     assert all(row["source_public_at"] == "UNKNOWN" for row in normalized)
     assert all(row["known_at"] != "UNKNOWN" and row.get("known_at_evidence") for row in normalized)
+    coverage_ref = first["coverage"]["evidence"][0]
+    coverage_file = package / coverage_ref["path"]
+    assert coverage_file.is_file()
+    assert hashlib.sha256(coverage_file.read_bytes()).hexdigest() == coverage_ref["sha256"]
     for row in normalized:
         evidence = package / row["known_at_evidence"]["path"]
         assert evidence.is_file()
