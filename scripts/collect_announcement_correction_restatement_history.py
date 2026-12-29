@@ -228,13 +228,15 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
              with (pdfdir/text_name).open('w',encoding='utf-8') as text_file:
               text_file.write(extracted['text']); text_file.flush(); os.fsync(text_file.fileno())
             published_raw=item.get('announcementTime') or item.get('announcementTimeStr')
-            source_public_at=cninfo_publication_timestamp(published_raw)
+            # CNINFO announcementTime is retained as a source-provided candidate field only.
+            # Its first-public semantics have not been independently established, so it must
+            # not populate source_public_at / first_public_at or strict PIT evidence.
             row={'dataset_id':domain,'keyword':keyword,'market':market,'announcement_id':aid,
                  'source_record_id':f'{domain}:{aid}',
                  'security_code':item.get('secCode'),'security_name':item.get('secName'),'title':item.get('announcementTitle'),
-                 'report_period':'UNKNOWN','source_public_at':source_public_at or 'UNKNOWN',
+                 'report_period':'UNKNOWN','source_public_at':'UNKNOWN',
                  'source_published_at_raw':published_raw,
-                 'first_public_at':source_public_at,'known_at':captured,'captured_at':captured,
+                 'first_public_at':None,'known_at':captured,'captured_at':captured,
                  'observed_at':captured,
                  'pdf_url':url,'pdf_path':f'pdf/{name}','sha256':digest,'bytes':len(body),'source':'CNINFO',
                  'text_path':f'pdf/{text_name}' if text_name else None,
@@ -345,14 +347,8 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                     'known_at':row['known_at'],'raw_record_sha256':raw_hash},ensure_ascii=False,indent=2)+'\n')
                 row['known_at_evidence']={'path':f'row-evidence/{known_name}',
                     'sha256':hashlib.sha256(known_path.read_bytes()).hexdigest()}
-                if row.get('source_public_at') not in (None,'','UNKNOWN'):
-                    public_name='source-public-'+hashlib.sha256(str(record_id).encode()).hexdigest()[:20]+'.json'
-                    public_path=row_evidence_dir/public_name
-                    write_durable_text(public_path,json.dumps({'source_url':API,'source_record_id':record_id,
-                        'source_public_at':row['source_public_at'],'raw_timestamp_field':'announcementTime_normalized',
-                        'raw_record_sha256':raw_hash},ensure_ascii=False,indent=2)+'\n')
-                    row['source_public_at_evidence']={'path':f'row-evidence/{public_name}',
-                        'sha256':hashlib.sha256(public_path.read_bytes()).hexdigest()}
+                # No source_public_at evidence is emitted until CNINFO field semantics
+                # establish first-public availability rather than a generic announcement date.
             normalized_text=''.join(json.dumps(row,ensure_ascii=False,separators=(',',':'))+'\n' for row in domain_rows)
             write_durable_text(normalized_path,normalized_text)
             write_durable_text(package_checkpoint_path,json.dumps(checkpoint_state,ensure_ascii=False,indent=2)+'\n')
@@ -433,7 +429,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=100
                          ),'live_run_id':run_id if domain_raw else None,
                          'forced_kill_resume_passed':False},
                 'primary_key_fields':['dataset_id','announcement_id'],
-                'strict_pit_ready':bool(domain_rows) and all(row.get('source_public_at') not in (None,'','UNKNOWN') and row.get('source_public_at_evidence') and row.get('known_at_evidence') for row in domain_rows)
+                'strict_pit_ready':False
             }
             write_durable_text(domain_root/'manifest.json',json.dumps(domain_manifest,ensure_ascii=False,indent=2)+'\n')
     return manifest
