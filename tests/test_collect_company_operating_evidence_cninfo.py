@@ -188,7 +188,7 @@ def test_pdf_failure_does_not_checkpoint_page_and_retry_recovers_candidate(tmp_p
     import scripts.collect_company_operating_evidence_cninfo as mod
     failed = {"once": False}
     def fake_query(keyword, market, start, end, page, page_size):
-        checkpoint=json.loads((tmp_path/"smoke"/"checkpoint.json").read_text(encoding="utf-8"))
+        checkpoint=json.loads((tmp_path/"checkpoint.json").read_text(encoding="utf-8"))
         assert checkpoint["in_progress_task"]["task_id"]
         assert checkpoint["updated_at"]
         return {"announcements": [{"announcementId": keyword + market, "adjunctUrl": "x.pdf",
