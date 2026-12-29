@@ -67,3 +67,20 @@ def test_empty_date_remains_retryable_on_next_run(tmp_path):
     assert first["counts"]["empty_unverified"] == 1
     assert second["counts"]["new_rows"] == 1
     assert calls["n"] == 2
+
+def test_checkpoint_pause_hook_runs_after_durable_date(monkeypatch, tmp_path):
+    import scripts.collect_block_trade_history as module
+
+    monkeypatch.setenv("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0.25")
+    pauses = []
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: pauses.append(seconds))
+    result = collect(
+        ["20260102"],
+        tmp_path,
+        provider=lambda **kwargs: [{"证券代码": "600000", "成交金额": "1000000"}],
+        sleep_seconds=0,
+    )
+    assert result["counts"]["acquired_rows"] == 1
+    assert pauses == [0.25]
+    state = json.loads((tmp_path / "collector_state.json").read_text(encoding="utf-8"))
+    assert state["completed_dates"] == ["20260102"]
