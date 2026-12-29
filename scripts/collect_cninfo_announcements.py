@@ -105,6 +105,7 @@ def query_page(market, lo, hi, page, page_size):
     payload["announcements"] = announcements
     return payload
 
+# Archive records are revalidated before their checkpoint state is trusted.
 def validate_archived_pdf_records(root: Path, records):
     """Return durable, hash-valid PDF records and records requiring source re-fetch."""
     root = root.resolve()
