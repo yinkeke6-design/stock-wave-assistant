@@ -114,7 +114,12 @@ def test_nbs_profit_pool_checkpoint_before_fetch_and_resume(tmp_path, monkeypatc
     package = artifacts / "industry_supply_demand_profit_pool_history"
     normalized = [json.loads(line) for line in (package / "normalized.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {row["year"] for row in normalized} == {"2022", "2023"}
-    assert all(row["source_public_at"] == "UNKNOWN" and row["known_at"] == "UNKNOWN" for row in normalized)
+    assert all(row["source_public_at"] == "UNKNOWN" for row in normalized)
+    assert all(row["known_at"] != "UNKNOWN" and row.get("known_at_evidence") for row in normalized)
+    for row in normalized:
+        evidence = package / row["known_at_evidence"]["path"]
+        assert evidence.is_file()
+        assert hashlib.sha256(evidence.read_bytes()).hexdigest() == row["known_at_evidence"]["sha256"]
 
     def must_not_fetch(*args, **kwargs):
         raise AssertionError("completed NBS segments must resume from durable checkpoint")
