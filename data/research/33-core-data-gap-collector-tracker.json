@@ -1389,9 +1389,11 @@
       "prior_test_run": 52537328609,
       "prior_test_conclusion": "success",
       "current_head_test_run": 52551707394,
-      "current_head_test_status": "in_progress",
+      "current_head_test_status": "success",
       "current_head_live_smoke_run": 52551707367,
-      "current_head_live_smoke_status": "in_progress"
+      "current_head_live_smoke_status": "success",
+      "current_head_test_summary": "14 passed in 15.17s",
+      "current_head_live_smoke_summary": "CNINFO returned 1 row on page 1, totalRecord=4, totalpages=4; page 1 only"
     },
     "acceptance_effect": "No T1/strict PIT pass. This is a fail-closed correction to timestamp semantics only; full historical correction/restatement coverage and verified version linkage remain unproven."
   }
