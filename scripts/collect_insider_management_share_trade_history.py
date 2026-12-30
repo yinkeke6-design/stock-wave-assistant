@@ -48,6 +48,18 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+
+def persist_checkpoint(path: Path, checkpoint: dict) -> None:
+    """Atomically persist retryable task state before and after each provider call."""
+    temp = path.with_name(path.name + ".tmp")
+    payload = (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+    with temp.open("wb") as stream:
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temp, path)
+
+
 def collect(codes: list[str], output_dir: Path,
             providers: tuple[tuple[str, Callable[..., Any]], ...] | None = None,
             retries: int = 3, sleep_seconds: float = 1.0) -> dict[str, Any]:
@@ -65,9 +77,12 @@ def collect(codes: list[str], output_dir: Path,
     if checkpoint_path.exists():
         checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
     else:
-        checkpoint = {"completed_tasks": []}
-        checkpoint_path.write_text(json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        checkpoint = {"completed_tasks": [], "resume_count": 0}
+        persist_checkpoint(checkpoint_path, checkpoint)
     completed = set(checkpoint.get("completed_tasks", []))
+    if os.environ.get("COLLECTOR_FORCED_KILL_RESUME_CONFIRMED") == "1":
+        checkpoint["resume_count"] = int(checkpoint.get("resume_count", 0)) + 1
+        persist_checkpoint(checkpoint_path, checkpoint)
     existing_keys = set()
     for line in data_path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -88,6 +103,9 @@ def collect(codes: list[str], output_dir: Path,
                     counts["skipped_completed"] += 1
                     continue
                 result, error, attempt = None, None, 0
+                checkpoint["in_progress_task"] = {"task_id": task_key, "security_code": code, "feed": kind}
+                checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
+                persist_checkpoint(checkpoint_path, checkpoint)
                 for attempt in range(1, retries + 1):
                     try:
                         result = records(provider(symbol=code))
@@ -123,10 +141,8 @@ def collect(codes: list[str], output_dir: Path,
                     out.flush()
                     os.fsync(out.fileno())
                     completed.add(task_key)
-                    checkpoint_path.write_text(
-                        json.dumps({"completed_tasks": sorted(completed)}, ensure_ascii=False, indent=2) + "\n",
-                        encoding="utf-8",
-                    )
+                    checkpoint["completed_tasks"] = sorted(completed)
+                    persist_checkpoint(checkpoint_path, checkpoint)
                     pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
                     if pause > 0:
                         time.sleep(pause)
@@ -136,6 +152,10 @@ def collect(codes: list[str], output_dir: Path,
                     counts["new_rows"] += new_rows
                     counts["duplicate_rows"] += duplicates
                 tasks.append(task)
+                checkpoint["in_progress_task"] = None
+                checkpoint["last_attempt"] = {"task_id": task_key, "status": task["status"], "attempts": attempt}
+                checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
+                persist_checkpoint(checkpoint_path, checkpoint)
     manifest = {
         "dataset_id": "insider_management_share_trade_history",
         "sources": ["AkShare.stock_management_change_ths", "AkShare.stock_shareholder_change_ths"],
