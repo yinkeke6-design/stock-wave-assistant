@@ -52,7 +52,7 @@ def sha256(path: Path) -> str:
 def persist_checkpoint(path: Path, checkpoint: dict) -> None:
     """Atomically persist retryable task state before and after each provider call."""
     temp = path.with_name(path.name + ".tmp")
-    payload = (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+    payload = (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     with temp.open("wb") as stream:
         stream.write(payload)
         stream.flush()
