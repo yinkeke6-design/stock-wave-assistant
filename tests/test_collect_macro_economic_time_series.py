@@ -52,3 +52,14 @@ def test_empty_macro_feed_remains_retryable(tmp_path):
     assert len(calls) == 2
     checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
     assert checkpoint["snapshots"] == []
+
+
+def test_empty_and_failed_macro_attempts_are_checkpointed_but_retryable(tmp_path):
+    def fail():
+        raise RuntimeError("temporary provider failure")
+    collect(tmp_path, providers={"cpi": lambda: [], "ppi": fail})
+    checkpoint = json.loads((tmp_path / "checkpoint.json").read_text(encoding="utf-8"))
+    assert checkpoint["in_progress_task"] is None
+    assert checkpoint["last_attempt"]["status"] in {"empty_unverified", "failed"}
+    assert checkpoint["updated_at"]
+    assert checkpoint["snapshots"] == []
