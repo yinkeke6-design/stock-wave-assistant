@@ -378,7 +378,7 @@ jobs:
 
   staged-history-suspension-resumption:
     name: "Phase B full-range acquisition — historical_suspension_resumption"
-    if: github.event_name == 'pull_request' && github.event.pull_request.number == 195 && needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success'
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 195 && needs['collector-branch-tests'].result == 'success' && needs['registry-contract'].result == 'success' && needs['contract-v2-validator'].result == 'success'
     needs: [collector-branch-tests, registry-contract, contract-v2-validator]
     runs-on: ubuntu-latest
     timeout-minutes: 360
