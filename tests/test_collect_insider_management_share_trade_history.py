@@ -56,3 +56,13 @@ def test_empty_code_feed_task_remains_retryable(tmp_path):
     assert first["counts"]["empty_unverified"] == 1
     assert second["counts"]["new_rows"] == 1
     assert calls["n"] == 2
+
+
+def test_empty_attempt_is_checkpointed_but_remains_retryable(tmp_path):
+    result = collect(["600000"], tmp_path, providers=(("management", lambda symbol: []),))
+    checkpoint = json.loads((tmp_path / "collector_state.json").read_text(encoding="utf-8"))
+    assert result["counts"]["empty_unverified"] == 1
+    assert checkpoint["last_attempt"]["status"] == "empty_unverified"
+    assert checkpoint["in_progress_task"] is None
+    assert checkpoint["completed_tasks"] == []
+    assert checkpoint["updated_at"]
