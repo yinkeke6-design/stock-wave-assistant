@@ -375,3 +375,82 @@ jobs:
             reports/33-domain-preflight/
           if-no-files-found: warn
           retention-days: 30
+
+  staged-history-suspension-resumption:
+    name: "Phase B full-range acquisition — historical_suspension_resumption"
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 195 && needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success'
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Restore resumable history state
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/staged-history/historical_suspension_resumption
+          key: suspension-resumption-history-${{ github.run_id }}
+          restore-keys: |
+            suspension-resumption-history-
+      - name: Download all 33-domain bounded source evidence
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 33-domain-bounded-source-smoke-pr*
+          path: reports/bounded-smoke
+          merge-multiple: true
+          if-no-artifact-found: error
+      - name: Confirm 33/33 READY before starting historical acquisition
+        run: |
+          python -m pip install --upgrade pip pytest
+          python scripts/run_unified_33_domain_collector_preflight.py --artifact-root reports/bounded-smoke/collectors --output-dir reports/33-domain-preflight
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("reports/33-domain-preflight/33-domain-collector-preflight.json").read_text(encoding="utf-8"))
+          if report.get("registered_domains") != 33 or report.get("counts",{}).get("READY") != 33 or not report.get("staged_collection_authorized"):
+              raise SystemExit("Phase B locked: 33/33 READY evidence is not present")
+          print("PHASE_B_GATE=33_OF_33_READY")
+          PY
+      - name: Fetch the verified suspension/resumption collector branch
+        run: |
+          git fetch --no-tags origin refs/pull/180/head
+          git checkout --detach FETCH_HEAD
+      - name: Run collector regression tests
+        run: |
+          python -m pip install akshare pandas
+          python -m pytest -q tests/test_collect_historical_suspension_resumption.py
+      - name: Acquire the complete enumerated trading-date interval with resumable checkpoints
+        env:
+          COLLECTOR_UNIT_TESTS_PASSED: "1"
+        run: |
+          python scripts/collect_historical_suspension_resumption.py \
+            --start-date 1990-01-01 \
+            --end-date 2026-12-30 \
+            --output-dir artifacts/staged-history/historical_suspension_resumption \
+            --resume --retries 3 --sleep-seconds 1
+      - name: Persist resumable checkpoint cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: artifacts/staged-history/historical_suspension_resumption
+          key: suspension-resumption-history-${{ github.run_id }}
+      - name: Upload staged history and checkpoint evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-staged-history-historical_suspension_resumption
+          path: artifacts/staged-history/historical_suspension_resumption/
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Upload Phase B preflight evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-phase-b-preflight
+          path: reports/33-domain-preflight/
+          if-no-files-found: warn
+          retention-days: 30
