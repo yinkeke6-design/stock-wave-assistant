@@ -47,8 +47,37 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
     if retries<1: raise ValueError('retries must be >= 1')
     if providers is None:
         ak=importlib.import_module('akshare')
-        sse_daily=getattr(ak,'stock_deal_daily_sse',None) or getattr(ak,'stock_sse_deal_daily')
-        providers={'limit_up':lambda date:ak.stock_zt_pool_em(date=date),'limit_down':lambda date:ak.stock_zt_pool_dtgc_em(date=date),'broken_board':lambda date:ak.stock_zt_pool_zbgc_em(date=date),'previous_limit_up':lambda date:ak.stock_zt_pool_previous_em(date=date),'sse_turnover':lambda date:sse_daily(date=date)}
+        sse_daily=getattr(ak,'stock_deal_daily_sse',None) or getattr(ak,'stock_sse_deal_daily',None)
+        def sse_turnover_for_date(date):
+            primary_error=None
+            if sse_daily is not None:
+                try:
+                    primary=rows_of(sse_daily(date=date))
+                    if primary:
+                        return primary
+                except Exception as exc:
+                    primary_error=f'{type(exc).__name__}: {exc}'
+            # Resilient fallback: Shanghai Composite daily bars expose the
+            # exchange-wide traded amount as a market proxy. Keep the provider
+            # explicit; never relabel this vendor series as an official SSE feed.
+            fallback=getattr(ak,'stock_zh_index_daily_em',None)
+            if fallback is None:
+                raise RuntimeError('SSE daily turnover unavailable and Eastmoney index fallback missing; '+str(primary_error))
+            history=rows_of(fallback(symbol='sh000001'))
+            wanted=datetime.strptime(date,'%Y%m%d').date()
+            for row in history:
+                raw_date=row.get('日期') or row.get('date') or row.get('trade_date')
+                try:
+                    observed=datetime.strptime(str(raw_date)[:10].replace('/','-'),'%Y-%m-%d').date()
+                except (TypeError,ValueError):
+                    continue
+                if observed==wanted:
+                    amount=row.get('成交额') or row.get('amount') or row.get('turnover')
+                    if amount in (None,''):
+                        raise RuntimeError('Eastmoney Shanghai Composite row has no traded-amount field')
+                    return [{**row,'_source_provider':'Eastmoney Shanghai Composite daily-bar traded-amount proxy','_source_endpoint':'stock_zh_index_daily_em(sh000001)'}]
+            raise RuntimeError('no Shanghai Composite daily-bar row for '+date+'; primary='+str(primary_error))
+        providers={'limit_up':lambda date:ak.stock_zt_pool_em(date=date),'limit_down':lambda date:ak.stock_zt_pool_dtgc_em(date=date),'broken_board':lambda date:ak.stock_zt_pool_zbgc_em(date=date),'previous_limit_up':lambda date:ak.stock_zt_pool_previous_em(date=date),'sse_turnover':sse_turnover_for_date}
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True)
     raw=outdir/'raw.jsonl'; normalized=outdir/'normalized.jsonl'; checkpoint=outdir/'checkpoint.json'; payload_dir=outdir/'source-payloads'; payload_dir.mkdir(exist_ok=True)
     state=json.loads(checkpoint.read_text(encoding='utf-8')) if checkpoint.exists() else {'completed':[]}
@@ -97,7 +126,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
                         if not payload_path.exists():
                             payload_path.write_bytes(payload_bytes)
                         payload_sha256=digest(payload_path)
-                        source_name='SSE daily turnover feed' if kind=='sse_turnover' else 'AkShare/Eastmoney limit-pool feed'
+                        source_name=row.get('_source_provider') or ('SSE daily turnover feed' if kind=='sse_turnover' else 'AkShare/Eastmoney limit-pool feed')
                         common={'dataset_id':DATASET,'data_class':'market_observation','trade_date':date,'feed':kind,'source':source_name,'source_row_number':index,'primary_key':pk,'report_period':None,'first_public_at':source_public_at,'source_public_at':source_public_at,'source_public_at_verified':row.get('source_public_at_verified') is True,'source_publication_evidence':row.get('source_publication_evidence') or {},'source_payload_path':'source-payloads/'+payload_name,'source_payload_sha256':payload_sha256,'known_at':known_at,'captured_at':captured,'available_at':captured}
                         record={**common,'source_record':row}
                         normalized_record={**common,'fields':{str(k):v for k,v in row.items()}}
@@ -180,8 +209,8 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         'run_id':run_id or 'UNKNOWN',
         'collector_entrypoint':'scripts/collect_market_daily_breadth_sentiment_history.py',
         'created_at':captured_at,
-        'source':{'name':'AkShare Eastmoney limit pools + Shanghai Stock Exchange daily turnover','components':['Eastmoney limit-up/down/broken-board/previous-limit-up pools','SSE daily turnover']},
-        'sources':['AkShare Eastmoney limit pools','SSE daily turnover'],
+        'source':{'name':'AkShare Eastmoney limit pools + Shanghai market turnover','components':['Eastmoney limit-up/down/broken-board/previous-limit-up pools','SSE daily turnover with explicit Eastmoney Shanghai Composite fallback']},
+        'sources':['AkShare Eastmoney limit pools','SSE daily turnover / Eastmoney Shanghai Composite traded-amount proxy'],
         'parameters':{'retries':retries,'requested_dates':sorted(set(dates))},
         'time_window':{'start':min(dates),'end':max(dates)},
         'requested_dates':sorted(set(dates)),
@@ -215,7 +244,7 @@ def collect(dates,outdir,providers=None,retries=3,sleep_seconds=1.0):
         'limitations':[
             'Sentiment pools are not full-market advancing/declining breadth.',
             'Eastmoney limit-pool feeds are recent-only.',
-            'SSE turnover is Shanghai-only, not total A-share turnover.',
+            'Shanghai turnover is an exchange-level proxy only, not total A-share turnover; fallback provider is recorded per row.',
             'Complete breadth requires complete all-A daily bars and listing/suspension/limit-rule controls.',
             'Empty responses remain empty_unverified and are retried on later runs.'
         ]
