@@ -84,6 +84,9 @@ def fetch_eastmoney_limit_pool_prices(day,securities,akshare_module=None):
             price=source_row.get('最新价')
             if price in (None,''): price=source_row.get('现价') or source_row.get('price')
             if price in (None,''): continue
+            try: price=float(price)
+            except (TypeError,ValueError): continue
+            source_row=json.loads(json.dumps(source_row,ensure_ascii=False,default=str))
             market='sh' if code.startswith(('6','68')) else ('bj' if code.startswith(('4','8','9')) else 'sz')
             observed.append({
                 'trade_date':day,'ts_code':f'{market}.{code}',
@@ -380,7 +383,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                 normalized=dict(row)
                 evidence_name='known-at-'+hashlib.sha256(str(row.get('source_record_id')).encode('utf-8')).hexdigest()[:20]+'.json'
                 evidence_path=row_evidence_dir/evidence_name
-                _atomic_json(evidence_path,{'source_url':'https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API,
+                _atomic_json(evidence_path,{'source_url':('https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else ('https://www.eastmoney.com/' if 'Eastmoney' in str(row.get('source')) else API)),
                     'source_record_id':row.get('source_record_id'),'known_at':row.get('known_at'),
                     'raw_record_sha256':raw_record_hash})
                 normalized['known_at_evidence']={'path':f'row-evidence/{evidence_name}',
@@ -396,7 +399,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             task_manifest=[]
             for index,task in enumerate(domain_tasks,1):
                 evidence_path=domain_root/'task-evidence'/f'task-{index:04d}.json'
-                source_url='https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API
+                source_url=('https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else ('https://www.eastmoney.com/' if any('Eastmoney' in str(row.get('source')) for row in domain_rows) else API))
                 evidence={'source_url':source_url,'dataset_id':domain,'task':task,
                           'collector_manifest_sha256':hashlib.sha256((root/'manifest.json').read_bytes()).hexdigest()}
                 _atomic_json(evidence_path,evidence)
@@ -407,7 +410,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                 task_manifest.append({**normalized_task,'evidence':{'path':f'task-evidence/{evidence_path.name}',
                     'sha256':hashlib.sha256(evidence_path.read_bytes()).hexdigest()}})
             shutil.copyfile(Path(__file__),domain_root/'collector.py')
-            source_url='https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else API
+            source_url=('https://www.baostock.com/baostock/index.php/DocIndex' if domain=='historical_st_board_rules' else ('https://www.eastmoney.com/' if any('Eastmoney' in str(row.get('source')) for row in domain_rows) else API))
             coverage_path=domain_root/'coverage-evidence.json'
             expected_units=securities if domain=='historical_st_board_rules' else dates
             observed_units=sorted({
