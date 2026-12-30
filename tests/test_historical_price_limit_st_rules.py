@@ -22,7 +22,7 @@ def test_collects_baostock_st_and_tushare_limits(tmp_path,monkeypatch):
     assert r['strict_pit_ready'] is False
 
 def test_missing_tushare_token_does_not_block_baostock_st(tmp_path):
-    r=collect(['20261223'],['sh.600000'],tmp_path,token='',baostock_session=FakeBao())
+    r=collect(['20261223'],['sh.600000'],tmp_path,token='',baostock_session=FakeBao(),limit_pool_provider=lambda day,securities: [])
     assert r['counts']['st_status_rows']==1 and r['counts']['blocked_credentials']==1
 
 def test_empty_baostock_is_unverified(tmp_path):
@@ -194,7 +194,7 @@ def test_baostock_login_failure_still_emits_blocked_domain_packages(tmp_path, mo
     monkeypatch.setattr(mod,"fetch_baostock_st",lambda *a,**k: (_ for _ in ()).throw(RuntimeError("blacklisted")))
     artifact_root=tmp_path/"collectors"
     result=mod.collect(["20261223"],["sh.600000"],tmp_path/"smoke",
-                       token="",contract_artifact_root=artifact_root)
+                       token="",contract_artifact_root=artifact_root,limit_pool_provider=lambda day,securities: [])
     assert result["counts"]["failed"]==1
     st=json.loads((artifact_root/"historical_st_board_rules"/"manifest.json").read_text())
     price=json.loads((artifact_root/"historical_price_limit_rules"/"manifest.json").read_text())
@@ -208,3 +208,39 @@ def test_baostock_login_failure_still_emits_blocked_domain_packages(tmp_path, mo
     assert price["counts"]["blocked_credentials"]==1
     assert st["coverage"]["complete"] is False
     assert price["coverage"]["complete"] is False
+
+
+def test_eastmoney_limit_hit_fallback_is_real_but_explicitly_partial(tmp_path):
+    result=collect(
+        ['20261223'],['sz.000001'],tmp_path,token='',baostock_session=FakeBao(),
+        limit_pool_provider=lambda day,securities:[{
+            'trade_date':day,'ts_code':'sz.000001','up_limit':10.0,'down_limit':None,
+            'observed_limit_price':10.0,'limit_side':'up',
+            'source_provider':'AkShare/Eastmoney stock_zt_pool_em',
+            'source_record':{'代码':'000001','最新价':10.0},
+        }]
+    )
+    rows=[json.loads(x) for x in (tmp_path/'price_limit_st_status.jsonl').read_text().splitlines()]
+    price=[row for row in rows if row['dataset_id']=='historical_price_limit_rules']
+    assert result['counts']['price_limit_rows']==1
+    assert result['counts']['blocked_credentials']==0
+    assert price[0]['up_limit']==10.0
+    assert price[0]['observation_scope']=='limit_hit_only'
+    assert any(task.get('scope')=='limit_hit_only' for task in result['tasks'])
+    # A hit-pool observation is retryable: it must not checkpoint the full date
+    # as complete, so a later configured Tushare run can fill non-hit securities.
+    checkpoint=json.loads((tmp_path/'checkpoint.json').read_text())
+    assert '20261223' not in checkpoint['completed_price_limit_dates']
+
+
+def test_eastmoney_limit_pool_adapter_uses_only_observed_prices():
+    from types import SimpleNamespace
+    from scripts.collect_historical_price_limit_st_rules import fetch_eastmoney_limit_pool_prices
+    fake=SimpleNamespace(
+        stock_zt_pool_em=lambda date:[{'代码':'000001','最新价':10.0}],
+        stock_zt_pool_dtgc_em=lambda date:[{'代码':'600000','最新价':8.5}],
+    )
+    rows=fetch_eastmoney_limit_pool_prices('20261223',['sz.000001','sh.600000'],akshare_module=fake)
+    assert {(row['ts_code'],row['limit_side'],row['observed_limit_price']) for row in rows}=={
+        ('sz.000001','up',10.0),('sh.600000','down',8.5)
+    }
