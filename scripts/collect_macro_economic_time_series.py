@@ -71,7 +71,7 @@ def collect(outdir, providers=None):
         captured = datetime.now(timezone.utc).isoformat()
         checkpoint["in_progress_task"] = {"feed": kind, "status": "running"}
         checkpoint["updated_at"] = captured
-        atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n").encode("utf-8"))
+        atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         try:
             rows = rows_of(provider())
         except Exception as exc:
@@ -81,7 +81,7 @@ def collect(outdir, providers=None):
             checkpoint["last_attempt"] = task
             checkpoint["in_progress_task"] = None
             checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
-            atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n").encode("utf-8"))
+            atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
             continue
         if not rows:
             task = {"feed": kind, "status": "empty_unverified", "row_count": 0}
@@ -90,7 +90,7 @@ def collect(outdir, providers=None):
             checkpoint["last_attempt"] = task
             checkpoint["in_progress_task"] = None
             checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
-            atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n").encode("utf-8"))
+            atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
             continue
 
         raw_lines = [
