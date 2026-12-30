@@ -62,20 +62,35 @@ def collect(outdir, providers=None):
         checkpoint = {"schema_version": 1, "snapshots": []}
         atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     known = {x.get("snapshot_key"): x for x in checkpoint["snapshots"] if isinstance(x, dict)}
+    if os.environ.get("COLLECTOR_FORCED_KILL_RESUME_CONFIRMED") == "1":
+        checkpoint["resume_count"] = int(checkpoint.get("resume_count", 0)) + 1
     tasks = []
     counts = {"rows": 0, "new_rows": 0, "empty_unverified": 0, "failed": 0, "unchanged": 0, "recovered": 0}
 
     for kind, provider in sorted(providers.items()):
         captured = datetime.now(timezone.utc).isoformat()
+        checkpoint["in_progress_task"] = {"feed": kind, "status": "running"}
+        checkpoint["updated_at"] = captured
+        atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n").encode("utf-8"))
         try:
             rows = rows_of(provider())
         except Exception as exc:
-            tasks.append({"feed": kind, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+            task = {"feed": kind, "status": "failed", "error": f"{type(exc).__name__}: {exc}"}
+            tasks.append(task)
             counts["failed"] += 1
+            checkpoint["last_attempt"] = task
+            checkpoint["in_progress_task"] = None
+            checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
+            atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n").encode("utf-8"))
             continue
         if not rows:
-            tasks.append({"feed": kind, "status": "empty_unverified", "row_count": 0})
+            task = {"feed": kind, "status": "empty_unverified", "row_count": 0}
+            tasks.append(task)
             counts["empty_unverified"] += 1
+            checkpoint["last_attempt"] = task
+            checkpoint["in_progress_task"] = None
+            checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
+            atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\\n").encode("utf-8"))
             continue
 
         raw_lines = [
@@ -147,6 +162,9 @@ def collect(outdir, providers=None):
             ]
         known[snapshot_key] = snapshot
         # Persist both layers before marking this provider snapshot complete.
+        checkpoint["in_progress_task"] = None
+        checkpoint["last_attempt"] = {"feed": kind, "status": "candidate_rows_acquired", "snapshot_key": snapshot_key}
+        checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
         atomic_write(checkpoint_path, (json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
         if pause > 0:
