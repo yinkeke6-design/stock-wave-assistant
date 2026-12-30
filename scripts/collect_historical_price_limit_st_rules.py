@@ -61,6 +61,41 @@ def fetch_baostock_inputs(start,end,session=None):
     if not dates: raise RuntimeError('BaoStock returned no trading dates for requested range')
     if not securities: raise RuntimeError('BaoStock returned no securities for requested end date')
     return dates,securities
+def _frame_rows(value):
+    if value is None or (hasattr(value,'empty') and value.empty): return []
+    if hasattr(value,'to_dict'): return value.to_dict(orient='records')
+    if isinstance(value,list): return [dict(row) for row in value]
+    raise TypeError('unsupported Eastmoney pool response: '+type(value).__name__)
+
+def fetch_eastmoney_limit_pool_prices(day,securities,akshare_module=None):
+    """Return only observed limit-hit prices; never infer prices for non-hit stocks."""
+    ak=akshare_module or importlib.import_module('akshare')
+    wanted={str(value).strip().split('.')[-1].zfill(6) for value in securities}
+    observed=[]
+    for side,method_name in (('up','stock_zt_pool_em'),('down','stock_zt_pool_dtgc_em')):
+        method=getattr(ak,method_name,None)
+        if method is None: continue
+        rows=_frame_rows(method(date=day))
+        for source_row in rows:
+            raw_code=source_row.get('代码') or source_row.get('股票代码') or source_row.get('code')
+            if raw_code in (None,''): continue
+            code=str(raw_code).strip().split('.')[-1].zfill(6)
+            if code not in wanted: continue
+            price=source_row.get('最新价')
+            if price in (None,''): price=source_row.get('现价') or source_row.get('price')
+            if price in (None,''): continue
+            market='sh' if code.startswith(('6','68')) else ('bj' if code.startswith(('4','8','9')) else 'sz')
+            observed.append({
+                'trade_date':day,'ts_code':f'{market}.{code}',
+                'up_limit':price if side=='up' else None,
+                'down_limit':price if side=='down' else None,
+                'observed_limit_price':price,'limit_side':side,
+                'observation_scope':'limit_hit_only',
+                'source_provider':'AkShare/Eastmoney '+method_name,
+                'source_record':source_row,
+            })
+    return observed
+
 def post(token,api_name,params,fields,timeout=45):
     body=json.dumps({'api_name':api_name,'token':token,'params':params,'fields':fields}).encode()
     req=Request(API,data=body,headers={'Content-Type':'application/json','User-Agent':'LongXingResearch/1.0'})
@@ -179,7 +214,7 @@ def fetch_baostock_st(symbols,start,end,trade_dates,session=None,checkpoint_path
             if checkpoint_path: _atomic_json(checkpoint_path,checkpoint)
     return out,tasks
 
-def collect(dates,securities,outdir,token=None,baostock_session=None,contract_artifact_root=None):
+def collect(dates,securities,outdir,token=None,baostock_session=None,contract_artifact_root=None,limit_pool_provider=None):
     if not dates or not securities: raise ValueError('dates and securities required')
     root=Path(outdir); root.mkdir(parents=True,exist_ok=True)
     data=root/'price_limit_st_status.jsonl'; checkpoint_path=root/'checkpoint.json'
@@ -242,7 +277,37 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             tasks.append({'date':day,'dataset_id':'historical_price_limit_rules','status':'skipped_completed'})
             continue
         if not token:
-            task={'date':day,'dataset_id':'historical_price_limit_rules','status':'blocked_credentials','reason':'TUSHARE_TOKEN is not configured'}
+            fallback_error=None
+            try:
+                fallback_rows=(limit_pool_provider(day,securities) if limit_pool_provider is not None
+                               else fetch_eastmoney_limit_pool_prices(day,securities))
+            except Exception as exc:
+                fallback_rows=[]
+                fallback_error=f'{type(exc).__name__}: {exc}'
+            if fallback_rows:
+                for row in fallback_rows:
+                    symbol=str(row.get('ts_code') or row.get('symbol') or '')
+                    side=str(row.get('limit_side') or '')
+                    record={'dataset_id':'historical_price_limit_rules',
+                            'source_record_id':f'historical_price_limit_rules:{symbol}:{day}:{side}',
+                            'report_period':'UNKNOWN','source_public_at':'UNKNOWN','trade_date':day,
+                            'symbol':symbol,'up_limit':row.get('up_limit'),'down_limit':row.get('down_limit'),
+                            'observed_limit_price':row.get('observed_limit_price'),
+                            'observation_scope':'limit_hit_only','first_public_at':None,
+                            'known_at':datetime.now(timezone.utc).isoformat(),
+                            'captured_at':datetime.now(timezone.utc).isoformat(),
+                            'source':row.get('source_provider') or 'AkShare/Eastmoney limit-hit pools',
+                            'source_record':row.get('source_record') or row}
+                    if record['source_record_id'] not in {str(x.get('source_record_id')) for x in _read_jsonl(data)}:
+                        _append_jsonl(data,record)
+                task={'date':day,'dataset_id':'historical_price_limit_rules',
+                      'status':'candidate_rows_acquired','row_count':len(fallback_rows),
+                      'source':'AkShare/Eastmoney limit-hit pools','scope':'limit_hit_only',
+                      'full_security_coverage':False,'tushare_token_configured':False}
+            else:
+                task={'date':day,'dataset_id':'historical_price_limit_rules','status':'blocked_credentials',
+                      'reason':'TUSHARE_TOKEN is not configured and no matching Eastmoney limit-hit rows were available',
+                      'fallback_error':fallback_error}
             tasks.append(task)
             checkpoint.update({'in_progress_task':None,'last_attempt':task,'updated_at':datetime.now(timezone.utc).isoformat()})
             _atomic_json(checkpoint_path,checkpoint)
@@ -283,7 +348,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             'blocked_credentials':sum(t.get('status')=='blocked_credentials' for t in tasks),
             'blocked_provider':sum(t.get('status')=='blocked_provider' for t in tasks)}
     manifest={'datasets':['historical_price_limit_rules','historical_st_board_rules'],
-              'sources':['Tushare Pro.stk_limit','BaoStock.isST'],'date_count':len(dates),
+              'sources':['Tushare Pro.stk_limit or AkShare/Eastmoney limit-hit pools','BaoStock.isST'],'date_count':len(dates),
               'date_range':[min(dates),max(dates)],'security_count':len(securities),
               'tasks':tasks,'counts':counts,'data_file':data.name,
               'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest() if data.exists() else hashlib.sha256(b'').hexdigest(),
@@ -291,7 +356,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
               'captured_at':datetime.now(timezone.utc).isoformat(),'strict_pit_ready':False,
               'limitations':['BaoStock ST status is collected per supplied security; full-market coverage requires the complete historical securities universe, including delisted securities and historical code aliases.',
                              'A missing BaoStock row is not interpreted as normal status.',
-                             'Tushare stk_limit requires TUSHARE_TOKEN; missing credentials are blocked_credentials, not empty data.',
+                             'Tushare Pro stk_limit is the complete daily source; without its token, Eastmoney fallback records only stocks observed hitting upper/lower limits and leaves all other securities uncovered.',
                              'The first workflow probes one date and a small security sample; full history requires all trading dates and full-universe pagination.',
                              'Daily price-limit observations do not replace official rulebook versions, IPO no-limit windows or board-rule effective-date evidence.',
                              'Provider dates are not verified first-public timestamps.']}
@@ -351,7 +416,7 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
             })
             coverage_payload={
                 'coverage_schema':'longxing.coverage-reconciliation.v1',
-                'method':'baostock_security_task_inventory' if domain=='historical_st_board_rules' else 'tushare_trade_date_task_inventory',
+                'method':'baostock_security_task_inventory' if domain=='historical_st_board_rules' else 'tushare_or_eastmoney_observed_limit_hit_date_inventory',
                 'requested_start':datetime.strptime(min(dates),'%Y%m%d').date().isoformat(),
                 'requested_end':datetime.strptime(max(dates),'%Y%m%d').date().isoformat(),
                 'expected_units':sorted(expected_units),
@@ -366,8 +431,8 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                 'dataset_id':domain,'acceptance_tier':'T2_CORPORATE_CONTEXT','run_id':os.environ.get('GITHUB_RUN_ID'),
                 'collector_entrypoint':{'path':'collector.py','sha256':hashlib.sha256((domain_root/'collector.py').read_bytes()).hexdigest()},
                 'created_at':manifest['captured_at'],
-                'source':{'name':'BaoStock' if domain=='historical_st_board_rules' else 'Tushare Pro',
-                          'version':'daily ST flags' if domain=='historical_st_board_rules' else 'stk_limit endpoint'},
+                'source':{'name':'BaoStock' if domain=='historical_st_board_rules' else 'Tushare Pro / AkShare Eastmoney',
+                          'version':'daily ST flags' if domain=='historical_st_board_rules' else 'stk_limit endpoint with explicitly partial limit-hit fallback'},
                 'parameters':{'trade_dates':dates,'securities':securities,'token_configured':bool(token)},
                 'time_window':{'start':datetime.strptime(min(dates),'%Y%m%d').date().isoformat(),
                                'end':datetime.strptime(max(dates),'%Y%m%d').date().isoformat()},
@@ -378,11 +443,11 @@ def collect(dates,securities,outdir,token=None,baostock_session=None,contract_ar
                           'blocked_provider':sum(t.get('status')=='blocked_provider' for t in domain_tasks),
                           'duplicate_primary_keys':0},
                 'coverage':{'complete':False,
-                            'universe':'BaoStock end-date available universe or Tushare stk_limit daily rows; delisted/historical universe not proven',
+                            'universe':'BaoStock ST rows plus Tushare full daily limit rows or Eastmoney limit-hit-only observations; delisted/historical universe and non-hit limit prices are not proven',
                             'evidence':[{'path':'coverage-evidence.json','sha256':hashlib.sha256(coverage_path.read_bytes()).hexdigest()}],
                             'limitations':['Bounded smoke sample; no complete full-history reconciliation.',
                                            'BaoStock end-date available universe is not delisted-security complete.',
-                                           'Tushare stk_limit remains blocked without credentials.',
+                                           'Without Tushare credentials, fallback covers only securities observed in Eastmoney up/down limit pools; non-hit securities remain uncovered.',
                                            'No official rulebook-version or historical first-public timestamp chain.']},
                 'pagination':{'mode':'date_window','pages_fetched':len(domain_tasks),'resumed':checkpoint.get('resume_count',0)>0,
                               'resume_verified':False,
