@@ -477,21 +477,41 @@ def collect_eastmoney(output: str, report_periods: list[str], provider=None, con
         pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0") or 0)
         if pause > 0:
             time.sleep(min(pause, 30))
-        try:
-            frame = fetch_period(period)
-            if hasattr(frame, "to_dict"):
-                records = frame.to_dict(orient="records")
-            elif isinstance(frame, list):
-                records = [dict(row) for row in frame]
-            else:
-                raise TypeError(f"unsupported AkShare response type: {type(frame).__name__}")
-        except Exception as exc:
+        last_error = None
+        records = None
+        attempts = max(1, int(os.environ.get("EASTMONEY_REQUEST_ATTEMPTS", "4")))
+        for attempt in range(1, attempts + 1):
+            try:
+                frame = fetch_period(period)
+                if hasattr(frame, "to_dict"):
+                    records = frame.to_dict(orient="records")
+                elif isinstance(frame, list):
+                    records = [dict(row) for row in frame]
+                else:
+                    raise TypeError(f"unsupported AkShare response type: {type(frame).__name__}")
+                last_error = None
+                break
+            except Exception as exc:
+                last_error = exc
+                state["last_attempt"] = {
+                    "report_period": period, "status": "retrying",
+                    "attempt": attempt, "attempt_limit": attempts,
+                    "error_type": type(exc).__name__, "captured_at": captured_at,
+                }
+                state["updated_at"] = datetime.now().astimezone().isoformat()
+                atomic_json(checkpoint_path, state)
+                if attempt < attempts:
+                    time.sleep(min(2 ** (attempt - 1), 8))
+        if last_error is not None:
             counts["failed"] += 1
-            errors.append({"report_period": period, "error": f"{type(exc).__name__}: {exc}"})
-            tasks.append({"task_id": period, "status": "failed", "error": str(exc)})
+            errors.append({"report_period": period, "error": f"{type(last_error).__name__}: {last_error}",
+                           "attempts": attempts})
+            tasks.append({"task_id": period, "status": "failed", "error": str(last_error),
+                          "attempts": attempts})
             state["in_progress_period"] = None
-            state["last_attempt"] = {"report_period": period, "status": "failed", "captured_at": captured_at}
-            state["updated_at"] = captured_at
+            state["last_attempt"] = {"report_period": period, "status": "failed",
+                                     "attempts": attempts, "captured_at": captured_at}
+            state["updated_at"] = datetime.now().astimezone().isoformat()
             atomic_json(checkpoint_path, state)
             continue
         if not records:
