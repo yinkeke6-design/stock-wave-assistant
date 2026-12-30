@@ -137,3 +137,32 @@ def test_strict_pit_requires_hash_verified_official_publication_payload(tmp_path
     assert raw['source_public_at_verified'] is True
     assert result['strict_pit_ready'] is False  # publication evidence alone is not a historical decision-time proof
     assert result['c6_provenance_complete'] is True
+
+
+def test_default_provider_falls_back_to_explicit_eastmoney_shanghai_index_turnover(monkeypatch,tmp_path):
+    from types import SimpleNamespace
+    import scripts.collect_market_daily_breadth_sentiment_history as module
+    def pool(date):
+        return [{'日期':date,'代码':'600000','名称':'样本'}]
+    def broken_sse(date):
+        raise ValueError('empty SSE response')
+    fake_ak=SimpleNamespace(
+        stock_zt_pool_em=pool,
+        stock_zt_pool_dtgc_em=pool,
+        stock_zt_pool_zbgc_em=pool,
+        stock_zt_pool_previous_em=pool,
+        stock_deal_daily_sse=broken_sse,
+        stock_sse_deal_daily=None,
+        stock_zh_index_daily_em=lambda symbol:[
+            {'日期':'2026-12-22','成交额':100},
+            {'日期':'2026-12-23','成交额':200,'收盘':3900},
+        ],
+    )
+    monkeypatch.setattr(module.importlib,'import_module',lambda name:fake_ak)
+    result=collect(['20261223'],tmp_path,retries=1)
+    rows=[json.loads(x) for x in (tmp_path/'raw.jsonl').read_text().splitlines()]
+    turnover=[x for x in rows if x['feed']=='sse_turnover']
+    assert result['counts']['failed']==0
+    assert len(turnover)==1
+    assert turnover[0]['source']=='Eastmoney Shanghai Composite daily-bar traded-amount proxy'
+    assert turnover[0]['source_record']['成交额']==200
