@@ -28,7 +28,7 @@ def test_missing_tushare_token_does_not_block_baostock_st(tmp_path):
 def test_empty_baostock_is_unverified(tmp_path):
     class EmptyBao:
         def query_history_k_data_plus(self,*a,**k): return FakeRows([])
-    r=collect(['20261223'],['sh.600000'],tmp_path,token='',baostock_session=EmptyBao())
+    r=collect(['20261223'],['sh.600000'],tmp_path,token='',baostock_session=EmptyBao(),limit_pool_provider=lambda day,securities: [])
     assert r['counts']['empty_unverified']==1
 
 def test_baostock_builds_trading_calendar_and_available_universe():
@@ -94,7 +94,7 @@ def test_contract_artifacts_separate_price_limit_credentials_from_st_evidence(tm
     ))
     root = tmp_path / "collectors"
     mod.collect(["20261223"], ["sh.600000"], tmp_path / "smoke",
-                token="", contract_artifact_root=root)
+                token="", contract_artifact_root=root, limit_pool_provider=lambda day,securities: [])
     st = root / "historical_st_board_rules"
     price = root / "historical_price_limit_rules"
     st_manifest = json.loads((st / "manifest.json").read_text(encoding="utf-8"))
@@ -147,7 +147,7 @@ def test_st_attempt_checkpoint_is_durable_before_provider_call_and_resume_skips_
             }
             return FakeRows([["2026-12-23", symbol, "1", "1"]])
     first = collect(["20261223"], ["sh.600000"], tmp_path, token="",
-                    baostock_session=InspectBao())
+                    baostock_session=InspectBao(), limit_pool_provider=lambda day,securities: [])
     state = json.loads(checkpoint.read_text(encoding="utf-8"))
     assert state["completed_st_symbols"] == ["sh.600000"]
     assert first["counts"]["st_status_rows"] == 1
@@ -156,7 +156,7 @@ def test_st_attempt_checkpoint_is_durable_before_provider_call_and_resume_skips_
         def query_history_k_data_plus(self, *args, **kwargs):
             raise AssertionError("completed ST task must resume from durable checkpoint")
     second = collect(["20261223"], ["sh.600000"], tmp_path, token="",
-                     baostock_session=MustNotFetch())
+                     baostock_session=MustNotFetch(), limit_pool_provider=lambda day,securities: [])
     assert second["counts"]["st_status_rows"] == 1
     assert any(t["status"] == "skipped_completed" for t in second["tasks"])
     assert json.loads(checkpoint.read_text(encoding="utf-8"))["resume_count"] >= 1
