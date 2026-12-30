@@ -214,3 +214,20 @@ def test_eastmoney_attempt_checkpoint_is_durable_before_provider_call(tmp_path):
     assert result==0
     assert state["in_progress_period"] is None
     assert state["completed_periods"]==["20260930"]
+
+
+def test_eastmoney_retries_transient_provider_failures(tmp_path, monkeypatch):
+    calls = []
+    def flaky_provider(period):
+        calls.append(period)
+        if len(calls) < 3:
+            raise ConnectionError("Response ended prematurely")
+        return [{"代码": "600000", "名称": "浦发银行", "预案公告日": "2026-10-28"}]
+    monkeypatch.setenv("EASTMONEY_REQUEST_ATTEMPTS", "4")
+    monkeypatch.setattr("scripts.collect_baostock_corporate_actions.time.sleep", lambda _: None)
+    result = collect_eastmoney(str(tmp_path / "source"), ["20260930"], provider=flaky_provider)
+    manifest = json.loads((tmp_path / "source" / "manifest.json").read_text(encoding="utf-8"))
+    assert result == 0
+    assert calls == ["20260930", "20260930", "20260930"]
+    assert manifest["counts"]["rows"] == 1
+    assert manifest["counts"]["failed"] == 0
