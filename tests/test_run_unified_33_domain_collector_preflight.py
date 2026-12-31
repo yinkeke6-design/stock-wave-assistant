@@ -159,3 +159,24 @@ def test_resolve_manifest_path_does_not_select_ambiguous_nested_packages(tmp_pat
             "dataset_id": "sample_domain",
         }), encoding="utf-8")
     assert resolve_manifest_path(artifact_root, "sample_domain") == artifact_root / "sample_domain" / "manifest.json"
+
+
+
+def test_all_ready_unlocks_staged_history_without_claiming_contract_pass():
+    from scripts.run_unified_33_domain_collector_preflight import phase_transition
+
+    assert phase_transition(True) == "STAGED_HISTORICAL_ACQUISITION"
+
+
+def test_any_blocked_collector_keeps_staged_history_locked():
+    from scripts.run_unified_33_domain_collector_preflight import phase_transition
+
+    assert phase_transition(False) == "REPAIR_BLOCKED_COLLECTORS"
+
+
+def test_staged_history_phase_is_not_contract_acceptance():
+    from scripts.run_unified_33_domain_collector_preflight import phase_transition
+
+    phase = phase_transition(True)
+    assert phase == "STAGED_HISTORICAL_ACQUISITION"
+    assert phase != "CONTRACT_V2_PASS"

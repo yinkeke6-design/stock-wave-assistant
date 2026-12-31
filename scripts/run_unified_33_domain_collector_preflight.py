@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Preflight the 33 collectors before any full-market/full-history batch is authorized.
+"""Preflight the 33 collectors before staged full-history acquisition.
 
 This gate validates collector capability and bounded evidence. It deliberately
 does not require full-history coverage or strict PIT readiness: those are
-post-collection data gates and remain visible as separate warnings.
+post-collection data gates. A complete READY result unlocks staged historical
+acquisition; only the later CONTRACT-v2 validator can accept the data.
 """
 from __future__ import annotations
 
@@ -85,16 +86,13 @@ def validate_domain(manifest_path: Path, expected_id: str, expected_tier: str) -
     if manifest.get("acceptance_tier") != expected_tier:
         errors.append(f"acceptance_tier mismatch: expected {expected_tier}, got {manifest.get('acceptance_tier')!r}")
 
-    entry = manifest.get("collector_entrypoint")
-    verify_ref(root, entry, "collector_entrypoint", errors)
-
+    verify_ref(root, manifest.get("collector_entrypoint"), "collector_entrypoint", errors)
     files = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
     raw_path = verify_ref(root, files.get("raw"), "files.raw", errors)
     normalized_path = verify_ref(root, files.get("normalized"), "files.normalized", errors)
     raw_rows = read_jsonl(raw_path, "raw", errors) if raw_path else []
     normalized_rows = read_jsonl(normalized_path, "normalized", errors) if normalized_path else []
 
-    # Existing collectors may expose a deterministic primary_key instead.
     raw_ids = [row.get("source_record_id") or row.get("primary_key") for row in raw_rows]
     normalized_ids = [row.get("source_record_id") or row.get("primary_key") for row in normalized_rows]
     if not raw_rows:
@@ -128,11 +126,7 @@ def validate_domain(manifest_path: Path, expected_id: str, expected_tier: str) -
                 unknown_counts[field] += 1
     for field, count in unknown_counts.items():
         if count:
-            warnings.append(
-                f"{field}=UNKNOWN for {count}/{len(normalized_rows)} bounded rows; "
-                "collector capability may be READY, but strict PIT acceptance remains blocked "
-                "until source-backed timestamp limitations or timestamps are supplied"
-            )
+            warnings.append(f"{field}=UNKNOWN for {count}/{len(normalized_rows)} bounded rows; strict PIT acceptance remains blocked until source-backed evidence is supplied")
 
     pagination = manifest.get("pagination") if isinstance(manifest.get("pagination"), dict) else {}
     mode = pagination.get("mode")
@@ -196,7 +190,7 @@ def validate_domain(manifest_path: Path, expected_id: str, expected_tier: str) -
     if coverage.get("complete") is not True:
         if not isinstance(coverage.get("limitations"), list) or not coverage.get("limitations"):
             errors.append("incomplete coverage must explain its bounded scope")
-        warnings.append("full-history coverage is not complete; formal batch remains gated")
+        warnings.append("full-history coverage is pending staged acquisition")
     if manifest.get("strict_pit_ready") is not True:
         warnings.append("strict PIT readiness is false; downstream research use remains gated")
 
@@ -231,8 +225,12 @@ def resolve_manifest_path(artifact_root: Path, dataset_id: str) -> Path:
             continue
         if payload.get("schema") == "longxing.collector-contract.v2" and payload.get("dataset_id") == dataset_id:
             candidates.append(candidate)
-    # Never pick arbitrarily when duplicate contract packages disagree.
     return candidates[0] if len(candidates) == 1 else direct
+
+
+def phase_transition(all_ready: bool) -> str:
+    """READY unlocks staged acquisition; CONTRACT-v2 is a later data acceptance gate."""
+    return "STAGED_HISTORICAL_ACQUISITION" if all_ready else "REPAIR_BLOCKED_COLLECTORS"
 
 
 def run_suite(artifact_root: Path) -> dict:
@@ -241,11 +239,14 @@ def run_suite(artifact_root: Path) -> dict:
         for dataset_id, tier in sorted(DATASET_ACCEPTANCE_TIERS.items())
     ]
     counts = {state: sum(row["status"] == state for row in results) for state in ("READY", "BLOCKED", "MISSING")}
+    all_ready = counts["READY"] == len(DATASET_ACCEPTANCE_TIERS)
     return {
-        "schema": "longxing.unified-33-domain-collector-preflight.v1",
+        "schema": "longxing.unified-33-domain-collector-preflight.v2",
         "registered_domains": len(DATASET_ACCEPTANCE_TIERS),
         "counts": counts,
-        "all_ready": counts["READY"] == len(DATASET_ACCEPTANCE_TIERS),
+        "all_ready": all_ready,
+        "staged_collection_authorized": all_ready,
+        "next_phase": phase_transition(all_ready),
         "full_history_started": False,
         "results": results,
     }
@@ -262,7 +263,8 @@ def write_reports(report: dict, output_dir: Path) -> None:
         f"- READY：{report['counts']['READY']}",
         f"- BLOCKED：{report['counts']['BLOCKED']}",
         f"- MISSING：{report['counts']['MISSING']}",
-        f"- 采集门禁：{'READY' if report['all_ready'] else 'BLOCKED'}", "",
+        f"- 采集门禁：{'允许进入分阶段历史采集' if report['staged_collection_authorized'] else '修复阻断采集器'}",
+        f"- 下一阶段：{report['next_phase']}", "",
         "| 数据域 | 状态 | Raw/Normalized | 分页 | PIT | 全历史覆盖 | 阻断原因 |",
         "|---|---|---:|---|---|---|---|",
     ]
@@ -273,7 +275,7 @@ def write_reports(report: dict, output_dir: Path) -> None:
             f"{row.get('pagination_mode', '—')} | {'是' if row.get('strict_pit_ready') else '否'} | "
             f"{'是' if row.get('coverage_complete') else '否'} | {reason.replace('|', '/')} |"
         )
-    lines += ["", "本报告仅验收采集器、真实接口、有界样本、raw/normalized、分页检查点和强制中断恢复能力；不代表全历史已采完，也不代表严格PIT可用。只有33/33 READY后才允许进入正式全历史采集。"]
+    lines += ["", "READY只授权进入分阶段历史采集，不代表全历史已采完或严格PIT可用。历史采集完成后，必须由独立CONTRACT-v2统一验收决定PASS/BLOCKED。"]
     (output_dir / "33-domain-collector-preflight.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -284,7 +286,7 @@ def main() -> int:
     args = parser.parse_args()
     report = run_suite(args.artifact_root)
     write_reports(report, args.output_dir)
-    print(json.dumps({k: report[k] for k in ("registered_domains", "counts", "all_ready")}, ensure_ascii=False, indent=2))
+    print(json.dumps({k: report[k] for k in ("registered_domains", "counts", "all_ready", "staged_collection_authorized", "next_phase")}, ensure_ascii=False, indent=2))
     return 0 if report["all_ready"] else 2
 
 

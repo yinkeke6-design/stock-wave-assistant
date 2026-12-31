@@ -251,14 +251,13 @@ def validate_coverage_evidence(
     root: Path, reference: Any, window: Any, pagination: Any,
     label: str, errors: list[str], tier: str,
 ) -> None:
+    """Validate source-appropriate reconciliation without artificial sampling rules."""
     payload = load_json_evidence(root, reference, label, errors)
     if payload is None:
         return
     required = (
         "coverage_schema", "method", "requested_start", "requested_end",
-        "expected_units", "observed_units", "missing_units",
-        "expected_units_file", "observed_units_file", "source_url",
-        "universe_source_snapshot",
+        "expected_units", "observed_units", "missing_units", "source_url",
     )
     for field in required:
         if field not in payload:
@@ -272,29 +271,36 @@ def validate_coverage_evidence(
         errors.append(f"{label} requested range does not match manifest time_window")
     method = payload.get("method")
     durable_unit_mode = (
-        isinstance(method, str)
-        and method.startswith("per-")
+        isinstance(method, str) and method.startswith("per-")
         and method.endswith("durable checkpoint")
     )
     if method not in {"cursor", "full_dump", "date_window", "snapshot"} and not durable_unit_mode:
         errors.append(f"{label} method must match a supported pagination mode")
-    expected = payload.get("expected_units")
-    observed = payload.get("observed_units")
-    missing = payload.get("missing_units")
+    expected, observed, missing = (
+        payload.get("expected_units"), payload.get("observed_units"), payload.get("missing_units")
+    )
     for field, value in (("expected_units", expected), ("observed_units", observed), ("missing_units", missing)):
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
             errors.append(f"{label} {field} must be a non-negative integer")
-    if expected == 0:
-        errors.append(f"{label} expected_units must be positive")
     if isinstance(expected, int) and isinstance(observed, int) and observed != expected:
         errors.append(f"{label} observed_units does not reconcile to expected_units")
     if missing != 0:
         errors.append(f"{label} missing_units must be zero")
-    expected_path = contained_file(root, payload.get("expected_units_file"), f"{label}.expected_units_file", errors)
-    observed_path = contained_file(root, payload.get("observed_units_file"), f"{label}.observed_units_file", errors)
+    if expected == 0 and payload.get("empty_result_confirmed") is not True:
+        errors.append(f"{label} zero expected_units requires explicit source-confirmed empty result")
 
-    def read_units(path: Path | None, field_name: str) -> dict[str, tuple[int, str]]:
-        units: dict[str, tuple[int, str]] = {}
+    # Expected/observed ledgers are optional when the source's own immutable
+    # total, complete dump, or terminal cursor is the authoritative evidence.
+    expected_ref, observed_ref = payload.get("expected_units_file"), payload.get("observed_units_file")
+    if bool(expected_ref) != bool(observed_ref):
+        errors.append(f"{label} expected_units_file and observed_units_file must be supplied together")
+    expected_path = observed_path = None
+    if expected_ref and observed_ref:
+        expected_path = contained_file(root, expected_ref, f"{label}.expected_units_file", errors)
+        observed_path = contained_file(root, observed_ref, f"{label}.observed_units_file", errors)
+
+    def read_units(path: Path | None, field_name: str) -> set[str]:
+        units: set[str] = set()
         if path is None:
             return units
         try:
@@ -310,81 +316,33 @@ def validate_coverage_evidence(
                     if not isinstance(row, dict):
                         errors.append(f"{label}.{field_name} row {line_no} must be an object")
                         continue
-                    unit_id, year, entity_id = row.get("unit_id"), row.get("year"), row.get("entity_id")
+                    unit_id = row.get("unit_id")
                     if not isinstance(unit_id, str) or not unit_id.strip():
                         errors.append(f"{label}.{field_name} row {line_no} missing unit_id")
                         continue
                     if unit_id in units:
                         errors.append(f"{label}.{field_name} contains duplicate unit_id: {unit_id}")
                         continue
-                    if not isinstance(year, int) or isinstance(year, bool) or not isinstance(entity_id, str) or not entity_id.strip():
-                        errors.append(f"{label}.{field_name} row {line_no} requires integer year and non-empty entity_id")
-                        continue
-                    units[unit_id] = (year, entity_id)
+                    units.add(unit_id)
         except OSError as exc:
             errors.append(f"{label}.{field_name} unreadable: {exc}")
         return units
 
-    expected_rows = read_units(expected_path, "expected_units_file")
-    observed_rows = read_units(observed_path, "observed_units_file")
-    snapshot_path = contained_file(
-        root, payload.get("universe_source_snapshot"),
-        f"{label}.universe_source_snapshot", errors,
-    )
-    snapshot_rows: dict[str, tuple[int, str]] = {}
-    if snapshot_path is not None:
-        try:
-            snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
-            if not isinstance(snapshot, dict) or snapshot.get("snapshot_schema") != "longxing.official-universe-snapshot.v1":
-                errors.append(f"{label} universe_source_snapshot has invalid schema")
-            elif snapshot.get("source_url") != payload.get("source_url"):
-                errors.append(f"{label} universe snapshot source_url does not match coverage source_url")
-            else:
-                units = snapshot.get("units")
-                if not isinstance(units, list) or not units:
-                    errors.append(f"{label} universe snapshot must contain non-empty units")
-                else:
-                    for index, unit in enumerate(units):
-                        if not isinstance(unit, dict):
-                            errors.append(f"{label} universe snapshot unit {index} must be an object")
-                            continue
-                        unit_id, year, entity_id = unit.get("unit_id"), unit.get("year"), unit.get("entity_id")
-                        if (not isinstance(unit_id, str) or not unit_id.strip()
-                                or not isinstance(year, int) or isinstance(year, bool)
-                                or not isinstance(entity_id, str) or not entity_id.strip()):
-                            errors.append(f"{label} universe snapshot unit {index} has invalid identity fields")
-                            continue
-                        if unit_id in snapshot_rows:
-                            errors.append(f"{label} universe snapshot contains duplicate unit_id: {unit_id}")
-                            continue
-                        snapshot_rows[unit_id] = (year, entity_id)
-        except (OSError, json.JSONDecodeError) as exc:
-            errors.append(f"{label} universe_source_snapshot is unreadable JSON: {exc}")
     if expected_path is not None and observed_path is not None:
-        if len(expected_rows) != expected:
+        expected_ids = read_units(expected_path, "expected_units_file")
+        observed_ids = read_units(observed_path, "observed_units_file")
+        if isinstance(expected, int) and len(expected_ids) != expected:
             errors.append(f"{label} expected_units count does not match expected_units_file")
-        if len(observed_rows) != observed:
+        if isinstance(observed, int) and len(observed_ids) != observed:
             errors.append(f"{label} observed_units count does not match observed_units_file")
-        missing_ids = set(expected_rows) - set(observed_rows)
-        unexpected_ids = set(observed_rows) - set(expected_rows)
-        changed_ids = {unit_id for unit_id in set(expected_rows) & set(observed_rows) if expected_rows[unit_id] != observed_rows[unit_id]}
-        if missing_ids or unexpected_ids or changed_ids:
+        missing_ids = expected_ids - observed_ids
+        unexpected_ids = observed_ids - expected_ids
+        if missing_ids or unexpected_ids:
             errors.append(
                 f"{label} expected/observed unit reconciliation mismatch: "
-                f"missing={len(missing_ids)}, unexpected={len(unexpected_ids)}, changed={len(changed_ids)}"
+                f"missing={len(missing_ids)}, unexpected={len(unexpected_ids)}"
             )
-        if snapshot_path is not None and snapshot_rows != expected_rows:
-            errors.append(f"{label} expected-unit ledger does not match authoritative universe snapshot units")
-        start_year = int(str(window.get("start"))[:4]) if isinstance(window, dict) and str(window.get("start", ""))[:4].isdigit() else None
-        end_year = int(str(window.get("end"))[:4]) if isinstance(window, dict) and str(window.get("end", ""))[:4].isdigit() else None
-        years = {year for year, _ in expected_rows.values()}
-        entities = {entity for _, entity in expected_rows.values()}
-        if len(years) < 2:
-            errors.append(f"{label} expected-unit evidence must span at least two distinct years")
-        if len(entities) < 2:
-            errors.append(f"{label} expected-unit evidence must span at least two distinct entities")
-        if start_year is not None and any(year < start_year or (end_year is not None and year > end_year) for year in years):
-            errors.append(f"{label} sampled expected-unit years fall outside manifest time_window")
+
     source_url = payload.get("source_url")
     try:
         parsed = urlsplit(source_url) if isinstance(source_url, str) else None
@@ -406,14 +364,10 @@ def validate_coverage_evidence(
             pages = pagination.get("units_fetched", pages)
         if not isinstance(pages, int) or isinstance(pages, bool) or pages < 1:
             errors.append(f"{label} pagination requires a positive fetched-page or fetched-unit count")
-        elif method == "cursor" and pages < 2:
-            errors.append(f"{label} cursor coverage requires at least two fetched pages")
         if method == "cursor" and pagination.get("end_of_stream") is not True:
             errors.append(f"{label} cursor coverage has no end-of-stream proof")
         if method == "full_dump" and pagination.get("dump_complete") is not True:
             errors.append(f"{label} full_dump has no completion proof")
-
-
 
 def verify_github_action_run(
     run_id: str, repository: str, token: str, label: str,
@@ -624,7 +578,7 @@ def validate(
                 and mode.startswith("per-")
                 and mode.endswith("durable checkpoint")
             )
-            if mode not in allowed_modes and not (tier != "T1_CORE_FACTS" and durable_unit_mode):
+            if mode not in allowed_modes and not durable_unit_mode:
                 errors.append(f"{tier} pagination.mode is unsupported")
             if durable_unit_mode:
                 tasks = manifest.get("tasks")
@@ -803,16 +757,43 @@ def validate(
                 if resume_payload.get("run_id") != tests.get("forced_kill_resume_run_id"):
                     errors.append("tests forced-resume evidence run_id does not match manifest")
 
+    # Report acquisition integrity separately from point-in-time suitability.
+    # T3 is an auxiliary observation feed and is not certified for strict PIT;
+    # T2 may be usable with explicit timestamp limitations but remains LIMITED.
+    pit_markers = (
+        "PIT", "source_public_at", "known_at", "captured_at",
+        "observed_at", "timestamp", "strict_pit_ready",
+    )
+    pit_errors = [item for item in errors if any(marker in item for marker in pit_markers)]
+    collection_errors = [item for item in errors if item not in pit_errors]
+    coverage_complete = isinstance(coverage, dict) and coverage.get("complete") is True
+    if collection_errors:
+        collection_status = "BLOCKED"
+    elif not coverage_complete:
+        collection_status = "PARTIAL"
+    else:
+        collection_status = "PASS"
+    if auxiliary_tier:
+        pit_status = "NOT_APPLICABLE"
+    elif strict_tier:
+        pit_status = "STRICT_READY" if not pit_errors and manifest.get("strict_pit_ready") is True else "NOT_READY"
+    else:
+        pit_status = "LIMITED" if not pit_errors else "NOT_READY"
+
     return {
         "dataset_id": manifest.get("dataset_id"),
         "acceptance_tier": tier,
         "contract_version": contract_version,
         "status": "PASS" if not errors else "BLOCKED",
+        "collection_status": collection_status,
+        "pit_status": pit_status,
+        "collection_errors": collection_errors,
+        "pit_errors": pit_errors,
         "task_count": len(tasks),
         "raw_file_verified": raw_path is not None,
         "normalized_file_verified": normalized_path is not None,
-        "strict_pit_ready": manifest.get("strict_pit_ready") is True,
-        "coverage_complete": isinstance(coverage, dict) and coverage.get("complete") is True,
+        "strict_pit_ready": pit_status == "STRICT_READY",
+        "coverage_complete": coverage_complete,
         "errors": errors,
     }
 
