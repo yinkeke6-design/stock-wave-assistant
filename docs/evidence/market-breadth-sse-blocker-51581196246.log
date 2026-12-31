@@ -1,0 +1,49 @@
+SSE TURNOVER BLOCKER — run 51581196246
+====================================
+
+Reproduction command:
+python scripts/collect_market_daily_breadth_sentiment_history.py --dates-file artifacts/market-breadth/dates.txt --output-dir artifacts/market-breadth --retries 3
+
+Artifact manifest exact failure:
+ConnectionError: [Errno 101] Network is unreachable
+SSE turnover failed after all 3 configured attempts. counts.failed=1; empty_unverified=0. This is not an empty response or zero turnover.
+
+GitHub Actions job: 159423393399
+Workflow run: 51581196246
+Failed step: Live-source forced-kill and checkpoint-resume smoke
+Exit: 1, because manifest counts.failed != 0.
+
+IMPORTANT LOG LIMITATION:
+The Actions job log did not emit the provider exception line itself. The exact exception above is read from the downloaded artifact manifest. The following are the final 30 lines of the failed step / artifact-upload tail from the actual job log; they show the failure assertion, manifest counts, exit code and artifact upload. They do not independently contain the socket exception.
+
+--- ACTUAL JOB LOG EXCERPT (30 lines) ---
+2026-12-24T12:08:11.4509449Z [36;1m    keys=[row["primary_key"] for row in records][0m
+2026-12-24T12:08:11.4510109Z [36;1m    assert len(keys)==len(set(keys)), f"{layer} duplicate primary keys"[0m
+2026-12-24T12:08:11.4511849Z [36;1mprint(json.dumps({"forced_kill":True,"resumed_tasks":manifest["counts"]["resumed"],"rows":manifest["counts"]["rows"],"failed":manifest["counts"]["failed"],"empty_unverified":manifest["counts"]["empty_unverified"],"duplicate_primary_keys":manifest["counts"]["duplicate_primary_keys"],"strict_pit_ready":manifest["strict_pit_ready"]},ensure_ascii=False))[0m
+2026-12-24T12:08:11.4513563Z [36;1mPY[0m
+2026-12-24T12:08:11.4553856Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-24T12:08:11.4554256Z env:
+2026-12-24T12:08:11.4554567Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-24T12:08:11.4555091Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-12-24T12:08:11.4555608Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-24T12:08:11.4556068Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-24T12:08:11.4556551Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-24T12:08:11.4557029Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+2026-12-24T12:08:11.4557422Z ##[endgroup]
+2026-12-24T12:08:13.5050812Z FORCED_KILL_CONFIRMED after durable checkpoint
+2026-12-24T12:08:51.2019253Z {"rows": 105, "empty_unverified": 0, "failed": 1, "resumed": 1, "duplicate_primary_keys": 0, "rows_new_this_process": 73}
+2026-12-24T12:08:51.3104043Z ##[error]Process completed with exit code 1.
+2026-12-24T12:08:51.3194423Z ##[group]Run actions/upload-artifact@v4
+2026-12-24T12:08:51.3194741Z with:
+2026-12-24T12:08:51.3194963Z   name: market-breadth-contract-smoke
+2026-12-24T12:08:51.3195258Z   path: artifacts/market-breadth/
+2026-12-24T12:08:51.3195528Z   if-no-files-found: warn
+2026-12-24T12:08:51.3195770Z   compression-level: 6
+2026-12-24T12:08:51.3195992Z   overwrite: false
+2026-12-24T12:08:51.3196211Z   include-hidden-files: false
+2026-12-24T12:08:51.3196458Z env:
+2026-12-24T12:08:51.3196726Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-24T12:08:51.3197194Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+2026-12-24T12:08:51.3197638Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-24T12:08:51.3198037Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+2026-12-24T12:08:51.3198437Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
