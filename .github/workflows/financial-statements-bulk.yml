@@ -1,0 +1,80 @@
+name: Raw financial statements bulk acquisition
+on:
+  pull_request:
+    paths:
+      - "scripts/collect_financial_statements.py"
+      - "scripts/test_collect_financial_statements.py"
+      - ".github/workflows/financial-statements-bulk.yml"
+  schedule:
+    - cron: "0 18 * * 6" # weekly full financial acquisition; UTC Saturday 18:00 = Sunday 02:00 Beijing
+  push:
+    branches:
+      - feat/financial-statements-bulk-collector-20261223
+      - fix/financial-three-statement-adapter-20261223
+      - fix/financial-universe-eastmoney-fallback-20261223
+    paths:
+      - "scripts/collect_financial_statements.py"
+      - ".github/workflows/financial-statements-bulk.yml"
+  workflow_dispatch:
+    inputs:
+      shard_count:
+        description: Number of deterministic shards
+        required: true
+        default: "8"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: financial-statements-bulk-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install collector dependencies
+        run: python -m pip install --disable-pip-version-check baostock akshare pandas
+      - name: Compile collector and run unit tests
+        run: |
+          python -m py_compile scripts/collect_financial_statements.py
+          python -m unittest scripts/test_collect_financial_statements.py -v
+  collect:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install acquisition adapters
+        run: python -m pip install --disable-pip-version-check baostock akshare pandas
+      - name: Compile collector
+        run: python -m py_compile scripts/collect_financial_statements.py
+      - name: Collect assigned securities
+        env:
+          # All eight shards must use the same deterministic universe. BaoStock
+          # has returned account-level blacklist errors on some runners; do not
+          # mix a fallback shard with BaoStock-indexed shards.
+          LONGXING_UNIVERSE_SOURCE: akshare_current
+        run: |
+          python scripts/collect_financial_statements.py \
+            --shard-index ${{ matrix.shard }} --shard-count 8 \
+            --output financial-output
+      - name: Upload raw financial statement shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: financial-statements-shard-${{ matrix.shard }}
+          path: financial-output/
+          if-no-files-found: warn
+          retention-days: 90
