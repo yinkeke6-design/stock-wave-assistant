@@ -26,7 +26,7 @@ def read_result(rs: Any):
         rows.append(list(rs.get_row_data()))
     return fields, rows
 
-def login(attempts=6):
+def login(attempts=10):
     """Retry transient BaoStock socket/login failures before abandoning a shard."""
     last = None
     for attempt in range(1, attempts + 1):
@@ -49,7 +49,7 @@ def login(attempts=6):
             time.sleep(delay)
     raise RuntimeError(f"BaoStock login failed after {attempts} attempts: {last}")
 
-def query_retry(fn, label, attempts=3):
+def query_retry(fn, label, attempts=4):
     last = None
     for attempt in range(1, attempts + 1):
         try:
