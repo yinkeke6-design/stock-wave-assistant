@@ -1,7 +1,7 @@
 name: A-share historical industry snapshots
 on:
   push:
-    branches: [main]
+    branches: [main, feat/industry-history-backfill-start-20261223]
     paths:
       - "scripts/collect_baostock_industry_history.py"
       - "scripts/test_collect_baostock_industry_history.py"
