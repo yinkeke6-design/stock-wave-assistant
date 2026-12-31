@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stock-wave-assistant.pages.dev/schemas/mainwave-case.schema.json",
+  "title": "LongXing main-wave case snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "case_id",
+    "security_id",
+    "as_of",
+    "primary_type",
+    "secondary_types",
+    "stage",
+    "first_watch_at",
+    "evidence",
+    "counter_evidence",
+    "data_status",
+    "invalidations",
+    "rule_version",
+    "data_version"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "security_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "primary_type": {
+      "enum": [
+        "TECHNICAL_BREAKOUT",
+        "EARNINGS_ACCELERATION",
+        "INDUSTRY_CYCLE",
+        "ASSET_RERATING",
+        "COMPOSITE",
+        "UNCLASSIFIED"
+      ]
+    },
+    "secondary_types": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "TECHNICAL_BREAKOUT",
+          "EARNINGS_ACCELERATION",
+          "INDUSTRY_CYCLE",
+          "ASSET_RERATING"
+        ]
+      }
+    },
+    "stage": {
+      "enum": [
+        "BASE_OBSERVATION",
+        "STRUCTURE_REPAIR",
+        "PRELAUNCH",
+        "LAUNCH_CONFIRMED",
+        "MAIN_UPTREND",
+        "INVALIDATED",
+        "EXITED"
+      ]
+    },
+    "first_watch_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "stage_changed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "stage_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "evidence_id",
+          "domain",
+          "known_at",
+          "status",
+          "summary"
+        ],
+        "properties": {
+          "evidence_id": {
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "POLICY_EVENT",
+              "COMPANY_EVENT",
+              "FUNDAMENTALS",
+              "INDUSTRY",
+              "CAPITAL_FLOW",
+              "TECHNICAL",
+              "MARKET_REGIME",
+              "TRADING_CONSTRAINT"
+            ]
+          },
+          "known_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "status": {
+            "enum": [
+              "AVAILABLE",
+              "PARTIAL",
+              "NOT_COVERED",
+              "FETCH_FAILED",
+              "TIME_UNCERTAIN",
+              "VERSION_UNAVAILABLE",
+              "DATA_INSUFFICIENT",
+              "NOT_APPLICABLE"
+            ]
+          },
+          "evidence_tier": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "UNKNOWN"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "supports_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supports_stage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "counter_evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "data_status": {
+      "enum": [
+        "AVAILABLE",
+        "PARTIAL",
+        "NOT_COVERED",
+        "FETCH_FAILED",
+        "TIME_UNCERTAIN",
+        "VERSION_UNAVAILABLE",
+        "DATA_INSUFFICIENT"
+      ]
+    },
+    "missing_domains": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "POLICY_EVENT",
+          "COMPANY_EVENT",
+          "FUNDAMENTALS",
+          "INDUSTRY",
+          "CAPITAL_FLOW",
+          "TECHNICAL",
+          "MARKET_REGIME",
+          "TRADING_CONSTRAINT"
+        ]
+      }
+    },
+    "invalidations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "execution_feasibility": {
+      "enum": [
+        "TRADEABLE",
+        "LIMIT_UP_BLOCKED",
+        "LIMIT_DOWN_BLOCKED",
+        "SUSPENDED",
+        "GAP_RISK",
+        "UNKNOWN",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "rule_version": {
+      "type": "string"
+    },
+    "data_version": {
+      "type": "string"
+    },
+    "code_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
