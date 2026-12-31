@@ -19,9 +19,7 @@ on:
         default: "48123450347"
 permissions:
   actions: read
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 concurrency:
   group: historical-strategy-backtest-factor-audit-v5
   cancel-in-progress: false
@@ -113,35 +111,3 @@ jobs:
           name: historical-backtest-report
           path: backtest-output/
           retention-days: 90
-      - name: Publish verified report JSON to site
-        if: ${{ always() && steps.backtest.outcome == 'success' && steps.validate.outcome == 'success' && steps.audit.outcome == 'success' }}
-        run: |
-          mkdir -p data
-          mkdir -p data/research
-          cp backtest-output/backtest-summary.json data/backtest-summary.json
-          cp backtest-output/strategy-variant-audit.json data/research/strategy-variant-audit.json
-          if [ -s backtest-output/prelaunch-event-study.json ]; then cp backtest-output/prelaunch-event-study.json data/research/prelaunch-event-study.json; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            mkdir -p data/research
-            cp backtest-output/backtest-summary.json data/backtest-summary.json
-            cp backtest-output/strategy-variant-audit.json data/research/strategy-variant-audit.json
-            if [ -s backtest-output/prelaunch-event-study.json ]; then cp backtest-output/prelaunch-event-study.json data/research/prelaunch-event-study.json; fi
-            git add data/backtest-summary.json data/research/strategy-variant-audit.json
-            if [ -s data/research/prelaunch-event-study.json ]; then git add data/research/prelaunch-event-study.json; fi
-            if git diff --cached --quiet; then
-              echo "No report changes."
-              exit 0
-            fi
-            git commit -m "Publish historical strategy backtest report"
-            if git push origin HEAD:main; then
-              echo "Report published."
-              exit 0
-            fi
-            echo "Push raced with another main update; retrying ($attempt/5)."
-          done
-          echo "Could not publish report after five attempts."
-          exit 1
