@@ -193,7 +193,7 @@ jobs:
               else:
                   report["findings"].append({
                       "severity": "info", "kind": "historical_dataset_artifact",
-                      "run_id": hist["latest_run_id"],
+                      "run_id": data_run["id"],
                       "message": "Merged dataset artifact exists; this does not establish full A-share or delisted/BSE coverage."
                   })
           report["checks"]["historical_data_artifact"] = data_check
