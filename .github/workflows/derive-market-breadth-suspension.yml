@@ -1,0 +1,45 @@
+name: Derive market breadth and suspension observations
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_artifact:
+        description: "Artifact name containing merged daily_all.csv.gz (downloaded manually or produced by upstream run)"
+        required: true
+        default: "baostock-merged-dataset"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  derive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test derivation
+        run: |
+          python -m py_compile scripts/derive_market_breadth_suspension.py
+          python -m pytest -q scripts/test_derive_market_breadth_suspension.py
+      - name: Explain required input
+        run: |
+          echo "This workflow requires the merged BaoStock daily_all.csv.gz to be placed at input/daily_all.csv.gz."
+          echo "It deliberately does not fabricate source data or classify missing rows as suspensions."
+      - name: Derive if source is supplied
+        run: |
+          if [ ! -f input/daily_all.csv.gz ]; then
+            echo "Missing input/daily_all.csv.gz; tests passed but no historical dataset was derived."
+            exit 2
+          fi
+          python scripts/derive_market_breadth_suspension.py --input input/daily_all.csv.gz --output derived-market-history
+      - name: Upload derived datasets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: derived-market-history-${{ github.run_id }}
+          path: derived-market-history/
+          if-no-files-found: ignore
+          retention-days: 90
