@@ -54,8 +54,9 @@ jobs:
       - name: Compile research scripts
         if: matrix.shard == 0
         run: |
-          python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py scripts/backtest_historical.py
+          python -m py_compile scripts/collect_baostock_history.py scripts/probe_bse_eastmoney.py scripts/merge_baostock_shards.py scripts/test_merge_baostock_shards.py scripts/backtest_historical.py scripts/derive_market_breadth_suspension.py scripts/test_derive_market_breadth_suspension.py
           python scripts/test_merge_baostock_shards.py
+          python scripts/test_derive_market_breadth_suspension.py
       - name: Restore same-run shard checkpoint
         if: inputs.mode == 'full' || github.event.schedule == '0 17 * * 0'
         uses: actions/download-artifact@v4
@@ -145,6 +146,9 @@ jobs:
           merge-multiple: false
       - name: Merge and validate shards
         run: python scripts/merge_baostock_shards.py --input artifact-input --output merged-dataset --expected-shards 20
+      - name: Derive daily market breadth and suspension observations
+        run: |
+          python scripts/derive_market_breadth_suspension.py --input merged-dataset/daily_all.csv.gz --input-manifest merged-dataset/manifest.json --output merged-dataset/derived-market-state
       - name: Upload verified dataset to Hugging Face
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -165,7 +169,7 @@ jobs:
               raise RuntimeError("HF_TOKEN secret is missing; refusing to claim warehouse persistence")
 
           files = sorted(p for p in root.rglob("*") if p.is_file())
-          if not (root / "manifest.json").is_file() or not (root / "daily_all.csv.gz").is_file():
+          if not (root / "manifest.json").is_file() or not (root / "daily_all.csv.gz").is_file() or not (root / "derived-market-state" / "manifest.json").is_file():
               raise RuntimeError("merged dataset is missing required manifest or daily bars")
           inventory = []
           for path in files:
