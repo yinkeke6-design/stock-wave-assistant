@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Longxing issuer identity observation tables",
+  "description": "Observation-level identity. issuer_id remains UNRESOLVED without independent legal-entity evidence.",
+  "tables": {
+    "issuer_master": {"primary_key": ["security_id"], "fields": {
+      "issuer_id": {"type": "string", "const": "UNRESOLVED until independently proven"},
+      "security_id": {"type": "string"}, "security_code": {"type": "string"},
+      "exchange": {"type": "string"}, "name_at_registry": {"type": ["string","null"]},
+      "legal_name": {"type": "string"}, "list_date": {"type": ["string","null"]},
+      "registry_end_date": {"type": ["string","null"]}, "registry_end_semantics": {"type": "string"},
+      "cninfo_org_id": {"type": ["string","null"]}, "uscc": {"type": "string"},
+      "identity_status": {"type": "string"}, "notes": {"type": "string"}}},
+    "security_history": {"fields": {
+      "security_id": {"type": "string"}, "security_code": {"type": "string"},
+      "exchange": {"type": "string"}, "event_type": {"type": "string"},
+      "event_date": {"type": "string"}, "valid_from": {"type": "string"},
+      "valid_to": {"type": "string"}, "name_before": {"type": "string"},
+      "name_after": {"type": "string"}, "known_at": {"type": "string"},
+      "known_at_precision": {"type": "string"}, "source_id": {"type": "string"},
+      "evidence_level": {"type": "string"}, "confidence": {"type": "string"},
+      "verification_status": {"type": "string"}}},
+    "issuer_relationships": {"fields": {
+      "relation_id": {"type": "string"}, "issuer_id": {"type": "string"},
+      "security_id": {"type": "string"}, "operating_asset_id": {"type": "string"},
+      "controller_id": {"type": "string"}, "relation_type": {"type": "string"},
+      "char_jaccard": {"type": ["number","null"]}, "valid_from": {"type": "string"},
+      "valid_to": {"type": "string"}, "known_at": {"type": "string"},
+      "evidence_level": {"type": "string"}, "verification_status": {"type": "string"},
+      "splice_financials_across_date": {"type": "string"}}},
+    "delisted_universe_observations": {"fields": {
+      "security_code": {"type": "string"}, "exchange": {"type": "string"},
+      "event_class": {"type": "string"}, "event_semantics": {"type": "string"},
+      "is_delist_confirmed": {"type": "boolean"}, "issuer_id": {"type": "string"}}}
+  },
+  "join_rules": {
+    "forbid_financial_splice_when": "issuer_relationships.splice_financials_across_date starts with FORBIDDEN",
+    "market_bars_join_key": "security_code + exchange + trade_date within valid listing interval only",
+    "announcement_join_key": "prefer cninfo orgId; else security_code + disclosure date with UNKNOWN issuer",
+    "never_promote": "name similarity alone must not create issuer_id"
+  }
+}
