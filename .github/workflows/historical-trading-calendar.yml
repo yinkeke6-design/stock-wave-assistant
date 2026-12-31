@@ -1,0 +1,63 @@
+name: Historical exchange trading calendar
+
+on:
+  push:
+    branches:
+      - feat/trading-calendar-collector-20261223
+    paths:
+      - "scripts/collect_exchange_trading_calendar.py"
+      - "scripts/test_collect_exchange_trading_calendar.py"
+      - ".github/workflows/historical-trading-calendar.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/collect_exchange_trading_calendar.py"
+      - "scripts/test_collect_exchange_trading_calendar.py"
+      - ".github/workflows/historical-trading-calendar.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: historical-trading-calendar
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check baostock pytest
+      - name: Compile and test
+        run: |
+          python -m py_compile scripts/collect_exchange_trading_calendar.py
+          python -m pytest -q scripts/test_collect_exchange_trading_calendar.py
+
+  collect:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --disable-pip-version-check baostock
+      - name: Collect historical calendar
+        run: |
+          python scripts/collect_exchange_trading_calendar.py \
+            --start 1990-12-19 --end 2026-12-23 \
+            --output artifacts/trading-calendar/trading-calendar.json
+      - name: Upload auditable calendar artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-trading-calendar-${{ github.run_id }}
+          path: artifacts/trading-calendar/
+          if-no-files-found: error
+          retention-days: 90
