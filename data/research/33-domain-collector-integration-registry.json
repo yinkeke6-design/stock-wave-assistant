@@ -1,0 +1,584 @@
+{
+  "schema": "longxing.33-domain-collector-integration-registry.v1",
+  "generated_at": "2026-12-29",
+  "domain_count": 33,
+  "tier_counts": {
+    "T1_CORE_FACTS": 12,
+    "T2_CORPORATE_CONTEXT": 15,
+    "T3_MARKET_AUXILIARY": 6
+  },
+  "items": [
+    {
+      "dataset_id": "shareholders_institutions_funds",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 156,
+          "entrypoint": "scripts/collect_institutional_fund_holdings_history.py",
+          "test": "tests/test_collect_institutional_fund_holdings_history.py"
+        },
+        {
+          "pull_request": 187,
+          "entrypoint": "scripts/collect_institutional_fund_holdings_history.py",
+          "test": "tests/test_collect_institutional_fund_holdings_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "company_products_technology_patents",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 162,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        },
+        {
+          "pull_request": 188,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "customers_suppliers_orders_capacity_yield",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 162,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        },
+        {
+          "pull_request": 188,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "industry_supply_demand_profit_chain",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 165,
+          "entrypoint": "scripts/collect_industry_commodity_price_inventory.py",
+          "test": "tests/test_collect_industry_commodity_price_inventory.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "historical_suspension_resumption",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 152,
+          "entrypoint": "scripts/collect_historical_suspension_resumption.py",
+          "test": "tests/test_collect_historical_suspension_resumption.py"
+        },
+        {
+          "pull_request": 180,
+          "entrypoint": "scripts/collect_historical_suspension_resumption.py",
+          "test": "tests/test_collect_historical_suspension_resumption.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed",
+      "checkpoint_resume_state": "verified_bounded_forced_kill_resume",
+      "real_interface_state": "verified_bounded_live_source",
+      "bounded_evidence": {
+        "workflow_run_id": "52511798724",
+        "artifact_id": "18139714062",
+        "provider": "AkShare.stock_tfp_em",
+        "requested_date": "20261223",
+        "persisted_raw_rows": 21,
+        "persisted_normalized_rows": 21,
+        "forced_kill": true,
+        "resumed": true,
+        "duplicate_primary_keys": 0,
+        "strict_pit_ready": false,
+        "coverage_complete": false
+      }
+    },
+    {
+      "dataset_id": "historical_price_limit_rules",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 167,
+          "entrypoint": "scripts/collect_historical_price_limit_st_rules.py",
+          "test": "tests/test_historical_price_limit_st_rules.py"
+        },
+        {
+          "pull_request": 170,
+          "entrypoint": "scripts/collect_historical_price_limit_st_rules.py",
+          "test": "tests/test_historical_price_limit_st_rules.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "historical_st_board_rules",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 167,
+          "entrypoint": "scripts/collect_historical_price_limit_st_rules.py",
+          "test": "tests/test_historical_price_limit_st_rules.py"
+        },
+        {
+          "pull_request": 170,
+          "entrypoint": "scripts/collect_historical_price_limit_st_rules.py",
+          "test": "tests/test_historical_price_limit_st_rules.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "announcement_fulltext_pdf_archive",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 147,
+          "entrypoint": "scripts/collect_cninfo_announcements.py",
+          "test": "scripts/test_collect_cninfo_announcements.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "announcement_correction_version_history",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 163,
+          "entrypoint": "scripts/collect_announcement_correction_restatement_history.py",
+          "test": "tests/test_announcement_correction_restatement_history.py"
+        },
+        {
+          "pull_request": 190,
+          "entrypoint": "scripts/collect_announcement_correction_restatement_history.py",
+          "test": "tests/test_announcement_correction_restatement_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "shareholder_top10_and_control_changes",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 158,
+          "entrypoint": "scripts/collect_shareholder_top10_history.py",
+          "test": "tests/test_collect_shareholder_top10_history.py"
+        },
+        {
+          "pull_request": 186,
+          "entrypoint": "scripts/collect_shareholder_top10_history.py",
+          "test": "tests/test_collect_shareholder_top10_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "institutional_fund_holdings",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 187,
+          "entrypoint": "scripts/collect_institutional_fund_holdings_history.py",
+          "test": "tests/test_collect_institutional_fund_holdings_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "research_visits_history",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 157,
+          "entrypoint": "scripts/collect_research_visits_history.py",
+          "test": "tests/test_collect_research_visits_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "pledge_reduction_unlocks_history",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 159,
+          "entrypoint": "scripts/collect_pledge_reduction_unlocks_history.py",
+          "test": "tests/test_collect_pledge_reduction_unlocks_history.py"
+        },
+        {
+          "pull_request": 171,
+          "entrypoint": "scripts/collect_pledge_reduction_unlocks_history.py",
+          "test": "tests/test_collect_pledge_reduction_unlocks_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "lhb_institutional_trading_history",
+      "acceptance_tier": "T3_MARKET_AUXILIARY",
+      "collectors": [
+        {
+          "pull_request": 151,
+          "entrypoint": "scripts/collect_lhb_institutional_history.py",
+          "test": "tests/test_collect_lhb_institutional_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "company_product_patent_certification_history",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 162,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        },
+        {
+          "pull_request": 188,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "company_customer_supplier_order_history",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 162,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        },
+        {
+          "pull_request": 188,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "production_capacity_mass_production_yield_history",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 162,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        },
+        {
+          "pull_request": 188,
+          "entrypoint": "scripts/collect_company_operating_evidence_cninfo.py",
+          "test": "tests/test_collect_company_operating_evidence_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "industry_price_inventory_capacity_history",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 165,
+          "entrypoint": "scripts/collect_industry_commodity_price_inventory.py",
+          "test": "tests/test_collect_industry_commodity_price_inventory.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "industry_supply_demand_profit_pool_history",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 165,
+          "entrypoint": "scripts/collect_industry_commodity_price_inventory.py",
+          "test": "tests/test_collect_industry_commodity_price_inventory.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "policy_news_original_source_archive",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 154,
+          "entrypoint": "scripts/collect_policy_news_original_source_archive.py",
+          "test": "tests/test_collect_policy_news_original_source_archive.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "financial_statement_restatement_versions",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 163,
+          "entrypoint": "scripts/collect_announcement_correction_restatement_history.py",
+          "test": "tests/test_announcement_correction_restatement_history.py"
+        },
+        {
+          "pull_request": 190,
+          "entrypoint": "scripts/collect_announcement_correction_restatement_history.py",
+          "test": "tests/test_announcement_correction_restatement_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "corporate_action_event_history",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 145,
+          "entrypoint": "scripts/collect_baostock_corporate_actions.py",
+          "test": "scripts/test_collect_baostock_corporate_actions.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "issuer_legal_entity_control_asset_history",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 166,
+          "entrypoint": "scripts/collect_security_lifecycle_control_events_cninfo.py",
+          "test": "tests/test_security_lifecycle_control_events_cninfo.py"
+        },
+        {
+          "pull_request": 191,
+          "entrypoint": "scripts/collect_security_lifecycle_control_events_cninfo.py",
+          "test": "tests/test_security_lifecycle_control_events_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "security_listing_delisting_name_change_history",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 166,
+          "entrypoint": "scripts/collect_security_lifecycle_control_events_cninfo.py",
+          "test": "tests/test_security_lifecycle_control_events_cninfo.py"
+        },
+        {
+          "pull_request": 191,
+          "entrypoint": "scripts/collect_security_lifecycle_control_events_cninfo.py",
+          "test": "tests/test_security_lifecycle_control_events_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "security_identifier_crosswalk_history",
+      "acceptance_tier": "T1_CORE_FACTS",
+      "collectors": [
+        {
+          "pull_request": 166,
+          "entrypoint": "scripts/collect_security_lifecycle_control_events_cninfo.py",
+          "test": "tests/test_security_lifecycle_control_events_cninfo.py"
+        },
+        {
+          "pull_request": 191,
+          "entrypoint": "scripts/collect_security_lifecycle_control_events_cninfo.py",
+          "test": "tests/test_security_lifecycle_control_events_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "security_board_st_risk_status_history",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 167,
+          "entrypoint": "scripts/collect_historical_price_limit_st_rules.py",
+          "test": "tests/test_historical_price_limit_st_rules.py"
+        },
+        {
+          "pull_request": 170,
+          "entrypoint": "scripts/collect_historical_price_limit_st_rules.py",
+          "test": "tests/test_historical_price_limit_st_rules.py"
+        },
+        {
+          "pull_request": 191,
+          "entrypoint": "scripts/collect_security_lifecycle_control_events_cninfo.py",
+          "test": "tests/test_security_lifecycle_control_events_cninfo.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "macro_industry_market_time_series",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 165,
+          "entrypoint": "scripts/collect_industry_commodity_price_inventory.py",
+          "test": "tests/test_collect_industry_commodity_price_inventory.py"
+        },
+        {
+          "pull_request": 164,
+          "entrypoint": "scripts/collect_macro_economic_time_series.py",
+          "test": "tests/test_collect_macro_economic_time_series.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "historical_index_constituents_weights",
+      "acceptance_tier": "T3_MARKET_AUXILIARY",
+      "collectors": [
+        {
+          "pull_request": 160,
+          "entrypoint": "scripts/collect_index_constituents_weights_history.py",
+          "test": "tests/test_collect_index_constituents_weights_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "margin_financing_short_selling_history",
+      "acceptance_tier": "T3_MARKET_AUXILIARY",
+      "collectors": [
+        {
+          "pull_request": 149,
+          "entrypoint": "scripts/collect_margin_financing_history.py",
+          "test": "tests/test_collect_margin_financing_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "block_trade_history",
+      "acceptance_tier": "T3_MARKET_AUXILIARY",
+      "collectors": [
+        {
+          "pull_request": 150,
+          "entrypoint": "scripts/collect_block_trade_history.py",
+          "test": "tests/test_collect_block_trade_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "share_capital_free_float_history",
+      "acceptance_tier": "T3_MARKET_AUXILIARY",
+      "collectors": [
+        {
+          "pull_request": 153,
+          "entrypoint": "scripts/collect_share_capital_free_float_history.py",
+          "test": "tests/test_collect_share_capital_free_float_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "insider_management_share_trade_history",
+      "acceptance_tier": "T2_CORPORATE_CONTEXT",
+      "collectors": [
+        {
+          "pull_request": 155,
+          "entrypoint": "scripts/collect_insider_management_share_trade_history.py",
+          "test": "tests/test_collect_insider_management_share_trade_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    },
+    {
+      "dataset_id": "market_daily_breadth_turnover_sentiment_history",
+      "acceptance_tier": "T3_MARKET_AUXILIARY",
+      "collectors": [
+        {
+          "pull_request": 161,
+          "entrypoint": "scripts/collect_market_daily_breadth_sentiment_history.py",
+          "test": "tests/test_collect_market_daily_breadth_sentiment_history.py"
+        }
+      ],
+      "integration_state": "source_mapped_test_matrix_pending",
+      "full_history_state": "not_claimed",
+      "strict_pit_state": "not_claimed"
+    }
+  ]
+}

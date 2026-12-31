@@ -1,0 +1,456 @@
+name: 33-domain collector integration matrix
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/33-domain-collector-integration.yml"
+      - "scripts/run_unified_33_domain_acceptance.py"
+      - "scripts/run_unified_33_domain_collector_preflight.py"
+      - "tests/test_run_unified_33_domain_collector_preflight.py"
+      - "scripts/validate_collector_artifact.py"
+      - "data/research/33-core-data-gap-collector-tracker.json"
+      - "data/research/33-domain-collector-integration-registry.json"
+      - "scripts/verify_33_domain_collector_registry.py"
+      - "scripts/run_33_domain_bounded_smoke.py"
+      - "scripts/aggregate_33_domain_smoke_results.py"
+      - "scripts/normalize_coverage_evidence.py"
+      - "tests/test_aggregate_33_domain_smoke_results.py"
+      - "tests/test_validate_collector_artifact.py"
+      - "scripts/validate_collector_artifact.py"
+      - "tests/test_normalize_coverage_evidence.py"
+      - "tests/test_verify_33_domain_collector_registry.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 33-domain-collector-integration-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  collector-branch-tests:
+    name: "Collector PR #${{ matrix.pr }} integration"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        # Prioritize current acceptance blockers and shared CNINFO/alias packages first.
+        pr: [170, 161, 165, 145, 188, 191, 190, 149, 147, 166, 167, 171, 186, 187, 180, 163, 164, 154, 155, 156, 157, 158, 159, 160, 162, 150, 151, 152, 153]
+    steps:
+      - name: Checkout integration workflow
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch exact collector PR head
+        env:
+          PR_NUMBER: ${{ matrix.pr }}
+        run: |
+          cp data/research/33-domain-collector-integration-registry.json "$RUNNER_TEMP/33-domain-registry.json"
+          cp scripts/run_33_domain_bounded_smoke.py "$RUNNER_TEMP/run_33_domain_bounded_smoke.py"
+          cp scripts/normalize_coverage_evidence.py "$RUNNER_TEMP/normalize_coverage_evidence.py"
+          python -m py_compile "$RUNNER_TEMP/run_33_domain_bounded_smoke.py" "$RUNNER_TEMP/normalize_coverage_evidence.py"
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          git checkout --detach FETCH_HEAD
+          git fetch --no-tags origin main
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          registry = json.loads(Path(os.environ["RUNNER_TEMP"], "33-domain-registry.json").read_text(encoding="utf-8"))
+          pr = int(os.environ["PR_NUMBER"])
+          bindings = [
+              (item["dataset_id"], collector)
+              for item in registry["items"]
+              for collector in item["collectors"]
+              if collector["pull_request"] == pr
+          ]
+          if not bindings:
+              raise SystemExit(f"PR #{pr} has no dataset binding")
+          missing = []
+          for dataset_id, collector in bindings:
+              for field in ("entrypoint", "test"):
+                  value = collector[field]
+                  if not Path(value).is_file():
+                      missing.append(f"{dataset_id}: missing {field} {value}")
+          if missing:
+              raise SystemExit("\\n".join(missing))
+          print(json.dumps({"pull_request": pr, "dataset_bindings": len(bindings), "paths_verified": True}))
+          PY
+      - name: Install common collector test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest pandas requests akshare baostock pdfplumber pypdf beautifulsoup4 lxml feedparser
+      - name: Compile changed collector modules
+        run: |
+          mapfile -t changed_py < <(git diff --name-only origin/main...HEAD -- '*.py' | grep -E '^(scripts|tests)/' || true)
+          if [ "${#changed_py[@]}" -eq 0 ]; then
+            echo "No changed Python collector files found" >&2
+            exit 1
+          fi
+          python -m py_compile "${changed_py[@]}"
+      - name: Run changed collector regression tests
+        run: |
+          mapfile -t tests < <(git diff --name-only origin/main...HEAD -- '*.py' | grep -E '(^|/)(test_[^/]*|[^/]*_test)\.py$' || true)
+          if [ "${#tests[@]}" -eq 0 ]; then
+            echo "No changed regression tests found; refusing a green integration result" >&2
+            exit 1
+          fi
+          python -m pytest -q "${tests[@]}"
+      - name: Verify collector command-line entrypoints
+        run: |
+          mapfile -t collectors < <(git diff --name-only origin/main...HEAD -- 'scripts/collect_*.py')
+          if [ "${#collectors[@]}" -eq 0 ]; then
+            echo "No collector entrypoints found" >&2
+            exit 1
+          fi
+          for script in "${collectors[@]}"; do
+            echo "Checking ${script} --help"
+            python "${script}" --help >/dev/null
+          done
+      - name: Probe authenticated Fuyao price-limit endpoint shape
+        if: ${{ matrix.pr == 170 }}
+        env:
+          HITHINK_FINANCE_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
+        shell: bash
+        run: |
+          set +x
+          python -m pip install --quiet pyarrow fsspec aiohttp requests
+          if [ -z "${HITHINK_FINANCE_API_KEY:-}" ]; then
+            echo "FUYAO_PROBE=SECRET_MISSING"
+            exit 0
+          fi
+          for path in /openapi.json /api/openapi.json /docs /redoc /api/docs /api/a-share/prices /api/a-share/special-data/limit-up-statistics /api/a-share/special-data/limit-up-statistics?trade_date=20261223 /api/dump/market-dumps/daily-k/download-url; do
+            safe_name=$(echo "$path" | tr '/' '_')
+            code=$(curl --silent --show-error --output "/tmp/fuyao-probe-${safe_name}.json" --write-out "%{http_code}|%{content_type}" --max-time 15 -H "X-api-key: ${HITHINK_FINANCE_API_KEY}" -H "Accept: application/json" "https://fuyao.aicubes.cn$path" || true)
+            echo "FUYAO_PATH=$path HTTP_STATUS=$code"
+            python - "$path" "/tmp/fuyao-probe-${safe_name}.json" <<'PY'
+          import json,sys
+          path,file=sys.argv[1:]
+          try:
+              obj=json.load(open(file,encoding="utf-8"))
+          except Exception:
+              print("RESPONSE=NON_JSON_OR_EMPTY")
+              try:
+                  print("BODY_PREFIX="+open(file,encoding="utf-8",errors="replace").read(320).replace("\\n"," "))
+              except Exception:
+                  pass
+              raise SystemExit(0)
+          if path.endswith("openapi.json"):
+              paths=obj.get("paths",{})
+              matches=[p for p in paths if "limit" in p.lower() or "price" in p.lower()]
+              print("OPENAPI_MATCHES="+json.dumps(matches[:80],ensure_ascii=False))
+          elif isinstance(obj,dict) and "paths" in obj:
+              paths=obj.get("paths",{})
+              matches=[p for p in paths if "limit" in p.lower() or "price" in p.lower()]
+              print("OPENAPI_MATCHES="+json.dumps(matches[:80],ensure_ascii=False))
+          elif isinstance(obj,dict):
+              print("API_CODE="+str(obj.get("code")))
+              print("API_MESSAGE="+str(obj.get("message",""))[:240])
+              data=obj.get("data")
+              print("DATA_TYPE="+type(data).__name__)
+              if isinstance(data,dict):
+                  print("DATA_KEYS="+json.dumps(list(data)[:40],ensure_ascii=False))
+                  for key in ("page_boards","exact_boards","columns","fields","schema"):
+                      values=data.get(key)
+                      if isinstance(values,list) and values:
+                          first=values[0]
+                          print(key.upper()+"_COUNT="+str(len(values)))
+                          print(key.upper()+"_FIRST_KEYS="+json.dumps(list(first)[:40] if isinstance(first,dict) else type(first).__name__,ensure_ascii=False))
+                          if isinstance(first,dict): print(key.upper()+"_FIRST="+json.dumps(first,ensure_ascii=False)[:600])
+                      elif isinstance(values,dict):
+                          print(key.upper()+"_KEYS="+json.dumps(list(values)[:40],ensure_ascii=False))
+              if isinstance(data,list):
+                  print("DATA_ROWS="+str(len(data)))
+                  if data and isinstance(data[0],dict): print("FIRST_ROW_KEYS="+json.dumps(list(data[0])[:40],ensure_ascii=False))
+          else:
+              print("BODY_PREFIX="+open(file,encoding="utf-8",errors="replace").read(240).replace("\\n"," "))
+          PY
+          done
+          # The daily-K dump endpoint returns a signed download URL. Inspect
+          # the actual file container and schema without printing the signed URL.
+          python - <<'PY'
+          import io, json, os, urllib.request, zipfile, gzip, csv
+          key = os.environ.get("HITHINK_FINANCE_API_KEY", "")
+          if not key:
+              print("DAILY_K_DUMP=SECRET_MISSING")
+              raise SystemExit(0)
+          req = urllib.request.Request(
+              "https://fuyao.aicubes.cn/api/dump/market-dumps/daily-k/download-url",
+              headers={"X-api-key": key, "Accept": "application/json"},
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=35) as response:
+                  payload = json.loads(response.read().decode("utf-8"))
+          except Exception as exc:
+              # Diagnostic-only probe: transient TLS/network failures must not
+              # block the real collector smoke or evidence upload.
+              print("DAILY_K_DUMP_URL_UNAVAILABLE=" + type(exc).__name__)
+              raise SystemExit(0)
+          data = payload.get("data") or {}
+          signed = data.get("presigned_url")
+          if not signed:
+              print("DAILY_K_DUMP=NO_SIGNED_URL")
+              raise SystemExit(0)
+          length = 0
+          try:
+              head = urllib.request.Request(signed, method="HEAD")
+              with urllib.request.urlopen(head, timeout=20) as response:
+                  length = int(response.headers.get("Content-Length") or 0)
+                  kind = response.headers.get("Content-Type", "")
+                  disposition = response.headers.get("Content-Disposition", "")
+                  print(f"DAILY_K_DUMP_HEAD status={response.status} bytes={length} content_type={kind} disposition={disposition[:120]}")
+          except Exception as exc:
+              print("DAILY_K_DUMP_HEAD_UNAVAILABLE=" + type(exc).__name__)
+          if length > 100 * 1024 * 1024:
+              print("DAILY_K_DUMP_SCHEMA=SKIPPED_SIZE_BOUND")
+              raise SystemExit(0)
+          try:
+              from fsspec.implementations.http import HTTPFileSystem
+              import pyarrow.parquet as pq
+              size_probe = urllib.request.Request(signed, headers={"Range": "bytes=0-0"})
+              with urllib.request.urlopen(size_probe, timeout=20) as response:
+                  content_range = response.headers.get("Content-Range", "")
+                  total_size = int(content_range.rsplit("/", 1)[1]) if "/" in content_range else int(response.headers.get("Content-Length") or 0)
+              if total_size <= 0:
+                  raise RuntimeError("signed dump did not expose a usable ranged-read size")
+              http_fs = HTTPFileSystem()
+              with http_fs.open(signed, "rb", size=total_size, block_size=1024 * 1024) as remote:
+                  parquet = pq.ParquetFile(remote)
+                  schema = parquet.schema_arrow
+                  print("DAILY_K_DUMP_FORMAT=PARQUET")
+                  print("DAILY_K_DUMP_ROWS=" + str(parquet.metadata.num_rows))
+                  print("DAILY_K_DUMP_ROW_GROUPS=" + str(parquet.metadata.num_row_groups))
+                  print("DAILY_K_DUMP_COLUMNS=" + json.dumps(schema.names, ensure_ascii=False))
+                  for field_name in ("date_ms", "adjusted", "interval", "thscode"):
+                      field_index = schema.get_field_index(field_name)
+                      if field_index < 0:
+                          continue
+                      for group_index in range(parquet.metadata.num_row_groups):
+                          stats = parquet.metadata.row_group(group_index).column(field_index).statistics
+                          if stats is not None:
+                              print(f"DAILY_K_DUMP_STATS_{field_name.upper()}_GROUP_{group_index}=" + json.dumps({"min": str(stats.min), "max": str(stats.max)}))
+                  for name in schema.names:
+                      if any(token in name.lower() for token in ("limit", "upper", "lower", "涨停", "跌停")):
+                          print("DAILY_K_DUMP_LIMIT_FIELD=" + name)
+          except Exception as exc:
+              print("DAILY_K_DUMP_SCHEMA_INSPECTION_FAILED=" + type(exc).__name__ + ": " + str(exc)[:240])
+          PY
+      - name: Run bounded live-source smoke for the mapped collector
+        env:
+          PR_NUMBER: ${{ matrix.pr }}
+          TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN || secrets.TUSHARE_PRO_TOKEN || secrets.TUSHARE_API_TOKEN || secrets.TUSHARE_PRO_API_TOKEN }}
+          HITHINK_FINANCE_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
+          EASTMONEY_REQUEST_ATTEMPTS: "4"
+        run: timeout --signal=TERM --kill-after=15s 180s python "$RUNNER_TEMP/run_33_domain_bounded_smoke.py" "$PR_NUMBER"
+      - name: Normalize hashed coverage evidence references without changing completeness
+        if: always()
+        run: python "$RUNNER_TEMP/normalize_coverage_evidence.py" --artifact-root artifacts/collectors --smoke-root artifacts/33-domain-smoke
+      - name: Upload bounded source evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-bounded-source-smoke-pr${{ matrix.pr }}
+          path: |
+            artifacts/33-domain-smoke/
+            artifacts/collectors/
+          if-no-files-found: warn
+          retention-days: 30
+
+  registry-contract:
+    name: Fixed 33-domain registry contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip pytest
+      - run: python -m pytest -q tests/test_verify_33_domain_collector_registry.py tests/test_aggregate_33_domain_smoke_results.py tests/test_normalize_coverage_evidence.py
+
+  contract-v2-validator:
+    name: CONTRACT-v2 validator regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip pytest
+      - run: python -m pytest -q tests/test_validate_collector_artifact.py tests/test_run_unified_33_domain_acceptance.py
+
+  bounded-smoke-rollup:
+    name: Roll up bounded source evidence for all 33 domains
+    if: always()
+    needs: [collector-branch-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download per-collector smoke evidence
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 33-domain-bounded-source-smoke-pr*
+          path: reports/bounded-smoke
+          merge-multiple: true
+          if-no-artifact-found: warn
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Aggregate bounded source evidence by dataset ID
+        run: python scripts/aggregate_33_domain_smoke_results.py --results-root reports/bounded-smoke --output-dir reports/33-domain-bounded-smoke
+      - name: Diagnose bounded artifacts against CONTRACT-v2 without granting acceptance
+        run: |
+          set +e
+          python scripts/run_unified_33_domain_acceptance.py --artifact-root reports/bounded-smoke/collectors --output-dir reports/33-domain-bounded-artifact-diagnostics
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+          printf '%s\n' "DIAGNOSTIC ONLY: bounded smoke artifacts are samples, not full-history CONTRACT-v2 acceptance evidence." > reports/33-domain-bounded-artifact-diagnostics/DIAGNOSTIC-ONLY.txt
+      - name: Upload bounded artifact diagnostics (not acceptance)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-bounded-artifact-diagnostics
+          path: reports/33-domain-bounded-artifact-diagnostics/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload 33-domain bounded smoke roll-up
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-bounded-smoke-rollup
+          path: reports/33-domain-bounded-smoke/
+          if-no-files-found: warn
+          retention-days: 90
+
+  unified-contract-acceptance:
+    name: "Unified 33-domain contract acceptance from collector evidence"
+    if: always()
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # Keep bounded smoke evidence in its own diagnostic namespace for preflight.
+      - name: Download bounded smoke evidence for diagnostics only
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 33-domain-bounded-source-smoke-pr*
+          path: reports/bounded-smoke
+          merge-multiple: true
+          if-no-artifact-found: warn
+      # Formal acceptance consumes ONLY dedicated full-history CONTRACT-v2
+      # packages. Bounded source-smoke artifacts are never eligible for PASS.
+      # Each collector must publish 33-domain-full-history-contract-v2-pr<N>
+      # after its full-history pagination, checkpoint-resume, raw/normalized,
+      # manifest/hash and coverage evidence has been produced.
+      - name: Download full-history CONTRACT-v2 evidence packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 33-domain-full-history-contract-v2-pr*
+          path: reports/full-history-contract
+          merge-multiple: true
+          if-no-artifact-found: warn
+      - name: Install and run unified validator regression tests
+        run: |
+          python -m pip install --upgrade pip pytest
+          python -m pytest -q tests/test_validate_collector_artifact.py tests/test_run_unified_33_domain_acceptance.py tests/test_run_unified_33_domain_collector_preflight.py
+      - name: Run mandatory 33-domain collector readiness preflight
+        id: collector-preflight
+        run: |
+          python scripts/run_unified_33_domain_collector_preflight.py --artifact-root reports/bounded-smoke/collectors --output-dir reports/33-domain-preflight
+      - name: Run fail-closed acceptance report on collected evidence
+        run: |
+          python scripts/run_unified_33_domain_acceptance.py --artifact-root reports/full-history-contract/collectors --output-dir reports/33-domain-acceptance
+      - name: Upload unified acceptance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-unified-acceptance-report
+          path: |
+            reports/33-domain-acceptance/
+            reports/33-domain-preflight/
+          if-no-files-found: warn
+          retention-days: 30
+
+  staged-history-suspension-resumption:
+    name: "Phase B full-range acquisition — historical_suspension_resumption"
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 195 && needs['collector-branch-tests'].result == 'success' && needs['registry-contract'].result == 'success' && needs['contract-v2-validator'].result == 'success'
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Restore resumable history state
+        uses: actions/cache/restore@v4
+        with:
+          path: artifacts/staged-history/historical_suspension_resumption
+          key: suspension-resumption-history-${{ github.run_id }}
+          restore-keys: |
+            suspension-resumption-history-
+      - name: Download all 33-domain bounded source evidence
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 33-domain-bounded-source-smoke-pr*
+          path: reports/bounded-smoke
+          merge-multiple: true
+          if-no-artifact-found: error
+      - name: Confirm 33/33 READY before starting historical acquisition
+        run: |
+          python -m pip install --upgrade pip pytest
+          python scripts/run_unified_33_domain_collector_preflight.py --artifact-root reports/bounded-smoke/collectors --output-dir reports/33-domain-preflight
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("reports/33-domain-preflight/33-domain-collector-preflight.json").read_text(encoding="utf-8"))
+          if report.get("registered_domains") != 33 or report.get("counts",{}).get("READY") != 33 or not report.get("staged_collection_authorized"):
+              raise SystemExit("Phase B locked: 33/33 READY evidence is not present")
+          print("PHASE_B_GATE=33_OF_33_READY")
+          PY
+      - name: Fetch the verified suspension/resumption collector branch
+        run: |
+          git fetch --no-tags origin refs/pull/180/head
+          git checkout --detach FETCH_HEAD
+      - name: Run collector regression tests
+        run: |
+          python -m pip install akshare pandas
+          python -m pytest -q tests/test_collect_historical_suspension_resumption.py
+      - name: Acquire the complete enumerated trading-date interval with resumable checkpoints
+        env:
+          COLLECTOR_UNIT_TESTS_PASSED: "1"
+        run: |
+          python scripts/collect_historical_suspension_resumption.py \
+            --start-date 1990-01-01 \
+            --end-date 2026-12-30 \
+            --output-dir artifacts/staged-history/historical_suspension_resumption \
+            --resume --retries 3 --sleep-seconds 1
+      - name: Persist resumable checkpoint cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: artifacts/staged-history/historical_suspension_resumption
+          key: suspension-resumption-history-${{ github.run_id }}
+      - name: Upload staged history and checkpoint evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-staged-history-historical_suspension_resumption
+          path: artifacts/staged-history/historical_suspension_resumption/
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Upload Phase B preflight evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-phase-b-preflight
+          path: reports/33-domain-preflight/
+          if-no-files-found: warn
+          retention-days: 30
