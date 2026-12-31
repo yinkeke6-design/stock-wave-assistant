@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Bulk raw financial-statement acquisition via AkShare Sina adapter.
+
+This preserves source-returned report fields without manufacturing PIT timestamps.
+It is an acquisition adapter, not a claim of complete historical/PIT coverage.
+"""
+from __future__ import annotations
+import argparse, hashlib, json, socket, sys, time
+from datetime import datetime, timezone
+from pathlib import Path
+import baostock as bs
+import akshare as ak
+
+def read_bs(rs):
+    if rs.error_code != "0":
+        raise RuntimeError(f"BaoStock {rs.error_code}: {rs.error_msg}")
+    fields, rows = list(rs.fields), []
+    while rs.next():
+        rows.append(list(rs.get_row_data()))
+    return fields, rows
+
+def get_universe():
+    rs=bs.login()
+    if rs.error_code != "0":
+        raise RuntimeError(f"BaoStock login failed: {rs.error_code} {rs.error_msg}")
+    try:
+        fields, rows=read_bs(bs.query_stock_basic())
+    finally:
+        bs.logout()
+    records=[dict(zip(fields,row)) for row in rows]
+    # Retain every common-stock record returned by the provider, including inactive rows.
+    return sorted({x["code"]:x for x in records if x.get("type")=="1" and x.get("code")}.values(),
+                  key=lambda x:x["code"])
+
+def shard(items,index,count):
+    if count<1 or not 0<=index<count:
+        raise ValueError("invalid shard index/count")
+    return [item for i,item in enumerate(items) if i%count==index]
+
+def sha256(path):
+    h=hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def normalize_records(df, code, captured_at):
+    records=[]
+    for row in df.to_dict(orient="records"):
+        clean={}
+        for key,value in row.items():
+            if value is None:
+                clean[str(key)]=None
+            elif hasattr(value,"isoformat"):
+                clean[str(key)]=value.isoformat()
+            else:
+                try:
+                    if value != value: clean[str(key)]=None
+                    else: clean[str(key)]=str(value)
+                except Exception:
+                    clean[str(key)]=str(value)
+        # Preserve source columns verbatim; no synthetic announcement/knowledge timestamps.
+        records.append({"security_code":code,"source":"AkShare stock_financial_report_sina",
+                        "captured_at":captured_at,"source_fields":clean,
+                        "report_period":next((clean[k] for k in clean if "报告日期" in k or "报告期" in k),None),
+                        "source_announcement_date":next((clean[k] for k in clean if "公告日期" in k or "披露日期" in k),None),
+                        "first_public_at":None,"known_at":None,
+                        "pit_status":"not_pit_ready"})
+    return records
+
+def main():
+    socket.setdefaulttimeout(35)
+    p=argparse.ArgumentParser()
+    p.add_argument("--shard-index",type=int,required=True)
+    p.add_argument("--shard-count",type=int,default=8)
+    p.add_argument("--output",default="financial-output")
+    p.add_argument("--pause",type=float,default=0.25)
+    a=p.parse_args()
+    out=Path(a.output); out.mkdir(parents=True,exist_ok=True)
+    universe=get_universe()
+    selected=shard(universe,a.shard_index,a.shard_count)
+    captured=datetime.now(timezone.utc).isoformat()
+    rows=[]; failures=[]; successful=[]; empty=[]
+    fetch=getattr(ak,"stock_financial_report_sina",None)
+    if not callable(fetch):
+        raise RuntimeError("AkShare stock_financial_report_sina adapter unavailable; refusing silent empty output")
+    for n,sec in enumerate(selected,1):
+        code=sec["code"]
+        # BaoStock codes are e.g. sh.600000; Sina adapter expects sh600000/sz000001.
+        symbol=code.replace(".","")
+        try:
+            frame=fetch(stock=symbol)
+            if frame is None or not hasattr(frame,"to_dict"):
+                raise RuntimeError(f"unexpected adapter result type: {type(frame).__name__}")
+            records=normalize_records(frame,code,captured)
+            if records:
+                rows.extend(records); successful.append(code)
+            else:
+                empty.append(code)
+            print(f"[FINANCIAL] {n}/{len(selected)} {code} rows={len(records)}",flush=True)
+        except Exception as exc:
+            failures.append({"code":code,"error":str(exc)})
+            print(f"[FINANCIAL ERROR] {code}: {exc}",flush=True)
+        time.sleep(max(0,a.pause))
+    data_path=out/f"financial-statements-shard-{a.shard_index}.jsonl"
+    with data_path.open("w",encoding="utf-8") as f:
+        for item in rows: f.write(json.dumps(item,ensure_ascii=False,allow_nan=False)+"\n")
+    summary={
+      "schema_version":1,"dataset_id":"financial_statements_raw_sina",
+      "source":"AkShare stock_financial_report_sina","source_url":"https://finance.sina.com.cn/",
+      "captured_at":captured,"shard_index":a.shard_index,"shard_count":a.shard_count,
+      "universe_source":"BaoStock query_stock_basic type=1",
+      "universe_count_provider_returned":len(universe),"assigned_security_count":len(selected),
+      "successful_security_count":len(successful),"empty_security_count":len(empty),
+      "failed_security_count":len(failures),"record_count":len(rows),
+      "successful_codes":successful,"empty_codes":empty,"failures":failures,
+      "file":data_path.name,"sha256":sha256(data_path),
+      "status":"partial" if failures or empty else "acquired_unverified",
+      "pit_ready":False,
+      "limitations":[
+        "BaoStock's current security master is not a complete historical listed/delisted universe.",
+        "AkShare Sina adapter coverage, statement types, restatements and source completeness require independent validation.",
+        "Source-returned announcement date is preserved as a raw field only; it is not promoted to first_public_at or known_at.",
+        "No report-period-to-publication-time inference is allowed.",
+        "An empty response is recorded separately from a successful nonempty response."
+      ]}
+    (out/f"financial-statements-summary-{a.shard_index}.json").write_text(
+        json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps({k:v for k,v in summary.items() if k not in ("successful_codes","empty_codes","failures")},ensure_ascii=False),flush=True)
+    if not successful or failures:
+        return 1
+    return 0
+
+if __name__=="__main__":
+    sys.exit(main())
