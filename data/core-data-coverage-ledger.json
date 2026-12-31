@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-23T00:00:00Z",
+  "timezone": "UTC",
+  "policy": {
+    "completeness_requires_verified_artifacts": true,
+    "empty_or_missing_counts_are_unknown_not_zero": true,
+    "report_period_is_not_publication_time": true,
+    "query_date_is_not_source_event_date": true,
+    "current_universe_is_not_historical_universe": true,
+    "live_strategy_approval": false
+  },
+  "status_vocabulary": [
+    "not_implemented",
+    "blocked_credentials",
+    "running",
+    "partial",
+    "verified",
+    "not_pit_ready",
+    "failed",
+    "not_verified"
+  ],
+  "datasets": [
+    {
+      "dataset_id": "daily_ohlcv_all_a",
+      "domain": "market",
+      "source": "BaoStock",
+      "source_url": "https://www.baostock.com/",
+      "requested_range": "1990-12-19..2026-12-23",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "daily_bar_date",
+      "status": "running",
+      "run_id": "51230066373",
+      "limitations": [
+        "20 shards; currently only 4 collecting and 16 queued",
+        "No completed shard artifacts or merged dataset verified yet",
+        "BSE coverage must be audited separately"
+      ]
+    },
+    {
+      "dataset_id": "corporate_actions_adjustment_factors",
+      "domain": "market",
+      "source": "BaoStock plus independent cross-check required",
+      "source_url": "https://www.baostock.com/",
+      "requested_range": "full available history",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_verified",
+      "run_id": null,
+      "limitations": [
+        "Adjustment-factor continuity audit exists but full factor coverage not yet evidenced"
+      ]
+    },
+    {
+      "dataset_id": "historical_announcements",
+      "domain": "disclosure",
+      "source": "AkShare announcement adapter; source provenance audit",
+      "source_url": "https://www.cninfo.com.cn/",
+      "requested_range": "1990-12-19..2026-12-21",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "running",
+      "run_id": "51230193028",
+      "limitations": [
+        "20 shards; 8 collecting, remaining queued",
+        "No completed shard artifacts yet",
+        "Source first-public timestamp and full-text coverage must be independently validated"
+      ]
+    },
+    {
+      "dataset_id": "financial_statements_3_tables",
+      "domain": "financial",
+      "source": "not yet validated",
+      "source_url": null,
+      "requested_range": "full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "PIT admission validator exists but is not a full three-statement collector",
+        "No verified income statement, balance sheet, cash-flow statement universe coverage"
+      ]
+    },
+    {
+      "dataset_id": "security_master_lifecycle",
+      "domain": "identity",
+      "source": "exchange issuer/security master sources required",
+      "source_url": null,
+      "requested_range": "all historical listed, delisted and transferred securities",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "partial",
+      "run_id": null,
+      "limitations": [
+        "Prior identity audits are not a complete source-backed lifecycle master",
+        "Issuer identity, security identity, code changes and effective intervals remain unresolved"
+      ]
+    },
+    {
+      "dataset_id": "historical_industry_membership",
+      "domain": "classification",
+      "source": "BaoStock",
+      "source_url": "https://www.baostock.com/",
+      "requested_range": "monthly historical snapshots",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "monthly_snapshot",
+      "status": "running",
+      "run_id": "51230205836",
+      "limitations": [
+        "4 collection shards running",
+        "No merged monthly snapshot artifact yet"
+      ]
+    },
+    {
+      "dataset_id": "historical_concept_membership",
+      "domain": "classification",
+      "source": "BaoStock capability probe",
+      "source_url": "https://www.baostock.com/",
+      "requested_range": "historical dates tested by probe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": 1,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": "2026-12-23",
+      "time_precision": "probe_only",
+      "status": "partial",
+      "run_id": "51230257528",
+      "limitations": [
+        "Probe artifact is 336617 bytes",
+        "Probe success is not a full historical concept membership dataset"
+      ]
+    },
+    {
+      "dataset_id": "market_news_policy_archive",
+      "domain": "news_policy",
+      "source": "existing Pages API snapshot archive",
+      "source_url": "https://stock-wave-assistant.pages.dev/",
+      "requested_range": "scheduled snapshots",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "snapshot_time",
+      "status": "partial",
+      "run_id": null,
+      "limitations": [
+        "Existing workflow archives currently exposed snapshots only",
+        "Not a complete historical policy/news corpus or verified first-public timeline"
+      ]
+    },
+    {
+      "dataset_id": "shareholders_institutions_funds",
+      "domain": "ownership_flow",
+      "source": "not yet validated",
+      "source_url": null,
+      "requested_range": "full historical A-share universe",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified full collector for top shareholders, institutional holdings or fund flows"
+      ]
+    },
+    {
+      "dataset_id": "company_products_technology_patents",
+      "domain": "company_evidence",
+      "source": "company filings and patent registries required",
+      "source_url": null,
+      "requested_range": "full historical issuer lifecycle",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified bulk collector for products, technology, patents, customer qualification or production milestones"
+      ]
+    },
+    {
+      "dataset_id": "customers_suppliers_orders_capacity_yield",
+      "domain": "company_evidence",
+      "source": "exchange filings and issuer disclosures required",
+      "source_url": null,
+      "requested_range": "full historical issuer lifecycle",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "Must be extracted from source documents; no verified full-text evidence pipeline yet"
+      ]
+    },
+    {
+      "dataset_id": "industry_supply_demand_profit_chain",
+      "domain": "industry",
+      "source": "industry reports and issuer disclosures required",
+      "source_url": null,
+      "requested_range": "full historical industry cycles",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "unknown",
+      "status": "not_implemented",
+      "run_id": null,
+      "limitations": [
+        "No verified longitudinal supply-demand, pricing and profit-pool dataset"
+      ]
+    },
+    {
+      "dataset_id": "pit_evidence_chain",
+      "domain": "governance",
+      "source": "source-specific provenance required",
+      "source_url": null,
+      "requested_range": "all datasets and historical decision dates",
+      "actual_range": null,
+      "security_universe_count": null,
+      "record_count": null,
+      "file_count": null,
+      "sha256": null,
+      "first_public_at": null,
+      "known_at": null,
+      "captured_at": null,
+      "time_precision": "mixed",
+      "status": "not_pit_ready",
+      "run_id": null,
+      "limitations": [
+        "PIT requires verified first_public_at, known_at and captured_at",
+        "Report period/query date cannot substitute for publication/knowledge timestamps"
+      ]
+    }
+  ]
+}
