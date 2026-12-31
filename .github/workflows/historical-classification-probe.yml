@@ -2,7 +2,7 @@ name: Historical industry and concept classification probe
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/classification-history-probe-start-20261223]
     paths:
       - "scripts/probe_baostock_classification.py"
       - ".github/workflows/historical-classification-probe.yml"
