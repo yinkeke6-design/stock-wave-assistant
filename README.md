@@ -1,5 +1,8 @@
 # 龙行天下 · A股波段助手
 
+## 项目开发总纲
+项目整体架构、33项核心数据缺口、采集器开发规范、PIT与证券身份规则、主升浪研究路线、回测门禁及GitHub协作流程，统一见 [项目开发总纲](./docs/PROJECT_DEVELOPMENT_GUIDE.md)。该文档是开发/验收规范，不代表所有模块已经实现。
+
 ## 研究文件索引
 
 大型回测与价量研究文件的目录、用途和安全读取规则见 [RESEARCH_INDEX.md](RESEARCH_INDEX.md)。避免整份读取大型 JSON，优先读取小型摘要或 Actions Artifact 中的指定明细。
