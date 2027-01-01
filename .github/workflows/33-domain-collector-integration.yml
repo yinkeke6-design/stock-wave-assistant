@@ -384,13 +384,12 @@ jobs:
           retention-days: 30
 
   staged-history-suspension-resumption:
-    name: "Phase B full-range acquisition — historical_suspension_resumption"
-    # Safety hold: do not launch full-range historical collection from PR CI.
-    # Re-enable only after explicit user authorization and a separately reviewed execution plan.
-    if: false
+    name: "Bounded Phase-B acquisition — historical_suspension_resumption (2026-12-23..2026-12-24)"
+    # Explicit two-trading-day acquisition window only; never expand this to full history.
+    if: github.event_name == 'pull_request'
     needs: [collector-branch-tests, registry-contract, contract-v2-validator]
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -405,9 +404,7 @@ jobs:
           key: suspension-resumption-history-${{ github.run_id }}
           restore-keys: |
             suspension-resumption-history-
-      # Historical acquisition is independent of bounded-smoke readiness.
-      # A smoke probe is diagnostic evidence, not a prerequisite for a separate
-      # real historical run. The final CONTRACT-v2 gate remains fail-closed.
+      # This is a real bounded acquisition, separate from source smoke and formal full-history acceptance.
       - name: Fetch the verified suspension/resumption collector branch
         run: |
           git fetch --no-tags origin refs/pull/180/head
@@ -416,13 +413,13 @@ jobs:
         run: |
           python -m pip install akshare pandas
           python -m pytest -q tests/test_collect_historical_suspension_resumption.py
-      - name: Acquire the complete enumerated trading-date interval with resumable checkpoints
+      - name: Acquire the explicit two-day trading-date window with resumable checkpoints
         env:
           COLLECTOR_UNIT_TESTS_PASSED: "1"
         run: |
           python scripts/collect_historical_suspension_resumption.py \
-            --start-date 1990-01-01 \
-            --end-date 2026-12-30 \
+            --start-date 2026-12-23 \
+            --end-date 2026-12-24 \
             --output-dir artifacts/staged-history/historical_suspension_resumption \
             --resume --retries 3 --sleep-seconds 1
       - name: Verify every enumerated date request completed
@@ -434,15 +431,16 @@ jobs:
           coverage = manifest.get("coverage", {})
           counts = manifest.get("cumulative_counts", {})
           expected = coverage.get("calendar_dates_enumerated")
-          completed = coverage.get("date_requests_completed")
-          if not manifest.get("requested_range_requests_completed"):
-              raise SystemExit(f"Historical date requests incomplete: completed={completed}, expected={expected}, counts={counts}")
+          completed = manifest.get("processed_this_run", 0) + manifest.get("skipped_completed_count", 0)
+          if manifest.get("requested_range_coverage_verified") is not True or coverage.get("complete") is not True:
+              raise SystemExit(f"Requested window incomplete: completed={completed}, expected={expected}, counts={counts}")
           if not isinstance(expected, int) or completed != expected:
-              raise SystemExit(f"Historical date request reconciliation failed: completed={completed}, expected={expected}")
-          if counts.get("failed_dates", 0) or counts.get("empty_unverified_dates", 0):
-              raise SystemExit(f"Unresolved historical date requests remain: {counts}")
-          print(f"HISTORICAL_DATE_REQUESTS_COMPLETE={completed}/{expected}")
-          print("EVENT_COVERAGE_VERIFIED=false (must remain distinct from request execution)")
+              raise SystemExit(f"Requested window reconciliation failed: completed={completed}, expected={expected}")
+          if counts.get("failed", 0) or counts.get("empty_unverified", 0):
+              raise SystemExit(f"Unresolved window tasks remain: {counts}")
+          print(f"BOUNDED_WINDOW_REQUESTS_COMPLETE={completed}/{expected}")
+          print("FULL_HISTORY_COVERAGE_VERIFIED=false (bounded window only)")
+          print("EMPTY_RESPONSE_ACQUIRED_IS_NOT_ZERO_EVENT_PROOF=true")
           PY
       - name: Persist resumable checkpoint cache
         if: always()
