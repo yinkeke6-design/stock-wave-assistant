@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-15",
+  "implementation_references": [
+    {
+      "project": "yinkeke6-design/stock-wave-assistant",
+      "ref": "a2eff5fe8c7c52149a0a2920220d7978202056de",
+      "path": "scripts/mainwave/pit_financials.py",
+      "use": "Reviewed PIT notice-date and post-as-of update quarantine patterns; this branch implements a smaller Cloudflare-compatible connector with independent tests."
+    },
+    {
+      "project": "akfamily/akshare",
+      "ref": "default branch at review time",
+      "path": "stock/finance/stock_disclosure_cninfo.py; stock/holder/stock_hold.py",
+      "use": "Reused the CNINFO stock-code/orgId lookup and disclosure-query field structure for a bounded manual source probe; reviewed Sina quarterly institution-holding methods as candidates. No package dependency was added."
+    }
+  ],
+  "six_dimension_coverage": {
+    "fundamentals": {
+      "status": "LIVE_SINGLE_CASE_PARTIAL_PIT_VERIFIED",
+      "evidence": "A GitHub Actions probe on 2026-12-15 fetched BYD (002594), as-of 2012-07-09: 2012-03-31 rows with 2012-04-26 notice dates were returned. Balance was AVAILABLE; main/income/cashflow rows had 2013-04-26 UPDATE_DATE and were quarantined as PIT_UNVERIFIED. This confirms one historical row and the gate, not general coverage."
+    },
+    "company_business_linkage": {
+      "status": "PARTIAL_ISSUER_STATEMENT_LEADS",
+      "evidence": "Exact-code, as-of-filtered CNINFO IR replies and Eastmoney announcement titles with explicit order/product/customer/capacity terms now enter the industry dimension as issuer-statement leads. Original documents, policy transmission, and earnings realization remain unverified and block startup confirmation."
+    },
+    "news": {
+      "status": "PARTIAL",
+      "evidence": "Live recent-window feeds and captured snapshots dated 2026-12-09 through 2026-12-14; no complete prior archive."
+    },
+    "policy": {
+      "status": "PARTIAL",
+      "evidence": "Government policy search results and date-only publication values; captured snapshots dated 2026-12-09 through 2026-12-14."
+    },
+    "industry": {
+      "status": "PARTIAL",
+      "evidence": "BaoStock monthly last-trading-session snapshots from 2006-12-29 through 2026-12-10; not daily membership."
+    },
+    "technical": {
+      "status": "PARTIAL",
+      "evidence": "Historical daily dataset summary covers 1990-12-19 through 2026-12-09 for 5,568 securities; BSE excluded and full trading-status histories are incomplete."
+    },
+    "capital": {
+      "status": "PARTIAL",
+      "evidence": "Recent provider snapshots contain flow/LHB values; the radar now also joins volume, turnover, and volatility-contraction proxies. Complete historical institutional flow/ownership series is not established."
+    },
+    "lifecycle": {
+      "status": "SERVER_D1_CODE_ADDED_BINDING_UNCONFIGURED",
+      "evidence": "The report endpoint appends date/stage/transition records to a Cloudflare D1 binding and loads the latest prior state. The migration is checked in, but this branch has no configured research D1 binding or deployed runtime verification."
+    }
+  },
+  "sources": [
+    {
+      "source_id": "baostock_daily",
+      "provider": "BaoStock",
+      "url": "http://www.baostock.com/",
+      "access": "Python SDK; existing historical collection artifacts and backtest summary",
+      "coverage": "1990-12-19 to 2026-12-09 in the checked-in backtest summary; 5,568 securities; BSE excluded",
+      "frequency": "Daily trading-session bars",
+      "fields": ["unadjusted OHLCV", "adjustment factors", "security master", "exchange calendar"],
+      "publication_time_evidence": "Exchange session date; not a news or disclosure publication timestamp",
+      "reliability": "Medium for available price history; completeness depends on the artifact manifest and adjustment-factor audit",
+      "status": "PARTIAL",
+      "limitations": ["Historical ST, suspension, delisting, exchange-rule and limit-price histories are not fully established."]
+    },
+    {
+      "source_id": "baostock_industry",
+      "provider": "BaoStock",
+      "url": "http://www.baostock.com/",
+      "access": "Existing monthly query_stock_industry snapshots",
+      "coverage": "2006-12-29 to 2026-12-10; 241 of 241 month-end snapshots; 5,567 unique codes",
+      "frequency": "Monthly last trading session",
+      "fields": ["code", "code_name", "industry", "industryClassification", "updateDate"],
+      "publication_time_evidence": "Snapshot date and row updateDate; no proof of daily historical membership or first-known time",
+      "reliability": "Medium for observed monthly snapshots",
+      "status": "PARTIAL",
+      "limitations": ["Use the last available prior snapshot as-of a decision date; taxonomy changes and revisions are not fully resolved."]
+    },
+    {
+      "source_id": "gov_policy_library",
+      "provider": "State Council policy-document library",
+      "url": "https://sousuo.www.gov.cn/zcwjk/policyDocumentLibrary",
+      "access": "Existing /api/policy adapter",
+      "coverage": "Live recent/core-issuer and keyword-filtered results; no multi-year complete archive proven",
+      "frequency": "Live request; existing API filters recent results",
+      "fields": ["title", "url", "publication date", "issuer", "document number", "summary", "industry tags"],
+      "publication_time_evidence": "Provider publication date, generally date-only; original document is available by URL",
+      "reliability": "High for returned source documents; incomplete as a historical corpus",
+      "status": "PARTIAL",
+      "limitations": ["Keyword tags are industry clues, not proof of company exposure or earnings benefit."]
+    },
+    {
+      "source_id": "news_archive",
+      "provider": "CCTV/CNTV, Sina, Eastmoney, People's Daily, Xinhua, China Securities Journal and Securities Times adapters",
+      "url": "https://stock-wave-assistant.pages.dev/api/news",
+      "access": "Existing live API and twice-daily GitHub Actions archive workflow",
+      "coverage": "Checked-in captured snapshots: 2026-12-09 to 2026-12-14",
+      "frequency": "Live recent window; scheduled archive attempts twice daily",
+      "fields": ["title", "URL", "provider publication value", "source name", "summary when present"],
+      "publication_time_evidence": "Provider values vary; some adapters infer date from URL. Snapshot captured_at is the earliest proven system-known time.",
+      "reliability": "Mixed; per-source success is recorded, article completeness and first-public time are not independently certified",
+      "status": "PARTIAL",
+      "limitations": ["Do not infer no news from gaps; do not use URL-derived dates as verified intraday publication times."]
+    },
+    {
+      "source_id": "eastmoney_market",
+      "provider": "Eastmoney public quote endpoints",
+      "url": "https://quote.eastmoney.com/",
+      "access": "Existing Pages API adapters and periodic snapshots",
+      "coverage": "Current/recent market snapshots; archived records in this repository span 2026-12-09 to 2026-12-14",
+      "frequency": "Intraday or daily depending on endpoint",
+      "fields": ["price and volume summaries", "board breadth", "capital-flow estimates", "limit-up pools", "LHB"],
+      "publication_time_evidence": "Market/session date; not proof of institutional beneficial ownership or historical availability",
+      "reliability": "Medium for returned current snapshots; endpoint stability is variable",
+      "status": "PARTIAL",
+      "limitations": ["Capital-flow figures are provider estimates; historical completeness and methodology continuity are not established."]
+    },
+    {
+      "source_id": "eastmoney_financial_pit",
+      "provider": "Eastmoney financial data center",
+      "url": "https://datacenter-web.eastmoney.com/",
+      "access": "Server-side /api/financial endpoint; four financial tables per code",
+      "coverage": "Not established; report requests at most eight current candidate/watchlist codes",
+      "frequency": "On-demand when generating a report",
+      "fields": ["report period", "notice date", "update date", "revenue", "net profit", "growth", "leverage", "operating cash flow"],
+      "publication_time_evidence": "Rows require NOTICE_DATE < as-of and REPORT_DATE <= as-of; same-day date-only notices are excluded; rows with UPDATE_DATE > as-of are quarantined as PIT_UNVERIFIED",
+      "reliability": "Medium/low for research screening; third-party endpoint, not the original exchange disclosure",
+      "status": "LIVE_SINGLE_CASE_PARTIAL_PIT_VERIFIED",
+      "limitations": ["A single 002594 historical probe found 2012Q1 records but only the balance table passed point-in-time update checks; the other three tables were quarantined after later UPDATE_DATE values.", "The local environment could not resolve the data-center host; a research GitHub Actions runner could.", "Current tables may overwrite historical comparative values; absent update dates do not prove immutability.", "Coverage is capped at eight report candidates and is not a historical financial archive."]
+    },
+    {
+      "source_id": "cninfo_disclosures",
+      "provider": "CNINFO / China Securities Information Co.",
+      "url": "https://www.cninfo.com.cn/",
+      "access": "Official public disclosure portal; not connected to a historical PIT collector in this branch",
+      "coverage": "Not established in repository",
+      "frequency": "Disclosure-by-disclosure",
+      "fields": ["announcements", "periodic reports", "issuer code", "disclosure time", "document URL"],
+      "publication_time_evidence": "Official disclosure timestamp should be retained with original document and corrections",
+      "reliability": "High as an official disclosure venue; access/API stability and full historical version retention unverified",
+      "status": "NOT_CONNECTED",
+      "limitations": ["Network access was unavailable during this run; no response or historic API coverage was verified."]
+    },
+    {
+      "source_id": "eastmoney_business_segments",
+      "provider": "Eastmoney company business analysis endpoint",
+      "url": "https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax",
+      "access": "Reviewed in upstream beneficiary-evidence research; not connected in this branch",
+      "coverage": "Not established",
+      "frequency": "Endpoint-specific",
+      "fields": ["business segment name", "revenue", "revenue ratio", "gross margin", "REPORT_DATE"],
+      "publication_time_evidence": "The endpoint exposes REPORT_DATE but no NOTICE_DATE or immutable version timestamp",
+      "reliability": "Low for strict point-in-time beneficiary claims",
+      "status": "NOT_CONNECTED_PIT_UNVERIFIED",
+      "limitations": ["Report period is not publication time; never use these segments as verified historical benefit evidence without original disclosed source documents."]
+    },
+    {
+      "source_id": "sina_institutional_holders_candidate",
+      "provider": "Sina Finance via AKShare adapter",
+      "url": "https://vip.stock.finance.sina.com.cn/q/go.php/vComStockHold/kind/jgcg/index.phtml",
+      "access": "AKShare stock_institute_hold / stock_institute_hold_detail source indexed on GitHub; not installed or connected",
+      "coverage": "AKShare documentation describes quarterly periods from 2005; current endpoint completeness not verified",
+      "frequency": "Quarterly report periods",
+      "fields": ["issuer code", "fund/institution name", "share count", "holding ratio", "reporting quarter"],
+      "publication_time_evidence": "Report quarter is not first public disclosure time; requires official filing or CNINFO disclosure-date join before point-in-time use",
+      "reliability": "Candidate only; secondary-source holdings and endpoint availability are unverified",
+      "status": "CANDIDATE_NOT_VALIDATED",
+      "limitations": ["Current environment DNS could not resolve Sina.", "Do not interpret quarter-end holdings as transaction flow or as information available on the quarter-end date.", "No rows are passed to the model."]
+    },
+    {
+      "source_id": "sse_szse",
+      "provider": "Shanghai Stock Exchange and Shenzhen Stock Exchange",
+      "url": "https://www.sse.com.cn/",
+      "access": "Official public disclosure and market-information sites; no historical collector connected",
+      "coverage": "Not established in repository",
+      "frequency": "Disclosure and exchange-calendar dependent",
+      "fields": ["issuer announcements", "listing status", "suspensions", "exchange notices", "trading rules"],
+      "publication_time_evidence": "Official page/document time, subject to original page retention",
+      "reliability": "High for official records; access and machine-readable historical coverage unverified",
+      "status": "NOT_CONNECTED",
+      "limitations": ["No historical source data was retrieved or backfilled."]
+    },
+    {
+      "source_id": "akshare_candidate",
+      "provider": "AKShare open-source data interface library",
+      "url": "https://github.com/akfamily/akshare",
+      "access": "Evaluated as a candidate; not installed or called by this change",
+      "coverage": "Depends on each upstream endpoint; no repository-level coverage established",
+      "frequency": "Endpoint-specific",
+      "fields": ["Multiple market, financial, policy and macro endpoints"],
+      "publication_time_evidence": "Endpoint-specific; must be audited per field before PIT use",
+      "reliability": "Useful adapter breadth, but upstream endpoints and schemas can change",
+      "status": "NOT_CONNECTED",
+      "limitations": ["Not accepted as an independent primary source; its README notes some upstream interfaces can be renamed or removed. Verify each endpoint and its terms before adoption."]
+    }
+  ]
+}

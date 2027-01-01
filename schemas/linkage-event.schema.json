@@ -58,7 +58,10 @@
       "format": "date-time"
     },
     "first_public_at": {
-      "type": "string",
+      "type": [
+        "string",
+        "null"
+      ],
       "format": "date-time"
     },
     "source_published_at": {
@@ -67,6 +70,12 @@
         "null"
       ],
       "format": "date-time"
+    },
+    "source_published_at_raw": {
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "captured_at": {
       "type": "string",
@@ -257,6 +266,28 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "properties": {
+          "first_public_at": {
+            "const": null
+          }
+        },
+        "required": [
+          "first_public_at"
+        ]
+      },
+      "then": {
+        "properties": {
+          "time_precision": {
+            "const": "UNKNOWN"
+          },
+          "data_status": {
+            "const": "TIME_UNCERTAIN"
+          }
+        }
+      }
+    },
     {
       "if": {
         "properties": {

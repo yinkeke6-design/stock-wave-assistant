@@ -8,6 +8,11 @@ on:
       - "app.js"
       - "index.html"
       - "functions/api/report.js"
+      - "functions/api/scan.js"
+      - "functions/api/financial.js"
+      - "scripts/test_report_integration.mjs"
+      - "scripts/test_financial_pit.mjs"
+      - "scripts/test_scan_integration.mjs"
       - ".github/workflows/research-linkage-smoke.yml"
   pull_request:
     branches:
@@ -34,6 +39,10 @@ jobs:
         run: |
           node --input-type=module --check < app.js
           node --input-type=module --check < functions/api/report.js
+          node --input-type=module --check < functions/api/scan.js
+          node scripts/test_report_integration.mjs
+          node scripts/test_financial_pit.mjs
+          node scripts/test_scan_integration.mjs
           python - <<'PY'
           from pathlib import Path
           page = Path("index.html").read_text(encoding="utf-8")

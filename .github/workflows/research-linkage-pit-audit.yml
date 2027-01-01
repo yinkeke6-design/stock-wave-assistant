@@ -1,0 +1,38 @@
+name: Research point-in-time linkage audit
+
+on:
+  push:
+    branches:
+      - "research/**"
+    paths:
+      - "scripts/build_pit_linkage.py"
+      - "scripts/test_build_pit_linkage.py"
+      - "schemas/linkage-event.schema.json"
+      - "data/research/source-registry.json"
+      - ".github/workflows/research-linkage-pit-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test point-in-time normalization
+        run: |
+          python -m py_compile scripts/build_pit_linkage.py scripts/test_build_pit_linkage.py
+          python -m unittest -v scripts.test_build_pit_linkage
+      - name: Build audit artifact from preserved snapshots
+        run: python scripts/build_pit_linkage.py --archive-dir data/market-news-archive --registry data/research/source-registry.json --output linkage-output/pit-events.json
+      - name: Upload research artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-pit-linkage-${{ github.run_id }}
+          path: linkage-output/pit-events.json
+          retention-days: 90

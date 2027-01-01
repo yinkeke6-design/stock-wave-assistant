@@ -73,3 +73,22 @@
 机器可读结构约束：
 - `schemas/linkage-event.schema.json`：规范化事件记录JSON Schema。
 - `schemas/security-event-link.schema.json`：事件—证券关联JSON Schema；主题线索不得直接标记为已核验正面关联，模型建议必须人工复核。
+
+
+## 8. 点时事件索引与来源登记
+- `data/research/source-registry.json`：来源、字段、覆盖期、更新频率、发布时间证据、可靠性与未接入状态；同时给出六维数据覆盖状态。
+- `scripts/build_pit_linkage.py`：从已保存快照生成标准事件记录；系统可知时间以真实 `captured_at_utc` 为准，未知/日期级发布时间不会伪装成精确时点。
+- `.github/workflows/research-linkage-pit-audit.yml`：研究分支专用只读检查与90天 Artifact，不部署、不写入 main。
+- 输出是历史可得证据索引，不是公司受益判定、完整PIT财务库或经验证的主升浪策略。
+
+## 9. 运行时六维入口
+- 首页日报将公告源的逐源成功状态和新闻、政策、题材、技术、资金、龙虎榜数据一并传入 `/api/report`。
+- `/api/report` 通过证券代码归并候选，输出同股六维证据/缺失/冲突，不做六分数相加；候选最多8只按需调用 `/api/financial`。
+- 财务读取要求 `REPORT_DATE <= asOf`、`NOTICE_DATE < asOf`，排除同日日期级发布并隔离分析日后 `UPDATE_DATE`。GitHub Actions 已对 002594 的2012Q1真实样本验证接口连通及后续更新隔离；其余表/年份/证券覆盖仍未知，缺失/部分/PIT_UNVERIFIED 均阻断启动确认。
+- `.github/workflows/research-financial-pit-probe.yml` 是手动单样本真实接口探测，Artifact 明确把财务验证与完整历史链路验收分开。
+- `/api/scan` 现在能读取250交易日底部窗口；浏览器自选代码最多15只补充逐日跟踪上下文。量价/换手是代理指标，不等于机构资金。
+- 生命周期阶段迁移由六维结果与自选日线驱动，代码改为 Cloudflare D1 append-only 历史（`RESEARCH_LIFECYCLE_DB`）；必须配置研究/预览绑定并应用迁移，未配置或读写错误会在响应中明确返回，不作已持久化声明。缺少最新扫描会转为状态不确定，不推断退出。经过核实的公司主营业务/订单/供应链受益映射仍未接入，启动确认保持阻断。
+
+机器可读结构约束：
+- `schemas/linkage-event.schema.json`：规范化事件记录JSON Schema。
+- `schemas/security-event-link.schema.json`：事件—证券关联JSON Schema；主题线索不得直接标记为已核验正面关联，模型建议必须人工复核。
