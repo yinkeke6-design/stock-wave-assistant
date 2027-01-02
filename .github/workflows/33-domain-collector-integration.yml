@@ -567,7 +567,7 @@ jobs:
           git checkout --detach FETCH_HEAD
       - name: Install dependencies
         run: |
-          python -m pip install --quiet pandas requests akshare baostock beautifulsoup4 lxml feedparser pypdf
+          python -m pip install --quiet pandas requests akshare baostock beautifulsoup4 lxml feedparser pypdf openpyxl xlrd
           mkdir -p "${{ matrix.out }}"
       - name: Acquire historical data
         env:
@@ -577,16 +577,41 @@ jobs:
           OUT="${{ matrix.out }}"
           case "$PR_NUMBER" in
             156) python "${{ matrix.script }}" --start-year 1990 --end-year 2026 --output-dir "$OUT" ;;
-            165) python "${{ matrix.script }}" --trade-date 2026-12-31 --profit-pool-start-year 1990 --profit-pool-end-year 2026 --output-dir "$OUT" ;;
+            165) python "${{ matrix.script }}" --trade-date 20261231 --profit-pool-start-year 1990 --profit-pool-end-year 2026 --output-dir "$OUT" ;;
             170) python "${{ matrix.script }}" --build-inputs-from-baostock --start-date 1990-01-01 --end-date 2026-12-31 --max-securities 0 --output-dir "$OUT" ;;
-            186) python "${{ matrix.script }}" --securities-file artifacts/33-domain-inputs/securities.txt --quarters-file artifacts/33-domain-inputs/quarters.txt --output-dir "$OUT" ;;
+            186) python - <<'PY'
+import re
+from pathlib import Path
+valid=[]; rejected=[]
+for raw in Path("artifacts/33-domain-inputs/securities.txt").read_text(encoding="utf-8-sig").splitlines():
+    value=raw.strip().lower()
+    if not value or value.startswith("#"): continue
+    match=re.fullmatch(r"(sh|sz|bj)\\.?([0-9]{6})",value)
+    if not match: rejected.append(raw); continue
+    exchange,code=match.groups()
+    allowed=(exchange=="sh" and code.startswith(("600","601","603","605","688","689"))) or (exchange=="sz" and code.startswith(("000","001","002","003","300","301"))) or (exchange=="bj" and code.startswith(("4","8","92")))
+    if allowed: valid.append(exchange+code)
+    else: rejected.append(raw)
+if not valid: raise SystemExit("No valid A-share security codes after normalization")
+Path("$RUNNER_TEMP/top10-securities.txt").write_text("\\n".join(sorted(set(valid)))+"\\n",encoding="utf-8")
+Path("$RUNNER_TEMP/top10-rejected-security-codes.txt").write_text("\\n".join(rejected)+"\\n",encoding="utf-8")
+quarters=[]
+for raw in Path("artifacts/33-domain-inputs/quarters.txt").read_text(encoding="utf-8-sig").splitlines():
+    value=re.sub(r"[-/]", "", raw.strip())
+    if re.fullmatch(r"[0-9]{8}",value): quarters.append(value)
+if not quarters: raise SystemExit("No valid quarter dates")
+Path("$RUNNER_TEMP/top10-quarters.txt").write_text("\\n".join(sorted(set(quarters)))+"\\n",encoding="utf-8")
+print({"valid_securities":len(set(valid)),"rejected_non_equity_or_invalid":len(rejected),"quarters":len(set(quarters))})
+PY
+python "${{ matrix.script }}" --securities-file "$RUNNER_TEMP/top10-securities.txt" --quarters-file "$RUNNER_TEMP/top10-quarters.txt" --output-dir "$OUT" ;;
             157) python "${{ matrix.script }}" --start-date 19900101 --end-date 20261231 --output-dir "$OUT" ;;
-            171|151) python "${{ matrix.script }}" --start-date 1990-01-01 --end-date 2026-12-31 --output-dir "$OUT" ;;
-            154) printf '%s\n' 'https://www.gov.cn/pushinfo/v150203/pushinfo.xml' > artifacts/33-domain-inputs/official-feeds.txt
+            171|151) python "${{ matrix.script }}" --start-date 19900101 --end-date 20261231 --output-dir "$OUT" ;;
+            154) printf '%s\n' 'https://www.gov.cn/zhengce/zuixin/' > artifacts/33-domain-inputs/official-feeds.txt
                  python "${{ matrix.script }}" --feeds-file artifacts/33-domain-inputs/official-feeds.txt --output-dir "$OUT" --archive-articles --max-articles 0 ;;
             145) python "${{ matrix.script }}" --start-year 1990 --end-year 2026 --shard-index 0 --shard-count 1 --max-securities 0 --source baostock --output "$OUT" ;;
             164) python "${{ matrix.script }}" --output-dir "$OUT" ;;
-            160) python "${{ matrix.script }}" --index-codes-file artifacts/33-domain-inputs/index-codes.txt --output-dir "$OUT" ;;
+            160) printf '%s\\n' 000016 000300 000905 000852 > "$RUNNER_TEMP/csi-index-codes.txt"
+                 python "${{ matrix.script }}" --index-codes-file "$RUNNER_TEMP/csi-index-codes.txt" --output-dir "$OUT" ;;
             149|150) python "${{ matrix.script }}" --calendar artifacts/33-domain-inputs/calendar.csv --output-dir "$OUT" ;;
             153) python "${{ matrix.script }}" --codes-file artifacts/33-domain-inputs/securities.txt --start-date 1990-01-01 --end-date 2026-12-31 --output-dir "$OUT" ;;
             155) python "${{ matrix.script }}" --codes-file artifacts/33-domain-inputs/securities.txt --output-dir "$OUT" ;;
