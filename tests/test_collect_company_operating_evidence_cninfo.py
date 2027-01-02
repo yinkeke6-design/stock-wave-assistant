@@ -340,3 +340,18 @@ def test_contract_artifacts_keep_pit_provenance_but_block_incomplete_coverage(tm
         assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == evidence_ref["sha256"]
     assert all(task["evidence"]["path"] and (domain_root / task["evidence"]["path"]).is_file()
                for task in manifest["tasks"])
+
+
+def test_terminal_empty_keyword_window_is_verified_empty(tmp_path, monkeypatch):
+    import json
+    import scripts.collect_company_operating_evidence_cninfo as mod
+
+    def fake_query(keyword, market, start, end, page, page_size):
+        return {"announcements": [], "totalpages": 0}
+
+    monkeypatch.setattr(mod, "query", fake_query)
+    result = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",), page_size=30)
+    assert all(task["terminal_page_verified"] is True for task in result["tasks"])
+    assert all(task["status"] == "empty_verified" for task in result["tasks"])
+    assert result["query_tasks_complete"] is True
+    assert all(task["status"] != "empty_unverified" for task in result["tasks"])
