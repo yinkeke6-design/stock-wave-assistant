@@ -1,0 +1,35 @@
+{
+  "datasets": [
+    "company_product_patent_certification_history",
+    "company_customer_supplier_order_history",
+    "production_capacity_mass_production_yield_history"
+  ],
+  "source": "CNINFO fulltext query + original PDF archive",
+  "captured_at": "2026-12-23T13:19:36Z",
+  "date_range": [
+    "2026-12-01",
+    "2026-12-23"
+  ],
+  "markets": [
+    "sz",
+    "sh",
+    "bj"
+  ],
+  "counts": {
+    "product_patent_certification": 50,
+    "customer_supplier_order": 92,
+    "production_capacity_mass_production_yield": 31,
+    "total_candidate_rows": 173,
+    "downloaded_pdfs": 171,
+    "failed_tasks": 22,
+    "successful_tasks": 23
+  },
+  "jsonl_sha256": "3469a73b4778a9f12e983a8e3315e847d2d45680e95af21b4b63b1ab103f6acc",
+  "artifact_id": 17666476504,
+  "strict_pit_ready": false,
+  "limitations": [
+    "22 of 45 keyword-market tasks failed due unexpected CNINFO response schema; 23 tasks returned candidate data.",
+    "Keyword hits are candidate notices and do not prove patents, customer/supplier relationships, orders, capacity, mass production or yield.",
+    "Original filing timestamp is not verified first_public_at/known_at."
+  ]
+}
