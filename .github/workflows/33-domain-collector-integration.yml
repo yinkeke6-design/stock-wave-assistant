@@ -475,7 +475,7 @@ jobs:
   prepare-33-domain-inputs:
     name: Prepare real exchange inputs
     needs: [registry-contract, contract-v2-validator]
-    if: ${ needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    if: ${{ needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -522,9 +522,9 @@ jobs:
           retention-days: 90
 
   phase-b-t2-t3-collectors:
-    name: "Phase B ${ matrix.domain }} full-history acquisition"
+    name: "Phase B ${{ matrix.domain }} full-history acquisition"
     needs: [registry-contract, contract-v2-validator, prepare-33-domain-inputs]
-    if: ${ needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' && needs.prepare-33-domain-inputs.result == 'success' }}
+    if: ${{ needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' && needs.prepare-33-domain-inputs.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
@@ -561,43 +561,43 @@ jobs:
           path: artifacts/33-domain-inputs
       - name: Checkout reviewed collector branch
         env:
-          PR_NUMBER: ${ matrix.pr }}
+          PR_NUMBER: ${{ matrix.pr }}
         run: |
           git fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
           git checkout --detach FETCH_HEAD
       - name: Install dependencies
         run: |
           python -m pip install --quiet pandas requests akshare baostock beautifulsoup4 lxml feedparser pypdf
-          mkdir -p "${ matrix.out }}"
+          mkdir -p "${{ matrix.out }}"
       - name: Acquire historical data
         env:
-          PR_NUMBER: ${ matrix.pr }}
+          PR_NUMBER: ${{ matrix.pr }}
         run: |
           set -euo pipefail
-          OUT="${ matrix.out }}"
+          OUT="${{ matrix.out }}"
           case "$PR_NUMBER" in
-            156) python "${ matrix.script }}" --start-year 1990 --end-year 2026 --output-dir "$OUT" ;;
-            165) python "${ matrix.script }}" --trade-date 2026-12-31 --profit-pool-start-year 1990 --profit-pool-end-year 2026 --output-dir "$OUT" ;;
-            170) python "${ matrix.script }}" --build-inputs-from-baostock --start-date 1990-01-01 --end-date 2026-12-31 --max-securities 0 --output-dir "$OUT" ;;
-            186) python "${ matrix.script }}" --securities-file artifacts/33-domain-inputs/securities.txt --quarters-file artifacts/33-domain-inputs/quarters.txt --output-dir "$OUT" ;;
-            157) python "${ matrix.script }}" --start-date 19900101 --end-date 20261231 --output-dir "$OUT" ;;
-            171|151) python "${ matrix.script }}" --start-date 1990-01-01 --end-date 2026-12-31 --output-dir "$OUT" ;;
+            156) python "${{ matrix.script }}" --start-year 1990 --end-year 2026 --output-dir "$OUT" ;;
+            165) python "${{ matrix.script }}" --trade-date 2026-12-31 --profit-pool-start-year 1990 --profit-pool-end-year 2026 --output-dir "$OUT" ;;
+            170) python "${{ matrix.script }}" --build-inputs-from-baostock --start-date 1990-01-01 --end-date 2026-12-31 --max-securities 0 --output-dir "$OUT" ;;
+            186) python "${{ matrix.script }}" --securities-file artifacts/33-domain-inputs/securities.txt --quarters-file artifacts/33-domain-inputs/quarters.txt --output-dir "$OUT" ;;
+            157) python "${{ matrix.script }}" --start-date 19900101 --end-date 20261231 --output-dir "$OUT" ;;
+            171|151) python "${{ matrix.script }}" --start-date 1990-01-01 --end-date 2026-12-31 --output-dir "$OUT" ;;
             154) printf '%s\n' 'https://www.gov.cn/pushinfo/v150203/pushinfo.xml' > artifacts/33-domain-inputs/official-feeds.txt
-                 python "${ matrix.script }}" --feeds-file artifacts/33-domain-inputs/official-feeds.txt --output-dir "$OUT" --archive-articles --max-articles 0 ;;
-            145) python "${ matrix.script }}" --start-year 1990 --end-year 2026 --shard-index 0 --shard-count 1 --max-securities 0 --source baostock --output "$OUT" ;;
-            164) python "${ matrix.script }}" --output-dir "$OUT" ;;
-            160) python "${ matrix.script }}" --index-codes-file artifacts/33-domain-inputs/index-codes.txt --output-dir "$OUT" ;;
-            149|150) python "${ matrix.script }}" --calendar artifacts/33-domain-inputs/calendar.csv --output-dir "$OUT" ;;
-            153) python "${ matrix.script }}" --codes-file artifacts/33-domain-inputs/securities.txt --start-date 1990-01-01 --end-date 2026-12-31 --output-dir "$OUT" ;;
-            155) python "${ matrix.script }}" --codes-file artifacts/33-domain-inputs/securities.txt --output-dir "$OUT" ;;
-            161) python "${ matrix.script }}" --dates-file artifacts/33-domain-inputs/dates.txt --output-dir "$OUT" ;;
+                 python "${{ matrix.script }}" --feeds-file artifacts/33-domain-inputs/official-feeds.txt --output-dir "$OUT" --archive-articles --max-articles 0 ;;
+            145) python "${{ matrix.script }}" --start-year 1990 --end-year 2026 --shard-index 0 --shard-count 1 --max-securities 0 --source baostock --output "$OUT" ;;
+            164) python "${{ matrix.script }}" --output-dir "$OUT" ;;
+            160) python "${{ matrix.script }}" --index-codes-file artifacts/33-domain-inputs/index-codes.txt --output-dir "$OUT" ;;
+            149|150) python "${{ matrix.script }}" --calendar artifacts/33-domain-inputs/calendar.csv --output-dir "$OUT" ;;
+            153) python "${{ matrix.script }}" --codes-file artifacts/33-domain-inputs/securities.txt --start-date 1990-01-01 --end-date 2026-12-31 --output-dir "$OUT" ;;
+            155) python "${{ matrix.script }}" --codes-file artifacts/33-domain-inputs/securities.txt --output-dir "$OUT" ;;
+            161) python "${{ matrix.script }}" --dates-file artifacts/33-domain-inputs/dates.txt --output-dir "$OUT" ;;
           esac
       - name: Upload domain artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: 33-domain-history-${ matrix.pr }}
-          path: ${ matrix.out }}/
+          name: 33-domain-history-${{ matrix.pr }}
+          path: ${{ matrix.out }}/
           if-no-files-found: warn
           retention-days: 90
       - name: Persist verified data to Hugging Face
@@ -606,14 +606,14 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_REPO_ID: yinkaka2024/longxing-stock-data
-          HF_PATH: company-research/33-domain/${ matrix.domain }}/runs/${{ github.run_id }}
+          HF_PATH: company-research/33-domain/${{ matrix.domain }}/runs/${{ github.run_id }}
         run: |
           python -m pip install --quiet huggingface_hub
           python - <<'PY'
           import os
           from pathlib import Path
           from huggingface_hub import HfApi
-          folder=Path("${ matrix.out }}")
+          folder=Path("${{ matrix.out }}")
           token=os.environ.get("HF_TOKEN")
           if not token: raise SystemExit("HF_TOKEN missing")
           if not folder.exists() or not any(p.is_file() for p in folder.rglob("*")): raise SystemExit("No data output; refusing empty upload")
