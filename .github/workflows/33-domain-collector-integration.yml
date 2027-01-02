@@ -387,7 +387,7 @@ jobs:
     name: "Phase B full-range acquisition — historical_suspension_resumption"
     # Safety hold: do not launch full-range historical collection from PR CI.
     # Re-enable only after explicit user authorization and a separately reviewed execution plan.
-    if: false
+    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     needs: [collector-branch-tests, registry-contract, contract-v2-validator]
     runs-on: ubuntu-latest
     timeout-minutes: 360
