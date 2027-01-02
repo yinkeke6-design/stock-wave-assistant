@@ -1,0 +1,44 @@
+name: CNINFO correction candidate live smoke
+
+on:
+  pull_request:
+    paths:
+      - "scripts/collect_announcement_correction_restatement_history.py"
+      - ".github/workflows/cninfo-correction-live-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Query one bounded CNINFO correction keyword window
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import date, timedelta
+          from scripts.collect_announcement_correction_restatement_history import query
+
+          target = date.today() - timedelta(days=1)
+          payload = query("更正公告", "sh", target.isoformat(), target.isoformat(), 1, 1)
+          result = {
+              "source": "CNINFO",
+              "dataset_id": "announcement_correction_version_history",
+              "market": "sh",
+              "keyword": "更正公告",
+              "date": target.isoformat(),
+              "page": 1,
+              "page_size": 1,
+              "rows_returned": len(payload["announcements"]),
+              "totalRecord": payload.get("totalRecord", payload.get("totalRecordNum")),
+              "totalpages": payload.get("totalpages"),
+              "empty_result_classified": len(payload["announcements"]) == 0,
+          }
+          print(json.dumps(result, ensure_ascii=False))
+          PY
