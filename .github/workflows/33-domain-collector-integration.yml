@@ -327,7 +327,7 @@ jobs:
   unified-contract-acceptance:
     name: "Unified 33-domain contract acceptance from collector evidence"
     if: always()
-    needs: [collector-branch-tests, registry-contract, contract-v2-validator, staged-history-suspension-resumption]
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator, staged-history-suspension-resumption, phase-b-t1-cninfo-announcements, phase-b-t1-company-operating, phase-b-t1-corrections, phase-b-t1-security-lifecycle]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -466,3 +466,168 @@ jobs:
           path: reports/33-domain-preflight/
           if-no-files-found: warn
           retention-days: 30
+
+# User-authorized staged historical acquisition: first T1 wave.
+  # Independent collector domains run in parallel after shared validation.
+  # Each task fetches an exact reviewed collector PR head; partial source
+  # coverage remains PARTIAL and is never promoted to PASS.
+
+  phase-b-t1-cninfo-announcements:
+    name: "Phase B T1 — CNINFO announcement archive"
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch reviewed collector PR #147
+        run: |
+          git fetch --no-tags origin refs/pull/147/head
+          git checkout --detach FETCH_HEAD
+      - name: Install and test collector
+        run: |
+          python -m pip install --upgrade pip pytest
+          python -m pytest -q scripts/test_collect_cninfo_announcements.py
+      - name: Acquire CNINFO announcement history (1990–2026)
+        continue-on-error: true
+        run: |
+          python scripts/collect_cninfo_announcements.py \
+            --start-date 1990-01-01 --end-date 2026-12-31 \
+            --markets sz,sh,bj --page-size 100 --max-pages 10000 \
+            --output cninfo-announcements \
+            --contract-artifact-root artifacts/full-history-contract/collectors
+      - name: Upload T1 announcement history and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-full-history-contract-v2-pr147
+          path: |
+            cninfo-announcements/
+            artifacts/full-history-contract/collectors/
+          if-no-files-found: warn
+          retention-days: 90
+
+  phase-b-t1-company-operating:
+    name: "Phase B T1 — CNINFO company operating evidence"
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch reviewed collector PR #188
+        run: |
+          git fetch --no-tags origin refs/pull/188/head
+          git checkout --detach FETCH_HEAD
+      - name: Install and test collector
+        run: |
+          python -m pip install --upgrade pip pytest pypdf
+          python -m pytest -q tests/test_collect_company_operating_evidence_cninfo.py
+      - name: Acquire CNINFO company operating evidence history (1990–2026)
+        continue-on-error: true
+        run: |
+          python scripts/collect_company_operating_evidence_cninfo.py \
+            --start-date 1990-01-01 --end-date 2026-12-31 \
+            --markets sz,sh,bj --page-size 100 --max-pages 10000 \
+            --output-dir artifacts/company-operating-evidence \
+            --contract-artifact-root artifacts/full-history-contract/collectors
+      - name: Upload T1 company evidence history and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-full-history-contract-v2-pr188
+          path: |
+            artifacts/company-operating-evidence/
+            artifacts/full-history-contract/collectors/
+          if-no-files-found: warn
+          retention-days: 90
+
+  phase-b-t1-corrections:
+    name: "Phase B T1 — CNINFO correction and restatement history"
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch reviewed collector PR #190
+        run: |
+          git fetch --no-tags origin refs/pull/190/head
+          git checkout --detach FETCH_HEAD
+      - name: Install and test collector
+        run: |
+          python -m pip install --upgrade pip pytest pypdf
+          python -m pytest -q tests/test_announcement_correction_restatement_history.py
+      - name: Acquire CNINFO correction and restatement history (1990–2026)
+        continue-on-error: true
+        run: |
+          python scripts/collect_announcement_correction_restatement_history.py \
+            --start-date 1990-01-01 --end-date 2026-12-31 \
+            --markets sz,sh,bj --page-size 100 --max-pages 10000 \
+            --output-dir artifacts/correction-restatement \
+            --contract-artifact-root artifacts/full-history-contract/collectors
+      - name: Upload T1 correction history and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-full-history-contract-v2-pr190
+          path: |
+            artifacts/correction-restatement/
+            artifacts/full-history-contract/collectors/
+          if-no-files-found: warn
+          retention-days: 90
+
+  phase-b-t1-security-lifecycle:
+    name: "Phase B T1 — CNINFO security lifecycle history"
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch reviewed collector PR #191
+        run: |
+          git fetch --no-tags origin refs/pull/191/head
+          git checkout --detach FETCH_HEAD
+      - name: Install and test collector
+        run: |
+          python -m pip install --upgrade pip pytest pypdf
+          python -m pytest -q tests/test_security_lifecycle_control_events_cninfo.py
+      - name: Acquire CNINFO security lifecycle history (1990–2026)
+        continue-on-error: true
+        run: |
+          python scripts/collect_security_lifecycle_control_events_cninfo.py \
+            --start-date 1990-01-01 --end-date 2026-12-31 \
+            --markets sz,sh,bj --page-size 100 --max-pages 10000 \
+            --output-dir artifacts/security-lifecycle \
+            --contract-artifact-root artifacts/full-history-contract/collectors
+      - name: Upload T1 lifecycle history and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 33-domain-full-history-contract-v2-pr191
+          path: |
+            artifacts/security-lifecycle/
+            artifacts/full-history-contract/collectors/
+          if-no-files-found: warn
+          retention-days: 90
