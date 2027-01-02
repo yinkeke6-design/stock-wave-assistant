@@ -54,8 +54,25 @@ def test_preflight_accepts_explicit_unknown_without_requiring_time_archaeology(t
     path.write_text(json.dumps(manifest))
     result = validate_domain(path, "sample_domain", "T2_CORPORATE_CONTEXT")
     assert result["status"] == "READY", result["errors"]
-    assert any("source_public_at=UNKNOWN" in warning for warning in result["warnings"])
-    assert any("known_at=UNKNOWN" in warning for warning in result["warnings"])
+    assert any("source_public_at unavailable/UNKNOWN for 1/1 bounded rows" in warning for warning in result["warnings"])
+    assert any("known_at unavailable/UNKNOWN for 1/1 bounded rows" in warning for warning in result["warnings"])
+    assert result["strict_pit_ready"] is False
+
+
+def test_preflight_does_not_block_collection_when_source_pit_times_are_absent(tmp_path):
+    path = _artifact(tmp_path)
+    manifest = json.loads(path.read_text())
+    normalized_path = path.parent / "normalized.jsonl"
+    row = json.loads(normalized_path.read_text())
+    row.pop("source_public_at")
+    row.pop("known_at")
+    normalized_path.write_text(json.dumps(row) + "\n")
+    manifest["files"]["normalized"]["sha256"] = hashlib.sha256(normalized_path.read_bytes()).hexdigest()
+    path.write_text(json.dumps(manifest))
+    result = validate_domain(path, "sample_domain", "T2_CORPORATE_CONTEXT")
+    assert result["status"] == "READY", result["errors"]
+    assert any("source_public_at unavailable/UNKNOWN" in warning for warning in result["warnings"])
+    assert any("known_at unavailable/UNKNOWN" in warning for warning in result["warnings"])
     assert result["strict_pit_ready"] is False
 
 

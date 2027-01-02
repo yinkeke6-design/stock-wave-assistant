@@ -108,25 +108,28 @@ def validate_domain(manifest_path: Path, expected_id: str, expected_tier: str) -
     if set(raw_ids) != set(normalized_ids):
         errors.append("raw and normalized source_record_id sets do not match")
 
+    # Collection readiness is independent from strict PIT suitability.
+    # Keep source-native publication/known-at values when present, but never
+    # block acquisition because a provider does not expose historical PIT time.
+    # The formal CONTRACT validator owns the stricter PIT gate.
     unknown_counts = {field: 0 for field in ("source_public_at", "known_at")}
     for row_no, row in enumerate(normalized_rows, 1):
-        missing = [field for field in PIT_FIELDS if field not in row]
-        if missing:
-            errors.append(f"normalized row {row_no} missing PIT schema fields: {', '.join(missing)}")
-            continue
         if parse_timestamp(row.get("captured_at")) is None:
             errors.append(f"normalized row {row_no} captured_at must be timezone-aware ISO-8601")
         for field in ("source_public_at", "known_at"):
             value = row.get(field)
-            if field == "source_public_at" and value in (None, "") and row.get("source_public_at_verified") is False and isinstance(row.get("source_publication_evidence"), dict):
-                value = "UNKNOWN"
             if value in (None, ""):
-                errors.append(f"normalized row {row_no} {field} must be a timestamp or explicit UNKNOWN")
+                unknown_counts[field] += 1
             elif value == "UNKNOWN":
                 unknown_counts[field] += 1
+            elif parse_timestamp(value) is None:
+                errors.append(f"normalized row {row_no} {field} must be a timezone-aware timestamp or UNKNOWN when supplied")
     for field, count in unknown_counts.items():
         if count:
-            warnings.append(f"{field}=UNKNOWN for {count}/{len(normalized_rows)} bounded rows; strict PIT acceptance remains blocked until source-backed evidence is supplied")
+            warnings.append(
+                f"{field} unavailable/UNKNOWN for {count}/{len(normalized_rows)} bounded rows; "
+                "collection readiness is unaffected, strict PIT use remains gated"
+            )
 
     pagination = manifest.get("pagination") if isinstance(manifest.get("pagination"), dict) else {}
     mode = pagination.get("mode")

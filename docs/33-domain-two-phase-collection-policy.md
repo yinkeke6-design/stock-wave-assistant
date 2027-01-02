@@ -10,6 +10,17 @@ The 33-domain preflight checks collector entrypoints, live bounded source probes
 
 A result of 33/33 READY authorizes entry into Phase B. It does not claim full-history coverage, strict PIT readiness, or CONTRACT-v2 acceptance.
 
+### Phase A acceptance boundary: collection is not PIT readiness
+
+Phase A is a collector-capability gate, not a strict-PIT gate. A source-native
+publication timestamp is retained when supplied. If a source does not expose
+historical `source_public_at` or `known_at`, the normalized row may omit the
+field or mark it `UNKNOWN`; this is a PIT limitation/warning, not a reason to
+block acquisition readiness. `captured_at`, raw/normalized identity parity,
+source reachability, durable checkpoint/resume, and truthful task status remain
+required. The formal CONTRACT-v2.1 validator separately decides whether the
+result is STRICT_READY, LIMITED, or NOT_READY for point-in-time research.
+
 ## Phase B — staged historical acquisition
 
 Historical acquisition is allowed only after Phase A is 33/33 READY. It runs in isolated GitHub Actions jobs and artifact namespaces, in resumable bounded shards. It must:
