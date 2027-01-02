@@ -1,0 +1,25 @@
+name: C2 C6 evidence contract tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_c2_c6_evidence_pack.py'
+      - 'scripts/strict_pit_filter.py'
+      - 'tests/test_strict_pit_filter.py'
+      - '.github/workflows/c2-c6-evidence-export.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest
+      - name: Verify strict PIT fail-closed tests
+        run: python -m pytest -q tests/test_strict_pit_filter.py
+      - name: Compile evidence pack builder
+        run: python -m py_compile scripts/build_c2_c6_evidence_pack.py

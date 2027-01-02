@@ -1,0 +1,40 @@
+name: BSE official delisting disclosure probe
+# Keep this push workflow test-only. Live C2/C6 collection runs in the bounded
+# PR acceptance workflow; the former K-line/reconciliation suite was redundant
+# and could occupy the sole Actions runner without contributing to C2/C6.
+on:
+  push:
+    branches: ['feat/market-daily-breadth-sentiment-collector-20261223']
+    paths:
+      - 'scripts/probe_bse_delisted_cninfo.py'
+      - 'tests/test_probe_bse_delisted_cninfo.py'
+      - 'scripts/build_bse_historical_identity.py'
+      - 'tests/test_build_bse_historical_identity.py'
+      - '.github/workflows/bse-official-delisting-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bse-delisting-probe-${{ github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  contract-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip pytest requests pypdf
+      - name: Verify BSE issuer lifecycle evidence parsers
+        run: |
+          python -m pytest -q \
+            tests/test_probe_bse_delisted_cninfo.py \
+            tests/test_build_bse_historical_identity.py \
+            tests/test_enrich_bse_delisted_candidate_dates.py \
+            tests/test_probe_cninfo_bse_ipo_anchors.py
+          python -m py_compile \
+            scripts/probe_bse_delisted_cninfo.py \
+            scripts/build_bse_historical_identity.py \
+            scripts/enrich_bse_delisted_candidate_dates.py
