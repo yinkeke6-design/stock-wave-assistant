@@ -580,8 +580,9 @@ jobs:
             165) python "${{ matrix.script }}" --trade-date 20261231 --profit-pool-start-year 1990 --profit-pool-end-year 2026 --output-dir "$OUT" ;;
             170) python "${{ matrix.script }}" --build-inputs-from-baostock --start-date 1990-01-01 --end-date 2026-12-31 --max-securities 0 --output-dir "$OUT" ;;
             186) python - <<'PY'
-import re
+import os, re
 from pathlib import Path
+runner_temp=Path(os.environ["RUNNER_TEMP"])
 valid=[]; rejected=[]
 for raw in Path("artifacts/33-domain-inputs/securities.txt").read_text(encoding="utf-8-sig").splitlines():
     value=raw.strip().lower()
@@ -593,14 +594,14 @@ for raw in Path("artifacts/33-domain-inputs/securities.txt").read_text(encoding=
     if allowed: valid.append(exchange+code)
     else: rejected.append(raw)
 if not valid: raise SystemExit("No valid A-share security codes after normalization")
-Path("$RUNNER_TEMP/top10-securities.txt").write_text("\\n".join(sorted(set(valid)))+"\\n",encoding="utf-8")
-Path("$RUNNER_TEMP/top10-rejected-security-codes.txt").write_text("\\n".join(rejected)+"\\n",encoding="utf-8")
+runner_temp / "top10-securities.txt".write_text("\\n".join(sorted(set(valid)))+"\\n",encoding="utf-8")
+runner_temp / "top10-rejected-security-codes.txt".write_text("\\n".join(rejected)+"\\n",encoding="utf-8")
 quarters=[]
 for raw in Path("artifacts/33-domain-inputs/quarters.txt").read_text(encoding="utf-8-sig").splitlines():
     value=re.sub(r"[-/]", "", raw.strip())
     if re.fullmatch(r"[0-9]{8}",value): quarters.append(value)
 if not quarters: raise SystemExit("No valid quarter dates")
-Path("$RUNNER_TEMP/top10-quarters.txt").write_text("\\n".join(sorted(set(quarters)))+"\\n",encoding="utf-8")
+runner_temp / "top10-quarters.txt".write_text("\\n".join(sorted(set(quarters)))+"\\n",encoding="utf-8")
 print({"valid_securities":len(set(valid)),"rejected_non_equity_or_invalid":len(rejected),"quarters":len(set(quarters))})
 PY
 python "${{ matrix.script }}" --securities-file "$RUNNER_TEMP/top10-securities.txt" --quarters-file "$RUNNER_TEMP/top10-quarters.txt" --output-dir "$OUT" ;;
