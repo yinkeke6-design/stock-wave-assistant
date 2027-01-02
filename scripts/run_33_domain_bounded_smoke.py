@@ -2574,3 +2574,9 @@ else:
                       traceback=__import__("traceback").format_exc()[-6000:])
 (OUT / "smoke-result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 print(json.dumps(result,ensure_ascii=False,indent=2))
+
+# Do not let a failed live-source probe appear as a green GitHub Actions job.
+# Superseded/no-adapter entries are intentional diagnostic skips; every
+# attempted collector must acquire a bounded sample to pass this job.
+if result.get("status") not in {"ACQUIRED_BOUNDED_SAMPLE", "SKIPPED_SUPERSEDED", "SKIPPED_NO_BOUNDED_ADAPTER"}:
+    raise SystemExit(1)
