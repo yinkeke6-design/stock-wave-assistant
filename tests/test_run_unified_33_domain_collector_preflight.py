@@ -66,7 +66,7 @@ def test_preflight_does_not_block_collection_when_source_pit_times_are_absent(tm
     row = json.loads(normalized_path.read_text())
     row.pop("source_public_at")
     row.pop("known_at")
-    normalized_path.write_text(json.dumps(row) + "\\n")
+    normalized_path.write_text(json.dumps(row) + "\n")
     manifest["files"]["normalized"]["sha256"] = hashlib.sha256(normalized_path.read_bytes()).hexdigest()
     path.write_text(json.dumps(manifest))
     result = validate_domain(path, "sample_domain", "T2_CORPORATE_CONTEXT")
