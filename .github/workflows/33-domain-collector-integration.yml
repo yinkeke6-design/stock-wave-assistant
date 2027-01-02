@@ -342,6 +342,8 @@ jobs:
           path: reports/bounded-smoke
           merge-multiple: true
           if-no-artifact-found: warn
+      # T2/T3 may pass collection on fully reconciled provider request execution
+      # without claiming event-level completeness or strict PIT suitability.
       # Formal acceptance consumes ONLY dedicated full-history CONTRACT-v2
       # packages. Bounded source-smoke artifacts are never eligible for PASS.
       # Each collector must publish 33-domain-full-history-contract-v2-pr<N>
