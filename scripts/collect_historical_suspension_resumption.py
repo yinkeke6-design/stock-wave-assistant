@@ -196,16 +196,20 @@ def collect(
         )
         normalized_tmp.replace(normalized_path)
 
-    for query_date in dates:
-        prior = task_state.get(query_date, {})
-        if prior.get("status") in {"candidate_rows_acquired", "empty_response_acquired"}:
-            counts["skipped_completed"] += 1
-            tasks.append({**prior, "query_date": query_date, "status": "skipped_completed", "completed_status": prior.get("status")})
-            continue
-        if max_tasks is not None and processed_this_run >= max_tasks:
-            break
+    # The provider exposes one date per request, so bounded concurrency is
+    # the practical way to traverse a multi-decade trading calendar. Fetch in
+    # small batches to cap memory and provider pressure; all writes/checkpoints
+    # remain serialized below, preserving crash-safe resume semantics.
+    max_workers = max(1, min(int(os.environ.get("SUSPENSION_COLLECTOR_WORKERS", "4")), 6))
+    pending_dates = [
+        day for day in dates
+        if task_state.get(day, {}).get("status") not in {"candidate_rows_acquired", "empty_response_acquired"}
+    ]
+    if max_tasks is not None:
+        pending_dates = pending_dates[:max_tasks]
 
-        error, result, response, response_received, attempts = None, None, None, False, 0
+    def fetch_one(query_date: str) -> tuple[str | None, list[dict], Any, bool, int]:
+        error, result, response, response_received, attempts = None, [], None, False, 0
         for attempts in range(1, retries + 1):
             try:
                 response = provider(date=query_date)
@@ -216,7 +220,26 @@ def collect(
                 error = f"{type(exc).__name__}: {exc}"
                 if attempts < retries:
                     time.sleep(sleep_seconds * attempts)
+        return error, result, response, response_received, attempts
 
+    fetched_by_date: dict[str, tuple[str | None, list[dict], Any, bool, int]] = {}
+    from concurrent.futures import ThreadPoolExecutor
+    batch_size = max_workers * 4
+    for offset in range(0, len(pending_dates), batch_size):
+        batch = pending_dates[offset:offset + batch_size]
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            fetched_by_date.update(zip(batch, executor.map(fetch_one, batch)))
+
+    for query_date in dates:
+        prior = task_state.get(query_date, {})
+        if prior.get("status") in {"candidate_rows_acquired", "empty_response_acquired"}:
+            counts["skipped_completed"] += 1
+            tasks.append({**prior, "query_date": query_date, "status": "skipped_completed", "completed_status": prior.get("status")})
+            continue
+        if max_tasks is not None and processed_this_run >= max_tasks:
+            break
+
+        error, result, response, response_received, attempts = fetched_by_date[query_date]
         captured = datetime.now(timezone.utc).isoformat()
         task = {"query_date": query_date, "attempts": attempts, "captured_at": captured}
         if not response_received:
@@ -535,6 +558,7 @@ def main() -> int:
     parser.add_argument("--retries", type=int, default=3)
     parser.add_argument("--sleep-seconds", type=float, default=1.0)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--workers", type=int, default=4, help="bounded concurrent date requests (1-6)")
     parser.add_argument("--max-tasks", type=int, default=None)
     args = parser.parse_args()
     try:
