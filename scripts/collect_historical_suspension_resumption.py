@@ -226,6 +226,9 @@ def collect(
     from concurrent.futures import ThreadPoolExecutor
     batch_size = max_workers * 4
     pending_iter = iter(pending_dates)
+    # The outer date loop requests the first pending date directly; advance
+    # the iterator so the first prefetch batch contains only subsequent dates.
+    next(pending_iter, None)
 
     def get_fetched(query_date: str) -> tuple[str | None, list[dict], Any, bool, int]:
         # Prefetch only one small batch. Results are then persisted/checkpointed
