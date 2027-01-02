@@ -1041,7 +1041,34 @@ def test_contract_v2_rejects_partial_t2_history_even_with_documented_limitations
         contract_version="v2",
     )
     assert result["status"] == "BLOCKED"
-    assert any("requires reconciled full-history coverage for every domain" in item for item in result["errors"])
+    assert any("request_execution_complete" in item for item in result["errors"])
+
+
+def test_contract_v2_accepts_complete_date_request_execution_without_event_or_pit_claim(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "historical_suspension_resumption"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    manifest["strict_pit_ready"] = False
+    manifest["timestamp_limitations"] = ["Provider does not expose first-publication timestamps."]
+    manifest["coverage"] = {
+        "complete": False,
+        "request_execution_complete": True,
+        "calendar_dates_enumerated": 8793,
+        "date_requests_completed": 8793,
+        "event_coverage_verified": False,
+        "limitations": ["Provider empty responses do not prove zero events."],
+    }
+    manifest["pagination"]["mode"] = "date_window"
+    result = validate_with_github(
+        write_artifact(tmp_path, manifest),
+        verify_github_runs=False,
+        contract_version="v2",
+    )
+    assert result["collection_status"] == "PASS", result["collection_errors"]
+    assert result["request_execution_complete"] is True
+    assert result["coverage_complete"] is False
+    assert result["pit_status"] == "LIMITED"
+    assert result["status"] == "PASS"
 
 
 def test_contract_v2_rejects_partial_t3_history(tmp_path):
