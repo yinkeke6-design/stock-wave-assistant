@@ -97,6 +97,39 @@ def write_json(path: Path, value: Any) -> None:
     tmp.replace(path)
 
 
+def load_raw_record_keys(path: Path) -> set[tuple[str, str]]:
+    """Load raw JSONL idempotency keys and recover a torn final append."""
+    if not path.exists():
+        return set()
+    content = path.read_text(encoding="utf-8")
+    if content and not content.endswith("\n"):
+        prefix, separator, tail = content.rpartition("\n")
+        try:
+            json.loads(tail)
+            # A complete record without its line terminator is valid evidence,
+            # but terminate it before the next append.
+            content = content + "\n"
+        except json.JSONDecodeError:
+            # Only discard an unterminated final fragment; complete malformed
+            # lines below are rejected.
+            content = prefix + separator
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(content, encoding="utf-8")
+        tmp.replace(path)
+    keys: set[tuple[str, str]] = set()
+    for line_number, line in enumerate(content.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"malformed complete raw JSONL line {line_number}: {exc}") from exc
+        query_date, row_hash = item.get("query_date"), item.get("source_record_sha256")
+        if query_date and row_hash:
+            keys.add((str(query_date), str(row_hash)))
+    return keys
+
+
 def collect(
     dates: list[str],
     output_dir: Path,
@@ -128,6 +161,8 @@ def collect(
     state = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_existed and resume else {"tasks": {}}
     resumed = bool(checkpoint_existed and resume and state.get("tasks"))
     task_state = state.setdefault("tasks", {})
+    # Raw evidence may be appended before a crash prevents checkpoint persistence.
+    raw_keys = load_raw_record_keys(raw_path)
     counts = {"successful_dates": 0, "rows": 0, "duplicate_rows_suppressed": 0, "empty_unverified": 0, "empty_response_acquired": 0, "failed": 0, "skipped_completed": 0}
     tasks: list[dict[str, Any]] = []
     processed_this_run = 0
@@ -161,16 +196,20 @@ def collect(
         )
         normalized_tmp.replace(normalized_path)
 
-    for query_date in dates:
-        prior = task_state.get(query_date, {})
-        if prior.get("status") in {"candidate_rows_acquired", "empty_response_acquired"}:
-            counts["skipped_completed"] += 1
-            tasks.append({**prior, "query_date": query_date, "status": "skipped_completed"})
-            continue
-        if max_tasks is not None and processed_this_run >= max_tasks:
-            break
+    # The provider exposes one date per request, so bounded concurrency is
+    # the practical way to traverse a multi-decade trading calendar. Fetch in
+    # small batches to cap memory and provider pressure; all writes/checkpoints
+    # remain serialized below, preserving crash-safe resume semantics.
+    max_workers = max(1, min(int(os.environ.get("SUSPENSION_COLLECTOR_WORKERS", "4")), 6))
+    pending_dates = [
+        day for day in dates
+        if task_state.get(day, {}).get("status") not in {"candidate_rows_acquired", "empty_response_acquired"}
+    ]
+    if max_tasks is not None:
+        pending_dates = pending_dates[:max_tasks]
 
-        error, result, response, response_received, attempts = None, None, None, False, 0
+    def fetch_one(query_date: str) -> tuple[str | None, list[dict], Any, bool, int]:
+        error, result, response, response_received, attempts = None, [], None, False, 0
         for attempts in range(1, retries + 1):
             try:
                 response = provider(date=query_date)
@@ -181,7 +220,41 @@ def collect(
                 error = f"{type(exc).__name__}: {exc}"
                 if attempts < retries:
                     time.sleep(sleep_seconds * attempts)
+        return error, result, response, response_received, attempts
 
+    fetched_by_date: dict[str, tuple[str | None, list[dict], Any, bool, int]] = {}
+    from concurrent.futures import ThreadPoolExecutor
+    batch_size = max_workers * 4
+    pending_iter = iter(pending_dates)
+    # The outer date loop requests the first pending date directly; advance
+    # the iterator so the first prefetch batch contains only subsequent dates.
+    next(pending_iter, None)
+
+    def get_fetched(query_date: str) -> tuple[str | None, list[dict], Any, bool, int]:
+        # Prefetch only one small batch. Results are then persisted/checkpointed
+        # one by one by the main loop; a crash can lose at most this batch's
+        # uncommitted responses, never the whole multi-year acquisition.
+        if query_date not in fetched_by_date:
+            batch = [query_date]
+            for _ in range(batch_size - 1):
+                try:
+                    batch.append(next(pending_iter))
+                except StopIteration:
+                    break
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                fetched_by_date.update(zip(batch, executor.map(fetch_one, batch)))
+        return fetched_by_date.pop(query_date)
+
+    for query_date in dates:
+        prior = task_state.get(query_date, {})
+        if prior.get("status") in {"candidate_rows_acquired", "empty_response_acquired"}:
+            counts["skipped_completed"] += 1
+            tasks.append({**prior, "query_date": query_date, "status": "skipped_completed", "completed_status": prior.get("status")})
+            continue
+        if max_tasks is not None and processed_this_run >= max_tasks:
+            break
+
+        error, result, response, response_received, attempts = get_fetched(query_date)
         captured = datetime.now(timezone.utc).isoformat()
         task = {"query_date": query_date, "attempts": attempts, "captured_at": captured}
         if not response_received:
@@ -206,7 +279,10 @@ def collect(
                 row_hash = hashlib.sha256(
                     json.dumps(source_record, ensure_ascii=False, sort_keys=True, default=str).encode()
                 ).hexdigest()
+                source_record_id = f"historical_suspension_resumption:{row_hash}"
                 raw_lines.append(json.dumps({
+                    "dataset_id": "historical_suspension_resumption",
+                    "source_record_id": source_record_id,
                     "query_date": query_date,
                     "source": {"name": "AkShare.stock_tfp_em", "provider": "AkShare", "endpoint": "stock_tfp_em", "pagination_supported": True, "pagination_strategy": "AkShare internally loops pageNumber=1..result.pages with pageSize=500"},
                     "captured_at": captured,
@@ -216,7 +292,8 @@ def collect(
                 event_date, event_date_field = extract_event_date(source_record)
                 normalized_item = {
                     "dataset_id": "historical_suspension_resumption",
-        "query_date": query_date,
+                    "source_record_id": source_record_id,
+                    "query_date": query_date,
                     "query_dates": [query_date],
                     "event_date": event_date,
                     "event_date_basis": event_date_field,
@@ -226,7 +303,7 @@ def collect(
                     "row_sha256": row_hash,
                     "report_period": None,
                     "source_public_at": "UNKNOWN",
-                    "known_at": "UNKNOWN",
+                    "known_at": captured,
                     "observed_at": captured,
                     "captured_at": captured,
                 }
@@ -240,8 +317,14 @@ def collect(
 
             with raw_path.open("a", encoding="utf-8") as raw_out:
                 for line in raw_lines:
+                    raw_item = json.loads(line)
+                    raw_key = (raw_item["query_date"], raw_item["source_record_sha256"])
+                    if raw_key in raw_keys:
+                        continue
                     raw_out.write(line + "\n")
+                    raw_keys.add(raw_key)
                 raw_out.flush()
+                os.fsync(raw_out.fileno())
             # Atomically persist the globally deduplicated normalized view before checkpointing.
             normalized_tmp = normalized_path.with_suffix(normalized_path.suffix + ".tmp")
             normalized_tmp.write_text(
@@ -255,6 +338,9 @@ def collect(
 
         task_state[query_date] = task
         write_json(checkpoint_path, state)
+        pause = float(os.environ.get("COLLECTOR_TEST_PAUSE_AFTER_CHECKPOINT_SECONDS", "0"))
+        if pause > 0:
+            time.sleep(pause)
         tasks.append(task)
         processed_this_run += 1
 
@@ -397,10 +483,85 @@ def collect(
         "checkpoint": {"path": checkpoint_path.name, "sha256": digest(checkpoint_path)},
         "resume_scope": "cross-run completed date tasks are skipped; failed/empty tasks are retried",
     }
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    forced_kill_resume = (
+        os.environ.get("COLLECTOR_FORCED_KILL_RESUME_CONFIRMED") == "1"
+        and resumed and counts["skipped_completed"] > 0
+    )
+    manifest["run_id"] = run_id or "UNKNOWN"
+    manifest["created_at"] = manifest["captured_at"]
+    manifest["tests"] = {
+        "unit_tests_passed": os.environ.get("COLLECTOR_UNIT_TESTS_PASSED") == "1",
+        "unit_test_run_id": run_id if os.environ.get("COLLECTOR_UNIT_TESTS_PASSED") == "1" else None,
+        "live_api_passed": (
+            cumulative_counts["successful_dates"] > 0
+            and cumulative_counts["failed_dates"] == 0
+            and cumulative_counts["empty_unverified_dates"] == 0
+        ),
+        "live_run_id": run_id if cumulative_counts["successful_dates"] > 0 else None,
+        "forced_kill_resume_passed": forced_kill_resume,
+        "forced_kill_resume_run_id": run_id if forced_kill_resume else None,
+    }
     entrypoint_copy = output_dir / "collector_entrypoint.py"
     entrypoint_copy.write_text(Path(__file__).read_text(encoding="utf-8"), encoding="utf-8")
     write_json(output_dir / "manifest.json", manifest)
     return manifest
+
+
+def annotate_requested_range_coverage(
+    result: dict[str, Any],
+    dates: list[str],
+    start_date: str,
+    end_date: str,
+    calendar_source: str,
+) -> dict[str, Any]:
+    """Separate successful date-query execution from verified event coverage.
+
+    A provider may return a parseable empty payload for a date. That is a
+    completed request, but it is not evidence that the source has zero events
+    or that the event history is complete.
+    """
+    requested_count = len(dates)
+    task_rows = result.get("tasks", [])
+    def effective_status(task: dict[str, Any]) -> str | None:
+        return task.get("completed_status") if task.get("status") == "skipped_completed" else task.get("status")
+    completed_statuses = {"candidate_rows_acquired", "empty_response_acquired"}
+    completed_tasks = [task for task in task_rows if effective_status(task) in completed_statuses]
+    requests_complete = len(task_rows) == requested_count and len(completed_tasks) == requested_count
+    coverage = result.setdefault("coverage", {})
+    coverage["calendar_dates_enumerated"] = requested_count
+    # Lifetime checkpoint totals may include dates outside this requested range.
+    coverage["date_requests_completed"] = len(completed_tasks)
+    coverage["empty_response_acquired_dates"] = sum(1 for task in task_rows if effective_status(task) == "empty_response_acquired")
+    coverage["request_execution_complete"] = bool(requests_complete)
+    # The shared validator reserves coverage.complete for verified data
+    # coverage. Request execution is reported separately and never promotes
+    # event-level coverage to complete.
+    coverage["complete"] = False
+    coverage["event_coverage_verified"] = False
+    coverage["semantics"] = (
+        "coverage.complete remains false because event-level completeness is unverified; "
+        "request_execution_complete only means every enumerated date request returned a parseable payload"
+    )
+    limitations = [
+        "Provider empty payloads are recorded as empty_response_acquired; they do not verify that the date had zero events.",
+        "Successful date requests do not establish event-level completeness or whole-market full-history coverage.",
+    ]
+    if not requests_complete:
+        limitations.append(
+            "The enumerated interval still has failed, unverifiable, or pending date requests; resume the checkpoint."
+        )
+    coverage["limitations"] = limitations
+    result["coverage_model"] = "provider_trading_calendar_enumerated_range"
+    result["calendar_source"] = calendar_source
+    result["time_window"] = {"start": normalize_date(start_date), "end": normalize_date(end_date)}
+    result["requested_range_requests_completed"] = bool(requests_complete)
+    # Never promote provider request completion into event-history verification.
+    result["requested_range_coverage_verified"] = False
+    result["event_coverage_verified"] = False
+    result["full_history_coverage_verified"] = False
+    coverage["scope"] = "requested trading-date interval only; request execution is not event-level or whole-market full-history certification"
+    return result
 
 
 def main() -> int:
@@ -412,6 +573,7 @@ def main() -> int:
     parser.add_argument("--retries", type=int, default=3)
     parser.add_argument("--sleep-seconds", type=float, default=1.0)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--workers", type=int, default=4, help="bounded concurrent date requests (1-6)")
     parser.add_argument("--max-tasks", type=int, default=None)
     args = parser.parse_args()
     try:
@@ -442,24 +604,9 @@ def main() -> int:
             resume=args.resume, max_tasks=args.max_tasks,
         )
         if coverage_start:
-            result["coverage_model"] = coverage_mode
-            result["calendar_source"] = calendar_source
-            result["time_window"] = {"start": coverage_start, "end": coverage_end}
-            result["coverage"]["calendar_dates_enumerated"] = len(dates)
-            result["coverage"]["complete"] = (
-                len(result["tasks"]) == len(dates)
-                and result["counts"]["failed"] == 0
-                and result["counts"]["empty_unverified"] == 0
-                and result["processed_this_run"] + result["skipped_completed_count"] == len(dates)
+            result = annotate_requested_range_coverage(
+                result, dates, coverage_start, coverage_end, calendar_source
             )
-            result["coverage"]["limitations"] = [] if result["coverage"]["complete"] else [
-                "Range was enumerated from the provider trading calendar, but one or more date requests failed or returned an unverifiable payload; resume remaining tasks."
-            ]
-            # A complete requested interval is not automatically the entire
-            # listing history: keep the stronger full-history flag fail-closed.
-            result["requested_range_coverage_verified"] = bool(result["coverage"]["complete"])
-            result["full_history_coverage_verified"] = False
-            result["coverage"]["scope"] = "requested trading-date interval only; not whole-market full-history certification"
             write_json(args.output_dir / "manifest.json", result)
     except Exception as exc:
         print(f"collector failed: {type(exc).__name__}: {exc}", file=sys.stderr)

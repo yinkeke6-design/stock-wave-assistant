@@ -38,7 +38,7 @@ def extract_candidates(text, context_chars=70, max_term_distance=15):
             continue
         lo = max(0, match.start() - context_chars)
         hi = min(len(text), match.end() + context_chars)
-        quote = re.sub(r"\\s+", " ", text[lo:hi]).strip()
+        quote = re.sub(r"\s+", " ", text[lo:hi]).strip()
 
         # Associate the date only with the nearest event term immediately before
         # a labelled date or after an effective-date phrase. A wide paragraph
@@ -49,8 +49,8 @@ def extract_candidates(text, context_chars=70, max_term_distance=15):
         # Never carry an event term across a sentence boundary: a nearby
         # court/restructuring date must not inherit the previous stock-event
         # phrase merely because both occur in one paragraph.
-        before = re.split(r"[。！？；;\\n]", before)[-1]
-        after = re.split(r"[。！？；;\\n]", after)[0]
+        before = re.split(r"[。！？；;]", before)[-1]
+        after = re.split(r"[。！？；;]", after)[0]
         for event_type, terms in EVENT_TERMS.items():
             for term in terms:
                 pos = before.rfind(term)

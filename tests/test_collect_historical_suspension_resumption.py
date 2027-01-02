@@ -196,3 +196,162 @@ def test_calendar_enumerator_rejects_empty_or_reversed_range():
         enumerate_trading_dates("20200102", "20200106", EmptyCalendar())
     with pytest.raises(ValueError, match="start_date"):
         enumerate_trading_dates("20200106", "20200102", EmptyCalendar())
+
+
+
+def test_empty_payloads_complete_requests_but_never_verify_event_coverage(tmp_path):
+    from scripts.collect_historical_suspension_resumption import annotate_requested_range_coverage
+
+    result = collect(
+        ["20260102", "20260105"],
+        tmp_path,
+        provider=lambda date: [],
+        sleep_seconds=0,
+    )
+    annotated = annotate_requested_range_coverage(
+        result, ["20260102", "20260105"], "20260102", "20260105",
+        "AkShare.calendar_trade_date_hist_sina",
+    )
+
+    assert annotated["coverage"]["request_execution_complete"] is True
+    assert annotated["coverage"]["complete"] is False
+    assert annotated["coverage"]["empty_response_acquired_dates"] == 2
+    assert annotated["coverage"]["event_coverage_verified"] is False
+    assert annotated["requested_range_requests_completed"] is True
+    assert annotated["requested_range_coverage_verified"] is False
+    assert annotated["full_history_coverage_verified"] is False
+    assert any("zero events" in item for item in annotated["coverage"]["limitations"])
+
+
+def test_partial_date_range_is_not_marked_request_complete(tmp_path):
+    from scripts.collect_historical_suspension_resumption import annotate_requested_range_coverage
+
+    dates = ["20260102", "20260105"]
+    result = collect(
+        dates, tmp_path,
+        provider=lambda date: [{"证券代码": "600000", "停牌时间": date}],
+        max_tasks=1,
+        sleep_seconds=0,
+    )
+    annotated = annotate_requested_range_coverage(
+        result, dates, "20260102", "20260105",
+        "AkShare.calendar_trade_date_hist_sina",
+    )
+
+    assert annotated["coverage"]["request_execution_complete"] is False
+    assert annotated["coverage"]["complete"] is False
+    assert annotated["requested_range_requests_completed"] is False
+    assert annotated["requested_range_coverage_verified"] is False
+    assert annotated["coverage"]["event_coverage_verified"] is False
+
+
+def test_raw_rows_are_idempotent_when_process_restarts_before_checkpoint(tmp_path):
+    def provider(date):
+        return [{"证券代码": "600000", "停牌时间": date, "停牌原因": "重大事项"}]
+
+    collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
+    # Simulate termination after raw/normalized persistence but before the
+    # checkpoint could be trusted: force the same date to be requested again.
+    (tmp_path / "checkpoint.json").unlink()
+    collect(["20260102"], tmp_path, provider=provider, sleep_seconds=0)
+
+    raw_lines = (tmp_path / "raw_provider_rows.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(raw_lines) == 1
+    assert json.loads(raw_lines[0])["query_date"] == "20260102"
+
+
+def test_raw_jsonl_recovers_only_an_unterminated_torn_final_record(tmp_path):
+    from scripts.collect_historical_suspension_resumption import load_raw_record_keys
+
+    path = tmp_path / "raw_provider_rows.jsonl"
+    valid = json.dumps({
+        "query_date": "20260102",
+        "source_record_sha256": "abc123",
+    })
+    path.write_text(valid + "\n" + '{"query_date":"20260105"', encoding="utf-8")
+
+    assert load_raw_record_keys(path) == {("20260102", "abc123")}
+    assert path.read_text(encoding="utf-8") == valid + "\n"
+
+
+def test_range_coverage_counters_exclude_checkpoint_history_outside_range(tmp_path):
+    from scripts.collect_historical_suspension_resumption import annotate_requested_range_coverage
+
+    # A previous, unrelated date is an acquired empty response.
+    collect(["20260102"], tmp_path, provider=lambda date: [], sleep_seconds=0)
+    # The current range contains only a different date with a real candidate.
+    result = collect(
+        ["20260105"], tmp_path,
+        provider=lambda date: [{"证券代码": "600000", "停牌时间": date}],
+        sleep_seconds=0,
+    )
+    annotated = annotate_requested_range_coverage(
+        result, ["20260105"], "20260105", "20260105", "test-calendar"
+    )
+
+    assert annotated["coverage"]["date_requests_completed"] == 1
+    assert annotated["coverage"]["empty_response_acquired_dates"] == 0
+    assert annotated["coverage"]["request_execution_complete"] is True
+    assert annotated["coverage"]["event_coverage_verified"] is False
+
+
+def test_raw_jsonl_terminates_complete_unterminated_record_before_future_append(tmp_path):
+    from scripts.collect_historical_suspension_resumption import load_raw_record_keys
+
+    path = tmp_path / "raw_provider_rows.jsonl"
+    record = json.dumps({"query_date": "20260102", "source_record_sha256": "abc123"})
+    path.write_text(record, encoding="utf-8")
+
+    assert load_raw_record_keys(path) == {("20260102", "abc123")}
+    assert path.read_text(encoding="utf-8") == record + "\n"
+
+
+
+def test_calendar_empty_event_window_is_never_coverage_complete(tmp_path):
+    from scripts.collect_historical_suspension_resumption import annotate_requested_range_coverage
+
+    dates = ["20260102", "20260105"]
+    result = collect(
+        dates,
+        tmp_path,
+        provider=lambda date: [],
+        sleep_seconds=0,
+    )
+    checked = annotate_requested_range_coverage(
+        result, dates, "20260102", "20260105", "test-trading-calendar"
+    )
+
+    assert checked["coverage"]["calendar_dates_enumerated"] == 2
+    assert checked["coverage"]["date_requests_completed"] == 2
+    assert checked["coverage"]["request_execution_complete"] is True
+    assert checked["requested_range_requests_completed"] is True
+    assert checked["coverage"]["empty_response_acquired_dates"] == 2
+    assert checked["coverage"]["complete"] is False
+    assert checked["coverage"]["event_coverage_verified"] is False
+    assert checked["requested_range_coverage_verified"] is False
+    assert checked["full_history_coverage_verified"] is False
+
+
+def test_calendar_mixed_event_and_empty_window_is_never_coverage_complete(tmp_path):
+    from scripts.collect_historical_suspension_resumption import annotate_requested_range_coverage
+
+    dates = ["20260102", "20260105"]
+    def provider(date):
+        if date == "20260102":
+            return [{"证券代码": "600000", "停牌时间": date}]
+        return []
+
+    result = collect(dates, tmp_path, provider=provider, sleep_seconds=0)
+    checked = annotate_requested_range_coverage(
+        result, dates, "20260102", "20260105", "test-trading-calendar"
+    )
+
+    assert checked["coverage"]["calendar_dates_enumerated"] == 2
+    assert checked["coverage"]["date_requests_completed"] == 2
+    assert checked["coverage"]["request_execution_complete"] is True
+    assert checked["coverage"]["empty_response_acquired_dates"] == 1
+    assert checked["counts"]["successful_dates"] == 1
+    assert checked["coverage"]["complete"] is False
+    assert checked["coverage"]["event_coverage_verified"] is False
+    assert checked["requested_range_coverage_verified"] is False
+    assert checked["full_history_coverage_verified"] is False

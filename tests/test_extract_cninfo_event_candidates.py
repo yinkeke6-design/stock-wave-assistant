@@ -36,3 +36,23 @@ def test_nearest_event_phrase_prevents_neighboring_court_date_false_positive():
 def test_rejects_impossible_calendar_dates():
     text = "公司股票将于2026年2月31日停牌。"
     assert extract_candidates(text) == []
+
+
+
+def test_newline_is_a_sentence_boundary_for_event_matching():
+    text = (
+        "公司股票将于2026年12月25日停牌。"
+        "\n公司于2026年12月28日披露年度报告。"
+    )
+    rows = extract_candidates(text)
+    assert {(x["event_date"], x["event_type"]) for x in rows} == {
+        ("2026-12-25", "suspension")
+    }
+
+
+def test_evidence_quote_collapses_pdf_whitespace():
+    text = "公司股票将于2026年12月25日\n停牌，相关事项另行公告。"
+    rows = extract_candidates(text)
+    assert rows
+    assert all("\n" not in x["evidence_quote"] for x in rows)
+    assert all("  " not in x["evidence_quote"] for x in rows)

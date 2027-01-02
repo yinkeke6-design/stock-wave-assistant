@@ -60,3 +60,14 @@ A review of the upstream AkShare implementation at commit `6772b8db175e81a6f9071
 - Empty response handling is now three-way: a normally returned empty list/DataFrame is checkpointed as `empty_response_acquired` (request completed; zero-event meaning remains unverified); a `None` payload remains `empty_unverified` and is retried; thrown exceptions remain `failed` and are retried. Acquired-empty tasks are resumable and are not silently counted as event-free days.
 - Unit tests for these states passed in Actions run 52065484901.
 - The C2 limitation remains: enumerating every trading date is only the request schedule. It does not establish that Eastmoney/AkShare retains complete suspension-event records for every date since listing inception, nor that a successful empty payload proves no event existed. Full-history completeness therefore remains unverified and `full_history_coverage_verified=false`.
+
+
+## 2026-12-28 — PR #180 日期区间/事件覆盖负测与实测证据
+
+- 本轮源码 HEAD：`c6008b06d1ce444fcddda6caa474143fb534c5d1`（PR #180，分支 `fix/suspension-range-coverage-semantics-20261227`）。
+- 新增两项负测：全空响应日期窗、候选事件与空响应混合日期窗。两者均断言 `request_execution_complete=true` 不得提升 `coverage.complete`、`event_coverage_verified` 或 `requested_range_coverage_verified`；均必须保持 false。
+- Actions Run `52286317929`：终态 SUCCESS；test job **41 passed**；live_smoke job SUCCESS。实际完成交易日历枚举、强制进程终止、checkpoint恢复、CNINFO真实查询与原始PDF归档、事件候选抽取、发行人上下文关联及统一validator。
+- 真实validator输出：`status=PASS`、`acceptance_tier=T2_CORPORATE_CONTEXT`、raw/normalized verified、`strict_pit_ready=false`、`coverage_complete=false`、`errors=[]`。该PASS只代表T2声明范围内采集证据结构与运行门禁通过，不代表事件覆盖或全历史完整。
+- Artifact：`suspension-resumption-contract-smoke-52286317929`，ID `18045843750`；ZIP SHA-256 `31dc113ecc870ee49f72ae35ae4ed24831b8c1a0c24bffaa075d5eb22ec9ad92`。
+- 同一修复链的前一真实运行 `52286021157` 曾因CNINFO返回HTTP 504失败；已对CNINFO临时网关/网络错误增加有界重试，并以单测覆盖“504后成功”和“连续504达到重试上限”两种情况。当前HEAD对应Run `52286317929` 实测成功。
+- 台账结论：**partial；不得标记 contract_pass**。C7本轮真实接口与运行证据通过；C2全历史事件覆盖仍未证明；C6严格披露时间PIT仍未证明，`source_public_at`/`known_at`仍为UNKNOWN。请求区间完成不等于事件覆盖通过。
