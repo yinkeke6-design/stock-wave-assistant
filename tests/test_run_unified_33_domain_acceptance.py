@@ -8,7 +8,9 @@ def test_suite_enumerates_every_registered_domain_and_fails_closed_when_missing(
     report = run_suite(tmp_path)
     assert report["registered_domains"] == 33
     assert len(report["results"]) == 33
-    assert report["counts"] == {"PASS": 0, "BLOCKED": 0, "MISSING": 33}
+    assert report["collection_counts"] == {"PASS": 0, "PARTIAL": 0, "BLOCKED": 0, "MISSING": 33}
+    assert report["all_collection_pass"] is False
+    assert report["all_contract_pass"] is False
     assert report["all_pass"] is False
     assert {item["dataset_id"] for item in report["results"]} == set(DATASET_ACCEPTANCE_TIERS)
 
@@ -33,11 +35,11 @@ def test_report_files_are_written(tmp_path):
     write_reports(report, out)
     payload = json.loads((out / "33-domain-acceptance.json").read_text(encoding="utf-8"))
     assert payload["registered_domains"] == 33
-    assert payload["contract_version"] == "v2"
+    assert payload["contract_version"] == "v2.1-dual-axis"
     assert payload["schema"] == "longxing.unified-33-domain-acceptance.v2"
     report_text = (out / "33-domain-acceptance.md").read_text(encoding="utf-8")
     assert "CONTRACT-v2" in report_text
-    assert "MISSING：33" in report_text
+    assert "采集 MISSING：33" in report_text
     assert "不强制人为杀进程" in report_text
     assert "不把采集时间冒充首次公开时间" in report_text
 

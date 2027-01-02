@@ -576,6 +576,29 @@ def test_github_run_verification_accepts_verified_success_run():
     assert errors == []
 
 
+
+def test_v2_separates_complete_collection_from_unready_strict_pit(tmp_path):
+    manifest = complete_manifest()
+    manifest["strict_pit_ready"] = False
+    path = write_artifact(tmp_path, manifest)
+
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row["source_public_at"] = "UNKNOWN"
+    row["known_at"] = "UNKNOWN"
+    row.pop("source_public_at_evidence", None)
+    row.pop("known_at_evidence", None)
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate_with_github(path, verify_github_runs=False, contract_version="v2")
+    assert result["collection_status"] == "PASS", result["collection_errors"]
+    assert result["pit_status"] == "NOT_READY"
+    assert result["status"] == "PASS"
+    assert result["strict_pit_ready"] is False
+    assert result["pit_errors"]
+
 def test_t2_accepts_documented_unknown_publication_times_and_partial_coverage(tmp_path):
     manifest = complete_manifest()
     manifest["dataset_id"] = "historical_suspension_resumption"
@@ -1018,7 +1041,34 @@ def test_contract_v2_rejects_partial_t2_history_even_with_documented_limitations
         contract_version="v2",
     )
     assert result["status"] == "BLOCKED"
-    assert any("requires reconciled full-history coverage for every domain" in item for item in result["errors"])
+    assert any("request_execution_complete" in item for item in result["errors"])
+
+
+def test_contract_v2_accepts_complete_date_request_execution_without_event_or_pit_claim(tmp_path):
+    manifest = complete_manifest()
+    manifest["dataset_id"] = "historical_suspension_resumption"
+    manifest["acceptance_tier"] = "T2_CORPORATE_CONTEXT"
+    manifest["strict_pit_ready"] = False
+    manifest["timestamp_limitations"] = ["Provider does not expose first-publication timestamps."]
+    manifest["coverage"] = {
+        "complete": False,
+        "request_execution_complete": True,
+        "calendar_dates_enumerated": 8793,
+        "date_requests_completed": 8793,
+        "event_coverage_verified": False,
+        "limitations": ["Provider empty responses do not prove zero events."],
+    }
+    manifest["pagination"]["mode"] = "date_window"
+    result = validate_with_github(
+        write_artifact(tmp_path, manifest),
+        verify_github_runs=False,
+        contract_version="v2",
+    )
+    assert result["collection_status"] == "PASS", result["collection_errors"]
+    assert result["request_execution_complete"] is True
+    assert result["coverage_complete"] is False
+    assert result["pit_status"] == "LIMITED"
+    assert result["status"] == "PASS"
 
 
 def test_contract_v2_rejects_partial_t3_history(tmp_path):
@@ -1038,7 +1088,7 @@ def test_contract_v2_rejects_partial_t3_history(tmp_path):
         contract_version="v2",
     )
     assert result["status"] == "BLOCKED"
-    assert any("requires reconciled full-history coverage for every domain" in item for item in result["errors"])
+    assert any("request_execution_complete" in item for item in result["errors"])
 
 
 def test_pit_provenance_accepts_compact_reference_when_hashed_payload_binds_source(tmp_path):
@@ -1073,3 +1123,40 @@ def test_pit_provenance_still_rejects_payload_source_record_mismatch(tmp_path):
     result = validate(path)
     assert result["status"] == "BLOCKED"
     assert any("does not match normalized row" in item for item in result["errors"])
+
+
+def test_source_native_timestamps_do_not_require_per_row_evidence_files_for_collection(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    normalized = tmp_path / "normalized.jsonl"
+    row = json.loads(normalized.read_text(encoding="utf-8"))
+    row.pop("source_public_at_evidence", None)
+    row.pop("known_at_evidence", None)
+    normalized.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    manifest["files"]["normalized"] = file_ref(normalized)
+    manifest["strict_pit_ready"] = False
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate_with_github(path, verify_github_runs=False, contract_version="v2")
+    assert result["collection_status"] == "PASS", result["collection_errors"]
+    assert result["pit_status"] == "NOT_READY"
+    assert any("row-level" in item for item in result["pit_errors"])
+
+
+def test_source_completion_signal_can_replace_unavailable_provider_totals(tmp_path):
+    manifest = complete_manifest()
+    path = write_artifact(tmp_path, manifest)
+    coverage = tmp_path / "coverage.json"
+    payload = json.loads(coverage.read_text(encoding="utf-8"))
+    payload.pop("expected_units")
+    payload.pop("observed_units")
+    payload.pop("missing_units")
+    payload.pop("expected_units_file")
+    payload.pop("observed_units_file")
+    payload["completion_signal"] = {"type": "cursor_exhausted", "confirmed": True}
+    coverage.write_text(json.dumps(payload), encoding="utf-8")
+    manifest["coverage"]["evidence"] = [file_ref(coverage)]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = validate_with_github(path, verify_github_runs=False, contract_version="v2")
+    assert result["collection_status"] == "PASS", result["collection_errors"]
