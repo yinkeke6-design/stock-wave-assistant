@@ -1,0 +1,55 @@
+name: CNINFO bounded live API smoke
+
+on:
+  pull_request:
+    paths:
+      - "scripts/collect_cninfo_announcements.py"
+      - ".github/workflows/cninfo-live-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Query one bounded Shenzhen date window
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import date, timedelta
+          import hashlib
+          from scripts.collect_cninfo_announcements import BASE, query_page, request_bytes
+
+          target = date.today() - timedelta(days=1)
+          payload = query_page("sz", target, target, 1, 1)
+          rows = payload["announcements"]
+          pdf_bytes = None
+          if rows:
+              relative = str(rows[0].get("adjunctUrl") or "").lstrip("/")
+              if not relative:
+                  raise RuntimeError("CNINFO result row has no adjunctUrl")
+              pdf_bytes = request_bytes(BASE + relative, timeout=60)
+              if not pdf_bytes.startswith(b"%PDF"):
+                  raise RuntimeError("CNINFO PDF endpoint did not return a PDF")
+          result = {
+              "source": "CNINFO",
+              "market": "sz",
+              "date": target.isoformat(),
+              "page": 1,
+              "page_size": 1,
+              "rows_returned": len(rows),
+              "totalRecord": payload.get("totalRecord", payload.get("totalRecordNum")),
+              "totalpages": payload.get("totalpages"),
+              "empty_result_classified": len(rows) == 0,
+              "pdf_downloaded": pdf_bytes is not None,
+              "pdf_bytes": len(pdf_bytes) if pdf_bytes is not None else 0,
+              "pdf_sha256": hashlib.sha256(pdf_bytes).hexdigest() if pdf_bytes is not None else None,
+          }
+          print(json.dumps(result, ensure_ascii=False))
+          PY
