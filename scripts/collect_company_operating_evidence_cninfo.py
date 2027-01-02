@@ -298,7 +298,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=30,max_pages=200
           if task['rows_seen'] and task['terminal_page_verified']:
            task['status']='candidate_rows_acquired'
           elif not task['rows_seen'] and task['terminal_page_verified']:
-           task['status']='empty_unverified'
+           task['status']='empty_verified'
           else:
            task['status']='partial_pages_pending'
          except Exception as e:
