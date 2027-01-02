@@ -536,12 +536,10 @@ def validate(
     coverage = manifest.get("coverage")
     if not isinstance(coverage, dict):
         errors.append("coverage must be an object")
-    elif strict_tier or contract_version == "v2":
-        # CONTRACT-v2 is the common 33-domain full-history gate. T2/T3 may
-        # retain UNKNOWN publication/known-at timestamps, but they may not
-        # pass with sampled/partial history or an unverified empty window.
+    elif strict_tier:
+        # T1 core facts must prove complete universe/history reconciliation.
         if coverage.get("complete") is not True:
-            errors.append("coverage.complete is not true; CONTRACT-v2 requires reconciled full-history coverage for every domain")
+            errors.append("coverage.complete is not true; T1 core facts require reconciled full-history coverage")
         if not coverage.get("universe"):
             errors.append("coverage must identify the covered universe")
         if not isinstance(coverage.get("evidence"), list) or not coverage["evidence"]:
@@ -552,6 +550,36 @@ def validate(
                     root, evidence, manifest.get("time_window"), manifest.get("pagination"),
                     f"coverage.evidence[{index}]", errors, tier,
                 )
+    elif contract_version == "v2":
+        # T2/T3 collection acceptance is independent from event-level and PIT
+        # certification. A provider-native, fully enumerated date-window run
+        # may be collection PASS even when the provider cannot prove that an
+        # empty response means zero events. Require exact request reconciliation;
+        # never infer zero events or strict PIT readiness from request success.
+        request_complete = coverage.get("request_execution_complete") is True
+        requested = coverage.get("calendar_dates_enumerated")
+        completed = coverage.get("date_requests_completed")
+        request_reconciled = (
+            request_complete
+            and isinstance(requested, int) and not isinstance(requested, bool)
+            and requested > 0 and completed == requested
+        )
+        if coverage.get("complete") is True:
+            if not coverage.get("universe"):
+                errors.append("complete coverage must identify the covered universe")
+            if not isinstance(coverage.get("evidence"), list) or not coverage["evidence"]:
+                errors.append("complete coverage requires hashed reconciliation evidence files")
+            else:
+                for index, evidence in enumerate(coverage["evidence"]):
+                    validate_coverage_evidence(
+                        root, evidence, manifest.get("time_window"), manifest.get("pagination"),
+                        f"coverage.evidence[{index}]", errors, tier,
+                    )
+        elif not request_reconciled:
+            errors.append(
+                "T2/T3 collection requires either reconciled complete coverage or "
+                "request_execution_complete with date_requests_completed == calendar_dates_enumerated"
+            )
     else:
         limitations = coverage.get("limitations")
         # A fully reconciled source range needs no artificial limitation text.
@@ -774,9 +802,17 @@ def validate(
     pit_errors = [item for item in errors if any(marker in item for marker in pit_markers)]
     collection_errors = [item for item in errors if item not in pit_errors]
     coverage_complete = isinstance(coverage, dict) and coverage.get("complete") is True
+    request_execution_complete = (
+        isinstance(coverage, dict)
+        and coverage.get("request_execution_complete") is True
+        and isinstance(coverage.get("calendar_dates_enumerated"), int)
+        and not isinstance(coverage.get("calendar_dates_enumerated"), bool)
+        and coverage.get("calendar_dates_enumerated", 0) > 0
+        and coverage.get("date_requests_completed") == coverage.get("calendar_dates_enumerated")
+    )
     if collection_errors:
         collection_status = "BLOCKED"
-    elif not coverage_complete:
+    elif not coverage_complete and not (contract_version == "v2" and not strict_tier and request_execution_complete):
         collection_status = "PARTIAL"
     else:
         collection_status = "PASS"
