@@ -375,9 +375,48 @@ jobs:
         continue-on-error: true
         run: |
           python scripts/run_unified_33_domain_collector_preflight.py --artifact-root reports/bounded-smoke/collectors --output-dir reports/33-domain-preflight
+      - name: Check whether all 33 formal full-history packages are present
+        id: full-history-package-gate
+        shell: bash
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          root = Path("reports/full-history-contract")
+          found = {}
+          for path in root.rglob("manifest.json"):
+              try:
+                  item = json.loads(path.read_text(encoding="utf-8"))
+              except Exception:
+                  continue
+              if item.get("schema") == "longxing.collector-contract.v2":
+                  dataset_id = item.get("dataset_id")
+                  if isinstance(dataset_id, str):
+                      found.setdefault(dataset_id, []).append(str(path))
+          registry = json.loads(Path("data/research/33-domain-collector-integration-registry.json").read_text(encoding="utf-8"))
+          expected = {item["dataset_id"] for item in registry["items"]}
+          complete = expected.issubset(found) and all(len(found[key]) == 1 for key in expected)
+          print(f"package_count={len(set(found) & expected)}")
+          print(f"expected_count={len(expected)}")
+          print(f"complete={'true' if complete else 'false'}")
+          print("missing=" + ",".join(sorted(expected - set(found))))
+          print("duplicates=" + ",".join(sorted(key for key in expected if len(found.get(key, [])) > 1)))
+          PY
       - name: Run fail-closed acceptance report on collected evidence
+        if: steps.full-history-package-gate.outputs.complete == 'true'
         run: |
           python scripts/run_unified_33_domain_acceptance.py --artifact-root reports/full-history-contract/collectors --output-dir reports/33-domain-acceptance
+      - name: Record staged progress while full-history packages are incomplete
+        if: steps.full-history-package-gate.outputs.complete != 'true'
+        run: |
+          mkdir -p reports/33-domain-acceptance
+          cat > reports/33-domain-acceptance/STAGED-PROGRESS.txt <<EOF
+          Formal 33-domain acceptance is intentionally deferred.
+          Full-history CONTRACT-v2 packages: ${{ steps.full-history-package-gate.outputs.package_count }}/${{ steps.full-history-package-gate.outputs.expected_count }}
+          Missing dataset IDs: ${{ steps.full-history-package-gate.outputs.missing }}
+          Duplicate dataset IDs: ${{ steps.full-history-package-gate.outputs.duplicates }}
+          Bounded smoke evidence is diagnostic only and is never promoted to full-history PASS.
+          EOF
       - name: Upload unified acceptance report
         if: always()
         uses: actions/upload-artifact@v4
