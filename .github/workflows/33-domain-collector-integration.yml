@@ -576,26 +576,28 @@ jobs:
           set -euo pipefail
           OUT="${{ matrix.out }}"
           case "$PR_NUMBER" in
-            156) python "${{ matrix.script }}" --start-year 1990 --end-year 2026 --output-dir "$OUT" ;;
-            165) python "${{ matrix.script }}" --trade-date 20261231 --profit-pool-start-year 1990 --profit-pool-end-year 2026 --output-dir "$OUT" ;;
-            170) python "${{ matrix.script }}" --build-inputs-from-baostock --start-date 1990-01-01 --end-date 2026-12-31 --max-securities 0 --output-dir "$OUT" ;;
-            186) grep -E '^(sh\.(600|601|603|605|688|689)[0-9]{3}|sz\.(000|001|002|003|300|301)[0-9]{3}|bj\.((4|8)[0-9]{5}|92[0-9]{4}))
+            156) python "\${{ matrix.script }}" --start-year 1990 --end-year 2026 --output-dir "$OUT" ;;
+            165) python "\${{ matrix.script }}" --trade-date 20261231 --profit-pool-start-year 1990 --profit-pool-end-year 2026 --output-dir "$OUT" ;;
+            170) python "\${{ matrix.script }}" --build-inputs-from-baostock --start-date 1990-01-01 --end-date 2026-12-31 --max-securities 0 --output-dir "$OUT" ;;
+            186) grep -E '^(sh\.(600|601|603|605|688|689)[0-9]{3}|sz\.(000|001|002|003|300|301)[0-9]{3}|bj\.((4|8)[0-9]{5}|92[0-9]{4}))$' artifacts/33-domain-inputs/securities.txt > "$RUNNER_TEMP/top10-securities.txt"
                  test -s "$RUNNER_TEMP/top10-securities.txt"
                  cp artifacts/33-domain-inputs/quarters.txt "$RUNNER_TEMP/top10-quarters.txt"
                  echo "TOP10_INPUTS_NORMALIZED"; wc -l "$RUNNER_TEMP/top10-securities.txt" "$RUNNER_TEMP/top10-quarters.txt"
-                 python "${{ matrix.script }}" --securities-file "$RUNNER_TEMP/top10-securities.txt" --quarters-file "$RUNNER_TEMP/top10-quarters.txt" --output-dir "$OUT" ;;
-            157) python "${{ matrix.script }}" --start-date 19900101 --end-date 20261231 --output-dir "$OUT" ;;
-            171|151) python "${{ matrix.script }}" --start-date 19900101 --end-date 20261231 --output-dir "$OUT" ;;
+                 python "\${{ matrix.script }}" --securities-file "$RUNNER_TEMP/top10-securities.txt" --quarters-file "$RUNNER_TEMP/top10-quarters.txt" --output-dir "$OUT" ;;
+            157) python "\${{ matrix.script }}" --start-date 19900101 --end-date 20261231 --output-dir "$OUT" ;;
+            171|151) python "\${{ matrix.script }}" --start-date 19900101 --end-date 20261231 --output-dir "$OUT" ;;
             154) printf '%s\n' 'https://www.gov.cn/zhengce/zuixin/' > artifacts/33-domain-inputs/official-feeds.txt
-                 python "${{ matrix.script }}" --feeds-file artifacts/33-domain-inputs/official-feeds.txt --output-dir "$OUT" --archive-articles --max-articles 0 ;;
-            145) python "${{ matrix.script }}" --start-year 1990 --end-year 2026 --shard-index 0 --shard-count 1 --max-securities 0 --source baostock --output "$OUT" ;;
-            164) python "${{ matrix.script }}" --output-dir "$OUT" ;;
+                 python "\${{ matrix.script }}" --feeds-file artifacts/33-domain-inputs/official-feeds.txt --output-dir "$OUT" --archive-articles --max-articles 0 ;;
+            145) python "\${{ matrix.script }}" --start-year 1990 --end-year 2026 --shard-index 0 --shard-count 1 --max-securities 0 --source baostock --output "$OUT" ;;
+            164) python "\${{ matrix.script }}" --output-dir "$OUT" ;;
             160) printf '%s\n' 000016 000300 000905 000852 > "$RUNNER_TEMP/csi-index-codes.txt"
-                 python "${{ matrix.script }}" --index-codes-file "$RUNNER_TEMP/csi-index-codes.txt" --output-dir "$OUT" ;;
-            149|150) python "${{ matrix.script }}" --calendar artifacts/33-domain-inputs/calendar.csv --output-dir "$OUT" ;;
-            153) python "${{ matrix.script }}" --codes-file artifacts/33-domain-inputs/securities.txt --start-date 1990-01-01 --end-date 2026-12-31 --output-dir "$OUT" ;;
-            155) sed -E 's/^[^.]+\.//' artifacts/33-domain-inputs/securities.txt | grep -E '^[0-9]{5,6}
-            161) python "${{ matrix.script }}" --dates-file artifacts/33-domain-inputs/dates.txt --output-dir "$OUT" ;;
+                 python "\${{ matrix.script }}" --index-codes-file "$RUNNER_TEMP/csi-index-codes.txt" --output-dir "$OUT" ;;
+            149|150) python "\${{ matrix.script }}" --calendar artifacts/33-domain-inputs/calendar.csv --output-dir "$OUT" ;;
+            153) python "\${{ matrix.script }}" --codes-file artifacts/33-domain-inputs/securities.txt --start-date 1990-01-01 --end-date 2026-12-31 --output-dir "$OUT" ;;
+            155) sed -E 's/^[^.]+\.//' artifacts/33-domain-inputs/securities.txt | grep -E '^[0-9]{5,6}$' | sort -u > "$RUNNER_TEMP/insider-securities.txt"
+                 test -s "$RUNNER_TEMP/insider-securities.txt"
+                 python "\${{ matrix.script }}" --codes-file "$RUNNER_TEMP/insider-securities.txt" --output-dir "$OUT" ;;
+            161) python "\${{ matrix.script }}" --dates-file artifacts/33-domain-inputs/dates.txt --output-dir "$OUT" ;;
           esac
       - name: Upload domain artifact
         if: always()
