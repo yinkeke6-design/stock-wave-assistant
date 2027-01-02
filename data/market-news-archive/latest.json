@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "snapshot_id": "2027-01-01T21-35Z",
-  "captured_at_utc": "2027-01-01T21:35:01.040818+00:00",
+  "snapshot_id": "2027-01-02T07-29Z",
+  "captured_at_utc": "2027-01-02T07:29:47.842291+00:00",
   "sources": {
     "news": {
       "ok": true,
-      "count": 60
+      "count": 53
     },
     "policy": {
       "ok": true,
@@ -29,8 +29,9 @@
       "count": 100
     },
     "boards_concept": {
-      "ok": true,
-      "count": 100
+      "ok": false,
+      "count": 0,
+      "error": "HTTP 502: {\"ok\":false,\"type\":\"concept\",\"error\":\"https://push2.eastmoney.com/api/qt/clist/get The operation was aborted due to timeout\",\"source\":\"东方财富板块行情公开接口\",\"items\":[]}"
     },
     "flow": {
       "ok": false,
@@ -51,8 +52,9 @@
       "count": 199
     },
     "themes": {
-      "ok": true,
-      "count": 6,
+      "ok": false,
+      "count": 0,
+      "error": "The read operation timed out",
       "requested_codes": 41
     },
     "announcements": {
