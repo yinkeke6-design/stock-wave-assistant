@@ -501,6 +501,40 @@ jobs:
             --markets sz,sh,bj --page-size 100 --max-pages 10000 \
             --output cninfo-announcements \
             --contract-artifact-root artifacts/full-history-contract/collectors
+      - name: Upload T1 data to Hugging Face external storage
+        if: always()
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO_ID: yinkaka2024/longxing-stock-data
+          HF_PATH: company-research/t1/cninfo-announcements/runs/${{ github.run_id }}
+        run: |
+          python -m pip install --quiet huggingface_hub
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          folder = Path("cninfo-announcements")
+          token = os.environ.get("HF_TOKEN")
+          if not token:
+              raise SystemExit("HF_TOKEN GitHub Secret is missing; external upload was not performed.")
+          if not folder.exists() or not any(p.is_file() for p in folder.rglob("*")):
+              raise SystemExit("No collector output exists; refusing to upload an empty dataset.")
+          api = HfApi(token=token)
+          api.upload_folder(
+              repo_id=os.environ["HF_REPO_ID"],
+              repo_type="dataset",
+              folder_path=str(folder),
+              path_in_repo=os.environ["HF_PATH"],
+              commit_message="Archive T1 cninfo-announcements run " + os.environ["GITHUB_RUN_ID"],
+          )
+          files = api.list_repo_files(repo_id=os.environ["HF_REPO_ID"], repo_type="dataset")
+          prefix = os.environ["HF_PATH"].rstrip("/") + "/"
+          verified = [name for name in files if name.startswith(prefix)]
+          if not verified:
+              raise SystemExit("Remote verification failed: no files found under " + prefix)
+          print("HF_UPLOAD_VERIFIED files=" + str(len(verified)) + " path=" + prefix)
+          PY
       - name: Upload T1 announcement history and checkpoint
         if: always()
         uses: actions/upload-artifact@v4
@@ -541,6 +575,40 @@ jobs:
             --markets sz,sh,bj --page-size 100 --max-pages 10000 \
             --output-dir artifacts/company-operating-evidence \
             --contract-artifact-root artifacts/full-history-contract/collectors
+      - name: Upload T1 data to Hugging Face external storage
+        if: always()
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO_ID: yinkaka2024/longxing-stock-data
+          HF_PATH: company-research/t1/company-operating-evidence/runs/${{ github.run_id }}
+        run: |
+          python -m pip install --quiet huggingface_hub
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          folder = Path("artifacts/company-operating-evidence")
+          token = os.environ.get("HF_TOKEN")
+          if not token:
+              raise SystemExit("HF_TOKEN GitHub Secret is missing; external upload was not performed.")
+          if not folder.exists() or not any(p.is_file() for p in folder.rglob("*")):
+              raise SystemExit("No collector output exists; refusing to upload an empty dataset.")
+          api = HfApi(token=token)
+          api.upload_folder(
+              repo_id=os.environ["HF_REPO_ID"],
+              repo_type="dataset",
+              folder_path=str(folder),
+              path_in_repo=os.environ["HF_PATH"],
+              commit_message="Archive T1 company-operating-evidence run " + os.environ["GITHUB_RUN_ID"],
+          )
+          files = api.list_repo_files(repo_id=os.environ["HF_REPO_ID"], repo_type="dataset")
+          prefix = os.environ["HF_PATH"].rstrip("/") + "/"
+          verified = [name for name in files if name.startswith(prefix)]
+          if not verified:
+              raise SystemExit("Remote verification failed: no files found under " + prefix)
+          print("HF_UPLOAD_VERIFIED files=" + str(len(verified)) + " path=" + prefix)
+          PY
       - name: Upload T1 company evidence history and checkpoint
         if: always()
         uses: actions/upload-artifact@v4
@@ -581,6 +649,40 @@ jobs:
             --markets sz,sh,bj --page-size 100 --max-pages 10000 \
             --output-dir artifacts/correction-restatement \
             --contract-artifact-root artifacts/full-history-contract/collectors
+      - name: Upload T1 data to Hugging Face external storage
+        if: always()
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO_ID: yinkaka2024/longxing-stock-data
+          HF_PATH: company-research/t1/correction-restatement/runs/${{ github.run_id }}
+        run: |
+          python -m pip install --quiet huggingface_hub
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          folder = Path("artifacts/correction-restatement")
+          token = os.environ.get("HF_TOKEN")
+          if not token:
+              raise SystemExit("HF_TOKEN GitHub Secret is missing; external upload was not performed.")
+          if not folder.exists() or not any(p.is_file() for p in folder.rglob("*")):
+              raise SystemExit("No collector output exists; refusing to upload an empty dataset.")
+          api = HfApi(token=token)
+          api.upload_folder(
+              repo_id=os.environ["HF_REPO_ID"],
+              repo_type="dataset",
+              folder_path=str(folder),
+              path_in_repo=os.environ["HF_PATH"],
+              commit_message="Archive T1 correction-restatement run " + os.environ["GITHUB_RUN_ID"],
+          )
+          files = api.list_repo_files(repo_id=os.environ["HF_REPO_ID"], repo_type="dataset")
+          prefix = os.environ["HF_PATH"].rstrip("/") + "/"
+          verified = [name for name in files if name.startswith(prefix)]
+          if not verified:
+              raise SystemExit("Remote verification failed: no files found under " + prefix)
+          print("HF_UPLOAD_VERIFIED files=" + str(len(verified)) + " path=" + prefix)
+          PY
       - name: Upload T1 correction history and checkpoint
         if: always()
         uses: actions/upload-artifact@v4
@@ -621,6 +723,40 @@ jobs:
             --markets sz,sh,bj --page-size 100 --max-pages 10000 \
             --output-dir artifacts/security-lifecycle \
             --contract-artifact-root artifacts/full-history-contract/collectors
+      - name: Upload T1 data to Hugging Face external storage
+        if: always()
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO_ID: yinkaka2024/longxing-stock-data
+          HF_PATH: company-research/t1/security-lifecycle/runs/${{ github.run_id }}
+        run: |
+          python -m pip install --quiet huggingface_hub
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          folder = Path("artifacts/security-lifecycle")
+          token = os.environ.get("HF_TOKEN")
+          if not token:
+              raise SystemExit("HF_TOKEN GitHub Secret is missing; external upload was not performed.")
+          if not folder.exists() or not any(p.is_file() for p in folder.rglob("*")):
+              raise SystemExit("No collector output exists; refusing to upload an empty dataset.")
+          api = HfApi(token=token)
+          api.upload_folder(
+              repo_id=os.environ["HF_REPO_ID"],
+              repo_type="dataset",
+              folder_path=str(folder),
+              path_in_repo=os.environ["HF_PATH"],
+              commit_message="Archive T1 security-lifecycle run " + os.environ["GITHUB_RUN_ID"],
+          )
+          files = api.list_repo_files(repo_id=os.environ["HF_REPO_ID"], repo_type="dataset")
+          prefix = os.environ["HF_PATH"].rstrip("/") + "/"
+          verified = [name for name in files if name.startswith(prefix)]
+          if not verified:
+              raise SystemExit("Remote verification failed: no files found under " + prefix)
+          print("HF_UPLOAD_VERIFIED files=" + str(len(verified)) + " path=" + prefix)
+          PY
       - name: Upload T1 lifecycle history and checkpoint
         if: always()
         uses: actions/upload-artifact@v4
