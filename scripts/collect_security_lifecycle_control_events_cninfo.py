@@ -70,9 +70,19 @@ def query(keyword,market,start,end,page,page_size):
  if market not in MARKET_COLUMNS: raise ValueError(f'unsupported market: {market}')
  fields={'column':MARKET_COLUMNS[market],'tabName':'fulltext','pageNum':str(page),'pageSize':str(page_size),'columnTitle':'历史公告查询','plate':'','stock':'','searchkey':keyword,'secid':'','category':'','trade':'','seDate':f'{start}~{end}','sortName':'公告时间','sortType':'desc'}
  x=json.loads(request(API+'?'+urlencode({'random':str(random.random())}),urlencode(fields).encode()).decode('utf-8-sig'))
- if isinstance(x,dict) and x.get('announcements') is None and int(x.get('totalRecordNum') or 0)==0 and int(x.get('totalpages') or 0)==0:
-  # CNINFO returns null for valid zero-result searches; retain empty_unverified.
-  x['announcements']=[]
+ if isinstance(x,dict) and x.get('announcements') is None:
+  # CNINFO's documented zero-result response may expose either totalRecordNum
+  # or totalRecord. Normalize only when both the record count and page count
+  # explicitly prove zero; unexpected null/schema responses remain errors.
+  record_count=x.get('totalRecordNum', x.get('totalRecord'))
+  try:
+   exact_zero=(record_count is not None and int(record_count)==0
+               and x.get('totalpages') is not None and int(x.get('totalpages'))==0)
+  except (TypeError,ValueError):
+   exact_zero=False
+  if exact_zero:
+   x['announcements']=[]
+   x['_longxing_exact_zero_result']=True
  if not isinstance(x,dict) or not isinstance(x.get('announcements'),list): raise RuntimeError(f'unexpected CNINFO response {type(x).__name__}: keys={list(x) if isinstance(x,dict) else None}; preview={str(x)[:300]}')
  return x
 
@@ -164,7 +174,10 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
       meta=query(keyword,market,start,end,1,page_size)
       total=int(meta.get('totalpages') or 0)
       if total<=0 and not meta['announcements']:
-       task['status']='empty_unverified'; task['total_pages']=0
+       exact_zero=meta.get('_longxing_exact_zero_result') is True
+       task['status']='empty_verified' if exact_zero else 'empty_unverified'
+       task['terminal_page_verified']=bool(exact_zero)
+       task['total_pages']=0
       else:
        task['total_pages']=total
        # Always work a bounded next page window; page 1 may already be present in the metadata response.
@@ -235,7 +248,7 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
       task_stream.write(json.dumps(task,ensure_ascii=False)+'\n')
       task_stream.flush()
       os.fsync(task_stream.fileno())
- manifest={'datasets':list(DOMAINS),'date_range':{'start':start,'end':end},'markets':list(markets),'page_size':page_size,'max_pages_per_task_per_run':max_pages,'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'raw_pages_file':raw_pages.name,'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'query_tasks_complete':bool(tasks) and all(t['status'] in ('candidate_rows_acquired','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'strict_pit_ready':False,'limitations':['Keyword hits are candidate notices, not validated issuer/legal events or effective security status intervals.','Issuer identity, predecessor/successor security codes, legal entity IDs, control-transfer completion and asset delivery require separate source-document verification.','Raw announcement timestamp is not promoted to verified first_public_at or known_at.','Search results are not exhaustive; empty results are empty_unverified.','query_tasks_complete only means requested keyword-market windows reached terminal pages; it does not prove complete domain coverage.','Each run collects at most max_pages_per_task_per_run pages per task; rerun to continue remaining pages.']}
+ manifest={'datasets':list(DOMAINS),'date_range':{'start':start,'end':end},'markets':list(markets),'page_size':page_size,'max_pages_per_task_per_run':max_pages,'tasks':tasks,'counts':counts,'errors':errors,'data_file':data.name,'raw_pages_file':raw_pages.name,'raw_pages_sha256':hashlib.sha256(raw_pages.read_bytes()).hexdigest() if raw_pages.exists() else hashlib.sha256(b'').hexdigest(),'task_checkpoint_file':task_file.name,'data_sha256':hashlib.sha256(data.read_bytes()).hexdigest(),'captured_at':datetime.now(timezone.utc).isoformat(),'query_tasks_complete':bool(tasks) and all(t['status'] in ('candidate_rows_acquired','empty_verified','empty_unverified') for t in tasks) and not errors,'coverage_complete':False,'strict_pit_ready':False,'limitations':['Keyword hits are candidate notices, not validated issuer/legal events or effective security status intervals.','Issuer identity, predecessor/successor security codes, legal entity IDs, control-transfer completion and asset delivery require separate source-document verification.','Raw announcement timestamp is not promoted to verified first_public_at or known_at.','Search results are not exhaustive; empty results are empty_unverified.','query_tasks_complete only means requested keyword-market windows reached terminal pages; it does not prove complete domain coverage.','Each run collects at most max_pages_per_task_per_run pages per task; rerun to continue remaining pages.']}
  write_durable(root/'manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
  if contract_artifact_root is not None:
   contract_root=Path(contract_artifact_root); contract_root.mkdir(parents=True,exist_ok=True)
