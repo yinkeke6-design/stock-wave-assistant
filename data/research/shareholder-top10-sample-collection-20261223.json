@@ -1,0 +1,33 @@
+{
+  "dataset_id": "shareholder_top10_and_control_changes",
+  "source": [
+    "AkShare.stock_gdfx_top_10_em",
+    "AkShare.stock_gdfx_free_top_10_em"
+  ],
+  "captured_at": "2026-12-23T13:04:38.769918+00:00",
+  "sample_security": "sh600000",
+  "report_period": "20241231",
+  "tasks": [
+    {
+      "feed": "top10",
+      "status": "candidate_rows_acquired",
+      "row_count": 10
+    },
+    {
+      "feed": "top10_tradable",
+      "status": "candidate_rows_acquired",
+      "row_count": 10
+    }
+  ],
+  "rows": 20,
+  "failed": 0,
+  "empty_unverified": 0,
+  "jsonl_sha256": "491adfe7c28b7a804826d43e48e62e2dd169f8194a365fde543a6e066366afdb",
+  "artifact_id": 17663519194,
+  "strict_pit_ready": false,
+  "limitations": [
+    "This is one security and one quarter only, not full-market historical coverage.",
+    "Report period is not public disclosure time; original announcement versions and first-public timestamps are not linked.",
+    "Top-10 shareholder snapshots do not establish beneficial-owner identity or complete control-change history."
+  ]
+}
