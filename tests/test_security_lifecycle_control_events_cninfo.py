@@ -264,3 +264,25 @@ def test_exact_zero_result_task_is_terminal_and_query_complete(tmp_path, monkeyp
     assert all(task["terminal_page_verified"] for task in result["tasks"])
     assert result["query_tasks_complete"] is True
     assert result["coverage_complete"] is False
+
+
+
+def test_verified_empty_task_is_persisted_and_not_requeried(tmp_path, monkeypatch):
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    calls = []
+    def fake_query(keyword, market, start, end, page, page_size):
+        calls.append((keyword, market, page))
+        return {"announcements": [], "totalRecord": 0, "totalpages": 0,
+                "_longxing_exact_zero_result": True}
+    monkeypatch.setattr(mod, "query", fake_query)
+    first = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
+    first_count = len(calls)
+    assert first_count == sum(len(v) for v in mod.DOMAINS.values())
+    assert all(task["status"] == "empty_verified" for task in first["tasks"])
+    raw_pages = [json.loads(line) for line in (tmp_path / "cninfo_raw_pages.jsonl").read_text().splitlines()]
+    assert len(raw_pages) == first_count
+    assert all(page["payload"]["_longxing_exact_zero_result"] is True for page in raw_pages)
+
+    second = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
+    assert len(calls) == first_count
+    assert all(task["status"] == "empty_verified" for task in second["tasks"])
