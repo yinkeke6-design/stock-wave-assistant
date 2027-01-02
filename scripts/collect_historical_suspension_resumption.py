@@ -225,10 +225,22 @@ def collect(
     fetched_by_date: dict[str, tuple[str | None, list[dict], Any, bool, int]] = {}
     from concurrent.futures import ThreadPoolExecutor
     batch_size = max_workers * 4
-    for offset in range(0, len(pending_dates), batch_size):
-        batch = pending_dates[offset:offset + batch_size]
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            fetched_by_date.update(zip(batch, executor.map(fetch_one, batch)))
+    pending_iter = iter(pending_dates)
+
+    def get_fetched(query_date: str) -> tuple[str | None, list[dict], Any, bool, int]:
+        # Prefetch only one small batch. Results are then persisted/checkpointed
+        # one by one by the main loop; a crash can lose at most this batch's
+        # uncommitted responses, never the whole multi-year acquisition.
+        if query_date not in fetched_by_date:
+            batch = [query_date]
+            for _ in range(batch_size - 1):
+                try:
+                    batch.append(next(pending_iter))
+                except StopIteration:
+                    break
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                fetched_by_date.update(zip(batch, executor.map(fetch_one, batch)))
+        return fetched_by_date.pop(query_date)
 
     for query_date in dates:
         prior = task_state.get(query_date, {})
@@ -239,7 +251,7 @@ def collect(
         if max_tasks is not None and processed_this_run >= max_tasks:
             break
 
-        error, result, response, response_received, attempts = fetched_by_date[query_date]
+        error, result, response, response_received, attempts = get_fetched(query_date)
         captured = datetime.now(timezone.utc).isoformat()
         task = {"query_date": query_date, "attempts": attempts, "captured_at": captured}
         if not response_received:
