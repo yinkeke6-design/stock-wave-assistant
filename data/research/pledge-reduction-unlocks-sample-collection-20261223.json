@@ -1,0 +1,38 @@
+{
+  "dataset_id": "pledge_reduction_unlocks_history",
+  "source": [
+    "AkShare.stock_gpzy_pledge_ratio_detail_em",
+    "AkShare.stock_ggcg_em",
+    "AkShare.stock_restricted_release_detail_em"
+  ],
+  "captured_at": "2026-12-23T13:25:28.573490+00:00",
+  "query_range": [
+    "19900101",
+    "20261223"
+  ],
+  "counts": {
+    "unlock_rows": 29122,
+    "pledge_rows": 0,
+    "reduction_rows": 0,
+    "failed_feeds": 2,
+    "empty_unverified": 0
+  },
+  "failed_feeds": [
+    {
+      "feed": "pledges",
+      "error": "Eastmoney datacenter read timeout"
+    },
+    {
+      "feed": "reductions",
+      "error": "Eastmoney datacenter read timeout"
+    }
+  ],
+  "jsonl_sha256": "b75ddec8a5bd07904d4218aede9f5759d971c1e38aafb103e28bfc75f7929837",
+  "artifact_id": 17666068052,
+  "strict_pit_ready": false,
+  "limitations": [
+    "Unlock feed returned 29,122 rows for requested 1990-01-01 to 2026-12-23; historical source completeness still needs validation.",
+    "Pledge and shareholder-reduction feeds timed out; they are failed, not empty.",
+    "Pledge detail endpoint is a current provider snapshot, not a full daily PIT series."
+  ]
+}
