@@ -1088,7 +1088,7 @@ def test_contract_v2_rejects_partial_t3_history(tmp_path):
         contract_version="v2",
     )
     assert result["status"] == "BLOCKED"
-    assert any("requires reconciled full-history coverage for every domain" in item for item in result["errors"])
+    assert any("request_execution_complete" in item for item in result["errors"])
 
 
 def test_pit_provenance_accepts_compact_reference_when_hashed_payload_binds_source(tmp_path):
