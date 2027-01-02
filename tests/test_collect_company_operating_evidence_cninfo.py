@@ -20,22 +20,22 @@ def test_collects_and_classifies_candidate_pdfs(tmp_path,monkeypatch):
     assert all((tmp_path/x['text_path']).exists() for x in rows)
     assert r['strict_pit_ready'] is False
 
-def test_empty_search_is_unverified(tmp_path,monkeypatch):
+def test_terminal_empty_search_is_verified(tmp_path,monkeypatch):
     import scripts.collect_company_operating_evidence_cninfo as mod
     monkeypatch.setattr(mod,'query',lambda *a,**k:{'announcements':[],'totalpages':0})
     r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
-    assert all(t['status']=='empty_unverified' for t in r['tasks'])
+    assert all(t['status']=='empty_verified' for t in r['tasks'])
 
 def test_rejects_invalid_market(tmp_path):
     try: collect('2026-12-01','2026-12-02',tmp_path,markets=('xx',))
     except ValueError: pass
     else: assert False
 
-def test_cninfo_null_announcements_zero_total_is_empty_unverified(tmp_path,monkeypatch):
+def test_cninfo_null_announcements_zero_total_is_verified_empty(tmp_path,monkeypatch):
     import scripts.collect_company_operating_evidence_cninfo as mod
     monkeypatch.setattr(mod,'request_bytes',lambda *a,**k:b'{"announcements":null,"totalRecordNum":0,"totalpages":0}')
     r=collect('2026-12-01','2026-12-02',tmp_path,markets=('sh',))
-    assert all(t['status']=='empty_unverified' for t in r['tasks'])
+    assert all(t['status']=='empty_verified' for t in r['tasks'])
     assert r['coverage_complete'] is False
 
 
