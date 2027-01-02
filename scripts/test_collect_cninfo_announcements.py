@@ -164,3 +164,12 @@ def test_archived_pdf_integrity_rejects_missing_announcement_id(tmp_path):
     ])
     assert valid == []
     assert invalid[0]["reason"] == "announcementId missing"
+
+
+
+def test_bounded_page_limit_is_partial_coverage_not_source_error():
+    window = {"complete": False, "next_page": 3, "pages_ok": 2}
+    result = m.mark_bounded_page_limit(window)
+    assert result["bounded_limit_reached"] is True
+    assert result["complete"] is False
+    assert result["next_page"] == 3
