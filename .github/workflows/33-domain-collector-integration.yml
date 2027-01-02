@@ -424,7 +424,7 @@ jobs:
             --start-date 1990-01-01 \
             --end-date 2026-12-30 \
             --output-dir artifacts/staged-history/historical_suspension_resumption \
-            --resume --retries 3 --sleep-seconds 1
+            --resume --retries 3 --sleep-seconds 1 --workers 4
       - name: Verify every enumerated date request completed
         run: |
           python - <<'PY'
