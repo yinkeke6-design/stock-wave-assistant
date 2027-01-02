@@ -53,6 +53,13 @@ def has_more_pages(rows, total_pages=None, page=None, page_size=None):
     return bool(rows)
 
 
+def mark_bounded_page_limit(window_record):
+    """Record an intentional page cap as resumable partial coverage, not a source error."""
+    window_record["bounded_limit_reached"] = True
+    window_record["complete"] = False
+    return window_record
+
+
 def prepare_window_checkpoint(window_record, page_size):
     """Never resume a page number under a different pagination size."""
     previous_page_size = window_record.get("page_size")
@@ -313,7 +320,7 @@ def main():
                     tmp.replace(manifest_path)
                     time.sleep(a.delay)
                 if page > a.max_pages:
-                    manifest["errors"].append({"error_key": f"max-pages:{market}:{lo}:{hi}", "resolved": False, "window": window, "error": "max-pages reached"})
+                    mark_bounded_page_limit(window_record)
             except Exception as exc:
                 error_page = int(window_record.get("next_page", 1))
                 manifest["errors"].append({"error_key": f"query:{market}:{lo}:{hi}:{error_page}", "resolved": False, "window": window, "page": error_page, "error": str(exc)})
