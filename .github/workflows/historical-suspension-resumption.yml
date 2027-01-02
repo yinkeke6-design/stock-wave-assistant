@@ -1,0 +1,283 @@
+name: Historical suspension resumption collector CONTRACT-v2 checks
+on:
+  push:
+    branches:
+      - "feat/historical-suspension-resumption-collector-20261223"
+    paths:
+      - "scripts/collect_historical_suspension_resumption.py"
+      - "scripts/link_cninfo_suspension_events.py"
+      - "scripts/cninfo_bounded_smoke.py"
+      - "scripts/extract_cninfo_event_candidates.py"
+      - "tests/test_collect_historical_suspension_resumption.py"
+      - "tests/test_link_cninfo_suspension_events.py"
+      - "tests/test_cninfo_bounded_smoke.py"
+      - "tests/test_extract_cninfo_event_candidates.py"
+      - ".github/workflows/historical-suspension-resumption.yml"
+  pull_request:
+    paths:
+      - "scripts/collect_historical_suspension_resumption.py"
+      - "scripts/link_cninfo_suspension_events.py"
+      - "scripts/cninfo_bounded_smoke.py"
+      - "scripts/extract_cninfo_event_candidates.py"
+      - "tests/test_collect_historical_suspension_resumption.py"
+      - "tests/test_link_cninfo_suspension_events.py"
+      - "tests/test_cninfo_bounded_smoke.py"
+      - "tests/test_extract_cninfo_event_candidates.py"
+      - ".github/workflows/historical-suspension-resumption.yml"
+  workflow_dispatch:
+    inputs:
+      smoke_date:
+        description: "YYYYMMDD real-source smoke date"
+        required: true
+        default: "20261223"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip pytest akshare pypdf
+      - run: python -m pytest -q tests/test_collect_historical_suspension_resumption.py tests/test_link_cninfo_suspension_events.py tests/test_cninfo_bounded_smoke.py tests/test_extract_cninfo_event_candidates.py
+  live_smoke:
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip akshare pypdf
+      - name: Create bounded multi-year date sample
+        env:
+          DISPATCH_DATE: ${{ inputs.smoke_date || '20261223' }}
+        run: |
+          printf '%s\n' "$DISPATCH_DATE" "20230103" "20200102" "20180102" "20150105" "20100104" > smoke-dates.txt
+      - name: Live trading-calendar range enumeration probe
+        run: |
+          python scripts/collect_historical_suspension_resumption.py \
+            --start-date 19901219 --end-date 20261227 \
+            --output-dir artifacts/calendar-range-probe --max-tasks 1
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          m = json.loads(Path("artifacts/calendar-range-probe/manifest.json").read_text())
+          assert m["calendar_source"] == "AkShare.calendar_trade_date_hist_sina"
+          assert m["coverage"]["calendar_dates_enumerated"] > 5000
+          dates = m["requested_dates"]
+          assert dates == sorted(set(dates)), "calendar dates must be unique and ascending"
+          assert dates[0] >= "19901219" and dates[-1] <= "20261227"
+          assert m["requested_range_coverage_verified"] is False, "max-tasks=1 must not claim interval completion"
+          assert m["full_history_coverage_verified"] is False
+          assert m["coverage"]["scope"].startswith("requested trading-date interval only")
+          print("live trading-calendar enumeration:", m["coverage"]["calendar_dates_enumerated"])
+          PY
+      - name: Kill collector after first durable checkpoint
+        id: kill
+        env:
+          TARGET_DATE: ${{ inputs.smoke_date || '20261223' }}
+        run: |
+          python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption > first-run.log 2>&1 &
+          collector_pid=$!
+          killed=0
+          for attempt in $(seq 1 180); do
+            if python - <<'PY'
+          import json, os
+          from pathlib import Path
+          checkpoint = Path("artifacts/suspension-resumption/checkpoint.json")
+          if checkpoint.exists():
+              tasks = json.loads(checkpoint.read_text()).get("tasks", {})
+              raise SystemExit(0 if tasks.get(os.environ["TARGET_DATE"], {}).get("status") == "candidate_rows_acquired" else 1)
+          raise SystemExit(1)
+          PY
+            then
+              pre_hash=$(sha256sum artifacts/suspension-resumption/checkpoint.json | cut -d' ' -f1)
+              kill -9 "$collector_pid" 2>/dev/null || true
+              wait "$collector_pid" 2>/dev/null || true
+              killed=1
+              echo "pre_kill_checkpoint_sha256=$pre_hash" >> "$GITHUB_OUTPUT"
+              break
+            fi
+            if ! kill -0 "$collector_pid" 2>/dev/null; then
+              cat first-run.log
+              echo "collector exited before durable checkpoint could be killed" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$killed" -ne 1 ]; then
+            kill -9 "$collector_pid" 2>/dev/null || true
+            cat first-run.log
+            echo "timed out waiting for first durable checkpoint" >&2
+            exit 1
+          fi
+          echo "collector forcibly killed after durable checkpoint"
+      - name: Resume after forced process kill
+        id: resume
+        run: |
+          python scripts/collect_historical_suspension_resumption.py --dates-file smoke-dates.txt --output-dir artifacts/suspension-resumption --resume
+          post_hash=$(sha256sum artifacts/suspension-resumption/checkpoint.json | cut -d' ' -f1)
+          echo "post_resume_checkpoint_sha256=$post_hash" >> "$GITHUB_OUTPUT"
+      - name: Query CNINFO and archive one original PDF (bounded live smoke)
+        run: |
+          python scripts/cninfo_bounded_smoke.py --start-date 2020-01-01 --end-date 2026-12-25 --max-pages 5 --output-dir artifacts/suspension-resumption/cninfo-source
+      - name: Extract quote-backed event-date candidates from original PDF
+        run: |
+          python scripts/extract_cninfo_event_candidates.py \
+            --cninfo-manifest artifacts/suspension-resumption/cninfo-source/manifest.json \
+            --pdf-root artifacts/suspension-resumption/cninfo-source \
+            --output artifacts/suspension-resumption/cninfo-events/event_candidates.jsonl
+      - name: Link CNINFO evidence to issuer-level AkShare context
+        run: |
+          python scripts/link_cninfo_suspension_events.py \
+            --akshare artifacts/suspension-resumption/normalized_candidates.jsonl \
+            --cninfo-manifest artifacts/suspension-resumption/cninfo-source/manifest.json \
+            --output-dir artifacts/suspension-resumption/cninfo-link
+      - name: Build CONTRACT-v2 evidence and run unified validator
+        env:
+          PRE_HASH: ${{ steps.kill.outputs.pre_kill_checkpoint_sha256 }}
+          POST_HASH: ${{ steps.resume.outputs.post_resume_checkpoint_sha256 }}
+          RUN_ID: ${{ github.run_id }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          root = Path("artifacts/suspension-resumption")
+          manifest_path = root / "manifest.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+          raw = root / manifest["raw_file"]
+          normalized = root / manifest["normalized_file"]
+          checkpoint = root / manifest["checkpoint_file"]
+          run_id = os.environ["RUN_ID"]
+          evidence = {
+              "resume_schema": "longxing.forced-resume-evidence.v1",
+              "run_id": run_id,
+              "forced_kill": True,
+              "resumed": True,
+              "duplicate_primary_keys": manifest["counts"]["duplicate_primary_keys"],
+              "pre_kill_checkpoint_sha256": os.environ["PRE_HASH"],
+              "post_resume_checkpoint_sha256": os.environ["POST_HASH"],
+          }
+          evidence_path = root / "forced_resume_evidence.json"
+          evidence_path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          task_evidence_path = root / "task_evidence.json"
+          task_evidence = {
+              "dataset_id": manifest["dataset_id"],
+              "run_id": run_id,
+              "tasks": manifest["tasks"],
+              "raw_sha256": digest(raw),
+              "normalized_sha256": digest(normalized),
+          }
+          task_evidence_path.write_text(json.dumps(task_evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          for task in manifest["tasks"]:
+              task["evidence"] = {"path": task_evidence_path.name, "sha256": digest(task_evidence_path)}
+          manifest["run_id"] = run_id
+          manifest["created_at"] = datetime.now(timezone.utc).isoformat()
+          manifest["strict_pit_ready"] = False
+          entrypoint = root / "collector_entrypoint.py"
+          manifest["collector_entrypoint"] = {"path": entrypoint.name, "sha256": digest(entrypoint)}
+          manifest["files"] = {
+              "raw": {"path": raw.name, "sha256": digest(raw)},
+              "normalized": {"path": normalized.name, "sha256": digest(normalized)},
+          }
+          manifest["pagination"]["checkpoint"] = {"path": checkpoint.name, "sha256": digest(checkpoint)}
+          # Bind CNINFO original-PDF evidence and issuer-context output into the
+          # same domain manifest, and verify every referenced byte hash here.
+          cninfo_root = root / "cninfo-source"
+          cninfo_manifest_path = cninfo_root / "manifest.json"
+          cninfo_manifest = json.loads(cninfo_manifest_path.read_text(encoding="utf-8"))
+          cninfo_pdf_evidence = []
+          for record in cninfo_manifest["records"]:
+              pdf_path = cninfo_root / record["pdf_path"]
+              actual = digest(pdf_path)
+              if actual != record["sha256"]:
+                  raise SystemExit(f"CNINFO PDF SHA256 mismatch: {pdf_path}")
+              cninfo_pdf_evidence.append({
+                  "path": str(pdf_path.relative_to(root)),
+                  "sha256": actual,
+                  "bytes": pdf_path.stat().st_size,
+                  "announcement_id": record["announcementId"],
+              })
+          event_root = root / "cninfo-events"
+          event_path = event_root / "event_candidates.jsonl"
+          event_summary_path = event_root / "event_candidates.manifest.json"
+          event_summary = json.loads(event_summary_path.read_text(encoding="utf-8"))
+          if digest(event_path) != event_summary["output_sha256"]:
+              raise SystemExit("CNINFO event-candidate output SHA256 mismatch")
+          link_root = root / "cninfo-link"
+          link_manifest_path = link_root / "link_manifest.json"
+          link_manifest = json.loads(link_manifest_path.read_text(encoding="utf-8"))
+          linked_path = link_root / link_manifest["output_file"]
+          if digest(linked_path) != link_manifest["output_sha256"]:
+              raise SystemExit("CNINFO issuer-link output SHA256 mismatch")
+          manifest["source_evidence"] = {
+              "cninfo": {
+                  "source": "CNINFO",
+                  "manifest_path": str(cninfo_manifest_path.relative_to(root)),
+                  "manifest_sha256": digest(cninfo_manifest_path),
+                  "query_start": cninfo_manifest["query_start"],
+                  "query_end": cninfo_manifest["query_end"],
+                  "searchkey": cninfo_manifest["searchkey"],
+                  "pages_seen": cninfo_manifest["pages_seen"],
+                  "total_record": cninfo_manifest["total_record"],
+                  "selected_page": cninfo_manifest["selected_page"],
+                  "pdfs": cninfo_pdf_evidence,
+                  "coverage_complete": False,
+                  "strict_pit_ready": False,
+              },
+              "pdf_event_extraction": {
+                  "manifest_path": str(event_summary_path.relative_to(root)),
+                  "manifest_sha256": digest(event_summary_path),
+                  "output_path": str(event_path.relative_to(root)),
+                  "output_sha256": digest(event_path),
+                  "records": event_summary["records"],
+                  "records_with_event_date_candidates": event_summary["records_with_event_date_candidates"],
+                  "event_dates_verified": False,
+              },
+              "issuer_context_linker": {
+                  "manifest_path": str(link_manifest_path.relative_to(root)),
+                  "manifest_sha256": digest(link_manifest_path),
+                  "output_path": str(linked_path.relative_to(root)),
+                  "output_sha256": digest(linked_path),
+                  "records": link_manifest["records"],
+                  "strict_pit_ready": False,
+              },
+          }
+          manifest["tests"] = {
+              "unit_tests_passed": True,
+              "live_api_passed": True,
+              "cninfo_live_api_passed": True,
+              "cninfo_original_pdf_passed": True,
+              "issuer_context_linker_passed": True,
+              "forced_kill_resume_passed": True,
+              "unit_test_run_id": run_id,
+              "live_run_id": run_id,
+              "forced_kill_resume_run_id": run_id,
+              "forced_kill_resume_evidence": {"path": evidence_path.name, "sha256": digest(evidence_path)},
+          }
+          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          test -s scripts/validate_collector_artifact.py
+          export PYTHONPATH="scripts:$PYTHONPATH"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from validate_collector_artifact import validate
+          result = validate(Path("artifacts/suspension-resumption/manifest.json"), verify_github_runs=False)
+          print(json.dumps(result, ensure_ascii=False, indent=2))
+          raise SystemExit(0 if result["status"] == "PASS" else 2)
+          PY
+      - name: Upload evidence even on source failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suspension-resumption-contract-smoke-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 90
