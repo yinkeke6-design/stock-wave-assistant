@@ -230,3 +230,37 @@ def test_contract_packages_include_hash_verified_coverage_evidence(tmp_path, mon
         public_ref=normalized_rows[0]["source_public_at_evidence"]
         public_file=root/public_ref["path"]
         assert public_ref["sha256"]==hashlib.sha256(public_file.read_bytes()).hexdigest()
+
+
+
+def test_cninfo_exact_zero_result_is_verified_empty(tmp_path, monkeypatch):
+    import json
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    payload = {"announcements": None, "totalRecord": 0, "totalpages": 0}
+    monkeypatch.setattr(mod, "request", lambda *a, **k: json.dumps(payload).encode())
+    result = mod.query("不存在的公告关键词", "sh", "2026-12-01", "2026-12-02", 1, 20)
+    assert result["announcements"] == []
+    assert result["_longxing_exact_zero_result"] is True
+
+
+def test_unexpected_cninfo_null_payload_is_not_verified_empty(monkeypatch):
+    import json
+    import pytest
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    payload = {"announcements": None, "totalRecord": 3, "totalpages": 0}
+    monkeypatch.setattr(mod, "request", lambda *a, **k: json.dumps(payload).encode())
+    with pytest.raises(RuntimeError, match="unexpected CNINFO response"):
+        mod.query("关键词", "sh", "2026-12-01", "2026-12-02", 1, 20)
+
+
+def test_exact_zero_result_task_is_terminal_and_query_complete(tmp_path, monkeypatch):
+    import scripts.collect_security_lifecycle_control_events_cninfo as mod
+    def fake_query(keyword, market, start, end, page, page_size):
+        return {"announcements": [], "totalRecord": 0, "totalpages": 0,
+                "_longxing_exact_zero_result": True}
+    monkeypatch.setattr(mod, "query", fake_query)
+    result = mod.collect("2026-12-01", "2026-12-02", tmp_path, markets=("sh",))
+    assert all(task["status"] == "empty_verified" for task in result["tasks"])
+    assert all(task["terminal_page_verified"] for task in result["tasks"])
+    assert result["query_tasks_complete"] is True
+    assert result["coverage_complete"] is False
