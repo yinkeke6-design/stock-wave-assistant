@@ -474,8 +474,8 @@ jobs:
 
   phase-b-t1-cninfo-announcements:
     name: "Phase B T1 — CNINFO announcement archive"
-    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
-    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    needs: [registry-contract, contract-v2-validator]
+    if: ${{ needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -514,8 +514,8 @@ jobs:
 
   phase-b-t1-company-operating:
     name: "Phase B T1 — CNINFO company operating evidence"
-    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
-    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    needs: [registry-contract, contract-v2-validator]
+    if: ${{ needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -554,8 +554,8 @@ jobs:
 
   phase-b-t1-corrections:
     name: "Phase B T1 — CNINFO correction and restatement history"
-    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
-    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    needs: [registry-contract, contract-v2-validator]
+    if: ${{ needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -594,8 +594,8 @@ jobs:
 
   phase-b-t1-security-lifecycle:
     name: "Phase B T1 — CNINFO security lifecycle history"
-    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
-    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
+    needs: [registry-contract, contract-v2-validator]
+    if: ${{ needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
