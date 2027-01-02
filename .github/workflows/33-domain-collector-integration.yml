@@ -467,7 +467,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-# User-authorized staged historical acquisition: first T1 wave.
+# User-authorized staged historical acquisition: first T1 wave (parallel dispatch enabled).
   # Independent collector domains run in parallel after shared validation.
   # Each task fetches an exact reviewed collector PR head; partial source
   # coverage remains PARTIAL and is never promoted to PASS.
