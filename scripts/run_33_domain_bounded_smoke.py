@@ -2520,7 +2520,24 @@ else:
             empty_count += result.get("task_status_counts", {}).get("empty_unverified", 0)
             failed_count = result.get("counts", {}).get("failed", 0)
             if result.get("sample_row_count", 0) > 0:
-                result["status"] = "ACQUIRED_BOUNDED_SAMPLE" if completed.returncode == 0 else "BOUNDED_PARTIAL"
+                # A bounded smoke intentionally caps pages and may leave tasks
+                # partial_pages_pending. That is not a source failure when the
+                # sample rows are durable, no row/PDF errors occurred, and the
+                # forced-kill resume probe succeeded. Keep contract_pass=false:
+                # this status certifies only a bounded acquisition sample.
+                task_counts = result.get("task_status_counts", {})
+                partial_only = bool(task_counts) and set(task_counts).issubset({"partial_pages_pending", "candidate_rows_acquired", "empty_verified"})
+                resume_ok = result.get("forced_kill_resume_probe", {}).get("verified") is True
+                no_acquisition_errors = (
+                    result.get("errors", 0) == 0
+                    and result.get("counts", {}).get("errors", 0) == 0
+                    and result.get("counts", {}).get("failed", 0) == 0
+                )
+                bounded_sample_ok = (
+                    completed.returncode == 0
+                    or (partial_only and resume_ok and no_acquisition_errors and empty_count == 0)
+                )
+                result["status"] = "ACQUIRED_BOUNDED_SAMPLE" if bounded_sample_ok else "BOUNDED_PARTIAL"
             elif empty_count > 0:
                 result["status"] = "EMPTY_UNVERIFIED"
             elif failed_count > 0 or result.get("stderr_tail"):
