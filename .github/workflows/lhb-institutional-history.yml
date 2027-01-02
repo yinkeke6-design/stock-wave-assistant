@@ -1,0 +1,47 @@
+name: LHB institutional history collector tests
+on:
+  push:
+    branches:
+      - 'feat/lhb-institutional-history-collector-20261223'
+    paths:
+      - 'scripts/collect_lhb_institutional_history.py'
+      - 'tests/test_collect_lhb_institutional_history.py'
+      - '.github/workflows/lhb-institutional-history.yml'
+  pull_request:
+    paths:
+      - "scripts/collect_lhb_institutional_history.py"
+      - "tests/test_collect_lhb_institutional_history.py"
+      - ".github/workflows/lhb-institutional-history.yml"
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip pytest akshare
+      - run: python -m pytest -q tests/test_collect_lhb_institutional_history.py
+
+  bounded-source-smoke:
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip akshare
+      - name: Query one-day LHB source window
+        run: python scripts/collect_lhb_institutional_history.py --start-date 20261223 --end-date 20261223 --retries 1 --sleep-seconds 0 --output-dir artifacts/lhb-smoke
+      - name: Upload bounded source evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lhb-bounded-smoke
+          path: artifacts/lhb-smoke/
+          if-no-files-found: warn
+          retention-days: 14
