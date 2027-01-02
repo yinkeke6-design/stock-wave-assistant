@@ -107,6 +107,22 @@ def _load_verified_output(root, data_path):
         finally: os.close(fd)
     return seen
 
+def _task_raw_pages(task, raw_by_task):
+    key=(task.get('dataset_id'),task.get('keyword'),task.get('market'),task.get('start'),task.get('end'),task.get('page_size'))
+    return raw_by_task.get(key,{})
+
+
+def _completed_empty_task_is_intact(task, raw_by_task):
+    if task.get('status') != 'empty_verified' or task.get('total_pages') != 0:
+        return False
+    page = _task_raw_pages(task, raw_by_task).get(1)
+    return bool(
+        isinstance(page, dict)
+        and page.get('_longxing_exact_zero_result') is True
+        and page.get('announcements') == []
+    )
+
+
 def _completed_task_output_is_intact(task, raw_by_task, seen):
     if task.get('status')!='candidate_rows_acquired': return False
     key=(task.get('dataset_id'),task.get('keyword'),task.get('market'),task.get('start'),task.get('end'),task.get('page_size'))
@@ -156,10 +172,13 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
    for keyword in keywords:
     for market in markets:
      key=(domain,keyword,market,start,end,page_size); prior=prior_tasks.get(key)
-     if prior and prior.get('status')=='candidate_rows_acquired' and _completed_task_output_is_intact(prior,raw_by_task,seen):
+     if prior and (
+      (prior.get('status')=='candidate_rows_acquired' and _completed_task_output_is_intact(prior,raw_by_task,seen))
+      or _completed_empty_task_is_intact(prior,raw_by_task)
+     ):
       tasks.append(prior); continue
      # Rebuild an invalid completed task from page 1; retain and deduplicate valid durable rows.
-     if prior and prior.get('status')=='candidate_rows_acquired':
+     if prior and prior.get('status') in ('candidate_rows_acquired','empty_verified'):
       prior=None
      completed=set(prior.get('completed_pages',[])) if prior else set()
      task_id='|'.join((domain,keyword,market,start,end,str(page_size)))
@@ -175,6 +194,9 @@ def collect(start,end,outdir,markets=('sz','sh','bj'),page_size=20,max_pages=1,c
       total=int(meta.get('totalpages') or 0)
       if total<=0 and not meta['announcements']:
        exact_zero=meta.get('_longxing_exact_zero_result') is True
+       # Persist the source response for a verified zero-result task so later
+       # runs can resume without repeatedly querying the same completed window.
+       append_durable_jsonl(raw_pages,{'dataset_id':domain,'keyword':keyword,'market':market,'start':start,'end':end,'page_size':page_size,'page':1,'captured_at':datetime.now(timezone.utc).isoformat(),'source':'CNINFO','payload':meta})
        task['status']='empty_verified' if exact_zero else 'empty_unverified'
        task['terminal_page_verified']=bool(exact_zero)
        task['total_pages']=0
