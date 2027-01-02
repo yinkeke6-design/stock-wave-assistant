@@ -845,6 +845,7 @@ def validate(
         "normalized_file_verified": normalized_path is not None,
         "strict_pit_ready": pit_status == "STRICT_READY",
         "coverage_complete": coverage_complete,
+        "request_execution_complete": request_execution_complete,
         "errors": errors,
     }
 
