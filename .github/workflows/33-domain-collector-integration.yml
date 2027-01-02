@@ -677,3 +677,5 @@ jobs:
             artifacts/full-history-contract/collectors/
           if-no-files-found: warn
           retention-days: 90
+
+# Trigger staged T1 acquisition workflow against the updated review base.
