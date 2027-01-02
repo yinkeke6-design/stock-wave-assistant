@@ -54,8 +54,8 @@ def test_preflight_accepts_explicit_unknown_without_requiring_time_archaeology(t
     path.write_text(json.dumps(manifest))
     result = validate_domain(path, "sample_domain", "T2_CORPORATE_CONTEXT")
     assert result["status"] == "READY", result["errors"]
-    assert any("source_public_at=UNKNOWN" in warning for warning in result["warnings"])
-    assert any("known_at=UNKNOWN" in warning for warning in result["warnings"])
+    assert any("source_public_at unavailable/UNKNOWN for 1/1 bounded rows" in warning for warning in result["warnings"])
+    assert any("known_at unavailable/UNKNOWN for 1/1 bounded rows" in warning for warning in result["warnings"])
     assert result["strict_pit_ready"] is False
 
 
