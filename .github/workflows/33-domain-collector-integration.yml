@@ -468,9 +468,9 @@ jobs:
           retention-days: 30
 
 # User-authorized staged historical acquisition: first T1 wave.
-  # These jobs fetch the exact reviewed collector PR heads, run their tests,
-  # then acquire the full available CNINFO date interval with resumable state.
-  # Partial source coverage is retained as partial; it is never promoted to PASS.
+  # Independent collector domains run in parallel after shared validation.
+  # Each task fetches an exact reviewed collector PR head; partial source
+  # coverage remains PARTIAL and is never promoted to PASS.
 
   phase-b-t1-cninfo-announcements:
     name: "Phase B T1 — CNINFO announcement archive"
@@ -514,8 +514,8 @@ jobs:
 
   phase-b-t1-company-operating:
     name: "Phase B T1 — CNINFO company operating evidence"
-    needs: [phase-b-t1-cninfo-announcements]
-    if: always() && needs.phase-b-t1-cninfo-announcements.result != 'cancelled'
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -554,8 +554,8 @@ jobs:
 
   phase-b-t1-corrections:
     name: "Phase B T1 — CNINFO correction and restatement history"
-    needs: [phase-b-t1-company-operating]
-    if: always() && needs.phase-b-t1-company-operating.result != 'cancelled'
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -594,8 +594,8 @@ jobs:
 
   phase-b-t1-security-lifecycle:
     name: "Phase B T1 — CNINFO security lifecycle history"
-    needs: [phase-b-t1-corrections]
-    if: always() && needs.phase-b-t1-corrections.result != 'cancelled'
+    needs: [collector-branch-tests, registry-contract, contract-v2-validator]
+    if: ${{ needs.collector-branch-tests.result == 'success' && needs.registry-contract.result == 'success' && needs.contract-v2-validator.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
