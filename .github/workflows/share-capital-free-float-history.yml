@@ -1,0 +1,49 @@
+name: Share capital free float history collector tests
+on:
+  push:
+    branches:
+      - 'feat/share-capital-free-float-history-collector-20261223'
+    paths:
+      - 'scripts/collect_share_capital_free_float_history.py'
+      - 'tests/test_collect_share_capital_free_float_history.py'
+      - '.github/workflows/share-capital-free-float-history.yml'
+  pull_request:
+    paths:
+      - "scripts/collect_share_capital_free_float_history.py"
+      - "tests/test_collect_share_capital_free_float_history.py"
+      - ".github/workflows/share-capital-free-float-history.yml"
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip pytest akshare
+      - run: python -m pytest -q tests/test_collect_share_capital_free_float_history.py
+
+  bounded-source-smoke:
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install --upgrade pip akshare
+      - name: Create three-security smoke universe
+        run: printf '600000\n000001\n300750\n' > smoke-codes.txt
+      - name: Query share-capital history for three securities
+        run: python scripts/collect_share_capital_free_float_history.py --codes-file smoke-codes.txt --start-date 20260101 --end-date 20261223 --retries 1 --sleep-seconds 0 --output-dir artifacts/share-capital-smoke
+      - name: Upload bounded source evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: share-capital-bounded-smoke
+          path: artifacts/share-capital-smoke/
+          if-no-files-found: warn
+          retention-days: 14
